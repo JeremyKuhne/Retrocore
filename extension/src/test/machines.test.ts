@@ -161,6 +161,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(machineById("kaypro2")?.basicDisk, "A CP/M system disk with MBASIC.COM", "a BASIC file needs CP/M and MBASIC");
     assert.deepEqual(machineById("lisa")?.diskFormats, ["image", "dc42"], "DiskCopy 4.2 images, as .image or .dc42");
     assert.deepEqual(machineById("lisa")?.basicDialects, [], "the Lisa has no BASIC");
+    assert.deepEqual(machineById("apple2gs")?.basicDialects, ["applesoft"], "a BASIC launch steps through the ROM's SDK source");
+    assert.deepEqual(machineById("apple2gs-rom03")?.basicDialects, ["applesoft"]);
     assert.deepEqual(machineById("adam")?.basicDialects, ["smartbasic"]);
     assert.equal(machineById("adam")?.basicTape, "SmartBASIC's Data Pack", "a BASIC file needs SmartBASIC's tape");
     assert.equal(machineById("adam")?.basicDisk, undefined);

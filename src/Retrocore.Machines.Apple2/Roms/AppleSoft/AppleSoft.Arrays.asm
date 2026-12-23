@@ -12,7 +12,8 @@
 .include "../Microsoft6502Basic/MsBasic.Dim.asm"
 .include "../Microsoft6502Basic/MsBasic.Arrays.asm"
 
-    VariableSearch 1, (ENHNCD * $C4), 0, 1, 0, 0
+    ; The unused byte before the search is $C4 in the enhanced IIe's ROM and 0 in the others.
+    VariableSearch 1, ((ENHNCD - APPLE2GS) * $C4), 0, 1, 0, 0
     LetterTest
     SimpleVariableLookup 1, 1, 1, 0, 0, 0, 0, 1
 

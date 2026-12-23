@@ -14,7 +14,8 @@ internal sealed partial class Apple2gsDebugTarget
     ///  Reaches the Apple IIgs's 65C816 for the stepper.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal readonly struct Core(Apple2gsMachine machine) : IW65C816Core
+    /// <param name="appleSoft">Follows AppleSoft's statements.</param>
+    internal readonly struct Core(Apple2gsMachine machine, AppleSoftInterpreter appleSoft) : IW65C816Core
     {
         /// <inheritdoc/>
         public W65C816Registers Registers => machine.Processor.Registers;
@@ -45,6 +46,14 @@ internal sealed partial class Apple2gsDebugTarget
 
         /// <inheritdoc/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StepCycle() => machine.StepCycle();
+        public void StepCycle()
+        {
+            machine.StepCycle();
+            if (machine.Processor.StartedInstruction)
+            {
+                ProcessorCycle cycle = machine.Processor.LastCycle;
+                appleSoft.ObserveFetch(cycle.Address, (byte)cycle.Value);
+            }
+        }
     }
 }

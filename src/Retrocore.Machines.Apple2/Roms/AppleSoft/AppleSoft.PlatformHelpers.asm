@@ -3,19 +3,185 @@
 ;
 ; Shape loading and array transfer use each model's cassette support: the enhanced IIe calls the AppleSoft cassette
 ; code in its internal slot 5 ROM, and the II Plus and IIe have their own copies here. The enhanced IIe's space
-; instead holds its uppercase tokenizing and 80-column PRINT helpers. The shared array lookup and HTAB finish the
-; ROM. InterpreterEnd follows the image, at the Monitor's $F800. This module follows AppleSoft.HighResolution.asm.
+; instead holds its uppercase tokenizing and 80-column PRINT helpers. The Apple IIgs has no cassette port: its space
+; holds double low-resolution graphics. The array lookup and HTAB, with the Apple IIgs's column helper between them,
+; finish the ROM. InterpreterEnd follows the image, at the Monitor's $F800. This module follows
+; AppleSoft.HighResolution.asm.
 ;
-; The two builds' code shares only a few instructions at the same addresses, so each build's is written whole.
+; The builds' code shares only a few instructions at the same addresses, so each build's is written whole.
 
-.if ENHNCD
+.if APPLE2GS
+; The Apple IIgs: double low-resolution lines and points, in the space of the enhanced IIe's tokenizing helpers
+
+;; Checks a low-resolution column against the width of the mode the switches are in: <DOUBLE_LOW_RES_COLUMNS>, or
+;; <LOW_RES_COLUMNS> outside double low resolution.
+;; In: Y = the column
+;; Keeps: X, Y
+;; Errors: ILLEGAL QUANTITY for a column past the mode's last
+.proc CheckLowResColumn
+    jsr TestDoubleLowRes
+    bcs CheckDouble
+    cpy #LOW_RES_COLUMNS
+    bcs Statements::ReadShapeNumber::Reject
+
+    ;; Checks the column against double low resolution's width.
+    CheckDouble:
+    cpy #DOUBLE_LOW_RES_COLUMNS
+    bcs Statements::ReadShapeNumber::Reject
+    rts
+.endproc
+
+;; Checks a vertical line's bottom row, which <ReadLowResCoordinates> lets through up to 79 as the first coordinate,
+;; and falls into <DrawLowResColumn>.
+;; In: A = the top row, Y = the column, VerticalLineEnd = the bottom row
+;; Errors: ILLEGAL QUANTITY for a bottom row of 48 or more
+.proc DrawVerticalLine
+    pha
+    lda VerticalLineEnd
+    cmp #LOW_RES_ROWS
+    pla
+    bcs Statements::ReadShapeNumber::Reject
+    ; Falls into DrawLowResColumn.
+.endproc
+
+;; Draws a vertical line in low or double low resolution, a block at a time.
+;; In: A = the top row, Y = the column, VerticalLineEnd = the bottom row, PlotColor = the color in both nibbles
+;; Out: A = the row after the last, carry = set
+;; Keeps: X, Y
+;; Entry:
+;;   Done = returns; <DrawHorizontalLine> branches here
+.proc DrawLowResColumn
+    pha
+    jsr PlotLowRes
+    pla
+    cmp VerticalLineEnd
+    inc a                           ; keeps the carry of the comparison
+    bcc DrawLowResColumn
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+
+;; Draws a horizontal line in low or double low resolution, a block at a time.
+;; In: X = the row, LowResFirst = the leftmost column, HorizontalLineEnd = the rightmost, PlotColor = the color in both
+;;   nibbles
+;; Out: Y = HorizontalLineEnd, carry = set
+.proc DrawHorizontalLine
+    txa
+    ldy LowResFirst
+    jsr PlotLowRes
+
+    ;; Plots the next column, until the rightmost.
+    NextColumn:
+    cpy HorizontalLineEnd
+    bcs DrawLowResColumn::Done
+    iny
+    jsr PlotLowRes::SameRow
+    bra NextColumn
+.endproc
+
+;; Reads the color of a block in low or double low resolution.
+;;
+;; An even column of double low resolution is in auxiliary memory, where a color is rotated right one bit. The rotation
+;; back is a shift, which loses bit 3 of the nibble, so an odd color there reads as the even color below it: Apple's
+;; `cmp` puts that bit in the carry, but the `asl` after it does not take it in.
+;; In: A = the row, Y = the column
+;; Out: A = the color
+.proc ReadLowResColor
+    pha
+    jsr SelectLowResColumn
+    pla
+    php
+    jsr LowRes::ReadColor
+    plp
+    bcc Done
+    sta Page2Off
+    cmp #$08                        ; carry = bit 3 of the nibble, which the asl drops
+    asl a
+    and #$0F
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+
+;; Finds the byte column of a low-resolution column, and in double low resolution the memory it is in: for an even
+;; column, reads <Page2On>, which with 80STORE on puts the screen's auxiliary memory at its addresses.
+;; In: Y = the column
+;; Out: Y = the byte's column in the text line, carry = set when the byte is in auxiliary memory, which the caller then
+;;   switches out with <Page2Off>
+;; Keeps: X
+.proc SelectLowResColumn
+    jsr TestDoubleLowRes
+    bcc Done
+    tya
+    eor #1
+    lsr a                           ; carry = set for an even column
+    tay
+    bcc Done
+    lda Page2On
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+
+;; Returns X less the output column: <TerminalPosition>, subtracted with carry set, or, with 80 columns
+;; (<Columns80State>), <EightyColumns::CursorColumn>, subtracted with the caller's carry.
+;; In: X = the target column
+;; Out: A = X less the column; carry = set where there is no borrow
+;; Entry:
+;;   SetPosition = stores A in <TerminalPosition>, then returns X less it; <Statements::HTab> calls it
+;;   Done = returns; <Statements::HTab> branches here
+;; Also: TRMSET (UNKN)
+.proc DistanceToColumn
+    txa
+    bit Columns80State
+    bmi UseFirmwareColumn
+    .byte $2C                       ; BIT absolute skips SetPosition's STA
+
+    ;; Stores A in <TerminalPosition>, then returns X less it.
+    ;; Also: TRMSE1 (UNKN)
+    SetPosition:
+    sta TerminalPosition
+    sec
+    txa
+    sbc TerminalPosition
+
+    ;; Returns.
+    ;; Also: TRMSE2 (UNKN)
+    Done:
+    rts
+.endproc
+
+.scope Statements continued
+
+;; Finds the array named in the text, with <SubscriptMode> nonzero for the existing-array lookup. Nothing in the ROM
+;; calls it, since `STORE` and `RECALL` go to <AmpersandJump>; it keeps the address it has in the other models.
+;; Out: SourceStart = the array's header
+;; Also: GETARY (UNKN), GETARYPT (ASTIL)
+.proc FindCassetteArray
+    lda #$40                        ; nonzero: an existing array, with no subscripts
+    sta SubscriptMode
+    jsr FindVariable
+    stz SubscriptMode
+    rts
+.endproc
+
+.endscope
+
+;; Subtracts <EightyColumns::CursorColumn> with the caller's carry; <DistanceToColumn> branches here with 80 columns.
+;; In: A = the target column
+;; Out: A = A less the column; carry = set where there is no borrow
+;; Also: TRMSE3 (UNKN)
+.proc UseFirmwareColumn
+    sbc EightyColumns::CursorColumn
+    rts
+.endproc
+
+.elseif ENHNCD
 ; The enhanced IIe: cassette through the internal slot 5 ROM, and the tokenizer's, lister's and PRINT's helpers
-
-;; The 40-column limit <CompareCommaColumn> compares the column with: 40 less 7.
-COMMA_LIMIT_40 = 33
-
-;; The 80-column limit <CompareCommaColumn> compares the column with: 80 less 7.
-COMMA_LIMIT_80 = 73
 
 .scope Statements continued
 
@@ -50,94 +216,7 @@ COMMA_LIMIT_80 = 73
 
 .endscope
 
-;; Reads the input character after the current one, uppercased, for the tokenizer's `AT` check; with bit 7 set it
-;; falls into <UppercaseInput> instead, which returns the current one. That case is likely unreachable.
-;; In: X = the current character's offset in <InputBuffer>
-;; Also: UPNXT (UNKN)
-.proc UppercaseNextCharacter
-    lda InputBuffer+1,x
-    bpl UppercaseCharacter
-    ; Falls into UppercaseInput.
-.endproc
-
-;; Returns the input character, uppercased unless the tokenizer is copying `REM` text (<EndDelimiter> zero), a quoted
-;; string or a `DATA` field.
-;; In: X = the character's offset in <InputBuffer>
-;; Also: UPCASE (UNKN)
-.proc UppercaseInput
-    lda EndDelimiter
-    beq ReadBufferCharacter
-    cmp #'"'
-    beq ReadBufferCharacter
-    lda TokenizeState
-    cmp #<(TOKEN_DATA-':')
-    beq ReadBufferCharacter
-    ; Falls into UppercaseBufferCharacter.
-.endproc
-
-;; Loads the input character and falls into <UppercaseCharacter>.
-;; In: X = the character's offset in <InputBuffer>
-;; Also: UPBUF (UNKN)
-.proc UppercaseBufferCharacter
-    lda InputBuffer,x
-    ; Falls into UppercaseCharacter.
-.endproc
-
-;; Clears bits 5 and 7 of A when it is `a` or above, keeping the flags of the load before it: it uppercases a
-;; lowercase letter, also folds $7B-$7F to $5B-$5F, and clears bit 7 of any character from $80 up.
-;; In: A = the character
-;; Out: A = the character, uppercased
-;; Also: UPBUF1 (UNKN)
-.proc UppercaseCharacter
-    php
-    cmp #'a'
-    bcc RestoreFlags
-    and #$5F                        ; clears bits 5 and 7
-
-    ;; Restores the flags and returns.
-    ;; Also: UPBUF4 (UNKN)
-    RestoreFlags:
-    plp
-    rts
-.endproc
-
-;; Loads the input character unchanged and returns.
-;; In: X = the character's offset in <InputBuffer>
-;; Also: UPBUF5 (UNKN)
-.proc ReadBufferCharacter
-    lda InputBuffer,x
-    rts
-.endproc
-
-;; Prints a space, then the line number in A and X through <Float::PrintDecimalAX>; the lister calls it.
-;; Also: SPCLIN (UNKN)
-.proc PrintSpaceAndLineNumber
-    pha
-    lda #' '
-    jsr PrintCharacter
-    pla
-    jmp Float::PrintDecimalAX
-.endproc
-
-;; Compares the output column with the last comma column: <TerminalPosition> with <COMMA_LIMIT_40>, or, with 80 columns
-;; (<Columns80State>), <EightyColumns::CursorColumn> with <COMMA_LIMIT_80>. <PrintComma> uses only its negative flag,
-;; and compares A with <COMMA_NEWLINE_COLUMN> itself, so the carry has no effect on PRINT.
-;; Out: A = the column; carry = set at or past the limit; negative = with 80 columns, set below the limit, and with
-;;   40 columns clear (from <Columns80State>)
-;; Also: CHKCOL (UNKN)
-.proc CompareCommaColumn
-    lda TerminalPosition
-    cmp #COMMA_LIMIT_40
-    bit Columns80State
-    bpl Done
-    lda EightyColumns::CursorColumn
-    cmp #COMMA_LIMIT_80
-
-    ;; Returns.
-    ;; Also: CHKCO1 (UNKN)
-    Done:
-    rts
-.endproc
+.include "AppleSoft.InputHelpers.asm"
 
 ;; Returns X less the output column: <TerminalPosition>, subtracted with carry set, or, with 80 columns
 ;; (<Columns80State>), <EightyColumns::CursorColumn>, subtracted with the caller's carry.
@@ -266,7 +345,8 @@ COMMA_LIMIT_80 = 73
 
 .endif
 
-; Array lookup and horizontal tab
+.if .not APPLE2GS
+; Array lookup
 
 .scope Statements continued
 
@@ -282,6 +362,13 @@ COMMA_LIMIT_80 = 73
     sta SubscriptMode
     jmp SetCassetteLengthRange
 .endproc
+
+.endscope
+.endif
+
+; Horizontal tab
+
+.scope Statements continued
 
 .if ENHNCD
 ;; `HTAB`: reads a one-based column and sets <TerminalPosition>, printing a return for each line width it passes;
@@ -307,7 +394,11 @@ COMMA_LIMIT_80 = 73
     bcc DistanceToColumn::Done
     tax
     jsr PrintNewline
+    .if APPLE2GS
+    bra NextLine
+    .else
     bne NextLine
+    .endif
 .endproc
 .else
 ;; `HTAB`: reads a one-based column and sets <TerminalPosition>, printing a return for each 40 columns it passes.

@@ -1867,8 +1867,8 @@ character, `{$84}` for any byte, and `{{` for a brace.
 
 ### The BASIC thread
 
-A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC, Atari BASIC, SmartBASIC or TI BASIC has a
-**BASIC** thread beside the CPU's.
+A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC, Atari BASIC, SmartBASIC or TI BASIC
+has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress at the
 statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -1899,7 +1899,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (DEF FN, in AppleSoft
-  and Business BASIC), **Loops** (the FOR loops in
+  and Business BASIC, and TI BASIC's DEF), **Loops** (the FOR loops in
   progress) and **Program** (where the program, variables, arrays and strings are).
   Set Value takes a BASIC expression and writes it as BASIC stores it; a string goes
   into string space. Watches, hovers and the Debug Console evaluate BASIC
@@ -1935,8 +1935,9 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 - **TI BASIC** also takes only whole words, and a name may have `@`, `[`, `]`, `\` and `_`. A line has one statement,
   1 to 32767 are its numbers, and commands such as RUN and LIST are refused in a program. RUN makes its variables,
   arrays and DEF functions from the program's text, so the Debug Console can set a variable but not make one. Its errors
-  have no numbers, and a program can't take one. A watch is worked out in double precision, and compares and writes numbers
-  with TI BASIC's rules; RND and EOF are refused in one.
+  have no numbers, and a program can't take one. A watch's
+  results are kept to the numbers TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF
+  are refused in one, and a condition is a number, as IF's is.
 
 ### BASIC files
 

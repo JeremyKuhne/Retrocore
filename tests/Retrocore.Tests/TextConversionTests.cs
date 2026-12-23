@@ -53,6 +53,7 @@ public class TextConversionTests
     [DataRow("cpm-altair", ".dsk", "HELLO.BAS", "mbasic", "NOTES.TXT")]
     [DataRow("pascal", ".po", "HELLO.BAS.TEXT", null, "NOTES.TEXT")]
     [DataRow("alto", ".dsk", "hello.bas", null, "notes.txt")]
+    [DataRow("commodore", ".d64", "HELLO", "cbmbasic", "NOTES.TXT")]
     public void LocalFilesComeBack(string kind, string extension, string program, string? dialect, string text)
     {
         const string Notes = "Two lines,\n  and a tab\there\n";
@@ -65,6 +66,7 @@ public class TextConversionTests
         FilePreview.Of(volume.FileSystem, Find(volume, program), volume.Read(program)).Kind
             .Should().Be(dialect is null ? FilePreviewKind.Text : FilePreviewKind.Listing);
 
+        if (kind == "commodore") { Find(volume, program).Address.Should().Be(0x0801); }
         HostFile copy = TextConversion.Readable(volume, Find(volume, program));
         string listing = Encoding.UTF8.GetString(copy.Contents);
         (dialect is null ? listing : listing[(listing.IndexOf('\n', StringComparison.Ordinal) + 1)..]).Should().Be(Program);
@@ -94,6 +96,7 @@ public class TextConversionTests
     [DataRow("SOS", "410D42")]
     [DataRow("LS-DOS 6.3", "410D42")]
     [DataRow("Alto", "410D42")]
+    [DataRow("Commodore DOS 2", "410D42")]
     [DataRow("CP/M (SoftCard)", "410D0A421A1A1A")]
     public void TextIsTheSystemsOwn(string fileSystem, string stored)
     {
@@ -149,7 +152,7 @@ public class TextConversionTests
         TextConversion.FromLocal("ProDOS", "a.txt", [0x41, 0xFF]).Should().BeNull();
         TextConversion.FromLocal("ProDOS", "a.bas", [0x41, 0]).Should().BeNull();
         TextConversion.FromLocal("CP/M (SoftCard)", "a.txt", [0x41, 0x1A]).Should().BeNull();
-        TextConversion.FromLocal("Commodore DOS 2", "a.txt", [0x41]).Should().BeNull();
+        TextConversion.FromLocal("Acorn DFS", "a.txt", [0x41]).Should().BeNull();
     }
 
     /// <summary>
@@ -260,6 +263,26 @@ public class TextConversionTests
         TextConversion.Readable(from, Find(from, "CODE")).Problem.Should().Be("The 12 bytes after the program's end are not in its listing.");
         VolumeImport import = Import(New("rsdos", ".dsk"), copy => copy.Files(from, from.List(), ""), _ => true);
         import.Copied.Select(file => file.Name).Should().BeEquivalentTo("PLAIN", "STRAY");
+    }
+
+    /// <summary>
+    ///  A Commodore file's type is its copy's extension, on the way out and in, and goes with it to another disk.
+    /// </summary>
+    [TestMethod]
+    public void CommodoreTypesAreExtensions()
+    {
+        ImageEdit edit = New("commodore", ".g64");
+        string[] names = ["game.prg", "DATA.Seq", "own.usr", "read.me", "a%2Fb.prg"];
+        VolumeImport import = Import(edit, copy => copy.Files([.. names.Select(name => Write(name, "ONE\r"))], ""));
+        import.Problems.Should().BeEmpty();
+        IMediaVolume from = Volume(edit);
+        (string, string)[] expected = [("GAME", "PRG"), ("DATA", "SEQ"), ("OWN", "USR"), ("READ.ME", "SEQ"), ("A/B", "PRG")];
+        from.List().Select(file => (file.Name, file.Type)).Should().Equal(expected);
+        from.List().Select(file => from.Export(file.Path).Name).Should().Equal("GAME.prg", "DATA.seq", "OWN.usr", "READ.ME.seq", "A%2FB.prg");
+
+        ImageEdit other = New("commodore", ".d64");
+        Import(other, copy => copy.Files(from, from.List(), "")).Untyped.Should().Be(0);
+        Volume(other).List().Select(file => (file.Name, file.Type)).Should().Equal(expected);
     }
 
     /// <summary>

@@ -84,13 +84,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             contents = System.Text.Encoding.Latin1.GetBytes(PascalTextFile.Read(contents));
         }
 
-
         bool commodore = IsCommodore(fileSystem);
         bool apple = IsApple(fileSystem);
-        bool cased = false;
+        bool cased = commodore && PetsciiText.IsCased(contents);
         int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0) { contents = contents[..end]; }
-        foreach (byte value in contents) { cased |= value is >= 0xC1 and <= 0xDA; }
         using ValueStringBuilder text = new(stackalloc char[256]);
         for (int index = 0; index < contents.Length; index++)
         {
@@ -106,7 +104,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
                 continue;
             }
 
-            char? character = commodore ? Petscii(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            char? character = commodore ? PetsciiText.Shown(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
             if (controls) { character ??= value < 0x80 && !commodore ? (char)value : (char)(Odd + value); }
             if (character is { } shown)
             {
@@ -285,24 +283,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         foreach (byte value in contents)
         {
             if (value == 0) { return false; }
-            bool character = commodore ? Petscii(value, cased: true) is not null : value is >= 0x20 and < 0x7F;
+            bool character = commodore ? PetsciiText.Shown(value, cased: true) is not null : value is >= 0x20 and < 0x7F;
             if (!character && value is not ((byte)'\r' or (byte)'\n' or (byte)'\t' or (byte)'\f')) { others++; }
         }
 
         return contents.Length != 0 && others <= contents.Length / 50;
     }
-
-    // PETSCII's letters, digits and marks. In the lower case character set $41 is a and $C1 is A; in the other, $41 is A.
-    private static char? Petscii(byte value, bool cased) => value switch
-    {
-        >= 0x41 and <= 0x5A => (char)(cased ? value + 0x20 : value),
-        >= 0xC1 and <= 0xDA => (char)(value - 0x80),
-        0x5C => '£',
-        0x5E => '↑',
-        0x5F => '←',
-        >= 0x20 and < 0x5E => (char)value,
-        _ => null
-    };
 
     /// <summary>
     ///  Gets how many bytes a file system's BASIC writes before a program in its file.

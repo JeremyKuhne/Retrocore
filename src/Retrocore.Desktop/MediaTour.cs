@@ -728,6 +728,53 @@ internal static class MediaTour
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }
 
+    // Edits text on a Commodore disk, and goes over its map, whose tracks do not all have as many sectors.
+    private static async Task CommodoreDisk(MediaWindow window, string disks, Func<string, Task> shot)
+    {
+        string disk = Path.Join(disks, "work.d64");
+        byte[] image = NewImage.Create(NewImage.Kinds.First(kind => kind.Id == "commodore"), ".d64", "WORK");
+        image = Read(image).Write("NOTES", "ONE\r"u8);
+        File.WriteAllBytes(disk, Read(image).Write("GAME", new byte[6000]));
+        window.OpenPath(disk);
+        await Settle(window);
+        MediaPane pane = window.Right.Location?.Title == "work.d64" ? window.Right : window.Left;
+        pane.SelectRow("NOTES");
+        Press(window, Key.F4);
+        await Settle(window);
+        TextFileEditor editor = window.Editor as TextFileEditor ?? throw new TourCheckException("Expected the editor.");
+        editor.Text = "Two £\n";
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.PreviewText == "Two £\n", "text on a Commodore disk has its own letters");
+        pane.SelectRow("GAME");
+        window.ShowMap();
+        await Settle(window);
+        DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the map.");
+        await shot("m04m-commodore-map");
+        map.View.Focus();
+
+        // From track 17's last sector to track 18's, which has two fewer, back to track 17's first, and to the disk's last.
+        map.View.Select((17 * 21) - 1);
+        Press(window, Key.Right);
+        Expect(map.Selected.Index == (17 * 21) + 18, "a shorter track's last sector is beside a longer one's");
+        Press(window, Key.Home);
+        Expect(map.Selected.Index == 17 * 21, "Home goes to the track's first sector");
+        Press(window, Key.Left);
+        Expect(map.Selected.Index == 16 * 21, "and Left to the first of the track before");
+        Press(window, Key.End, KeyModifiers.Control);
+        Press(window, Key.Right);
+        Expect(map.Selected.Index == 682, "the disk's last sector has none after it");
+        window.ShowAs(kind: null);
+        await Settle(window);
+        pane.FocusList();
+        await window.Undo();
+        await Settle(window);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
+        static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".d64")[0].Volumes[0];
+    }
+
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.
     private static async Task Change(MediaWindow window, string disk, string disks, Func<string, Task> shot)
     {
@@ -817,6 +864,7 @@ internal static class MediaTour
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
 
         await CheckDisk(window, disks, shot);
+        await CommodoreDisk(window, disks, shot);
         NewImageKind proDos = NewImage.Kinds.First(kind => kind.Id == "prodos");
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "FRESH", kilobytes: 800, system: null, window.Right);
         await shot("m04c-new");

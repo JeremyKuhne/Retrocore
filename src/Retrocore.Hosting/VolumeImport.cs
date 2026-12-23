@@ -142,6 +142,12 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return Converted(path, converted, contents, locked: false, directory);
         }
 
+        if (FilePreview.IsCommodore(editor.Volume.FileSystem))
+        {
+            (string stem, type) = HostFile.ParseCommodoreName(name);
+            return File(path, stem, contents, new(type), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
         if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
@@ -211,6 +217,12 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         // A Color Computer's types are not in its names, and only it has them.
         if (FilePreview.IsRsDos(from.FileSystem) && FilePreview.IsRsDos(editor.Volume.FileSystem))
+        {
+            type = file.Type;
+        }
+
+        // A Commodore's are not in its names but in its copies' alone.
+        if (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
         {
             type = file.Type;
         }

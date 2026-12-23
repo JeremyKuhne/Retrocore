@@ -76,7 +76,7 @@ public static class MediaRecognizer
         // Only an Alto pack has its size and a directory's label on its second sector.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
 
-        if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
+        if (D64Format.IsD64(image) && Commodore(image) is { } commodore)
         {
             readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
@@ -222,7 +222,7 @@ public static class MediaRecognizer
             List<string> notes = [.. (sectors?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
             return Or(
                 "G64",
-                sectors is { } read && CommodoreVolumes.Read(read.Image) is { } volume ? [new("G64", [volume], notes)] : [],
+                sectors is { } read && Gcr(image, read.Image, read.Unreadable) is { } volume ? [new("G64", [volume], notes)] : [],
                 notes);
         }
 
@@ -242,6 +242,31 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // A D64's volume. Its error codes, one for each sector, are kept, and one over 1 marks its sector damaged.
+    private static IMediaVolume? Commodore(byte[] image)
+    {
+        byte[] codes = image[D64Format.Size..];
+        return CommodoreVolumes.Read(
+            image,
+            index => index < codes.Length && codes[index] > 1,
+            changed => [.. changed, .. codes]);
+    }
+
+    // A G64's volume, whose sectors change where they are on its tracks.
+    private static IMediaVolume? Gcr(byte[] image, byte[] sectors, IReadOnlyList<string> unreadable)
+    {
+        bool[] bad = new bool[GcrLayout.Sectors];
+        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        {
+            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            {
+                bad[CbmDosDisk.IndexOf(track, sector)] = unreadable.Contains($"track {track}, sector {sector}");
+            }
+        }
+
+        return CommodoreVolumes.Read(sectors, index => bad[index], changed => G64Format.WithSectors(image, sectors, changed));
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.

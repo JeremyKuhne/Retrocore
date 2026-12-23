@@ -20,9 +20,10 @@ public sealed class SectorMapTests
     [TestMethod]
     public void EveryKindIsMapped()
     {
+        // A Commodore's and an Alto's sectors have more in them than a file's bytes, so their own tests map them.
         byte[] contents = new byte[9000];
         new Random(7).NextBytes(contents);
-        foreach (NewImageKind kind in NewImage.Kinds.Where(kind => kind.Id != "alto"))
+        foreach (NewImageKind kind in NewImage.Kinds.Where(kind => kind.Id is not ("alto" or "commodore")))
         {
             string extension = kind.Extensions[0];
             IEditableVolume volume = Open(NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK"), extension);

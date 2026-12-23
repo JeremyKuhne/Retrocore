@@ -15,8 +15,10 @@ internal static class CommodoreVolumes
     ///  Reads a disk.
     /// </summary>
     /// <param name="image">The disk, as a D64 image.</param>
+    /// <param name="isBad">Whether a sector did not read, or is marked damaged.</param>
+    /// <param name="save">Makes the image of the disk from its new sectors.</param>
     /// <returns>The volume, or null when track 18 has no DOS 2 header.</returns>
-    internal static IMediaVolume? Read(ReadOnlySpan<byte> image)
+    internal static IMediaVolume? Read(ReadOnlySpan<byte> image, Func<int, bool> isBad, Func<byte[], byte[]> save)
     {
         // The header names the directory's track and the DOS's format, A.
         int header = GcrLayout.FirstSector(CbmDosDisk.DirectoryTrack) * GcrLayout.SectorSize;
@@ -26,29 +28,31 @@ internal static class CommodoreVolumes
         int blocks = GcrLayout.Sectors - GcrLayout.SectorsOn(CbmDosDisk.DirectoryTrack);
         FlatVolume volume = new("Commodore DOS 2", disk.Name, new(disk.BlocksFree, blocks, CbmDosDisk.BlockData, "blocks"));
         if (disk.DirectoryProblem is { } broken) { volume.Report(broken); }
-        foreach (CbmDosFile file in disk.Files)
+        if (disk.DirectorySectors.Any(isBad))
+        {
+            volume.Report("A sector of the directory did not read, so files can be missing.");
+        }
+
+        IReadOnlyList<CbmDosFile> entries = disk.Files;
+        foreach (CbmDosFile file in entries)
         {
             byte[]? contents = null;
             string? problem = file.IsClosed ? null : "It was never closed, so its end may be missing.";
+            if (disk.SectorsOf(file).Sectors.Any(isBad))
+            {
+                problem = "A sector of it did not read, so what it has is damaged or cut short.";
+            }
+
             try
             {
-                contents = file.Type == CbmDosFileType.Deleted && file.Track == 0 ? [] : disk.ReadFile(file);
+                contents = file.IsLine ? [] : disk.ReadFile(file);
             }
             catch (InvalidDataException exception)
             {
                 problem = exception.Message;
             }
 
-            string type = file.Type switch
-            {
-                CbmDosFileType.Deleted => "DEL",
-                CbmDosFileType.Sequential => "SEQ",
-                CbmDosFileType.Program => "PRG",
-                CbmDosFileType.User => "USR",
-                CbmDosFileType.Relative => "REL",
-                _ => $"${(int)file.Type:X2}"
-            };
-
+            string type = CommodoreFiles.TypeName(file.Type);
             volume.Add(
                 new(
                     file.Name,
@@ -64,6 +68,6 @@ internal static class CommodoreVolumes
                 $"{file.Name}.{type.TrimStart('$').ToLowerInvariant()}");
         }
 
-        return volume;
+        return new CommodoreFiles(volume, entries, disk.ToD64(), isBad, save);
     }
 }

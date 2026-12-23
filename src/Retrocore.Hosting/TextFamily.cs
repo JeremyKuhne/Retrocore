@@ -67,5 +67,10 @@ internal enum TextFamily
     /// <summary>
     ///  The Model 100: a carriage return and a line feed after each line, in a file whose name ends in <c>.DO</c>.
     /// </summary>
-    Model100
+    Model100,
+
+    /// <summary>
+    ///  Commodore's: PETSCII, and a carriage return.
+    /// </summary>
+    Commodore
 }

@@ -14,7 +14,7 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   Sectors that no file has are offered as free only when nothing else is wrong, and each file has as many sectors as
-///   the directory counts for it, where it does, since a damaged one could have had them.
+///   the directory counts for it, where it does, since a damaged one, or one that is not all followed, could have them.
 ///  </para>
 /// </remarks>
 public static class VolumeCheck
@@ -78,7 +78,7 @@ public static class VolumeCheck
         {
             string what = lost.Count == 1 ? "is in use, but no file has it" : "are in use, but no file has them";
             string named = Named(map, lost);
-            string rest = whole ? "" : $" A damaged file could have had {(lost.Count == 1 ? "it" : "them")}, so there is no repair.";
+            string rest = whole ? "" : $" A damaged file, or one that Retrocore does not follow, could have {(lost.Count == 1 ? "it" : "them")}, so there is no repair.";
             faults.Add(new(
                 $"{char.ToUpperInvariant(named[0])}{named[1..]} {what}.{rest}",
                 whole && repairable?.CanMark(free: true) == true ? new("Mark What No File Has as Free", VolumeRepairKind.MarkFree) : null));

@@ -41,7 +41,7 @@ internal sealed class FileText
     private readonly byte[] _contents;
     private readonly BasicDialect? _dialect;
 
-    // Where a ProDOS program was in memory, which its type keeps: BASIC.SYSTEM moves the links by how far that is from
+    // Where a ProDOS program was in memory, which its type keeps, or a Commodore's, which starts its file: BASIC.SYSTEM moves the links by how far that is from
     // where the program goes, so they are for this address. The other systems' BASICs make the links again.
     private readonly int? _address;
 
@@ -50,6 +50,7 @@ internal sealed class FileText
 
     // How most of the file has its characters and line ends, and what is after its text.
     private readonly bool _high;
+    private readonly bool _cased;
     private readonly string _lineEnd = "\r";
     private readonly byte[] _tail = [];
 
@@ -57,7 +58,7 @@ internal sealed class FileText
     {
         _contents = contents;
         _family = TextConversion.FamilyOf(fileSystem);
-        if (_family == TextFamily.ProDos) { _address = (int?)file.Address; }
+        if (_family is TextFamily.ProDos or TextFamily.Commodore) { _address = (int?)file.Address; }
         if (FilePreview.Program(fileSystem, file, contents) is { } program)
         {
             _dialect = program.Dialect;
@@ -132,6 +133,7 @@ internal sealed class FileText
             _high = text.Length == 0 ? _family == TextFamily.Dos : high > text.Length / 2;
         }
 
+        _cased = _family == TextFamily.Commodore && PetsciiText.IsCased(text);
         _lineEnd = LineEnd(text);
         Text = Shown(text);
     }
@@ -194,6 +196,8 @@ internal sealed class FileText
     {
         if (_dialect is not null) { return EncodeProgram(text, _dialect, out problems); }
         List<BasicDiagnostic> found = [];
+        bool commodore = _family == TextFamily.Commodore;
+        bool cased = _cased || (commodore && HasSmallLetters(text));
         string[] lines = text.Split('\n');
         List<byte> bytes = [with(capacity: text.Length + lines.Length)];
         for (int line = 0; line < lines.Length; line++)
@@ -222,7 +226,11 @@ internal sealed class FileText
                     if (!isRefused) { continue; }
                     found.Add(new(line, BasicSeverity.Error, $"\\x{value:X2} does not go in this kind of text.", index - 3, index + 1));
                 }
-                else if (character is '\t' or (>= ' ' and < '\x7F'))
+                else if (commodore && PetsciiText.Stored(character, cased) is { } petscii)
+                {
+                    bytes.Add(petscii);
+                }
+                else if (!commodore && character is '\t' or (>= ' ' and < '\x7F'))
                 {
                     bytes.Add(Stored(character));
                 }
@@ -244,6 +252,18 @@ internal sealed class FileText
         // The rest of the last record is end marks, as the systems' own editors leave it.
         while (bytes.Count % CpmRecord != 0) { bytes.Add(EndOfText); }
         return [.. bytes];
+    }
+
+    // Whether text has small letters, but for those of its escapes.
+    private static bool HasSmallLetters(string text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (Escaped(text.AsSpan(index)) is not null) { index += 3; }
+            else if (char.IsAsciiLetterLower(text[index])) { return true; }
+        }
+
+        return false;
     }
 
     private byte[]? EncodeProgram(string text, BasicDialect dialect, out IReadOnlyList<BasicDiagnostic> problems)
@@ -346,8 +366,14 @@ internal sealed class FileText
 
             // An escape's own characters, where the file has them, are told from it by one for the first.
             byte value = bytes[index];
+            if (_family == TextFamily.Commodore && PetsciiText.Shown(value, _cased) is { } petscii)
+            {
+                text.Append(petscii);
+                continue;
+            }
+
             int character = _high ? value ^ 0x80 : value;
-            bool isPlain = character is '\t' or (>= ' ' and < 0x7F);
+            bool isPlain = _family != TextFamily.Commodore && character is '\t' or (>= ' ' and < 0x7F);
             if (isPlain && !(character == '\\' && IsEscape(bytes[index..])))
             {
                 text.Append((char)character);

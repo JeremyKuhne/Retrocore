@@ -94,6 +94,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
+| Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
@@ -105,7 +106,9 @@ The image is written only once the whole change is made, and the one it replaces
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
 WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors, as
 DOS 3.2's are not; [converted](#another-format) to D13 it is. Only the changed sectors' data is written, into the image
-as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given to a new file.
+as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS or
+Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new
+file.
 
 - `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
   name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
@@ -133,6 +136,13 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
   all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
   contents.
+- On a Commodore disk a name is up to 16 of the characters from a space to `_`, but none of `, : * ? = "`, and no `@` at
+  its start. A shifted character, as many names have, shows as the one here with its code, and can be typed so. `--type`
+  is `PRG`, `SEQ` or `USR`. Without it a new file has the type of its extension, which is then not part of its name, as
+  in the copies that `get` makes; and else it is `SEQ` when all of it is text, or `PRG`. A program's address is the
+  first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
+  but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
+  followed, so the map shows them in use by no file.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
@@ -241,6 +251,7 @@ format. `media new` alone lists the kinds:
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
+| `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
@@ -255,9 +266,11 @@ format. `media new` alone lists the kinds:
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
   TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the
-  Color Computer's ROM and TOS in the Atari ST's, and an Alto's operating system is installed for its own pack, so
-  another that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as
-  Teledisk or A2R, is refused.
+  Color Computer's ROM and TOS in the Atari ST's, a Commodore drive has its own, and an Alto's operating system is
+  installed for its own pack, so another that starts is a copy of the pack. A disk with a damaged sector, or in a format
+  that is only read, such as Teledisk or A2R, is refused.
+- A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
+  changed for another.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 ## Another format
@@ -445,11 +458,11 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS and the TRS-80's systems, so that no new file is written over
-  them.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore disks and the TRS-80's systems, so that no new file
+  is written over them.
 - **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
-  DOS, ProDOS or SOS file's sectors are not just as many as the directory counts for it, as what a file lost can be
-  there. For the same reason, look at the files that another repair was for before you mark anything free. Some
+  DOS, ProDOS, SOS or Commodore file's sectors are not just as many as the directory counts for it, as what a file lost
+  can be there. For the same reason, look at the files that another repair was for before you mark anything free. Some
   programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave such a disk
   as it is. A place that an LDOS disk was formatted without is not counted, nor is anything on a TRSDOS 1.3 disk that
   starts the machine, whose system is in no file.
@@ -459,7 +472,7 @@ change to undo and is not saved until you save it. There are three:
 DOS 3.3 volume 254, 459 of 560 sectors free
 1. LETTER and NOTES both have track 18, sector 13. What one wrote there can have replaced the other's.
    Repair 1: Give NOTES Its Own Copy
-2. Track 19, sector 4 is in use, but no file has it. A damaged file could have had it, so there is no repair.
+2. Track 19, sector 4 is in use, but no file has it. A damaged file, or one that Retrocore does not follow, could have it, so there is no repair.
 ```
 
 ### Recovering deleted files
@@ -476,6 +489,8 @@ What deleting leaves differs, so this works on:
 - **ProDOS and SOS**, but for directories, which were empty when they were deleted. A file that ProDOS gave a shorter
   name before it was deleted can come back with the end of the longer one after it.
 - **LDOS, TRSDOS 6, LS-DOS, TRSDOS 2 and NEWDOS/80**, but for a file in more than four pieces.
+- **Commodore disks.** The file's type is lost, so it comes back as `SEQ` when all of it is text and else as `PRG`,
+  with a doubt that says so. A relative file comes back as one, with its side sectors.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
 
@@ -574,7 +589,8 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
   binary files named so back on a disk.
 - An Acorn file has an `.inf` file beside it with its addresses and lock.
 - A Macintosh file is `NAME.bin`, a MacBinary II file, which has its two forks, its type and creator, the Finder's flags
-  and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under its own name.
+  and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under
+  its own name.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 - An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
@@ -616,12 +632,18 @@ systems:
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
+| Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
 | Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
-  program for DOS, ProDOS or SOS loses the `.bas` from its name.
+  program for DOS, ProDOS, SOS or a Commodore loses the `.bas` from its name.
+- A Commodore program is for the 64's address, `$0801`, or the 128's when its dialect is `basic7`. A 64, 128 or VIC-20
+  loads it to its own place without the `,1`; a PET does not. Edited in place, a program keeps the address it has.
+- Text for a Commodore has the letters of the character set with small letters when it has any, and otherwise those of
+  the set the machine starts with, where the same codes are capitals. So a text that is all in small letters comes back
+  in capitals.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
   dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST and for CP/M, where CBASIC's source files are such.

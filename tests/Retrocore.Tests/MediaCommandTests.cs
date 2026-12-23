@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Retrocore.Media.Trs80;
@@ -63,6 +64,12 @@ public class MediaCommandTests
         string.Concat(lines.Skip(2)).Count(letter => letter == '@').Should().Be(3);
         string.Concat(lines.Skip(2)).Count(letter => letter == '#').Should().Be(4);
         Run(0, "map", Write("work.po", MediaExplorerFixtures.ProDos(280)), "dir/child").Should().Contain("#@#");
+        // A Commodore's tracks count from 1, and have fewer sectors the further in they are.
+        lines = Run(0, "map", Write("work.d64", CbmDosDisk.Format("WORK", "RC").ToD64())).TrimEnd().Split('\n');
+        lines.Should().HaveCount(2 + 35);
+        lines[2].Should().Be($"  1  {new string('.', 21)}");
+        lines[2 + 17].Should().Be($" 18  {new string('D', 19)}");
+        lines[^1].Should().Be($" 35  {new string('.', 17)}");
         Run(1, "map", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("no map");
     }
 
@@ -358,7 +365,7 @@ public class MediaCommandTests
         Run(1, "rm", disk, "MAZE").Should().Contain("read-only");
         File.SetAttributes(disk, FileAttributes.Normal);
 
-        string other = Write("other.d64", MediaExplorerFixtures.D64(errors: false));
+        string other = Write("other.ssd", MediaExplorerFixtures.Ssd());
         Run(1, "rm", other, "ANY").Should().Contain("does not change");
         Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
     }

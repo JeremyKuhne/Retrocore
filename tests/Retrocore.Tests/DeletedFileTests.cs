@@ -44,8 +44,9 @@ public sealed class DeletedFileTests
             MediaFile listed = before.List().Single(other => other.Path == gone);
             (file.Path, file.Name, file.Type).Should().Be((gone, gone, listed.Type));
 
-            // A CP/M file this long has several entries.
-            (file.Doubt is null).Should().Be(!kind.Id.StartsWith("cpm", StringComparison.Ordinal), kind.Id);
+            // A CP/M file this long has several entries, and a Commodore's type is lost.
+            bool hasDoubt = kind.Id == "commodore" || kind.Id.StartsWith("cpm", StringComparison.Ordinal);
+            (file.Doubt is not null).Should().Be(hasDoubt, kind.Id);
             (file.Length ?? listed.Length).Should().Be(listed.Length);
             file.Sectors.Should().Be(before.Map().Sectors.Count(use => use.Files.Contains(gone)));
 

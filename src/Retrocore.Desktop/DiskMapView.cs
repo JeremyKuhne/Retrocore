@@ -137,7 +137,7 @@ internal sealed class DiskMapView : Control
     /// <summary>
     ///  Gets how many columns the map has.
     /// </summary>
-    internal int Columns => _map is null ? 0 : (_map.Sectors.Count + _map.PerTrack - 1) / _map.PerTrack;
+    internal int Columns => _map?.Tracks ?? 0;
 
     /// <summary>
     ///  Gets how many columns fit.
@@ -187,7 +187,7 @@ internal sealed class DiskMapView : Control
     {
         if (_map is null) { return; }
         Selected = Math.Clamp(index, 0, _map.Sectors.Count - 1);
-        int column = Selected / _map.PerTrack;
+        int column = _map.PlaceOf(Selected).Track;
         _left = Math.Clamp(Math.Clamp(_left, column - ColumnsShown + 1, column), 0, LastLeft);
         Refresh();
     }
@@ -214,8 +214,9 @@ internal sealed class DiskMapView : Control
         IReadOnlyList<string> chosen = _map.Sectors[Selected].Files;
         Pen free = new(Free);
         Pen problem = new(Problem, thickness: 2);
-        int last = Math.Min(_map.Sectors.Count, (_left + ColumnsShown + 1) * _map.PerTrack);
-        for (int index = _left * _map.PerTrack; index < last; index++)
+        int next = _left + ColumnsShown + 1;
+        int last = next < Columns ? _map.IndexOf(next, 0) : _map.Sectors.Count;
+        for (int index = _map.IndexOf(_left, 0); index < last; index++)
         {
             SectorUse use = _map.Sectors[index];
             if (use is { Kind: SectorKind.Outside, Files.Count: 0 }) { continue; }
@@ -279,8 +280,8 @@ internal sealed class DiskMapView : Control
         Point at = e.GetPosition(this);
         int column = _left + (int)(at.X / size.Width);
         int row = (int)(at.Y / size.Height);
-        int index = (column * _map.PerTrack) + row;
-        if (row >= _map.PerTrack || index >= _map.Sectors.Count) { return; }
+        int index = _map.IndexOf(column, row);
+        if (index < 0) { return; }
         bool isSame = index == Selected;
         Select(index);
         if (isSame && e.ClickCount == 2) { Opened?.Invoke(this, EventArgs.Empty); }
@@ -292,18 +293,18 @@ internal sealed class DiskMapView : Control
         base.OnKeyDown(e);
         if (_map is null || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control)) { return; }
         bool control = e.KeyModifiers == KeyModifiers.Control;
-        int track = _map.PerTrack;
-        int first = Selected / track * track;
+        (int track, int place) = _map.PlaceOf(Selected);
+        int first = Selected - place;
         int? to = (e.Key, control) switch
         {
             (Key.Up, false) => Selected - 1,
             (Key.Down, false) => Selected + 1,
-            (Key.Left, false) => Selected >= track ? Selected - track : Selected,
-            (Key.Right, false) => Selected + track < _map.Sectors.Count ? Selected + track : Selected,
-            (Key.PageUp, false) => (Math.Max(0, (first / track) - ColumnsShown) * track) + (Selected - first),
-            (Key.PageDown, false) => (Math.Min(Columns - 1, (first / track) + ColumnsShown) * track) + (Selected - first),
+            (Key.Left, false) => On(track - 1),
+            (Key.Right, false) => On(track + 1),
+            (Key.PageUp, false) => On(Math.Max(0, track - ColumnsShown)),
+            (Key.PageDown, false) => On(Math.Min(Columns - 1, track + ColumnsShown)),
             (Key.Home, false) => first,
-            (Key.End, false) => first + track - 1,
+            (Key.End, false) => End(track),
             (Key.Home, true) => 0,
             (Key.End, true) => _map.Sectors.Count - 1,
             _ => null
@@ -319,15 +320,22 @@ internal sealed class DiskMapView : Control
             Opened?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
         }
+
+        // The sector beside this one on a track, or that track's last when it has fewer, or this one past the disk.
+        int On(int other) => other < 0 || other >= Columns
+            ? Selected
+            : _map.IndexOf(other, place) is >= 0 and int index ? index : End(other);
+
+        int End(int track) => (track + 1 < Columns ? _map.IndexOf(track + 1, 0) : _map.Sectors.Count) - 1;
     }
 
     // A sector's cell, with a line between it and the next.
     private Rect Cell(int index, Size size)
     {
-        int track = _map?.PerTrack ?? 1;
+        (int track, int place) = _map?.PlaceOf(index) ?? default;
         return new(
-            (((index / track) - _left) * size.Width) + 1,
-            (index % track * size.Height) + 1,
+            ((track - _left) * size.Width) + 1,
+            (place * size.Height) + 1,
             size.Width - 1,
             size.Height - 1);
     }

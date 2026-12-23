@@ -87,7 +87,8 @@ public static class TextConversion
     ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
     ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
     ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect; one that
-    ///   does not, and has lines without numbers, is copied with a warning, but for Pascal, which has no BASIC.
+    ///   does not, and has lines without numbers, is copied with a warning, but for Pascal, which has no BASIC. On a
+    ///   Commodore disk a program goes where the 64 has its programs, or the 128 when it names BASIC 7.0.
     ///  </para>
     /// </remarks>
     /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
@@ -113,7 +114,7 @@ public static class TextConversion
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
         name = to switch
         {
-            TextFamily.Dos or TextFamily.ProDos => stem,
+            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore => stem,
             TextFamily.Alto => $"{stem}.bas",
             TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
@@ -145,7 +146,13 @@ public static class TextConversion
         }
 
         if (program.Lines.Count == 0) { return AsText(fileSystem, to, name, text); }
-        (byte[] stored, string? type, int? address) = Stored(to, program);
+
+        // One name is all of Commodore's BASIC 2 and 4, whose programs differ by where each machine has them.
+        int? start = to == TextFamily.Commodore && program.Dialect.Name == BasicDialect.C64Basic.Name
+            ? BasicDialect.C64Basic.DefaultLoadAddress
+            : null;
+
+        (byte[] stored, string? type, int? address) = Stored(to, program, start);
         const int Shown = 3;
         string? warning = null;
         if (result.Diagnostics.Count != 0)
@@ -232,6 +239,7 @@ public static class TextConversion
         "FAT12" or "FAT16" => TextFamily.Gemdos,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
+        _ when FilePreview.IsCommodore(fileSystem) => TextFamily.Commodore,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
@@ -251,6 +259,15 @@ public static class TextConversion
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
         TextFamily.Model100 => [BasicDialect.Model100],
+        TextFamily.Commodore =>
+        [
+            BasicDialect.C64Basic,
+            BasicDialect.Vic20Basic,
+            BasicDialect.PetBasic4,
+            BasicDialect.PetBasic,
+            BasicDialect.PetBasic1,
+            BasicDialect.Basic7
+        ],
         _ => []
     };
 
@@ -280,6 +297,13 @@ public static class TextConversion
             return image.Length <= 0xFFFF
                 ? ([0xFF, (byte)(image.Length >> 8), (byte)image.Length, .. image], "BASIC", null)
                 : throw new InvalidDataException("The program is larger than 65,535 bytes.");
+        }
+
+        // The address that its links are for goes first.
+        if (family == TextFamily.Commodore)
+        {
+            int start = address ?? program.Dialect.DefaultLoadAddress;
+            return ([(byte)start, (byte)(start >> 8), .. image], "PRG", null);
         }
 
         // Its files leave out the zero link that ends the lines in memory.
@@ -325,12 +349,18 @@ public static class TextConversion
         // The mark that ends a text there is not one of its characters.
         bool hasEnd = family is TextFamily.Cpm or TextFamily.Model100;
         text = Lines(text);
+        bool commodore = family == TextFamily.Commodore;
+        bool cased = commodore && text.AsSpan().ContainsAnyInRange('a', 'z');
         int lost = 0;
         int first = -1;
         char[] characters = text.ToCharArray();
         for (int index = 0; index < characters.Length; index++)
         {
-            if (characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText)) { continue; }
+            bool kept = commodore
+                ? characters[index] == '\n' || PetsciiText.Stored(characters[index], cased) is not null
+                : characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText);
+
+            if (kept) { continue; }
             if (first < 0) { first = index; }
 
             // The halves of one character become one mark each.
@@ -364,7 +394,14 @@ public static class TextConversion
         if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         if (family == TextFamily.Model100) { name = Path.ChangeExtension(name, ".DO"); }
         string lineEnd = family is TextFamily.Cpm or TextFamily.Model100 or TextFamily.Gemdos ? "\r\n" : "\r";
-        byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", lineEnd, StringComparison.Ordinal));
+        text = text.Replace("\n", lineEnd, StringComparison.Ordinal);
+        if (commodore)
+        {
+            byte[] petscii = [.. text.Select(character => PetsciiText.Stored(character, cased) ?? (byte)character)];
+            return new(name, petscii, "SEQ", Problem: problem);
+        }
+
+        byte[] stored = Encoding.ASCII.GetBytes(text);
         if (family == TextFamily.Dos)
         {
             foreach (ref byte value in stored.AsSpan()) { value |= 0x80; }

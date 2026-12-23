@@ -45,6 +45,24 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
             : (name, null, null);
     }
 
+    /// <summary>
+    ///  Takes the name of a Commodore file's copy apart: the file's own name, and its type when that is the copy's
+    ///  extension.
+    /// </summary>
+    /// <param name="name">The copy's name, without its folder.</param>
+    /// <returns>
+    ///  The name, its letters in capitals but for the characters that stand for shifted ones, and <c>PRG</c>, <c>SEQ</c>
+    ///  or <c>USR</c>. A name with another extension, or none, is the file's own, whole.
+    /// </returns>
+    public static (string Name, string? Type) ParseCommodoreName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string type = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        return type is "PRG" or "SEQ" or "USR" && name.Length > type.Length + 1
+            ? (NameRule.Capitals(OriginalName(name[..^(type.Length + 1)])), type)
+            : (NameRule.Capitals(name), null);
+    }
+
     // Undoes SafeName.
     private static string OriginalName(string name)
     {

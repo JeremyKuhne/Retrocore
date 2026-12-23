@@ -15,9 +15,9 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   The console ROM's interpreter runs GPL, and this view follows it from where it fetches each instruction. Between
-///   two fetches the TMS 9900 runs the instruction, for as long as that takes: <c>EXEC</c> runs a whole TI BASIC
-///   program. So the program counter is the address the interpreter last fetched from, and it can be set only at a
-///   fetch.
+///   two fetches the TMS 9900 runs the instruction, for as long as that takes: <c>EXEC</c> runs a TI BASIC program's
+///   statements up to one that is GPL's, such as <c>PRINT</c>. So the program counter is the address the interpreter
+///   last fetched from, and it can be set only at a fetch.
 ///  </para>
 ///  <para>
 ///   Its memory is the GROMs' own address space, read without moving their address counters. GPL's variables are in the
@@ -215,9 +215,11 @@ internal sealed class GplDebugProcessor : DebugProcessorBase, IAreaScopedMemory,
     {
         int offset = address % Tmc0430.Space;
         if (offset >= Tmc0430.Size) { return null; }
-        foreach (Tmc0430 grom in _host.Machine.Console.Bus.Groms)
+        // By index, as each fetch comes here and enumerating the list would allocate.
+        IReadOnlyList<Tmc0430> groms = _host.Machine.Console.Bus.Groms;
+        for (int index = 0; index < groms.Count; index++)
         {
-            if (grom.Number == address / Tmc0430.Space) { return grom.Contents[offset]; }
+            if (groms[index].Number == address / Tmc0430.Space) { return groms[index].Contents[offset]; }
         }
 
         return null;

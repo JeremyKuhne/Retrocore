@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+
 namespace Retrocore.Hosting;
 
 // GPL as a processor beside the TMS 9900, once the console's ROM is known to be the one whose interpreter the SDK's
@@ -42,14 +44,13 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks => _banks ?? base.Banks;
 
-    // Adds the console ROM's source, and what depends on knowing that ROM: GPL's thread, the GROMs' sources and TI
-    // BASIC's hooks.
-    private void AddConsole(DebugInfo debug, string? directory)
+    // Adds the console GROMs' sources, TI BASIC's hooks and GPL's thread, given the console ROM's assembly. They come
+    // after the ROMs' sources, so that a name both have, asked for on the TMS 9900's thread, is the ROM's.
+    private void AddGroms(DebugInfo debug, string? directory, AssemblyResult rom)
     {
-        if (Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom) is not { } rom) { return; }
-        if (Gpl is not { } gpl)
+        if (Gpl is null)
         {
-            gpl = new(this);
+            GplDebugProcessor gpl = new(this);
             Stepper.WatchGpl(
                 gpl,
                 (ushort)rom.Symbols["Interpreter::Fetch"],

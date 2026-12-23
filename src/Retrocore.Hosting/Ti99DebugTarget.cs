@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.Tms9900;
 using Retrocore.Isa;
 using Retrocore.Machines;
@@ -290,7 +291,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        AddConsole(debug, directory);
+        AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
         if (_machine.DiskController is { } disk)
         {
             Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);
@@ -300,6 +301,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         {
             Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
         }
+
+        if (console is not null) { AddGroms(debug, directory, console); }
     }
 
     /// <inheritdoc/>

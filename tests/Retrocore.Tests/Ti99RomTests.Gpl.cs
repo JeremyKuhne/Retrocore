@@ -27,6 +27,7 @@ public partial class Ti99RomTests
         HashSet<uint> unknown = [];
         HashSet<string> sources = [];
         int deepest = 0;
+        HashSet<byte> callers = [];
         ulong seen = gpl.Boundaries;
         bool Runs(Func<bool> until)
         {
@@ -38,6 +39,7 @@ public partial class Ti99RomTests
             if (position is null) { unknown.Add(gpl.ProgramCounter); }
             else { sources.Add(Path.GetFileName(position.Chain[^1].Path)); }
             deepest = Math.Max(deepest, gpl.CallStack.Depth());
+            callers.UnionWith(gpl.CallStack.Frames(gpl.Frame)[1..].Select(frame => gpl.Peek(frame.ProgramCounter)));
             return until();
         }
 
@@ -56,6 +58,7 @@ public partial class Ti99RomTests
         gpl.CallStack.Depth().Should().Be(depth);
         deepest.Should().BeGreaterThan(depth + 1);
         Screen(target.Machine).Should().Contain("1.841470985");
+        callers.Should().BeEquivalentTo([(byte)0x06, (byte)0x0E], "CALL and PARSE make calls");
         unknown.Select(address => $"{address:X4}").Should().BeEmpty();
         sources.Should().BeEquivalentTo(Ti99SdkModules.MonitorSource, Ti99SdkModules.BasicSource);
 

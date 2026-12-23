@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -340,12 +341,13 @@ internal sealed class ViewTree : Border
             if (items.Count != 0) { items.Add(new Separator()); }
             foreach (TreeAction action in group)
             {
-                // A disabled item gets no pointer, so its reason is in its text.
-                MenuItem item = new()
+                MenuItem item = new() { Header = action.Title, IsEnabled = action.Blocked is null };
+                if (action.Blocked is { } reason)
                 {
-                    Header = action.Blocked is null ? action.Title : $"{action.Title} ({action.Blocked})",
-                    IsEnabled = action.Blocked is null,
-                };
+                    ToolTip.SetTip(item, reason);
+                    ToolTip.SetShowOnDisabled(item, value: true);
+                    AutomationProperties.SetHelpText(item, reason);
+                }
 
                 item.Click += (_, _) => action.Run();
                 items.Add(item);

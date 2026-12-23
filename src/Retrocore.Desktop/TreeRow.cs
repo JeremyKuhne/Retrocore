@@ -177,15 +177,14 @@ internal sealed class TreeRow : Border
         AutomationProperties.SetName(this, node.Unsaved ? $"{spoken}, unsaved" : spoken);
         Tip.Set(this, node.Tooltip);
 
-        // The context menu has the row's inline actions first, so the keyboard reaches every one through it with
+        // The context menu has the row's inline actions too, so the keyboard reaches every one through it with
         // Shift+F10 or the menu key, as the pointer reaches them on the row.
-        List<TreeAction> inline = [.. node.Inline.Where(action => !node.Menu.Any(group => group.Any(item => item.Title == action.Title)))];
-        if (inline.Count != 0 || node.Menu.Count != 0)
-        {
-            ContextMenu = ViewTree.Menu([inline, .. node.Menu]);
-        }
+        IReadOnlyList<IReadOnlyList<TreeAction>> actions = node.AllActions;
+        if (actions.Any(group => group.Count != 0)) { ContextMenu = ViewTree.Menu(actions); }
 
-        if (node.ShowsActions && node.Menu.Any(group => group.Count != 0))
+        // The ellipsis is for what no button of the row's does.
+        bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
+        if (node.ShowsActions && hasMore)
         {
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
             more.Click += (_, _) =>
@@ -193,7 +192,7 @@ internal sealed class TreeRow : Border
                 _tree.Select(this);
 
                 // The row's own menu opens only on the row, so the button has one like it.
-                MoreMenu ??= ViewTree.Menu([inline, .. node.Menu]);
+                MoreMenu ??= ViewTree.Menu(actions);
                 MoreMenu.Open(more);
             };
 

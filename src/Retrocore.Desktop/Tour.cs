@@ -423,6 +423,8 @@ internal static class Tour
             ellipsis.Press();
             if (ellipsis.FindAncestorOfType<TreeRow>()?.MoreMenu is not { } menu) { continue; }
             ExpectScale(menu, scale, "a row's ellipsis menu");
+            int lines = menu.Items.OfType<Separator>().Count();
+            Expect(lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines, "a row's ellipsis menu groups its items");
             menu.Close();
             opened++;
         }

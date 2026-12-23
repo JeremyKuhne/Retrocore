@@ -359,41 +359,42 @@ internal sealed partial class MachinePane : ScrollViewer
         // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
         // while it is off too. The only changed media to save while off are those the recovery journal kept.
         List<TreeAction> inline = [];
+
+        // The menu's groups: what goes in and out of the drive, the tape's keys, the image's versions, and the rest.
+        List<TreeAction> media = [];
+        List<TreeAction> keys = [];
+        List<TreeAction> image = [];
+        List<TreeAction> other = [];
         MissingMedium? missing = _missing.FirstOrDefault(medium => medium.Device == device.Id);
         if (missing is not null)
         {
-            inline.Add(new("search", "Locate Missing Image...", () => _ = Locate(host, missing)));
+            TreeAction locate = new("search", "Locate Missing Image...", () => _ = Locate(host, missing));
+            inline.Add(locate);
+            media.Add(locate);
             tooltip = $"**{Tip.Escape(Path.GetFileName(missing.Path))}** is missing. It was at {Tip.Escape(missing.Path)}.\n\n{tooltip}";
         }
 
         bool blanks = device.Info.Blanks.Count > 0
             && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
 
-        // Buttons for what is done most, and the rest in the menu.
-        List<TreeAction> insert = [];
-        if (device.Can(MediaOperations.Insert))
+        if (running && cartridge && device.ResetRequired)
         {
-            string medium = cartridge ? "Cartridge" : device.Kind == DeviceKind.TapeDrive ? "Tape" : "Disk";
-            string title = $"Insert {(filled ? "Another" : "a")} {medium}...";
-            insert.Add(new("add", title, () => _ = Insert(device)) { Blocked = blocked });
-        }
+            TreeAction reset = new("debug-restart", "Reset to Start", () => Try(() =>
+            {
+                if (!ResetCartridge(host, _session.Host, device))
+                {
+                    _window.Notify($"Retrocore: {device.Info.Name} changed since Reset to Start was offered, so nothing was reset.", "warning");
+                }
 
-        if (!filled && missing is null) { inline.AddRange(insert); }
+                Refresh();
+            }));
 
-        List<TreeAction> more = filled || missing is not null ? [.. insert] : [];
-        if (blanks)
-        {
-            more.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)) { Blocked = blocked });
-        }
-
-        if (device.Can(MediaOperations.Folder))
-        {
-            more.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
+            inline.Add(reset);
+            media.Add(reset);
         }
 
         // A tape drive with keys, as the PET's Datasettes have, presses them on the tape in it. Others record to a
         // file named first. Either way a recording is a changed tape, saved as a disk is.
-        List<TreeAction> keys = [];
         if (running && device.Kind == DeviceKind.TapeDrive && device.Can(MediaOperations.Keys))
         {
             keys.Add(new("record", "Record", () => Act(device, "record")));
@@ -410,58 +411,68 @@ internal sealed partial class MachinePane : ScrollViewer
             keys.Add(new("record", "Record to...", () => _ = Record(device)));
         }
 
-        if (running && cartridge && device.ResetRequired)
-        {
-            inline.Add(new("debug-restart", "Reset to Start", () => Try(() =>
-            {
-                if (!ResetCartridge(host, _session.Host, device))
-                {
-                    _window.Notify($"Retrocore: {device.Info.Name} changed since Reset to Start was offered, so nothing was reset.", "warning");
-                }
-
-                Refresh();
-            })));
-        }
-
         if (device.Media?.Changed == true && device.Can(MediaOperations.Save))
         {
-            inline.Add(new("save", "Save Image", () => _ = Save(device)));
+            TreeAction save = new("save", "Save Image", () => _ = Save(device));
+            inline.Add(save);
+            image.Add(save);
         }
 
         if (filled && device.Can(MediaOperations.Eject))
         {
-            inline.Add(new("eject", "Eject", () => Act(device, "eject")) { Blocked = blocked });
+            TreeAction eject = new("eject", "Eject", () => Act(device, "eject")) { Blocked = blocked };
+            inline.Add(eject);
+            media.Add(eject);
         }
 
-        List<IReadOnlyList<TreeAction>> menu = [more, keys];
-        if (device.Media is { } media && device.Can(MediaOperations.WriteProtect))
+        if (device.Can(MediaOperations.Insert))
         {
-            menu.Add([new(Icon: null, media.WriteProtected ? "Allow Writes" : "Write Protect", () => Act(device, "writeProtect", new JsonObject
-            {
-                ["writeProtected"] = !media.WriteProtected
-            }))]);
+            string medium = cartridge ? "Cartridge" : device.Kind == DeviceKind.TapeDrive ? "Tape" : "Disk";
+            string title = $"Insert {(filled ? "Another" : "a")} {medium}...";
+            TreeAction insert = new("add", title, () => _ = Insert(device)) { Blocked = blocked };
+            if (!filled && missing is null) { inline.Add(insert); }
+            media.Add(insert);
+        }
+
+        if (blanks)
+        {
+            media.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)) { Blocked = blocked });
+        }
+
+        if (device.Can(MediaOperations.Folder))
+        {
+            media.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
         }
 
         if ((running || device.Media?.Changed == true) && filled && device.Can(MediaOperations.Save))
         {
             string saveAs = device.Kind == DeviceKind.TapeDrive ? "Save Tape As..." : "Save Disk As...";
-            menu.Add([new(Icon: null, saveAs, () => _ = SaveAs(device))]);
-        }
-
-        if (device.CanBrowse)
-        {
-            menu.Add([new("files", "Browse Files", () => _window.ShowMedia().OpenDrive(device.Id))]);
-        }
-
-        if (filled && device.Can(MediaOperations.Save))
-        {
-            menu.Add([new("history", "Show History...", () => _ = ShowHistory(device))]);
+            image.Add(new(Icon: null, saveAs, () => _ = SaveAs(device)));
         }
 
         // Revert reads the image again in place of the disk, through the drive's insert, with Undo.
         if ((running || device.Media?.Changed == true) && device.Kind != DeviceKind.Cartridge && snapshot.FromImageIds.Contains(device.Id))
         {
-            menu.Add([new("discard", "Revert to Image", () => _ = RevertDrive(device, host))]);
+            image.Add(new("discard", "Revert to Image", () => _ = RevertDrive(device, host)));
+        }
+
+        if (filled && device.Can(MediaOperations.Save))
+        {
+            image.Add(new("history", "Show History...", () => _ = ShowHistory(device)));
+        }
+
+        if (device.CanBrowse)
+        {
+            other.Add(new("files", "Browse Files", () => _window.ShowMedia().OpenDrive(device.Id)));
+        }
+
+        if (device.Media is { } mounted && device.Can(MediaOperations.WriteProtect))
+        {
+            string protect = mounted.WriteProtected ? "Allow Writes" : "Write Protect";
+            other.Add(new(Icon: null, protect, () => Act(device, "writeProtect", new JsonObject
+            {
+                ["writeProtected"] = !mounted.WriteProtected,
+            })));
         }
 
         string label = cartridge ? "No cartridge" : device.Kind == DeviceKind.TapeDrive ? "No tape" : "Empty";
@@ -485,7 +496,7 @@ internal sealed partial class MachinePane : ScrollViewer
             Revision = cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
             ShowsActions = true,
             Inline = inline,
-            Menu = menu,
+            Menu = [media, keys, image, other],
 
             // A click opens the drive's details.
             State = TreeState.Collapsed,
@@ -515,6 +526,8 @@ internal sealed partial class MachinePane : ScrollViewer
             new("save", "Save", () => _ = Send(args => _session.Device(device.Id, "save", args), Which(), Still)),
         ];
 
+        TreeAction saveAs = new(Icon: null, "Save Disk As...", () => _ = SaveAs(device, ejected: ejected, still: Still));
+
         if (device.Can(MediaOperations.Insert))
         {
             inline.Add(new("redo", "Insert Again", () => _ = InsertAgain(device, ejected, file, Still)));
@@ -532,7 +545,7 @@ internal sealed partial class MachinePane : ScrollViewer
             IconColour = Palette.Seeking,
             ShowsActions = true,
             Inline = inline,
-            Menu = [[new(Icon: null, "Save Disk As...", () => _ = SaveAs(device, ejected: ejected, still: Still))]],
+            Menu = [[inline[0], saveAs, .. inline.Skip(1)]],
         };
     }
 

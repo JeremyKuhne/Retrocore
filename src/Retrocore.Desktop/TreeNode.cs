@@ -121,6 +121,13 @@ internal sealed class TreeNode
     internal IReadOnlyList<TreeAction> Inline { get; init; } = [];
 
     /// <summary>
+    ///  Gets the groups of the row's whole menu: the actions of its icon buttons first, unless <see cref="Menu"/> has
+    ///  them in a group of its own.
+    /// </summary>
+    internal IReadOnlyList<IReadOnlyList<TreeAction>> AllActions =>
+        [[.. Inline.Where(action => !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
+
+    /// <summary>
     ///  Gets the row's context menu, in groups separated by lines.
     /// </summary>
     internal IReadOnlyList<IReadOnlyList<TreeAction>> Menu { get; init; } = [];

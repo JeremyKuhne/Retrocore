@@ -445,7 +445,7 @@ internal sealed partial class MachinePane
             Tooltip = path is not null ? $"**{Tip.Escape(Path.GetFileName(path))}**\n\n{Tip.Escape(path)}" : row is null ? null : HardwareTooltip(row),
             ShowsActions = true,
             Inline = [name is null ? insert : eject],
-            Menu = name is null ? [basics] : [[insert, .. basics]],
+            Menu = name is null ? [[insert, .. basics]] : [[eject, insert, .. basics]],
         };
     }
 

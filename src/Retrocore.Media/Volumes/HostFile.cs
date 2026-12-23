@@ -45,6 +45,37 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
             : (name, null, null);
     }
 
+    /// <summary>
+    ///  Takes the name of a Commodore file's copy apart: the file's own name, and its type when that is the copy's
+    ///  extension.
+    /// </summary>
+    /// <param name="name">The copy's name, without its folder.</param>
+    /// <returns>
+    ///  The name, its letters in capitals but for the characters that stand for shifted ones, and <c>PRG</c>, <c>SEQ</c>
+    ///  or <c>USR</c>. A name with another extension, or none, is the file's own, whole.
+    /// </returns>
+    public static (string Name, string? Type) ParseCommodoreName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string type = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        return type is "PRG" or "SEQ" or "USR" && name.Length > type.Length + 1
+            ? (NameRule.Capitals(OriginalName(name[..^(type.Length + 1)])), type)
+            : (NameRule.Capitals(name), null);
+    }
+
+    /// <summary>
+    ///  Reads the <c>.inf</c> file beside an Acorn file's copy, as <see cref="Inf"/> has one.
+    /// </summary>
+    /// <param name="inf">The text.</param>
+    /// <returns>The file's own name, with its directory if it has one, and its addresses and lock.</returns>
+    /// <exception cref="InvalidDataException">The text is not an <c>.inf</c> description.</exception>
+    public static (string Name, MediaFileOptions Options) ParseInf(string inf)
+    {
+        ArgumentNullException.ThrowIfNull(inf);
+        (string name, uint load, uint execute, bool locked) = Acorn.AcornTapeFile.ParseInf(inf);
+        return (name, new(Address: load, ExecutionAddress: execute, Locked: locked));
+    }
+
     // Undoes SafeName.
     private static string OriginalName(string name)
     {

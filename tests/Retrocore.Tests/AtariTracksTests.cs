@@ -24,9 +24,15 @@ public class AtariTracksTests
 {
     private const ushort Buffer = 0x4000;
 
-    // An image with the layout of those found, made without the writer: each track's record is a header, the sector list, the
-    // data and the chunks after it.
-    private static byte[] Image(byte density, uint flags, params (int Track, AtxTestSector[] Sectors)[] tracks)
+    /// <summary>
+    ///  Makes an ATX with the layout of those found, without the writer: each track's record is a header, the sector
+    ///  list, the data and the chunks after it.
+    /// </summary>
+    /// <param name="density">The density: 0 single, 1 enhanced, 2 double.</param>
+    /// <param name="flags">Each track's flags.</param>
+    /// <param name="tracks">The tracks, with their sectors.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Image(byte density, uint flags, params (int Track, AtxTestSector[] Sectors)[] tracks)
     {
         List<byte> image = [.. "AT8X"u8, 1, 0, 1, 0, .. new byte[10], density, .. new byte[9], 48, 0, 0, 0, .. new byte[16]];
         int size = density == 2 ? 256 : 128;

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
@@ -28,7 +30,7 @@ namespace Retrocore.Media.Commodore;
 ///   file holds at least a byte: how the DOS writes and reads back an empty one is not checked here.
 ///  </para>
 /// </remarks>
-public sealed class CbmDosDisk
+public sealed partial class CbmDosDisk
 {
     /// <summary>
     ///  The directory's track.
@@ -46,6 +48,8 @@ public sealed class CbmDosDisk
     public const int MaximumNameLength = 16;
 
     private const byte Padding = 0xA0;
+    private const byte Closed = 0x80;
+    private const byte Locked = 0x40;
     private const int EntrySize = 32;
     private const int EntriesPerSector = GcrLayout.SectorSize / EntrySize;
     private const int FileInterleave = 10;
@@ -158,12 +162,15 @@ public sealed class CbmDosDisk
                 files.Add(new(
                     Text(entry.Slice(5, MaximumNameLength)),
                     (CbmDosFileType)(entry[2] & 0x07),
-                    (entry[2] & 0x80) != 0,
+                    (entry[2] & Closed) != 0,
                     entry[3],
                     entry[4],
                     entry[0x1E] | (entry[0x1F] << 8))
                 {
-                    IsLocked = (entry[2] & 0x40) != 0
+                    IsLocked = (entry[2] & Locked) != 0,
+                    Place = (sector * EntriesPerSector) + index,
+                    Side = (entry[0x15], entry[0x16]),
+                    RecordLength = entry[0x17]
                 });
             }
 
@@ -300,54 +307,12 @@ public sealed class CbmDosDisk
 
         // Work on a copy, so a full disk or directory leaves the disk as it was.
         CbmDosDisk work = new((byte[])_sectors.Clone());
-        (int entryTrack, int entrySector, int entryIndex) = work.FreeEntry()
-            ?? throw new IOException("The disk's directory is full.");
-
-        int blocks = (data.Length + BlockData - 1) / BlockData;
-        if (blocks > work.BlocksFree)
-        {
-            throw new IOException($"The disk is full: {key} needs {blocks} blocks, and {work.BlocksFree} are free.");
-        }
-
-        (int Track, int Sector)[] chain = new (int, int)[blocks];
-        (int track, int sector) = (0, 0);
-        for (int i = 0; i < blocks; i++)
-        {
-            (track, sector) = work.Allocate(i == 0 ? null : (track, sector));
-            chain[i] = (track, sector);
-        }
-
-        for (int i = 0; i < blocks; i++)
-        {
-            Span<byte> block = work.Sector(chain[i].Track, chain[i].Sector);
-            block.Clear();
-            ReadOnlySpan<byte> part = data[(i * BlockData)..Math.Min(data.Length, (i + 1) * BlockData)];
-            part.CopyTo(block[2..]);
-            if (i + 1 < blocks)
-            {
-                block[0] = (byte)chain[i + 1].Track;
-                block[1] = (byte)chain[i + 1].Sector;
-            }
-            else
-            {
-                block[1] = (byte)(part.Length + 1);
-            }
-        }
-
-        Span<byte> entry = work.Sector(entryTrack, entrySector).Slice(entryIndex * EntrySize, EntrySize);
-        entry[2..].Clear();
-        entry[2] = (byte)(0x80 | (int)type);
-        entry[3] = (byte)chain[0].Track;
-        entry[4] = (byte)chain[0].Sector;
-        entry.Slice(5, MaximumNameLength).Fill(Padding);
-        nameBytes.CopyTo(entry[5..]);
-        entry[0x1E] = (byte)blocks;
-        entry[0x1F] = (byte)(blocks >> 8);
+        work.Store(nameBytes, (byte)(Closed | (int)type), data, there: null, new bool[GcrLayout.Sectors]);
         work._sectors.CopyTo(_sectors, 0);
     }
 
     // The next free directory entry, adding a directory sector when the last is full; null when track 18 is full.
-    private (int Track, int Sector, int Index)? FreeEntry()
+    private (int Track, int Sector, int Index)? FreeEntry(ReadOnlySpan<bool> blocked)
     {
         int last = 1;
         foreach ((int track, int sector, int index) in Entries())
@@ -360,7 +325,11 @@ public sealed class CbmDosDisk
         for (int step = 0; step < sectors; step++)
         {
             int candidate = (last + DirectoryInterleave + step) % sectors;
-            if (!IsFree(DirectoryTrack, candidate)) { continue; }
+            if (!IsFree(DirectoryTrack, candidate) || blocked[IndexOf(DirectoryTrack, candidate)])
+            {
+                continue;
+            }
+
             SetFree(DirectoryTrack, candidate, free: false);
             Span<byte> added = Sector(DirectoryTrack, candidate);
             added.Clear();
@@ -395,38 +364,40 @@ public sealed class CbmDosDisk
         Sector(track, sector).Slice(index * EntrySize, EntrySize);
 
     // Takes a free sector for a file's next block: on the previous block's track, ten sectors on, while it has one
-    // free, else on the track nearest the directory that has one.
-    private (int Track, int Sector) Allocate((int Track, int Sector)? previous)
+    // free, else on the track nearest the directory that has one. Null when no track has.
+    private (int Track, int Sector)? Allocate((int Track, int Sector)? previous, ReadOnlySpan<bool> blocked)
     {
-        if (previous is { } last && Bam(last.Track)[0] > 0)
+        if (previous is { } last && Take(last.Track, last.Sector + FileInterleave, blocked) is { } next)
         {
-            return Take(last.Track, last.Sector + FileInterleave);
+            return next;
         }
 
         for (int distance = 1; distance < GcrLayout.Tracks; distance++)
         {
             foreach (int candidate in (int[])[DirectoryTrack - distance, DirectoryTrack + distance])
             {
-                if (candidate is >= 1 and <= GcrLayout.Tracks && Bam(candidate)[0] > 0) { return Take(candidate, 0); }
+                if (candidate is < 1 or > GcrLayout.Tracks) { continue; }
+                if (Take(candidate, 0, blocked) is { } taken) { return taken; }
             }
         }
 
-        throw new InvalidOperationException("No sector is free, though the free blocks were counted.");
+        return null;
     }
 
-    // Takes the first free sector on a track at or after a sector, wrapping round.
-    private (int Track, int Sector) Take(int track, int from)
+    // Takes the first free sector on a track at or after a sector, wrapping round. The DOS takes none on a track that
+    // its count says is full, whatever the bits say.
+    private (int Track, int Sector)? Take(int track, int from, ReadOnlySpan<bool> blocked)
     {
         int sectors = GcrLayout.SectorsOn(track);
-        for (int step = 0; step < sectors; step++)
+        for (int step = 0; step < sectors && Bam(track)[0] != 0; step++)
         {
             int sector = (from + step) % sectors;
-            if (!IsFree(track, sector)) { continue; }
+            if (!IsFree(track, sector) || blocked[IndexOf(track, sector)]) { continue; }
             SetFree(track, sector, free: false);
             return (track, sector);
         }
 
-        throw new InvalidOperationException($"Track {track} has no free sector, though its count says it has.");
+        return null;
     }
 
     private Span<byte> Bam(int track) => Sector(DirectoryTrack, 0).Slice(4 * track, 4);
@@ -438,19 +409,23 @@ public sealed class CbmDosDisk
         if (IsFree(track, sector) == free) { return; }
         Span<byte> bam = Bam(track);
         bam[1 + (sector >> 3)] ^= (byte)(1 << (sector & 7));
-        bam[0] = (byte)(bam[0] + (free ? 1 : -1));
+
+        // A count that was wrong stays one that the bits allow.
+        int bits = BitOperations.PopCount((uint)(bam[1] | (bam[2] << 8) | (bam[3] << 16)));
+        bam[0] = (byte)Math.Clamp(bam[0] + (free ? 1 : -1), 0, bits);
     }
 
     private static bool IsSector(int track, int sector) =>
         track is >= 1 and <= GcrLayout.Tracks && sector >= 0 && sector < GcrLayout.SectorsOn(track);
 
     private Span<byte> Sector(int track, int sector) =>
-        _sectors.AsSpan((GcrLayout.FirstSector(track) + sector) * GcrLayout.SectorSize, GcrLayout.SectorSize);
+        _sectors.AsSpan(IndexOf(track, sector) * GcrLayout.SectorSize, GcrLayout.SectorSize);
 
-    // A name or ID as the DOS stores it: upper case, each character its PETSCII code, refusing characters outside ASCII
-    // (some upper-case into it), the characters the DOS's command parser reads as punctuation or wildcards, a leading @
-    // (save and replace) and a name of $ alone.
-    private static byte[] Petscii(string text, string parameter, int minimum, int maximum)
+    // A name or ID as the DOS stores it: upper case, each character its PETSCII code, refusing characters past ] (some
+    // outside ASCII upper-case to one before it), the characters the DOS's command parser reads as punctuation or wildcards, a leading @
+    // (save and replace) and a name of $ alone. A name of a file that a disk has can have the shifted characters too,
+    // from $A1, each as the character with its code, which Text gives, and ^ and _, which are arrows.
+    private static byte[] Petscii(string text, string parameter, int minimum, int maximum, bool shifted = false)
     {
         ArgumentNullException.ThrowIfNull(text, parameter);
         if (text.Length < minimum || text.Length > maximum)
@@ -468,6 +443,12 @@ public sealed class CbmDosDisk
         byte[] bytes = new byte[text.Length];
         for (int i = 0; i < text.Length; i++)
         {
+            if (shifted && text[i] is (> (char)Padding and <= (char)0xFF) or '^' or '_')
+            {
+                bytes[i] = (byte)text[i];
+                continue;
+            }
+
             char c = char.ToUpperInvariant(text[i]);
             if (text[i] > 0x7F || c is < ' ' or > ']' or '"' or ',' or ':' or '*' or '?' or '=' || (i == 0 && c == '@'))
             {

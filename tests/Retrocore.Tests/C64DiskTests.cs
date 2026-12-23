@@ -457,8 +457,13 @@ public class C64DiskTests
         }
     }
 
-    // Sends a command to the drive's command channel and prints its answer: RESULT, the number and the message.
-    private static string Command(C64Machine machine, string command)
+    /// <summary>
+    ///  Sends a command to the drive's command channel and prints its answer: RESULT, the number and the message.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="command">The command.</param>
+    /// <returns>The screen, its lines joined.</returns>
+    internal static string Command(C64Machine machine, string command)
     {
         // The program clears the screen first, so only its answer shows; BASIC's lines take 80 characters at most.
         string open = "OPEN15,8,15,\"" + command + "\"";
@@ -507,5 +512,10 @@ public class C64DiskTests
         return stream.ToArray();
     }
 
-    private static string Screen(C64Machine machine) => string.Join('\n', machine.ReadTextScreen());
+    /// <summary>
+    ///  Gets the text screen.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>Its lines.</returns>
+    internal static string Screen(C64Machine machine) => string.Join('\n', machine.ReadTextScreen());
 }

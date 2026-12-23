@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
@@ -148,6 +149,21 @@ internal static class MediaExplorerFixtures
     /// <param name="sector">The sector.</param>
     /// <returns>The sector.</returns>
     internal static Span<byte> AtrSector(byte[] image, int sector) => image.AsSpan(16 + ((sector - 1) * 128), 128);
+
+    /// <summary>
+    ///  Builds a Portable Disk Drive's disk, which is only read, with one file.
+    /// </summary>
+    /// <returns>The image.</returns>
+    internal static byte[] Portable()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        directory.Format();
+        directory.Create(bank: 0, TpddNames.FromText("NOTE  .DO"), (byte)'F');
+        directory.Append(new byte[2000]);
+        directory.EndWrite();
+        return disk.Snapshot().Image.ToArray();
+    }
 
     /// <summary>
     ///  Builds a trimmed SSD with one DFS file.

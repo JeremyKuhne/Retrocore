@@ -413,6 +413,20 @@ internal static class MediaCommand
         string? problem = null;
         Change(image, number, error, volume =>
         {
+            if (!text && FilePreview.IsCommodore(volume.FileSystem))
+            {
+                (own, string? kind) = HostFile.ParseCommodoreName(Path.GetFileName(file));
+                if (!given) { name = own; }
+                options = options with { Type = options.Type ?? kind };
+            }
+
+            if (!text && FilePreview.IsAcorn(volume.FileSystem) && VolumeImport.Description(file) is { } description)
+            {
+                (own, MediaFileOptions described) = HostFile.ParseInf(description);
+                if (!given) { name = own; }
+                options = new(options.Type, options.Address ?? described.Address, described.ExecutionAddress, described.Locked);
+            }
+
             if (text)
             {
                 ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)
@@ -858,10 +872,10 @@ internal static class MediaCommand
         output.WriteLine(Describe(volume));
         output.WriteLine($"Each letter is a {map.Unit}: # a file's or subdirectory's, . free, D the directory's, S the system's, ? in use by no file, - outside the volume, ! a problem{(path is null ? "" : $", and @ {Printable(path)}'s")}");
         int digits = $"{map.Sectors.Count}".Length;
-        for (int start = 0; start < map.Sectors.Count; start += map.PerTrack)
+        for (int track = 0; track < map.Tracks; track++)
         {
-            output.Write($"{(map.HasTracks ? start / map.PerTrack : start)}  ".PadLeft(digits + 2));
-            for (int index = start; index < Math.Min(start + map.PerTrack, map.Sectors.Count); index++)
+            output.Write($"{(map.HasTracks ? track + map.FirstTrack : map.IndexOf(track, 0) + map.First)}  ".PadLeft(digits + 2));
+            for (int place = 0; map.IndexOf(track, place) is >= 0 and int index; place++)
             {
                 output.Write(Letter(map.Sectors[index]));
             }

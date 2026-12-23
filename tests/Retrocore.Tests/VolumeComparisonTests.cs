@@ -22,7 +22,10 @@ public sealed class VolumeComparisonTests
         {
             string extension = kind.Extensions[0];
             IEditableVolume made = Open(NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK"), extension);
-            (string one, string two, string three) = (made.FitName("ONE"), made.FitName("TWO"), made.FitName("THREE"));
+
+            // An Acorn's path has the directory too.
+            string root = kind.Id == "acorn" ? "$." : "";
+            (string one, string two, string three) = (root + made.FitName("ONE"), root + made.FitName("TWO"), root + made.FitName("THREE"));
             made = Open(made.Write(one, Contents(600, seed: 1)), extension);
             made = Open(made.Write(two, Contents(700, seed: 2)), extension);
             VolumeComparison same = VolumeComparison.Compare(made, Open(made.Write(one, made.Read(one), overwrite: true), extension));

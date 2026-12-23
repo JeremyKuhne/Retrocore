@@ -76,10 +76,13 @@ public static class MediaRecognizer
         // Only an Alto pack has its size and a directory's label on its second sector.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
 
-        if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
+        if (D64Format.IsD64(image) && Commodore(image) is { } commodore)
         {
             readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
+
+        // Atari's sectors alone, of a disk of 720 or 1,040.
+        if (image.Length is 720 * 128 or 1040 * 128) { readings.AddRange(Atari(image, "XFD")); }
 
         if (TpddVolumes.IsImage(image.Length) && Attempt(() => TpddVolumes.Read(image)) is { } portable)
         {
@@ -90,7 +93,12 @@ public static class MediaRecognizer
         bool named = doubleSided || kind == "SSD";
         List<IMediaVolume> sides =
         [
-            .. AcornVolumes.Sides(image, doubleSided).Select(side => AcornVolumes.Read(side, named)).OfType<IMediaVolume>()
+            .. AcornVolumes.Sides(image, doubleSided)
+                .Select((sectors, side) => AcornVolumes.Read(
+                    sectors,
+                    named,
+                    (changed, needed) => AcornVolumes.With(image, doubleSided, side, changed, needed)))
+                .OfType<IMediaVolume>()
         ];
 
         if (sides.Count != 0) { readings.Add(new(doubleSided ? "DSD" : "SSD", sides, [])); }
@@ -228,13 +236,13 @@ public static class MediaRecognizer
             List<string> notes = [.. (sectors?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
             return Or(
                 "G64",
-                sectors is { } read && CommodoreVolumes.Read(read.Image) is { } volume ? [new("G64", [volume], notes)] : [],
+                sectors is { } read && Gcr(image, read.Image, read.Unreadable) is { } volume ? [new("G64", [volume], notes)] : [],
                 notes);
         }
 
         if (G64Format.IsG71(image)) { return Or("G71", []); }
-        if (AtariDisk.IsAtr(image)) { return Or("ATR", []); }
-        if (AtariDisk.IsAtx(image)) { return Or("ATX", []); }
+        if (AtariDisk.IsAtr(image)) { return Or("ATR", Atari(image, "ATR")); }
+        if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Or("T64", []); }
         if (TapFormat.IsTap(image)) { return Or("TAP", []); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
@@ -248,6 +256,35 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // The reading of an Atari's disk, when it is one of its DOS.
+    private static List<MediaReading> Atari(byte[] image, string format) =>
+        Attempt(() => AtariVolumes.Read(image)) is { } volume ? [new(format, [volume], [])] : [];
+
+    // A D64's volume. Its error codes, one for each sector, are kept, and one over 1 marks its sector damaged.
+    private static IMediaVolume? Commodore(byte[] image)
+    {
+        byte[] codes = image[D64Format.Size..];
+        return CommodoreVolumes.Read(
+            image,
+            index => index < codes.Length && codes[index] > 1,
+            changed => [.. changed, .. codes]);
+    }
+
+    // A G64's volume, whose sectors change where they are on its tracks.
+    private static IMediaVolume? Gcr(byte[] image, byte[] sectors, IReadOnlyList<string> unreadable)
+    {
+        bool[] bad = new bool[GcrLayout.Sectors];
+        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        {
+            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            {
+                bad[CbmDosDisk.IndexOf(track, sector)] = unreadable.Contains($"track {track}, sector {sector}");
+            }
+        }
+
+        return CommodoreVolumes.Read(sectors, index => bad[index], changed => G64Format.WithSectors(image, sectors, changed));
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
@@ -266,16 +303,22 @@ public static class MediaRecognizer
     private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
         List<string> notes = [.. lost, .. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
-        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]))], notes);
+        return Or(format, FloppyReadings(image, disk, format, notes), notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
         List<string> notes = [.. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
-        foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
-        {
-            readings.Add(new(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
-        }
+        readings.AddRange(FloppyReadings(image, disk, format, notes));
+    }
+
+    // Each volume is another way to read the disk, but for the two that an Acorn disk has on its sides.
+    private static List<MediaReading> FloppyReadings(byte[] image, FloppyDisk disk, string format, List<string> notes)
+    {
+        List<IMediaVolume> volumes = FloppyVolumes(image, disk, format);
+        return volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS")
+            ? [new(format, volumes, [.. notes, .. volumes.SelectMany(volume => AcornGaps(volume, disk)).Distinct()])]
+            : volumes.ConvertAll(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
     }
 
     // The tracks an Acorn volume has, by its catalogue, without all ten of DFS's sectors, which files read as zeros. The other systems' volumes
@@ -288,6 +331,33 @@ public static class MediaRecognizer
           select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
 
     private static bool IsAcorn(FloppySector sector) => sector.Sector < 10 && !sector.DoubleDensity && sector.Data.Length == 256;
+
+    // Writes the sectors of a DFS disk's side that differ.
+    private static void WriteAcorn(FloppyDisk disk, int side, byte[] before, byte[] changed)
+    {
+        for (int offset = 0; offset < changed.Length; offset += AcornDiskImage.SectorSize)
+        {
+            // The catalogue can count more sectors than the image has.
+            ReadOnlySpan<byte> data = changed.AsSpan(offset, AcornDiskImage.SectorSize);
+            bool same = offset < before.Length
+                ? data.SequenceEqual(before.AsSpan(offset, AcornDiskImage.SectorSize))
+                : !data.ContainsAnyExcept((byte)0);
+
+            if (same) { continue; }
+            int index = offset / AcornDiskImage.SectorSize;
+            FloppySector sector = AcornSector(disk, side, index)
+                ?? throw new InvalidDataException($"The change needs sector {index % AcornDiskImage.SectorsPerTrack} of track {index / AcornDiskImage.SectorsPerTrack}, which the image lacks, so it is not made.");
+
+            disk.Write(sector, data, sector.DataAddressMark);
+        }
+    }
+
+    // The sector of a DFS disk's side by its place, or null when the disk lacks it.
+    private static FloppySector? AcornSector(FloppyDisk disk, int side, int index)
+    {
+        (int track, int number) = Math.DivRem(index, AcornDiskImage.SectorsPerTrack);
+        return disk.Track(track, side).FirstOrDefault(sector => sector.Sector == number && IsAcorn(sector));
+    }
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {
@@ -304,7 +374,11 @@ public static class MediaRecognizer
         {
             bool doubleSided = disk.Sides > 1;
             found.AddRange(AcornVolumes.Sides(AcornDiskImage.Encode(disk, doubleSided).Bytes, doubleSided)
-                .Select(side => AcornVolumes.Read(side, named: false))
+                .Select((sectors, side) => AcornVolumes.Read(
+                    sectors,
+                    named: false,
+                    make is null ? null : (changed, _) => make(written => WriteAcorn(written, side, sectors, changed)),
+                    index => AcornSector(disk, side, index) is null or { CrcError: true }))
                 .OfType<IMediaVolume>());
         }
 

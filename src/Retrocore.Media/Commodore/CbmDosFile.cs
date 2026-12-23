@@ -19,4 +19,31 @@ public sealed record CbmDosFile(string Name, CbmDosFileType Type, bool IsClosed,
     ///  Gets whether the file is locked, the entry's bit 6, which a listing shows as <c>&lt;</c> after the type.
     /// </summary>
     public bool IsLocked { get; init; }
+
+    /// <summary>
+    ///  Gets where its entry is: its directory sector on track 18, times eight, and its place there.
+    /// </summary>
+    internal int Place { get; init; }
+
+    /// <summary>
+    ///  Gets the first of a relative file's side sectors, or on track 0 none.
+    /// </summary>
+    internal (int Track, int Sector) Side { get; init; }
+
+    /// <summary>
+    ///  Gets the length of a relative file's records.
+    /// </summary>
+    internal int RecordLength { get; init; }
+
+    /// <summary>
+    ///  Gets whether it is only a line of the directory, as many disks have between their files: a deleted entry that is
+    ///  listed and counts no blocks, wherever it leads.
+    /// </summary>
+    internal bool IsLine => Type == CbmDosFileType.Deleted && (Track == 0 || Blocks == 0);
+
+    /// <summary>
+    ///  Gets whether a file that is not relative has what only a relative one's entry should: sectors, or a kind of its
+    ///  own, that another system than the DOS gave it.
+    /// </summary>
+    internal bool HasMore => Type != CbmDosFileType.Relative && (Side.Track != 0 || RecordLength != 0);
 }

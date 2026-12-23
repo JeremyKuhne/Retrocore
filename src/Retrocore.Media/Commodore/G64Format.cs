@@ -158,6 +158,65 @@ public static class G64Format
         return [.. header, .. tracks];
     }
 
+    /// <summary>
+    ///  Changes sectors of a G64 image where they are on its tracks, as the drive writes them, and nothing else.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="before">The disk's sectors in order, as <see cref="D64Format.Write"/> reads them.</param>
+    /// <param name="after">The sectors as they are to be.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  A sector that is to change is not on its track, or what is written there does not read, or takes another's place.
+    /// </exception>
+    internal static byte[] WithSectors(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after)
+    {
+        byte[] changed = image.ToArray();
+        byte[] read = new byte[21 * GcrLayout.SectorSize];
+        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        {
+            int sectors = GcrLayout.SectorsOn(track);
+            Range all = (GcrLayout.FirstSector(track) * GcrLayout.SectorSize)..((GcrLayout.FirstSector(track) + sectors) * GcrLayout.SectorSize);
+            ReadOnlySpan<byte> old = before[all];
+            ReadOnlySpan<byte> next = after[all];
+            if (old.SequenceEqual(next)) { continue; }
+
+            // Tracks are two half-tracks apart. One that the image does not have has no cells.
+            int position = (track - 1) * 2;
+            int offset = position < image[9] ? BinaryPrimitives.ReadInt32LittleEndian(image[(HeaderSize + (position * 4))..]) : 0;
+            Span<byte> bits = offset == 0
+                ? []
+                : changed.AsSpan(offset + 2, BinaryPrimitives.ReadUInt16LittleEndian(image[offset..]));
+
+            bool[] found = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read);
+            for (int sector = 0; sector < sectors; sector++)
+            {
+                Range bytes = (sector * GcrLayout.SectorSize)..((sector + 1) * GcrLayout.SectorSize);
+                if (old[bytes].SequenceEqual(next[bytes])) { continue; }
+                found[sector] = true;
+                if (bits.IsEmpty || !GcrLayout.WriteSector(bits, bits.Length * 8, track, sector, next[bytes]))
+                {
+                    throw NotThere(track, sector);
+                }
+            }
+
+            // A sector that was cut short, or that a protection wrote over another, takes its neighbour's place too.
+            bool[] still = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read);
+            for (int sector = 0; sector < sectors; sector++)
+            {
+                Range bytes = (sector * GcrLayout.SectorSize)..((sector + 1) * GcrLayout.SectorSize);
+                if (still[sector] != found[sector] || (still[sector] && !read.AsSpan(bytes).SequenceEqual(next[bytes])))
+                {
+                    throw NotThere(track, sector);
+                }
+            }
+        }
+
+        return changed;
+
+        static InvalidDataException NotThere(int track, int sector) =>
+            new($"Track {track}, sector {sector} does not read on the disk, or would not once the track is changed, so it is not changed.");
+    }
+
     // The side and position on it of an image's half-track: the first 84 the disk's, the rest its second side's.
     private static (CommodoreDisk Side, int Position) Place(CommodoreDisk disk, CommodoreDisk? back, int position) =>
         position < CommodoreDisk.Positions || back is null ? (disk, position) : (back, position - CommodoreDisk.Positions);

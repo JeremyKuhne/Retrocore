@@ -35,7 +35,24 @@ public sealed record AcornTapeFile(
     {
         ArgumentNullException.ThrowIfNull(inf);
         ArgumentNullException.ThrowIfNull(data);
-        string[] fields = inf.Split(separator: (char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        (string name, uint load, uint execute, bool locked) = ParseInf(inf);
+        if (name.Length > 2 && name[1] == '.') { name = name[2..]; }
+        return new(name.Length > 10 ? name[..10] : name, load, execute, data, locked);
+    }
+
+    /// <summary>
+    ///  Reads a file's <c>.inf</c> description, as <see cref="FromInf"/> does.
+    /// </summary>
+    /// <param name="inf">The text.</param>
+    /// <returns>The whole name, the addresses, and whether the file is locked.</returns>
+    /// <exception cref="InvalidDataException">The text is not an <c>.inf</c> description.</exception>
+    internal static (string Name, uint LoadAddress, uint ExecutionAddress, bool Locked) ParseInf(string inf)
+    {
+        // A name with a space is in quotes.
+        inf = inf.TrimStart();
+        int quote = inf.StartsWith('"') ? inf.IndexOf('"', 1) : -1;
+        string? quoted = quote < 0 ? null : inf[1..quote];
+        string[] fields = (quoted is null ? inf : $"- {inf[(quote + 1)..]}").Split(separator: (char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (fields.Length < 3
             || !uint.TryParse(fields[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint load)
             || !uint.TryParse(fields[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint execute))
@@ -43,11 +60,9 @@ public sealed record AcornTapeFile(
             throw new InvalidDataException("An .inf file starts with a name, a load address and an execution address.");
         }
 
-        string name = fields[0];
-        if (name.Length > 2 && name[1] == '.') { name = name[2..]; }
         bool locked = fields.Skip(3).Any(field => field.Equals("L", StringComparison.OrdinalIgnoreCase)
             || field.Equals("Locked", StringComparison.OrdinalIgnoreCase));
 
-        return new(name.Length > 10 ? name[..10] : name, load, execute, data, locked);
+        return (quoted ?? fields[0], load, execute, locked);
     }
 }

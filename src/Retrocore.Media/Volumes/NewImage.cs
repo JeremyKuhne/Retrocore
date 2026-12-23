@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -50,6 +53,11 @@ public static class NewImage
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
+        new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
+        new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
+        new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
+        new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
@@ -94,6 +102,8 @@ public static class NewImage
                 kind.Id switch
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
+                    "commodore" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
+                    "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
@@ -119,6 +129,11 @@ public static class NewImage
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
+            "commodore" => Commodore(label, extension),
+            "atari" => Atari(720, 128, extension),
+            "atari-enhanced" => Atari(1040, 128, extension),
+            "atari-double" => Atari(720, 256, extension),
+            "acorn" => Acorn(label, extension),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
@@ -258,6 +273,30 @@ public static class NewImage
     {
         byte[] sectors = Blank(length);
         return extension == ".img" ? sectors : Trs80(KayproFormat.Read(sectors), extension);
+    }
+
+    // The DOS tells one disk from another by its ID alone, so each has one at random.
+    private static byte[] Commodore(string name, string extension)
+    {
+        const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)));
+        return extension == ".g64" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+    }
+
+    private static byte[] Atari(int sectors, int size, string extension)
+    {
+        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size)).Disk;
+        return extension == ".xfd" ? disk.ToXfd() : disk.ToAtr();
+    }
+
+    // 80 tracks, both sides of a two-sided disk with the title.
+    private static byte[] Acorn(string title, string extension)
+    {
+        bool doubleSided = AcornDiskImage.IsDoubleSided(extension);
+        AcornDfsDisk disk = AcornDfsDisk.Create();
+        disk.Title = title;
+        byte[] side = disk.ToImage();
+        return doubleSided ? AcornVolumes.With(AcornVolumes.With([], doubleSided, 0, side, side.Length), doubleSided, 1, side, side.Length) : side;
     }
 
     private static FloppyDisk Model4()

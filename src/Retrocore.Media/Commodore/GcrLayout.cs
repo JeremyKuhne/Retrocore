@@ -310,6 +310,69 @@ public static class GcrLayout
     }
 
     /// <summary>
+    ///  Writes over a sector's data block in the cells it has, as the drive does, and leaves the rest of the track.
+    /// </summary>
+    /// <param name="bits">The cells, packed eight to a byte.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="track">The track, 1-35.</param>
+    /// <param name="sector">The sector.</param>
+    /// <param name="data">Its new bytes.</param>
+    /// <returns>
+    ///  Whether a header names the sector and has a data block after it, whether or not that read. Each that does is
+    ///  written.
+    /// </returns>
+    internal static bool WriteSector(Span<byte> bits, int count, int track, int sector, ReadOnlySpan<byte> data)
+    {
+        bool written = false;
+        int position = 0;
+        Span<byte> header = stackalloc byte[6];
+        while (NextSync(bits, count, ref position, count * 2) is >= 0 and int start && start < count + 10)
+        {
+            bool valid = true;
+            int at = start;
+            foreach (ref byte value in header) { value = ReadByte(bits, count, ref at, ref valid); }
+            bool found = valid
+                && header[0] == 0x08
+                && (header[1] ^ header[2] ^ header[3] ^ header[4] ^ header[5]) == 0
+                && (header[2], header[3]) == (sector, track);
+
+            if (!found) { continue; }
+            position = at;
+            if (NextSync(bits, count, ref position, count * 2) is not (>= 0 and int block))
+            {
+                break;
+            }
+
+            at = block;
+            if (ReadByte(bits, count, ref at, ref valid) != 0x07 || !valid) { continue; }
+            byte sum = 0;
+            foreach (byte value in data)
+            {
+                WriteByte(bits, count, ref at, value);
+                sum ^= value;
+            }
+
+            WriteByte(bits, count, ref at, sum);
+            position = at;
+            written = true;
+        }
+
+        return written;
+    }
+
+    // Writes a byte as ten cells.
+    private static void WriteByte(Span<byte> bits, int count, ref int position, byte value)
+    {
+        int code = Encode(value);
+        for (int cell = 9; cell >= 0; cell--, position++)
+        {
+            int at = position % count;
+            byte mask = (byte)(0x80 >> (at & 7));
+            bits[at >> 3] = (byte)((code >> cell & 1) != 0 ? bits[at >> 3] | mask : bits[at >> 3] & ~mask);
+        }
+    }
+
+    /// <summary>
     ///  Gets whether a track holds a sync, a run of at least ten 1s, as anything the drive wrote there has.
     /// </summary>
     /// <param name="bits">The cells, packed eight to a byte.</param>

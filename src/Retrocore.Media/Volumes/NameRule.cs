@@ -81,13 +81,27 @@ internal sealed record NameRule(
         string end = extension.Length == 0 ? "" : $"{Mark}{extension}";
         string digits = number == 1 ? "" : number.ToString(CultureInfo.InvariantCulture);
         int room = Math.Min(LongestStem, Longest - end.Length) - digits.Length;
-        return $"{(stem.Length > room ? stem[..room].TrimEnd(' ', '.') : stem)}{digits}{end}";
+        if (stem.Length > room) { stem = stem[..room].TrimEnd(' ', '.'); }
+        return $"{(stem.Length == 0 ? "A" : stem)}{digits}{end}";
     }
+
+    /// <summary>
+    ///  Makes a name's letters capitals, and leaves every character that is not ASCII, which a system can have as another.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name in capitals.</returns>
+    internal static string Capitals(string name) => string.Create(name.Length, name, (capitals, from) =>
+    {
+        for (int index = 0; index < from.Length; index++)
+        {
+            capitals[index] = char.IsAsciiLetterLower(from[index]) ? (char)(from[index] - 0x20) : from[index];
+        }
+    });
 
     private string Clean(string text)
     {
         using ValueStringBuilder clean = new(stackalloc char[64]);
-        foreach (char character in KeepsCase ? text.Trim() : text.Trim().ToUpperInvariant())
+        foreach (char character in KeepsCase ? text.Trim() : Capitals(text.Trim()))
         {
             if (Allows(character)) { clean.Append(character); } else if (InPlace is { } other) { clean.Append(other); }
         }

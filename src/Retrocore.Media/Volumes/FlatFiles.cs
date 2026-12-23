@@ -59,7 +59,7 @@ internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Whether it can.</returns>
-    private bool Takes(string name)
+    protected bool Takes(string name)
     {
         try
         {

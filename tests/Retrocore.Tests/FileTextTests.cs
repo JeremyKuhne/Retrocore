@@ -32,6 +32,9 @@ public class FileTextTests
     [DataRow("ProDOS", "TXT", 4, "AB\rC\u00C4\rD", "AB\nC\\xC4\nD", "XB\rC\u00C4\rD")]
     [DataRow("ProDOS", "TXT", 4, "AB\nC\nD\rE", "AB\nC\nD\\x0DE", "XB\nC\nD\rE")]
     [DataRow("ProDOS", "TXT", 4, "A\\x41\r", "A\\x5Cx41\n", "X\\x41\r")]
+    [DataRow("Commodore DOS 2", "SEQ", 1, "AB\\\r\u0093THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\r", "AB£\n\\x93THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\n", "XB\\\r\u0093THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\r")]
+    [DataRow("Commodore DOS 2", "SEQ", 1, "\u00C1B^\rC", "Ab↑\nc", "\u00D8B^\rC")]
+    [DataRow("Commodore DOS 2", "SEQ", 1, "\u00C1\u00C2_\r", "AB←\n", "\u00D8\u00C2_\r")]
     [DataRow("SOS", "TXT", 4, "A\r\u0009B\r\0\0", "A\n\tB\n", "X\r\u0009B\r\0\0")]
     public void EveryByteIsThere(string system, string type, int code, string stored, string text, string changed)
     {
@@ -125,7 +128,7 @@ public class FileTextTests
         // Records, and what is neither text nor a program.
         Refuses("ProDOS", "TXT", 4, [0x41, 0, 0, 0x41]);
         Refuses("DOS 3.3", "B", code: null, [1, 2, 3, 0]);
-        Refuses("Commodore 1541", "SEQ", code: null, "A"u8.ToArray());
+        Refuses("Macintosh HFS", "", code: null, "A"u8.ToArray());
 
         // A file with nothing in it is text only where its type can be text's.
         Refuses("DOS 3.3", "I", code: null, []);

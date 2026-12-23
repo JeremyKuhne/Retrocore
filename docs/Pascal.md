@@ -143,8 +143,7 @@ processor's RAM. What differs from Apple Pascal:
   SEG name the memory code runs from, such as `P-Code card GROM $6308`.
 - A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
   `XJP` have only an offset into the segment's constants, in words.
-- The debugger doesn't read IV.0's compiler listings or code files, so there are no source breakpoints or names of
-  variables.
+- The debugger doesn't read IV.0's compiler listings, so there are no source breakpoints or names of variables.
 
 At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.
 
@@ -180,7 +179,26 @@ At a prompt the interpreter waits for a key in the card's ROM, and runs no p-cod
 
 A code file is a file's path, or a disk and the file's name: `--pascal disassemble APPLE3.dsk HILBERT.CODE HILBERT.2`.
 
-The libraries behind them are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
+### The p-System's
+
+`catalog`, `extract`, `segments` and `disassemble` (to the console, not to a source) also read the p-System IV.0's
+volumes, from a `.dsk` sector dump of a TI-99/4A disk, and its code files:
+
+```
+Retrocore.Debug --pascal disassemble EDT-FIL.DSK SYSTEM.FILER FILERPRO.1
+```
+
+`segments` adds the units a program or unit uses and the numbers its code calls them by. `disassemble` shows the names
+of the segments that calls go to, the strings that `LCO` loads and where an `XJP` goes for each case, and shows
+assembled procedures as TMS 9900 code. The other commands are for Apple Pascal's code files only, and say so. A file
+whose dictionary or segments don't make sense, as in a damaged dump, is refused.
+
+The libraries behind them are `PSystemVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
+`Retrocore.Pascal`, from the p-System's Internal Architecture guide.
+
+### The libraries
+
+The libraries behind Apple's are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
 `Retrocore.Media`, and the
 p-code and its disassembler in `Retrocore.Pascal`.
 

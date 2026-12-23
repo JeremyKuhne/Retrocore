@@ -17,7 +17,9 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c> or <c>.woz</c> image.
+///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c> or <c>.woz</c> image,
+///   or a p-System IV.0 volume of a TI-99/4A disk, as a <c>.dsk</c> image. The p-System's files can be listed,
+///   extracted and disassembled, and no more.
 ///  </para>
 ///  <para>
 ///   <c>--pascal disassemble code output.asm</c> writes the code file as p-code source (see
@@ -28,7 +30,7 @@ namespace Retrocore.Debug;
 ///   <c>--pascal catalog disk [--json]</c> lists the files. <c>--pascal extract disk NAME output [--raw]</c> writes
 ///   one, a text file as plain text unless <c>--raw</c>. <c>--pascal segments code</c> lists a code file's segments
 ///   and procedures, and <c>--pascal disassemble code [SEGMENT[.PROCEDURE]]</c> disassembles them: p-code as p-code,
-///   and assembled procedures as 6502 code from offset 0. A code file is a file's path, or a disk and the file's
+///   and assembled procedures as 6502 code from offset 0, or as the TMS 9900's in a IV.0 code file. A code file is a file's path, or a disk and the file's
 ///   name.
 ///  </para>
 ///  <para>
@@ -70,8 +72,10 @@ internal static partial class PascalCommand
             {
                 ["catalog", string disk, .. string[] rest] => Catalog(disk, rest.Contains("--json")),
                 ["extract", string disk, string name, string output, .. string[] rest] => Extract(disk, name, output, rest.Contains("--raw")),
+                ["segments", .. string[] rest] when PSystemFile(rest, out _) is { } file => Segments(file),
                 ["segments", .. string[] rest] when CodeFile(rest, out _) is { } file => Segments(file),
                 ["disassemble", .. string[] rest] when rest.Any(IsSource) => DisassembleToSource(rest),
+                ["disassemble", .. string[] rest] when PSystemFile(rest, out string? which) is { } file => Disassemble(file, which),
                 ["disassemble", .. string[] rest] when CodeFile(rest, out string? which) is { } file => Disassemble(file, which),
                 ["assemble", string source, string output] => Assemble(source, output),
                 ["sos", string output, string name, .. string[] rest] when rest.Contains("--from") || rest.Contains("--add") => Sos(output, name, rest),
@@ -97,7 +101,7 @@ internal static partial class PascalCommand
     /// </summary>
     /// <param name="path">The image's path.</param>
     /// <returns>The volume.</returns>
-    /// <exception cref="InvalidDataException">The image holds neither a Pascal nor a SOS volume.</exception>
+    /// <exception cref="InvalidDataException">The image holds no volume of Pascal, SOS or the p-System.</exception>
     internal static PascalDisk Open(string path)
     {
         bool proDos = path.EndsWith(".po", StringComparison.OrdinalIgnoreCase);
@@ -110,7 +114,9 @@ internal static partial class PascalCommand
 
         return PascalVolume.IsPascalVolume(image, proDos)
             ? new PascalDisk(PascalVolume.Read(image, proDos))
-            : new PascalDisk(SosVolume.Read(image, proDos));
+            : PSystemVolume.IsVolume(image)
+                ? new PascalDisk(PSystemVolume.Read(image))
+                : new PascalDisk(SosVolume.Read(image, proDos));
     }
 
     // A disk image's SOS volume.
@@ -169,7 +175,17 @@ internal static partial class PascalCommand
         Path.GetExtension(path).ToUpperInvariant() is ".DSK" or ".DO" or ".PO" or ".WOZ";
 
     // A code file from a path, or from a disk and a name; the argument after it names a segment and procedure.
-    private static PascalCodeFile? CodeFile(string[] args, out string? which)
+    private static PascalCodeFile? CodeFile(string[] args, out string? which) =>
+        CodeFileData(args, out which) is { } data ? PascalCodeFile.Read(data) : null;
+
+    // The same, of the p-System's version IV.0, or null when it isn't.
+    private static PSystemCodeFile? PSystemFile(string[] args, out string? which) =>
+        CodeFileData(args, out which) is { } data
+            && (PSystemCodeFile.IsCodeFile(data) || (IsDisk(args[0]) && Open(args[0]).IsPSystem))
+                ? PSystemCodeFile.Read(data)
+                : null;
+
+    private static byte[]? CodeFileData(string[] args, out string? which)
     {
         which = null;
         if (args.Length == 0) { return null; }
@@ -187,7 +203,7 @@ internal static partial class PascalCommand
             which = args.Length > 1 ? args[1] : null;
         }
 
-        return PascalCodeFile.Read(data);
+        return data;
     }
 
     private static bool IsSource(string path) =>
@@ -740,6 +756,69 @@ internal static partial class PascalCommand
         }
 
         return 0;
+    }
+
+    private static int Segments(PSystemCodeFile file)
+    {
+        foreach (PSystemSegment segment in file.Segments)
+        {
+            string owner = segment.Owner == segment.Name ? "" : $" of {segment.Owner}";
+            string data = segment.DataSize == 0 ? "" : $", {segment.DataSize} words of globals";
+            string code = segment.Code.IsEmpty ? "not in the file" : $"{segment.Code.Length} bytes, {segment.MachineType}";
+            Console.WriteLine($"{segment.Name,-8} segment {segment.Number,3}  {segment.Kind}{owner}  {code}{data}");
+            foreach ((int number, string name) in segment.References.OrderBy(reference => reference.Key))
+            {
+                Console.WriteLine($"     uses {name}, segment {number}");
+            }
+
+            foreach (PSystemProcedure procedure in segment.Procedures)
+            {
+                string what = procedure.IsNative
+                    ? "assembled"
+                    : $"exit ${procedure.Exit:X4}, {procedure.DataSize} words of locals";
+
+                Console.WriteLine($"     {segment.Name}.{procedure.Number,-3} entry ${procedure.Entry:X4}, {what}");
+            }
+        }
+
+        return 0;
+    }
+
+    private static int Disassemble(PSystemCodeFile file, string? which)
+    {
+        string? segmentName = which?.Split('.')[0];
+        int? only = which?.Split('.') is [_, string number] ? int.Parse(number, CultureInfo.InvariantCulture) : null;
+        PSystemDisassembler disassembler = new(file);
+        bool any = false;
+        foreach (PSystemSegment segment in file.Segments)
+        {
+            if (segmentName is not null && !string.Equals(segment.Name, segmentName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (PSystemProcedure procedure in segment.Procedures)
+            {
+                if (only is not null && procedure.Number != only) { continue; }
+
+                any = true;
+                Console.WriteLine($"; {segment.Name}.{procedure.Number}{(procedure.IsNative ? ", assembled" : "")}");
+                foreach (PSystemLine line in disassembler.Disassemble(segment, procedure))
+                {
+                    string comment = line.Comment;
+                    if (!procedure.IsNative && line.Offset == procedure.Exit)
+                    {
+                        comment = comment.Length == 0 ? "exit" : $"exit, {comment}";
+                    }
+
+                    Console.WriteLine($"  ${line.Offset:X4}  {line.Text,-24}{(comment.Length == 0 ? "" : $"; {comment}")}".TrimEnd());
+                }
+
+                Console.WriteLine();
+            }
+        }
+
+        return any ? 0 : Fail($"No procedure {which} in the code file.");
     }
 
     private static int Disassemble(PascalCodeFile file, string? which)

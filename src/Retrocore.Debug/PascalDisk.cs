@@ -7,12 +7,14 @@ using Retrocore.Media;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The volume an Apple Pascal disk holds: an Apple II Pascal volume or an Apple III SOS volume, seen the same way.
+///  The volume a Pascal disk holds: an Apple II Pascal volume, an Apple III SOS volume or a p-System volume of a
+///  TI-99/4A disk, seen the same way.
 /// </summary>
 internal sealed class PascalDisk
 {
     private readonly PascalVolume? _pascal;
     private readonly SosVolume? _sos;
+    private readonly PSystemVolume? _pSystem;
 
     /// <summary>
     ///  Constructs one over an Apple II Pascal volume.
@@ -37,9 +39,25 @@ internal sealed class PascalDisk
     }
 
     /// <summary>
+    ///  Constructs one over a p-System volume.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    internal PascalDisk(PSystemVolume volume)
+    {
+        _pSystem = volume;
+        Name = $"{volume.Name}:";
+        Files = [.. volume.Files.Select(file => new PascalDiskFile(file.Name, file.Kind.ToString(), file.Length, file.Modified))];
+    }
+
+    /// <summary>
     ///  Gets the volume's name as Pascal writes it: <c>APPLE1:</c> or <c>/PASCAL1</c>.
     /// </summary>
     internal string Name { get; }
+
+    /// <summary>
+    ///  Gets whether it is a p-System volume, whose code files are not Apple Pascal's.
+    /// </summary>
+    internal bool IsPSystem => _pSystem is not null;
 
     /// <summary>
     ///  Gets the files.
@@ -64,7 +82,10 @@ internal sealed class PascalDisk
     internal byte[] Read(string name)
     {
         PascalDiskFile file = Find(name);
-        return _pascal?.ReadFile(file.Name) ?? _sos?.ReadFile(file.Name) ?? [];
+        return _pascal?.ReadFile(file.Name)
+            ?? _sos?.ReadFile(file.Name)
+            ?? _pSystem?.ReadFile(_pSystem.Files.First(entry => entry.Name == file.Name))
+            ?? [];
     }
 
     // SOS's file types as Apple III Pascal's Filer names them.

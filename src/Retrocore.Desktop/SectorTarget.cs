@@ -50,7 +50,7 @@ internal sealed class SectorTarget(ImageLocation on, int index, string name) : E
     {
         // The rest of that volume is as it was, so writing the sector to it gives the image with only that changed.
         if (Stored(edit) is { } stored) { return stored.Volume; }
-        IMediaVolume? volume = MediaRecognizer.Read(edit.Bytes, Path.GetExtension(edit.Path))
+        IMediaVolume? volume = MediaRecognizer.Read(edit.Bytes, edit.Extension)
             .SelectMany(reading => reading.Volumes)
             .ElementAtOrDefault(Number - 1);
 

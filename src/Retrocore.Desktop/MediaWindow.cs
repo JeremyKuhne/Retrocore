@@ -18,6 +18,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
 
@@ -120,6 +121,12 @@ internal sealed class MediaWindow : Window
     // What was looked for in bytes last.
     private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    // The disk that each drive a pane shows had when last looked at, by the drive's id.
+    private readonly Dictionary<string, DiskStamp?> _seen = [];
+
+    // Whether it was said what a machine can do to a disk that was changed under it.
+    private bool _warned;
     private MediaPane _active;
     private FilePreviewKind? _form;
     private int _previews;
@@ -220,7 +227,12 @@ internal sealed class MediaWindow : Window
         _right.OpenTab(start);
         PaintForms();
         ShowPlaces();
-        _refresh.Tick += (_, _) => ShowPlaces();
+        _refresh.Tick += (_, _) =>
+        {
+            ShowPlaces();
+            FollowDrives();
+        };
+
         Opened += (_, _) =>
         {
             _refresh.Start();
@@ -332,16 +344,17 @@ internal sealed class MediaWindow : Window
     internal void OpenDrive(string id)
     {
         string machine = _session.Host.Name;
-        _ = OpenAsync(() => ImageLocation.Of(Read()), path: null);
+        _ = OpenAsync(() => ImageLocation.Of(ReadDrive(machine, id)), path: null);
+    }
 
-        // The machine is another object each time it stops, so reading again asks the session's.
-        MediaImage Read()
-        {
-            MachineHost host = _session.Host;
-            return host.Name == machine
-                ? host.DiskImage(id, Read)
-                : throw new InvalidDataException($"The machine is not {machine} now.");
-        }
+    // The machine is another object each time it stops, so reading again asks the session's.
+    private MediaImage ReadDrive(string machine, string id)
+    {
+        return On().DiskImage(id, On, () => ReadDrive(machine, id));
+
+        MachineHost On() => _session.Host is { } host && host.Name == machine
+            ? host
+            : throw new IOException($"The machine is not {machine} now.");
     }
 
     /// <summary>
@@ -582,12 +595,6 @@ internal sealed class MediaWindow : Window
     internal async Task EditSector()
     {
         if (!_map.IsVisible || IsWorking() || _map.On is not { } on) { return; }
-        if (on.Image.Path is null)
-        {
-            Notify("A machine's disk is only shown. Save it as an image to edit its sectors.", "info");
-            return;
-        }
-
         (int index, string name) = _map.Selected;
         await EditBytes(new SectorTarget(on, index, name), on.Volume?.FileSystem ?? "", warning: null);
     }
@@ -598,9 +605,10 @@ internal sealed class MediaWindow : Window
         if (IsWorking() || !await LeaveEditor()) { return; }
         MediaImage? image = null;
         await Work(async () => image = await Task.Run(open));
-        if (image?.Path is null) { return; }
-        const string Warning = "These are the image file's own bytes, its format's headers and checksums among them.";
-        await EditBytes(new ImageTarget(new ImageLocation(image, volume: null)), "", Warning);
+        if (image?.Key is null) { return; }
+        string whose = image.Drive is null ? "the image file's own bytes" : "the bytes of the disk's image";
+        string warning = $"These are {whose}, its format's headers and checksums among them.";
+        await EditBytes(new ImageTarget(new ImageLocation(image, volume: null)), "", warning);
     }
 
     // Edits a part of an image whose length stays.
@@ -762,7 +770,7 @@ internal sealed class MediaWindow : Window
 
     // The image that the active pane shows, or whose row in a folder is selected there, as one with no files is changed.
     private string? ActiveImage => _active.Location is ImageLocation on
-        ? on.Image.Path
+        ? on.Image.Key
         : _active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } path }] ? path : null;
 
     /// <summary>
@@ -1315,7 +1323,7 @@ internal sealed class MediaWindow : Window
     {
         List<TreeNode> roots = [];
         if (!TwoPanes && _active.Location is not SearchLocation) { roots.Add(Folders()); }
-        List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Select(edit => PathNode("unsaved", edit.Name, edit.Path, "save"))];
+        List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Select(UnsavedNode)];
         if (unsaved.Count != 0) { roots.Add(Section("unsaved", "Unsaved", unsaved)); }
         roots.Add(Section("local", "Local", Nodes("local", _local)));
         if (_libraries.Count != 0) { roots.Add(Section("libraries", "Libraries", Nodes("library", _libraries))); }
@@ -1343,6 +1351,55 @@ internal sealed class MediaWindow : Window
 
     private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
         [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
+
+    // An image with changes that are not saved: a file's path, or a drive.
+    private TreeNode UnsavedNode(ImageEdit edit) => edit.Drive is not { } drive
+        ? PathNode("unsaved", edit.Name, edit.Path, "save")
+        : new()
+        {
+            Id = $"unsaved/{drive.Key}",
+            Label = drive.Name,
+            Icon = "device-desktop",
+            Description = Path.GetFileName(drive.Label),
+
+            // Another disk may be in the drive by now, or another machine on.
+            Command = () => _ = OpenAsync(
+                () => ImageLocation.Of(new(drive.Name, drive, edit.Bytes, () => ReadDrive(drive.Machine, drive.Id))),
+                path: null)
+        };
+
+    // Reads a drive that a pane shows again once the machine has written to it, or has another disk there, and has then
+    // left it alone for a moment. One with changes made here stays as it is.
+    private void FollowDrives()
+    {
+        if (_working || _editor is not null) { return; }
+        MediaPane[] panes = [.. new[] { _left, _right }.Where(pane => pane.IsVisible && Followed(pane) is not null)];
+        foreach (IGrouping<string, MediaPane> drive in panes.GroupBy(pane => Followed(pane)?.Id ?? ""))
+        {
+            DiskStamp? now = _session.Host.StampOf(drive.Key);
+            DiskStamp? seen = _seen.GetValueOrDefault(drive.Key);
+            _seen[drive.Key] = now;
+            if (now is null || now != seen) { continue; }
+            foreach (MediaPane pane in drive)
+            {
+                // Once for each, as a disk that no longer reads leaves the pane at the one before.
+                if (Followed(pane)?.Stamp == now || pane.Tab is not { } tab || tab.Followed == now)
+                {
+                    continue;
+                }
+
+                tab.Followed = now;
+                _ = pane.ReadAgain();
+            }
+        }
+    }
+
+    // The drive of the machine that is on whose disk a pane lists, with no changes made here.
+    private DriveDisk? Followed(MediaPane pane)
+    {
+        if (pane.Tab is not { Listing: not null, Location: ImageLocation { IsUnsaved: false } on }) { return null; }
+        return on.Image.Drive is { } drive && drive.Machine == _session.Host.Name ? drive : null;
+    }
 
     // Looks for the folders, drives and libraries off the window's thread: a network drive that is gone can take
     // seconds to say so.
@@ -1570,7 +1627,7 @@ internal sealed class MediaWindow : Window
         else if (_active.Location is ImageLocation shown)
         {
             menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number)),
-                .. shown.Image.Path is null ? (TreeAction[])[] : [new(Icon: null, "Edit Image Bytes", () => _ = EditImage(() => MediaImage.Open(shown.Image.Path)))]]);
+                new(Icon: null, "Edit Image Bytes", () => _ = EditImage(shown.Image.Again))]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);
@@ -1780,10 +1837,10 @@ internal sealed class MediaWindow : Window
         }
     }
 
-    // Keeps the images with changes that are not saved as they are now, off the window's thread, each time in its turn.
+    // Keeps the image files with changes that are not saved as they are now, off the window's thread, each time in its turn.
     private void KeepUnsaved()
     {
-        UnsavedImage[] images = [.. ImageEdits.Unsaved.Select(edit => edit.Unsaved)];
+        UnsavedImage[] images = [.. ImageEdits.Unsaved.Select(edit => edit.ToKeep()).OfType<UnsavedImage>()];
         Task before = _keeping;
         _keeping = Keep();
 
@@ -1963,29 +2020,71 @@ internal sealed class MediaWindow : Window
             {
                 // The question is in this window, though the main window may have asked for the save.
                 Activate();
-                string? answer = await Dialog.Ask(
-                    _overlay,
-                    write.Revision is null
-                        ? $"{edit.Name} is no longer there. Save it again?"
-                        : $"{edit.Name} changed on disk since it was opened here. Replace it with yours? The one there is kept as its backup.",
-                    [write.Revision is null ? "Save" : "Replace"]).WaitAsync(_closed.Token);
+                bool gone = edit.Drive is null && write.Revision is null;
+                string question = gone
+                    ? $"{edit.Name} is no longer there. Save it again?"
+                    : $"{edit.Name} changed on disk since it was opened here. Replace it with yours? The one there is kept as its backup.";
 
+                if (edit.Drive is not null)
+                {
+                    question = $"The machine wrote to the disk in {edit.Name} since it was read here, or the disk was inserted again. Replace it with yours?";
+                }
+
+                string? answer = await Dialog.Ask(_overlay, question, [gone ? "Save" : "Replace"]).WaitAsync(_closed.Token);
                 if (answer is null) { return; }
                 (write, note) = await Task.Run(() => edit.Save(new Overwrite(write.Revision?.Sha256)));
+                if (write.Outcome == "written" && edit is { Drive: { } drive, Replaced: { } undo })
+                {
+                    OfferUndo(drive, undo);
+                }
             }
 
             saved = write.Outcome == "written";
             if (!saved)
             {
-                note = $"{edit.Name} could not be written: it or its folder is read-only, or it changed again.";
+                note = edit.Drive is null
+                    ? $"{edit.Name} could not be written: it or its folder is read-only, or it changed again."
+                    : $"The disk in {edit.Name} changed again, so it was not replaced. Save once the machine leaves it alone.";
+            }
+
+            if (saved && edit.Drive is not null && !_warned)
+            {
+                _warned = true;
+                note = $"The changed disk is in {edit.Name}. A program that has files open, or a system that keeps the directory in memory, can still write old data over it. Save the disk in the Drives section to keep it in its image.";
             }
 
             if (note is not null) { Notify(note, saved ? "info" : "error"); }
             await Changed(edit.Path);
-            if (saved) { ImageWritten?.Invoke(this, edit.Path); }
+            if (saved && edit.Drive is null) { ImageWritten?.Invoke(this, edit.Path); }
         });
 
         return saved;
+    }
+
+    // Offers to put back the disk with the machine's changes that a save replaced.
+    private void OfferUndo(DriveDisk drive, string undo)
+    {
+        MachineHost host = _session.Host;
+        string message = $"Your disk replaced the one that the machine wrote to in {drive.Name}.";
+        Notification.Show(_notifications, message, "info", [("Put the Machine's Back", PutBack)]);
+
+        void PutBack()
+        {
+            try
+            {
+                if (_session.Host != host)
+                {
+                    throw new InvalidOperationException("The machine has stopped or started since.");
+                }
+
+                // The disk it takes the place of is kept for Undo in its turn, and is still in this window's changes.
+                _session.Device(drive.Id, "undo", new JsonObject { ["medium"] = undo, ["discard"] = true });
+            }
+            catch (Exception exception) when (exception is InvalidOperationException || MediaLocation.IsReadFailure(exception))
+            {
+                Notify(exception.Message);
+            }
+        }
     }
 
     /// <inheritdoc/>

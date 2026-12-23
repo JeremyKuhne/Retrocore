@@ -203,10 +203,11 @@ public class MediaLocationTests
         MediaActions.ImageOf(drive).Should().BeNull("the drive is empty");
 
         drive.Insert(SectorDiskConverter.Convert(MediaVolumeTests.Dos(), proDosOrder: false), "games.dsk", "DSK");
-        Func<(byte[] Bytes, string Extension)?>? make = MediaActions.ImageOf(drive);
+        Func<DriveImage?>? make = MediaActions.ImageOf(drive);
         drive.Eject();
-        (byte[] bytes, string extension) = make?.Invoke() ?? throw new AssertFailedException("The disk makes no image.");
+        (byte[] bytes, string extension, bool isWhole, _) = make?.Invoke() ?? throw new AssertFailedException("The disk makes no image.");
         extension.Should().Be("dsk");
+        isWhole.Should().BeTrue();
         bytes.Should().Equal(MediaVolumeTests.Dos());
 
         // A drive's place has no path to search, and leads nowhere up.

@@ -47,7 +47,7 @@ public sealed class LanguageRuntimeTests
         using Apple2DebugTarget target = new(Apple2(), Apple2Model.IIeEnhanced);
         target.Runtimes.Should().HaveCount(2);
         target.Runtimes[0].Should().BeAssignableTo<IBasicRuntime>();
-        PascalRuntime pascal = target.Runtimes[1].Should().BeOfType<PascalRuntime>().Subject;
+        ApplePascalRuntime pascal = target.Runtimes[1].Should().BeOfType<ApplePascalRuntime>().Subject;
         pascal.Should().BeSameAs(target.Pascal);
         pascal.Language.Should().Be("pascal");
         pascal.Name.Should().Be("Apple Pascal");

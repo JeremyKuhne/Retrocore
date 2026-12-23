@@ -328,7 +328,7 @@ internal sealed partial class DebugSession
                 {
                     return Evaluated(args, new JsonObject
                     {
-                        ["result"] = PascalValue(pascal.Memory, named.At, named.Variable),
+                        ["result"] = PascalValue(pascal, named.At, named.Variable),
                         ["type"] = named.Variable.Type,
                         ["variablesReference"] = 0,
                         // On the Apple II, in main or auxiliary RAM by its bank, where Apple Pascal 1.3 keeps it.

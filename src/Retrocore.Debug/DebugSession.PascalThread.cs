@@ -24,6 +24,8 @@ internal sealed partial class DebugSession
     private const int PascalLocalsScope = 1;
     private const int PascalGlobalsScope = 2;
     private const int PascalRegistersScope = 3;
+    private const string NoPascal =
+        "Only the Apple II, the Apple III and a TI-99/4A with the P-Code card run UCSD Pascal.";
 
     // Pascal breakpoints, such as pascal HELLO.2+$5: a segment named or numbered, a procedure, and an offset.
     private readonly List<(PascalBreakpoint Where, BreakpointState State)> _pascalBreakpoints = [];
@@ -32,7 +34,7 @@ internal sealed partial class DebugSession
     private long _pascalScanned;
     private bool _pascalAnnounced;
 
-    // Apple Pascal's p-machine on a machine that can run it, or null. Cached per launched target so per-instruction
+    // UCSD Pascal's p-machine on a machine that can run it, or null. Cached per launched target so per-instruction
     // boundary checks avoid scanning Runtimes.
     private PascalRuntime? Pascal
     {
@@ -43,7 +45,7 @@ internal sealed partial class DebugSession
         }
     }
 
-    private bool HasPascalThread => Pascal?.Interpreter is not null;
+    private bool HasPascalThread => Pascal?.Active == true;
 
     private bool OnPascal(JsonObject args) => args.Int("threadId") == PascalThread && _target is not null && HasPascalThread;
 
@@ -52,7 +54,7 @@ internal sealed partial class DebugSession
     private void ScanPascal()
     {
         if (Pascal is not { } pascal) { return; }
-        if (pascal.Interpreter is null && Stopwatch.GetElapsedTime(_pascalScanned).TotalSeconds < 1) { return; }
+        if (!pascal.Active && Stopwatch.GetElapsedTime(_pascalScanned).TotalSeconds < 1) { return; }
         _pascalScanned = Stopwatch.GetTimestamp();
         bool known = pascal.Scan();
         if (known) { RefreshPascalSources(); }
@@ -67,7 +69,7 @@ internal sealed partial class DebugSession
             Notify("output", new JsonObject
             {
                 ["category"] = "console",
-                ["output"] = "Apple Pascal's interpreter is no longer in memory, so the Pascal thread's step ended.\n"
+                ["output"] = $"{pascal.Name}'s interpreter is no longer in memory, so the Pascal thread's step ended.\n"
             });
         }
     }
@@ -138,7 +140,7 @@ internal sealed partial class DebugSession
     // p-code otherwise.
     private void StepPascal(PascalStep step, bool instruction = false)
     {
-        ushort mark = Pascal?.Registers?.Mark.Address ?? 0;
+        ushort mark = Pascal?.Mark?.Address ?? 0;
         (PascalListing Listing, PascalListingLine Line, string? Path)? place =
             instruction || step is PascalStep.Pause or PascalStep.Out || PascalFrames() is not [PascalFrame top, ..] ? null : PascalPlace(top);
 
@@ -166,9 +168,13 @@ internal sealed partial class DebugSession
         {
             state.Problem ??= "Binds when the machine launches.";
         }
-        else if (Pascal is null)
+        else if (Pascal is not { } pascal)
         {
-            state.Problem ??= "Only the Apple II and the Apple III run Apple Pascal.";
+            state.Problem ??= NoPascal;
+        }
+        else if (numbered && !pascal.NumbersSegments)
+        {
+            state.Problem ??= $"{pascal.Name} numbers a program's segments its own way: name the segment, as in pascal FILER.{procedure}.";
         }
 
         if (state.Problem is null) { _pascalBreakpoints.Add((where, state)); }
@@ -194,7 +200,7 @@ internal sealed partial class DebugSession
             for (int index = 0; index < stack.Count; index++)
             {
                 PascalFrame frame = stack[index];
-                string name = $"{pascal.Describe(frame)}+${frame.Offset:X4}";
+                string name = pascal.Describe(frame) + (frame.InMemory ? $"+${frame.Offset:X4}" : " (its segment is not in memory)");
                 (PascalListing Listing, PascalListingLine Line, string? Path)? place = PascalPlace(frame);
                 if (place?.Listing.ProcedureName(frame.SegmentNumber, frame.Procedure) is { } procedure)
                 {
@@ -233,12 +239,15 @@ internal sealed partial class DebugSession
         {
             int reference = PascalReferences + (index * PascalScopes);
             scopes.Add(Scope("Locals", reference + PascalLocalsScope, stack[index].Words));
-            if (Globals() is { } globals)
+            if (Globals(stack[index]) is { } globals)
             {
                 scopes.Add(Scope("Globals", reference + PascalGlobalsScope, globals.Words));
             }
 
-            if (index == 0) { scopes.Add(Scope("P-machine", reference + PascalRegistersScope, 5)); }
+            if (index == 0 && Pascal?.NamedRegisters is { Count: > 0 } registers)
+            {
+                scopes.Add(Scope("P-machine", reference + PascalRegistersScope, registers.Count));
+            }
         }
 
         return new JsonObject { ["scopes"] = scopes.ToJsonArray() };
@@ -262,16 +271,18 @@ internal sealed partial class DebugSession
         {
             if (scope == PascalRegistersScope)
             {
-                if (pascal.Registers is { } registers)
+                foreach ((string name, PascalPointer pointer) in pascal.NamedRegisters)
                 {
-                    variables.Add(Pointer("IPC", registers.Code));
-                    variables.Add(Pointer("MP", registers.Mark));
-                    variables.Add(Pointer("BASE", registers.Base));
-                    variables.Add(Pointer("JTAB", registers.JumpTable));
-                    variables.Add(Pointer("SEG", registers.Segment));
+                    variables.Add(new JsonObject
+                    {
+                        ["name"] = name,
+                        ["value"] = pascal.Format(pointer),
+                        ["variablesReference"] = 0,
+                        ["memoryReference"] = PascalReference(pointer)
+                    });
                 }
             }
-            else if ((scope == PascalLocalsScope ? stack[index] : Globals()) is { } frame)
+            else if ((scope == PascalLocalsScope ? stack[index] : Globals(stack[index])) is { } frame)
             {
                 // The listing names what it declares; the words it does not cover keep their numbers.
                 IReadOnlyList<PascalVariable> named = PascalPlace(frame) is { } place
@@ -280,11 +291,11 @@ internal sealed partial class DebugSession
 
                 foreach (PascalVariable variable in named.Where(variable => variable.Word <= frame.Words))
                 {
-                    PascalPointer at = PascalVariableAt(pascal.Memory, frame, variable);
+                    PascalPointer at = PascalVariableAt(pascal, frame, variable);
                     variables.Add(new JsonObject
                     {
                         ["name"] = variable.Name,
-                        ["value"] = PascalValue(pascal.Memory, at, variable),
+                        ["value"] = PascalValue(pascal, at, variable),
                         ["type"] = variable.Type,
                         ["variablesReference"] = 0,
                         ["memoryReference"] = PascalReference(at)
@@ -299,7 +310,7 @@ internal sealed partial class DebugSession
                     }
 
                     PascalPointer at = frame.Local(number);
-                    ushort value = PascalMachine.Word(pascal.Memory, at);
+                    ushort value = pascal.Word(at);
                     variables.Add(new JsonObject
                     {
                         ["name"] = number.ToString(CultureInfo.InvariantCulture),
@@ -312,25 +323,14 @@ internal sealed partial class DebugSession
         }
 
         return new JsonObject { ["variables"] = variables.ToJsonArray() };
-
-        JsonObject Pointer(string name, PascalPointer pointer) => new()
-        {
-            ["name"] = name,
-            ["value"] = pointer.ToString(),
-            ["variablesReference"] = 0,
-            ["memoryReference"] = PascalReference(pointer)
-        };
     }
 
-    // Where a Pascal pointer is, for the memory view. On the Apple II, RAM below $C000 is named by its bank, main or
-    // auxiliary, as Apple Pascal 1.3 keeps its code in the auxiliary 64K and reads it with RAMRD on, so memory as the
-    // CPU maps it at a fetch is not where the variables are. Elsewhere it is memory as the CPU maps it, and an Apple III
-    // pointer through an X-byte has none.
+    // Where a Pascal pointer is, for the memory view: in the bank its p-machine names, in memory as the CPU maps it, or
+    // nowhere the view has.
     private string? PascalReference(PascalPointer pointer)
     {
-        if (Pascal?.Memory is Apple2PascalMemory
-            && pointer.Address is >= 0x200 and < 0xC000
-            && Target.Banks.FirstOrDefault(bank => bank.Name == (pointer.Bank == 1 ? "aux" : "main")) is { } named)
+        if (Pascal?.TryGetBank(pointer, out string? bank) != true) { return null; }
+        if (bank is not null && Target.Banks.FirstOrDefault(candidate => candidate.Name == bank) is { } named)
         {
             return Reference(named, pointer.Address);
         }
@@ -339,10 +339,10 @@ internal sealed partial class DebugSession
     }
 
     // A variable's value as its declared type shows it: an integer, a character, a boolean, a string, or words.
-    private static string PascalValue(IPascalMemory memory, PascalPointer at, PascalVariable variable)
+    private static string PascalValue(PascalRuntime pascal, PascalPointer at, PascalVariable variable)
     {
         string type = variable.Type.ToUpperInvariant().Replace(" ", "", StringComparison.Ordinal);
-        ushort word = PascalMachine.Word(memory, at);
+        ushort word = pascal.Word(at);
         int size = variable.Reference ? PascalListing.WordsOf(variable.Type) : variable.Words;
         if (PascalListing.IsOrdinal(variable.Type))
         {
@@ -358,11 +358,11 @@ internal sealed partial class DebugSession
 
         if (type.StartsWith("STRING", StringComparison.Ordinal) && size > 0)
         {
-            int length = Math.Min(memory.Read(at.Address, at.Bank), (size * 2) - 1);
+            int length = Math.Min(pascal.Memory.Read(at.Address, at.Bank), (size * 2) - 1);
             char[] text = new char[length];
             for (int index = 0; index < length; index++)
             {
-                char character = (char)(memory.Read((ushort)(at.Address + 1 + index), at.Bank) & 0x7F);
+                char character = (char)(pascal.Memory.Read((ushort)(at.Address + 1 + index), at.Bank) & 0x7F);
                 text[index] = character is >= ' ' and < (char)0x7F ? character : '?';
             }
 
@@ -370,15 +370,15 @@ internal sealed partial class DebugSession
         }
 
         int words = Math.Clamp(size, 1, 4);
-        return string.Join(' ', Enumerable.Range(0, words).Select(index => $"${PascalMachine.Word(memory, at.Plus(index * 2)):X4}"));
+        return string.Join(' ', Enumerable.Range(0, words).Select(index => $"${pascal.Word(at.Plus(index * 2)):X4}"));
     }
 
     // Where a variable is: its word in the frame, or for a VAR parameter the address that word holds, in the frame's
     // banks on the Apple III.
-    private static PascalPointer PascalVariableAt(IPascalMemory? memory, PascalFrame frame, PascalVariable variable)
+    private static PascalPointer PascalVariableAt(PascalRuntime? pascal, PascalFrame frame, PascalVariable variable)
     {
         PascalPointer slot = frame.Local(variable.Word);
-        return variable.Reference && memory is not null ? new PascalPointer(PascalMachine.Word(memory, slot), slot.Bank) : slot;
+        return variable.Reference && pascal is not null ? new PascalPointer(pascal.Word(slot), slot.Bank) : slot;
     }
 
     // A variable a Pascal frame's listing names, and where it is: in the frame, or in the program's globals.
@@ -388,22 +388,21 @@ internal sealed partial class DebugSession
         int index = frameId - PascalFrameBase;
         if ((uint)index >= (uint)stack.Count) { return null; }
 
-        foreach (PascalFrame? frame in (PascalFrame?[])[stack[index], Globals()])
+        foreach (PascalFrame? frame in (PascalFrame?[])[stack[index], Globals(stack[index])])
         {
             if (frame is not null
                 && PascalPlace(frame)?.Listing.Variables(frame.SegmentNumber, frame.Procedure)
                     .FirstOrDefault(variable => string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
             {
-                return (variable, PascalVariableAt(Pascal?.Memory, frame, variable));
+                return (variable, PascalVariableAt(Pascal, frame, variable));
             }
         }
 
         return null;
     }
 
-    // The outer block's frame, whose locals are the program's globals: the one BASE names.
-    private PascalFrame? Globals() =>
-        Pascal?.Registers is { } registers ? PascalFrames().FirstOrDefault(frame => frame.Mark.Address == registers.Base.Address) : null;
+    // The frame whose locals are a frame's globals.
+    private PascalFrame? Globals(PascalFrame frame) => Pascal?.Globals(frame, PascalFrames());
 
     [GeneratedRegex(@"^pascal\s+(?<segment>[A-Za-z_][A-Za-z0-9_]*|\d+)\.(?<procedure>\d+)(?:\s*\+\s*(?<offset>\$[0-9A-Fa-f]+|\d+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex PascalBreakpointName();

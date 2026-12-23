@@ -94,6 +94,7 @@ public class Apple2gsAdbToolTests
         Modes().Should().Be(0x08);
 
         Poke(machine, Buffer, [0x51, 0x00]);
+        Poke(machine, Buffer + 0x10, [0xFF]);
         Call(machine, ReadMicroMemory, 0, Buffer + 0x10, 0, Buffer, ReadMemory).Should().Be(0);
         Bytes(machine, Buffer + 0x10, 1).Should().Equal(version == Apple2gsRomVersion.Rom03 ? (byte)0 : (byte)0xA5);
 
@@ -157,8 +158,8 @@ public class Apple2gsAdbToolTests
     }
 
     /// <summary>
-    ///  The call that waits for a device's answer fails in ROMs 00 and 01, which wait for an answer before they send the
-    ///  command. ROM 03 sends it: here for the keyboard's register 3.
+    ///  <c>SyncADBReceive</c> fails in ROMs 00 and 01, which wait for an answer before they send the command. ROM 03
+    ///  sends it, and the completion routine gets the answer later: here the keyboard's register 3.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]

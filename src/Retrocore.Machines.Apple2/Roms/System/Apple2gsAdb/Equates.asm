@@ -18,7 +18,7 @@ ADB_FLUSH = %00010000
 ;; Inherit: <Apple2gsFunctions:ADB_DATA_FULL>
 ADB_DATA_FULL = %00100000
 
-;; How often <KeyboardMouseStatus> is looked at, for a byte to come or to be taken.
+;; The count from which a wait for a byte to come or to be taken counts down, by one before each look. At 0 it gives up.
 ADB_LOOKS = 7500
 
 ;; The same for <ResetAdb>'s start.
@@ -108,7 +108,8 @@ ArgumentSize = $14
 ;; The return addresses of the dispatcher and of the program, 3 bytes each.
 ReturnAddresses = $1A
 
-;; The function's last argument: a command, or a device's address with its register in bits 4-5.
+;; The function's last argument: a command, or a device's address with its register in bits 4-5. For <SetAbsoluteScale>
+;; and <GetAbsoluteScale>, a record's address, 4 bytes.
 Command = $20
 
 ;; The argument before it: an address, 4 bytes.
@@ -180,6 +181,7 @@ MICRO_MARK_ADDRESS = $51
 MicroMarkRead = $E10168
 
 ;; Bit 7: whether the Open Apple key was down as <ResetAdb> ran.
+;; The Monitor's commands use the byte for a number's high word later.
 OpenAppleAtReset = $E10140
 
 ; The settings, in the order of the modes' bits, and then of the configuration.
@@ -190,10 +192,10 @@ SettingShiftLowercase = $E102F0
 ;; Whether the keyboard has a buffer.
 SettingKeyboardBuffer = $E102EB
 
-;; Whether the arrow keys repeat faster with Control.
+;; Whether the arrow keys repeat four times as fast with Control, and not twice.
 SettingDualSpeedKeys = $E102F2
 
-;; Whether Space and Delete do too.
+;; Whether Space and Delete repeat faster with Control too.
 SettingFastSpace = $E102F1
 
 ;; Whether the mouse has its high speed.

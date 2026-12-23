@@ -23,7 +23,7 @@ Toolbox Reference*, volume 3 (draft of 1989), and Apple II technical note IIgs #
   either: the completion routine gets it later, as with `AsyncADBReceive`.
 - The byte after the command `$48` is the bus's own command, with the device's address in the high four bits. IIGSFR87
   has them the other way round.
-- `SRQPoll` for a device whose answer does not come in time returns to the wrong place: the subtraction that gives page
+- `SRQPoll` returns to the wrong place when the microcontroller does not answer in time: the subtraction that gives page
   zero back is one off when the carry is set. An address without a device is no such case: the microcontroller says so,
   and the error is `$0983`.
 - `SyncADBReceive` with a completion routine's address of more than 24 bits returns to the wrong place too.

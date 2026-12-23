@@ -83,7 +83,7 @@
 ;; Sends a byte to the microcontroller, and waits until it takes it.
 ;; In: A = the byte, X, Y = 16 bits wide
 ;; Out: carry = set when it still has another, or does not take this one
-;; Out: A = <KeyboardMouseStatus>, one bit to the right
+;; Out: A = <KeyboardMouseStatus>, one bit to the right, when the byte before was taken, and the byte otherwise
 ;; Keeps: Y
 .proc SendByte
     .i16
@@ -215,7 +215,7 @@
 ;; In: D = the place for the answer, A = 8 bits, X, Y = 16 bits wide
 ;; Out: ResponseCount = the count of bytes less one, or 0 for none, with the bytes after it, in the order that the
 ;;   device sent them: the microcontroller gives the last first
-;; Out: carry = set when it does not come
+;; Out: carry = set when it does not come. <ReadResponse::Take> keeps it when there are no bytes.
 ;; Entry:
 ;;   Take = reads the bytes after the status byte in A
 .proc ReadResponse
@@ -258,7 +258,7 @@
     dey
     bne NextByte
 
-    ;; The carry is clear.
+    ;; The carry is clear, but as it was at <Take> when there are no bytes.
     Return:
     rts
 
@@ -292,7 +292,7 @@
     jsr ReadResponse::Take
     bcc CallCompletion
 
-    ; There is no answer.
+    ; There is no answer, or it has no bytes.
     lda #0
     sta ResponseCount
 
@@ -317,7 +317,7 @@
 ;; instruction after it takes the stack pointer.
 ;; The stack has the return address here, then the data bank, P and D that the function pushed.
 ;; In: A = 16 bits wide
-;; Out: D = the page, A = the new stack pointer, 8 bits wide
+;; Out: D = the page, A = the new stack pointer, with A 8 bits wide
 .proc OpenFrame
     .a16
     .i16

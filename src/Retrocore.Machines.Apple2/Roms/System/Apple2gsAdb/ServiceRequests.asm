@@ -3,8 +3,8 @@
 
 ;; SRQPoll: puts a device in the list for <ServiceRequestHandler>, after its register 3 has answered.
 ;;
-;; When it does not answer in time, the page zero of the function is one byte too high as it returns, and the call does
-;; not come back to the caller.
+;; When the microcontroller does not answer in time, the page zero of the function is one byte too high as it returns,
+;; and the call does not come back to the caller.
 ;; The stack has the completion routine's address, then the device's address and register.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0 or the error, carry = set for an error
@@ -213,7 +213,7 @@
     jsr StartCommand::Send
     bra LetNext
 
-    ;; Goes on after the last device that had data, with a turn for each.
+    ;; Goes on with the last device that had data, with a turn for each.
     Restart:
     lda a:LastDevice
     sta a:NextDevice
@@ -237,7 +237,7 @@
     phk
     per Done - 1
 
-    ; All have a turn again, from this one on.
+    ; All have a turn again: the next is the one after this.
     lda a:AdbDevices
     sta a:DevicesToTry
     lda a:NextDevice

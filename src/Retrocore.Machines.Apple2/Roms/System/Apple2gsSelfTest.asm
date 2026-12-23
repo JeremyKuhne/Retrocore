@@ -18,9 +18,8 @@
 ;; Apple II technical note IIgs #95 has the tests and their codes. The names here are Retrocore's, except those with an
 ;; "Also:" line.
 ;;
-;; A test starts with interrupts off, at the fast speed, in native mode with 8-bit registers, and with the data bank 0.
-;; A routine says so where that changes. The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that
-;; need the bank.
+;; A test starts with interrupts off, in native mode with 8-bit registers and with the data bank 0, and may change them.
+;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
 ;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
 ;;

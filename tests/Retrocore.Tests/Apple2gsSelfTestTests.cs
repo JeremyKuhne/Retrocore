@@ -48,7 +48,7 @@ public class Apple2gsSelfTestTests
     }
 
     /// <summary>
-    ///  A ROM with a wrong bit fails test 1: the sum of its words, which should be $1234, is in the message with its low
+    ///  A ROM with a wrong byte fails test 1: the sum of its words, which should be $1234, is in the message with its low
     ///  byte first.
     /// </summary>
     /// <param name="version">The ROM.</param>

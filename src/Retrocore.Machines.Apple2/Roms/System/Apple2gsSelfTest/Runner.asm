@@ -388,7 +388,7 @@ BurnInMarkBytes:
     beq Wait
     stp
 
-    ;; Bit 7 of <MegaInterruptFlags> goes to the carry: a burn-in needs only Open Apple.
+    ;; Bit 7 of <MegaInterruptFlags> goes to the carry. When it is set, Open Apple is enough.
     Wait:
     asl MegaInterruptFlags
     lda Button0

@@ -26,7 +26,7 @@ public partial class Ti99RomTests
         "LEN(C$)", "LEN(\"\")", "ASC(C$)", "VAL(\" 12.5 \")", "VAL(\"-1E3\")", "VAL(STR$(A))",
         "POS(\"HELLO\",\"L\",1)", "POS(\"HELLO\",\"L\",4)", "POS(\"HELLO\",\"L\",5)", "POS(\"HELLO\",\"\",2)",
         "POS(\"HELLO\",\"O\",9)", "POS(\"HI\",\"\",9)", "C$=\"HI\"", "C$<\"HJ\"", "C$>\"H\"", "\"\"<C$",
-        "CHR$(200)<\"A\"", "\"A\"&\"B\"=\"AB\"", "C$&\"X\">C$"
+        "CHR$(200)<\"A\"", "(\"A\"&\"B\")=\"AB\"", "(C$&\"X\")>C$"
     ];
 
     private static readonly string[] s_textExpressions =
@@ -36,10 +36,19 @@ public partial class Ti99RomTests
         "NOTHING$", "FNT$(\"Q\")", "FND$"
     ];
 
-    private const string ExpressionSetup =
-        "10 A=1.5\n20 B=-7\n30 C$=\"HI\"\n40 DIM D(3),E$(2,2)\n50 D(2)=9\n60 E$(1,2)=\"X\"\n"
-        + "70 DEF FNX(X)=X*X+A\n80 DEF FNC=B*2\n90 DEF FNN(S$)=LEN(S$)*10\n100 DEF FNT$(T$)=T$&C$\n"
-        + "110 DEF FND$=C$&\"!\"\n";
+    private const string ExpressionSetup = """
+        10 A=1.5
+        20 B=-7
+        30 C$="HI"
+        40 DIM D(3),E$(2,2)
+        50 D(2)=9
+        60 E$(1,2)="X"
+        70 DEF FNX(X)=X*X+A
+        80 DEF FNC=B*2
+        90 DEF FNN(S$)=LEN(S$)*10
+        100 DEF FNT$(T$)=T$&C$
+        110 DEF FND$=C$&"!"
+        """;
 
     // TI BASIC's program with its console, as the debugger sees them.
     private static (Ti99Machine Machine, Ti99DebugTarget Target, BasicRom Rom) Debugged()
@@ -70,6 +79,8 @@ public partial class Ti99RomTests
         Press(machine, "B=5\r");
         Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is not null);
         target.BasicInDirectMode.Should().BeTrue("B=5 is typed");
+        Until(target, () => Place(target) == rom.Prompt);
+        Go(target, Second);
 
         Press(machine, "RUN\r");
         Until(target, () => Place(target) == rom.Run);
@@ -109,7 +120,8 @@ public partial class Ti99RomTests
     [DataRow("10 DIM A(3)\r20 A(4)=1\r", "BAD SUBSCRIPT", 20)]
     [DataRow("10 OPEN #1:\"DSK9.X\"\r", "I/O ERROR 00", 10)]
     [DataRow("10 PRINT #3:1\r", "FILE ERROR", 10)]
-    [DataRow("10 NEXT I\r", "CAN'T DO THAT", 10)]
+    [DataRow("10 RETURN\r", "CAN'T DO THAT", 10)]
+    [DataRow("10 NEXT I\r", "FOR-NEXT ERROR", 0)]
     [DataRow("10 FOR I=1 TO 3\r20 A=1\r", "FOR-NEXT ERROR", 0)]
     public void ErrorsAreSeenBeforeTheyAreShown(string program, string message, int line)
     {
@@ -128,7 +140,7 @@ public partial class Ti99RomTests
         }
 
         Until(target, () => Place(target) == rom.Prompt);
-        Message(machine).Should().StartWith(message[..14]);
+        Message(machine).Should().StartWith(message);
     }
 
     /// <summary>
@@ -175,7 +187,7 @@ public partial class Ti99RomTests
     {
         (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
         Type(machine, "10 FOR I=1 TO 5 STEP 2\r20 GOSUB 100\r30 NEXT I\r40 END\r");
-        Type(machine, "100 FOR J=10 TO 1 STEP -1\r110 GOSUB 200\r120 RETURN\r200 K=J\r210 RETURN\r");
+        Type(machine, "100 FOR J=10 TO 1 STEP -1\r110 GOSUB 200\r120 NEXT J\r130 RETURN\r200 K=J\r210 RETURN\r");
         Press(machine, "RUN\r");
         Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (200, _));
         IReadOnlyDictionary<int, int> lines = LineAddresses(machine);
@@ -199,6 +211,7 @@ public partial class Ti99RomTests
         (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged();
         Type(machine, "10 PRINT \"TEN\"\r20 PRINT \"TWENTY\"\r30 PRINT \"THIRTY\"\r40 PRINT \"FORTY\"\r");
         Type(machine, "CALL CLEAR\r");
+        Go(target, Second);
         Press(machine, "RUN\r");
         Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (20, _));
         int forty = LineAddresses(machine)[40];
@@ -284,12 +297,22 @@ public partial class Ti99RomTests
             values.Add(random.Next(2) == 0 ? value : -value);
         }
 
-        Load(machine, "10 DIM N(200),R$(200),V(200)\n20 FOR I=1 TO 200\n30 R$(I)=STR$(N(I))\n40 V(I)=0\n"
-            + "50 IF SEG$(R$(I),LEN(R$(I)),1)=\"*\" THEN 70\n60 V(I)=VAL(R$(I))\n70 NEXT I\n80 END\n");
+        Load(
+            machine,
+            """
+            10 DIM N(200),R$(200),V(200)
+            20 FOR I=1 TO 200
+            30 R$(I)=STR$(N(I))
+            40 V(I)=0
+            50 IF SEG$(R$(I),LEN(R$(I)),1)="*" THEN 70
+            60 V(I)=VAL(R$(I))
+            70 NEXT I
+            80 END
+            """);
 
         Press(machine, "RUN\r");
         Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (20, _));
-        IBasicMemory memory = Memory(machine);
+        DelegateBasicMemory memory = Memory(machine);
         BasicVariables variables = new(TiBasicDialect.Instance, memory);
         BasicArray numbers = variables.FindArray("N") ?? throw new AssertFailedException("N");
         BasicArray texts = variables.FindArray("R$") ?? throw new AssertFailedException("R$");
@@ -321,10 +344,12 @@ public partial class Ti99RomTests
             if (Hex(address) != bytes) { differences.Add($"{written}: TI BASIC {bytes}, the debugger {Hex(address)}"); }
         }
 
-        differences.Should().BeEmpty();
+        string.Join('\n', differences).Should().BeEmpty();
 
-        string Hex(int address) =>
-            Convert.ToHexString([.. Enumerable.Range(address, 8).Select(memory.Read)]);
+        // Of 0 only the first two bytes count.
+        string Hex(int address) => (memory.Read(address) | memory.Read(address + 1)) == 0
+            ? "0"
+            : Convert.ToHexString([.. Enumerable.Range(address, 8).Select(memory.Read)]);
     }
 
     /// <summary>
@@ -335,13 +360,8 @@ public partial class Ti99RomTests
     {
         (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
         string[] expressions = [.. s_numberExpressions.Select(number => $"STR$({number})"), .. s_textExpressions];
-        StringBuilder source = new(ExpressionSetup);
-        for (int index = 0; index < expressions.Length; index++)
-        {
-            source.Append($"{1000 + index} R$={expressions[index]}\n");
-        }
-
-        Load(machine, source.Append("9999 END\n").ToString());
+        IEnumerable<string> assignments = expressions.Select((text, index) => $"{1000 + index} R$={text}");
+        Load(machine, string.Join('\n', [ExpressionSetup, .. assignments, "9999 END\n"]));
         Press(machine, "RUN\r");
         Dictionary<string, (string, string)> functions = new(StringComparer.Ordinal)
         {
@@ -358,11 +378,11 @@ public partial class Ti99RomTests
             Memory(machine),
             name => functions.TryGetValue(name, out (string, string) function) ? function : null);
 
+        Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (1000, _));
         List<string> differences = [];
         for (int index = 0; index < expressions.Length; index++)
         {
             int line = 1000 + index;
-            Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (int at, _) && at == line);
             string made = Encoding.Latin1.GetString(evaluator.Evaluate(expressions[index]).Value.Text ?? []);
             Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is (int at, _) && at > line);
             BasicVariable result = variables.Find("R$") ?? throw new AssertFailedException("R$");
@@ -370,14 +390,14 @@ public partial class Ti99RomTests
             if (made != given) { differences.Add($"{expressions[index]}: TI BASIC {given}, the debugger {made}"); }
         }
 
-        differences.Should().BeEmpty();
+        string.Join('\n', differences).Should().BeEmpty();
 
         // Names the program doesn't have, and what is refused.
         evaluator.Evaluate("NEWNAME").Value.Number.Should().Be(0);
         evaluator.Evaluate("NEWARRAY(3)").Value.Number.Should().Be(0);
         evaluator.Format(evaluator.Evaluate("\"A\"\"\"&C$")).Should().Be("\"A\"\"HI\"");
         foreach (string wrong in (string[])["", "1+", "A$+1", "RND", "EOF(1)", "D(4)", "D", "A(1)", "1/0", "(1", "1 2",
-            "SQR(-1)", "FNX", "C$*2", "\"A", "PRINT", "ASC(\"\")", "CHR$(-1)", "NEWARRAY(11)"])
+            "SQR(-1)", "FNX", "C$*2", "\"A", "PRINT", "ASC(\"\")", "CHR$(-1)", "NEWARRAY(11)", "C$&\"X\">C$"])
         {
             evaluator.Invoking(of => of.Evaluate(wrong)).Should().Throw<FormatException>(wrong);
         }
@@ -433,6 +453,8 @@ public partial class Ti99RomTests
             int frame = (int?)frames[0]?["id"] ?? throw new AssertFailedException("No frame.");
             Scope(frame, "Variables").Should().Contain(["A=1", "B=0"]);
             Scope(frame, "Functions").Should().Equal("F=F(X) = X*A");
+            Scope(frame, "Program").Should().Contain(["Current line=60", "Next DATA=none"])
+                .And.Contain(row => row.StartsWith("Program=$", StringComparison.Ordinal));
             client.Request("evaluate", new() { ["expression"] = "F(4)+B", ["frameId"] = frame })
                 .String("result").Should().Be("4");
 
@@ -473,10 +495,9 @@ public partial class Ti99RomTests
     // Writes a program into the machine's memory, as at the prompt.
     private static void Load(Ti99Machine machine, string source)
     {
-        (BasicProgram? program, IReadOnlyList<BasicDiagnostic> diagnostics) =
-            BasicProgram.Parse(source, BasicDialect.TiBasic);
-
-        (program ?? throw new AssertFailedException(string.Join('\n', diagnostics))).Write(Memory(machine));
+        BasicParseResult parsed = BasicProgram.Parse(source, BasicDialect.TiBasic);
+        BasicProgram program = parsed.Program ?? throw new AssertFailedException(string.Join('\n', parsed.Diagnostics));
+        program.Write(Memory(machine));
     }
 
     private static IReadOnlyDictionary<int, int> LineAddresses(Ti99Machine machine) =>

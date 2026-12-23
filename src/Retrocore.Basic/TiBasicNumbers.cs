@@ -27,6 +27,9 @@ internal static class TiBasicNumbers
     private const int Bias = 0x40;
     private const int Largest = 0x7F;
 
+    // The power of ten of the largest number's first digit.
+    private const int LargestPower = ((Largest - Bias) * 2) + 1;
+
     // The decimal digits in the seven digits of base 100.
     private const int Digits = 14;
 
@@ -126,6 +129,9 @@ internal static class TiBasicNumbers
         };
 
         (digits, power) = Round(digits, power, count);
+
+        // A number that rounds to one too big is the biggest instead.
+        if (power > LargestPower) { (digits, power) = (new string('9', count), LargestPower); }
         digits = digits.TrimEnd('0');
 
         // The places after the point are what the digits and the power take

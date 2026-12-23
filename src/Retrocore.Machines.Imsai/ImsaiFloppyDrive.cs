@@ -67,6 +67,11 @@ public sealed class ImsaiFloppyDrive : IDiskDrive, IMediumSlot
     /// <inheritdoc/>
     public DeviceKind Kind => DeviceKind.FloppyDrive;
 
+    /// <summary>
+    ///  Gets the format a <c>.dsk</c> file of this drive's is.
+    /// </summary>
+    public static string DskFormat => Ibm3740Format.Name;
+
     /// <inheritdoc/>
     public DeviceInfo Info => new()
     {

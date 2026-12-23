@@ -147,6 +147,25 @@ public static class Trs80DiskImage
             _ => (StDiskFormat.Read(image), StDiskFormat.Name)
         };
 
+    /// <summary>
+    ///  Reads an IMSAI's 8-inch disk image: IMD by its signature or extension, Teledisk by its signature, DMK by its
+    ///  extension, and the disk's sectors (<see cref="Ibm3740Format"/>) otherwise, as a <c>.dsk</c> file is.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
+    /// <returns>The disk and its format's name, <c>3740</c>, <c>IMD</c>, <c>TD0</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) ReadIbm3740(ReadOnlySpan<byte> image, string? extension) =>
+        (extension ?? "").ToLowerInvariant() switch
+        {
+            ".imd" => (ImdFormat.Read(image), "IMD"),
+            ".dmk" => (DmkFormat.Read(image), "DMK"),
+            _ when Ibm3740Format.IsImage(image.Length) => (Ibm3740Format.Read(image), Ibm3740Format.Name),
+            _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
+            _ when TelediskFormat.IsTeledisk(image) => (TelediskFormat.Read(image), "TD0"),
+            _ => (Ibm3740Format.Read(image), Ibm3740Format.Name)
+        };
+
     // IMD and A2R have signatures, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
     // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
     // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.

@@ -48,6 +48,13 @@ public static class Ibm3740Format
     private const int TrackLength = SectorsPerTrack * SectorSize;
 
     /// <summary>
+    ///  Gets whether a file has the length of such an image.
+    /// </summary>
+    /// <param name="length">The file's length.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool IsImage(long length) => length == Length;
+
+    /// <summary>
     ///  Reads an image.
     /// </summary>
     /// <param name="image">The image.</param>

@@ -12,13 +12,19 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  An IMSAI 8080 under the debugger: the 8080, RAM, and the terminal on the SIO 2.
+///  An IMSAI 8080 under the debugger: the 8080, RAM, the terminal on the SIO 2, and the FIF floppy system.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The IMSAI has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM. Its
 ///   options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
 ///   a program reads), <c>baudRate</c> (the SIO 2's, default 9600) and <c>upperCase</c>.
+///  </para>
+///  <para>
+///   The FIF, with four drives, is fitted when a launch gives <c>disks</c> or sets <c>diskController</c>. Its firmware is
+///   the SDK's build of <c>Fifware.asm</c>, from <c>sdkRoms</c> or the SDK's folder, or the 2 KB file
+///   <c>floppyFirmware</c> names. With a disk in drive 0, the launch and each reset press EXAMINE until the firmware has
+///   put its loader in memory, as an operator does, and the machine starts at the loader.
 ///  </para>
 ///  <para>
 ///   The machine stops at power-on and after RESET until RUN is pressed. The debugger is what stops it here, so the
@@ -49,6 +55,7 @@ internal sealed partial class ImsaiDebugTarget
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
+            ["retro/media"] = Media,
             ["imsai/clearScreen"] = _ =>
             {
                 _machine.Terminal.ClearScreen();
@@ -56,7 +63,7 @@ internal sealed partial class ImsaiDebugTarget
             }
         };
 
-        machine.FrontPanel.Run();
+        Start();
     }
 
     /// <summary>
@@ -64,15 +71,46 @@ internal sealed partial class ImsaiDebugTarget
     /// </summary>
     /// <param name="args">The launch arguments.</param>
     /// <returns>The target.</returns>
-    internal static ImsaiDebugTarget Launch(JsonObject args) => new(
-        new ImsaiMachine(
+    internal static ImsaiDebugTarget Launch(JsonObject args)
+    {
+        string?[] disks = args.ImagePaths("disks", "cpm.dsk");
+        string? firmware = args.FullPath("floppyFirmware");
+        bool controller = args.Bool("diskController") ?? (disks.Length > 0 || firmware is not null);
+        if (!controller && disks.Length > 0) { throw new ArgumentException("Disks need the FIF (diskController)."); }
+        if (disks.Length > DiskDrives) { throw new ArgumentException($"The FIF has {DiskDrives} drives."); }
+        ImsaiMachine machine = new(
             new ImsaiConfiguration
             {
                 RamKilobytes = args.Int("ramKilobytes") ?? 64,
                 Switches = checked((ushort)(args.Int("switches") ?? 0)),
                 BaudRate = args.Int("baudRate") ?? 9600,
-                UpperCase = args.Bool("upperCase") ?? false
-            }));
+                UpperCase = args.Bool("upperCase") ?? false,
+                FloppyDrives = DiskDrives,
+                FloppyFirmware = controller ? Firmware(firmware, args.FullPath("sdkRoms")) : default
+            });
+
+        for (int drive = 0; drive < disks.Length; drive++)
+        {
+            if (disks[drive] is { } path) { FloppyMedia.Insert(DrivesOf(machine)[drive], path); }
+        }
+
+        return new(machine) { SdkFirmware = firmware is null };
+    }
+
+    /// <summary>
+    ///  The drives on the FIF.
+    /// </summary>
+    internal const int DiskDrives = 4;
+
+    /// <summary>
+    ///  Gets the FIF's drives, or none without it.
+    /// </summary>
+    internal IReadOnlyList<ImsaiFloppyDrive> Drives => DrivesOf(_machine);
+
+    /// <summary>
+    ///  Gets whether the SDK built the FIF's firmware.
+    /// </summary>
+    internal bool SdkFirmware { get; init; }
 
     /// <summary>
     ///  Gets the machine.
@@ -194,11 +232,14 @@ internal sealed partial class ImsaiDebugTarget
     {
         base.Reset();
         Stepper.Forget();
-        _machine.FrontPanel.Run();
+        Start();
     }
 
     /// <inheritdoc/>
-    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
 
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
@@ -223,6 +264,12 @@ internal sealed partial class ImsaiDebugTarget
             ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
 
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
@@ -254,6 +301,14 @@ internal sealed partial class ImsaiDebugTarget
                 "The terminal is on channel A, at ports $02 and $03; channel B has nothing connected. The launch's baudRate "
                     + "option sets both."),
             new(
+                "disk",
+                "FIF",
+                _machine.Bus.Floppy is null
+                    ? "none"
+                    : $"Floppy system at port $FD, {Drives.Count} 8-inch drives"
+                        + (SdkFirmware ? ", firmware from the SDK's source" : ""),
+                "The launch's diskController option, or disks: IMSAI's floppy controller, with an 8080 of its own."),
+            new(
                 "terminal",
                 "Terminal",
                 configuration.UpperCase ? "80x24, ADM-3A controls, caps lock" : "80x24, ADM-3A controls",
@@ -267,8 +322,98 @@ internal sealed partial class ImsaiDebugTarget
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        switch (device, action)
+        {
+            case (ImsaiFloppyDrive drive, "insert"):
+                FloppyMedia.Insert(drive, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (ImsaiFloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (ImsaiFloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // The FIF's firmware: the file a launch names, or the build of the SDK's source.
+    private static byte[] Firmware(string? path, string? sdkRoms)
+    {
+        if (path is not null) { return File.ReadAllBytes(path); }
+        string? source = sdkRoms is null ? null : Path.Join(sdkRoms, ImsaiSdkModules.FirmwareSource);
+        return ImsaiSdkModules.AssembleFirmware(source).Sections[0].Bytes.ToArray();
+    }
+
+    private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
+
+    // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
+    // written its loader and pointed the jump at 0 to it: the FIF gets one byte in for each cycle that the panel gives
+    // the stopped CPU.
+    private void Start()
+    {
+        if (Drives is [{ Disk: not null }, ..])
+        {
+            _machine.Run(LoaderWait);
+            ushort switches = _machine.FrontPanel.Switches;
+            _machine.FrontPanel.Switches = 0;
+            for (int press = 0; press < LoaderPresses && _machine.Bus.Peek(address: 1) != LoaderStart; press++)
+            {
+                _machine.FrontPanel.Examine();
+                _machine.Run(LoaderPress);
+            }
+
+            _machine.FrontPanel.Switches = switches;
+        }
+
+        _machine.FrontPanel.Run();
+    }
+
+    // The low byte of the loader's start, which the firmware writes at $0001 last; the CPU cycles that the firmware takes
+    // to find the disk and to write what an EXAMINE lets it, both with room; and more presses than it needs.
+    private const byte LoaderStart = 0x87;
+    private const ulong LoaderWait = 200_000;
+    private const ulong LoaderPress = 20_000;
+    private const int LoaderPresses = 64;
+
+    // retro/media: the FIF's disks, by device disk0-disk3 or by device disk with drive 0-3.
+    private JsonObject Media(JsonObject args)
+    {
+        string action = args.String("action") ?? throw new ArgumentException("action is required.");
+        string id = args.String("device") ?? "disk";
+        if (id == "disk") { id = $"disk{args.Int("drive") ?? 0}"; }
+        IDevice device = Drives.FirstOrDefault(drive => drive.Id == id)
+            ?? throw new ArgumentException("device must be a drive of the FIF, such as disk0.");
+
+        // As retro/device does: the host saves and reverts, and keeps a changed disk that leaves for Undo.
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
+        if (answer is null)
+        {
+            DeviceAction(device, action, args);
+        }
+        else if (answer.String("outcome") != "discarded")
+        {
+            return answer;
+        }
+
+        return MediaState();
+    }
+
+    private JsonObject MediaState() => new()
+    {
+        ["disks"] = Drives.Select(drive => (JsonNode)new JsonObject
+        {
+            ["drive"] = drive.Number,
+            ["path"] = drive.Media?.Label,
+            ["mounted"] = drive.Disk is not null,
+            ["writeProtected"] = drive.Disk?.IsWriteProtected ?? false,
+            ["cylinder"] = drive.Track,
+            ["selected"] = drive.Head.Selected
+        }).ToJsonArray()
+    };
 
     private JsonObject VideoObject() => new JsonObject
     {

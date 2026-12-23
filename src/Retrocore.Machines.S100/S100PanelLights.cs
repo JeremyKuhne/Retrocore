@@ -15,10 +15,12 @@ namespace Retrocore.Machines.S100;
 /// <param name="InterruptsEnabled">INTE: the CPU takes interrupts.</param>
 /// <param name="Run">The panel lets the CPU run.</param>
 /// <param name="Wait">The CPU waits for READY, as it does while stopped.</param>
+/// <param name="Hold">HLDA: the CPU has given the bus to a card that asked for it.</param>
 public readonly record struct S100PanelLights(
     ushort Address,
     byte Data,
     byte Status,
     bool InterruptsEnabled,
     bool Run,
-    bool Wait);
+    bool Wait,
+    bool Hold);

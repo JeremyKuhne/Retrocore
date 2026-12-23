@@ -68,6 +68,9 @@ internal abstract class TapeFiles : ITapeVolume
     public bool HasAppleTypes => false;
 
     /// <inheritdoc/>
+    public bool KeepsCase => false;
+
+    /// <inheritdoc/>
     public IReadOnlyList<TapePart> Parts
     {
         get

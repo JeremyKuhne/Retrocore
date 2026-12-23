@@ -5,7 +5,7 @@ Computer, so Retrocore runs them as a [`CocoMachine`](../src/Retrocore.Machines.
 their own ([`CocoBoard`](../src/Retrocore.Machines.Coco/CocoBoard.cs)). So it does the Dragon 64 that Tano made for
 the United States, and Eurohard's Dragon 200 of 1985. This guide covers what differs from the [Color Computer 1 and
 2](Coco.md#the-coco-1-and-2): the rest, from the SAM and the VDG to the joysticks and sound, is theirs. The Dragon
-200-E and debugging in the Dragon's BASIC are [planned](backlog/CocoCompatibles.md).
+200-E is [planned](backlog/CocoCompatibles.md).
 
 ## Starting one
 
@@ -39,6 +39,8 @@ or the set's own folder. The SDK has no source for them yet, so there is no buil
 The Color Computer's options for its ROM versions, video chip, RS-232 Pak, Multi-Pak and serial port are refused, as is
 `artifacts` on a PAL Dragon. A program's `source` or `program` loads at `$3000` by
 default, once BASIC has started, and debugs as on the Color Computer; ROM code shows as disassembly.
+
+`basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](../extension/README.md#the-basic-thread) debugs it.
 
 The keys are the Color Computer's: **Escape** for BREAK, **Home** for CLEAR, and **Ctrl+F12** or **Ctrl+Break** for
 RESET.
@@ -92,6 +94,23 @@ TOSEC's set of 2012 have, all for `$C000`. A file without the `$A1`, or for anot
 had a leader cut to a byte or two, or none, which no ROM could read in real time; the recorder plays whole ones in
 their place ([the Color Computer's cassette](Coco.md#the-coco-1-and-2)).
 
+## BASIC in the debugger
+
+The Dragon's ROM is Color and Extended Color BASIC assembled as one, with the same variables on the direct page, stack
+frames and statement loop, so the [Color Computer's BASIC thread](Coco.md) serves it. It has no source here, so
+[`CocoDebugTarget.DragonBasic.cs`](../src/Retrocore.Hosting/CocoDebugTarget.DragonBasic.cs) gives its routines' addresses,
+which are the same in every model's ROM. A Dragon 64's 64K mode runs the same code `$4000` higher; the address BASIC
+keeps of its command table, at `$0123`, tells which one runs.
+
+**Words.** [`DragonBasicDialect`](../src/Retrocore.Basic/DragonBasicDialect.cs) has the 78 commands from `$80` and 34
+functions from `$FF $80`, in the Dragon's own order, so a Color Computer's tokenized program lists as other words here.
+DragonDOS and SuperDOS add 26 commands from `$CE` and 7 functions from `$FF $A2`. A controller whose ROM lacks those
+words leaves the dialect without them, and so does the 64K mode, which has BASIC's RAM in the DOS's place.
+
+**Errors.** An error stops at `$8344`, or, with a DOS whose routine the error hook at `$0191` jumps to, where that
+routine starts, since the DOS's own errors, numbered from 128, go straight there. DragonDOS's `ERROR GOTO` sets bit 7 of
+`$0614`; an error in a running program then counts as handled.
+
 ## Disks
 
 `dragonDos` picks one of two cartridges. Both have a DOS in 8 KB of ROM at `$C000` and four drives, and the disk formats are
@@ -136,5 +155,6 @@ starts a cartridge from TOSEC's set.
 [`DragonDiskTests`](../tests/Retrocore.Tests/DragonDiskTests.cs) covers the controllers and their DOSes; the disk that
 DragonDOS formats and saves to is byte for byte the one MAME's writes (`DragonDiskMatchesMame`). MAME 0.289's
 `sdtandy_fdc` ends every SuperDOS disk command in `?NR ERROR`, so SuperDOS is checked only by reading back what it
-writes. The controller is from its circuit diagram and the WD279X-02 data sheet, and `.vdk` from the Dragon Archive. Chuckie Egg and Donkey King load from their tapes, and Chuckie Egg's title screen
+writes. [`DragonBasicThreadTests`](../tests/Retrocore.Tests/DragonBasicThreadTests.cs) checks the words against the ROMs'
+tables, typed lines against the tokenizer, and the BASIC thread in the ROM, in the 64K mode and with both DOSes. The controller is from its circuit diagram and the WD279X-02 data sheet, and `.vdk` from the Dragon Archive. Chuckie Egg and Donkey King load from their tapes, and Chuckie Egg's title screen
 and Donkey King's first menu show (2026-12-22, by eye).

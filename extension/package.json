@@ -208,6 +208,21 @@
         }
       },
       {
+        "id": "retrocore-dragonbasic",
+        "aliases": [
+          "Dragon BASIC",
+          "dragonbasic"
+        ],
+        "extensions": [
+          ".dragonbasic.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-model100",
         "aliases": [
           "Model 100 BASIC",
@@ -384,6 +399,11 @@
         "path": "./syntaxes/colorbasic.tmLanguage.json"
       },
       {
+        "language": "retrocore-dragonbasic",
+        "scopeName": "source.retrocore-dragonbasic",
+        "path": "./syntaxes/dragonbasic.tmLanguage.json"
+      },
+      {
         "language": "retrocore-model100",
         "scopeName": "source.retrocore-model100",
         "path": "./syntaxes/model100.tmLanguage.json"
@@ -477,6 +497,7 @@
             "apple1",
             "level2",
             "colorbasic",
+            "dragonbasic",
             "mbasic",
             "model100",
             "cbmbasic",
@@ -534,6 +555,9 @@
       },
       {
         "language": "retrocore-colorbasic"
+      },
+      {
+        "language": "retrocore-dragonbasic"
       },
       {
         "language": "retrocore-mbasic"
@@ -1354,7 +1378,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -3222,7 +3246,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",

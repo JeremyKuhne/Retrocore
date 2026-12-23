@@ -22,6 +22,7 @@ before(async () => {
         "source.retrocore-integer": "integer.tmLanguage.json",
         "source.retrocore-business": "business.tmLanguage.json",
         "source.retrocore-colorbasic": "colorbasic.tmLanguage.json",
+        "source.retrocore-dragonbasic": "dragonbasic.tmLanguage.json",
         "source.retrocore-mbasic": "mbasic.tmLanguage.json",
         "source.retrocore-model100": "model100.tmLanguage.json",
         "source.retrocore-cbmbasic": "cbmbasic.tmLanguage.json",
@@ -133,6 +134,17 @@ test("Color BASIC finds words only in capitals and never inside a name", () => {
     assert.ok(has(scopes("colorbasic", "95 ON BRK GOTO 100", "BRK"), "keyword.control"));
     assert.ok(has(scopes("mbasic", "10 PRINT ERR", "ERR"), "support.function"), "MBASIC's ERR is still a function");
     assert.ok(has(scopes("colorbasic", "100 PRINT ERNO;ERLIN", "ERLIN"), "support.function"));
+});
+
+test("The Dragon's BASIC has DragonDOS's words and finds them as Color BASIC does", () => {
+    const line = "10 ERROR GOTO 100:DSKINIT 1:PRINT ERL";
+    assert.ok(has(scopes("dragonbasic", line, "ERROR"), "keyword.control"));
+    assert.ok(has(scopes("dragonbasic", line, "GO"), "keyword.control"));
+    assert.ok(has(scopes("dragonbasic", line, "DSKINIT"), "keyword.other"));
+    assert.ok(has(scopes("dragonbasic", line, "ERL"), "support.function"));
+    assert.ok(has(scopes("dragonbasic", "15 T=TIMER", "TIMER"), "support.function"));
+    assert.ok(has(scopes("dragonbasic", "20 IFA=BTHEN10", "THEN"), "variable.other"), "THEN is part of BTHEN10");
+    assert.ok(!has(scopes("dragonbasic", "30 WIDTH 40", "WIDTH"), "keyword"), "WIDTH is the CoCo 3's");
 });
 
 test("BBC BASIC finds words only in capitals, keeps small letters in names, and runs DATA to the line's end", () => {

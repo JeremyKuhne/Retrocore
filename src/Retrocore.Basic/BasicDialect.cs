@@ -34,6 +34,7 @@ public abstract partial class BasicDialect
         IntegerBasicDialect.Apple1Basic,
         BusinessBasicDialect.Instance,
         ColorBasicDialect.SuperDisk,
+        DragonBasicDialect.DragonDos,
         MbasicDialect.Instance,
         PetBasicDialect.Basic4,
         PetBasicDialect.C128,
@@ -95,6 +96,11 @@ public abstract partial class BasicDialect
     public static BasicDialect ColorBasic => ColorBasicDialect.SuperDisk;
 
     /// <summary>
+    ///  Gets the Dragon's Extended Color BASIC with DragonDOS's words, every word its ROMs know.
+    /// </summary>
+    public static BasicDialect DragonBasic => DragonBasicDialect.DragonDos;
+
+    /// <summary>
     ///  Gets MBASIC, Microsoft's BASIC-80 5.21 for CP/M.
     /// </summary>
     public static BasicDialect Mbasic => MbasicDialect.Instance;
@@ -117,6 +123,13 @@ public abstract partial class BasicDialect
         (true, 10) => ColorBasicDialect.Disk10,
         _ => ColorBasicDialect.Disk
     };
+
+    /// <summary>
+    ///  Gets the Dragon's Extended Color BASIC as the ROMs fitted know it, which crunch only their own words.
+    /// </summary>
+    /// <param name="dragonDos">Whether DragonDOS, or SuperDOS, whose words are the same, is fitted.</param>
+    /// <returns>The dialect.</returns>
+    public static BasicDialect DragonBasicWith(bool dragonDos) => dragonDos ? DragonBasicDialect.DragonDos : DragonBasicDialect.Rom;
 
     /// <summary>
     ///  Gets the CoCo 3's Super Extended Color BASIC as its ROM knows it, with Disk BASIC's words when the disk

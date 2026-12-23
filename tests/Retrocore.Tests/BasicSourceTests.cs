@@ -71,6 +71,45 @@ public sealed class BasicSourceTests
     }
 
     /// <summary>
+    ///  Line 0 after an error trap's GOTO turns the trap off, where GOTO is one token and where it is GO and TO, so it
+    ///  is no reference to a line, and renumbering leaves it.
+    /// </summary>
+    /// <param name="dialect">The dialect.</param>
+    /// <param name="trap">The words that turn the trap off.</param>
+    [TestMethod]
+    [DataRow("applesoft", "ONERR GOTO 0")]
+    [DataRow("mbasic", "ON ERROR GOTO 0")]
+    [DataRow("colorbasic", "ON ERR GOTO 0")]
+    [DataRow("colorbasic", "ON BRK GOTO 0")]
+    [DataRow("dragonbasic", "ERROR GOTO 0")]
+    public void AnErrorTrapsLineZeroIsNoLine(string dialect, string trap)
+    {
+        string text = $"0 REM retrocore {dialect}\n10 {trap}\n20 GOTO 0\n";
+        BasicSource source = BasicSource.Analyze(text);
+        source.Sites.Where(site => site.Kind == BasicSiteKind.LineReference).Select(site => site.Line).Should().Equal(2);
+        BasicRenumber.Renumber(text, start: 100, step: 10).Text?.ReplaceLineEndings("\n")
+            .Should().Be($"100 REM retrocore {dialect}\n110 {trap}\n120 GOTO 100\n");
+    }
+
+    /// <summary>
+    ///  Only the trap's own GOTO takes 0 for off: one in the statement after it, or after ERR as a function, goes to
+    ///  the line.
+    /// </summary>
+    /// <param name="dialect">The dialect.</param>
+    /// <param name="statement">The statement with a reference to line 0.</param>
+    [TestMethod]
+    [DataRow("dragonbasic", "PRINT ERR:GOTO 0")]
+    [DataRow("dragonbasic", "IF ERR GOTO 0")]
+    [DataRow("dragonbasic", "ERROR GOTO 0:GOSUB 0")]
+    [DataRow("mbasic", "IF ERR GOTO 0")]
+    [DataRow("mbasic", "ERROR 5:GOTO 0")]
+    public void OtherLineZerosAreReferences(string dialect, string statement)
+    {
+        BasicSource source = BasicSource.Analyze($"0 REM retrocore {dialect}\n10 {statement}\n");
+        source.Sites.Count(site => site.Kind == BasicSiteKind.LineReference).Should().Be(1);
+    }
+
+    /// <summary>
     ///  Names are what BASIC makes of them: SCORE is SC, an array is not the variable of the same name, and the
     ///  type and two letters decide which names are one variable.
     /// </summary>
@@ -221,6 +260,7 @@ public sealed class BasicSourceTests
     [DataRow("integer")]
     [DataRow("business")]
     [DataRow("colorbasic")]
+    [DataRow("dragonbasic")]
     [DataRow("bbcbasic")]
     [DataRow("mbasic")]
     [DataRow("basic7")]

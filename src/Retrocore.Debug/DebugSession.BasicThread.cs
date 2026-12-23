@@ -503,7 +503,7 @@ internal sealed partial class DebugSession
     private const byte AtariStatementEnd = 0x14;
 
     // Whether the statement that started last calls machine code: CALL, &, USR or SYSTEM, Business BASIC's PERFORM
-    // and EXFN., or Color BASIC's EXEC.
+    // and EXFN., or Color BASIC's and the Dragon's EXEC.
     private bool CallsMachine()
     {
         if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return false; }
@@ -540,8 +540,13 @@ internal sealed partial class DebugSession
             ReadOnlySpan<byte> token = [value, text.Read(at + 1)];
             if (!inString && dialect.KeywordAt(token, 0, out int length) is { } word)
             {
-                // Color BASIC's EXEC runs machine code; Business BASIC's reads a file as typed input.
-                if (s_machineCalls.Contains(word) || (word == "EXEC" && dialect.Name == "colorbasic")) { return true; }
+                // Color BASIC's and the Dragon's EXEC runs machine code; Business BASIC's reads a file as typed input.
+                if (s_machineCalls.Contains(word)
+                    || (word == "EXEC" && dialect.Name is "colorbasic" or "dragonbasic"))
+                {
+                    return true;
+                }
+
                 at += length - 1;
             }
         }

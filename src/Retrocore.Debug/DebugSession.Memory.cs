@@ -164,9 +164,9 @@ internal sealed partial class DebugSession
     private string Reference(DebugMemoryBank? bank, long address) =>
         bank is null ? $"0x{Hex(address)}" : $"{bank.Name}:0x{HexIn(bank, address)}";
 
-    // An address in hex with as many digits as its space's: a bank's four, or the CPU's.
+    // An address in hex with as many digits as its space's: a bank's, four for most, or the CPU's.
     private string HexIn(DebugMemoryBank? bank, long address) =>
-        bank is null ? Hex(address) : address.ToString("X4", CultureInfo.InvariantCulture);
+        bank is null ? Hex(address) : address.ToString($"X{bank.AddressDigits}", CultureInfo.InvariantCulture);
 
     // The reference to a value as an address in a bank or the CPU's memory, or null where it is none.
     private string? MemoryReferenceTo(long value, DebugMemoryBank? bank) =>
@@ -176,7 +176,7 @@ internal sealed partial class DebugSession
     private byte? MemoryByte(DebugMemoryBank? bank, long address)
     {
         if (address < 0 || address > AddressMask(bank)) { return null; }
-        return bank is null ? Target.Processor.Peek((uint)address) : bank.Peek((ushort)address);
+        return bank is null ? Target.Processor.Peek((uint)address) : bank.PeekByte((uint)address);
     }
 
     /// <summary>
@@ -390,7 +390,7 @@ internal sealed partial class DebugSession
         // The names marked in Retrocore Memory come first, as they do when disassembling.
         foreach ((int marked, string name) in MarkHints.Names(HintSpace(bank)))
         {
-            if (bank is null || bank.AreaOf((ushort)marked) is not null) { labels[marked] = name; }
+            if (bank is null || bank.AreaOf((uint)marked) is not null) { labels[marked] = name; }
         }
 
         // Each address's first label wins, as each is skipped once named.
@@ -411,7 +411,7 @@ internal sealed partial class DebugSession
             // bank's byte only where the CPU reads the bank there now: the Monitor's BreakVector is main RAM's $03F0,
             // not auxiliary RAM's, unless the machine reads auxiliary RAM there. A coprocessor's space is its own CPU's
             // view.
-            if (bank is { InstructionSet: null } && !bank.ReadBy(Target.Processor, (ushort)address)) { continue; }
+            if (bank is { InstructionSet: null } && !bank.ReadBy(Target.Processor, (uint)address)) { continue; }
             names[address] = name;
         }
 
@@ -434,7 +434,7 @@ internal sealed partial class DebugSession
             {
                 if (value < 0 || value > AddressMask(bank) || skip((int)value)) { continue; }
                 uint address = (uint)value;
-                if (bank is not null && bank.AreaOf((ushort)address) is null) { continue; }
+                if (bank is not null && bank.AreaOf(address) is null) { continue; }
                 if (DebugInfo.Active(module, memory, address) && module.LabelApplies(memory, address))
                 {
                     yield return ((int)address, name, false);
@@ -453,7 +453,7 @@ internal sealed partial class DebugSession
             foreach ((string name, long value, IsaDescription constantCpu, string? path) in module.AddressConstants)
             {
                 if (!ReferenceEquals(constantCpu, cpu) || value < 0 || value > AddressMask(bank)) { continue; }
-                if (bank is not null && bank.AreaOf((ushort)value) is null) { continue; }
+                if (bank is not null && bank.AreaOf((uint)value) is null) { continue; }
                 constants.Add((name, value, path, Ranked: index >= _firstSdkModule));
             }
         }
@@ -553,7 +553,7 @@ internal sealed partial class DebugSession
             {
                 failure = $"{bank.Label} is read-only.";
             }
-            else if (bank.Poke((ushort)address, bytes[index]))
+            else if (bank.PokeByte((uint)address, bytes[index]))
             {
                 written.Add(((uint)address, old));
             }
@@ -569,7 +569,7 @@ internal sealed partial class DebugSession
             foreach ((uint address, byte old) in written)
             {
                 if (bank is null) { Target.Processor.Poke(address, old); }
-                else { bank.Poke?.Invoke((ushort)address, old); }
+                else { bank.PokeByte(address, old); }
             }
 
             throw new ArgumentException(failure);
@@ -673,11 +673,11 @@ internal sealed partial class DebugSession
     ///  Lists the CPU's memory and the machine's banks: each one's memory reference, and where the memory map
     ///  reads and writes it now.
     /// </summary>
-    private IEnumerable<(string? Name, string Label, string Reference, bool ReadOnly, string Reads, string Writes, bool Coprocessor, bool BigEndian)> MemoryBanks()
+    private IEnumerable<(string? Name, string Label, string Reference, bool ReadOnly, string Reads, string Writes, bool Coprocessor, bool BigEndian, int Digits, long Size)> MemoryBanks()
     {
         bool big = Target.Processor.InstructionSet.Endianness == Endianness.Big;
         string all = $"${Hex(0)}-${Hex(Target.Processor.InstructionSet.AddressMask)}";
-        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, all, all, false, big);
+        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, all, all, false, big, Target.Processor.InstructionSet.Description.AddressDigits, Target.Processor.InstructionSet.AddressMask + 1L);
         foreach (DebugMemoryBank bank in Target.Banks)
         {
             yield return (
@@ -688,13 +688,17 @@ internal sealed partial class DebugSession
                 Mapped(bank, write: false),
                 bank.Poke is null ? "" : Mapped(bank, write: true),
                 bank.InstructionSet is not null,
-                bank.InstructionSet is { } isa ? isa.Endianness == Endianness.Big : big);
+                bank.InstructionSet is { } isa ? isa.Endianness == Endianness.Big : big,
+                bank.AddressDigits,
+                bank.AddressMask + 1L);
         }
     }
 
     // Where the memory map reads or writes a bank now, such as "$0000-$01FF, $0400-$07FF", or "nowhere".
     private string Mapped(DebugMemoryBank bank, bool write)
     {
+        // Wide banks are the memory of a processor of their own, which reads and writes all of it.
+        if (bank.Wide is not null) { return $"${HexIn(bank, 0)}-${HexIn(bank, bank.AddressMask)}"; }
         List<string> runs = [];
         foreach ((ushort start, int length) in bank.Ranges)
         {
@@ -702,7 +706,7 @@ internal sealed partial class DebugSession
             for (int address = start; address <= start + length; address++)
             {
                 bool mapped = address < start + length
-                    && (write ? bank.Areas.Contains(Target.Processor.WriteArea((ushort)address)) : bank.ReadBy(Target.Processor, (ushort)address));
+                    && (write ? bank.Areas.Contains(Target.Processor.WriteArea((uint)address)) : bank.ReadBy(Target.Processor, (uint)address));
 
                 if (mapped)
                 {
@@ -732,7 +736,8 @@ internal sealed partial class DebugSession
             ["writes"] = bank.ReadOnly ? null : bank.Writes,
             ["coprocessor"] = bank.Coprocessor,
             ["bigEndian"] = bank.BigEndian,
-            ["addressDigits"] = bank.Name is null ? Target.Processor.InstructionSet.Description.AddressDigits : 4
+            ["addressDigits"] = bank.Digits,
+            ["size"] = bank.Size
 }).ToJsonArray()
     };
 

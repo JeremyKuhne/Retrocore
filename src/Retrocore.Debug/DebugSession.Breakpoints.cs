@@ -502,7 +502,7 @@ internal sealed partial class DebugSession
                 {
                     string rest = ExpressionEvaluator.SplitBank(Target, name.Trim(), out bank);
                     address = CheckedAddress(new ExpressionEvaluator(Target, Target.Processor, _debug, rest, bank: bank).Evaluate(), bank);
-                    if (bank is not null && bank.Peek((ushort)address.Value) is null)
+                    if (bank is not null && bank.PeekByte((uint)address.Value) is null)
                     {
                         state.Problem = $"{bank.Label} has no byte at ${address:X4}.";
                         address = null;
@@ -693,7 +693,7 @@ internal sealed partial class DebugSession
             {
                 state.Problem ??= "The address is outside the CPU's 64K.";
             }
-            else if (bank is not null && bank.Peek((ushort)address) is null)
+            else if (bank is not null && bank.PeekByte((uint)address) is null)
             {
                 state.Problem ??= $"{bank.Label} has no byte at ${address:X4}.";
             }
@@ -779,7 +779,7 @@ internal sealed partial class DebugSession
 
                 int start = int.Parse(match.Groups["start"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 int length = int.Parse(match.Groups["length"].Value, NumberStyles.None, CultureInfo.InvariantCulture);
-                state.Location = $"{Describe(port, start, length, bank?.Name ?? name)} ({Access(access)})";
+                state.Location = $"{Describe(port, start, length, bank?.Name ?? name, bank?.AddressDigits ?? 4)} ({Access(access)})";
                 if (port && _target?.Processor is { HasPorts: false })
                 {
                     state.Problem ??= "This CPU has no I/O ports.";
@@ -799,6 +799,10 @@ internal sealed partial class DebugSession
                     // A CPU wider than 16 bits, as the Lisa's 68000, refuses bytes past its addresses.
                     state.Problem ??= $"The bytes watched must be within the CPU's addresses, $0-${AddressMask(bank):X}.";
                 }
+                else if (bank?.Wide is not null)
+                {
+                    state.Problem ??= NoWatch(bank);
+                }
                 else if (state.Problem is null)
                 {
                     _watches.Add(new(start, length, port, access != "write", access != "read", state, bank, bank is not null && IsTakersSpace(bank)));
@@ -817,12 +821,12 @@ internal sealed partial class DebugSession
         _ => "write"
     };
 
-    private string Describe(bool port, int start, int length, string? bank = null)
+    private string Describe(bool port, int start, int length, string? bank = null, int bankDigits = 4)
     {
         string prefix = port ? "port " : bank is null ? "" : $"{bank}:";
         // The CPU's own memory takes as many digits as its addresses do, six on the Lisa's 68000.
-        bool wide = !port && bank is null && (_target?.Processor.InstructionSet.AddressMask ?? 0xFFFF) > 0xFFFF;
-        string digits = port && start + length <= 0x100 ? "X2" : wide ? "X6" : "X4";
+        int own = bank is null && !port ? _target?.Processor.InstructionSet.AddressDigits ?? 4 : bankDigits;
+        string digits = port && start + length <= 0x100 ? "X2" : $"X{own}";
         string first = start.ToString(digits, CultureInfo.InvariantCulture);
         if (length == 1) { return $"{prefix}${first}"; }
         string last = (start + length - 1).ToString(digits, CultureInfo.InvariantCulture);
@@ -872,8 +876,15 @@ internal sealed partial class DebugSession
 
         if (watch is { } value && (value.Length < 1 || value.Start + value.Length > (value.Port ? 0x10000 : AddressMask(value.Bank) + 1L)))
         {
-            string within = value.Port || AddressMask(value.Bank) == 0xFFFF ? "the CPU's 64K" : $"the CPU's addresses, $0-${AddressMask(value.Bank):X}";
+            string within = value.Port || AddressMask(value.Bank) == 0xFFFF ? "the CPU's 64K"
+                : $"{value.Bank?.Name ?? "the CPU"}'s addresses, $0-${AddressMask(value.Bank):X}";
+
             reason = $"The bytes watched must be within {within}.";
+            watch = null;
+        }
+        else if (watch?.Bank is { Wide: not null } wide)
+        {
+            reason = NoWatch(wide);
             watch = null;
         }
         else if (watch is { Bank: { } bank } banked && Missing(bank, banked.Start, banked.Length) is { } missing)
@@ -891,7 +902,7 @@ internal sealed partial class DebugSession
             };
         }
 
-        string place = Describe(found.Port, found.Start, found.Length, found.Bank?.Name);
+        string place = Describe(found.Port, found.Start, found.Length, found.Bank?.Name, found.Bank?.AddressDigits ?? 4);
         bool named = found.Bank is null
             && !name.StartsWith('$')
             && !name.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
@@ -927,12 +938,16 @@ internal sealed partial class DebugSession
         return (false, bank, (int)CheckedAddress(address, bank), bytes);
     }
 
+    // A wide bank is the memory of a processor whose reads and writes the debugger isn't told of, such as Mesa's.
+    private static string NoWatch(DebugMemoryBank bank) =>
+        $"The debugger can't tell when {bank.Name}'s bytes are read or written, so they can't be watched.";
+
     // The first address of a range a bank has no byte for, or null when it has them all.
     private static int? Missing(DebugMemoryBank bank, int start, int length)
     {
         for (int address = start; address < start + length; address++)
         {
-            if (bank.Peek((ushort)address) is null) { return address; }
+            if (bank.PeekByte((uint)address) is null) { return address; }
         }
 
         return null;

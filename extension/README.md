@@ -133,7 +133,12 @@ the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model:
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
+red, yellow and blue. With the 2K ROM, a program written in Mesa, such as Laurel, shows its byte codes on a thread of
+their own, **Mesa**, to break at, pause and step in, with the local frames of the procedures that called each other as
+its call stack. The emulated instructions run only for interrupts and what the program calls them for, so step on that
+thread. Its memory
+references name the four banks in the order the byte codes run, as `mesa:0x04020`: a word's right half first.
+`ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
 `hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
 with: turn around, turn left, forward, turn right and back. `doverPrinter` fits the Orbit with a Dover laser printer,

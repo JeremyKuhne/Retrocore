@@ -175,17 +175,17 @@ internal sealed partial class DebugSession
         ? (uint)address
         : throw new ArgumentException(bank is null
             ? $"The bytes must be within the CPU's addresses, $0-${AddressMask(bank: null):X}."
-            : $"The bytes must be within {bank.Label}'s $0000-$FFFF.");
+            : $"The bytes must be within {bank.Label}'s ${HexIn(bank, 0)}-${HexIn(bank, AddressMask(bank))}.");
 
     // Whether a write can reach a byte now.
     private bool Writable(DebugMemoryBank? bank, uint address) => bank is null
         ? Target.Processor.CanPoke(address)
-        : bank.Writable((ushort)address);
+        : bank.Writable(address);
 
     // Writes a byte, reporting whether the write reached it.
     private bool Write(DebugMemoryBank? bank, uint address, byte value)
     {
-        if (bank is not null) { return bank.Poke?.Invoke((ushort)address, value) ?? false; }
+        if (bank is not null) { return bank.PokeByte(address, value); }
         Target.Processor.Poke(address, value);
         return true;
     }
@@ -245,8 +245,8 @@ internal sealed partial class DebugSession
 
     // Whether an expression reads a frozen byte, as [$4100], [aux:$0400], [$4100].w or [$4100].l do, so a watch
     // expression can say so. The address inside the brackets is read as the expression evaluator reads it, in the
-    // frame's CPU, so [16] is $0010, and a word's or long's later bytes wrap as the evaluator's do: at $FFFF in a bank
-    // or on a 16-bit CPU.
+    // frame's CPU, so [16] is $0010, and a word's or long's later bytes wrap as the evaluator's do: past the bank's or
+    // the CPU's last address, $FFFF in one of 16 bits.
     private bool FrozenIn(string expression, int frameId)
     {
         if (_frozen.Count == 0 || MemoryExpression().Match(expression.Trim()) is not { Success: true } read)
@@ -259,7 +259,7 @@ internal sealed partial class DebugSession
             IDebugProcessor processor = FrameProcessor(frameId);
             ExpressionEvaluator evaluator = new(Target, processor, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
-            uint mask = bank is null ? (cpu ? Target.Processor : processor).InstructionSet.AddressMask : 0xFFFF;
+            uint mask = bank is null ? (cpu ? Target.Processor : processor).InstructionSet.AddressMask : AddressMask(bank);
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }
             if (address < 0 || address > mask) { return false; }
             int length = ReadLength(read);

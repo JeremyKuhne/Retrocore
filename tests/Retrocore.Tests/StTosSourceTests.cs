@@ -10,13 +10,13 @@ using Retrocore.Hosting;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  What the SDK's source of TOS 1.04, <c>Tos.asm</c>, has of it so far, which is its BIOS, GEMDOS and VDI, assembles
-///  to the start of the ROM.
+///  What the SDK's source of TOS 1.04, <c>Tos.asm</c>, has of it so far, which is its BIOS, GEMDOS, VDI,
+///  the AES's start and drawing, and the Desktop, assembles to the start of the ROM.
 /// </summary>
 [TestClass]
 public sealed class StTosSourceTests
 {
-    private const string SourceHash = "7EC0B84985A1677A13583DB509AD694F6F3F52CAEA1BFDDDFF6C894E14D9F840";
+    private const string SourceHash = "F5A3BF2C33360D67D6F53EF4CEB34C31D8CFC578976372D8CFE68E9044A375DE";
 
     /// <summary>
     ///  The source assembles to the ROM's first bytes at $FC0000.

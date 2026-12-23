@@ -1360,3 +1360,425 @@ MiddleFont = $52CA
 
 ;; A copy of <Font8x16>'s header.
 LargeFont = $5626
+
+; The AES: calls and interrupts.
+
+;; The return address of <AskGemdos>: a long.
+GemdosReturn = $611E
+
+;; The status register while the dispatcher changes from one process to another: a word.
+SwitchStatus = $63C8
+
+;; The status register while <LockInterrupts> keeps the interrupts out: a word.
+GemStatus = $63CA
+
+;; The address of the AES's routine for the mouse's buttons: a long.
+ButtonRoutine = $6B02
+
+;; The address of the AES's routine for the timer's interrupt: a long.
+TickRoutine = $6B06
+
+;; The address of the routine that the timer's interrupt had before: a long.
+OldTickRoutine = $6B12
+
+;; The address of the assembly routine that draws a file's line of text in a window, by way of <DrawFileText>: a long.
+FileTextDrawing = $666A
+
+;; The time between two of the timer's interrupts, in milliseconds: a word.
+TickLength = $6E18
+
+;; What the last GEMDOS call has returned, the low word: a word.
+GemdosAnswer = $6E20
+
+;; 1 when the last GEMDOS call returned something below 0, and otherwise 0: a word.
+GemdosFailed = $742A
+
+;; Where the stack for the VDI's calls starts. It goes down from here for 1024 bytes: a long.
+CallStack = $70BC
+
+; The AES: the start, and the programs that it runs.
+
+;; The screen's resolution as the number of the VDI's device: 2 to 4 for the low to the high one. At the first start it
+;; is 1. A word.
+NextResolution = $6122
+
+;; Not 0 when GEM ends to start again in another resolution: a word.
+ChangesResolution = $6124
+
+;; 1 when DESKTOP.INF can be read from the disk, and 0 after a start disk that couldn't be read: a word.
+ReadsDesktopFile = $61AA
+
+;; The path of the program that is started with the system, without its name.
+StartFolder = $61AC
+
+;; Not 0 when a <GemMessageKind::STEP> of a held scroll arrow was sent and no program has taken a message since: a word.
+StepIsSent = $6FEE
+
+;; Not 0 when the shell has a program to run, and 0 for the Desktop: a word.
+RunsProgram = $7006
+
+;; Not 0 when the program to run is in the cartridge or was put into memory by the caller: a word.
+FromCartridge = $6DE0
+
+;; The address of the environment that GEM was started with: a long.
+GemEnvironment = $6E28
+
+;; 1 from the start until DESKTOP.INF has been read for the first time, for what is only read then: a word.
+FirstStart = $708A
+
+;; Not 0 when the program to run uses GEM: a word.
+WantsGraphics = $6F0C
+
+;; Not 0 while the screen is prepared for GEM: a word.
+InGraphics = $A7C4
+
+;; Not 0 when the program that is started with the system uses GEM: a word.
+AutoStartsGem = $A7C2
+
+;; The path of the program that is started with the system, or an empty text.
+AutoStartProgram = $6E8C
+
+;; The address of <GemMemory::PROGRAM>: a long.
+ProgramPath = $6D88
+
+;; The address of <GemMemory::COMMAND>: a long.
+ProgramCommand = $6DC2
+
+;; The address of <GemMemory::SEARCH_PATH>: a long.
+SearchedPath = $6DB6
+
+;; The address of <GemMemory::ARRAYS>, the <GlobalArray> of the AES: a long.
+GemGlobals = $700A
+
+; The AES: the processes and what they wait for.
+
+;; The first <ProcessRecord> of those that have become ready, and that the dispatcher still has to put behind
+;; <CurrentProcess>: a long.
+ReadyList = $745A
+
+;; The first <ProcessRecord> of those that wait: a long.
+WaitingList = $A78E
+
+;; The <ProcessRecord> that runs: a long.
+CurrentProcess = $A792
+
+;; How many records of <GemMemory::PROCESSES> are in use, up to 3: a word.
+ProcessCount = $A81C
+
+;; Not 0 to keep other processes from running: a byte.
+KeepsProcess = $A81E
+
+;; 1 while the calls of <GemMemory::CALLS> are run. Nothing reads it: a byte.
+RunsPendingCalls = $A820
+
+;; The <ProcessInput> of the process that runs: a long.
+CurrentInput = $725E
+
+;; The <ProcessRecord> of the screen manager, which handles the menus and the windows' borders: a long.
+ScreenManager = $A7CC
+
+;; The <ProcessRecord> that gets the keys: a long.
+KeyboardOwner = $7052
+
+;; The <ProcessRecord> that gets the mouse's buttons: a long.
+MouseOwner = $7060
+
+;; The mouse's buttons as they were at the last interrupt: a word.
+ButtonsNow = $7040
+
+;; The buttons whose clicks are counted: a word.
+ClickedButtons = $6DB2
+
+;; The interrupts that are left to click again: a word.
+ClickTicks = $6CEC
+
+;; The clicks so far: a word.
+ClickCount = $6D56
+
+;; The first <EventBlock> that isn't used: a long.
+FreeEvents = $A782
+
+;; The first <EventBlock> of those that have happened and whose answer wasn't fetched yet: a long.
+FinishedEvents = $A7BE
+
+;; How far <EventBlock::NEXT> is from the record's start, as a link to the block before counts it: a long.
+LinkDistance = $6FF8
+
+;; The first <EventBlock> that waits for a time: a long.
+TimerEvents = $7456
+
+;; How many calls wait in <GemMemory::CALLS>: a word.
+PendingCount = $70E8
+
+;; Where the next call goes: a word.
+PendingIn = $A78C
+
+;; Where the next call to run is: a word.
+PendingOut = $7454
+
+;; What `wind_update` takes: the right to draw on the screen.
+ScreenLock = $706A
+
+;; The address of <ScreenLock>: a long.
+ScreenLockAddress = $6DD0
+
+;; The number of the resource's text about a printer that doesn't answer, 18: a word.
+PrintAlert = $A81A
+
+;; The number of the resource's text about a call that the AES doesn't have, 26: a word.
+BadCallAlert = $A7CA
+
+;; Not 0 while `appl_trecord` records events: a word.
+IsRecording = $6DB0
+
+;; How many more events there is room for: a word.
+RecordRoom = $6F14
+
+;; Where the next event is recorded: a long.
+RecordAddress = $6E52
+
+; The AES: the screen.
+
+;; The screen's width in pixels: a word.
+GemScreenWidth = $7008
+
+;; The screen's height in pixels: a word.
+GemScreenHeight = $6D90
+
+;; The screen's planes: a word.
+ScreenPlaneCount = $6E1A
+
+;; How many characters fit in a line of the screen: a word.
+TextColumns = $6E24
+
+;; How many lines of text fit on the screen: a word.
+TextRows = $7080
+
+;; The width of a character with the space around it: a word.
+LetterWidth = $6DCE
+
+;; The height of a character with the space around it: a word.
+LetterHeight = $6CE2
+
+;; The same for the small font: a word.
+SmallLetterWidth = $6FF0
+
+;; The same for the small font: a word.
+SmallLetterHeight = $6DDE
+
+;; The width of a window's boxes, so that they look square: a word.
+BoxWidth = $705A
+
+;; The height of a menu bar and of a window's boxes, <LetterHeight> and 3: a word.
+BoxHeight = $6F18
+
+;; The width of a character without the space: a word.
+LetterInkWidth = $70BA
+
+;; How far a character's baseline is under its top: a word.
+LetterBaseline = $7058
+
+;; The width of a small character without the space: a word.
+SmallInkWidth = $70B8
+
+;; How far a small character's baseline is under its top: a word.
+SmallBaseline = $7056
+
+;; The whole screen.
+ScreenArea = $702C
+
+;; The screen without the menu bar.
+DesktopArea = $700E
+
+;; The menu bar.
+MenuBarArea = $6F1E
+
+;; A rectangle of nothing.
+NoArea = $7074
+
+;; A box in the middle of the screen, where growing boxes start that have no other place.
+CenterArea = $6E08
+
+;; The rectangle that drawing keeps to, its first column: a word.
+ClipX = $6F0E
+
+;; Its first line: a word.
+ClipY = $6F16
+
+;; Its width, or 0 to draw everywhere: a word.
+ClipWidth = $6E8A
+
+;; Its height, or 0 to draw everywhere: a word.
+ClipHeight = $6DBE
+
+;; The color that the VDI draws lines in, or -1: a word.
+LineColorNow = $6E12
+
+;; The color that the VDI writes in, or -1: a word.
+TextColorNow = $6F26
+
+;; Set to -1 and not used: a word.
+FillColorNow = $6E22
+
+;; <WriteMode>'s number for the VDI, or -1: a word.
+WriteModeNow = $6DD8
+
+;; The font that the VDI writes in, 3 or 5, or -1: a word.
+FontNow = $7000
+
+;; The kind of the VDI's fills, <FillKind>, or -1: a word.
+FillKindNow = $A7C8
+
+;; The pattern of the VDI's fills, or -1: a word.
+FillPatternNow = $7016
+
+;; What is copied.
+SourceForm = $A7D0
+
+;; Where it is copied to.
+TargetForm = $A7EC
+
+;; The memory for what is under a menu or an alert.
+MenuSave = $A804
+
+;; The size of this memory: a long.
+MenuSaveBytes = $6E1C
+
+;; A copy of one of the pictures in the windows' borders.
+GadgetPicture = $6D44
+
+;; The address of the tree <TITLE_TREE>, the line at the top with a program's name: a long.
+TitleTree = $6DC6
+
+;; The address of the mouse pointer's shape while something takes time, a bee: a long.
+BusyShape = $6D06
+
+;; The address of the mouse pointer's normal shape, an arrow: a long.
+ArrowShape = $6D5E
+
+;; The address of the resource's text that is the file selector's usual title: a long.
+SelectorTitle = $6D64
+
+; The AES: the calls of the VDI.
+
+;; The VDI's handle for the AES's workstation: a word.
+VdiHandle = $6D5C
+
+;; The VDI calls' control array.
+VdiControl = $A828
+
+;; The VDI calls' input words.
+VdiWords = $715E
+
+;; The address of <VdiWords>: a long.
+VdiWordsAddress = $6DDA
+
+;; The VDI calls' points, two words for each.
+VdiPoints = $742C
+
+;; The points that the VDI's calls answer with.
+VdiAnsweredPoints = $6C6A
+
+;; The first of the 57 words that the VDI tells about the opened workstation, the number of the screen's last column: a
+;; word.
+GemLastColumn = $70EA
+
+;; The number of the screen's last line: a word.
+GemLastLine = $70EC
+
+;; 0 when the device can scale pictures exactly, and otherwise 1: a word.
+GemScaling = $70EE
+
+;; The width of a pixel in micrometers: a word.
+GemPixelWidth = $70F0
+
+;; The height of a pixel in micrometers: a word.
+GemPixelHeight = $70F2
+
+;; The number of the colors that can be shown at a time: a word.
+ColorCount = $7104
+
+;; The height of the smallest characters, for the small font: a word.
+SmallFontHeight = $7146
+
+;; The height of the largest characters, and then of the normal font: a word.
+NormalFontHeight = $714A
+
+; The Desktop.
+
+;; The address of the memory that the Desktop works with: a long.
+DesktopState = $A788
+
+;; The Desktop's number as a program, from `appl_init`: a word.
+DesktopId = $6DB4
+
+;; The Desktop's <GlobalArray>.
+DesktopGlobals = $6E6C
+
+;; The drives that have an icon on the desktop, from bit 15 for A down: a word.
+IconDrives = $6DD4
+
+;; What <KeepDriveBits> gets second, always 0: a word.
+NoDrives = $6DC0
+
+;; The address of 512 bytes for a text that is being put together: a long.
+DesktopBuffer = $A7B6
+
+;; The address of the four <DesktopWindow> records: a long.
+DesktopWindows = $A7BA
+
+;; How many folders deep the one in hand is, from the disk's root, which is 0; to copy or move, at its new place. It
+;; also chooses among <DesktopData::SEARCHES>: a word.
+FolderDepth = $A786
+
+;; How many of the Desktop's windows are open, and so the place in <WindowPlaces> of the next one: a word.
+OpenedWindows = $63C6
+
+;; The places of the windows, a <Rectangle> for each of the four.
+WindowPlaces = $7098
+
+;; The path of the files that <WorkOnFiles> is given.
+WorkSource = $622C
+
+;; The path that they go to.
+WorkTarget = $62AC
+
+;; The name of the folder that is copied, as it is called at its new place.
+FolderNow = $632C
+
+;; The name of the folder that is copied, as it is called at its old place.
+NameNow = $633C
+
+;; The path that files were copied to: 128 bytes.
+RefreshedPath = $634C
+
+;; Where <LeaveGem> reads messages that nobody looks at.
+DiscardedMessages = $8FFE
+
+;; The keys Shift, Control and Alternate that are held, as bits: a word.
+HeldKeys = $70C2
+
+;; The vector of the vertical blanking while <StartRainbow> has it: a long.
+SavedVerticalBlank = $0800
+
+;; The vector of the keyboard's and the MIDI's interrupt in the same time: a long.
+SavedKeyboardVector = $0804
+
+;; The vector of timer B's interrupt in the same time: a long.
+SavedTimerB = $0808
+
+;; The palette's color 1 in the same time: a word.
+SavedColor = $080C
+
+;; How many lines of the emblem are still to be colored in this picture: a word.
+RainbowLines = $080E
+
+;; How many pictures it takes until the colors move: a word.
+RainbowDelay = $0810
+
+;; The offset in <RainbowColors> from which a picture's colors go down: its second line has the one before it, and its
+;; first line what the picture before has left: a word.
+RainbowStart = $0812
+
+;; The offset of the next line's color in <RainbowColors>: a word.
+RainbowColor = $0814

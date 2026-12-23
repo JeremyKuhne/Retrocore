@@ -1,8 +1,9 @@
 # TOS 1.04: conversion log
 
 `src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST, the Mega
-ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 80,692 bytes so
-far, up to `$FD3B34`: the BIOS with the XBIOS, GEMDOS, and the VDI. It assembles byte for byte to them.
+ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB. The source has its first 118,288 bytes so
+far, up to `$FDCE10`: the BIOS with the XBIOS, GEMDOS, the VDI, the start of the AES, and the Desktop. It assembles
+byte for byte to them.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -38,11 +39,25 @@ far, up to `$FD3B34`: the BIOS with the XBIOS, GEMDOS, and the VDI. It assembles
 | `Tos.PlainCopy.asm` | Copying rectangles without the blitter | `$FD1E34` to `$FD2561` |
 | `Tos.PlainShapes.asm` | The screen's text, rectangles and lines without the blitter | `$FD2562` to `$FD2BF1` |
 | `Tos.PlainText.asm` | Characters with their effects without the blitter | `$FD2BF2` to `$FD3B33` |
+| `Tos.AesStart.asm` | The start of the AES, its first processes, and its settings from DESKTOP.INF | `$FD3B34` to `$FD42B1` |
+| `Tos.Graphics.asm` | What the AES draws with: text, icons, frames and patterns, by way of the VDI | `$FD42B2` to `$FD4C55` |
+| `Tos.DesktopSettings.asm` | The Desktop's records of icons and programs, and DESKTOP.INF | `$FD4C56` to `$FD5BA3` |
+| `Tos.DesktopIcons.asm` | Selecting and dragging icons | `$FD5BA4` to `$FD689F` |
+| `Tos.DesktopFiles.asm` | Copying, moving and deleting files and folders | `$FD68A0` to `$FD7985` |
+| `Tos.DesktopCalls.asm` | The Desktop's calls of the AES | `$FD7986` to `$FD7D13` |
+| `Tos.DesktopDialogs.asm` | The dialogs: files, disks, drives, programs and the preferences | `$FD7D14` to `$FD8D43` |
+| `Tos.DesktopFolders.asm` | Reading and sorting folders | `$FD8D44` to `$FD944B` |
+| `Tos.DesktopActions.asm` | Alerts, new folders, dropped icons, and the objects for icons | `$FD944C` to `$FDA0AD` |
+| `Tos.DesktopOpen.asm` | Opening files, drives and folders, and closing windows | `$FDA0AE` to `$FDAE23` |
+| `Tos.DesktopRainbow.asm` | The rainbow in the dialog about the Desktop | `$FDAE24` to `$FDAFFF` |
+| `Tos.Desktop.asm` | The menus, clicks, keys and messages, and the Desktop's start and end | `$FDB000` to `$FDC069` |
+| `Tos.DesktopWindows.asm` | The windows' records, their files' places, and scrolling | `$FDC06A` to `$FDCE0F` |
+| `Tos.GemCalls.asm` | The numbers of the routines that are called with line-F instructions, and the macros for them | |
 | `Tos.Equates.asm`, `Tos.Types.asm`, `Tos.Memory.asm` | The constants, the layouts of the records and the variables | |
 | `Tos.Later.asm` | The names of what is still to come, for the parts that use it | |
 
 `Hardware.asm` has the chips' registers, what the processor needs, and the values that the boot ROM's source and this
-one share. What is to come: the AES and the Desktop up to `$FE81FD`, and the data after that, some of which belongs to
+one share. What is to come: the AES's routines up to `$FE81FD`, and the data after that, some of which belongs to
 the parts that are done: the printers' codes, the keyboard's tables, GEMDOS's tables and texts, and the VDI's fonts,
 patterns and tables.
 
@@ -53,8 +68,9 @@ patterns and tables.
 - **GEMDOS90**: GEMDOS's calls, a program's base page and file, the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
 - **SALAD87**: the line-A instructions with their variables, the font's header, and the pointer's form.
-- **COMPENDIUM92**, a secondary source: the VDI's functions, by the names that Digital Research's C library has for
-  them, and two variables of the screen's text.
+- **COMPENDIUM92**, a secondary source: the functions of the VDI and the AES, by the names that Digital Research's C
+  library has for them, the fields and constants of the AES's objects, messages, events and windows, and two variables
+  of the screen's text.
 - The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own
   classes have them.
 - No listing or disassembly of TOS by anyone else was read, and none of the sources that Digital Research's successors
@@ -67,16 +83,23 @@ patterns and tables.
 2. **Reading and naming.** Each routine, local variable, record and constant, from the code.
 3. **Writing the source.** A script wrote it from the disassembly, the names and the comments, and compared its assembly
    with the ROM. It is maintained by hand from here.
-4. **Checking.** `StTosSourceTests` pins the digest, compares the build with the dump when `RETROCORE_ATARIST_ROMS` names
-   a folder that has it, and sees that the debugger shows the source. `AtariStDocumentationIsCleanInTheEditor` runs the
-   editor's lint on it.
+4. **Checking.** `StTosSourceTests` pins the digest, compares the build with the dump when `RETROCORE_ATARIST_ROMS`
+   names a folder that has it, and sees that the debugger shows the source. `AtariStDocumentationIsCleanInTheEditor` runs
+   the editor's lint on it.
 
 ## Decisions
 
 - TOS-1. The ROM is TOS 1.04, which runs on the ST, the Mega ST and the STacy, and in its American edition. The British
-  one differs in one byte of this part.
-- TOS-2. The C's routines have an `.enum Frame` each, with their arguments and local variables as displacements from A6.
-  `UNUSED` is room that the compiler reserved. The room for the last argument of the calls is part of it.
+  one differs in this part in how the Desktop writes a date (`PutDate`, the day first), in the header's country, and in
+  two bytes of a text that nothing reads.
+- TOS-2. The C's routines have an `.enum Frame` each, with their arguments and local variables as displacements from A6,
+  or from A7 in a routine without LINK. `UNUSED` is room that the compiler reserved. The room for the last argument of
+  the calls is part of it.
 - TOS-3. GEMDOS's own records, for disks, directories, open files and handles, have no names in a document, but the
   layouts (`Tos.Types.asm`) say what their fields hold.
-- TOS-4. Faults are documented where they are, not fixed.
+- TOS-4. The AES and the Desktop call their routines, and return from them, with line-F instructions, two bytes instead
+  of six for a call and eight for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a member of
+  `GemCall`, whose value is the routine's place in a table at `$FE788E`, which comes with the data.
+- TOS-5. The Desktop's dialogs are trees of objects in its resource, and the code has their addresses as displacements
+  from the tree. They are written as the object's name times the size of a `ScreenObject` and the field.
+- TOS-6. Faults are documented where they are, not fixed.

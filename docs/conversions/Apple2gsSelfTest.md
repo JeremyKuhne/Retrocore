@@ -46,4 +46,4 @@ of the burn-in; the *Apple IIGS Hardware Reference* for the switches, the clock 
   code 7, for the scan line, does not come from ROM 01.
 - The shadowing test ends with RTS where the others have RTL. The stack is set again for the next test, so the byte that
   stays does no harm.
-- The word before the bank's end of this code, `$7FFE`, has the address of the tests' table. Nothing in the ROM uses it.
+- The last word of this code, `$7FFE`, has the address of the tests' table. Nothing in the ROM uses it.

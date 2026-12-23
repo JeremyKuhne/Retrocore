@@ -15,7 +15,8 @@ completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a),
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
 things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a), the
 Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked and keys held at the boot (6d), which
-completes the phase. Phase 7 has the Alto I (7a) and the audio DAC with Smalltalk-72's music system (7b); the rest of it is [later work](#7-later).
+completes the phase. Phase 7 has the Alto I (7a) and the audio DAC with Smalltalk-72's music system (7b).
+Phase 8 has Mesa's byte codes in the debugger. The rest is [later work](#7-later).
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -148,7 +149,7 @@ code.
    microcode disassembly. The emulator's instruction set is a second level, as Apple Pascal's p-code and the TI-99's
    GPL are: an ISA description, a disassembler and an assembler for the Alto's Nova instructions (section 3 and
    appendix E), and a debug view that reads the emulator's PC and accumulators out of the R registers the standard
-   microcode keeps them in, with breakpoints and steps at that level. Mesa's byte codes are a third level later.
+   microcode keeps them in, with breakpoints and steps at that level. Mesa's byte codes are a third level (phase 8).
 4. **The devices at the hardware level.** The disk controller is the Diablo's bits under the disk tasks' microcode;
    the display is its FIFO and timing under the display tasks'; the Ethernet is its FIFO and state machine under the
    Ethernet task's, each from its manual chapter and its board's schematic. Nothing traps an OS call or a disk
@@ -356,7 +357,8 @@ there.
 - The Alto I, with its own microcode and memory timing (built, 7a).
 - The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I (built, 7b). Its organ keyboard can't
   be played, and its other pieces aren't checked.
-- Mesa's byte codes as a debug level, and BCPL's frames and Smalltalk's contexts as call stacks.
+- Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
+  isn't ROM1's, the names of modules and procedures, and BCPL's frames and Smalltalk's contexts as call stacks.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
 - RS-232, the other communications boards and raw host Ethernet.
@@ -874,3 +876,20 @@ there.
   are those that ContrAlto 2's converter gets, but for a leftover word among the first eight (`AltoAudioTests` checks
   2,600); then a
   loudness change, made 60 times a second, falls at another sample, as the two machines' speeds differ.
+- **Phase 8, Mesa's byte codes in the debugger** (2026-12-23): on an Alto with ROM1, Mesa is a processor beside the
+  emulated instruction set, with the thread **Mesa** (`MesaDebugProcessor`). ROM1 starts each byte code at one of four
+  microinstructions (`AltoMesaStarts`), which are the instruction boundaries to break at and step to. `MesaByteCodes`
+  names and decodes the codes from *Mesa 6.0 Bytecodes* and *Mesa 4.0 Microcode Update*. The registers are the
+  processor's in *Mesa Processor Principles of Operation*: PC, the local and global frames, the code segment, the
+  evaluation stack and the wakeup disable counter. The call stack is the local frames' return links, so it is there
+  whether the calls were seen or not; a caller whose call wasn't seen shows where it goes on. A step over or out waits
+  for the procedure to return, though another process may run meanwhile. The `mesa` bank has the four banks of memory
+  as the byte codes run, a word's right half first; its addresses are 19 bits, or 17 with
+  one memory bank, where every other bank's are 16.
+  A `NOOP` at an odd byte is padding, which ROM1 passes without starting it, so it is never stopped at. PC can't be set,
+  as ROM1 has fetched the code by the time it starts it. Two things in Laurel weren't as the documents have them: the
+  microcode takes `LADRB`'s and `GADRB`'s operand from the next byte, though the memo calls them aligned, and the long
+  pointers' `RBL`, `WBL` and `BLTL` aren't in the documents' table.
+  `MesaDebugProcessorTests` steps small programs and needs no pack. `MesaSoftwareTests` follows the first 400,000 byte
+  codes of Laurel and of the Mesa Chess: each goes on where the decoder says, and each return lands where the caller's
+  frame says.

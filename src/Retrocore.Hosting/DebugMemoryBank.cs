@@ -11,7 +11,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A bank's addresses are the CPU addresses its bytes answer at when it is mapped, so <c>aux:$0400</c> is the
-///   byte auxiliary RAM holds for text page one.
+///   byte auxiliary RAM holds for text page one. Those of a processor with a memory of its own, or its own order of
+///   the machine's, as the Alto's Mesa has, are that processor's.
 ///  </para>
 /// </remarks>
 /// <param name="Name">The prefix that names it in memory references and expressions, such as <c>aux</c>.</param>
@@ -71,7 +72,45 @@ internal sealed record DebugMemoryBank(
     public int UnitBits => 8;
 
     /// <inheritdoc/>
-    public int AddressBits => 16;
+    public int AddressBits => Wide?.AddressBits ?? 16;
+
+    /// <summary>
+    ///  Gets the highest address in the bank.
+    /// </summary>
+    internal uint AddressMask => uint.MaxValue >> (32 - AddressBits);
+
+    /// <summary>
+    ///  Gets the hexadecimal digits of an address: four for 16 bits.
+    /// </summary>
+    internal int AddressDigits => (AddressBits + 3) / 4;
+
+    /// <summary>
+    ///  Gets the bytes of a bank whose addresses are wider than 16 bits, which <see cref="Peek"/>,
+    ///  <see cref="Poke"/> and <see cref="CanPoke"/> can't address; null for any other.
+    /// </summary>
+    public WideBankBytes? Wide { get; init; }
+
+    /// <summary>
+    ///  Gets the disassembly of a processor that writes its own instructions, or null for one whose
+    ///  <see cref="InstructionSet"/> has their encodings.
+    /// </summary>
+    public IDebugDisassembly? Disassembly { get; init; }
+
+    /// <summary>
+    ///  Reads a byte without side effects, or returns null where the bank has none.
+    /// </summary>
+    /// <param name="address">The address, up to <see cref="AddressMask"/>.</param>
+    /// <returns>The byte, or null.</returns>
+    internal byte? PeekByte(uint address) => Wide is { } wide ? wide.Peek(address) : Peek((ushort)address);
+
+    /// <summary>
+    ///  Writes a byte.
+    /// </summary>
+    /// <param name="address">The address, up to <see cref="AddressMask"/>.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>False where the bank has no byte or is read-only.</returns>
+    internal bool PokeByte(uint address, byte value) =>
+        Wide is { } wide ? wide.Poke(address, value) : Poke?.Invoke((ushort)address, value) ?? false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -88,7 +127,7 @@ internal sealed record DebugMemoryBank(
     ///   Only within <see cref="Ranges"/>, as some banks' readers index their storage from where the bank starts.
     ///  </para>
     /// </remarks>
-    public uint? Read(uint address) => Holds(address) ? Peek((ushort)address) : null;
+    public uint? Read(uint address) => Holds(address) ? PeekByte(address) : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -99,12 +138,11 @@ internal sealed record DebugMemoryBank(
     public bool Write(uint address, uint value) =>
         Holds(address)
             && value <= byte.MaxValue
-            && Writable((ushort)address)
-            && Poke is { } poke
-            && poke((ushort)address, (byte)value);
+            && Writable(address)
+            && PokeByte(address, (byte)value);
 
     // Whether the bank has a byte at an address: within its ranges.
-    private bool Holds(uint address) => address <= ushort.MaxValue && AreaOf((ushort)address) is not null;
+    private bool Holds(uint address) => address <= AddressMask && AreaOf(address) is not null;
 
     /// <summary>
     ///  Gets whether the CPU reads the bank's byte at an address now: where it reads one of the bank's areas, or, for
@@ -114,8 +152,8 @@ internal sealed record DebugMemoryBank(
     /// <param name="cpu">The CPU's memory.</param>
     /// <param name="address">The CPU address.</param>
     /// <returns>True when the CPU reads the bank's byte there.</returns>
-    internal bool ReadBy(IDebugMemory cpu, ushort address) =>
-        ReadsHere?.Invoke(address) ?? Areas.Contains(cpu.ReadArea(address));
+    internal bool ReadBy(IDebugMemory cpu, uint address) =>
+        ReadsHere?.Invoke((ushort)address) ?? Areas.Contains(cpu.ReadArea(address));
 
     /// <summary>
     ///  Gets whether the CPU writes the bank's byte at an address now, which it can where it does not read it, such
@@ -126,30 +164,30 @@ internal sealed record DebugMemoryBank(
     /// <param name="cpu">The CPU's memory.</param>
     /// <param name="address">The CPU address.</param>
     /// <returns>True when the CPU's writes there change the bank's byte.</returns>
-    internal bool WrittenBy(IDebugMemory cpu, ushort address) => Poke is not null
-        && (WritesHere?.Invoke(address) ?? ReadsHere?.Invoke(address) ?? Areas.Contains(cpu.WriteArea(address)));
+    internal bool WrittenBy(IDebugMemory cpu, uint address) => Poke is not null
+        && (WritesHere?.Invoke((ushort)address) ?? ReadsHere?.Invoke((ushort)address) ?? Areas.Contains(cpu.WriteArea(address)));
 
     /// <summary>
     ///  Gets whether a write reaches an address of the bank now.
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>True when the bank has a byte there that a write changes.</returns>
-    internal bool Writable(ushort address) => Poke is not null
-        && Peek(address) is not null
-        && (CanPoke?.Invoke(address) ?? true);
+    internal bool Writable(uint address) => Wide is { } wide
+        ? wide.CanPoke(address)
+        : Poke is not null && Peek((ushort)address) is not null && (CanPoke?.Invoke((ushort)address) ?? true);
 
     /// <summary>
     ///  Gets the memory area that holds an address.
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>The area, or null when the bank has no byte there.</returns>
-    internal Enum? AreaOf(ushort address)
+    internal Enum? AreaOf(uint address)
     {
         for (int index = 0; index < Ranges.Count; index++)
         {
             if (address >= Ranges[index].Start && address < Ranges[index].Start + Ranges[index].Length)
             {
-                return AreaAt?.Invoke(address) ?? Areas[Math.Min(index, Areas.Count - 1)];
+                return AreaAt?.Invoke((ushort)address) ?? Areas[Math.Min(index, Areas.Count - 1)];
             }
         }
 

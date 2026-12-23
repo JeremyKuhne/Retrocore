@@ -36,8 +36,8 @@ close; restarting it keeps them open, and they read the restarted machine.
 ## Retrocore Memory
 
 Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at the
-address asked for. On a CPU with wider addresses, as the Lisa's and the Macintosh's 68000s have, it shows the 64K window
-the address is in, such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
+address asked for. On a CPU with wider addresses, as the Lisa's and the Macintosh's 68000s have, or in an Alto II's 512K `mesa` bank, it shows the 64K window
+the address is in, such as `$FE0000-$FEFFFF`, with six-digit addresses (five in `mesa`); **Go to** an address in another window opens that window in its
 place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. What
 comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
@@ -272,11 +272,16 @@ A tab is titled by where it opened, such as **Memory $3C00** or **Memory aux:$04
 `retrocore-memory://<session>/<reference>/<title>`, names the debug session and memory reference; there is no file
 behind it, and the bytes come from the debugger.
 
+The Alto's `mesa` is the machine's memory in the order Mesa's byte codes run, a word's right half first, so its
+addresses are Mesa's, not the CPU's: an Alto II's four banks one after another,
+`mesa:$00000` to `mesa:$7FFFF`.
+
 The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory map
 reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
 `retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as `z80`,
 `bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does, and `addressDigits`, the hex digits of
-its addresses: 6 for a 68000, 4 for a bank or a 16-bit CPU. The Model I maps each address to one place, so it
+its addresses: 6 for a 68000, 4 for a 16-bit CPU or bank, 5 for an Alto's `mesa`; `size` is how many addresses it has.
+The Model I maps each address to one place, so it
 has no banks.
 
 Banks work anywhere an address does:
@@ -286,7 +291,8 @@ Banks work anywhere an address does:
   memory reference into the bank.
 - **Data breakpoints:** a watch expression `[aux:$0400]`, or `aux:$0400` in **Add Data Breakpoint at Address**,
   stops only on accesses the memory map sends to auxiliary RAM. A write to $0400 that reaches main RAM does not
-  stop it. Its data id is `bank:aux:0400:1`.
+  stop it. Its data id is `bank:aux:0400:1`. The Alto's `mesa` can't be watched, as the debugger isn't told of the
+  byte codes' reads and writes.
 - **Function and instruction breakpoints:** `bank1:$D000` stops only while the CPU runs bank 1's code at $D000
   ([Breakpoints.md](Breakpoints.md)).
 - **Disassembly:** a `disassemble` request for a bank reference decodes the bank as if it were mapped, with the
@@ -309,7 +315,7 @@ Memory evaluates with the context `retrocore`.
 
 Retrocore Memory uses these requests. Those that name places in a `memoryReference`'s space (labels, listing, mark,
 note, starts, find, map, assemble, inspect and export, and the bytes freeze lists) work on a 64K window of it: the one
-the reference's address is in, the whole space of a 16-bit CPU or a bank, and on a 68000 such as the Lisa's
+the reference's address is in, the whole space of a 16-bit CPU or bank, and on a 68000 such as the Lisa's
 `0xFE0000`'s, the boot ROM's. The addresses they are given (such as `address`, `from` and `starts`) and answer (such as `address`,
 `start`, `target`, `comments[].address` and `references[].address`) are offsets in that window, so
 `retro/memory/listing` of `0xFE0000` at `address` `$00F6` lists the reset entry at `$FE00F6`; an operand's `target`

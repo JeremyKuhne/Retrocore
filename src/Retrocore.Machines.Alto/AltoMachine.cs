@@ -43,7 +43,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     private static readonly Lazy<(uint[] Rom0, ushort[] Constants, int EmulatorStart)> s_altoIMicrocode =
         new(() => AssembleSdkMicrocode(AltoModel.AltoI));
 
-    private static readonly Lazy<uint[]> s_sdkRom1 = new(AssembleSdkRom1);
+    private static readonly Lazy<(uint[] Rom1, AltoMesaStarts Mesa)> s_sdkRom1 = new(AssembleSdkRom1);
 
     private readonly bool _altoI;
     private bool _expectSecondWord;
@@ -102,7 +102,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
         AltoControlStoreConfiguration configuration = controlStore ?? usual;
         (uint[] rom0, ushort[] constants, _) = _altoI ? s_altoIMicrocode.Value : s_sdkMicrocode.Value;
-        uint[] rom1 = configuration == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
+        uint[] rom1 = configuration == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value.Rom1 : [];
         Engine = new AltoEngine<AltoMachine>(configuration, rom0, rom1, constants, this, model);
         if (Trident is not null)
         {
@@ -146,6 +146,12 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  instruction: it fetches the word at PC, or at PC+1 when SKIP is set.
     /// </summary>
     public int EmulatorStart => (_altoI ? s_altoIMicrocode : s_sdkMicrocode).Value.EmulatorStart;
+
+    /// <summary>
+    ///  Gets the words of ROM1 that start Mesa's byte codes, or <see langword="null"/> on an Alto without ROM1.
+    /// </summary>
+    public AltoMesaStarts? MesaStarts =>
+        Engine.Configuration == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value.Mesa : null;
 
     /// <summary>
     ///  Gets the processor.
@@ -220,6 +226,11 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public IReadOnlyCollection<AltoKey> BootKeys { get; set; } = [];
 
     /// <summary>
+    ///  Gets how many times the machine has booted, by the button or by a program's <c>SIO</c>.
+    /// </summary>
+    public int Boots { get; private set; }
+
+    /// <summary>
     ///  Boots the machine, as the boot button does with <see cref="BootKeys"/> held.
     /// </summary>
     public void Boot()
@@ -231,6 +242,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     // Boots the memory and resets the processor, as the button and the emulator's SIO do.
     private void Restart()
     {
+        Boots++;
         Memory.Boot();
         _expectSecondWord = false;
         _bootRequested = false;
@@ -417,12 +429,21 @@ public sealed partial class AltoMachine : IAltoEngineHost
             assembly.Labels["EmuStart"]);
     }
 
-    private static uint[] AssembleSdkRom1()
+    private static (uint[] Rom1, AltoMesaStarts Mesa) AssembleSdkRom1()
     {
         AltoMicroassembly assembly = AltoSdkMicrocode.AssembleRom1();
-        return assembly.Succeeded
-            ? AltoSdkMicrocode.RomImage(assembly)
-            : throw new InvalidOperationException(
+        if (!assembly.Succeeded)
+        {
+            throw new InvalidOperationException(
                 $"The SDK's ROM1 source doesn't assemble: {assembly.Diagnostics[0]}");
+        }
+
+        return (
+            AltoSdkMicrocode.RomImage(assembly),
+            new(
+                assembly.Labels["MesaNextByte"],
+                assembly.Labels["MesaNextWordKeep"],
+                assembly.Labels["MesaBreakRunEven"],
+                assembly.Labels["MesaBreakRunOdd"]));
     }
 }

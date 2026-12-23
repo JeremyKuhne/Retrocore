@@ -32,6 +32,10 @@ internal sealed partial class AltoDebugTarget
     ///   The emulator's calls (JSR and its kin) put the return address in AC3 and leave no frames on a stack, so the
     ///   stepper follows none.
     ///  </para>
+    ///  <para>
+    ///   While the emulator task runs Mesa, in ROM1, it doesn't come to <c>EmuStart</c>, so all of that is within the
+    ///   one emulated instruction that started it. <see cref="MesaDebugProcessor"/> follows Mesa's byte codes.
+    ///  </para>
     /// </remarks>
     internal struct EmulatorStepper : IStepper
     {
@@ -40,14 +44,17 @@ internal sealed partial class AltoDebugTarget
 
         private readonly AltoMachine _machine;
         private readonly int _start;
+        private readonly MesaDebugProcessor? _mesa;
         private bool _responding;
 
         /// <summary>
         ///  Creates the stepper.
         /// </summary>
         /// <param name="machine">The machine.</param>
-        public EmulatorStepper(AltoMachine machine)
+        /// <param name="mesa">The view of Mesa to tell of each cycle, or null on an Alto without ROM1.</param>
+        public EmulatorStepper(AltoMachine machine, MesaDebugProcessor? mesa)
         {
+            _mesa = mesa;
             _machine = machine;
             _start = machine.EmulatorStart;
         }
@@ -104,6 +111,7 @@ internal sealed partial class AltoDebugTarget
             if (!starting)
             {
                 _machine.Step();
+                _mesa?.Follow();
                 return false;
             }
 

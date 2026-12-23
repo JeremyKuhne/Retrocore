@@ -2491,7 +2491,8 @@ internal sealed partial class DebugSession
             // boundary. On the SoftCard, a CPU waiting for the other to give the bus back is held the same way, once
             // it has not run beside it; one whose own instruction gave the bus away has finished it.
             bool beside = !own && _steppedFinished;
-            bool stillHeld = Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside);
+            bool within = own && RunsBesideWithin(cpu);
+            bool stillHeld = within || (Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside));
             bool deferred = own && !stillHeld && _holdReleased && startedHeld;
             if (own && !stillHeld) { startedHeld = false; }
             bool held = stillHeld || deferred;
@@ -2502,7 +2503,10 @@ internal sealed partial class DebugSession
                 {
                     Stopped(
                         "pause",
-                        description: "The CPU is still held by a device; step or continue to go on.",
+                        description: within
+                            ? $"{Beside.First(other => other.Beside.RunsWithinInstruction).Processor.ThreadName} runs within the instruction; "
+                                + "step on its thread or continue."
+                            : "The CPU is still held by a device; step or continue to go on.",
                         threadId: ThreadOf(cpu));
 
                     return;
@@ -2608,11 +2612,18 @@ internal sealed partial class DebugSession
 
     // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
     // other CPU's instructions count too, unless the stepped CPU waits for the bus. Cycles its own CPU is held by a
-    // device, or waits for the other to give the bus back, count toward HoldSeconds instead.
+    // device, or waits for the other to give the bus back, or for a processor that runs within its instruction, count
+    // toward HoldSeconds instead. A step of that processor counts 1,024 of the CPU's cycles as one where none of its own
+    // instructions ends in them.
     private const int StepInstructionBudget = 1_000_000;
 
-    // The machine time a step waits for a device to let its CPU go before it pauses.
+    // The machine time a step waits for a device to let its CPU go, or for a processor that runs within its instruction,
+    // before it pauses.
     private const double HoldSeconds = 5;
+
+    // Whether a processor beside the machine's CPU runs within the CPU's instruction, as Mesa does on an Alto.
+    private bool RunsBesideWithin(IDebugProcessor cpu) =>
+        IsMachineCpu(cpu) && Beside.Any(other => other.Beside.RunsWithinInstruction);
 
     // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
     private static bool Held(IDebugProcessor cpu) =>
@@ -2906,6 +2917,9 @@ internal sealed partial class DebugSession
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.
             if (cpu.IsHeld) { return true; }
+
+            // Neither has one that a processor beside the CPU runs within, for as long as that runs.
+            if ((count & 0x3FF) == 0x3FF && RunsBesideWithin(cpu)) { return true; }
         }
 
         throw new InvalidOperationException($"Instruction execution exceeded its {budget}-step budget.");

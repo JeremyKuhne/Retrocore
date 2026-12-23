@@ -281,9 +281,9 @@ internal sealed partial class DebugSession
         return address;
     }
 
-    // The processor's own disassembly, for the CPU's memory of a processor that writes its instructions itself.
+    // The processor's own disassembly, for the memory of a processor that writes its instructions itself.
     private IDebugDisassembly? OwnDisassembly(IDebugMemory memory) =>
-        memory is BankMemory ? null : Target.Processor as IDebugDisassembly;
+        memory is BankMemory view ? view.Bank.Disassembly : Target.Processor as IDebugDisassembly;
 
     // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
     private InstructionSet SetOf(IDebugMemory memory) =>

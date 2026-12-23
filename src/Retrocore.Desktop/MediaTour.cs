@@ -681,9 +681,10 @@ internal static class MediaTour
         Expect(window.Notifications.Any(text => text?.Contains("has no damage", StringComparison.Ordinal) == true), "each repair is made, and then nothing is wrong");
         Expect(ImageEdits.Find(disk)?.Bytes.SequenceEqual(image) == true, "the repaired disk is as it was");
         Expect(File.ReadAllBytes(disk).SequenceEqual(damaged), "a repair is not saved until it is");
+        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a check");
         await window.Undo();
         await window.Undo();
-        pane.CloseTab();
+        Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
 
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];

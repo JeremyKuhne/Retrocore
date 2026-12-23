@@ -298,6 +298,28 @@ public sealed class VolumeCheckTests
     }
 
     /// <summary>
+    ///  A place in a ProDOS file's index that changed to a free block, or to another of the file's own, leaves the block that
+    ///  it had, which is not offered as free.
+    /// </summary>
+    /// <param name="isOwn">Whether it changed to the file's own.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void AChangedPlaceKeepsTheLostBlock(bool isOwn)
+    {
+        IRepairableVolume volume = (IRepairableVolume)WithFiles(NewImage.Kinds.First(kind => kind.Id == "prodos"), ".po");
+        SectorMap map = volume.Map();
+        int index = Enumerable.Range(0, map.Sectors.Count).First(at => map.Sectors[at].Files.Contains("TWO") && IsIndex(volume.ReadSector(at)));
+        byte[] bytes = volume.ReadSector(index);
+        int free = Enumerable.Range(0, map.Sectors.Count).Last(at => map.Sectors[at].Kind == SectorKind.Free);
+        (bytes[2], bytes[256 + 2]) = isOwn ? (bytes[1], bytes[256 + 1]) : ((byte)free, (byte)(free >> 8));
+        IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(Open(volume.WriteSector(index, bytes), ".po"));
+        faults[^1].Text.Should().Contain("no file has");
+        faults[^1].Repair.Should().BeNull();
+        faults.Should().HaveCount(isOwn ? 1 : 2);
+    }
+
+    /// <summary>
     ///  Granules that an LDOS disk was formatted without are not lost, and are not offered as free.
     /// </summary>
     [TestMethod]

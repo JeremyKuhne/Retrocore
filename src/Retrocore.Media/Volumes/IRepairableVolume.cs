@@ -33,8 +33,8 @@ public interface IRepairableVolume : IEditableVolume, ISectorVolume
     ///  part of it is gone.
     /// </summary>
     /// <param name="exactly">
-    ///  Whether a file with more sectors than are counted for it does not do either: what had its own can have been
-    ///  written over by another's.
+    ///  Whether a file must have no more sectors than are counted for it either, on a system whose directory counts them.
+    ///  One that has more can have had its list of them written over by another's.
     /// </param>
     /// <returns>Whether it has.</returns>
     bool KnowsEveryFile(bool exactly);

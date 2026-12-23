@@ -13,8 +13,8 @@ namespace Retrocore.Media.Volumes;
 ///   volume and its files is all there is.
 ///  </para>
 ///  <para>
-///   Sectors that no file has are offered as free only when the directory and every file read, and have all the sectors
-///   that are counted for them and no other's, since a damaged one could have had them.
+///   Sectors that no file has are offered as free only when nothing else is wrong, and each file has as many sectors as
+///   the directory counts for it, where it does, since a damaged one could have had them.
 ///  </para>
 /// </remarks>
 public static class VolumeCheck
@@ -64,7 +64,6 @@ public static class VolumeCheck
             faults.Add(new($"{taken.Key.File} has {Named(map, [.. taken])}, which {(taken.Count() == 1 ? "is" : "are")} {whose}."));
         }
 
-        bool whole = faults.Count == 0 && repairable?.KnowsEveryFile(exactly: true) == true;
         if (Unmarked(map) is { Count: > 0 } unmarked)
         {
             string[] files = [.. unmarked.SelectMany(index => map.Sectors[index].Files).Distinct()];
@@ -73,6 +72,8 @@ public static class VolumeCheck
                 repairable?.CanMark(free: false) == true ? new("Mark What Files Have as in Use", VolumeRepairKind.MarkUsed) : null));
         }
 
+        // Any other fault can be a file's place that changed, and what the file had before is among these.
+        bool whole = faults.Count == 0 && repairable?.KnowsEveryFile(exactly: true) == true;
         if (Lost(map) is { Count: > 0 } lost)
         {
             string what = lost.Count == 1 ? "is in use, but no file has it" : "are in use, but no file has them";

@@ -1301,11 +1301,19 @@ internal sealed class MediaWindow : Window
     /// <returns>When the list is closed, or nothing is wrong.</returns>
     internal async Task CheckVolume()
     {
-        if (_overlay.Children.Count != 0 || OnImage("Only a volume is checked,") is not { } on)
+        if (_overlay.Children.Count != 0 || OnImage("Volumes are checked") is not { } on)
         {
             return;
         }
 
+        await CheckVolume(on);
+
+        // A repair makes the rows anew, so the one that had the keyboard before the list is gone.
+        _active.FocusList();
+    }
+
+    private async Task CheckVolume(ImageLocation on)
+    {
         for (string? repaired = null; ;)
         {
             IReadOnlyList<VolumeFault>? faults = null;

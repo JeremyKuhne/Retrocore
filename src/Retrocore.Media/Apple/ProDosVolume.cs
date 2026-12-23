@@ -228,7 +228,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
                 foreach (ProDosEntry entry in entries)
                 {
                     if (entry.Storage is 4 or 5) { return false; }
-                    List<int> blocks = entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry);
+                    HashSet<int> blocks = [.. entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry)];
                     if (blocks.Count < entry.Blocks || (exactly && blocks.Count > entry.Blocks) || blocks.Any(block => block >= Blocks))
                     {
                         return false;
@@ -283,7 +283,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
         Put(changed, 0x11, key);
 
         // A count that did not agree with the file's blocks still shows that something is wrong.
-        if (Pointed(entry).Count == entry.Blocks) { Put(changed, 0x13, own.Count); }
+        if (Pointed(entry).Distinct().Count() == entry.Blocks) { Put(changed, 0x13, own.Count); }
         return _container(work._image);
 
         // The file's own block for one of its blocks, whose data is the file's from a place, in blocks, and for those that it

@@ -442,9 +442,9 @@ change to undo and is not saved until you save it. There are three:
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
 - **Mark what files have as in use**, on DOS, ProDOS, SOS, LDOS, TRSDOS 6 and LS-DOS, so that no new file is written
   over them.
-- **Mark what no file has as free**, on those and RS-DOS. It is not offered while a file or directory is damaged, files
-  share a sector, or a file's sectors are not just as many as the directory counts for it, as what was lost can be there.
-  For the same reason, look at both files once one that shared has its own copy, before you mark anything free. Some
+- **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
+  DOS, ProDOS or SOS file's sectors are not just as many as the directory counts for it, as what a file lost can be
+  there. For the same reason, look at the files that another repair was for before you mark anything free. Some
   programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave such a disk
   as it is. A place that an LDOS disk was formatted without is not counted.
 

@@ -143,9 +143,9 @@
 .i16
 
 ;; Fills an oscillator's half of the generator's buffer with the wave's next pages. When the wave ends there,
-;; <GENERATOR_LAST_PAGES> is set in <GeneratorMode>, and zeros after the wave stop the oscillator when the half has room
-;; for them. When there is no wave after it, the oscillator is set to play once; one that is not set up yet is left that
-;; way.
+;; <GENERATOR_LAST_PAGES> is set in <GeneratorMode>, and zeros after the wave stop the oscillator when it ended before
+;; the last page of the half. A wave of 0 pages gets no zeros in a half of one page. When there is no wave after it, the
+;; oscillator is set to play once; one that is not set up yet is left that way.
 ;; In: X = the generator's block, Oscillator = the oscillator
 ;; Out: A, X, Y = 16 bits wide
 .proc FillBuffer
@@ -212,8 +212,8 @@
     sta GeneratorWave + 1,x
     bra SetUpOscillator
 
-    ;; The wave ends here. 64 zeros follow it, but not when it ends in the last page of the half: the oscillator stops
-    ;; at a 0.
+    ;; The wave ends here. 64 zeros follow it, but not when only the last page of the half was left: the oscillator
+    ;; stops at a 0.
     EndBuffer:
     lda PagesLeft
     dec a

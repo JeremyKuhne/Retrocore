@@ -5,8 +5,9 @@
 ;;
 ;; - Apple2gsSound/Tools.asm, $3E00-$407A: <SoundFunctions>, <StartSoundTools> and <StopSoundTools>.
 ;; - Apple2gsSound/Registers.asm, $407B-$425A: <SoundRoutines>, the blocks of the sound RAM and the volumes.
-;; - Apple2gsSound/Generators.asm, $425B-$4615: <StartGenerator>, <StopGenerators> and what tells about them.
-;; - Apple2gsSound/Interrupts.asm, $4616-$47FF: <HandleSoundInterrupt> and <FillBuffer>.
+;; - Apple2gsSound/Generators.asm, $425B-$4615: <StartGenerator>, <StopGenerators> and most of what tells about
+;;   them.
+;; - Apple2gsSound/Interrupts.asm, $4616-$47FF: <HandleSoundInterrupt>, <FillBuffer> and <GetDoneStatus>.
 ;;
 ;; The *Apple IIGS Toolbox Reference*, volume 2, has the functions, which a program calls through the Toolbox's
 ;; dispatcher. The names here are Retrocore's; a function's comment starts with the Toolbox's name.

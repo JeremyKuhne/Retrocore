@@ -4,6 +4,7 @@
 ;; FFStopSound: stops generators and frees them, but one stays in use when it also has to stop another of the 8
 ;; generators below it. A generator that is not in <ActiveGenerators> is left alone.
 ;; The stack has a bit for each generator to stop.
+;; In: A = the tools' page, or 0 when they are not started
 ;; Out: A = 0, carry = clear
 .proc StopGenerators
     phd
@@ -103,8 +104,8 @@
     inc a:SoundAddress
     sta l:SLOW_BANK + SoundData
 
-    ; Frees the generator. X gets the high byte of A too, which is still that of <StoppingGenerators>: when it is not 0,
-    ; the zeros go to another place.
+    ; Frees the generator, or not: X gets the high byte of A too, which is still that of <StoppingGenerators>: when it
+    ; is not 0, the zeros go to another place.
     lda ToolsStarted
     beq NextGenerator
     phx
@@ -274,7 +275,7 @@
     phx
     jsr LoadWave
 
-    ; Starts the first oscillator. The second starts when the first has played its half.
+    ; Starts the first oscillator. In swap mode the second starts when the first has played its half.
     plx
     sep #%00110000
     .a8
@@ -499,8 +500,10 @@
 HalfSizes:
     .word $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
 
-;; Puts the start of a wave in both halves of a generator's buffer, and sets up its two oscillators. When the wave ends
-;; in the first half, the wave after it goes in the second, and when there is none, one oscillator plays alone.
+;; Puts the start of a wave in both halves of a generator's buffer, and sets up its oscillators. When the wave ends in
+;; the first half, the wave after it goes in the second, and when there is none, one oscillator plays alone. When a wave
+;; without one after it ends in the second half, the second oscillator gets its control register alone: it keeps its
+;; pitch, volume and address.
 ;; In: X = the generator's block
 ;; Out: OneOscillator = $FF when the second oscillator does not play, 0 when it plays the same wave; it stays as it was
 ;;   when the second oscillator plays the next wave

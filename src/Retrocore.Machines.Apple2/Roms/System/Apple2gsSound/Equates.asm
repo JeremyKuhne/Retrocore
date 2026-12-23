@@ -165,7 +165,7 @@ GeneratorBlock = $F7
 PagesLeft = $F8
 
 ;; $FF for a wave that one oscillator plays alone, and 0 for one that both play. When another wave follows in the second
-;; half, <LoadWave> leaves it as it was for the last wave of any generator.
+;; half, <LoadWave> leaves the value that it had, which a wave of another generator may have set.
 OneOscillator = $FA
 
 ;; The bits of the control register that stay for a wave with one oscillator: the swap mode turns into the one that

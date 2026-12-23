@@ -25,30 +25,33 @@ What differs from the reference:
   does so after the sound has ended too: the generator stays in use, and its bit in `FFSoundStatus` stays 1, until
   `FFStopSound`.
 - `FFSoundDoneStatus` gives `$FFFF` when the generator has stopped and 0 when it plays, as volume 3 corrects volume 2.
-- A wave of 0 pages is one without pages, and not one of 65,536 as volume 3 has it.
+- A wave of 0 pages is one without pages, and not one of 65,536 as volume 3 has it. When the halves of the buffer have
+  one page, the generator plays what was there before.
 - `GetSoundVolume` sets the low byte of its result alone.
 
 Bugs:
 
-- `FFStopSound` for several generators leaves one in use when it also stops another of the 8 below it. Its zeros go to
-  the wrong place of bank 0 then: the high byte of X comes from the mask. The generator with the lowest number is always
-  freed. ROM 00 also loses the number of the generator after the first one, so it does not stop the rest. ROM 03 frees
-  them all.
-- `FFStopSound` adds the byte at `$20` of the tools' page, and not `$20`, to find the pitch's high byte. So the
-  pitch's high byte stays, and with generator 2 in use the zeros go to the second oscillator's pitch, or to its wave's address. ROM 00
-  does not touch the pitches.
-- It stops both oscillators in the mode of the first. In swap mode, stopping one of a pair starts the other, so after it
-  the first oscillator plays on, with a volume of 0. ROM 03 changes the mode.
-- When a wave ends in the second half of the buffer at its start, and no wave follows it, the second oscillator gets no
-  pitch, volume or address. It plays that half with those of the sound before it. When there was none, its pitch is 0:
-  the half never ends, and `FFSoundDoneStatus` stays 0. ROMs 00 and 03 do so too.
+- `FFStopSound` for several generators does not free one when it also stops another of the 8 below it: `FFSoundStatus`
+  has its bit at 0, but `FFStartSound` refuses it with `$0815`. Its zeros go to the wrong place of bank 0 then: the
+  high byte of X comes from the mask. The generator with the lowest number is always freed. ROM 00 also loses the
+  number of the generator after the first one, so it does not stop the rest. ROM 03 frees them all.
+- `FFStopSound` adds the byte at `$20` of the tools' page, and not `$20`, to find the pitch's high byte. So the pitch's
+  high byte stays, and with generator 2 in use the zeros go to the second oscillator's pitch, or to its wave's address.
+  ROM 00 does not touch the pitches.
+- It stops both oscillators in the mode of the first. In swap mode, stopping one of a pair starts the other, so after
+  it the first oscillator plays on, with a volume of 0. ROM 03 changes the mode.
+- When a wave of more than one half and at most two has no wave after it, the second oscillator gets no pitch, volume
+  or address. It keeps those it had: after `FFStopSound` the volume is 0. After the start of the machine its pitch is
+  0, so that half never ends and `FFSoundDoneStatus` stays 0. ROMs 00 and 03 do so too.
+- In the same way a last wave that the interrupt handler starts, and that ends in the half it fills, plays with the
+  pitch and the volume of the wave before it.
 - When a wave that fits in half the buffer has another after it, the generator starts as the last one without such a
   second wave did. If that one had a single oscillator, on whichever generator, the first oscillator does not start the
   second here. ROM 00 does so too; ROM 03 has it right.
 - The interrupt handler sets up an oscillator again after a new wave starts, by the parameter block that was read last.
   When another generator has read one since, the oscillator gets that one's pitch, volume and size.
-- `SoundBootInit` counts the bytes of the sound RAM with X as the dispatcher left it, `$0108`, so the last `$0108` bytes
-  are not filled. ROM 03 does so too, and ROM 00 fills them all.
+- `SoundBootInit` counts the bytes of the sound RAM with X as the dispatcher left it, `$0108`, so the last `$0108`
+  bytes are not filled. ROM 03 does so too, and ROM 00 fills them all.
 - `WriteRamBlock` puts the error for a machine without a sound chip in the wrong register. The byte it looks at is
   always 0.
 

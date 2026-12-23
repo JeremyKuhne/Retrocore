@@ -72,7 +72,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 
 | Machine | Reset |
 | --- | --- |
-| Apple-1, Apple II, Apple IIgs, CoCo, Altair, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
+| Apple-1, Apple II, Apple IIgs, CoCo, Altair, IMSAI, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
 | Apple III | `Reset()` as CONTROL-RESET. `PressReset(control)` is the key: with the environment's NMI enable clear it does nothing; with it set, RESET alone raises NMI, and CONTROL-RESET resets the processor, or in Apple II emulation raises NMI too. |
 | TRS-80 Model I, Model III | `Reset()` presses the reset button, which raises the Z80's NMI rather than its RESET. |
 | Atari 400 and 800 | `PowerOn()` resets the CPU. SYSTEM RESET (`AtariKeyboard.SystemReset`) is an NMI through ANTIC, not the CPU's RESET. |
@@ -102,7 +102,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
   report only `InstructionRetired`. They report `Waiting` or `Stopped` once the processor waits or stops, including
   for the WAI or STP that made it.
 - **Z80, 8080, 6800 and 6809 cores and machines** stop at the first boundary. The Z80 and 8080 cores, the Models I,
-  II and III, the Kaypro and the Altair report `InstructionRetired` for the HALT that made the processor wait, and
+  II and III, the Kaypro, the Altair and the IMSAI report `InstructionRetired` for the HALT that made the processor wait, and
   `Waiting` from the next step. The Model 100, the 6809 core, the CoCo and the 6800 Model 400 report `Waiting` for
   the instruction that made it wait.
 - **The Apple IIgs** stops at the 65C816's first boundary too, and reports `InterruptEntered` for an interrupt's
@@ -113,12 +113,12 @@ The loops differ in a few ways, which the stop kinds don't hide:
   that made the 68000 wait. A prefetch refill after new registers runs on into the next instruction, and a double
   bus fault on into the reset it causes.
 - **The Macintosh** stops as the Lisa does, but its double bus fault halts the 68000, which it reports as `Stopped`.
-- **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro and the Altair return
+- **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro, the Altair and the IMSAI return
   `Waiting` at once, without a cycle. The 6502 machines, the 6800 Model 400 and the Model 100 run one cycle, so their
   devices advance, and then return `Waiting` (or `Stopped`). The CoCo runs its cycles to the budget and returns
   `BudgetExhausted`.
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
-  Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
+  Apple III, PET, VIC-20, BBC, Altair, IMSAI, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
   more than a line. The Lisa and the Macintosh take 1,024 68000 clocks and the Apple IIgs 256 of its own.
 

@@ -161,7 +161,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -1310,8 +1310,8 @@ and out and a disk CP/M has changed is saved back to its image.
 - `baudRate`: the SIO 2's, 9600 by default;
 - `upperCase`: caps lock, so letters type as capitals, as IMSAI's BASICs need.
 
-The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; it sets up the
-SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
+The IMSAI has no ROM. A program (`source` or `program`, loaded at `$0100` by default) starts there; one that uses the
+terminal sets up the SIO 2's first 8251 (`$4E`, then `$27`, to port `$03`) and talks to the terminal through ports `$02` and `$03`. The
 real machine waits stopped for RUN at power-on and after RESET, and the debugger presses it. The panel and its keys are
 the Altair's. [The IMSAI guide](../docs/Imsai8080.md) has the hardware, an example, and the settings for IMSAI's
 Self-Contained System and BASICs.

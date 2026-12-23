@@ -81,8 +81,7 @@ public class ImsaiSoftwareTests
         if (!File.Exists(path)) { Assert.Inconclusive($"IMSAI's program ({path}) is missing."); }
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).Should().Be(s_digests[name]);
 
-        // 8K BASIC sizes memory from the RAM it finds, and needs some past the program that is not RAM.
-        ImsaiMachine machine = new(new ImsaiConfiguration { RamKilobytes = 48, UpperCase = true });
+        ImsaiMachine machine = new(new ImsaiConfiguration { UpperCase = true });
         foreach (string record in File.ReadLines(path)) { Load(machine, record); }
         StringBuilder text = new();
         Action<byte>? terminal = machine.Bus.Sio.ChannelA.Transmitted;

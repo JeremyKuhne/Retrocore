@@ -1,9 +1,9 @@
 # Backlog: the remaining 8080 and 8085 machines
 
-Status: **proposed 2026-12-18.** Of these machines only the IMSAI 8080 is started. An inventory of the machines built on
-the 8080 and 8085 (and their clones) that Retrocore does not run yet, ranked by how many were made, with a plan to build
-them in that order. Jeremy asked for the list and its order on 2026-12-18; the proposed decisions below go ahead as
-written unless he changes them.
+Status: **proposed 2026-12-18.** An inventory of the machines built on the 8080 and 8085 (and their clones) that
+Retrocore did not run then, ranked by how many were made, with a plan to build them in that order. The IMSAI 8080, step
+6, is the first built, and [launches](../Imsai8080.md), though its plan goes on. Jeremy asked for the list and its order
+on 2026-12-18; the proposed decisions below go ahead as written unless he changes them.
 
 Retrocore runs three 8080-family machines today: the [Altair 8800](Altair8800.md) and the [IMSAI 8080](../Imsai8080.md)
 (8080), and the [TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both
@@ -69,8 +69,8 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
 4. **The Vector-06C.** Brings the 8253; reuses the 8255 from step 3 and the WD floppy controller.
 5. **The NEC TK-80**, then the TK-80BS, planned in [Tk80.md](Tk80.md). Reuses the 8255. The TK-80BS and the IMSAI share
    the 8251, which is built.
-6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md). The Altair's S-100 parts and terminal carry over; its
-   floppy controller, which has an 8080 of its own, is most of the work.
+6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md), and built up to its disks. The Altair's S-100 parts
+   and terminal carry over; its floppy controller, which has an 8080 of its own, is most of the work.
 7. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
 8. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 6, 3 and 4.
 9. **The Heathkit H8.**

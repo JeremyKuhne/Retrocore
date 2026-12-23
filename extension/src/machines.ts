@@ -1484,9 +1484,7 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
-    // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
-    // The IMSAI has no ROM either.
+    // The IMSAI has no ROM either: it runs empty RAM, or a launched source or program on its terminal.
     {
         id: "imsai",
         label: "IMSAI 8080",
@@ -1520,6 +1518,8 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
+    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
+    // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
     {
         id: "osi400-6502",
         label: "OSI Model 400 (6502)",

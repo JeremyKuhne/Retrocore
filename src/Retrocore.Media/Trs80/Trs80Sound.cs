@@ -143,7 +143,7 @@ internal static class Trs80Sound
     // Where the sound goes to either side by two fifths of the tape's level or more, but not again while it stays there.
     // The level is that of the loudest tenth of the fiftieths of a second within half a second, so that neither a few
     // clicks nor a pause between two bytes changes it. A pulse takes a quarter of a millisecond, and what stays there for
-    // much longer, as cycles of 1500 baud in a row can, is none.
+    // over a millisecond, as cycles of 1500 baud in a row can, is none.
     private static List<int> Pulses(WaveTape tape)
     {
         const double CutoffHertz = 500;

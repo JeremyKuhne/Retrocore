@@ -307,7 +307,7 @@ What is missing:
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
-- **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
+- **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSelfTestTests`, with `RETROCORE_IIGS_SELF_TEST`).
 - **The launch** (phase 8): `Apple2gsDebugTarget`, with the disk port's drives as media, the battery RAM in its own file
   (`BatteryRamFile`, which the Lisa's parameter memory shares) and the clock's time; both Start Machine catalogs, with
   ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse
@@ -347,8 +347,10 @@ What is missing:
 - **The 3.5-inch disk firmware** (phase 9): `Apple2gsDisk35.asm` builds bank `$FF`'s `$5600`-`$653F` of ROM 01 ([its
   log](../conversions/Apple2gsDisk35.md)); `Apple2gsDisk35FirmwareTests` calls it on the three ROMs.
 - **SmartPort's firmware** (phase 9): `Apple2gsSmartPort.asm` builds bank `$FF`'s `$6540`-`$713F` of ROM 01 ([its
-  log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it on the three ROMs. The rest of
-  the bank is next: the self-test and the ADB code from `$7140`, AppleTalk's, and the tools.
+  log](../conversions/Apple2gsSmartPort.md)); `Apple2gsSmartPortFirmwareTests` calls it on the three ROMs.
+- **The self-test's source** (phase 9): `Apple2gsSelfTest.asm` builds bank `$FF`'s `$7140`-`$7FFF` of ROM 01 ([its
+  log](../conversions/Apple2gsSelfTest.md)); `Apple2gsSelfTestTests` runs it on the three ROMs. The rest of the bank
+  is next: the ADB code from `$8000`, AppleTalk's, and the tools.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

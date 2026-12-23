@@ -723,8 +723,8 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // The Apple IIgs's Monitor, 80-column firmware, functions, serial firmware, 3.5-inch disk firmware, SmartPort firmware and
-        // slot pages, for the sources' default ROM.
+        // The Apple IIgs's Monitor, 80-column firmware, functions, serial firmware, 3.5-inch disk firmware, SmartPort firmware,
+        // self-test and slot pages, for the sources' default ROM.
         AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsMonitor, "Apple2gsMonitor"));
         AssemblyResult iigsFirmware = SdkModules.AssembleApple2gsFirmware(SdkModules.Apple2gsFirmwarePath(s_inputs), Apple2gsRomVersion.Rom01);
@@ -737,6 +737,8 @@ public class SdkDocumentationTests
         sets.Add(Set(iigsDisk35, "Apple2gsDisk35"));
         AssemblyResult iigsSmartPort = SdkModules.AssembleApple2gsSmartPort(SdkModules.Apple2gsSmartPortPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsSmartPort, "Apple2gsSmartPort"));
+        AssemblyResult iigsSelfTest = SdkModules.AssembleApple2gsSelfTest(SdkModules.Apple2gsSelfTestPath(s_inputs), Apple2gsRomVersion.Rom01);
+        sets.Add(Set(iigsSelfTest, "Apple2gsSelfTest"));
         AssemblyResult iigsSlots = SdkModules.AssembleApple2gsSlots(SdkModules.Apple2gsSlotsPath(s_inputs), Apple2gsRomVersion.Rom01);
         sets.Add(Set(iigsSlots, "Apple2gsSlots"));
 

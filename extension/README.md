@@ -119,8 +119,8 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The Macintosh Plus and 512K enhanced run
-their ROM from its source in the same way; the 128K, 512K and SE need MAME's `mac128k`, `mac512k` and `macse` dumps
+([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced and Plus
+run their ROMs from their sources in the same way; the SE needs MAME's `macse` dumps
 ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7

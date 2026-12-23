@@ -25,7 +25,7 @@ internal sealed partial class MacManagerCalls
         one.Should().NotBe(0);
         Long("GetNewWindow", 999, 0u, InFront).Should().Be(0);
         Call("SetPort", one);
-        uint two = Window((80, 100, 240, 400), kind: 8);
+        uint two = Window((80, 100, 240, 400), kind: _hasLargeRom ? 8 : 0);
         uint three = Window((100, 150, 260, 420), kind: 16);
         Long("FrontWindow").Should().Be(three);
         Call("SelectWindow", one);
@@ -99,8 +99,12 @@ internal sealed partial class MacManagerCalls
         Call("SizeWindow", two, 210, 160, False);
         Call("SizeWindow", two, 0, 0, True);
         Call("SetPort", two);
-        Call("ZoomWindow", two, 8, True);
-        Call("ZoomWindow", two, 7, False);
+        if (_hasLargeRom)
+        {
+            Call("ZoomWindow", two, 8, True);
+            Call("ZoomWindow", two, 7, False);
+        }
+
         Call("MoveWindow", two, 100, 100, True);
         Call("SizeWindow", two, 200, 150, True);
         UseMouseOnWindow(two);
@@ -124,7 +128,7 @@ internal sealed partial class MacManagerCalls
         Word("FindWindow", Point(90, 200), found).Should().Be(4, "the title");
         Word("FindWindow", Point(245, 295), found).Should().Be(5, "the grow box");
         Word("FindWindow", Point(90, 112), found).Should().Be(6, "the close box");
-        Word("FindWindow", Point(90, 290), found).Should().BeOneOf(7, 8);
+        if (_hasLargeRom) { Word("FindWindow", Point(90, 290), found).Should().BeOneOf(7, 8); }
 
         uint limits = _calls.Words(24, 0, 338, 512);
         Press(90, 200);
@@ -143,10 +147,13 @@ internal sealed partial class MacManagerCalls
         checker.After(12, () => MoveTo(90, 112));
         checker.After(16, Release);
         Is("TrackGoAway", window, Point(90, 112)).Should().BeTrue();
-        Press(90, 290);
-        checker.After(8, () => MoveTo(150, 200));
-        checker.After(12, Release);
-        Is("TrackBox", window, Point(90, 290), 8).Should().BeFalse("the button is let go outside");
+        if (_hasLargeRom)
+        {
+            Press(90, 290);
+            checker.After(8, () => MoveTo(150, 200));
+            checker.After(12, Release);
+            Is("TrackBox", window, Point(90, 290), 8).Should().BeFalse("the button is let go outside");
+        }
 
         // An outline that only goes across, then down, each with a routine that is called meanwhile.
         uint region = Long("NewRgn");

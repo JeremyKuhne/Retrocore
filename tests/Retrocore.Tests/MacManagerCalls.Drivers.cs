@@ -138,12 +138,20 @@ internal sealed partial class MacManagerCalls
 
             Control(output, 11).Should().Be(0);
             Control(output, 12).Should().Be(0);
-            Control(output, 13, 1200).Should().Be(0);
+            Control(output, 13, 1200).Should().Be(_hasLargeRom ? 0 : -17);
             Control(output, 9, Hi(buffer), Lo(buffer), 8).Should().Be(0);
             Control(output, 9, 0, 0, 0).Should().Be(0);
-            foreach (int code in (int[])[17, 18, 21, 22, 23, 24, 25, 26]) { Control(output, code, 0).Should().Be(0); }
+            if (_hasLargeRom)
+            {
+                foreach (int code in (int[])[17, 18, 21, 22, 23, 24, 25, 26])
+                {
+                    Control(output, code, 0).Should().Be(0);
+                }
+
+                Control(output, 27).Should().Be(0);
+            }
+
             Status(input, 8, status).Should().Be(0);
-            Control(output, 27).Should().Be(0);
             Control(output, 15).Should().Be(-17, "there is no such call");
             Drive("Close", input).Should().Be(0);
             Drive("Close", output).Should().Be(0);
@@ -189,13 +197,18 @@ internal sealed partial class MacManagerCalls
     }
 
     /// <summary>
-    ///  Formats a disk in the external drive, writes, reads and compares, and asks the disks' driver for what it tells.
+    ///  Formats a disk in the external drive, writes, reads and compares, and asks the disks' driver for what it tells. The
+    ///  64K ROM's driver doesn't format.
     /// </summary>
     public void UseDisks()
     {
-        // With one side, to take half as long.
-        Control(DiskDriver, 6, [1], drive: 2).Should().Be(0);
-        Control(DiskDriver, 5, [], drive: 2).Should().Be(0);
+        if (_hasLargeRom)
+        {
+            // With one side, to take half as long.
+            Control(DiskDriver, 6, [1], drive: 2).Should().Be(0);
+            Control(DiskDriver, 5, [], drive: 2).Should().Be(0);
+        }
+
         byte[] data = [.. Enumerable.Range(0, 1024).Select(index => (byte)(index * 5))];
         uint first = _calls.Bytes(data);
         uint second = _calls.Bytes(new byte[1024]);
@@ -203,26 +216,33 @@ internal sealed partial class MacManagerCalls
         Drive("Read", DiskDriver, buffer: second, count: 1024, position: 40 * 512, drive: 2).Should().Be(0);
         _calls.BytesAt(second, 1024).Should().Equal(data);
         Drive("Read", DiskDriver, buffer: first, count: 1024, position: 40 * 512, drive: 2, mode: 0x41).Should().Be(0);
-        Control(DiskDriver, 9, [0x0101], drive: 2).Should().Be(0);
+        Control(DiskDriver, 9, [0x0101], drive: 2).Should().Be(_hasLargeRom ? 0 : -17, "only the one has a cache");
         Drive("Read", DiskDriver, buffer: second, count: 512, position: 40 * 512, drive: 2).Should().Be(0);
         Drive("Read", DiskDriver, buffer: second, count: 512, position: 41 * 512, drive: 2).Should().Be(0);
-        Control(DiskDriver, 9, [0], drive: 2).Should().Be(0);
+        Control(DiskDriver, 9, [0], drive: 2);
         uint status = _calls.Bytes(new byte[24]);
         Status(DiskDriver, 8, status, drive: 2).Should().Be(0);
         Control(DiskDriver, 21, [], drive: 2);
         Control(DiskDriver, 7, [], drive: 2).Should().Be(0);
 
-        // The internal drive's disk has two sides, and block 1590 is on the second. The first block tells the driver
-        // so.
+        // The Plus's disk in the internal drive has two sides, and block 1590 is on the second. The first block tells the
+        // driver so.
+        uint position = (_hasLargeRom ? 1590u : 790u) * 512;
         Drive("Read", DiskDriver, buffer: second, count: 512, drive: 1).Should().Be(0);
-        Drive("Read", DiskDriver, buffer: second, count: 512, position: 1590 * 512, drive: 1).Should().Be(0);
+        Drive("Read", DiskDriver, buffer: second, count: 512, position: position, drive: 1).Should().Be(0);
         _calls.BytesAt(second, 512).Should().AllBeEquivalentTo((byte)0x5A);
-        Drive("Close", DiskDriver).Should().Be(-24, "the driver isn't closed");
-
         // When the motor has gone off, the driver looks for new disks.
         Control(DiskDriver, 7, [], drive: 1).Should().Be(0);
         Wait(milliseconds: 1500);
+
+        // The Plus's ROM doesn't close the driver.
+        Drive("Close", DiskDriver).Should().Be(_hasLargeRom ? -24 : 0);
     }
+
+    /// <summary>
+    ///  Removes the disks' driver, which <see cref="UseDisks"/> has closed.
+    /// </summary>
+    public void RemoveDisks() => System("DrvrRemove", d0: Error(DiskDriver)).D0.Should().Be(0);
 
     // The Time Manager's variables' address, with the current task's in their second long.
     private const uint TimeManager = 0xB30;

@@ -13,15 +13,7 @@ internal sealed partial class MacManagerCalls
     /// </summary>
     public void UseUtilities()
     {
-        // The clock's two sizes of settings, and its time.
-        uint settings = _calls.Bytes(new byte[256]);
-        const int ReadSettings = 0xA051, WriteSettings = 0xA052;
-        _calls.Registers(ReadSettings, settings, 0x0100_0000);
-        byte[] before = _calls.BytesAt(settings, 256);
-        _calls.Registers(WriteSettings, _calls.Bytes(1, 2, 3, 4), 0x0004_0040).D0.Should().Be(0);
-        _calls.Registers(ReadSettings, settings, 0x0004_0040).D0.Should().Be(0);
-        _calls.BytesAt(settings, 4).Should().Equal(1, 2, 3, 4);
-        _calls.Registers(WriteSettings, _calls.Bytes(before.AsSpan(0x40, 4)), 0x0004_0040);
+        if (_hasLargeRom) { UseLargeSettings(); }
         const uint SettingsCopy = 0x1F8;
         System("WriteParam", SettingsCopy, 0xFFFF_FFFF).D0.Should().Be(0);
         System("InitUtil").D0.Should().Be(0);
@@ -40,10 +32,7 @@ internal sealed partial class MacManagerCalls
         _calls.Registers(Trap("CmpString") | 0x400, text + 1, Lengths, other + 1).D0.Should().Be(1);
         _calls.Registers(Trap("CmpString") | 0x200, text + 1, Lengths, third + 1).D0.Should().Be(1);
         System("CmpString", text + 1, 0x0009_0008, text + 1).D0.Should().Be(1);
-        System("RelString", text + 1, Lengths, third + 1).D0.Should().Be(0xFFFF_FFFF);
-        System("RelString", third + 1, Lengths, text + 1).D0.Should().Be(1);
-        _calls.Registers(Trap("RelString") | 0x600, text + 1, Lengths, text + 1).D0.Should().Be(0);
-        System("RelString", text + 1, 0x0008_0009, text + 1).D0.Should().Be(0xFFFF_FFFF);
+        if (_hasLargeRom) { Compare(text + 1, third + 1); }
         uint mixed = _calls.Bytes(4, (byte)'a', 0x8E, (byte)'z', (byte)'!');
         _calls.Registers(Trap("UprString") | 0x200, mixed + 1, 4);
         Encoding.ASCII.GetString(_calls.BytesAt(mixed + 1, 4)).Should().Be("AEZ!", "the accent is off");
@@ -54,6 +43,29 @@ internal sealed partial class MacManagerCalls
         System("DrvrRemove", d0: unchecked((uint)-41));
 
         UseHandles();
+    }
+
+    // The 256 bytes of the Plus's clock chip: a call's long has how many bytes, and where they start.
+    private void UseLargeSettings()
+    {
+        uint settings = _calls.Bytes(new byte[256]);
+        const int ReadSettings = 0xA051, WriteSettings = 0xA052;
+        _calls.Registers(ReadSettings, settings, 0x0100_0000);
+        byte[] before = _calls.BytesAt(settings, 256);
+        _calls.Registers(WriteSettings, _calls.Bytes(1, 2, 3, 4), 0x0004_0040).D0.Should().Be(0);
+        _calls.Registers(ReadSettings, settings, 0x0004_0040).D0.Should().Be(0);
+        _calls.BytesAt(settings, 4).Should().Equal(1, 2, 3, 4);
+        _calls.Registers(WriteSettings, _calls.Bytes(before.AsSpan(0x40, 4)), 0x0004_0040);
+    }
+
+    // Which of two texts of nine letters is first: the first one.
+    private void Compare(uint first, uint second)
+    {
+        const uint Lengths = 0x0009_0009;
+        System("RelString", first, Lengths, second).D0.Should().Be(0xFFFF_FFFF);
+        System("RelString", second, Lengths, first).D0.Should().Be(1);
+        _calls.Registers(Trap("RelString") | 0x600, first, Lengths, first).D0.Should().Be(0);
+        System("RelString", first, 0x0008_0009, first).D0.Should().Be(0xFFFF_FFFF);
     }
 
     private void UseHandles()
@@ -73,8 +85,15 @@ internal sealed partial class MacManagerCalls
         Contents(block).Should().Be("one two one");
         Long("Munger", block, 7u, 0u, 0xFFFF_FFFF, two + 1, 0u);
         Contents(block).Should().Be("one two");
-        const int MungeUsedBytes = 0xA819;
-        _calls.Long(MungeUsedBytes, 7u, 20u, block, 0u, two + 1, 3u, wide + 1, 6u).Should().Be(10);
+        if (_hasLargeRom)
+        {
+            const int MungeUsedBytes = 0xA819;
+            _calls.Long(MungeUsedBytes, 7u, 20u, block, 0u, two + 1, 3u, wide + 1, 6u).Should().Be(10);
+        }
+        else
+        {
+            Long("Munger", block, 0u, two + 1, 3u, wide + 1, 6u).Should().Be(10);
+        }
 
         uint copy = System("HandToHand", block).A0;
         copy.Should().NotBe(block);

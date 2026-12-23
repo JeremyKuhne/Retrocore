@@ -20,18 +20,18 @@ internal sealed partial class MacManagerCalls
         uint menu = Long("NewMenu", 5, _calls.Text("Edit"));
         Call("AppendMenu", menu, _calls.Text("One/1;Two!*;(Three;Four^1<B;-"));
         Call("AppendMenu", menu, _calls.Text("Five<U<I"));
-        Call("InsMenuItem", menu, _calls.Text("Zero;Half"), 0);
-        Call("InsMenuItem", menu, _calls.Text("Last"), 99);
-        Word("CountMItems", menu).Should().Be(9);
+        Word("CountMItems", menu).Should().Be(6);
         uint text = _calls.Bytes(new byte[256]);
-        Call("GetItem", menu, 1, text);
-        _calls.BytesAt(text, 5).Should().Equal(Name("Half"), "several go in backwards");
+        if (_hasLargeRom) { UseNewItems(menu, text); }
         Call("SetItem", menu, 1, _calls.Text("A longer item"));
         Call("GetItem", menu, 1, text);
         _calls.BytesAt(text, 14).Should().Equal(Name("A longer item"));
         Call("GetItem", menu, 50, text);
-        Call("DelMenuItem", menu, 2);
-        Word("CountMItems", menu).Should().Be(8);
+        if (_hasLargeRom)
+        {
+            Call("DelMenuItem", menu, 2);
+            Word("CountMItems", menu).Should().Be(8);
+        }
 
         uint answer = _calls.Words(0);
         foreach (string trap in (string[])["GetItmIcon", "GetItmStyle", "GetItmMark"]) { Call(trap, menu, 3, answer); }
@@ -82,6 +82,15 @@ internal sealed partial class MacManagerCalls
         Call("DrawMenuBar");
     }
 
+    private void UseNewItems(uint menu, uint text)
+    {
+        Call("InsMenuItem", menu, _calls.Text("Zero;Half"), 0);
+        Call("InsMenuItem", menu, _calls.Text("Last"), 99);
+        Word("CountMItems", menu).Should().Be(9);
+        Call("GetItem", menu, 1, text);
+        _calls.BytesAt(text, 5).Should().Equal(Name("Half"), "several go in backwards");
+    }
+
     /// <summary>
     ///  Calls the Control Manager.
     /// </summary>
@@ -115,11 +124,11 @@ internal sealed partial class MacManagerCalls
         Call("HiliteControl", button, 10);
         Call("HiliteControl", button, 255);
         Call("HiliteControl", button, 0);
-        Call("Draw1Control", button);
+        if (_hasLargeRom) { Call("Draw1Control", button); }
         Call("DrawControls", window);
         uint region = Long("NewRgn");
         Call("RectRgn", region, _calls.Words(0, 0, 100, 100));
-        Call("UpdtControl", window, region);
+        if (_hasLargeRom) { Call("UpdtControl", window, region); }
 
         uint found = _calls.Words(0, 0);
         Word("FindControl", Point(20, 20), window, found).Should().Be(10);

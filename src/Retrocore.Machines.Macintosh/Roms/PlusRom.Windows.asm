@@ -326,8 +326,8 @@ DRAGGED_AWAY = $8000
     bra.w DropTwoLongs
 .endproc
 
-;; Has the Window Manager's port draw only where no window in front of one is: the ClipAbove trap. What it had for its
-;; clipping region already stays out too.
+;; Has the Window Manager's port draw only where no window in front of one is: the ClipAbove trap. What its clipping
+;; region kept out before stays out too.
 ;; In: 4(a7) = the window (<WindowRecord>), or 0 for the desktop, which is behind all
 ;; Out: a7 = without the parameter
 ;; Keeps: d3-d7, a2-a6

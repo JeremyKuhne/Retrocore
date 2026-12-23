@@ -18,8 +18,9 @@ internal static class MacRoms
     private const string PlusHighChip = "342-0341-c.u6d";
     private const string PlusLowChip = "342-0342-b.u8d";
 
-    private static readonly Lazy<byte[]> s_plusRom =
-        new(() => MacDebugTarget.PlusRomBytes(MacDebugTarget.BuildPlusRom()).ToArray());
+    private static readonly Lazy<byte[]> s_plusRom = Built(MacModel.MacPlus);
+    private static readonly Lazy<byte[]> s_rom128K = Built(MacModel.Mac128K);
+    private static readonly Lazy<byte[]> s_rom512K = Built(MacModel.Mac512K);
 
     /// <summary>
     ///  Gets the folder of the sets.
@@ -28,8 +29,8 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-roms", "extract");
 
     /// <summary>
-    ///  Makes a machine with Apple's ROM, or ends the test inconclusive without it. For the Macintosh Plus and the 512K
-    ///  enhanced the SDK's source gives the same ROM where there is no dump.
+    ///  Makes a machine with Apple's ROM. For every model but the Macintosh SE the SDK's source gives the same ROM where
+    ///  there is no dump; for the SE the test ends inconclusive without it.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
@@ -38,10 +39,10 @@ internal static class MacRoms
         model,
         model.Id switch
         {
-            "mac128k" => LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d"),
+            "mac128k" => Load("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d") ?? s_rom128K.Value,
             "mac512k" when model.RomSize == MacModel.MacPlus.RomSize =>
                 Load($"mac512ke/{PlusHighChip}", $"mac512ke/{PlusLowChip}") ?? s_plusRom.Value,
-            "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
+            "mac512k" => Load("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d") ?? s_rom512K.Value,
             "macplus" => Load($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}") ?? s_plusRom.Value,
             "macse" => LoadFileOrSkip("macse/macse.rom"),
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
@@ -50,21 +51,34 @@ internal static class MacRoms
         model.IsSE ? LoadTransceiverOrSkip() : default);
 
     /// <summary>
-    ///  Gets which ROMs a launch of a model takes: the dumps, or for the Macintosh Plus and the 512K enhanced without a
-    ///  dump the SDK's build. Ends the test inconclusive when there is neither.
+    ///  Gets which ROMs a launch of a model takes: the dumps, or without them the SDK's build. Ends the test inconclusive
+    ///  when there is neither, as for the Macintosh SE.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The launch's <c>roms</c>, for a <c>romDirectory</c> of <see cref="Directory"/>.</returns>
     public static string LaunchRomsOrSkip(MacModel model)
     {
-        if (model.RomSize != MacModel.MacPlus.RomSize)
+        if (model.IsSE)
         {
             _ = LoadMachineOrSkip(model);
             return "dumps";
         }
 
-        string set = model.Id == "mac512k" ? "mac512ke" : model.Id;
-        return Load($"{set}/{PlusHighChip}", $"{set}/{PlusLowChip}") is null ? "sdk" : "dumps";
+        (string set, string high, string low) = MacDebugTarget.RomChips(model);
+        return Load($"{set}/{high}", $"{set}/{low}") is null ? "sdk" : "dumps";
+    }
+
+    /// <summary>
+    ///  Loads the dump of the Macintosh 128K's or 512K's ROM, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="model">Which Macintosh's, 128 or 512.</param>
+    /// <returns>The 64K.</returns>
+    public static byte[] Load64KDumpOrSkip(int model)
+    {
+        (string set, string high, string low) =
+            MacDebugTarget.RomChips(model == 128 ? MacModel.Mac128K : MacModel.Mac512K);
+
+        return LoadOrSkip($"{set}/{high}", $"{set}/{low}");
     }
 
     /// <summary>
@@ -120,6 +134,9 @@ internal static class MacRoms
     /// </summary>
     /// <returns>The 1K of firmware.</returns>
     public static byte[] LoadTransceiverOrSkip() => LoadFileOrSkip("macse/342s0440-b.bin");
+
+    private static Lazy<byte[]> Built(MacModel model) =>
+        new(() => MacDebugTarget.RomBytes(MacDebugTarget.BuildRom(model)).ToArray());
 
     private static byte[] LoadFileOrSkip(string name)
     {

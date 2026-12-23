@@ -24,6 +24,9 @@
 REVISION = 3
 .endif
 
+;; The size of the ROM, which the memory at the top's names depend on.
+ROM_BYTES = $020000
+
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"
 .include "PlusRom.Variables.asm"

@@ -4,11 +4,13 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
+using System.Buffers.Binary;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A program that calls the Macintosh Plus's Toolbox managers, each in many ways.
+///  A program that calls the Toolbox managers of a Macintosh's ROM, each in many ways. What the 64K ROM of the
+///  Macintosh 512K hasn't, it leaves out there.
 /// </summary>
 /// <param name="machine">The machine.</param>
 /// <param name="checker">What runs it.</param>
@@ -17,9 +19,13 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
     private const int True = 0x100;
     private const int False = 0;
 
-    // The first of the ROM that the managers and drivers are, and its end.
+    // The first of the 128K ROM that the managers and drivers are, and its end.
     private const uint First = 0x40_F456;
     private const uint End = 0x42_0000;
+
+    // The first of the 64K ROM that the Toolbox is, in words from the ROM's start.
+    private const uint FirstOffset = 0x533A / 2;
+    private const uint EndOffset = 0x8000;
 
     // Low memory.
     private const uint MouseMoved = 0x828;
@@ -30,13 +36,17 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
     private const uint ApplZone = 0x2AA;
 
     private readonly MacDrawingCalls _calls = new(machine, checker);
+    private readonly bool _hasLargeRom = machine.Model.RomSize == MacModel.MacPlus.RomSize;
 
     /// <summary>
-    ///  Reads the Operating System's 256 vectors and the Toolbox's 512.
+    ///  Reads the Operating System's 256 vectors and the Toolbox's 512, or the 64K ROM's 512 for both, which are words:
+    ///  half of the offset in the ROM.
     /// </summary>
     /// <returns>Each one's address and what it has.</returns>
-    public Dictionary<uint, uint> ReadVectors() =>
-        Enumerable.Range(0, 0x100).Select(index => 0x400 + 4 * (uint)index)
+    public Dictionary<uint, uint> ReadVectors() => !_hasLargeRom
+        ? Enumerable.Range(0, 0x200).Select(index => 0x400 + 2 * (uint)index)
+            .ToDictionary(address => address, address => (uint)(ushort)_calls.At(address))
+        : Enumerable.Range(0, 0x100).Select(index => 0x400 + 4 * (uint)index)
             .Concat(Enumerable.Range(0, 0x200).Select(index => 0xC00 + 4 * (uint)index))
             .ToDictionary(address => address, _calls.LongAt);
 
@@ -51,7 +61,17 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
         checker.Forget();
         foreach ((uint address, uint routine) in own)
         {
-            if (routine is >= First and < End) { _calls.SetLong(address, routine); }
+            if (!_hasLargeRom)
+            {
+                if (routine is >= FirstOffset and < EndOffset)
+                {
+                    BinaryPrimitives.WriteUInt16BigEndian(machine.Bus.Ram[(int)address..], (ushort)routine);
+                }
+            }
+            else if (routine is >= First and < End)
+            {
+                _calls.SetLong(address, routine);
+            }
         }
 
         machine.Processor.Registers = machine.Processor.Registers with { StatusRegister = 0x2000 };
@@ -65,8 +85,8 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
             if (task > zone) { System("VRemove", task); }
         }
 
-        // So do its routines: DeskHook, DragHook, MBarHook and MenuHook.
-        foreach (uint hook in (uint[])[0xA6C, 0x9F6, 0xA2C, 0xA30]) { _calls.SetLong(hook, 0); }
+        // So do its routines: DeskHook, DragHook, MBarHook, MenuHook and ResErrProc.
+        foreach (uint hook in (uint[])[0xA6C, 0x9F6, 0xA2C, 0xA30, 0xAF2]) { _calls.SetLong(hook, 0); }
         Long("UnlodeScrap").Should().Be(0, "the scrap goes to the disk");
         System("InitApplZone");
         System("SetApplLimit", 0x5_F000);

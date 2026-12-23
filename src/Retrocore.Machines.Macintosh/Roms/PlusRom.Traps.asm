@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The trap words the Macintosh Plus's ROM itself uses
+;; The trap words the Macintosh Plus's ROM itself uses, and those the 64K ROM does
 ;;
 ;; The names are those of *Inside Macintosh*, Volume III, appendix C (INSIDEMAC3) and Volume IV, appendix B
 ;; (INSIDEMAC4), whose macros have a line under before them: `_NewPtr` there is `Trap NewPtr` here. They don't list
@@ -281,6 +281,9 @@ FixMul = $A868
 
 ;; Divides two words to a fixed-point number.
 FixRatio = $A869
+
+;; Rounds a fixed-point number to a whole one.
+FixRound = $A86C
 
 ;; Sets up a drawing port, whose regions the caller has made.
 InitPort = $A86D
@@ -590,6 +593,9 @@ FindWindow = $A92C
 
 ;; Closes a window whose record isn't the heap's.
 CloseWindow = $A92D
+
+;; Adds items to a menu's end.
+AppendMenu = $A933
 
 ;; Takes all menus out of the menu bar.
 ClearMenuBar = $A934

@@ -315,6 +315,8 @@ What is missing:
   running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
   `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
   build when there is no dump. Its [log](../conversions/MacPlusRom.md) has the method and the decisions.
+- **The 128K's and 512K's ROM as source** (phase 7): `Rom64K.asm` has all of both, byte for byte, checked and used in the
+  same way (`Mac64KRomSourceTests`; [log](../conversions/Mac64KRom.md)).
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).
@@ -448,8 +450,8 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - The Plus's ROM (revision 3) as native 68000 source, byte-identical, with *Inside Macintosh*'s names for its traps,
   globals and equates, written, and used by the tests and by the launch of the Plus and the 512Ke when the dump is
-  missing, and with a switch its revisions 1 and 2, which a launch doesn't offer. Next, the 128K's and 512K's 64 KB ROM,
-  then the SE's. Each lets its machines launch and test without dumps.
+  missing, and with a switch its revisions 1 and 2, which a launch doesn't offer. The 128K's and 512K's 64 KB ROM in the
+  same way, also written. Next, the SE's, which lets it launch and test without dumps.
 
 ### 8. Later
 

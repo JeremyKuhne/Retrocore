@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Atari;
 ///   ignored, and no sector is protected.
 ///  </para>
 /// </remarks>
-internal sealed class AtariFlashChip
+internal sealed class AtariFlashChip : IAtariFlashChip
 {
     private const byte Manufacturer = 0x01;
     private const byte Am29F010B = 0x20;
@@ -88,9 +88,7 @@ internal sealed class AtariFlashChip
         _chipEraseCycles = small ? EraseCycles : 8 * EraseCycles;
     }
 
-    /// <summary>
-    ///  Returns the chip to reading its contents, as power-on does. An erase it had begun counts as done.
-    /// </summary>
+    /// <inheritdoc/>
     public void Reset()
     {
         _state = AtariFlashState.Reading;
@@ -99,12 +97,7 @@ internal sealed class AtariFlashChip
         Relock();
     }
 
-    /// <summary>
-    ///  Reads the chip as the bus does.
-    /// </summary>
-    /// <param name="offset">The offset in the chip.</param>
-    /// <param name="cycle">The machine's cycle.</param>
-    /// <returns>The byte, or the chip's status or identification.</returns>
+    /// <inheritdoc/>
     public byte Read(int offset, long cycle)
     {
         Update(cycle);
@@ -132,12 +125,7 @@ internal sealed class AtariFlashChip
         };
     }
 
-    /// <summary>
-    ///  Writes the chip, which takes commands.
-    /// </summary>
-    /// <param name="offset">The offset in the chip.</param>
-    /// <param name="value">The value.</param>
-    /// <param name="cycle">The machine's cycle.</param>
+    /// <inheritdoc/>
     public void Write(int offset, byte value, long cycle)
     {
         Update(cycle);

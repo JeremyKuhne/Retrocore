@@ -166,6 +166,26 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         [word, ...(abbreviated.get(word) ?? []).map(prefix => `${prefix}.`)]);
     const statementStart = `(?:(?<=:)|${starters.map(form => `(?<=${escape(form)})(?<![A-Za-z0-9_\`]${escape(form)})`).join("|")})`;
     const captures = Object.fromEntries(reserved.map((word, index) => [String(index + 1), { name: `${kind(word)}.${scope}` }]));
+    // TI BASIC's names may start with @, so one is a label only where a line's number may be, after a jump's word.
+    const tiJump = (control, other, target) => ({
+        begin: `(?i:${wordBefore}(?:(${control})${other === null ? "" : `|(${other})`})${wordAfter}(?=\\s*${target}))`,
+        beginCaptures: { "1": { name: `keyword.control.${scope}` }, "2": { name: `keyword.other.${scope}` } },
+        end: "(?=[^\\s,0-9@])|$",
+        patterns: [
+            { match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` },
+            { match: "\\d+", name: `constant.numeric.${scope}` },
+            { match: ",", name: `punctuation.separator.${scope}` }
+        ]
+    });
+    // Extended BASIC has more of those words: ON ERROR, PRINT USING, RUN, and the RETURN of an error's routine. A
+    // variable can be after them, and a statement after THEN and ELSE, so a label there is all there is up to a
+    // separator, a remark or ELSE. SUB after GO names no subprogram.
+    const tiJumps = tiExtended ? [
+        tiJump("GO\\s+TO|GO\\s+SUB|GOTO|GOSUB", null, "[0-9@]"),
+        tiJump("THEN|ELSE|ERROR|RUN|RETURN", "RESTORE|BREAK|UNBREAK|USING",
+            `(?:[0-9]|(?>@[A-Za-z_][A-Za-z0-9_]*)\\s*(?:$|[:!,]|ELSE${wordAfter}))`),
+        { match: `(?i:${wordBefore}GO\\s+SUB${wordAfter})`, name: `keyword.control.${scope}` }
+    ] : [tiJump("GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE", "RESTORE|BREAK|UNBREAK", "[0-9@]")];
     const statements = [
         { include: "#remark" },
         { include: "#data" },
@@ -173,18 +193,7 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         { include: "#escape" },
         ...(starCommands ? [{ match: `${statementStart}\\s*\\*.*$`, name: `string.unquoted.command.${scope}` }] : []),
         ...(hex ? [{ match: hex, name: `constant.numeric.hex.${scope}` }] : []),
-        // TI BASIC's names may start with @, so one is a label only where a line's number may be, after a jump's word.
-        // Extended BASIC has more of those words: ON ERROR, PRINT USING, RUN, and the RETURN of an error's routine.
-        ...(tiNames ? [{
-            begin: `(?i:${wordBefore}(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE${tiExtended ? "|ERROR|RUN|RETURN" : ""})|(RESTORE|BREAK|UNBREAK${tiExtended ? "|USING" : ""}))${wordAfter})(?=\\s*[0-9@])`,
-            beginCaptures: { "1": { name: `keyword.control.${scope}` }, "2": { name: `keyword.other.${scope}` } },
-            end: "(?=[^\\s,0-9@])|$",
-            patterns: [
-                { match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` },
-                { match: "\\d+", name: `constant.numeric.${scope}` },
-                { match: ",", name: `punctuation.separator.${scope}` }
-            ]
-        }] : [{ match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` }]),
+        ...(tiNames ? tiJumps : [{ match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` }]),
         // A subprogram of TI BASIC's: the name after CALL. A program can have its own in Extended BASIC, named as a
         // variable is, after SUB.
         ...(tiExtended ? [{

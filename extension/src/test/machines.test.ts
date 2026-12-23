@@ -83,7 +83,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "the expansion box's cards are off and sound on unless chosen otherwise");
     assert.equal(machineById("ti99-4a")?.programs, undefined, "it takes a source file or a binary");
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
-    assert.deepEqual(machineById("ti99-4a")?.basicModules, { tiextendedbasic: "TI Extended BASIC's cartridge" });
+    assert.deepEqual(machineById("ti99-4a")?.basicModules, { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
+        "its GROMs and ROM are together only in a package");
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });

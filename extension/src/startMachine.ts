@@ -13,7 +13,7 @@ import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, ty
 import { portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
-import { basicModuleTitle, describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
+import { basicModule, describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
 // How many recent quick starts Start Machine lists.
 const recentShown = 5;
@@ -162,14 +162,14 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
     // A BASIC loaded from disk, as the Apple III's Business BASIC is, or from tape, as the Adam's SmartBASIC is, needs
     // that disk or tape as well, and a program for one on a cartridge, as TI Extended BASIC is, needs the cartridge.
     if (picked.choice.kind !== "basic") return { kind: picked.choice.kind, path: file };
-    const cartridge = file === undefined ? undefined : basicModuleTitle(machine, file);
-    const title = cartridge ?? machine.basicDisk ?? machine.basicTape;
+    const cartridge = file === undefined ? undefined : basicModule(machine, file);
+    const title = cartridge?.title ?? machine.basicDisk ?? machine.basicTape;
     if (title === undefined) return { kind: picked.choice.kind, path: file };
     const media = await vscode.window.showOpenDialog({
         title,
         canSelectMany: false,
         defaultUri: folder()?.uri,
-        filters: { [title]: cartridge !== undefined ? machine.cartridgeFormats ?? [] : machine.basicDisk !== undefined ? machine.diskFormats : machine.tapeFormats }
+        filters: { [title]: cartridge !== undefined ? cartridge.formats : machine.basicDisk !== undefined ? machine.diskFormats : machine.tapeFormats }
     });
 
     const medium = media?.[0]?.fsPath;

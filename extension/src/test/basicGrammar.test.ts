@@ -435,6 +435,15 @@ test("TI Extended BASIC has statements between ::, ! remarks and subprograms", (
     assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING @form:A", "@form"), "entity.name.label"));
     assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING @form:A", "USING"), "keyword.other"));
     assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING 100:A", "A"), "variable.other"));
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING @F$:A", "@F$"), "variable.other"), "a string has the format");
+    assert.ok(has(scopes("tiextendedbasic", "20 IF A THEN @X=5 ELSE @X$=\"A\"", "@X"), "variable.other"), "THEN takes a statement");
+    assert.ok(has(scopes("tiextendedbasic", "20 IF A THEN @X=5 ELSE @X$=\"A\"", "@X$"), "variable.other"));
+    assert.ok(has(scopes("tiextendedbasic", "20 IF A THEN @one ELSE @two", "@one"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 IF A THEN @one ELSE @two ! X", "@two"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 RESTORE @one", "RESTORE"), "keyword.other"));
+    assert.ok(has(scopes("tiextendedbasic", "20 ON A GO SUB 100,@two", "@two"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 GO SUB draw", "SUB"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", "20 GO SUB draw", "draw"), "variable.other"), "as in GOSUB draw");
     assert.ok(has(scopes("tiextendedbasic", "20 RUN \"DSK1.A\"", "RUN"), "keyword.control"));
     assert.ok(has(scopes("tiextendedbasic", "30 IMAGE ## :: ! X", "X"), "string.unquoted.data"), "IMAGE is all of its line");
     assert.ok(has(scopes("tiextendedbasic", "30 DATA A::B", "B"), "string.unquoted.data"), "DATA is too");

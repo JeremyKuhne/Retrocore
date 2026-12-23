@@ -2028,7 +2028,7 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`), TI BASIC and TI Extended BASIC, for
-whose files **Start Machine** also asks for the cartridge. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
+whose files **Start Machine** also asks for the cartridge's `.rpk`. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
 Color BASIC; a machine without those ROMs stores the words they add as letters, as a Dragon does DragonDOS's without a disk controller. A plain `.bas` file takes its dialect from a first line such as

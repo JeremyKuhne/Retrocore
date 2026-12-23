@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type Machine } from "./machines";
+import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -212,8 +212,8 @@ function currentDialectName(name: string): string {
     return name === "petbasic" ? "cbmbasic" : name === "tixb" ? "tiextendedbasic" : name;
 }
 
-/** The cartridge a BASIC file's dialect is in, as the open dialog asks for it, if the machine has that BASIC on one. */
-export function basicModuleTitle(machine: Machine, path: string): string | undefined {
+/** The cartridge a BASIC file's dialect is in, if the machine has that BASIC on one. */
+export function basicModule(machine: Machine, path: string): BasicModule | undefined {
     const named = namedDialect(path);
     return named === undefined ? undefined : machine.basicModules?.[named];
 }
@@ -350,7 +350,7 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
 /**
  * The launch options a configuration sets for its machine's choices that differ from what the debug host would make
  * them: for the ROM, its revision, as the catalog machine is its Level. A TRS-80's disk controller, which the catalog
- * has no choice for, is kept as the launch gives it.
+ * has no choice for, is kept as the launch gives it, and so are a TI-99/4A cartridge's GROMs.
  */
 function chosenOptions(machine: Machine, configuration: Record<string, unknown>): Setup["options"] {
     const options: Setup["options"] = {};
@@ -368,6 +368,12 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     if (trs80 && !machine.choices.some(choice => choice.option === "diskController") && configuration.diskController === true) {
         options.diskController = true;
+    }
+
+    // A TI-99/4A cartridge's GROMs, when they are in a file of their own, go with its ROM.
+    const { cartridge, cartridgeGroms } = configuration;
+    if (machine.configuration.machine === "ti99-4a" && typeof cartridge === "string" && typeof cartridgeGroms === "string") {
+        options.cartridgeGroms = cartridgeGroms;
     }
     return options;
 }

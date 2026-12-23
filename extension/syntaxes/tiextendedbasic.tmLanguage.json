@@ -42,7 +42,7 @@
           "include": "#escape"
         },
         {
-          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE|ERROR|RUN|RETURN)|(RESTORE|BREAK|UNBREAK|USING))(?![A-Za-z0-9@\\[\\]\\\\_$]))(?=\\s*[0-9@])",
+          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB))(?![A-Za-z0-9@\\[\\]\\\\_$])(?=\\s*[0-9@]))",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.retrocore-tiextendedbasic"
@@ -66,6 +66,36 @@
               "name": "punctuation.separator.retrocore-tiextendedbasic"
             }
           ]
+        },
+        {
+          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(THEN|ELSE|ERROR|RUN|RETURN)|(RESTORE|BREAK|UNBREAK|USING))(?![A-Za-z0-9@\\[\\]\\\\_$])(?=\\s*(?:[0-9]|(?>@[A-Za-z_][A-Za-z0-9_]*)\\s*(?:$|[:!,]|ELSE(?![A-Za-z0-9@\\[\\]\\\\_$])))))",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.retrocore-tiextendedbasic"
+            },
+            "2": {
+              "name": "keyword.other.retrocore-tiextendedbasic"
+            }
+          },
+          "end": "(?=[^\\s,0-9@])|$",
+          "patterns": [
+            {
+              "match": "@[A-Za-z_][A-Za-z0-9_]*",
+              "name": "entity.name.label.retrocore-tiextendedbasic"
+            },
+            {
+              "match": "\\d+",
+              "name": "constant.numeric.retrocore-tiextendedbasic"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.retrocore-tiextendedbasic"
+            }
+          ]
+        },
+        {
+          "match": "(?i:(?<![A-Za-z@\\[\\]\\\\_])GO\\s+SUB(?![A-Za-z0-9@\\[\\]\\\\_$]))",
+          "name": "keyword.control.retrocore-tiextendedbasic"
         },
         {
           "match": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(CALL)|(SUB)))\\s+([A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*)",

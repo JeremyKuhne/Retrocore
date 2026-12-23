@@ -86,6 +86,8 @@ public sealed partial class Hdc9234FloppyDrives
         public void Write(int head, Hdc9234Sector sector, ReadOnlySpan<byte> data, bool deleted)
         {
             IReadOnlyList<FloppySector> track = Track(head);
+
+            // Another disk put in since the sector was found may have none there of its size.
             if (sector.Index < track.Count && track[sector.Index].Data.Length == data.Length)
             {
                 Disk?.Write(track[sector.Index], data, deleted ? DeletedMark : DataMark);

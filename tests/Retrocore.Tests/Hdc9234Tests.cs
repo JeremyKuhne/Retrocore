@@ -317,6 +317,28 @@ public class Hdc9234Tests
     }
 
     /// <summary>
+    ///  A sector with an ID field and no data field reads as a sync error, and a write gives it its data.
+    /// </summary>
+    [TestMethod]
+    public void WritesASectorThatHadNoData()
+    {
+        Ti99HfdcController card = Card();
+        FloppyDisk disk = new();
+        disk.Format(0, 0, [new(0, 0, 1, new byte[256], doubleDensity: true) { HasData = false }]);
+        card.Insert(0, disk);
+        Hdc9234 chip = Select(card, SelectFloppy);
+        Set(chip, 0, 0, 0, 0, 1, 0, 0, 1);
+        Run(card, ReadLogical).Should().Be(DataError);
+        (Get(chip, 8) & 0x3C).Should().Be(SyncError);
+        card.WriteDma(0xFF, 0x5A);
+        Set(chip, 0, 0, 0, 0, 1, 0, 0, 1);
+        Run(card, WriteLogical).Should().Be(Good);
+        FloppySector written = disk.Track(0, 0).Single();
+        written.HasData.Should().BeTrue();
+        written.Data[255].Should().Be(0x5A);
+    }
+
+    /// <summary>
     ///  A format told to write data fields that are no sector size leaves an empty track.
     /// </summary>
     /// <param name="blocks">The register's complemented count of 128-byte blocks.</param>
@@ -376,6 +398,17 @@ public class Hdc9234Tests
         card.HardDrives[1].Drive.Cylinder.Should().Be(0x201);
         Get(chip, 4).Should().Be(0x22);
         Get(chip, 5).Should().Be(0x01);
+
+        // Rate 0 steps in 1.1 µs, and a move of one cylinder settles in 3.3 ms.
+        Set(chip, 8, 0x40);
+        chip.WriteCommand(StepIn);
+        card.Advance(300);
+        chip.IsBusy.Should().BeFalse();
+        (Get(chip, 9) & 0x20).Should().Be(0);
+        card.Advance(3 * 3000);
+        (Get(chip, 9) & 0x20).Should().Be(0);
+        card.Advance(3000);
+        (Get(chip, 9) & 0x20).Should().Be(0x20);
     }
 
     /// <summary>

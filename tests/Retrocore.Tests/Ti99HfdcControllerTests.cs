@@ -116,9 +116,9 @@ public class Ti99HfdcControllerTests
         card.MotorOn.Should().BeTrue();
         Get(card, 2).Should().BeFalse();
         Set(card, 2, value: false);
-        card.Advance(4 * 3_000_000);
-        card.MotorOn.Should().BeTrue();
-        card.Advance(2 * 3_000_000);
+        card.Advance(14_900_000);
+        card.MotorOn.Should().BeTrue("they run on for 5 seconds");
+        card.Advance(200_000);
         card.MotorOn.Should().BeFalse();
 
         card.WriteMemory(0x4FD6, 0x49);
@@ -236,6 +236,8 @@ public class Ti99HfdcControllerTests
         }
 
         drive.Media?.Changed.Should().BeFalse();
+        drive.Disk?.WriteBlock(1, new byte[512]);
+        drive.Media?.Changed.Should().BeTrue();
         drive.Unmount().Should().BeOfType<MemoryBlockDevice>();
         drive.Media.Should().BeNull();
         Action unknown = () => drive.CreateBlank("1GB", size: null);

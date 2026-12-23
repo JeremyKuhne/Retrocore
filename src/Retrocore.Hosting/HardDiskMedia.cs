@@ -14,8 +14,7 @@ namespace Retrocore.Hosting;
 internal static class HardDiskMedia
 {
     /// <summary>
-    ///  Connects a hard disk, an image of its 512-byte blocks alone, or of an even number of 256-byte sectors, which
-    ///  saves back to its file.
+    ///  Connects a hard disk, an image of its sectors alone, whole blocks of 512 bytes, which saves back to its file.
     /// </summary>
     /// <param name="place">The place for the disk.</param>
     /// <param name="path">The image's path.</param>

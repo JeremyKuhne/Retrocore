@@ -472,7 +472,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
     if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = true;
-    if (controller !== undefined && bringsHardDiskController(controller, configuration)) options.diskController = impliedValue(controller, configuration);
+    if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
     // the first disk alone.

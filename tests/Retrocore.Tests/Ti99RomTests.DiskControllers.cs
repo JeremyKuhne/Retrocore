@@ -15,8 +15,8 @@ public partial class Ti99RomTests
 
     /// <summary>
     ///  CorComp's and Myarc's disk controllers, each on its own DSR ROM, format disks in both densities, and TI BASIC
-    ///  saves a program through them on a double-density disk and on TI's, loads it back and reads the catalog. CorComp's
-    ///  double density has 18 sectors a track and Myarc's 16.
+    ///  saves a program through them on a double-density disk and on TI's, loads it back and reads the catalog.
+    ///  CorComp's double density has 18 sectors a track and Myarc's 16.
     /// </summary>
     /// <param name="dumps">The DSR ROM's chips, in address order.</param>
     /// <param name="sectorsPerTrack">The sectors a double-density track of the card has.</param>
@@ -95,7 +95,7 @@ public partial class Ti99RomTests
 
     /// <summary>
     ///  TI BASIC saves a program on a hard disk through Myarc's Hard and Floppy Disk Controller and its DSR ROM, loads
-    ///  it back and reads the catalog, from a blank of each size.
+    ///  it back and reads the catalog, from a blank with allocation units of one sector and of two.
     /// </summary>
     /// <param name="cylinders">The disk's cylinders.</param>
     [TestMethod]

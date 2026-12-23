@@ -152,8 +152,8 @@ internal static class LdosChanges
     }
 
     /// <summary>
-    ///  Gets whether every entry in use is a file's that the directory lists, or goes on from one, and every file's extents
-    ///  can be followed to their end.
+    ///  Gets whether every entry in use, or with a hash in the HIT, is a file's that the directory lists, or goes on from
+    ///  one, and every file's extents can be followed to their end.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>
     /// <returns>Whether it is.</returns>
@@ -176,7 +176,9 @@ internal static class LdosChanges
             return false;
         }
 
-        return LdosDisk.AllSlots(layout).All(position => (layout.Entry(position)[0] & LdosDisk.InUse) == 0 || followed.Contains(position));
+        byte[] hit = layout.Read(layout.Directory, 1);
+        return LdosDisk.AllSlots(layout).All(position => followed.Contains(position)
+            || (hit[position] == 0 && (layout.Entry(position)[0] & LdosDisk.InUse) == 0));
     }
 
     /// <summary>

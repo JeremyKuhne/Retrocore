@@ -29,10 +29,15 @@ public interface IRepairableVolume : IEditableVolume, ISectorVolume
 
     /// <summary>
     ///  Gets whether the <see cref="ISectorVolume.Map"/> has all that every file has. It does not when a file has fewer
-    ///  sectors than the directory counts for it, or the directory has something that cannot be followed.
+    ///  sectors than the directory counts for it, or the directory has something that cannot be followed or shows that
+    ///  part of it is gone.
     /// </summary>
+    /// <param name="exactly">
+    ///  Whether a file with more sectors than are counted for it does not do either: what had its own can have been
+    ///  written over by another's.
+    /// </param>
     /// <returns>Whether it has.</returns>
-    bool KnowsEveryFile();
+    bool KnowsEveryFile(bool exactly);
 
     /// <summary>
     ///  Gets whether <see cref="Separate"/> can copy what a file shares.

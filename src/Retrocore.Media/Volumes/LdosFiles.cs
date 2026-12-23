@@ -158,10 +158,11 @@ internal sealed class LdosFiles(
     public override bool CanMark(bool free) => true;
 
     /// <inheritdoc/>
-    public override bool KnowsEveryFile() => LdosChanges.FollowsEveryEntry(disk);
+    public override bool KnowsEveryFile(bool exactly) => LdosChanges.FollowsEveryEntry(disk);
 
     /// <inheritdoc/>
-    public override bool CanSeparate(string path) => !LdosChanges.IsSystem(entries[Files.Require(path)]) && base.CanSeparate(path);
+    public override bool CanSeparate(string path) =>
+        !LdosChanges.IsSystem(entries[Files.Require(path)]) && base.CanSeparate(path) && KnowsEveryFile(exactly: false);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -171,6 +172,7 @@ internal sealed class LdosFiles(
     /// </remarks>
     public override byte[] Separate(string path)
     {
+        CheckEveryFile();
         LdosFile file = Unlocked(path);
         byte[] contents = Read(path);
         return Changed(layout => LdosChanges.Replace(layout, file, contents, isCopy: true));

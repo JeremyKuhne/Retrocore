@@ -128,11 +128,29 @@ internal sealed class DosDiskEditor
     }
 
     /// <summary>
-    ///  Gets whether each file's lists lead to as many sectors as the catalog counts for it. A list that was cleared leads
-    ///  to fewer, and reads as a file that ends early.
+    ///  Gets whether each file's lists lead to as many sectors as the catalog counts for it, and no entry of the catalog's
+    ///  lost its file. A list that was cleared leads to fewer, and reads as a file that ends early.
     /// </summary>
+    /// <param name="exactly">Whether they lead to no more either.</param>
     /// <returns>Whether they do.</returns>
-    internal bool HasEveryCountedSector() => _files.All(file => SectorsOf(file, out bool whole).Count >= file.Sectors && whole);
+    internal bool FollowsEveryFile(bool exactly)
+    {
+        foreach (DosCatalogEntry file in _files)
+        {
+            int count = SectorsOf(file, out bool whole).Count;
+            if (!whole || count < file.Sectors || (exactly && count > file.Sectors))
+            {
+                return false;
+            }
+        }
+
+        // An entry never used has nothing in it.
+        return CatalogSectors().All(number => Enumerable.Range(0, DosDiskLayout.EntriesPerSector).All(index =>
+        {
+            ReadOnlySpan<byte> entry = Sector(number).Slice(DosDiskLayout.FirstEntry + (index * DosDiskLayout.EntrySize), DosDiskLayout.EntrySize);
+            return entry[0] != 0 || entry.IndexOfAnyExcept((byte)0) < 0;
+        }));
+    }
 
     /// <summary>
     ///  Gets whether a file's lists can be followed, and it has a sector that another has too.

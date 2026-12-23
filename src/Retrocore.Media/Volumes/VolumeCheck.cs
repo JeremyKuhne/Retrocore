@@ -14,7 +14,7 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   Sectors that no file has are offered as free only when the directory and every file read, and have all the sectors
-///   that are counted for them, since a damaged one could have had them.
+///   that are counted for them and no other's, since a damaged one could have had them.
 ///  </para>
 /// </remarks>
 public static class VolumeCheck
@@ -41,14 +41,13 @@ public static class VolumeCheck
         }
 
         IRepairableVolume? repairable = volume.Problems.Count == 0 ? volume as IRepairableVolume : null;
-        bool whole = faults.Count == 0 && repairable?.KnowsEveryFile() == true;
         foreach (IGrouping<string, int> shared in Places(map, use => use.Files.Count > 1).GroupBy(index => string.Join('\0', map.Sectors[index].Files)))
         {
             IReadOnlyList<string> files = map.Sectors[shared.First()].Files;
             string last = files[^1];
             string? copied = files.LastOrDefault(file => repairable?.CanSeparate(file) == true);
             faults.Add(new(
-                $"{string.Join(", ", files.SkipLast(1))} and {last} both have {Named(map, [.. shared])}. What one wrote there can have replaced the other's.",
+                $"{string.Join(", ", files.SkipLast(1))} and {last} {(files.Count == 2 ? "both" : "all")} have {Named(map, [.. shared])}. What one wrote there can have replaced the other's.",
                 copied is null ? null : new($"Give {copied} Its Own Copy", VolumeRepairKind.Separate, copied)));
         }
 
@@ -65,6 +64,7 @@ public static class VolumeCheck
             faults.Add(new($"{taken.Key.File} has {Named(map, [.. taken])}, which {(taken.Count() == 1 ? "is" : "are")} {whose}."));
         }
 
+        bool whole = faults.Count == 0 && repairable?.KnowsEveryFile(exactly: true) == true;
         if (Unmarked(map) is { Count: > 0 } unmarked)
         {
             string[] files = [.. unmarked.SelectMany(index => map.Sectors[index].Files).Distinct()];
@@ -77,7 +77,7 @@ public static class VolumeCheck
         {
             string what = lost.Count == 1 ? "is in use, but no file has it" : "are in use, but no file has them";
             string named = Named(map, lost);
-            string rest = whole ? "" : " A damaged file could have had them, so there is no repair.";
+            string rest = whole ? "" : $" A damaged file could have had {(lost.Count == 1 ? "it" : "them")}, so there is no repair.";
             faults.Add(new(
                 $"{char.ToUpperInvariant(named[0])}{named[1..]} {what}.{rest}",
                 whole && repairable?.CanMark(free: true) == true ? new("Mark What No File Has as Free", VolumeRepairKind.MarkFree) : null));

@@ -56,7 +56,7 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
         throw new NotSupportedException($"A {FileSystem} disk has no table that says this.");
 
     /// <inheritdoc/>
-    public virtual bool KnowsEveryFile() => true;
+    public virtual bool KnowsEveryFile(bool exactly) => true;
 
     /// <inheritdoc/>
     public virtual bool CanSeparate(string path)
@@ -72,6 +72,18 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     ///  </para>
     /// </remarks>
     public virtual byte[] Separate(string path) => Write(path, Read(path), overwrite: true);
+
+    /// <summary>
+    ///  Refuses to take a sector for a file while another could have it.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Not every file can be followed.</exception>
+    protected void CheckEveryFile()
+    {
+        if (!KnowsEveryFile(exactly: false))
+        {
+            throw new InvalidDataException("Not every file can be followed, so what is free is not known.");
+        }
+    }
 
     /// <summary>
     ///  Checks that a volume has a sector.

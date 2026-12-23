@@ -177,14 +177,25 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     }
 
     /// <inheritdoc/>
-    public override bool KnowsEveryFile() => Editor().HasEveryCountedSector();
+    /// <remarks>
+    ///  <para>
+    ///   A sector of the catalog's track that is in use for nothing can be one that the catalog no longer leads to.
+    ///  </para>
+    /// </remarks>
+    public override bool KnowsEveryFile(bool exactly)
+    {
+        const int Catalog = DosDisk.CatalogTrack;
+        return Editor().FollowsEveryFile(exactly)
+            && !VolumeCheck.Lost(Map()).Any(sector => sector / sectorsPerTrack == Catalog);
+    }
 
     /// <inheritdoc/>
-    public override bool CanSeparate(string path) => Editor().SharesSectors(Files.Require(path));
+    public override bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Editor().SharesSectors(Files.Require(path));
 
     /// <inheritdoc/>
     public override byte[] Separate(string path)
     {
+        CheckEveryFile();
         DosDiskEditor editor = Editor();
         editor.Separate(Files.Require(path));
         return image(editor.Disk);

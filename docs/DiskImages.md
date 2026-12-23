@@ -442,17 +442,18 @@ change to undo and is not saved until you save it. There are three:
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
 - **Mark what files have as in use**, on DOS, ProDOS, SOS, LDOS, TRSDOS 6 and LS-DOS, so that no new file is written
   over them.
-- **Mark what no file has as free**, on those and RS-DOS. It is not offered while a file or directory is damaged, or a
-  file has fewer sectors than the directory counts for it, as what it lost can be there. Some programs keep data on a disk without a file, so a disk that never lost anything can
-  show this too: leave such a disk as it is. A place that an LDOS disk was formatted without is not counted.
+- **Mark what no file has as free**, on those and RS-DOS. It is not offered while a file or directory is damaged, files
+  share a sector, or a file's sectors are not as many as the directory counts for it, as what was lost can be there.
+  For the same reason, look at both files once one that shared has its own copy, before you mark anything free. Some
+  programs keep data on a disk without a file, so a disk that never lost anything can show this too: leave such a disk
+  as it is. A place that an LDOS disk was formatted without is not counted.
 
 ```text
 > retrocore media check work.dsk
 DOS 3.3 volume 254, 459 of 560 sectors free
 1. LETTER and NOTES both have track 18, sector 13. What one wrote there can have replaced the other's.
    Repair 1: Give NOTES Its Own Copy
-2. Track 19, sector 4 is in use, but no file has it.
-   Repair 2: Mark What No File Has as Free
+2. Track 19, sector 4 is in use, but no file has it. A damaged file could have had it, so there is no repair.
 ```
 
 ## What reads

@@ -151,6 +151,9 @@ internal sealed class RsDosFiles(
     }
 
     /// <inheritdoc/>
+    public override bool KnowsEveryFile(bool exactly) => RsDosDisk.HasEveryEntry(sectors);
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The table has each file's next granule too, so one cannot be said to be in use without its place in a file.

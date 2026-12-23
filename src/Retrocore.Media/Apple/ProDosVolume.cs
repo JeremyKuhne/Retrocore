@@ -209,7 +209,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
     }
 
     /// <inheritdoc/>
-    public bool KnowsEveryFile()
+    public bool KnowsEveryFile(bool exactly)
     {
         HashSet<int> seen = [Root];
         Queue<int> directories = new([Root]);
@@ -217,11 +217,19 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
         {
             try
             {
-                foreach (ProDosEntry entry in Entries(directory))
+                // A directory that counts more files than it has lost some.
+                byte[] header = Block(directory);
+                ProDosEntry[] entries = [.. Entries(directory)];
+                if ((header[4] >> 4) != (directory == Root ? 15 : 14) || Word(header, 0x25) > entries.Length)
+                {
+                    return false;
+                }
+
+                foreach (ProDosEntry entry in entries)
                 {
                     if (entry.Storage is 4 or 5) { return false; }
                     List<int> blocks = entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry);
-                    if (blocks.Count < entry.Blocks || blocks.Any(block => block >= Blocks))
+                    if (blocks.Count < entry.Blocks || (exactly && blocks.Count > entry.Blocks) || blocks.Any(block => block >= Blocks))
                     {
                         return false;
                     }
@@ -241,7 +249,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
     }
 
     /// <inheritdoc/>
-    public bool CanSeparate(string path) => KnowsEveryFile() && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3;
+    public bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3;
 
     /// <inheritdoc/>
     public byte[] Separate(string path)
@@ -253,7 +261,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
             throw new NotSupportedException($"Retrocore makes no copy of what '{part}' is.");
         }
 
-        if (!KnowsEveryFile())
+        if (!KnowsEveryFile(exactly: false))
         {
             throw new InvalidDataException("Not every file can be followed, so what is free is not known.");
         }
@@ -273,7 +281,9 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRepairableV
         int key = Own(entry.Key, entry.Storage - 1, first: 0);
         Span<byte> changed = work.WriteBlock(entry.Block).Slice(entry.Offset, EntrySize);
         Put(changed, 0x11, key);
-        Put(changed, 0x13, own.Count);
+
+        // A count that did not agree with the file's blocks still shows that something is wrong.
+        if (Pointed(entry).Count == entry.Blocks) { Put(changed, 0x13, own.Count); }
         return _container(work._image);
 
         // The file's own block for one of its blocks, whose data is the file's from a place, in blocks, and for those that it

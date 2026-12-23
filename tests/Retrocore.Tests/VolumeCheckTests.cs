@@ -87,7 +87,8 @@ public sealed class VolumeCheckTests
 
     /// <summary>
     ///  Two files that have the same sectors are told apart: the second gets its own copy, each reads as it did, and then
-    ///  only the sectors that the second had before are left to free.
+    ///  only the sectors that the second had before are left. They are offered as free unless the second now has more than
+    ///  the directory counts for it.
     /// </summary>
     /// <param name="id">The kind of disk.</param>
     /// <param name="extension">The image's extension.</param>
@@ -111,6 +112,7 @@ public sealed class VolumeCheckTests
         byte[] first = damaged.Read(one);
         byte[] second = damaged.Read(two);
         IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(damaged);
+        faults.Skip(1).All(fault => fault.Repair is null).Should().BeTrue("nothing is freed while files share");
         VolumeRepair repair = faults[0].Repair.Should().BeOfType<VolumeRepair>().Subject;
         repair.Should().Be(new VolumeRepair($"Give {two} Its Own Copy", VolumeRepairKind.Separate, two));
         faults[0].Text.Should().StartWith($"{one} and {two} both have ");
@@ -121,6 +123,13 @@ public sealed class VolumeCheckTests
         mended.Map().Sectors.Count(use => use.Problem is not null).Should().Be(0);
         foreach (VolumeFault fault in VolumeCheck.Check(mended))
         {
+            fault.Text.Should().Contain("no file has");
+            if (pattern == "entry" && id == "dos33")
+            {
+                fault.Repair.Should().BeNull();
+                return;
+            }
+
             VolumeRepair free = fault.Repair.Should().BeOfType<VolumeRepair>().Subject;
             free.Kind.Should().Be(VolumeRepairKind.MarkFree);
             mended = (IRepairableVolume)Open(free.Apply(mended), extension);
@@ -210,7 +219,7 @@ public sealed class VolumeCheckTests
         byte[] hashes = volume.ReadSector(table + 1);
         hashes[(at / 32 * 32) + entries - table - 2] = 0;
         IRepairableVolume damaged = (IRepairableVolume)Open(volume.WriteSector(table + 1, hashes), ".dmk");
-        damaged.KnowsEveryFile().Should().BeFalse();
+        damaged.KnowsEveryFile(exactly: false).Should().BeFalse();
         VolumeCheck.Check(damaged).All(fault => fault.Repair is null).Should().BeTrue();
         bool isBoot = file.StartsWith("BOOT", StringComparison.Ordinal);
         damaged.Map().Sectors.Take(map.PerTrack / 3).All(use => use.Kind == SectorKind.System).Should().Be(isBoot);
@@ -256,6 +265,36 @@ public sealed class VolumeCheckTests
         repair.Path.Should().Be("ONE");
         VolumeCheck.Check(Open(repair.Apply(damaged), ".po")).Should().ContainSingle().Which.Repair.Should().Be(
             new VolumeRepair("Mark What No File Has as Free", VolumeRepairKind.MarkFree));
+    }
+
+    /// <summary>
+    ///  A sector of the directory that was cleared takes files off the list, but what they had is not offered as free.
+    /// </summary>
+    /// <param name="id">The kind of disk.</param>
+    /// <param name="extension">The image's extension.</param>
+    [TestMethod]
+    [DataRow("dos33", ".dsk")]
+    [DataRow("prodos", ".po")]
+    [DataRow("ldos", ".dmk")]
+    [DataRow("rsdos", ".dsk")]
+    public void AClearedDirectoryKeepsLostSectors(string id, string extension)
+    {
+        NewImageKind kind = NewImage.Kinds.First(kind => kind.Id == id);
+        IRepairableVolume volume = (IRepairableVolume)Open(NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK"), extension);
+        for (int file = 0; file < 30; file++)
+        {
+            volume = (IRepairableVolume)Open(volume.Write(volume.FitName($"FILE{file:D2}"), new byte[100]), extension);
+        }
+
+        // The last file's sector, though the links of a ProDOS directory's block stay.
+        (int sector, _) = Entry(volume, "FILE29");
+        byte[] cleared = volume.ReadSector(sector);
+        cleared.AsSpan(id == "prodos" ? 4 : 0).Clear();
+        IRepairableVolume damaged = (IRepairableVolume)Open(volume.WriteSector(sector, cleared), extension);
+        damaged.List().Count.Should().BeLessThan(volume.List().Count);
+        IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(damaged);
+        faults.Should().Contain(fault => fault.Text.Contains("no file has", StringComparison.Ordinal));
+        faults.All(fault => fault.Repair is null).Should().BeTrue();
     }
 
     /// <summary>
@@ -357,9 +396,9 @@ public sealed class VolumeCheckTests
             }
 
             byte[] bytes = volume.ReadSector(sector);
-            for (int from = 0; from + 3 <= bytes.Length; from++)
+            for (int from = 0; from + file.Length <= bytes.Length; from++)
             {
-                if (Enumerable.Range(0, 3).All(index => (bytes[from + index] & 0x7F) == file[index]))
+                if (Enumerable.Range(0, file.Length).All(index => (bytes[from + index] & 0x7F) == file[index]))
                 {
                     return (sector, from);
                 }

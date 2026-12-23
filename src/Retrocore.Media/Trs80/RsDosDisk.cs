@@ -408,6 +408,28 @@ public static class RsDosDisk
     }
 
     /// <summary>
+    ///  Gets whether the directory shows no sign that entries are gone: <c>KILL</c> clears only a name's first character,
+    ///  and nothing follows the entry that ends the directory.
+    /// </summary>
+    /// <param name="image">The JVC image, with no header.</param>
+    /// <returns>Whether it shows none.</returns>
+    internal static bool HasEveryEntry(ReadOnlySpan<byte> image)
+    {
+        bool ended = false;
+        for (int index = 0; index < DirectorySectors * (SectorSize / EntrySize); index++)
+        {
+            ReadOnlySpan<byte> entry = image.Slice(Offset(DirectoryTrack, FirstDirectorySector) + (index * EntrySize), EntrySize);
+            ended |= entry[0] == Free;
+            if (ended ? entry[0] is not (0 or Free) : entry.IndexOfAnyExcept((byte)0) < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///  Says in the table that the granules of sectors are free.
     /// </summary>
     /// <param name="image">The JVC image, with no header, which is changed.</param>

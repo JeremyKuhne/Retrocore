@@ -247,7 +247,7 @@ public sealed class DeviceTopologyTests
             recovered.Devices.Should().Equal(recovered.Cassette, recovered.Bus.SerialPort.Device,
                 recovered.Devices.Single(device => device.Id == CartridgeSlotIds.Cartridge));
 
-            recovered.Bus.DiskController = new(new byte[CocoRoms.BasicSize]);
+            recovered.Bus.DiskController = new CocoDiskController(new byte[CocoRoms.BasicSize]);
             journal = OpenJournal(id);
             journal.Kept.Should().HaveCount(1);
             MediaActions.Recover(recovered.Devices, journal).Should().BeEmpty();

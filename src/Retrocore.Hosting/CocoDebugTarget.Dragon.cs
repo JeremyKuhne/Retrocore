@@ -17,7 +17,7 @@ internal sealed partial class CocoDebugTarget
     // The launch options that fit the Color Computer alone, but for "artifacts", which an NTSC Dragon takes too.
     private static readonly string[] s_cocoOptions =
     [
-        "colorBasic", "extendedBasic", "diskBasic", "lowercase", "artifacts", "monitor", "gime", "diskController", "rs232Pak",
+        "colorBasic", "extendedBasic", "diskBasic", "lowercase", "artifacts", "monitor", "gime", "rs232Pak",
         "multiPak", "serialCable", "serialBaud"
     ];
 
@@ -28,7 +28,8 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   Its BASIC is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_DRAGON_ROMS</c> or the cache's
     ///   <c>dragon-roms/extract</c>, or the folder named as the model's set in one of them. The SDK has no source for it
-    ///   yet, so there is no build to fall back to.
+    ///   yet, so there is no build to fall back to. The DOS of the disk controller that <c>disks</c> or
+    ///   <c>diskController</c> fits is <c>dosRom</c>'s, or the dump of the one <c>dragonDos</c> names, from the same folders.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -46,11 +47,6 @@ internal sealed partial class CocoDebugTarget
             throw new ArgumentException($"{coco} is a Color Computer option; the Dragon has none.");
         }
 
-        if (args.ImagePaths("disks", "game.vdk").Any(path => path is not null))
-        {
-            throw new ArgumentException("The Dragon has no disk controller here yet.");
-        }
-
         CocoConfiguration configuration = new()
         {
             Model = model,
@@ -59,20 +55,81 @@ internal sealed partial class CocoDebugTarget
             Cpu = CpuVariant(args)
         };
 
-        return Finish(args, configuration, DragonRoms(args), disk: null, disks: [], rs232Rom: null, layout: null);
+        string?[] disks = args.ImagePaths("disks", "game.vdk");
+        CocoDiskPak? disk = DragonDisk(args, model, disks);
+        return Finish(args, configuration, DragonRoms(args), disk, disks, rs232Rom: null, layout: null);
+    }
+
+    // The disk controller a launch fits, in the one cartridge port: Dragon Data's with DragonDOS, or the Color Computer's
+    // with SuperDOS, which is what the Tano's DOS ROM is for.
+    private static CocoDiskPak? DragonDisk(JsonObject args, CocoModel model, string?[] disks)
+    {
+        bool superDos = (args.String("dragonDos") ?? (model == CocoModel.Tano64 ? "superdos" : "dragondos")) switch
+        {
+            "dragondos" => false,
+            "superdos" => true,
+            { } dos => throw new ArgumentException($"dragonDos must be dragondos or superdos, not {dos}.")
+        };
+
+        bool named = args.String("dragonDos") is not null || args.String("dosRom") is not null;
+        if (!(args.Bool("diskController") ?? (named || disks.Any(path => path is not null)))) { return null; }
+        if (args.String("cartridge") is not null)
+        {
+            throw new ArgumentException("The Dragon's cartridge port takes a cartridge or the disk controller, not both.");
+        }
+
+        byte[] rom = args.FullPath("dosRom") is { } path ? DosRom(path) : DragonDos(args, superDos);
+        ReadOnlySpan<byte> image = rom.Length == CocoDiskPak.RomSize + DragonCartridgeFile.HeaderSize ? DragonCartridgeFile.Rom(rom) : rom;
+        if (image.Length != CocoDiskPak.RomSize)
+        {
+            throw new ArgumentException($"The disk controller's ROM is 8 KB, not {image.Length} bytes.");
+        }
+
+        return superDos ? new CocoDiskController(image, model) : new DragonDiskController(image, model);
+    }
+
+    private static byte[] DosRom(string path)
+    {
+        try
+        {
+            return File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"dosRom cannot be read: {exception.Message}", exception);
+        }
+    }
+
+    // The dump of the DOS a launch names.
+    private static byte[] DragonDos(JsonObject args, bool superDos)
+    {
+        string set = superDos ? "MAME's sdtandy_fdc set" : "MAME's dragon_fdc set";
+        try
+        {
+            return LaunchRoms.Folder(args, DragonRomVariable, DragonRomFolder) is { } folder
+                ? CocoRoms.LoadDragonDos(folder, superDos)
+                : throw new FileNotFoundException();
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw new MissingRomsException(
+                $"The Dragon's {(superDos ? "SuperDOS" : "DragonDOS")} has no SDK build yet: set romDirectory or {DragonRomVariable} to the "
+                    + $"folder of {set}, put it in the cache's {DragonRomFolder}, or name a ROM with dosRom.");
+        }
     }
 
     /// <summary>
-    ///  Says why a Dragon's launch would find no ROM. Another fault, such as one of the wrong size, is still an exception.
+    ///  Says why a Dragon's launch would find no ROM, its disk controller's among them. Another fault, such as one of the wrong size, is still an exception.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROM is there.</returns>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or the dump cannot be read.</exception>
     internal static string? MissingDragonRoms(JsonObject args)
     {
         try
         {
             DragonRoms(args);
+            DragonDisk(args, DragonModel(args), args.ImagePaths("disks", "game.vdk"));
             return null;
         }
         catch (MissingRomsException exception)
@@ -145,9 +202,20 @@ internal sealed partial class CocoDebugTarget
             new(
                 "cartridge",
                 "Cartridge",
-                CartridgeText(disk: null),
-                "The launch's cartridge: a ROM image, or a .dgn file.",
+                CartridgeText(_machine.Bus.DiskController),
+                "The launch's cartridge, a ROM image or a .dgn file, or its disk controller.",
                 [CartridgeSlotIds.Cartridge]),
+            new(
+                "disk",
+                "Disk controller",
+                _machine.Bus.DiskController switch
+                {
+                    null => "none",
+                    DragonDiskController => "WD2797, Dragon Data's cartridge",
+                    _ => "WD1793, the Color Computer's cartridge"
+                },
+                "The launch's diskController option, on by default when disks are given; dragonDos and dosRom pick its DOS.",
+                _machine.Bus.DiskController is { } disk ? [.. disk.Drives.Select(drive => drive.Id)] : null),
             new(
                 "printer",
                 "Printer",

@@ -411,8 +411,8 @@ internal static class KeyMap
         // comes as text; only Ctrl alone makes a control letter, as the display panel has it.
         if ((modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.Control && key is >= Key.A and <= Key.Z)
         {
-            // The Macintosh's shortcuts are Command's, so Ctrl is Command with the letter; the SE's Control isn't
-            // mapped yet.
+            // The Macintosh's shortcuts are Command's, so Ctrl is Command with the letter, for a key HeldKeys doesn't
+            // know by its place.
             return key - Key.A + (machine is "mac128k" or "mac512k" or "macplus" or "macse" ? MacKeyboard.CommandA : 1);
         }
 

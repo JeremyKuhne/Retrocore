@@ -77,5 +77,7 @@ test("each machine whose keys are held has its own request", () => {
     assert.deepEqual(heldKeyRequest("apple2gs", { key: "55", pressed: true }), { command: "apple2gs/key", args: { code: 55, pressed: true } });
     assert.deepEqual(heldKeyRequest("apple2gs"), { command: "apple2gs/key", args: { releaseAll: true } });
     assert.equal(heldKeyRequest("apple2gs", { key: "REPEAT", pressed: true }), undefined, "a Model II key, as the screen moved");
+    assert.deepEqual(heldKeyRequest("mac512k", { key: "55", pressed: true }), { command: "mac/key", args: { code: 55, pressed: true } });
+    assert.deepEqual(heldKeyRequest("macse"), { command: "mac/key", args: { releaseAll: true } });
     assert.equal(heldKeyRequest("c64"), undefined);
 });

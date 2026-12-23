@@ -25,7 +25,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     // The rate of the machine's time units, and the slow rate of the CPU, for budgets and typing.
     private readonly ClockRate _timeRate;
     private readonly int _referenceHertz;
-    private CocoDiskController? _devicesController;
+    private CocoDiskPak? _devicesController;
     private CocoRs232Pak? _devicesPak;
     private IReadOnlyList<IDevice>? _devicesCartridges;
     private IDevice[]? _devices;
@@ -39,7 +39,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <exception cref="ArgumentException">
     ///  The configuration does not fit the model, or the ROMs do not suit it.
     /// </exception>
-    public CocoMachine(CocoConfiguration configuration, CocoRoms roms, CocoDiskController? diskController = null)
+    public CocoMachine(CocoConfiguration configuration, CocoRoms roms, CocoDiskPak? diskController = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(roms);
@@ -101,7 +101,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     {
         get
         {
-            CocoDiskController? controller = Bus.DiskController;
+            CocoDiskPak? controller = Bus.DiskController;
             CocoRs232Pak? pak = Bus.Rs232Pak;
             IReadOnlyList<IDevice> cartridges = CartridgeSlots.Devices;
             if (_devices is null

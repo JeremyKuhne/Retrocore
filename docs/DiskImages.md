@@ -80,7 +80,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
-| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), DMK, IMD |
+| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
@@ -182,7 +182,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K and 800K |
-| TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, a Kaypro's IMG; from Teledisk and A2R |
+| TRS-80, Color Computer, Dragon and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari | ATR, XFD |
@@ -196,7 +196,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
-- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's name for a disk, and a WOZ's own title and the
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own title and the
   like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
   says which of them a format does not keep.
 - Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
@@ -260,7 +260,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
-| RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
+| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |

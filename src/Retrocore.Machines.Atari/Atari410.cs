@@ -21,6 +21,10 @@ namespace Retrocore.Machines.Atari;
 ///   runs while CA2 is low and PLAY or RECORD is down.
 ///  </para>
 ///  <para>
+///   A tape's other track is sound, which the recorder puts on the bus's AUDIO IN line (OS User's Manual, figure 9-4)
+///   while it plays, and the computer mixes with its own.
+///  </para>
+///  <para>
 ///   Recording, it keeps the bytes the computer sends while the motor runs (the OS sends them in two-tone mode, the
 ///   FSK the tape takes) as records: a pause of more than four byte times (20 ms after a record's first byte) starts
 ///   a new one, whose gap is the time since the last ended. The rate is taken from the bytes' spacing. Recording
@@ -42,6 +46,10 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
 
     // Playing: the cycle of the block up to which the level is known to hold; 0 when it is not known.
     private long _holdsUntil;
+
+    // The sound track while it plays, and when on the tape the block starts, in seconds.
+    private AtariTapeSound? _sound;
+    private double _blockStart;
 
     // Recording: the bytes of the record under way, the cycles they ended on, and when the last record ended.
     private readonly List<byte> _bytes = [];
@@ -134,11 +142,17 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     {
         get
         {
-            if (_tape is null) { return 0; }
-            double seconds = _cycles / _hertz;
-            for (int i = 0; i < _block && i < _tape.Blocks.Count; i++) { seconds += _tape.Blocks[i].Duration; }
-            return seconds;
+            if (_tape is not AtariTape tape) { return 0; }
+            return BlockStart(tape) + (_cycles / _hertz);
         }
+    }
+
+    // When on the tape the block starts, in seconds.
+    private double BlockStart(AtariTape tape)
+    {
+        double seconds = 0;
+        for (int i = 0; i < _block && i < tape.Blocks.Count; i++) { seconds += tape.Blocks[i].Duration; }
+        return seconds;
     }
 
     /// <summary>
@@ -214,6 +228,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
         if (_motor && _mode == TapeMode.Recording) { EndRecording(); }
         _mode = TapeMode.Stopped;
         _motor = false;
+        _sound = null;
         _holdsUntil = 0;
         Level = true;
     }
@@ -224,6 +239,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     public void Rewind()
     {
         _block = 0;
+        _blockStart = 0;
         _cycles = 0;
         _holdsUntil = 0;
     }
@@ -252,6 +268,12 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     internal bool Level { get; private set; } = true;
 
     /// <summary>
+    ///  Gets the level the recorder puts on the serial bus's AUDIO IN line, -1 to 1: the tape's sound track while it
+    ///  plays, and 0 otherwise.
+    /// </summary>
+    internal float SoundLevel => _sound is { } sound ? sound.LevelAt(_blockStart + (_cycles / _hertz)) : 0;
+
+    /// <summary>
     ///  Advances a machine cycle: the motor follows CA2, and a playing tape drives POKEY's serial input.
     /// </summary>
     internal void Tick()
@@ -278,6 +300,8 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
 
             _motor = motor;
             _holdsUntil = 0;
+            _sound = motor && _mode == TapeMode.Playing ? _tape?.Sound : null;
+            if (_sound is not null && _tape is { } playing) { _blockStart = BlockStart(playing); }
             if (!motor) { Level = true; }
         }
 
@@ -287,6 +311,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
         while (_block < tape.Blocks.Count && _cycles / _hertz >= tape.Blocks[_block].Duration)
         {
             _cycles -= (long)(tape.Blocks[_block].Duration * _hertz);
+            _blockStart += tape.Blocks[_block].Duration;
             _block++;
         }
 

@@ -51,12 +51,13 @@ runs in supervisor mode on the ROM's own stack: just below it, or with the large
 
 ## The keyboard and the mouse
 
-Letters, digits and symbols type the U.S. keyboard's keys, and Enter, Backspace and Tab its Return, Backspace and Tab.
-Ctrl with a letter types Command with it, such as Ctrl+Q for Command-Q: the Macintosh had no Control key until the SE,
-whose own isn't reached yet. The arrow keys are the Plus's and the SE's, and Esc the SE's; the other models' keyboard
-has none of them. The keypad, where there is one, isn't reached from the host's keyboard, whose own keypad types the
-digits and symbols of the main keys. Typing presses Shift and Command only with a character, so they can't be held while
-the mouse is clicked, and Option isn't reached yet.
+The host's keys are the Macintosh's by their place on the keyboard, and are down while they are held, so that Shift,
+Command and Option work with any key and with the mouse. The layout is the U.S. keyboard's, whatever the host's. Ctrl
+is Command, such as Ctrl+Q for Command-Q, and Alt is Option. The SE's Control is Right Ctrl; the models before it have
+none, and there both are Command. Where the host's layout has AltGr, Windows sends Left Ctrl with it, which makes it
+Command and Option together; Left Alt is Option alone. Caps Lock is a switch. The arrow keys and the keypad, whose
+Clear is Num Lock, are the Plus's and the SE's, and Esc is the SE's; on the other models the host's keypad types the
+main keys' digits and symbols.
 
 In the editor, a click on the screen captures the mouse, and Esc lets it go, without typing Escape on the SE. In the
 desktop app the pointer over the picture moves the Macintosh's. Each dot the pointer moves is a step of the mouse. With
@@ -125,4 +126,5 @@ such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$
 
 - The two serial ports send to a file and take what the host sends, and their far end is always ready.
 - The keyboard's two-key rollover.
+- The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - Cards in the SE's processor-direct slot, which is empty.

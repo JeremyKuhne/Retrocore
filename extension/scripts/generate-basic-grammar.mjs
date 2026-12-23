@@ -6,7 +6,7 @@
 // ROMs. Each dialect's words are tried in token order at every position, as the ROM's tokenizer tries them, so a
 // word inside a name (OR in SCORE) is highlighted where BASIC finds it. Business BASIC takes a word only between
 // separators, so its words are highlighted only there, as are MBASIC's, which must be set apart from names, and
-// SmartBASIC's and TI BASIC's, which take a whole word and then look it up. Atari
+// SmartBASIC's and the TI BASICs', which take a whole word and then look it up. Atari
 // BASIC takes a statement's name only where a statement starts (atariGrammar says how).
 
 import { readFileSync } from "node:fs";
@@ -58,6 +58,7 @@ const smartWord = ["(?<![A-Za-z])", "(?![A-Za-z0-9])"];
 // TI BASIC's are literal too, and any character of a name's belongs to the word, and $ at its end: PRINT_ and TO$ are
 // names. GO TO is two of its words, as GO SUB is.
 const tiWord = ["(?<![A-Za-z@\\[\\]\\\\_])", "(?![A-Za-z0-9@\\[\\]\\\\_$])"];
+const tiName = "[A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*";
 function separated(word, literal = null) {
     if (literal !== null) {
         const [wordBefore, wordAfter] = literal;
@@ -69,12 +70,13 @@ function separated(word, literal = null) {
     return /[A-Za-z0-9$]$/.test(word) && word !== "FN" && word !== "USR" ? `${before}${pattern(word)}${after}` : `${before}${pattern(word)}`;
 }
 
-function tiBasicWords() {
-    const source = readFileSync(resolve(library, "TiBasicDialect.cs"), "utf8");
+// TI BASIC's or Extended BASIC's words from a token up, without the separators and the ! of a remark.
+function tiWords(file, first) {
+    const source = readFileSync(resolve(library, file), "utf8");
     const table = /s_words\s*=\s*\[([\s\S]*?)\];/.exec(source);
-    if (table === null) throw new Error("No s_words in TiBasicDialect.cs.");
+    if (table === null) throw new Error(`No s_words in ${file}.`);
     return [...table[1].matchAll(/\("([^"]+)", 0x([0-9A-F]{2})\)/g)]
-        .filter(match => parseInt(match[2], 16) >= 0x80 && !/^[:;,()]$/.test(match[1]))
+        .filter(match => parseInt(match[2], 16) >= first && !/^(?:[:;,()!]|::)$/.test(match[1]))
         .map(match => match[1]);
 }
 
@@ -134,11 +136,11 @@ function abbreviations(words) {
 // mnemonic in either case, or a \ comment. An implied instruction reads nothing after it. X and Y after a comma are
 // registers, in either case for LDX, LDY, STX and STY, and A is the accumulator for ASL, LSR, ROL and ROR. The
 // assembler skips anything after an operand, so a ; after one starts a comment.
-function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, separate = business, literal = null, ampersandRemark = false, tiNames = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null, control = new Set(), ownFunctions = new Set(), ownOperators = new Set() } = {}) {
+function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, separate = business, literal = null, ampersandRemark = false, tiNames = false, tiExtended = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null, control = new Set(), ownFunctions = new Set(), ownOperators = new Set() } = {}) {
     const matching = text => ignoreCase ? `(?i:${text})` : `(?:${text})`;
     const scope = `retrocore-${dialect}`;
     // One alternation in token order, as the tokenizer tries the words, with a group per word for its scope.
-    const reserved = words.filter(word => word !== "REM" && word !== "'" && word !== "DATA");
+    const reserved = words.filter(word => word !== "REM" && word !== "'" && word !== "DATA" && !(tiExtended && word === "IMAGE"));
     // A word as written in full, or as one of its abbreviations, a prefix and a full stop.
     const written = (word, full) => abbreviated.has(word)
         ? `(?:${full}|(?:${abbreviated.get(word).map(escape).join("|")})\\.)`
@@ -150,7 +152,7 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
     const remark = words.includes("'") && separate ? `(?i:${before}(REM)${after}|(')).*$`
         : words.includes("'") ? `${matching("(REM)|(')")}.*$`
             : business ? `(?i:${before}(REM)${after}|(!)).*$`
-                : separate ? `(?i:${wordBefore}(REM)${wordAfter}${ampersandRemark ? "|(&)" : ""}).*$`
+                : separate ? `(?i:${wordBefore}(REM)${wordAfter}${ampersandRemark ? "|(&)" : tiExtended ? "|(!)" : ""}).*$`
                     : `${matching(`(${written("REM", "REM")})`)}.*$`;
     // A dialect's own control words come first, over the shared sets: the CoCo 3's ERR is ON ERR's, not MBASIC's ERR.
     // Its own functions are functions too: SmartBASIC's SPC and TAB are names without a ( in them, as ERRNUM is.
@@ -172,8 +174,9 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         ...(starCommands ? [{ match: `${statementStart}\\s*\\*.*$`, name: `string.unquoted.command.${scope}` }] : []),
         ...(hex ? [{ match: hex, name: `constant.numeric.hex.${scope}` }] : []),
         // TI BASIC's names may start with @, so one is a label only where a line's number may be, after a jump's word.
+        // Extended BASIC has more of those words: ON ERROR, PRINT USING, RUN, and the RETURN of an error's routine.
         ...(tiNames ? [{
-            begin: `(?i:${wordBefore}(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE)|(RESTORE|BREAK|UNBREAK))${wordAfter})(?=\\s*[0-9@])`,
+            begin: `(?i:${wordBefore}(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE${tiExtended ? "|ERROR|RUN|RETURN" : ""})|(RESTORE|BREAK|UNBREAK${tiExtended ? "|USING" : ""}))${wordAfter})(?=\\s*[0-9@])`,
             beginCaptures: { "1": { name: `keyword.control.${scope}` }, "2": { name: `keyword.other.${scope}` } },
             end: "(?=[^\\s,0-9@])|$",
             patterns: [
@@ -182,8 +185,16 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
                 { match: ",", name: `punctuation.separator.${scope}` }
             ]
         }] : [{ match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` }]),
-        // A subprogram of TI BASIC's: the name after CALL.
-        ...(tiNames ? [{
+        // A subprogram of TI BASIC's: the name after CALL. A program can have its own in Extended BASIC, named as a
+        // variable is, after SUB.
+        ...(tiExtended ? [{
+            match: `(?i:${wordBefore}(?:(CALL)|(SUB)))\\s+(${tiName})`,
+            captures: {
+                "1": { name: `keyword.other.${scope}` },
+                "2": { name: `keyword.control.${scope}` },
+                "3": { name: `entity.name.function.${scope}` }
+            }
+        }] : tiNames ? [{
             match: `(?i:${wordBefore}(CALL))\\s+([A-Za-z]+)`,
             captures: { "1": { name: `keyword.other.${scope}` }, "2": { name: `entity.name.function.${scope}` } }
         }] : []),
@@ -197,7 +208,8 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         // BASIC's E is a capital.
         { match: `(?:\\d+\\.?\\d*|\\.\\d+)(?:[${tiNames ? "E" : literal !== null ? "Ee" : "EeDd"}][+-]?\\d+)?`, name: `constant.numeric.${scope}` },
         { match: names, name: `variable.other.${scope}` },
-        // TI BASIC has one statement to a line, and its : is PRINT's.
+        // TI BASIC has one statement to a line, and its : is PRINT's; Extended BASIC has :: between statements.
+        ...(tiExtended ? [{ match: "::", name: `punctuation.separator.statement.${scope}` }] : []),
         ...(tiNames ? [] : [{ match: ":", name: `punctuation.separator.statement.${scope}` }]),
         { match: tiNames ? "[:;,]" : "[;,]", name: `punctuation.separator.${scope}` }
     ];
@@ -277,7 +289,8 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
                 captures: { "1": { name: `keyword.other.remark.${scope}` }, "2": { name: `keyword.other.remark.${scope}` } }
             },
             data: {
-                begin: separate ? `(?i:${wordBefore}(DATA)${wordAfter})` : matching(`(${written("DATA", "DATA")})`),
+                // Extended BASIC's IMAGE keeps the rest of the line as typed too.
+                begin: separate ? `(?i:${wordBefore}(DATA${tiExtended ? "|IMAGE" : ""})${wordAfter})` : matching(`(${written("DATA", "DATA")})`),
                 beginCaptures: { "1": { name: `keyword.other.${scope}` } },
                 end: wholeLineData ? "(?=$)" : "(?=:|$)",
                 contentName: `string.unquoted.data.${scope}`,
@@ -419,7 +432,9 @@ const basic7 = [...keywords("PetBasicDialect.cs", "s_basic7Statements"), ...keyw
 const atari = keywords("AtariBasicDialect.cs");
 const smartBasic = keywords("SmartBasicDialect.cs");
 // TI BASIC's words but its commands, whose tokens are below $80, and the separators.
-const tiBasic = tiBasicWords();
+const tiBasic = tiWords("TiBasicDialect.cs", 0x80);
+// Extended BASIC's words, its commands among them, which no name of a program's can be.
+const tiExtendedBasic = tiWords("TiExtendedBasicDialect.cs", 0);
 // Level I's words in a program's order: the statements EXEC tries in a program (TABLE1_PROGRAM), then the commands,
 // which only a typed line tries, first (TABLE1), then the words inside statements and the functions. An abbreviation,
 // as P. for PRINT, is the first word with those letters, as in a program: L. is LET, though typed it is LIST.
@@ -441,7 +456,8 @@ const outputs = [
     ["basic7.tmLanguage.json", grammar("basic7", "Commodore BASIC 7.0", basic7)],
     ["atari.tmLanguage.json", atariGrammar(atari)],
     ["smartbasic.tmLanguage.json", grammar("smartbasic", "SmartBASIC", smartBasic, { names: "[A-Za-z][A-Za-z0-9]*[$%]?", separate: true, literal: smartWord, ampersandRemark: true, ownFunctions: new Set(["SPC", "TAB", "ERRNUM"]) })],
-    ["tibasic.tmLanguage.json", grammar("tibasic", "TI BASIC", tiBasic, { names: "[A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*\\$?", separate: true, literal: tiWord, tiNames: true, wholeLineData: true, ownOperators: new Set(["&"]), ownFunctions: new Set(["TAB"]) })],
+    ["tibasic.tmLanguage.json", grammar("tibasic", "TI BASIC", tiBasic, { names: `${tiName}\\$?`, separate: true, literal: tiWord, tiNames: true, wholeLineData: true, ownOperators: new Set(["&"]), ownFunctions: new Set(["TAB"]) })],
+    ["tiextendedbasic.tmLanguage.json", grammar("tiextendedbasic", "TI Extended BASIC", tiExtendedBasic, { names: `${tiName}\\$?`, separate: true, literal: tiWord, tiNames: true, tiExtended: true, wholeLineData: true, control: new Set(["SUBEND", "SUBEXIT"]), ownOperators: new Set(["&"]), ownFunctions: new Set(["TAB", "PI", "MAX", "MIN", "REC"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];
 for (const [file, content] of outputs) {
@@ -449,4 +465,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC and ${tiBasic.length} TI BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC and ${tiExtendedBasic.length} TI Extended BASIC reserved words.`);

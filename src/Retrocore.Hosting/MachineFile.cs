@@ -296,7 +296,7 @@ internal sealed partial class MachineFile
         {
             foreach ((string key, JsonNode? value) in read)
             {
-                if (!written.ContainsKey(key) && key is not ("path" or "basicDisk" or "basicTape" or "dos"))
+                if (!written.ContainsKey(key) && key is not ("path" or "basicDisk" or "basicTape" or "basicModule" or "dos"))
                 {
                     written[key] = value?.DeepClone();
                 }

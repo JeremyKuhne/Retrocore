@@ -30,7 +30,8 @@ before(async () => {
         "source.retrocore-bbcbasic": "bbcbasic.tmLanguage.json",
         "source.retrocore-atari": "atari.tmLanguage.json",
         "source.retrocore-smartbasic": "smartbasic.tmLanguage.json",
-        "source.retrocore-tibasic": "tibasic.tmLanguage.json"
+        "source.retrocore-tibasic": "tibasic.tmLanguage.json",
+        "source.retrocore-tiextendedbasic": "tiextendedbasic.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -414,4 +415,36 @@ test("BASIC remarks, strings, DATA and escapes have their scopes", () => {
     assert.ok(has(scopes("applesoft", "10 PRINT \"{CTRL-D}CATALOG\"", "{CTRL-D}"), "constant.character.escape"));
     assert.ok(has(scopes("applesoft", "10 DATA 1, PRINT: END", "PRINT"), "string.unquoted.data"));
     assert.ok(has(scopes("applesoft", "10 DATA 1, PRINT: END", "END"), "keyword.control"), "a colon ends DATA");
+});
+
+test("TI Extended BASIC has statements between ::, ! remarks and subprograms", () => {
+    const line = "10 IF SCORE>1 THEN PRINT \"HI\":: GOTO 30 ELSE A=PI ! PRINT :: X";
+    assert.ok(has(scopes("tiextendedbasic", line, "IF"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", line, "SCORE"), "variable.other"));
+    assert.ok(has(scopes("tiextendedbasic", line, "PRINT"), "keyword.other"));
+    assert.ok(has(scopes("tiextendedbasic", line, "::"), "punctuation.separator.statement"));
+    assert.ok(has(scopes("tiextendedbasic", line, "GOTO"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", line, "PI"), "support.function"));
+    assert.ok(has(scopes("tiextendedbasic", line, "!"), "comment.line"));
+    assert.ok(has(scopes("tiextendedbasic", line, "PRINT", 1), "comment.line"), "! is a remark to the line's end");
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT \"A!\":B", "B"), "variable.other"), "a ! in a string is its text");
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT A:B", ":"), "punctuation.separator"));
+    assert.ok(!has(scopes("tiextendedbasic", "20 PRINT A:B", ":"), "punctuation.separator.statement"), ": is PRINT's");
+    assert.ok(has(scopes("tiextendedbasic", "20 ON ERROR @wrong", "@wrong"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 RETURN @again", "@again"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING @form:A", "@form"), "entity.name.label"));
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING @form:A", "USING"), "keyword.other"));
+    assert.ok(has(scopes("tiextendedbasic", "20 PRINT USING 100:A", "A"), "variable.other"));
+    assert.ok(has(scopes("tiextendedbasic", "20 RUN \"DSK1.A\"", "RUN"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", "30 IMAGE ## :: ! X", "X"), "string.unquoted.data"), "IMAGE is all of its line");
+    assert.ok(has(scopes("tiextendedbasic", "30 DATA A::B", "B"), "string.unquoted.data"), "DATA is too");
+    assert.ok(has(scopes("tiextendedbasic", "30 CALL DRAW_1(3)", "DRAW_1"), "entity.name.function"));
+    assert.ok(has(scopes("tiextendedbasic", "30 SUB DRAW_1(X)", "SUB"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", "30 SUB DRAW_1(X)", "DRAW_1"), "entity.name.function"));
+    assert.ok(has(scopes("tiextendedbasic", "30 GO SUB 100", "SUB"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", "30 SUBEND", "SUBEND"), "keyword.control"));
+    assert.ok(has(scopes("tiextendedbasic", "30 SUBENDS=1", "SUBENDS"), "variable.other"));
+    assert.ok(has(scopes("tiextendedbasic", "30 A$=RPT$(\"*\",MAX(1,2))", "RPT$"), "support.function"));
+    assert.ok(has(scopes("tiextendedbasic", "30 A$=RPT$(\"*\",MAX(1,2))", "MAX"), "support.function"));
+    assert.ok(has(scopes("tiextendedbasic", "30 LIST=1", "LIST"), "keyword.other"), "a command is no name here");
 });

@@ -36,6 +36,8 @@ export interface Setup {
     basicDisk?: string;
     /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
     basicTape?: string;
+    /** For a basic launch, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is. */
+    basicModule?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -178,6 +180,7 @@ function dialectName(dialect: string, machine: Machine): string {
         case "atari": return "Atari BASIC";
         case "smartbasic": return "SmartBASIC";
         case "tibasic": return "TI BASIC";
+        case "tiextendedbasic": return "TI Extended BASIC";
         default: return dialect;
     }
 }
@@ -201,9 +204,18 @@ export function namedDialect(path: string): string | undefined {
     return named === undefined ? undefined : currentDialectName(named.toLowerCase());
 }
 
-/** A dialect's current name for one it was once called, as cbmbasic for petbasic, which the debug host still takes. */
+/**
+ * A dialect's name for another the debug host takes for it: cbmbasic for petbasic, as it was once called, and
+ * tiextendedbasic for tixb.
+ */
 function currentDialectName(name: string): string {
-    return name === "petbasic" ? "cbmbasic" : name;
+    return name === "petbasic" ? "cbmbasic" : name === "tixb" ? "tiextendedbasic" : name;
+}
+
+/** The cartridge a BASIC file's dialect is in, as the open dialog asks for it, if the machine has that BASIC on one. */
+export function basicModuleTitle(machine: Machine, path: string): string | undefined {
+    const named = namedDialect(path);
+    return named === undefined ? undefined : machine.basicModules?.[named];
 }
 
 /**
@@ -245,6 +257,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             Object.assign(configuration, { basic: path, stopOnEntry: true });
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
+            if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -454,7 +467,13 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
         const tape = machine.basicTape !== undefined ? text(machine.tapeOption ?? "cassette") : undefined;
-        return { machineId: machine.id, kind: "basic", path: basic, options, ...tape !== undefined ? { basicTape: tape } : {} };
+        // So does the cartridge TI Extended BASIC is in.
+        const module = machine.basicModules !== undefined ? text("cartridge") : undefined;
+        return {
+            machineId: machine.id, kind: "basic", path: basic, options,
+            ...tape !== undefined ? { basicTape: tape } : {},
+            ...module !== undefined ? { basicModule: module } : {}
+        };
     }
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };

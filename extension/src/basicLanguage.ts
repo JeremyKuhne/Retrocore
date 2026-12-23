@@ -8,6 +8,7 @@
 
 import * as vscode from "vscode";
 import { basicLanguages, languageRequest } from "./languageClient";
+import { namedDialect } from "./startFlow";
 
 const listingScheme = "retrocore-basic-file";
 const dialects: Record<string, string> = {
@@ -25,7 +26,9 @@ const dialects: Record<string, string> = {
     bbcbasic: "retrocore-bbcbasic",
     atari: "retrocore-atari",
     smartbasic: "retrocore-smartbasic",
-    tibasic: "retrocore-tibasic"
+    tibasic: "retrocore-tibasic",
+    tiextendedbasic: "retrocore-tiextendedbasic",
+    tixb: "retrocore-tiextendedbasic"
 };
 
 interface Diagnostic { line: number; severity: "error" | "warning"; message: string; start: number; end: number; }
@@ -66,7 +69,12 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
-    if (session.configuration.machine === "ti99-4a") return "tibasic";
+    if (session.configuration.machine === "ti99-4a") {
+        // A launch's program runs in the cartridge's BASIC, unless it is TI BASIC's.
+        const { basic, cartridge } = session.configuration;
+        return typeof basic === "string" && cartridge !== undefined && namedDialect(basic) !== "tibasic" ? "tiextendedbasic" : "tibasic";
+    }
+
     return undefined;
 }
 

@@ -165,8 +165,12 @@ The debug adapter's `retro/panel` request, with no arguments, returns the `layou
 level from 0 to 255 for each light in the layout's order, and `switches`, the value of the 16. Each `retro/frame` has
 the same `panel`. With a `switch`'s id and `up`, true or false, the request pushes that switch.
 
-Retro Devices has the drives, to insert, eject, save and protect disks. The debugger stops only in the computer's
-program; the FIF's 8080 is not a thread yet.
+Retro Devices has the drives, to insert, eject, save and protect disks.
+
+**The FIF's 8080** is a thread beside the computer's, `FIF 8080`, with its registers, a call stack, its own memory
+(`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the firmware
+stops the machine on that thread, and stepping it runs the computer along. The firmware shows its source when its bytes
+are the SDK's build's, so with IMSAI's EPROMs too. The debugger writes only the board's RAM.
 
 ### IMSAI's software
 

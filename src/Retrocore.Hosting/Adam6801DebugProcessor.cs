@@ -37,10 +37,7 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     private bool _interrupt;
     private byte _opcode;
 
-    // The boundaries interrupts were taken at, PC and S, innermost last: the RTI that returns to one comes back to a
-    // boundary already reached. At most InterruptsKept are kept; deeper nesting is forgotten from the outside.
-    private readonly List<(ushort ProgramCounter, ushort StackPointer)> _interrupted = [];
-    private const int InterruptsKept = 16;
+    private readonly InterruptedBoundaries _interrupted = new();
 
     /// <summary>
     ///  Creates the view and starts following the 6801's instructions.
@@ -102,24 +99,6 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
         _interrupted.Clear();
     }
 
-    // Whether the boundary the 6801 is at is one an interrupt was taken at, which its return has come back to. An
-    // interrupt is forgotten once the stack has moved above it, or is back at it somewhere else: its handler went on
-    // elsewhere, as one that rewrites its return address does.
-    private bool Returned()
-    {
-        ushort pc = _chip.Registers.PC;
-        ushort s = _chip.Registers.S;
-        while (_interrupted.Count != 0
-            && (_interrupted[^1].StackPointer < s || (_interrupted[^1].StackPointer == s && _interrupted[^1].ProgramCounter != pc)))
-        {
-            _interrupted.RemoveAt(_interrupted.Count - 1);
-        }
-
-        if (_interrupted.Count == 0 || _interrupted[^1] != (pc, s)) { return false; }
-        _interrupted.RemoveAt(_interrupted.Count - 1);
-        return true;
-    }
-
     // After each E cycle: what the instruction running fetched and whether it is an interrupt's sequence, and at its
     // end what it did to the stack, as M6800Stepper follows a 6800 it steps itself.
     private void Observe()
@@ -155,14 +134,13 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
             // An interrupt taken at a boundary, not out of WAI's wait, comes back to that boundary when it returns.
             if (_interrupt && !_fromWait)
             {
-                if (_interrupted.Count == InterruptsKept) { _interrupted.RemoveAt(0); }
-                _interrupted.Add((_before.PC, _before.S));
+                _interrupted.Took(_before.PC, _before.S);
             }
         }
 
         if (boundary)
         {
-            if (!_chip.IsWaiting && !Returned()) { Boundaries++; }
+            if (!_chip.IsWaiting && !_interrupted.Returned(_chip.Registers.PC, _chip.Registers.S)) { Boundaries++; }
             _before = _chip.Registers;
             _instruction = true;
             _fromWait = _chip.IsWaiting;

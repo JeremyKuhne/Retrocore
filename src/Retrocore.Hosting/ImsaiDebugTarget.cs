@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
@@ -62,6 +63,9 @@ internal sealed partial class ImsaiDebugTarget
             ResetByPanel,
             machine.ExternalClear);
 
+        FloppyProcessor = machine.Bus.Floppy is { } floppy ? new(this, floppy) : null;
+        Processors = FloppyProcessor is null ? [this] : [this, FloppyProcessor];
+        Banks = FloppyProcessor is null ? [] : [FloppyProcessor.Bank];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -126,6 +130,17 @@ internal sealed partial class ImsaiDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal ImsaiMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the FIF's own 8080, or null without the FIF.
+    /// </summary>
+    internal ImsaiFloppyDebugProcessor? FloppyProcessor { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
 
     /// <inheritdoc/>
     public override string ThreadName => "IMSAI 8080";
@@ -234,16 +249,7 @@ internal sealed partial class ImsaiDebugTarget
         register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address)
-    {
-        byte opcode = Peek(address);
-        return I8080CallStack.CallLength(opcode, is8085: false) switch
-        {
-            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
-            1 => ((ushort)(opcode & 0x38), 1),
-            _ => null
-        };
-    }
+    public override (uint Target, int Length)? CallAt(uint address) => I8080CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
@@ -268,7 +274,18 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The IMSAI has no ROM.
+        // The computer has no ROM; the FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
+        if (FloppyProcessor is not { } floppy) { return; }
+        string source = Path.Join(directory ?? ImsaiSdkModules.RomDirectory, ImsaiSdkModules.FirmwareSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
+        ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
+        for (int address = 0; address < bytes.Length; address++)
+        {
+            if (floppy.Peek((uint)address) != bytes[address]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(firmware, ImsaiFloppyArea.Controller));
     }
 
     /// <inheritdoc/>

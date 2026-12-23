@@ -139,6 +139,46 @@ public class PSystemFileTests
     }
 
     /// <summary>
+    ///  An <c>LCO</c>'s constant shows as what the next p-code takes it for: a packed array has no length byte.
+    /// </summary>
+    /// <param name="constant">The constant's characters.</param>
+    /// <param name="next">The p-code after the <c>LCO</c>, in hexadecimal.</param>
+    /// <param name="comment">What the <c>LCO</c> shows.</param>
+    [TestMethod]
+    [DataRow("LDCBLDCI", "C50102", "'LDCB'")]
+    [DataRow("LDCBLDCI", "B9010003", "'LDC'")]
+    [DataRow("\u0002OKAY", "EB0001", "'OK'")]
+    [DataRow("\u0002OKAY", "C50102", "")]
+    public void AConstantShowsAsWhatTakesIt(string constant, string next, string comment)
+    {
+        byte[] data = CodeFile(mostFirst: true);
+        Span<byte> main = data.AsSpan(Block);
+        main[0x1A..0x2B].Fill(0x9C);
+        Convert.FromHexString($"8201{next}").CopyTo(main[0x1A..]);
+        Encoding.ASCII.GetBytes(constant, main[0x3C..]);
+        PSystemCodeFile file = PSystemCodeFile.Read(data);
+        PSystemSegment segment = file.Segments[0];
+        new PSystemDisassembler(file).Disassemble(segment, segment.Procedures[0])[0]
+            .Should().Be(new PSystemLine(0x1A, "LCO 1", comment));
+    }
+
+    /// <summary>
+    ///  Data among native code shows as whole words, so that the instructions after it stay at even addresses.
+    /// </summary>
+    [TestMethod]
+    public void DataInNativeCodeShowsAsWords()
+    {
+        byte[] data = CodeFile(mostFirst: true);
+        Convert.FromHexString("0111000104C0045B").CopyTo(data.AsSpan(Block + 0x32));
+        PSystemCodeFile file = PSystemCodeFile.Read(data);
+        PSystemSegment segment = file.Segments[0];
+        IReadOnlyList<PSystemLine> lines = new PSystemDisassembler(file).Disassemble(segment, segment.Procedures[1]);
+        lines.Select(line => line.Offset).Should().Equal(0x32, 0x34, 0x36, 0x38);
+        lines[0].Text.Should().Be(".byte $01, $11");
+        lines[1].Text.Should().Be(".byte $00, $01");
+    }
+
+    /// <summary>
     ///  Damaged code files are refused, and Apple Pascal's reader says what a IV.0 code file is.
     /// </summary>
     [TestMethod]

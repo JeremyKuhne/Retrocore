@@ -55,7 +55,7 @@ internal sealed class PascalDisk
     internal string Name { get; }
 
     /// <summary>
-    ///  Gets whether it is a p-System volume, whose code files are not Apple Pascal's.
+    ///  Gets whether it is a p-System volume that is not an Apple disk.
     /// </summary>
     internal bool IsPSystem => _pSystem is not null;
 

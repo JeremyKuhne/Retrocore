@@ -40,7 +40,11 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
                 ?? throw new InvalidDataException(
                     $"{segment.Name}.{procedure.Number} has ${Read(at):X2} at ${at:X4}, which is not a p-code.");
 
-            lines.Add(new(at, instruction.ToString(), Comment(segment, instruction)));
+            string comment = instruction.Opcode.Mnemonic == "LCO"
+                ? Characters(segment, instruction.Operands[0], PSystemPcode.Decode(Read, at + instruction.Length))
+                : Comment(segment, instruction);
+
+            lines.Add(new(at, instruction.ToString(), comment));
             if (at >= procedure.Exit && instruction.Opcode.Mnemonic == "RPU") { break; }
 
             at += instruction.Length;
@@ -74,8 +78,10 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
         {
             if (!Disassembler.TryDecode(code[at..], (uint)at, set, out DisassembledInstruction instruction))
             {
-                lines.Add(new(at, $".byte ${code[at]:X2}", ""));
-                at++;
+                // The next instruction is at the next word.
+                int length = Math.Min(2, end - at);
+                lines.Add(new(at, length == 1 ? $".byte ${code[at]:X2}" : $".byte ${code[at]:X2}, ${code[at + 1]:X2}", ""));
+                at += length;
                 continue;
             }
 
@@ -95,7 +101,6 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
             "CXL" or "CXG" => Call(operands[0], operands[1]),
             "CXI" => Call(operands[0], operands[2]),
             _ when mnemonic.StartsWith("SCXG", StringComparison.Ordinal) => Call(mnemonic[4] - '0', operands[0]),
-            "LCO" => Text(segment, operands[0]),
             "XJP" => Cases(segment, operands[0], instruction.Offset + instruction.Length),
             _ => ""
         };
@@ -103,17 +108,26 @@ public sealed class PSystemDisassembler(PSystemCodeFile file)
         string Call(int number, int procedure) => file.NameOf(segment, number) is { } name ? $"{name}.{procedure}" : "";
     }
 
-    // The constant at an offset in words, when it is a string: its length, then as many characters.
-    private static string Text(PSystemSegment segment, int offset)
+    // The constant at an offset in words, when it is characters. What takes it tells whether it is a packed array, of
+    // the words MOV moves or the bytes EQBYT, LEBYT or GEBYT compares, or a string: its length, then as many characters.
+    private static string Characters(PSystemSegment segment, int offset, PSystemInstruction? next)
     {
         int at = segment.Constants + (offset * 2);
         ReadOnlySpan<byte> code = segment.Code.Span;
         if (segment.Constants == 0 || at >= code.Length) { return ""; }
 
-        int length = code[at];
-        if (length == 0 || at + 1 + length > code.Length) { return ""; }
+        int? array = next?.Opcode.Mnemonic switch
+        {
+            "MOV" => next.Operands[1] * 2,
+            "EQBYT" or "LEBYT" or "GEBYT" => next.Operands[2],
+            _ => null
+        };
 
-        ReadOnlySpan<byte> text = code.Slice(at + 1, length);
+        int start = array is null ? at + 1 : at;
+        int length = array ?? code[at];
+        if (length == 0 || start + length > code.Length) { return ""; }
+
+        ReadOnlySpan<byte> text = code.Slice(start, length);
         return text.ContainsAnyExceptInRange((byte)' ', (byte)'~')
             ? ""
             : $"'{System.Text.Encoding.ASCII.GetString(text).Replace("'", "''", StringComparison.Ordinal)}'";

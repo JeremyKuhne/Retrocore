@@ -30,7 +30,7 @@ namespace Retrocore.Debug;
 ///   <c>--pascal catalog disk [--json]</c> lists the files. <c>--pascal extract disk NAME output [--raw]</c> writes
 ///   one, a text file as plain text unless <c>--raw</c>. <c>--pascal segments code</c> lists a code file's segments
 ///   and procedures, and <c>--pascal disassemble code [SEGMENT[.PROCEDURE]]</c> disassembles them: p-code as p-code,
-///   and assembled procedures as 6502 code from offset 0, or as the TMS 9900's in a IV.0 code file. A code file is a file's path, or a disk and the file's
+///   and assembled procedures as 6502 code from offset 0, or in a IV.0 code file as TMS 9900 code. A code file is a file's path, or a disk and the file's
 ///   name.
 ///  </para>
 ///  <para>
@@ -178,12 +178,15 @@ internal static partial class PascalCommand
     private static PascalCodeFile? CodeFile(string[] args, out string? which) =>
         CodeFileData(args, out which) is { } data ? PascalCodeFile.Read(data) : null;
 
-    // The same, of the p-System's version IV.0, or null when it isn't.
-    private static PSystemCodeFile? PSystemFile(string[] args, out string? which) =>
-        CodeFileData(args, out which) is { } data
-            && (PSystemCodeFile.IsCodeFile(data) || (IsDisk(args[0]) && Open(args[0]).IsPSystem))
-                ? PSystemCodeFile.Read(data)
-                : null;
+    // The same, of the p-System's version IV.0, or null when it isn't. A damaged one on a p-System volume counts, so
+    // that its own reader says what is wrong.
+    private static PSystemCodeFile? PSystemFile(string[] args, out string? which)
+    {
+        if (CodeFileData(args, out which) is not { } data) { return null; }
+
+        bool damaged = IsDisk(args[0]) && !PascalCodeFile.IsCodeFile(data) && Open(args[0]).IsPSystem;
+        return damaged || PSystemCodeFile.IsCodeFile(data) ? PSystemCodeFile.Read(data) : null;
+    }
 
     private static byte[]? CodeFileData(string[] args, out string? which)
     {

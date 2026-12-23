@@ -62,7 +62,8 @@ public sealed class PSystemSegment
     public required IReadOnlyList<PSystemProcedure> Procedures { get; init; }
 
     /// <summary>
-    ///  Gets the names of the units an outer segment uses, by the numbers its code calls them by.
+    ///  Gets the names of the units an outer segment uses, by the numbers its code calls them by. The one named
+    ///  <c>***</c> isn't a unit: a unit's initialization calls it to go on with the next one's, and at last the program.
     /// </summary>
     public required IReadOnlyDictionary<int, string> References { get; init; }
 

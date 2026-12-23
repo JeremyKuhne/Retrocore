@@ -9,5 +9,5 @@ namespace Retrocore.Pascal;
 /// </summary>
 /// <param name="Offset">Where the instruction is, in bytes from the start of its segment.</param>
 /// <param name="Text">The instruction.</param>
-/// <param name="Comment">What its parameters stand for, or nothing.</param>
+/// <param name="Comment">What its parameters stand for or what is known of its code, or nothing.</param>
 public sealed record PSystemLine(int Offset, string Text, string Comment);

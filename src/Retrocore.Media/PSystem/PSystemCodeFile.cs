@@ -32,6 +32,7 @@ public sealed class PSystemCodeFile
     private const int Slots = 16;
     private const int NextDictionary = 416;
     private const int ByteSex = 510;
+    private const int MaximumProcedures = 255;
 
     // Below this are the segment's own words, up to its size of real numbers and part number.
     private const int SegmentHeader = 22;
@@ -39,8 +40,7 @@ public sealed class PSystemCodeFile
     private PSystemCodeFile(IReadOnlyList<PSystemSegment> segments) => Segments = segments;
 
     /// <summary>
-    ///  Gets the segments the dictionary names, in its order. One with no code is elsewhere, as those of the system
-    ///  that are in the P-Code card's GROMs.
+    ///  Gets the segments the dictionaries name, in their order.
     /// </summary>
     public IReadOnlyList<PSystemSegment> Segments { get; }
 
@@ -207,7 +207,7 @@ public sealed class PSystemCodeFile
 
         int count = Word(code, dictionary);
         int lowest = dictionary - (count * 2);
-        if (lowest < SegmentHeader) { throw Damaged(name); }
+        if (count > MaximumProcedures || lowest < SegmentHeader) { throw Damaged(name); }
 
         // A procedure's space ends where the next one's Exit_IC is, or the constants, or the dictionary's last word.
         List<int> starts = [lowest];

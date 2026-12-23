@@ -343,6 +343,34 @@ public class AltoEngineTests
     }
 
     /// <summary>
+    ///  Section 2.3's double-word store/fetch: a store at the address, then a fetch from the address XOR 1.
+    /// </summary>
+    [TestMethod]
+    public void DoubleWordStoreThenFetchReadsTheOtherWord()
+    {
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.LoadMar)),
+            (1, I(2)),
+            (2, I(3, bs: AltoBusSource.ReadR, r: 2, f2: AltoFunction2.StoreMemoryData)),
+            (3, I(4, bs: AltoBusSource.ReadMemoryData, l: true)),
+            (4, I(4)));
+
+        alto.R[1] = 0x0200;
+        alto.R[2] = 0x1111;
+        alto.Host.Memory[0x0200] = 0xAAAA;
+        alto.Host.Memory[0x0201] = 0xBBBB;
+
+        for (int i = 0; i < 6; i++)
+        {
+            alto.Step();
+        }
+
+        alto.L.Should().Be(0xBBBB);
+        alto.Host.Memory[0x0200].Should().Be(0x1111);
+        alto.Host.Memory[0x0201].Should().Be(0xBBBB);
+    }
+
+    /// <summary>
     ///  XMAR&lt;- (MAR&lt;- with MD&lt;-) is an extended reference and stores nothing; MAR&lt;- with RSELECT 37B is a
     ///  refresh and reads nothing; the I/O page is read at the fetch (section 2.3).
     /// </summary>

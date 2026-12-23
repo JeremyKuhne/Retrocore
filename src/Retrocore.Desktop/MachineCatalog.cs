@@ -124,6 +124,14 @@ internal static class MachineCatalog
         new("3K RAM", "3kRam", "ROM0 and 3K of RAM"),
     ], "2kRom");
 
+    // The Alto's Ethernet board and what its cable reaches.
+    private static readonly MachineChoice s_altoEthernet = new("ethernet", "Ethernet",
+    [
+        new("None", "none", "No Ethernet board"),
+        new("This computer", "computer", "Reaches the other Altos running on this computer"),
+        new("Local network", "network", "Reaches the network's Altos too, ContrAlto's included"),
+    ], "none");
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -708,7 +716,7 @@ internal static class MachineCatalog
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
-            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore]),
+            Options(("machine", "alto")), [s_altoDrives, s_altoControlStore, s_altoEthernet]),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),

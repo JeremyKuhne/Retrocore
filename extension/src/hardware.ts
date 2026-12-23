@@ -154,7 +154,8 @@ const addedHardwareOptions = [
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
     "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
-    "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore"
+    "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
+    "hostAddress"
 ] as const;
 
 /**

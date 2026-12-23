@@ -105,8 +105,7 @@ public sealed partial class AltoEngine<THost>
         _memoryTask = task;
         _memoryExtended = extended;
         _memoryCycle = 1;
-        _fetches = 0;
-        _stores = 0;
+        _otherWord = false;
         if (!refresh && address < IoPage)
         {
             _firstWord = _host.ReadMemory(task, address, extended);
@@ -115,16 +114,16 @@ public sealed partial class AltoEngine<THost>
     }
 
     /// <summary>
-    ///  Reads <c>&lt;-MD</c>: the reference's first fetch is the word at MAR, later ones the word at MAR XOR 1.
+    ///  Reads <c>&lt;-MD</c>: the word at MAR, or at MAR XOR 1 after an odd number of the reference's stores and fetches.
     /// </summary>
     private ushort ReadMemoryData()
     {
         if (_mar >= IoPage)
         {
-            return _host.ReadMemory(_memoryTask, _fetches == 0 ? _mar : (ushort)(_mar ^ 1), _memoryExtended);
+            return _host.ReadMemory(_memoryTask, _mar, _memoryExtended);
         }
 
-        return _fetches == 0 ? _firstWord : _secondWord;
+        return _otherWord ? _secondWord : _firstWord;
     }
 
     private AltoMicroinstruction Fetch(AltoMicrocodeBank bank, int address) =>

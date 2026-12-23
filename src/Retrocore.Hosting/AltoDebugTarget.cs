@@ -268,7 +268,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             HasModel44
                 ? "A removable and a fixed 5 MB pack, .dsk images; the boot button boots the removable one's."
                 : "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
-            [.. _machine.Disk.Drives.Select(drive => drive.Id)])
+            [.. _machine.Disk.Drives.Select(drive => drive.Id)]),
+        EthernetRow()
     ];
 
     private HardwareRow MicrocodeRow()
@@ -288,6 +289,18 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
 
         return new HardwareRow("microcode", "Microcode", value, detail);
     }
+
+    private HardwareRow EthernetRow() => _machine.Ethernet is { } board
+        ? new(
+            "ethernet",
+            "Ethernet",
+            $"Host {board.HostAddress} ({Convert.ToString(board.HostAddress, 8)}B)",
+            "The 2.94 Mb/s Ethernet board, over UDP. The launch's ethernet option picks what its cable reaches.")
+        : new(
+            "ethernet",
+            "Ethernet",
+            "None",
+            "The launch's ethernet option fits the board and picks what its cable reaches.");
 
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 

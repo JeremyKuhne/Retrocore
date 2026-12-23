@@ -24,8 +24,11 @@ namespace Retrocore.Cpu.Alto;
 ///  <para>
 ///   Memory timing, from section 2.3's rules and examples: counting the instruction that loads MAR as cycle 1, a
 ///   store (<c>MD&lt;-</c>) waits for cycle 3, a fetch (<c>&lt;-MD</c>) for cycle 5, and the next <c>MAR&lt;-</c> for
-///   cycle 6; the processor suspends (repeats nothing, changes nothing) until then. The second store or fetch of a
-///   reference goes to the address XOR 1. True memory is read when MAR is loaded, so a double-word exchange returns
+///   cycle 6; the processor suspends (repeats nothing, changes nothing) until then. Each store or fetch of a reference to
+///   true memory goes to the other word of the pair than the last one did, the first to the address MAR has: a
+///   flip-flop that each toggles and that MAR's low bit is XORed with (the memory address board's <c>AIM.SIL-7</c>,
+///   217173G, a2b). So section 2.3's double-word store/fetch stores at the address and fetches from the address XOR 1.
+///   True memory is read when MAR is loaded, so a double-word exchange returns
 ///   the old contents; the I/O page is read at the fetch. A store before cycle 3, which the manual forbids, is
 ///   suspended here.
 ///  </para>
@@ -87,8 +90,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private int _memoryTask;
     private bool _memoryExtended;
     private int _memoryCycle = MemoryIdle;
-    private int _fetches;
-    private int _stores;
+    private bool _otherWord;
     private ushort _firstWord;
     private ushort _secondWord;
 
@@ -635,13 +637,13 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         }
         else if (storesMd)
         {
-            ushort storeAddress = _stores++ == 0 ? _mar : (ushort)(_mar ^ 1);
-            _host.WriteMemory(_memoryTask, storeAddress, _memoryExtended, bus);
+            _host.WriteMemory(_memoryTask, (ushort)(_mar ^ (_otherWord ? 1 : 0)), _memoryExtended, bus);
         }
 
-        if (fetchesMd && !loadsMar)
+        // The I/O page's addresses have no other word; an instruction that both stores and fetches toggles nothing.
+        if (!loadsMar && storesMd != fetchesMd && _mar < IoPage)
         {
-            _fetches++;
+            _otherWord = !_otherWord;
         }
 
         if (emulatorF2 == AltoFunction2.DoNovaShift)

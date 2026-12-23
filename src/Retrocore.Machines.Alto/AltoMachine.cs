@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Alto;
 ///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset
 ///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk controller
 ///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
-///   Diablo Model 31 drives or a Model 44. The Ethernet task's device is not fitted yet, so its functions read all ones onto the bus and
-///   change nothing.
+///   Diablo Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine
+///   is given a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing.
 ///  </para>
 ///  <para>
 ///   The control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with the Mesa
@@ -32,6 +32,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     private static readonly Lazy<uint[]> s_sdkRom1 = new(AssembleSdkRom1);
 
     private bool _expectSecondWord;
+    private bool _bootRequested;
 
     /// <summary>
     ///  Creates the machine and boots it.
@@ -41,12 +42,17 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see cref="AltoDiskController"/>).
     /// </param>
     /// <param name="controlStore">The control store's configuration; only the 2K ROM has ROM1.</param>
+    /// <param name="hostAddress">
+    ///  The Ethernet board's host address, 1 to 254, or <see langword="null"/> for a machine without the board.
+    /// </param>
     public AltoMachine(
         bool extendedMemory = true,
         DiabloModel? diskModel = null,
-        AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom)
+        AltoControlStoreConfiguration controlStore = AltoControlStoreConfiguration.TwoKRom,
+        int? hostAddress = null)
     {
         Disk = new AltoDiskController(diskModel);
+        Ethernet = hostAddress is { } address ? new AltoEthernet(address) : null;
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
         uint[] rom1 = controlStore == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value : [];
@@ -99,8 +105,13 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// </summary>
     public AltoDiskController Disk { get; }
 
+    /// <summary>
+    ///  Gets the Ethernet board, or <see langword="null"/> without one.
+    /// </summary>
+    public AltoEthernet? Ethernet { get; }
+
     /// <inheritdoc/>
-    public ushort WakeupRequests => (ushort)(Display.Wakeups | Disk.Wakeups);
+    public ushort WakeupRequests => (ushort)(Display.Wakeups | Disk.Wakeups | (Ethernet?.Wakeups ?? 0));
 
     /// <inheritdoc/>
     public int MouseBits => Mouse.Read();
@@ -113,7 +124,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
     {
         Memory.Boot();
         _expectSecondWord = false;
+        _bootRequested = false;
         Disk.Reset();
+        Ethernet?.Reset();
         Engine.Reset();
     }
 
@@ -122,11 +135,27 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// </summary>
     public void Step()
     {
-        Display.BeginCycle(Engine.InstructionTask);
-        Engine.Step();
-        Display.EndCycle();
+        int task = Engine.InstructionTask;
+        Display.BeginCycle(task);
+        if (Ethernet is { } ethernet)
+        {
+            ethernet.BeginCycle(task);
+            Engine.Step();
+            Display.EndCycle();
+            ethernet.EndCycle((Display.Wakeups & (1 << AltoTasks.MemoryRefresh)) != 0);
+        }
+        else
+        {
+            Engine.Step();
+            Display.EndCycle();
+        }
+
         Disk.Step();
         Keyboard.Tick();
+        if (_bootRequested)
+        {
+            Boot();
+        }
     }
 
     /// <inheritdoc/>
@@ -156,25 +185,55 @@ public sealed partial class AltoMachine : IAltoEngineHost
         Memory.Write(task, address, extended, value);
 
     /// <inheritdoc/>
-    public ushort ReadTaskBus(in AltoTaskFunctions functions) =>
-        IsDiskTask(functions.Task) ? Disk.ReadBus(functions) : (ushort)0xFFFF;
+    public ushort ReadTaskBus(in AltoTaskFunctions functions)
+    {
+        if (IsDiskTask(functions.Task))
+        {
+            return Disk.ReadBus(functions);
+        }
+
+        return Ethernet is { } ethernet && IsEthernetTask(functions.Task) ? ethernet.ReadBus(functions) : (ushort)0xFFFF;
+    }
 
     /// <inheritdoc/>
-    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) =>
-        IsDiskTask(functions.Task) ? Disk.NextModifier(functions) : Display.NextModifier(functions, bus);
+    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) => functions.Task switch
+    {
+        AltoTasks.DiskSector or AltoTasks.DiskWord => Disk.NextModifier(functions),
+        AltoTasks.Ethernet => Ethernet?.NextModifier(functions) ?? 0,
+        _ => Display.NextModifier(functions, bus)
+    };
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   <c>STARTF</c> with BUS[0] on boots the machine, but only through the Ethernet board (section 3.3's
+    ///   <c>SIO</c>): SRESET on its sheet 6.
+    ///  </para>
+    /// </remarks>
     public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus)
     {
         if (IsDiskTask(functions.Task))
         {
             Disk.Execute(functions, bus);
         }
+        else if (IsEthernetTask(functions.Task))
+        {
+            if (Ethernet is { } ethernet)
+            {
+                ethernet.Execute(functions, bus);
+                _bootRequested |= functions.Task == AltoTasks.Emulator
+                    && functions.Function1 == AltoFunction1.StartFunction
+                    && (bus & 0x8000) != 0;
+            }
+        }
         else
         {
             Display.Execute(functions, bus);
         }
     }
+
+    // The Ethernet board answers its own task, and the emulator's STARTF and RSNF.
+    private static bool IsEthernetTask(int task) => task is AltoTasks.Ethernet or AltoTasks.Emulator;
 
     private static bool IsDiskTask(int task) => task is AltoTasks.DiskSector or AltoTasks.DiskWord;
 

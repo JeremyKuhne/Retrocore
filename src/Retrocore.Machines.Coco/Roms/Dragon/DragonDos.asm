@@ -669,13 +669,13 @@ PRECMP_SET:
     STA DSKREG&$FF
     RTS
 
-;; Runs DSKINIT [drive][,sides][,tracks]: formats a disk, 1 side and 40 tracks unless told, reads each sector back,
+;; Runs DSKINIT [drive[,sides[,tracks]]]: formats a disk, 1 side and 40 tracks unless told, reads each sector back,
 ;; and writes an empty directory on tracks 20 and 16.
 ;;
 ;; A disk with one side and 80 tracks gets a map with only its first 40 tracks free, as <MAKMAP> goes by the sides.
 ;;
 ;; Errors: ?FC ERROR for zero sides or tracks, ?PR ERROR for others but 1 or 2 sides or 40 or 80 tracks, ?DN ERROR for a
-;; drive but 1 to 4
+;;       drive but 1 to 4
 DSKINI:
     BEQ DSKINI_DEFAULT
     JSR GETDRV
@@ -914,9 +914,8 @@ GETOPT:
 ;; U points at 16 bytes on the stack: for each disk its drive, track, sector, message and buffer, laid out from
 ;; <BAKDRV>, then the sectors on a track and the pages of buffer.
 ;;
-;; Errors: ?OM ERROR with less than a page free, ?FC ERROR for zero sides or tracks, ?SN ERROR for others but 1 or 2
-;;       sides
-;; or 40 or 80 tracks
+;; Errors: ?OM ERROR with less than a page free, ?FC ERROR for zero sides or tracks, ?SN ERROR for others but
+;;       1 or 2 sides or 40 or 80 tracks
 BACKUP:
     LEAS -16,S
     TFR S,U

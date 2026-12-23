@@ -170,7 +170,8 @@ list of names of DragonDOS was found, so most of its labels are our own.
 - `KILL` frees nothing past track 39 of an 80-track disk with two sides: it marks the sector before the map instead.
 - `FREAD`'s `FOR` drops the last character of an item that fills its length.
 - A disk with two sides that has files on track 20's second side can spoil the first open file's control block.
-- The directory's search for a free entry goes wrong once 128 entries are in use.
+- The directory goes wrong past 128 entries: those from the 129th on are read from the wrong place, and the search for
+  a free one goes wrong once 130 are in use.
 - `VERIFY ON` reads back only the last track of a write that spans several.
 - `DSKINIT` and a reset spoil `USR9`'s address.
 - `ERL` of a line past 32767 is negative.

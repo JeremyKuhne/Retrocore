@@ -34,7 +34,7 @@ PIA1 = $FF20
 ;; The 6-bit DAC, PIA 1's port A bits 2-7, which plays sound and the cassette's output and finds the joysticks'
 ;; positions.
 ;;
-;; <SNDBYT> writes <SINTAB>'s steps to it for the cassette, <SNDOUT> a square wave for SOUND, and <GETJOY> searches
+;; <SNDBYT> writes <SINTAB>'s steps to it for the cassette, <SNDOUT> the steps of SOUND's wave, and <GETJOY> searches
 ;; with it against the comparator.
 ;; See: <PIA1>, <SINTAB>, <GETJOY>
 DA = PIA1

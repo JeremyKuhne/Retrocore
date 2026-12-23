@@ -2862,7 +2862,8 @@ CRUNCH_SKIP:
     BRA CRUNCH_TRY
 
 ;; Runs PRINT: shows each item listed, numbers and strings; a comma moves to the next print zone, a semicolon
-;; joins items, and TAB( moves to a column. A list that does not end with one of them ends the line.
+;; joins items, and TAB( moves to a column. A list that does not end with a comma, a semicolon or TAB( ends
+;; the line.
 ;; PRINT @ starts at a screen position, and PRINT # writes to a device.
 PRINT:
     BEQ PRNTCR
@@ -5753,7 +5754,7 @@ BINBYTE_IO:
 ;; Asks the host for the file named in <CFNBUF> and reads its first block.
 ;;
 ;; Out:  A = the file's type, B = its text flag
-;; Errors: ?NE ERROR when the host has no such file
+;; Errors: ?NE ERROR when the host has no such file, but <DLFILE> ends in ?IO ERROR first
 DLOPEN:
     BSR DLFILE
     PSHS A,B
@@ -10169,7 +10170,7 @@ SNDBYT:
 ;; Runs SET(x,y,c): lights a graphics block on the text screen, in color c (1-8), or with c = 0 in the color the
 ;; character cell already has.
 ;;
-;; Errors: ?FC ERROR for a color past 8 (on the 200-E none: see <GETB1>)
+;; Errors: ?FC ERROR for a color past 8 (?SN ERROR in the 200-E's 32K mode: see <GETB1>)
 .if SPANISH & RAM64K
 SET:
     BSR GRPAREN
@@ -10236,7 +10237,7 @@ GRPAREN:
 ;; Reads x,y and finds the graphics block on the text screen: 64 by 32 blocks, four to a character cell.
 ;;
 ;; Out:  X = the cell, GRBLOK = the block's bit in it: 8 top left, 4 top right, 2 bottom left, 1 bottom right
-;; Errors: ?FC ERROR for x past 63 or y past 31 (on the 200-E none: see <GETB1>)
+;; Errors: ?FC ERROR for x past 63 or y past 31 (?SN ERROR on the 200-E: see <GETB1>)
 GRCELL:
     JSR GETBYT
     CMPB #63

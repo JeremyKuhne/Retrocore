@@ -1771,7 +1771,7 @@ WRHDR:
 ;; In direct mode the screen shows S while searching and each file's name as it passes, then F when the file
 ;; is found.
 ;;
-;; Out:  zero = set when found, else <CSRERR> holds the error
+;; Out:  zero = set when found, else <CSRERR> holds the error, or zero for a block that is not a header
 SEARCH:
     LDX #CASBUF
     STX CBUFAD
@@ -3918,7 +3918,7 @@ EVAL_FN_COLOR:
     CMPB #(TK_LEFT-$80)*2
     BLO EVAL_FN_PARENS              ; one argument in parentheses
     CMPB #(TK_INKEY-$80)*2
-    BHS EVAL_FN_CALL                ; from INKEY$ on: no argument, or the function reads its own
+    BHS EVAL_FN_CALL                ; INKEY$ and MEM: no argument
     BSR SYNLPR
     LDA ,S
     CMPA #(TK_POINT-$80)*2

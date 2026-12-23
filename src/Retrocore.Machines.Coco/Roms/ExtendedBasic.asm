@@ -239,7 +239,7 @@ XCOMMAND_OTHER:
     CMPA #$FF                       ; a function token's first byte
     BEQ XCOMMAND_FF
     CMPA #TK_USING
-    BLS XCOMMAND_SN                 ; TAB( to USING, which start no statement
+    BLS XCOMMAND_SN                 ; FN or USING
     JMP [COMVEC+23]                 ; Disk BASIC's commands
 XCOMMAND_FF:
     JSR GETNCH
@@ -2726,8 +2726,8 @@ XVEC9:
 ;; - ^^^^ after the digits for an exponent.
 ;;
 ;; A number too wide for its field is printed with % before it. <VDA> holds the field's flags: bit 6 commas, bit 5
-;; asterisks, bit 4 a dollar sign, bit 3 a sign before, bit 2 a sign after, bit 0 an exponent; <VD9> and <VD8>
-;; count the places left and right of the point.
+;; asterisks, bit 4 a dollar sign, bit 3 a + for a positive number, bit 2 the sign after the digits, bit 0 an
+;; exponent. <VD9> counts the places before the point, and <VD8> the point and those after it.
 ;;
 ;; Errors: ?FC ERROR for an empty format, one with no field and items left, or a field of more than 16 places, the
 ;; point included

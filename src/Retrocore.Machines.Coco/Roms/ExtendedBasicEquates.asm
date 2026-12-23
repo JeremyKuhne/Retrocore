@@ -182,7 +182,7 @@ VD7 = $D7
 
 ;; Scratch.
 ;;
-;; <EDIT> keeps whether to show the line here, <USING> the digits after the point, <GETPUT> whether it is PUT,
+;; <EDIT> keeps whether to show the line here, <USING> the point and the digits after it, <GETPUT> whether it is PUT,
 ;; <PAINT> the border's color, <CIRCLE> the first point's flag, and PLAY and DRAW the string's characters left.
 ;; See: <PLAYCHR>, <USING>, <GETPUT>
 VD8 = $D8

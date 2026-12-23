@@ -84,7 +84,7 @@ closing or dragging it never moves or resizes the machine's picture.
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch floppy (for
   8-inch drives as well), a 3½-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number. A click inserts, as **Insert Media...** does; an image dropped on one goes in
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert Media...** does; an image dropped on one goes in
   that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
   there; a right-click has everything the drive's row in Drives has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in Drives, as hard disks are.

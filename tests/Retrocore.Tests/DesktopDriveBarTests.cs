@@ -125,6 +125,13 @@ public sealed class DesktopDriveBarTests
         MachinePane.Takes(drive, "game.tap").Should().BeFalse();
         MachinePane.Takes(drive, "disk.dsk").Should().BeFalse();
         MachinePane.Takes(drive, "folder").Should().BeFalse();
+
+        string program = Path.Join(s_root, "program.prg");
+        File.WriteAllBytes(program, [0x01, 0x08, 0x0B, 0x08, 0x0A, 0x00, 0x80, 0x00, 0x00, 0x00]);
+        host.DeviceAction("cassette", "insert", new JsonObject { ["path"] = program });
+        IReadOnlyList<DeviceState> shown = DriveBar.Shown(host.DeviceStates());
+        shown.Select(DriveBar.IconOf).Should().Equal("floppy-525", "cassette");
+        shown[1].Info.ShortName.Should().Be("1");
     }
 
     /// <summary>

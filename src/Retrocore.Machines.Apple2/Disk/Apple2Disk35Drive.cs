@@ -71,7 +71,7 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     }
 
     /// <summary>
-    ///  Gets the slot the drive's card is in, or 0 when it is out.
+    ///  Gets the slot the drive's card is in.
     /// </summary>
     private protected abstract int Slot { get; }
 

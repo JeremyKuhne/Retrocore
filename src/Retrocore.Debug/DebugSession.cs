@@ -1631,7 +1631,8 @@ internal sealed partial class DebugSession
             }
         }
 
-        // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
+        // The disks the last run kept go back in their drives, over what the launch and saved machine put there. They
+        // already are for a launch whose program has started.
         if (Target is not (LisaDebugTarget or MacDebugTarget or StDebugTarget) && bcpl is null) { OpenJournal(args); }
 
         // An IMSAI boots the disk the saved machine or the journal put in drive 0, as it does the launch's own.
@@ -1859,16 +1860,17 @@ internal sealed partial class DebugSession
         try
         {
             _builtFrom = program.Source;
-            IMedium pack = target.StartProgram(
-                program.Image,
-                $"{Path.GetFileName(program.Source)}, on a pack built for it",
+            IMedium pack = target.InsertProgram(program.Image, $"{Path.GetFileName(program.Source)}, on a pack built for it");
+
+            // The history has the pack as it was built, before the operating system writes on it.
+            _checkpoints?.History.LaunchBuilt(pack);
+            _checkpoints?.History.Look(target.Devices.Installed);
+            target.StartProgram(
                 program.Names.Start,
                 () => program.Names.InMemory(target),
                 () => _transport?.ThrowIfLaunchCancelled());
 
             ForgetBoundaries();
-            _checkpoints?.History.LaunchBuilt(pack);
-            _checkpoints?.History.Look(target.Devices.Installed);
         }
         catch
         {

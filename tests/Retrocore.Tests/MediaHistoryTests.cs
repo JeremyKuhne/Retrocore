@@ -3441,6 +3441,46 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  The Alto pack that a <c>bcpl</c> launch builds is in the history as built, before the operating system writes on
+    ///  it, and the next launch keeps the last run's as <c>rebuilt</c>.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void ALaunchRebuildsAnAltoPack()
+    {
+        string folder = Path.Join(s_root, $"bcpl-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string source = Path.Join(folder, "hello.bcpl");
+        File.WriteAllText(source, "external [ Ws; Main ]\nlet Main() be\n[\n  Ws(\"Hello*N\")\n  [ ] repeat\n]\n");
+        JsonObject configuration = new()
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(AltoDiskTests.MediaFile("tdisk4.dsk")),
+            ["bcpl"] = new JsonArray(source),
+            ["recoveryId"] = $"test-{Guid.NewGuid():N}"
+        };
+
+        Guid history = Run();
+        MediaHistory store = new();
+        store.Versions(history).Select(version => version.Why).Should().Equal("stopped", "built");
+        Run().Should().Be(history);
+        store.Versions(history).Select(version => version.Why).Should().Equal("stopped", "built", "rebuilt", "stopped", "built");
+
+        Guid Run()
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", (JsonObject)configuration.DeepClone());
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            JsonObject media = Device(client.Request("retro/devices", []), "disk0").Object("media") ?? [];
+            media.Object("source")?.String("kind").Should().Be("built");
+            client.Request("disconnect", []);
+            return Guid.Parse(media.Object("history")?.String("id") ?? "");
+        }
+    }
+
+    /// <summary>
     ///  Built disks: a <c>dos</c> launch whose program writes its disk, stops, and launches again runs the new build,
     ///  and the last run's disk is in the history as <c>rebuilt</c>, which the console and <c>retro/rebuilt</c> say.
     /// </summary>

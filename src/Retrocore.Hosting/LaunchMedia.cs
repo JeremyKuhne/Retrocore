@@ -44,7 +44,7 @@ internal static class LaunchMedia
     /// <summary>
     ///  Gets the launch options that each list images, or a program's files.
     /// </summary>
-    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks", "programFiles"];
+    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks", "programFiles", "bcpl"];
 
     /// <summary>
     ///  Changes the paths of the images a machine starts with, wherever a set of options names them.

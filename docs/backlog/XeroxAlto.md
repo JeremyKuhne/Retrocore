@@ -911,7 +911,8 @@ there.
   ahead are taken from the operating system's keyboard buffer, whose place word 176777B and `Sys.Bk`'s `OsBuffer` give.
   A small program takes the Alto about 45 seconds, most of them the loader's.
   The compiler loops for good on some tiny valid sources, such as twenty statics and `let Main() be return`; ContrAlto
-  2 does the same with it, so the fault is the compiler's.
+  2 does the same with it, so the fault is the compiler's. In 24 small sources tried, it looped on just those that have
+  names they don't use and use fewer than two, an external procedure counting as used.
   `BcplCommandTests` builds a program of two sources and runs it, and checks the errors' lines, with Bitsavers'
   `tdisk4.dsk`.
 - **Phase 11, the load map's names** (2026-12-23): a launch's `debugFile` can be a BCPL program's load map (`.BS`),

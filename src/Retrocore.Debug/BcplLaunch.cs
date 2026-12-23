@@ -43,11 +43,11 @@ internal sealed record BcplLaunch(string Source, byte[] Image, BcplMapModule Nam
             throw new ArgumentException("bcpl builds programs for the alto.");
         }
 
-        foreach (string other in (string[])["source", "program", "basic", "debugFile"])
+        foreach (string other in (string[])["source", "program", "basic", "debugFile", "bootKeys"])
         {
             if (args[other] is not null)
             {
-                throw new ArgumentException($"bcpl gives the program, so the launch can't give {other} too.");
+                throw new ArgumentException($"bcpl starts its own program, so the launch can't give {other} too.");
             }
         }
 

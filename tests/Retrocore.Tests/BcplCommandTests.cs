@@ -143,6 +143,10 @@ public class BcplCommandTests
             new() { ["machine"] = "alto", ["bcpl"] = new JsonArray(source), ["debugFile"] = "hello.BS" },
             "*can't give debugFile too*");
 
+        Fails(
+            new() { ["machine"] = "alto", ["bcpl"] = new JsonArray(source), ["bootKeys"] = "BS" },
+            "*can't give bootKeys too*");
+
         static BcplLaunch? Launch(JsonObject args) => BcplLaunch.Build(args, _ => { }, () => { });
 
         static void Fails(JsonObject args, string message) =>

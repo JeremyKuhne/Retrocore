@@ -376,7 +376,7 @@ which saves only as another file, or any image in a library `locations.json` mar
 written ([below](#libraries)). A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
 too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
 the lock its image stores (a WOZ's write-protection flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's
-header flags), and unlocked when its format stores none. A disk a launch builds still loads locked. The machine's saved
+header flags), and unlocked when its format stores none. A disk a `dos` launch builds still loads locked. The machine's saved
 state keeps a drive's choice, where it differs from that, and the choice wins; a disk put back from the recovery journal
 has the lock it had. For an image that keeps its lock, locking or unlocking the disk is a change to save, as a write is;
 a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that choice is no
@@ -609,7 +609,7 @@ and a chunk no manifest names is removed only once it is an hour old. A version 
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.
 
-A disk a launch built (a `dos` launch's, or a project target's booted image) has the history of its drive in that
+A disk a launch built (a `dos` launch's, an Atari ST `executable`'s, an Alto `bcpl` program's, or a project target's booted image) has the history of its drive in that
 machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it
 afresh and that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is
 kept again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the
@@ -620,7 +620,8 @@ drive. The Debug Console says so, and the client is told by `retro/rebuilt`:
   "version": "20261204T101530123-3f9c1a2b", "history": "0a2d58d5ab87da65119d8ddabc22dac6" }
 ```
 
-`built` and `source` are the file it was built from: a `dos` launch's source or program, or a project target's image.
+`built` and `source` are the file it was built from: a `dos` launch's source or program, a
+`bcpl` program's first file, or a project target's image.
 Only the disks the launch built count; a disk or tape with no image put in later, or a tape a project target boots,
 is kept as `built` without this. The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's
 disk had changes; it is in History.", with **Save Disk As...**, which saves that `version` as `saveVersion` with a

@@ -330,9 +330,21 @@ export function dragonDiskRefusal(
         : undefined;
 }
 
+/** Why a TI-99/4A keeps its memory expansion, if a change would take it out: its P-Code card works only with it. */
+export function pcodeMemoryRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    return option === "memoryExpansion" && value === false && configuration.pcodeCard === true
+        ? `${name} has the P-Code card, so it keeps its memory expansion.`
+        : undefined;
+}
+
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
- * disk controller out of its port, one that starts from a
+ * disk controller out of its port, a TI-99/4A's P-Code card keeps its memory expansion, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
@@ -342,6 +354,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
     if (basicOut !== undefined) return basicOut;
     const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value);
     if (diskOut !== undefined) return diskOut;
+    const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value);
+    if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;

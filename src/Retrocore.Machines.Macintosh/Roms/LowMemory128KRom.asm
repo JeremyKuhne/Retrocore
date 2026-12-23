@@ -28,7 +28,7 @@ WidthTabHandle = $0B2A
 ;; Whether the next Resource Manager call looks in the ROM's resources first: a byte.
 RomMapInsert = $0B9E
 
-;; Whether that call loads the resource it finds, in place of SetResLoad's choice: a byte.
+;; Whether that call loads the resource it finds, whatever the program has chosen: a byte.
 TmpResLoad = $0B9F
 
 ;; -1 unless a system for another language is installed.

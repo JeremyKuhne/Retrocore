@@ -82,18 +82,6 @@ ASK_STACK_BYTES = $12BE
 ;; Of <ASK_STACK_BYTES>, what is left for the routines that <AskForDisk> calls.
 ASK_STACK_LEFT = 2048
 
-;; The bytes of a bit map: an address, a line's bytes and a rectangle.
-;; Also: bitMapRec (INSIDEMAC3)
-BIT_MAP_BYTES = 14
-
-;; Of a bit map, its rectangle.
-;; Also: bounds (INSIDEMAC3)
-BIT_MAP_BOUNDS = 6
-
-;; How far the screen's bit map is below QuickDraw's variable for the current port.
-;; Also: screenBits (INSIDEMAC3)
-QUICKDRAW_SCREEN = 122
-
 ;; For <Traps::GetOSEvent>, keys that go down and disks that are put in.
 KEY_AND_DISK_EVENTS = 1 << KEY_DOWN | 1 << DISK_INSERTED
 
@@ -468,11 +456,11 @@ HfsRoutines:
     Trap InitPort
     movea.l [a5],a0
     move.l a6,[a0]
-    pea [-QUICKDRAW_SCREEN,a0]
+    pea [QuickDrawGlobals::SCREEN,a0]
     move.l d6,-[a7]
     pea [DSAlertRect].w
     movea.l d6,a0
-    pea [BIT_MAP_BOUNDS,a0]
+    pea [BitMap::BOUNDS,a0]
     clr.w -[a7]
     clr.l -[a7]
     Trap CopyBits
@@ -553,9 +541,9 @@ HfsRoutines:
     move.l d6,-[a7]
     movea.l [a5],a0
     move.l a6,[a0]
-    pea [-QUICKDRAW_SCREEN,a0]
+    pea [QuickDrawGlobals::SCREEN,a0]
     movea.l d6,a0
-    pea [BIT_MAP_BOUNDS,a0]
+    pea [BitMap::BOUNDS,a0]
     pea [DSAlertRect].w
     clr.w -[a7]
     clr.l -[a7]

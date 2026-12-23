@@ -155,7 +155,7 @@ const addedHardwareOptions = [
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
     "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
-    "hostAddress", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
+    "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter"
 ] as const;
 

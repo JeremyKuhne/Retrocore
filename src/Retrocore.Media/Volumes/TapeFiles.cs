@@ -159,32 +159,30 @@ internal abstract class TapeFiles : ITapeVolume
                     + "two files of data would run together.");
     }
 
-    private bool AreApart(byte[] tape, List<byte[]> parts)
+    /// <summary>
+    ///  Tells whether the files of a tape read back as those of its parts.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <param name="parts">The parts, in order.</param>
+    /// <returns>Whether they do.</returns>
+    protected virtual bool AreApart(byte[] tape, List<byte[]> parts)
     {
         IReadOnlyList<TapeRecording> found = Reads(tape);
         if (found.Count != parts.Count) { return false; }
         int at = 0;
         for (int index = 0; index < found.Count; at += parts[index++].Length)
         {
-            if (!IsAt(tape, found[index].Start, at)) { return false; }
+            // What a file has after it can be more of the next one's leader.
+            int start = found[index].Start;
+            bool isApart = start <= at
+                ? !tape.AsSpan(start, at - start).ContainsAnyExcept(tape[at])
+                : start - at <= ShortBy;
+
+            if (!isApart) { return false; }
         }
 
         return true;
     }
-
-    /// <summary>
-    ///  Tells whether a file that was found at one place is the one whose part starts at another.
-    /// </summary>
-    /// <param name="tape">The tape.</param>
-    /// <param name="start">Where it was found.</param>
-    /// <param name="at">Where the part starts.</param>
-    /// <returns>Whether it is.</returns>
-    protected virtual bool IsAt(byte[] tape, int start, int at) =>
-
-        // What a file has after it can be more of the next one's leader.
-        start <= at
-            ? !tape.AsSpan(start, at - start).ContainsAnyExcept(tape[at])
-            : start - at <= ShortBy;
 
     /// <summary>
     ///  Gets how many bytes of the leader after it a whole file can take for its own.

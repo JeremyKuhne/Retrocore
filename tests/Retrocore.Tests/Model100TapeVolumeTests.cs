@@ -102,6 +102,7 @@ public class Model100TapeVolumeTests
         Refused(() => volume.Write("A.DO", [1, 0, 2]));
         Refused(() => volume.Write("A.DO", [1, 0x1A, 2]));
         Refused(() => volume.Write("A.BA", s_text));
+        Refused(() => volume.Write("A.DO", new byte[50_000_000]));
         Refused(() => volume.Write("A.BA", []));
         Refused(() => volume.Write("A.CO", s_code.AsSpan(0, 8)));
         Refused(() => volume.Write("A.CO", [.. s_code, 0]));
@@ -167,6 +168,16 @@ public class Model100TapeVolumeTests
         Names(volume).Should().Equal("LIST.DO", "CODE.CO", "NOTE.DO", "PROG.BA");
         volume.Problems.Should().BeEmpty();
 
+        // With a hum before the first, and clicks after the last.
+        byte[] hum = [.. Enumerable.Range(0, 44100).SelectMany(index => BitConverter.GetBytes((short)(8000 * Math.Sin(index * Math.Tau * 60 / 44100))))];
+        byte[] clicks = new byte[44100 * 4];
+        for (int click = 1; click <= 3; click++) { clicks.AsSpan(click * 44100, 20).Fill(0x40); }
+        volume = Open(WaveFile.Replace(wave, [.. hum, .. wave[44..], .. clicks]));
+        volume = Open(volume.Write("NOTE.DO", s_text));
+        volume = Open(volume.Move("PROG.BA", 1));
+        volume = Open(volume.Move("CODE.CO", 0));
+        Names(volume).Should().Equal("CODE.CO", "LIST.DO", "PROG.BA", "NOTE.DO");
+
         // The first header is lost, and its file's block is before the second.
         wave.AsSpan(44 + (44100 * 6) + 26000, 20000).Clear();
         volume = Open(wave);
@@ -179,6 +190,21 @@ public class Model100TapeVolumeTests
         byte[] replaced = volume.Write("LIST.DO", "Tea\r\n"u8, overwrite: true);
         replaced.AsSpan(44, before.Length).SequenceEqual(before).Should().BeTrue();
         Open(replaced).Read("LIST.DO").Should().Equal("Tea\r\n"u8.ToArray());
+    }
+
+    /// <summary>
+    ///  A quarter of an hour of quiet is on the tape as any other.
+    /// </summary>
+    [TestMethod]
+    public void ALongQuiet()
+    {
+        byte[] wave = Tape().ToWave(11025);
+        ITapeVolume volume = Open(WaveFile.Replace(wave, [.. wave[44..], .. new byte[11025 * 2 * 900], .. wave[44..]]));
+        Names(volume).Should().Equal("PROG.BA", "LIST.DO", "CODE.CO", "PROG.BA", "LIST.DO", "CODE.CO");
+        volume.Parts[4].Start.TotalSeconds.Should().BeApproximately(900 + (wave.Length / 22050.0) + volume.Parts[0].Length.TotalSeconds, 0.1);
+        volume.Read("CODE.CO#2").Should().Equal(s_code);
+        volume = Open(volume.Delete("PROG.BA#2"));
+        Names(volume).Should().Equal("PROG.BA", "LIST.DO", "CODE.CO", "LIST.DO", "CODE.CO");
     }
 
     /// <summary>

@@ -50,7 +50,7 @@ internal sealed class Model100TapeFiles : TapeFiles
         for (int index = 0; index < recordings.Count; index++)
         {
             if (!recordings[index].HasOthers) { continue; }
-            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which is moved, replaced or deleted with it.");
+            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which goes with it when it is moved or deleted.");
         }
     }
 
@@ -73,17 +73,24 @@ internal sealed class Model100TapeFiles : TapeFiles
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Where two parts meet, the last half cycle of one joins the wait of the next, or a leader's first bits are lost to
-    ///   a change of level, which a tenth of a second more than covers. Quiet at the end of one, however long, is a wait
-    ///   of the next's too.
+    ///   Quiet or noise between two parts can be found in either, so the files say that they are the same, not where they
+    ///   are.
     ///  </para>
     /// </remarks>
-    protected override bool IsAt(byte[] tape, int start, int at)
+    protected override bool AreApart(byte[] tape, List<byte[]> parts)
     {
-        const int Few = 4;
-        return Math.Abs(start - at) <= _rate / 10 * _frame
-            || (start < at && Trs80Model100Tape.FromWave(WaveFile.Replace(_wave, tape.AsSpan(start, at - start))).HalfCycles.Count <= Few);
+        IReadOnlyList<TapeRecording> found = Reads(tape);
+        if (found.Count != parts.Count) { return false; }
+        for (int index = 0; index < parts.Count; index++)
+        {
+            if (Reads(parts[index]) is not [{ } alone] || !IsSame(alone, found[index])) { return false; }
+        }
+
+        return true;
     }
+
+    private static bool IsSame(TapeRecording one, TapeRecording other) =>
+        one.File == other.File && one.Contents.AsSpan().SequenceEqual(other.Contents);
 
     /// <inheritdoc/>
     protected override string OnTape(string name) => name.Replace('/', '_');
@@ -176,6 +183,13 @@ internal sealed class Model100TapeFiles : TapeFiles
             throw new ArgumentException("A Model 100 program has its addresses in its contents.", nameof(options));
         }
 
+        // The machine has 32K of memory, and this much text would take over three hours to play.
+        const int Most = 1 << 20;
+        if (contents.Length > Most)
+        {
+            throw new ArgumentException("The file is larger than a Model 100's tape takes here, 1 MB.", nameof(contents));
+        }
+
         name = there?.File.Name ?? name;
         string extension = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
         byte[] bytes = [.. contents];
@@ -216,8 +230,11 @@ internal sealed class Model100TapeFiles : TapeFiles
         return Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromWave(WaveFile.Replace(_wave, sound))) is [{ } read]
             && read.Bytes.AsSpan().SequenceEqual(bytes)
                 ? [.. there is { NameAt: { } at } ? Image[there.Start..at] : [], .. sound]
-                : throw new IOException($"The recording has {_rate:N0} samples a second, which is too few for the machine's sound.");
+                : throw TooCoarse();
     }
+
+    private IOException TooCoarse() =>
+        new($"The recording has {_rate:N0} samples a second, which is too few for the machine's sound.");
 
     /// <inheritdoc/>
     protected override byte[] Renamed(int at, string name, TapeRecording recording)
@@ -231,7 +248,10 @@ internal sealed class Model100TapeFiles : TapeFiles
 
         // Its own data follows a new header.
         Trs80Model100Tape header = Trs80Model100TapeFiles.Header(Found(recording), extension.Length == 0 ? name : name[..^extension.Length]);
-        return [.. Image[..at], .. Sound(header), .. Image[recording.HeaderEnd..]];
+        byte[] sound = Sound(header);
+        return Reads(sound).Count == 1
+            ? [.. Image[..at], .. sound, .. Image[recording.HeaderEnd..]]
+            : throw TooCoarse();
     }
 
     private Trs80Model100Recording Found(TapeRecording recording) =>

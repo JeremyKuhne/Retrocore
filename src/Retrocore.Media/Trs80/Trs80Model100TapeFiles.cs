@@ -507,7 +507,7 @@ public static partial class Trs80Model100TapeFiles
                 continue;
             }
 
-            time += halves[index] + halves[index + 1];
+            time += (long)halves[index] + halves[index + 1];
             bits.Add(shortFirst);
             ends.Add(time);
             index += 2;

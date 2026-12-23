@@ -206,7 +206,16 @@ public sealed class Trs80Model100Tape : IMedium
             if (high ? value > -Hysteresis : value < Hysteresis) { continue; }
             high = !high;
             long cycle = (long)index * ClockHertz / file.SampleRate;
-            halves.Add((int)Math.Max(1, cycle - last));
+            long length = Math.Max(1, cycle - last);
+
+            // A quiet of more than 14 minutes is more cycles than one half cycle holds, so it is an odd number of them.
+            for (; length > int.MaxValue; length -= 1L << 31)
+            {
+                halves.Add(1 << 30);
+                halves.Add(1 << 30);
+            }
+
+            halves.Add((int)Math.Max(1, length));
             last = cycle;
         }
 

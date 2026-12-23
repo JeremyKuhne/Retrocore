@@ -29,7 +29,7 @@ internal sealed class ImageEdit
     // The drive's disk as it was read, and as each save left it. The last is the one that the image is of.
     private readonly List<DiskStamp> _stamps = [];
 
-    // The images with a change that was saved here and is undone for good, which was made as one with one to a drive.
+    // The drives' disks whose changes were made as one with changes that are saved here, and undone for good.
     private readonly List<ImageEdit> _undone = [];
 
     // The disk that a save found instead of that one.
@@ -164,10 +164,16 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
-    ///  Gets the image as it is kept in case Retrocore stops: without the changes that were made as one with those to a
-    ///  drive's disk that are not in the drive yet, and those after them. A drive's are not kept, so a file moved there
+    ///  Gets the image as it is kept in case Retrocore stops. A drive's disk is not kept, so a file moved to or from one
     ///  could else be left on neither.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   While a drive's disk has changes that are not in the drive yet, a change made as one with them is left out, with
+    ///   those after it. If it is saved in this image and was undone, it is kept as saved instead; and once another change
+    ///   follows that undo, nothing is kept.
+    ///  </para>
+    /// </remarks>
     /// <returns>The image, or null when none of its changes are kept.</returns>
     internal UnsavedImage? ToKeep()
     {

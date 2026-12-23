@@ -285,10 +285,10 @@ carriage returns after it: a TPDD answers them in its FDC-emulation mode, a TPDD
 error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sector buffer are supported. What is not
 known about the real drives is in [the backlog](backlog/Trs80Model100.md#known-gaps).
 
-TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists a `.pdd1` disk, a `.pdd2` disk and
-a folder, saves to a `.pdd1` disk and a folder, and loads from a folder (`Trs80Model100TpddTests`, which need TS-DOS's
-loader and are inconclusive without it). Its other paths, such as loading from a disk image or saving
-to a TPDD-2, are untested.
+TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists, loads from and saves to a `.pdd1`
+disk, a `.pdd2` disk and a folder (`Trs80Model100TpddTests`, which need TS-DOS's loader and are inconclusive without
+it). Its other paths are untested. The media window and the `media` commands read and change the disks' files too
+([DiskImages.md](DiskImages.md)).
 
 ## The ROM's source
 

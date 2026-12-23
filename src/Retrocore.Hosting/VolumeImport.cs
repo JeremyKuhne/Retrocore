@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Hosting;
@@ -172,6 +173,18 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return File(path, stem, contents, new(type), directory);
         }
 
+        if (FilePreview.IsAdam(editor.Volume.FileSystem))
+        {
+            (string stem, type) = HostFile.ParseAdamName(name);
+            return File(path, stem, contents, new(type), directory);
+        }
+
+        if (FilePreview.IsTi99(editor.Volume.FileSystem))
+        {
+            TiFilesFile kept = TiFilesFile.FromLocal(name, contents);
+            return File(path, kept.Name, kept.Contents, new(kept.Type, Locked: kept.IsLocked), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
         if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
@@ -222,6 +235,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         HostFile copy = from.Export(file.Path);
+
+        // A TI's copy has a header, which is only for local files.
+        if (FilePreview.IsTi99(from.FileSystem))
+        {
+            copy = copy with { Contents = from.Read(file.Path) };
+        }
+
         ConvertedFile? converted = null;
         string? refused = null;
         if (convert is not null)
@@ -254,8 +274,10 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             type = file.Type;
         }
 
-        // A Commodore's are not in its names but in its copies' alone.
-        if (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+        // A Commodore's, an Adam's and a TI's are not in their names but in their copies' alone.
+        if ((FilePreview.IsTi99(from.FileSystem) && FilePreview.IsTi99(editor.Volume.FileSystem))
+            || (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+            || (FilePreview.IsAdam(from.FileSystem) && FilePreview.IsAdam(editor.Volume.FileSystem)))
         {
             type = file.Type;
         }
@@ -307,7 +329,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             _problems.Add(new(from, less, Copied: true));
         }
 
-        Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path);
+        Placed(before ?? name, editor.Volume is ITapeVolume ? path : place.Name, path, directory);
         Copies++;
         return true;
     }
@@ -323,13 +345,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (Place(from, name, directory, isDirectory: true) is not { } place) { return null; }
         string path = Joined(directory, place.Name);
         if (!place.Replaces) { editor.Change(volume => ((IDirectoryVolume)volume).MakeDirectory(path)); }
-        Placed(name, place.Name, path);
+        Placed(name, place.Name, path, directory);
         return path;
     }
 
-    private void Placed(string name, string given, string path)
+    private void Placed(string name, string given, string path, string directory)
     {
-        _written.Add(path);
+        _written.Add(At(path, directory)?.Path ?? path);
         if (!string.Equals(name, given, StringComparison.OrdinalIgnoreCase)) { _renamed.Add((name, path)); }
     }
 
@@ -410,10 +432,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         {
             string fitted = editor.Volume.FitName(name, number);
             string path = Joined(directory, fitted);
-            string listed = editor.Volume.Listed(path);
-            MediaFile? there = editor.Volume.List(directory).FirstOrDefault(file => IsAt(file, listed) || IsAt(file, path));
+            MediaFile? there = At(path, directory);
             if (there is null) { return (fitted, false); }
-            if (_written.Contains(path)) { continue; }
+            if (_written.Contains(there.Path)) { continue; }
             if (isDirectory && there.IsDirectory) { return (fitted, true); }
 
             // Asked once for a file: a number that is taken too means the next.
@@ -431,6 +452,17 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
                     return null;
             }
         }
+    }
+
+    // What a path finds, as the volume does: the file listed by it, in the same case first, or else
+    // by the form that the system gives it.
+    private MediaFile? At(string path, string directory)
+    {
+        IReadOnlyList<MediaFile> files = editor.Volume.List(directory);
+        string listed = editor.Volume.Listed(path);
+        return files.FirstOrDefault(file => file.Path == path)
+            ?? files.FirstOrDefault(file => IsAt(file, path))
+            ?? files.FirstOrDefault(file => IsAt(file, listed));
     }
 
     private static bool IsAt(MediaFile file, string path) => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase);

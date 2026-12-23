@@ -313,8 +313,12 @@ public class MacVolumeTests
         return reading.Volumes.Should().ContainSingle().Which;
     }
 
-    // An MFS volume with two files: one whose data fork is in blocks 2 and 5 and its resource fork in 3, and one in 4.
-    private static byte[] Mfs()
+    /// <summary>
+    ///  Makes an MFS volume with two files: one whose data fork is in blocks 2 and 5 and its resource fork in 3, and one
+    ///  in 4.
+    /// </summary>
+    /// <returns>The image.</returns>
+    internal static byte[] Mfs()
     {
         byte[] image = new byte[(FirstAllocationBlock + 200) * BlockSize];
         Span<byte> information = image.AsSpan(2 * BlockSize);

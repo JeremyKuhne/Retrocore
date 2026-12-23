@@ -81,6 +81,11 @@ public static class MediaRecognizer
             readings.Add(new("D64", [commodore], DamagedSectors(image)));
         }
 
+        if (EosVolumes.Read(image) is { } adam)
+        {
+            readings.Add(new(image.Length == EosVolumes.PackLength ? "DDP" : "ADAM", [adam], []));
+        }
+
         // Atari's sectors alone, of a disk of 720 or 1,040.
         if (image.Length is 720 * 128 or 1040 * 128) { readings.AddRange(Atari(image, "XFD")); }
 
@@ -254,6 +259,12 @@ public static class MediaRecognizer
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 
+        // A TI's disk has its name first, and then its size and its mark.
+        if (Ti99Volumes.Read(image, changed => changed) is { } ti)
+        {
+            return [new(Ti99DiskFormat.Name, [ti], [])];
+        }
+
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
     }
@@ -369,7 +380,12 @@ public static class MediaRecognizer
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 
-        // The formats that are bare sectors are read as Acorn's own already.
+        // The formats that are bare sectors are read as the TI's own already, and below as Acorn's.
+        if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && Ti99Volumes.Read(disk, make) is { } ti)
+        {
+            found.Add(ti);
+        }
+
         if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
         {
             bool doubleSided = disk.Sides > 1;

@@ -9,7 +9,7 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 internal sealed class FlatVolume : IMediaVolume
 {
-    private readonly List<(MediaFile File, byte[]? Contents, string HostName, string? Inf)> _files = [];
+    private readonly List<(MediaFile File, byte[]? Contents, string HostName, string? Inf, byte[]? Copy)> _files = [];
     private readonly HashSet<string> _paths = [];
     private readonly List<string> _problems = [];
 
@@ -64,11 +64,12 @@ internal sealed class FlatVolume : IMediaVolume
     /// <param name="contents">Its contents, or null when they did not read.</param>
     /// <param name="hostName">An exact copy's name, before it is made one every local file system takes.</param>
     /// <param name="inf">An exact copy's <c>.inf</c> file, or null.</param>
-    internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null)
+    /// <param name="copy">An exact copy's bytes when they are not only the contents, or null when they are.</param>
+    internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null, byte[]? copy = null)
     {
         string path = file.Path;
-        for (int copy = 2; !_paths.Add(path); copy++) { path = $"{file.Path}#{copy}"; }
-        _files.Add((file with { Path = path }, contents, hostName ?? file.Name, inf));
+        for (int number = 2; !_paths.Add(path); number++) { path = $"{file.Path}#{number}"; }
+        _files.Add((file with { Path = path }, contents, hostName ?? file.Name, inf, copy));
     }
 
     /// <inheritdoc/>
@@ -125,14 +126,19 @@ internal sealed class FlatVolume : IMediaVolume
         Find(path) is >= 0 and int index ? index : throw new FileNotFoundException($"The volume has no file '{path}'.", path);
 
     /// <inheritdoc/>
-    public byte[] Read(string path) => Export(path).Contents;
+    public byte[] Read(string path)
+    {
+        (MediaFile file, byte[]? contents, _, _, _) = _files[Require(path)];
+        return (byte[])Whole(file, contents).Clone();
+    }
 
     /// <inheritdoc/>
     public HostFile Export(string path)
     {
-        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[Require(path)];
-        return contents is null
-            ? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}")
-            : new(HostFile.SafeName(hostName), (byte[])contents.Clone(), inf, file.Problem);
+        (MediaFile file, byte[]? contents, string hostName, string? inf, byte[]? copy) = _files[Require(path)];
+        return new(HostFile.SafeName(hostName), (byte[])(copy ?? Whole(file, contents)).Clone(), inf, file.Problem);
     }
+
+    private static byte[] Whole(MediaFile file, byte[]? contents) =>
+        contents ?? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}");
 }

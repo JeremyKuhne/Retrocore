@@ -283,7 +283,7 @@ internal partial class TiBasicDialect
         int last = BinaryPrimitives.ReadUInt16BigEndian(bytes[2..]);
         int first = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]);
         int top = BinaryPrimitives.ReadUInt16BigEndian(bytes[6..]);
-        if (!IsCheck(check, first ^ last) || first > last || last > top || top >= VideoMemory)
+        if (!IsCheck(check, first ^ last) || first > last || last > top || !InProgramMemory(top))
         {
             throw new InvalidDataException(
                 $"The file is not a {DisplayName} program: its header is "
@@ -299,9 +299,17 @@ internal partial class TiBasicDialect
         if (first < top) { bytes.Slice(HeaderSize, top - first + 1).CopyTo(memory.AsSpan(first)); }
         BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(FirstLine), (ushort)first);
         BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(LastLine), (ushort)last);
-        BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(MemoryTop), (ushort)top);
+        BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(top < VideoMemory ? MemoryTop : TiExtendedBasicDialect.ExpansionTop), (ushort)top);
         return Read(new TiBasicImageMemory(memory));
     }
+
+    /// <summary>
+    ///  Gets how much of a saved program's file the program is, as its header says.
+    /// </summary>
+    /// <param name="bytes">The file's contents, which <see cref="FromImage"/> reads.</param>
+    /// <returns>The length.</returns>
+    internal static int SavedLength(ReadOnlySpan<byte> bytes) =>
+        HeaderSize + BinaryPrimitives.ReadUInt16BigEndian(bytes[6..]) - BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]) + 1;
 
     /// <summary>
     ///  Checks a saved program's first word.
@@ -318,11 +326,16 @@ internal partial class TiBasicDialect
     /// <param name="top">The last address of the memory of the console that saves it.</param>
     /// <returns>The file's contents.</returns>
     /// <exception cref="InvalidOperationException">The program does not fit in the console's memory.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The address is not in VDP RAM.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The BASIC has no program at the address.</exception>
     internal byte[] Image(BasicProgram program, int top)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(top);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(top, VideoMemory);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(top, ushort.MaxValue);
+        if (!InProgramMemory(top))
+        {
+            throw new ArgumentOutOfRangeException(nameof(top), top, $"{DisplayName} has no program there.");
+        }
+
         byte[] layout = Layout(program, top);
         int first = layout.Length == 0 ? top : top - layout.Length + 1;
         int last = layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1;

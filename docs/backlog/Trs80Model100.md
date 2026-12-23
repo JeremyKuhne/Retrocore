@@ -43,11 +43,12 @@ and European and UK 102s (B20F). A Y2K-patched US ROM has the checksum A2CC, whe
 
 ## Known gaps
 
-- **The TPDD-2:** its firmware's order for a directory listing has not been traced. Loading from a disk image and saving
-  to a TPDD-2 through TS-DOS are untested, and so are the utility disk's Floppy and the boot mode that loads it.
+- **The TPDD-2:** its firmware's order for a directory listing has not been traced. The utility
+  disk's Floppy and the boot mode that loads it are untested.
 - **Both drives:** the disk-change condition is never set. The utility disks' system files, which have no sector
   chain, read on past the chain's last sector toward the block's last; a real drive may stop at the chain's end. A data
-  disk with no directory, such as Sardine's dictionary, is listed as whatever its sector 0 holds.
+  disk with no directory, such as Sardine's dictionary, is listed as whatever its sector 0 holds
+  by the drive, as the machine sees it.
 - **Files read from a tape's recording:** an empty text, which the ROM saves as a header alone, is left out, as is a
   file whose recording has noise that looks like the start of a data block. A recording made with the recorder running
   while the ROM had stopped it may hold later blocks the reader does not take.

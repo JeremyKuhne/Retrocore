@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Touki.Text;
 
 namespace Retrocore.Hosting;
@@ -89,6 +90,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             contents = System.Text.Encoding.Latin1.GetBytes(PascalTextFile.Read(contents));
         }
 
+        if (Ti99Lines(fileSystem, file, contents) is { } lines) { contents = lines; }
         bool commodore = IsCommodore(fileSystem);
         bool apple = IsApple(fileSystem);
         bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
@@ -199,8 +201,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             _ => file.Address is not null
         };
 
-        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
-        return loads ? (file.Address ?? 0) - (IsPrg(file) ? 2 : 0) : 0;
+        // A Commodore program's contents start with its address, so its bytes load two places before their offsets, and an
+        // Adam's and a TI's with a header.
+        int before = IsAdam(fileSystem) ? AdamHeader : IsTi99(fileSystem) ? Ti99Header : IsPrg(file) ? 2 : 0;
+        return loads ? (file.Address ?? 0) - before : 0;
     }
 
     /// <summary>
@@ -211,7 +215,71 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="contents">Its contents.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsPlainText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents) =>
-        IsText(fileSystem, file) ?? LooksLikeText(fileSystem, contents);
+        IsText(fileSystem, file) ?? LooksLikeText(
+            fileSystem,
+            Ti99Lines(fileSystem, file, contents) is { } lines ? WithoutTabs(lines) : contents);
+
+    // TI-Writer's files on real disks end in a record with the margins and tabs, whose bytes all have their top bits set.
+    private static ReadOnlySpan<byte> WithoutTabs(ReadOnlySpan<byte> lines)
+    {
+        int last = lines.TrimEnd((byte)'\n').LastIndexOf((byte)'\n') + 1;
+        return last > 0 && lines[last..].TrimEnd((byte)'\n').IndexOfAnyInRange((byte)0, (byte)0x7F) < 0 ? lines[..last] : lines;
+    }
+
+    /// <summary>
+    ///  How many bytes a TI-99/4A's program in machine code has before its own, its address among them.
+    /// </summary>
+    internal const int Ti99Header = 6;
+
+    /// <summary>
+    ///  Tells whether a file system is the TI-99/4A's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsTi99(string fileSystem) => fileSystem == "TI-99/4A disk";
+
+    /// <summary>
+    ///  Gets the records of a TI-99/4A's file for text as lines with line feeds after them. The spaces that fill a record
+    ///  of fixed length are left out.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The lines, or null for any other file, and one whose contents are not such records.</returns>
+    internal static byte[]? Ti99Lines(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        if (!IsTi99(fileSystem) || !file.Type.StartsWith("DIS/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        bool isFixed = file.Type.StartsWith("DIS/FIX", StringComparison.Ordinal);
+        if (!Ti99FileType.TryParse(file.Type, out Ti99FileType type) || Ti99Records.Read(type, contents.ToArray()) is not { } records)
+        {
+            return null;
+        }
+
+        List<byte> lines = [];
+        foreach (ReadOnlyMemory<byte> record in records)
+        {
+            lines.AddRange(isFixed ? record.Span.TrimEnd((byte)' ') : record.Span);
+            lines.Add((byte)'\n');
+        }
+
+        return [.. lines];
+    }
+
+    /// <summary>
+    ///  How many bytes SmartBASIC's <c>BSAVE</c> puts before a file's own, its address among them.
+    /// </summary>
+    internal const int AdamHeader = 5;
+
+    /// <summary>
+    ///  Tells whether a file system is the Adam's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAdam(string fileSystem) => fileSystem == "Adam EOS";
 
     /// <summary>
     ///  Tells whether a file system is one of Commodore's.
@@ -312,6 +380,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "Apple Pascal" => IsPascalText(fileSystem, file),
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
+        _ when IsTi99(fileSystem) && !file.Type.StartsWith("DIS/", StringComparison.Ordinal) => false,
         _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
         _ => null
     };
@@ -409,6 +478,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             _ => ((BasicDialect?)null, 0)
         };
 
+        if (IsTi99(fileSystem)) { return Ti99Program(file, contents.ToArray()); }
         if (dialect is null || contents.Length <= start) { return null; }
 
         // A Model 100 saves a program without the zero link that ends it in memory.
@@ -430,6 +500,18 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             return program.Lines.Count == 0 ? null : program;
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    private static BasicProgram? Ti99Program(MediaFile file, byte[] contents)
+    {
+        try
+        {
+            return Ti99Programs.Read(file.Type, contents) is { Lines.Count: not 0 } program ? program : null;
+        }
+        catch (InvalidDataException)
         {
             return null;
         }

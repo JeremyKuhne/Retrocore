@@ -296,10 +296,15 @@ public sealed class SmartBasicMachineTests
 
     private static string Hex(BasicLine line) => $"{line.Number}: {Convert.ToHexString(line.Tokens.Span)}";
 
-    // Boots SmartBASIC from its data pack, to its prompt.
-    private static AdamMachine Boot(out AdamDataPack pack)
+    /// <summary>
+    ///  Boots SmartBASIC from its data pack, to its prompt, or ends the test inconclusive without the pack.
+    /// </summary>
+    /// <param name="pack">The pack, which is in the first drive.</param>
+    /// <param name="disk">Whether the machine has disk drives.</param>
+    /// <returns>The machine.</returns>
+    internal static AdamMachine Boot(out AdamDataPack pack, bool disk = false)
     {
-        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true);
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true, disk: disk);
         string file = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
         byte[] image;
         try
@@ -318,8 +323,12 @@ public sealed class SmartBasicMachineTests
         return machine;
     }
 
-    // Types the text, and waits for the last key to go up.
-    private static void Type(AdamMachine machine, string text)
+    /// <summary>
+    ///  Types text, and waits for the last key to go up.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The text.</param>
+    internal static void Type(AdamMachine machine, string text)
     {
         foreach (char c in text)
         {
@@ -332,8 +341,12 @@ public sealed class SmartBasicMachineTests
         }
     }
 
-    // Runs until SmartBASIC's prompt is the window's last line, for at most the seconds given.
-    private static void WaitForPrompt(AdamMachine machine, double seconds)
+    /// <summary>
+    ///  Runs until SmartBASIC's prompt is the window's last line.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="seconds">The most seconds to run for.</param>
+    internal static void WaitForPrompt(AdamMachine machine, double seconds)
     {
         for (double waited = 0; waited < seconds; waited += 0.25)
         {
@@ -350,9 +363,13 @@ public sealed class SmartBasicMachineTests
     private static void Run(AdamMachine machine, double seconds) =>
         machine.Run((ulong)(seconds * ColecoTiming.ClockHertz));
 
-    // The text window's rows from the name table, up to the last that isn't blank; codes that aren't printable ASCII
-    // show as dots.
-    private static string[] Window(Tms9918 video)
+    /// <summary>
+    ///  Gets the text window's rows from the name table, up to the last that isn't blank. Codes that aren't printable
+    ///  ASCII show as dots.
+    /// </summary>
+    /// <param name="video">The video chip.</param>
+    /// <returns>The rows.</returns>
+    internal static string[] Window(Tms9918 video)
     {
         int names = (video.Registers[2] & 0x0F) * 0x400;
         List<string> rows = [];

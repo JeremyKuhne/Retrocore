@@ -82,5 +82,15 @@ internal enum TextFamily
     /// <summary>
     ///  The Atari 8-bit computers': ATASCII, with its own line end.
     /// </summary>
-    Atari
+    Atari,
+
+    /// <summary>
+    ///  The Coleco Adam: ASCII with a carriage return after each line, in which SmartBASIC keeps its programs too.
+    /// </summary>
+    Adam,
+
+    /// <summary>
+    ///  The TI-99/4A: ASCII in records, each a line.
+    /// </summary>
+    Ti99
 }

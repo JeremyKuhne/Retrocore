@@ -5,6 +5,7 @@
 using System.Text;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -25,6 +26,9 @@ public static class TextConversion
     private const byte EndOfText = 0x1A;
     private const int CpmRecord = 128;
 
+    // The last address of a TI's memory for BASIC below what the disk controller takes for three open files.
+    private const int Ti99MemoryTop = 0x37D7;
+
     /// <summary>
     ///  Gives a file as text that can be read here: a BASIC program's listing or its text, or its exact copy when it
     ///  is neither, or is damaged.
@@ -39,19 +43,20 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(file);
         HostFile copy = volume.Export(file.Path);
         if (copy.Problem is not null) { return copy; }
+        byte[] contents = FilePreview.IsTi99(volume.FileSystem) ? volume.Read(file.Path) : copy.Contents;
         (string name, string? type, _) = HostFile.ParseName(copy.Name);
-        if (volume.FileSystem.StartsWith("Commodore", StringComparison.Ordinal))
+        if (FilePreview.IsCommodore(volume.FileSystem) || FilePreview.IsAdam(volume.FileSystem) || FilePreview.IsTi99(volume.FileSystem))
         {
-            // Its type, such as .prg.
+            // Its type, such as .prg or .A, or what a TI's copy ends in.
             name = Path.GetFileNameWithoutExtension(name);
         }
 
-        if (FilePreview.Program(volume.FileSystem, file, copy.Contents) is { } program)
+        if (FilePreview.Program(volume.FileSystem, file, contents) is { } program)
         {
-            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", FilePreview.Listing(volume.FileSystem, program, pragma: true), AfterEnd(volume.FileSystem, program, copy.Contents));
+            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", FilePreview.Listing(volume.FileSystem, program, pragma: true), AfterEnd(volume.FileSystem, file, program, contents));
         }
 
-        if (Plain(volume.FileSystem, file, copy.Contents) is not { } text) { return copy; }
+        if (Plain(volume.FileSystem, file, contents) is not { } text) { return copy; }
         if (EndsWith(name, ".TEXT")) { name = name[..^".TEXT".Length]; }
         using ValueStringBuilder shown = new(stackalloc char[256]);
         int odd = 0;
@@ -71,7 +76,7 @@ public static class TextConversion
             ? null
             : $"{(odd == 1 ? "A byte that is no character is" : $"{odd:N0} bytes that are no characters are")} written as \\x and the value in hex.";
 
-        if (Inverse(volume.FileSystem, copy.Contents) is { } inverse)
+        if (Inverse(volume.FileSystem, contents) is { } inverse)
         {
             problem = problem is null ? inverse : $"{inverse} {problem}";
         }
@@ -121,7 +126,7 @@ public static class TextConversion
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
         name = to switch
         {
-            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn => stem,
+            TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn or TextFamily.Adam or TextFamily.Ti99 => stem,
             TextFamily.Alto => $"{stem}.bas",
             TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
@@ -140,10 +145,17 @@ public static class TextConversion
         }
 
         BasicParseResult result = BasicProgram.Parse(text, named ?? (dialects.Length == 0 ? null : dialects[0]));
+        if (to == TextFamily.Ti99 && !isNamed) { result = Ti99Listing(text, result); }
         if (result.Program is not { } program)
         {
             BasicDiagnostic error = result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error);
             return AsText(fileSystem, to, name, text, $"Line {error.Line + 1}: {error.Message} It was copied as text.");
+        }
+
+        // SmartBASIC keeps its programs as text.
+        if (to == TextFamily.Adam && program.Dialect is SmartBasicDialect)
+        {
+            return AsText(fileSystem, to, name, Listing(program));
         }
 
         if (!Array.Exists(dialects, dialect => dialect.Name == program.Dialect.Name))
@@ -196,8 +208,8 @@ public static class TextConversion
         TextFamily family = FamilyOf(to);
         if (family == TextFamily.None || family == FamilyOf(from) || file.Problem is not null) { return null; }
 
-        // A TRS-80's names have a slash before their extensions.
-        if (FamilyOf(from) is TextFamily.Ldos or TextFamily.Trsdos6 && family is not (TextFamily.Ldos or TextFamily.Trsdos6))
+        // A TRS-80's names have a slash before their extensions, and most of a TI's have too.
+        if (FamilyOf(from) is TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Ti99 && family is not (TextFamily.Ldos or TextFamily.Trsdos6))
         {
             name = name.Replace('/', '.');
         }
@@ -211,12 +223,39 @@ public static class TextConversion
                     family,
                     name,
                     FilePreview.IsAcorn(from) ? Listing(program).Replace('`', FilePreview.Pound) : Listing(program),
-                    AfterEnd(from, program, contents));
+                    AfterEnd(from, file, program, contents));
         }
 
         // ProDOS keeps Pascal's text files as Pascal does.
         if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
         return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents)) : null;
+    }
+
+    // A listing that names no dialect for the TI: in Extended BASIC when TI BASIC does not take it or has no room for it,
+    // or it has what only Extended BASIC has, or its mistake there is on a later line.
+    private static BasicParseResult Ti99Listing(string text, BasicParseResult inTiBasic)
+    {
+        BasicParseResult extended = BasicProgram.Parse(text, BasicDialect.TiExtendedBasic);
+        bool isExtended = extended.Program is { } program
+            ? inTiBasic.Program is not { } own || Ti99Programs.IsExtended(program) || !Fits(own)
+            : inTiBasic.Program is null && FirstError(extended) > FirstError(inTiBasic);
+
+        return isExtended ? extended : inTiBasic;
+
+        static bool Fits(BasicProgram program)
+        {
+            try
+            {
+                return Ti99Programs.Write(Ti99FileType.Program.ToString(), program, Ti99MemoryTop).Length != 0;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+        }
+
+        static int FirstError(BasicParseResult result) =>
+            result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error).Line;
     }
 
     // What an Atari's text loses anywhere else, or null.
@@ -239,15 +278,29 @@ public static class TextConversion
     ///  do not count, nor a stray byte or two, nor the rest of a CP/M record.
     /// </summary>
     /// <param name="fileSystem">The <see cref="IMediaVolume.FileSystem"/> of the volume the file is on.</param>
+    /// <param name="file">The file, as the volume lists it.</param>
     /// <param name="program">The program.</param>
     /// <param name="contents">The file's contents.</param>
     /// <returns>What is said, or null for nothing.</returns>
-    internal static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
+    internal static string? AfterEnd(string fileSystem, MediaFile file, BasicProgram program, byte[] contents)
     {
         const int Stray = 2;
 
+        // A TI's program ends where its header says, unless it is records.
+        if (FilePreview.IsTi99(fileSystem))
+        {
+            if (Ti99Programs.Image(file.Type, contents) is not { } image) { return null; }
+            contents = image;
+        }
+
         // After an Atari's lines is the command that saved them, which is no part of the program.
-        int end = program.Dialect is AtariBasicDialect ? AtariBasicDialect.SavedLength(contents) : Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
+        int end = program.Dialect switch
+        {
+            AtariBasicDialect => AtariBasicDialect.SavedLength(contents),
+            TiBasicDialect => TiBasicDialect.SavedLength(contents),
+            _ => Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem)
+        };
+
         if (FilePreview.IsCpm(fileSystem)) { end = (end + CpmRecord - 1) / CpmRecord * CpmRecord; }
         if (end >= contents.Length) { return null; }
         int length = contents.AsSpan(end).TrimEnd([(byte)0, EndOfText]).Length;
@@ -273,6 +326,8 @@ public static class TextConversion
         _ when FilePreview.IsAtari(fileSystem) => TextFamily.Atari,
         _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
         "TRS-80 Level I tape" => TextFamily.Level1,
+        _ when FilePreview.IsAdam(fileSystem) => TextFamily.Adam,
+        _ when FilePreview.IsTi99(fileSystem) => TextFamily.Ti99,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
         _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
         _ => TextFamily.None
@@ -292,6 +347,7 @@ public static class TextConversion
         TextFamily.Model100 => [BasicDialect.Model100],
         TextFamily.Acorn => [BasicDialect.BbcBasic],
         TextFamily.Atari => [BasicDialect.AtariBasic],
+        TextFamily.Ti99 => [BasicDialect.TiBasic, BasicDialect.TiExtendedBasic],
         TextFamily.Commodore =>
         [
             BasicDialect.C64Basic,
@@ -314,6 +370,7 @@ public static class TextConversion
     /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
     internal static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program, int? address = null)
     {
+        if (family == TextFamily.Ti99) { return Ti99Stored(program); }
         byte[] image;
         try
         {
@@ -364,6 +421,12 @@ public static class TextConversion
     private static string? Plain(string fileSystem, MediaFile file, byte[] contents)
     {
         if (!FilePreview.IsPlainText(fileSystem, file, contents)) { return null; }
+
+        // A TI's records are lines, and the control codes among them are kept.
+        if (FilePreview.IsTi99(fileSystem))
+        {
+            return FilePreview.AsText(fileSystem, file, contents, controls: true);
+        }
 
         // Pascal's pages end in zeros.
         // After a CP/M file's end is what its last records held before.
@@ -431,6 +494,19 @@ public static class TextConversion
             }
         }
 
+        // A name there has 10 characters, and its type is beside it.
+        if (family == TextFamily.Adam)
+        {
+            return new(EndsWith(name, ".txt") ? name[..^".txt".Length] : name, Encoding.ASCII.GetBytes(text.Replace('\n', '\r')), "A", Problem: problem);
+        }
+
+        if (family == TextFamily.Ti99)
+        {
+            if (EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
+            (byte[] records, string kind) = Ti99Lines(text);
+            return new(name, records, kind, Problem: problem);
+        }
+
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
         if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         if (family == TextFamily.Model100) { name = Path.ChangeExtension(name, ".DO"); }
@@ -463,6 +539,37 @@ public static class TextConversion
 
         string? type = apple ? "TXT" : family != TextFamily.RsDos ? null : EndsWith(name, ".BAS") ? "BASIC ASCII" : "TXT";
         return new(name, stored, type, Problem: problem);
+    }
+
+    // The header has where the program ended in the console that saved it, from which OLD moves it. One for Extended BASIC
+    // that is too long for a console with a disk system is for the memory expansion.
+    private static (byte[] Contents, string? Type, int? Address) Ti99Stored(BasicProgram program)
+    {
+        string type = Ti99FileType.Program.ToString();
+        try
+        {
+            return (Ti99Programs.Write(type, program, Ti99MemoryTop), type, null);
+        }
+        catch (InvalidDataException) when (program.Dialect is TiExtendedBasicDialect)
+        {
+            return (Ti99Programs.Write(Ti99Programs.LongType, program, Ti99Programs.ExpansionTop), Ti99Programs.LongType, null);
+        }
+    }
+
+    // Lines as records of up to 80 characters, which TI's own editors read, or of up to the most there are when one is longer.
+    private static (byte[] Contents, string Type) Ti99Lines(string text)
+    {
+        const int EditorsLength = 80;
+        string[] lines = text.Split('\n');
+        if (lines[^1].Length == 0) { lines = lines[..^1]; }
+        int longest = lines.Select(line => line.Length).DefaultIfEmpty().Max();
+        if (longest > Ti99FileType.LongestVariable)
+        {
+            throw new InvalidDataException($"It has a line longer than the {Ti99FileType.LongestVariable} characters that a TI-99/4A's record takes.");
+        }
+
+        Ti99FileType type = Ti99FileType.Text(longest > EditorsLength ? Ti99FileType.LongestVariable : EditorsLength);
+        return (Ti99Records.Write(type, lines.Select(Encoding.ASCII.GetBytes)), type.ToString());
     }
 
     // A local file's text, or null when it is not UTF-8, or has what only a system's own file does.

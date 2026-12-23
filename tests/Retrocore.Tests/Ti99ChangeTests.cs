@@ -397,6 +397,12 @@ public sealed class Ti99ChangeTests
         again.Read("ONE").Should().Equal(contents);
         again.Read("TWO").Should().Equal(contents);
 
+        // Without the count of a track's sectors, where they go is not known.
+        image[12] = 0;
+        MediaRecognizer.Read(DmkFormat.Encode(Ti99DiskFormat.Read(image)).Bytes, ".dmk")
+            .SelectMany(reading => reading.Volumes)
+            .Should().NotContain(each => each.FileSystem == Ti99);
+
         static IMediaVolume Read(byte[] bytes) => MediaRecognizer.Read(bytes, ".dmk").SelectMany(reading => reading.Volumes).Should().ContainSingle().Which;
     }
 

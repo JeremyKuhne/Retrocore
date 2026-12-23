@@ -82,14 +82,15 @@ internal static class Ti99Volumes
     /// <param name="make">Makes the image from changes to the disk, or null when it is only read.</param>
     /// <returns>
     ///  The volume, or null when it has none. One whose first sector tells other sectors on a track than the disk has is
-    ///  not read, as its sectors are in an order that is not known.
+    ///  not read, as its sectors are in an order that is not known, nor is one with double density that tells none.
     /// </returns>
     internal static IMediaVolume? Read(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
     {
         byte[] sectors = Ti99DiskFormat.Encode(disk).Bytes;
         (int SectorsPerTrack, int Tracks, int Sides) geometry = Ti99DiskFormat.GeometryOf(disk);
         int told = sectors[Ti99Directory.SectorsPerTrackAt];
-        bool isOwn = (told == 0 || told == geometry.SectorsPerTrack)
+        bool isTold = told == geometry.SectorsPerTrack || (told == 0 && !HasDoubleDensity(disk));
+        bool isOwn = isTold
             && BinaryPrimitives.ReadUInt16BigEndian(sectors.AsSpan(Ti99Directory.CountAt)) * Ti99DiskFormat.SectorSize <= sectors.Length;
 
         if (!isOwn) { return null; }
@@ -141,4 +142,8 @@ internal static class Ti99Volumes
             disk.Write(sector, data, sector.DataAddressMark);
         }
     }
+
+    private static bool HasDoubleDensity(FloppyDisk disk) =>
+        Enumerable.Range(0, disk.Cylinders).Any(cylinder =>
+            Enumerable.Range(0, disk.Sides).Any(side => disk.Track(cylinder, side).Any(sector => sector.DoubleDensity)));
 }

@@ -630,9 +630,9 @@ An Adam's programs that start by themselves, such as Coleco's games, mostly have
 CP/M disks and two-sided disks do not read.
 
 The TI-99/4A's disks are those of TI's own controller, with nine sectors of single density on a track, and the later
-controllers' of double density, with 16 or 18, up to 1,600 sectors in all. The files of a disk with its own catalog, as
-many of the PLATO lessons have, do not list, and the [check](#checking-and-repairing) finds their sectors in use by no
-file.
+controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors do not read. The files of a disk with
+its own catalog, as many of the PLATO lessons have, do not list, and the [check](#checking-and-repairing) finds their
+sectors in use by no file.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An

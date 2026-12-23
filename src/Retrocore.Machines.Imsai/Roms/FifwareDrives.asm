@@ -205,7 +205,7 @@
     ret
 .endproc
 
-;; Waits about 1 ms, 1,999 states of the 2 MHz clock with the call.
+;; Waits about 1 ms, 1,999 states of the 2 MHz clock with the call and the return.
 ;; Keeps: B, C, D, E, H, L
 ;; Also: MLDL (FDS77)
 .proc Delay1Ms

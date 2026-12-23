@@ -123,7 +123,7 @@ public sealed class ImsaiDebugTargetTests
         File.WriteAllBytes(path, BootImage());
         string program = Path.Join(_folder, "loop.bin");
 
-        // MVI A,$76 / STA $0087, a HLT, / JMP to itself.
+        // MVI A,$76 (a HLT) / STA $0087 / JMP to itself.
         File.WriteAllBytes(program, [0x3E, 0x76, 0x32, 0x87, 0x00, 0xC3, 0x05, 0x01]);
         using DapTestClient client = new();
         client.Request("initialize", []);

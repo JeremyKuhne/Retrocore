@@ -33,7 +33,7 @@ The manual is copyright 1976 and 1977 by IMSAI Manufacturing Corporation, and no
   - the jump for stepping in lands a byte into a store, whose operand runs as two harmless instructions (`Seek`);
   - a head that never finds track 0 is stepped out forever, as the wait clears the count of steps
     (`Drives::StepOut`);
-  - after an ID field that fails its check, every later try of the command fails too, as the call that counts the try
+  - after an ID field that fails its check, every later try of the command fails too, but for luck, as the call that counts the try
     overwrites the CRC on the stack (`FindSector`);
   - once an ID field with another track's number has made it test the drive again, a drive that stops being ready no
     longer ends the command (`Interrupt`).

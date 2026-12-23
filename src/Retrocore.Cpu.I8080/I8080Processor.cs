@@ -486,9 +486,8 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
 
         _state.Holding = _state.HoldLatch && begins;
 
-        // T2 and the wait states sample HOLD with READY, and so do the halt states, but not one that
-        // an interrupt ends. Once latched it holds until it
-        // clears.
+        // T2 and the wait states sample HOLD with READY, and so do the halt states, but not one that an interrupt ends.
+        // Once latched it holds until it clears.
         bool samples = _state.Cycle switch
         {
             I8080MachineCycle.None => _state.Halted && !InterruptReady(),

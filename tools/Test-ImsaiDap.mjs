@@ -125,7 +125,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "IMSAI 8080");
     const hardware = async () => Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     let rows = await hardware();
-    assert.deepEqual(Object.keys(rows), ["model", "memory", "serial", "mio", "printer", "interrupts", "disk", "terminal", "panel"]);
+    assert.deepEqual(Object.keys(rows), ["model", "memory", "serial", "mio", "printer", "interrupts", "disk", "video", "terminal", "panel"]);
     assert.equal(rows.memory.value, "64 KB at $0000");
     assert.equal(rows.serial.value, "Two 8251 USARTs at ports $02 and $04, 9600 baud");
     assert.equal(rows.panel.value, "Switches $A500, programmed output $00");

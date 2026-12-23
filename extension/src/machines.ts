@@ -1983,6 +1983,24 @@ export const machines: readonly Machine[] = [
                     { label: "FIF", detail: "Four 8-inch drives; a disk in drive 0 boots", value: true }
                 ],
                 default: false
+            },
+            {
+                option: "vio",
+                label: "Screen",
+                values: [
+                    { label: "Terminal", value: false },
+                    { label: "VIO-C", detail: "IMSAI's video board, with the terminal as its keyboard, on channel B for CP/M 2.2", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "terminalPort",
+                label: "Terminal's port",
+                values: [
+                    { label: "Channel A", value: "a" },
+                    { label: "Channel B", detail: "Where CP/M 2.2 reads its keyboard with a VIO-C", value: "b" }
+                ],
+                default: "a"
             }
         ]
     },

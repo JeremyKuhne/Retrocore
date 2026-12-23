@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Imsai;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   It has no ROM: programs arrive through the front panel, the serial port or a disk. At power-on and after RESET it
-///   is stopped at address 0 until RUN, as machines with IMSAI's Rev. 4 front panel modification (March 1977) are;
+///   It has no ROM but the VIO-C's, which nothing starts by itself: programs arrive through the front panel, the serial
+///   port or a disk. The VIO-C takes the terminal's place as the screen, and the terminal is then the keyboard. At
+///   power-on and after RESET the machine is stopped at address 0 until RUN, as machines with IMSAI's Rev. 4 front panel modification (March 1977) are;
 ///   <see cref="FrontPanel"/>'s <see cref="S100FrontPanel.Run"/> starts it. The SIO 2's interrupts go to the bus's
 ///   vectored lines, as the memory boards' do, and only the PIC-8 takes those to the CPU. A RAM 4A's
 ///   jumper to the CPU's own line, PINT, for a machine without a PIC-8, is not emulated.
@@ -172,7 +173,7 @@ public sealed class ImsaiMachine
 
     ICpuDebugView IMachine.Cpu => Processor;
 
-    IVideoSource IMachine.Video => Bus.Terminal;
+    IVideoSource IMachine.Video => Bus.Vio ?? (IVideoSource)Bus.Terminal;
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
@@ -237,10 +238,10 @@ public sealed class ImsaiMachine
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is ImsaiMemoryArea typed ? Kind(typed) : MemoryKind.None;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.IsVideo(Enum area) => false;
+    bool IMemoryInspection.IsVideo(Enum area) => area is ImsaiMemoryArea.VioScreen;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) == ImsaiMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => ((IMemoryInspection)this).KindAt(address) == MemoryKind.Ram;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -259,6 +260,10 @@ public sealed class ImsaiMachine
         return true;
     }
 
-    private static MemoryKind Kind(ImsaiMemoryArea area) =>
-        area == ImsaiMemoryArea.Ram ? MemoryKind.Ram : MemoryKind.None;
+    private static MemoryKind Kind(ImsaiMemoryArea area) => area switch
+    {
+        ImsaiMemoryArea.Ram or ImsaiMemoryArea.VioScreen => MemoryKind.Ram,
+        ImsaiMemoryArea.VioFirmware => MemoryKind.Rom,
+        _ => MemoryKind.None
+    };
 }

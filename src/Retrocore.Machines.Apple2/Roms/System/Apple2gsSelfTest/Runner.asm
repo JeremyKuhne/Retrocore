@@ -2,7 +2,7 @@
 ;; The self-test's start and its end, and the tests' table ($7140-$737A).
 
 ;; The self-test. The firmware's reset code jumps here, in native mode with 8-bit registers, when Open Apple and Option
-;; are down.
+;; are down, or when bit 7 of <MegaInterruptFlags> is set, for a burn-in.
 .proc SelfTest
     bra StartSelfTest
 .endproc
@@ -52,7 +52,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     sta SystemDeathVector + 3
     jsr SetBank0
 
-    ; The speaker's and the video's switches, slot ROMs and the sound.
+    ; The border's color, the video, slot ROMs and the sound.
     stz ClockControl
     stz MonochromeSelect
 
@@ -76,7 +76,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     lda Button0
     bmi NoCheck
 
-    ;; A pass of the burn-in. The record must have its mark, unless Open Apple is down.
+    ;; A pass of the burn-in. The record must have its mark, but for the first pass with Open Apple down.
     NextPass:
     rep #%00110000
     .a16
@@ -116,7 +116,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     rep #%00110000
     lda #$FFFF
 
-    ;; Keeps the mask, and the table's first byte: twice the count of tests after the first.
+    ;; Keeps the mask, and the count of tests after the first: half the table's first byte.
     SetMask:
     sta TestMask
     lda #SelfTestTable
@@ -182,7 +182,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     sta PassFailed
     jsr ClearTextPage
 
-    ; The burn-in's record keeps the last failure.
+    ; The burn-in's record keeps the last failure: the number and its codes, a word at a time.
     ldx TestNumber
     stx BurnInFailure
     ldx TestDetail
@@ -312,7 +312,8 @@ FailureMessage:
 
 ;; Shows a test's number and runs it, when its bit of <TestMask> is set. The border's color changes.
 ;;
-;; A test starts with 8-bit registers. It ends with RTL, in native mode, with the carry set when it fails.
+;; A test starts with 8-bit registers. It ends with RTL (<ShadowTest> with RTS), in native mode, with the carry set when
+;; it fails.
 ;; In: TestAddress = the test, A, X, Y = 16 bits wide
 ;; Out: carry = set when the test failed
 ;; Out: TestCode, TestDetail, TestDetail2 = the failure's codes

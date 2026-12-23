@@ -2,7 +2,7 @@
 ;; The RAM's test ($74AC-$7641).
 
 ;; Test 2: the RAM of banks $00, $01, $E0 and $E1, but not the added memory. The screen shows the high-resolution page
-;; of the bank.
+;; of banks $00 and $E0, and the Super Hi-Res one of $01 and $E1.
 ;; Out: TestCode = the bank, TestDetail = the bits that are wrong
 .proc MemoryTest
     bit TextOff
@@ -198,7 +198,10 @@
 
 ;; Tests bank 0 from $0000 to $03FF, one byte at a time and with its contents kept: a 0 that moves through eight ones,
 ;; and a 1 that moves through zeros. The stack is in it.
-;; Out: carry = set for bad RAM, with TestCode = 0, TestDetail = the bits
+;;
+;; Bad RAM does not come back to the caller: the byte's old value is still on the stack, and RTS takes it as part of the
+;; address. The bits in <TestDetail> are right only below $0100, since Y loses its high byte before they are taken.
+;; Out: carry = clear
 ;; Out: X, Y = 8 bits wide
 .proc TestLowMemory
     stz TestCode
@@ -255,8 +258,8 @@
     rts
 .endproc
 
-;; Ends <TestLowMemoryOfBank> for bad RAM.
-;; Out: carry = set, TestCode = the bank, TestDetail = the bits
+;; Ends <TestLowMemoryOfBank> for bad RAM, but does not come back to its caller, as in <TestLowMemory>.
+;; Out: carry = set, TestCode = the bank, TestDetail = the bits, right only below $0100
 ;; Out: X, Y = 8 bits wide
 .proc LowMemoryFailed
     sep #%00010000
@@ -270,7 +273,7 @@
 
 ;; Tests the first 1 KB of another bank as <TestLowMemory> does.
 ;; In: TestedBank = the bank, X = the first byte: <TestBank> leaves 1
-;; Out: carry = set for bad RAM
+;; Out: carry = clear, or see <LowMemoryFailed>
 ;; Out: X, Y = 8 bits wide
 .proc TestLowMemoryOfBank
     rep #%00010000

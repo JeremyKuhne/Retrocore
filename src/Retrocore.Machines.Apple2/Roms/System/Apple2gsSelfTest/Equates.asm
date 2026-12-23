@@ -76,7 +76,7 @@ SOUND_CONTROL_BITS = %11110000
 ;; The volume that <SoundControl> gets for the test.
 TEST_VOLUME = 4
 
-;; The volume that <SoundControl> has after it.
+;; The volume that <TestSoundInterrupts> leaves in <SoundControl>. <SoundTest> then sets <TEST_VOLUME> again.
 NORMAL_VOLUME = 8
 
 ;; Inherit: <Apple2gsFunctions:SoundData>
@@ -219,13 +219,13 @@ ReadTimeVector = FirmwareVectors + 12
 ;; one.
 AdbFunctions = $FF8000
 
-;; The number of `ReadKeyMicroMem` in <AdbFunctions>.
+;; The place of `ReadKeyMicroMem` in <AdbFunctions>.
 READ_MICRO_MEMORY = 11
 
 ;; The command that `ReadKeyMicroMem` takes for the microcontroller's memory.
 ADB_READ_MICRO_MEMORY = 9
 
-;; The state of the Toolbox's set for the keyboard and the mouse, and the word after it.
+;; The state of the Toolbox's set for the keyboard and the mouse.
 AdbState = $E10FD6
 
 ;; The count of devices that the Toolbox asks, and the word after it.
@@ -260,7 +260,7 @@ ThirdPlace = $09
 ;; <TestRange>'s value for the other bytes.
 OtherPattern = $0B
 
-;; <ShadowTest>'s text page: 3 bytes, and the bank is a word.
+;; <ShadowTest>'s text page: 3 bytes, and one more that the bank's word writes.
 TextPointer = $0A
 
 ;; Where <ReadBattery> puts the bytes: 3 bytes.
@@ -298,7 +298,7 @@ SumPointer = $FD
 ;; The interrupts that have come.
 SoundInterrupts = $00
 
-;; The looks that are left for an interrupt.
+;; The loops that are left for an interrupt.
 SoundWait = $02
 
 ;; 0 when the next oscillator is to start, and otherwise $FF. First it counts the oscillators' pitches.
@@ -309,7 +309,7 @@ SoundExpected = $08
 
 ; The burn-in's record, which the battery RAM keeps.
 
-;; The record: 22 bytes.
+;; The record: 22 bytes. The last is <TestNumber>, which nothing needs from the record.
 BurnInRecord = $0300
 
 ;; The bytes of <BurnInRecord>.
@@ -401,7 +401,7 @@ StaggeredLine3 = $04F3
 ;; Where <PrinterCalls> runs.
 PrinterCode = $2000
 
-;; The looks that are left, low byte first.
+;; The loops that are left, low byte first.
 SerialWaits = $0800
 
 ;; The value that goes out, or to a register.
@@ -416,7 +416,7 @@ SccMask = $080E
 ;; What the register should give.
 SccExpected = $080F
 
-;; The looks that are left for an interrupt, low byte first: 2 bytes, or 3 for the clock's.
+;; The loops that are left for an interrupt, low byte first: 2 bytes, or 3 for the clock's.
 InterruptWaits = $0800
 
 ;; The interrupts that have come.

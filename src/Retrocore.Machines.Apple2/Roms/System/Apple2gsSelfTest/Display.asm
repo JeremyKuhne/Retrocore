@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The screen, the burn-in's record and the printer ($737B-$74AB).
 
-;; Shows text page 1 in 40 columns, and fills it with spaces.
+;; Shows text page 1 in 40 columns, and fills it with spaces, with one more at $0800.
 ;; Out: A = 8 bits, X, Y = 16 bits wide
 .proc ClearTextPage
     rep #%00010000

@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The Apple IIgs's self-test, ROM 01 ($7140-$7FFF of bank $FF)
 ;;
-;; The twelve tests that run when the machine comes on, or is reset, with Open Apple and Option down assemble
-;; byte-identically from these files, in address order:
+;; The twelve tests that run when the machine comes on, or is reset, with Open Apple and Option down, or for a burn-in,
+;; assemble byte-identically from these files, in address order:
 ;;
 ;; - Apple2gsSelfTest/Runner.asm, $7140-$737A: <SelfTest>, the tests' table and the messages.
 ;; - Apple2gsSelfTest/Display.asm, $737B-$74AB: the screen, the burn-in's record and the printer.
@@ -18,8 +18,8 @@
 ;; Apple II technical note IIgs #95 has the tests and their codes. The names here are Retrocore's, except those with an
 ;; "Also:" line.
 ;;
-;; A test runs with interrupts off, at the fast speed, in native mode with 8-bit registers but where a routine says
-;; otherwise, and with the data bank 0. The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that
+;; A test starts with interrupts off, at the fast speed, in native mode with 8-bit registers, and with the data bank 0.
+;; A routine says so where that changes. The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that
 ;; need the bank.
 ;;
 ;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.

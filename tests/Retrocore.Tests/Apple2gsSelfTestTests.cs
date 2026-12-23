@@ -58,7 +58,7 @@ public class Apple2gsSelfTestTests
     [DataRow(Apple2gsRomVersion.Rom03)]
     public void WrongRomFailsWithItsSum(Apple2gsRomVersion version)
     {
-        // One more in the low byte of a word of a message is one more in the sum.
+        // One more in a word of the ROM's text is one more in the sum: the word is at an even address.
         byte[] rom = Apple2gsRoms.LoadOrSkip(version);
         int address = rom.AsSpan().IndexOf([.. "I/O error!".Select(letter => (byte)(letter | 0x80))]) & ~1;
         address.Should().BePositive();

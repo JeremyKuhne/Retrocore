@@ -3,7 +3,7 @@
 
 ;; Test 1: the sum of banks $FE and $FF, 16 bits at a time and with each carry added, is <ROM_SUM>. Tests the low memory
 ;; first, since the test needs it.
-;; Out: TestCode, TestDetail = the sum, or 1 with TestDetail2 = 1 for bad RAM
+;; Out: TestCode, TestDetail = the sum
 .proc RomTest
     jsr TestLowMemory
     rep #%00110000
@@ -75,8 +75,8 @@
 .a8
 .i8
 
-;; Test 7: sets the clock to 32 times, each with one bit more to the left, and reads each back. The true time comes back
-;; at the end, without the time that the test took.
+;; Test 7: sets the clock to 32 times, each with only one bit set, and reads each back. When all are right the true time
+;; comes back, without the time that the test took.
 ;; Out: carry = set for an error, without a code
 .proc ClockTest
     pea .bankbyte(ClockTime) * $0101

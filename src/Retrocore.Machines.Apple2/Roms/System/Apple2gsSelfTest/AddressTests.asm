@@ -2,7 +2,8 @@
 ;; The test of the RAM's address lines ($7C86-$7D34).
 
 ;; Test 4: the RAM's address lines. Every word of the four banks from $0400 to $BFFC and from $D000 to $FFFC gets its
-;; own address plus its bank before the first is read. Shadowing is off, and the language card shows its first bank.
+;; own address plus the word at <TestedBank> before the first is read. Shadowing is off, and the language card shows its
+;; first bank.
 ;; Out: carry = set for bad RAM. The codes go to bank $E1, where <ShowTestNumber> does not look.
 .proc AddressTest
     pea $00E1

@@ -128,8 +128,8 @@
 BitValues:
     .byte $01, $02, $04, $08, $10, $20, $40, $80
 
-;; Writes one byte at each address that has one bit set, and looks for it in all of the sound RAM: it must be there
-;; alone.
+;; Writes one byte at each address that has one bit set, and looks for it in all of the sound RAM: it must not be at
+;; another address. When it is nowhere, that is no error.
 ;; Out: carry = set for an error
 ;; Out: A, X, Y = 8 bits wide
 .proc TestSoundAddresses
@@ -190,7 +190,7 @@ BitValues:
     plp
     beq CountByte
 
-    ;; The byte is at another address too. The carry is set.
+    ;; The byte is at another address. The carry is set.
     Bad:
     sep #%00110001
     rts
@@ -367,7 +367,7 @@ SoundRegisterMasks:
     lda #$FF
     sta SoundStarted
 
-    ;; 65,536 looks for each.
+    ;; 65,536 loops for each.
     CountWait:
     rep #%00100000
     .a16
@@ -394,7 +394,6 @@ SoundRegisterMasks:
 
 ;; Sets the sound chip's registers: all 32 oscillators on but halted, no volume, and no interrupt left. The border's
 ;; color changes.
-;; Keeps: P
 .proc ResetSound
     php
     sep #%00110000
@@ -449,7 +448,7 @@ SoundRegisterMasks:
 
 ;; Writes one value to a row of the sound chip's registers.
 ;; In: A = the value, X = the first register, Y = their count
-;; Keeps: A, X, P
+;; Keeps: A, X
 .proc FillSoundRegisters
     phx
     php
@@ -500,7 +499,7 @@ SoundRegisterMasks:
 .i8
 
 ;; Fills the sound RAM with values that go up by one. A 0, which stops an oscillator, is a 1.
-;; Keeps: A, X, P
+;; Keeps: A, X
 .proc FillSoundMemory
     pha
     phx

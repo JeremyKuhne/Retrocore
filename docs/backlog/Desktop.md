@@ -363,7 +363,11 @@ into its folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as th
 the copies; the Machine section's **...** menu has **Copy Disks into Its Folder...** for later. The file then names them
 relative to its folder, in its drives, its `run` and its options, so the folder can be moved or copied whole. An image
 that is not where the file says is named in a notification with **Locate...**, also on its drive's row; the others that
-were beside it are found with it.
+were beside it are found with it. A machine that is running is asked about first, with **Stop and Save**, as its folder
+moves only while it is off.
+
+**Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
+notifications about the last one go as it takes its place; those about disks other machines still keep stay.
 
 **The media window and the drives, 2026-12-22.** Putting an image with unsaved changes in the media window into a machine
 asks to save it first, and saving one there that a drive holds says that the drive still has it as it was, with **Read

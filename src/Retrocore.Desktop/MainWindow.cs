@@ -284,6 +284,7 @@ internal sealed class MainWindow : Window
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
 
+        session.Switched += (_, _) => Notification.ClearForSwitch(_notifications, session.Id);
         session.Changed += (_, _) =>
         {
             UpdateTitle();
@@ -364,6 +365,11 @@ internal sealed class MainWindow : Window
     {
         if (!_pane.IsVisible || _view != view) { ShowView(view); }
     }
+
+    /// <summary>
+    ///  Gets how wide the side pane is now.
+    /// </summary>
+    internal double PaneWidth => _pane.Bounds.Width;
 
     /// <summary>
     ///  Closes the side pane, so the whole picture is the machine's, and gives the machine the keyboard.
@@ -459,15 +465,17 @@ internal sealed class MainWindow : Window
     /// <param name="brief">
     ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
     /// </param>
+    /// <param name="about">The id of the machine it is about, when that is not the one shown.</param>
     internal void Notify(
         string message,
         string icon = "error",
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
         string? dismissLabel = null,
-        bool brief = false)
+        bool brief = false,
+        string? about = null)
     {
-        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief);
+        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief, about);
     }
 
     /// <summary>
@@ -580,7 +588,8 @@ internal sealed class MainWindow : Window
 
     private void SetPaneOpen(bool open)
     {
-        if (!open) { _paneWidth = _body.ColumnDefinitions[0].Width; }
+        // A pane closed already has no width to come back to.
+        if (!open && _pane.IsVisible) { _paneWidth = _body.ColumnDefinitions[0].Width; }
         _pane.IsVisible = open;
         _splitter.IsVisible = open;
         _body.ColumnDefinitions[0].Width = open ? _paneWidth : new GridLength(0);

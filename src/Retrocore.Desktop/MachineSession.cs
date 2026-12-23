@@ -252,7 +252,7 @@ internal sealed class MachineSession : DisposableBase
         }
 
         Keep();
-        Replace(file, configuration: null, saved: null);
+        Replace(file, configuration: null, saved: null, another: true);
         Shown(file, shown);
     }
 
@@ -838,6 +838,11 @@ internal sealed class MachineSession : DisposableBase
     internal event EventHandler? Changed;
 
     /// <summary>
+    ///  Raised when another machine takes the place of the one shown, before <see cref="Changed"/>.
+    /// </summary>
+    internal event EventHandler? Switched;
+
+    /// <summary>
     ///  Gets the machine.
     /// </summary>
     internal MachineHost Host { get; private set; }
@@ -1016,7 +1021,7 @@ internal sealed class MachineSession : DisposableBase
         if (_machines is null)
         {
             if (Host.Running) { Host.SaveRecordings(); }
-            Replace(file: null, configuration, saved: null, forget: true);
+            Replace(file: null, configuration, saved: null, forget: true, another: true);
             return;
         }
 
@@ -1548,7 +1553,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
-    // where it offers it, and which of its displays it shows, unless the setting just changed is that one.
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one. Another
+    // machine, as another says, starts on its own.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1557,7 +1563,7 @@ internal sealed class MachineSession : DisposableBase
     //
     // A machine file, the shown one's or another's, is built from the file, with its own journal; a configuration kept
     // nowhere, from the configuration.
-    private void Replace(string? file, JsonObject? configuration, JsonObject? saved, string? changed = null, bool forget = false, Func<string?>? between = null)
+    private void Replace(string? file, JsonObject? configuration, JsonObject? saved, string? changed = null, bool forget = false, Func<string?>? between = null, bool another = false)
     {
         MachineHost before = Host;
         KeptAll = true;
@@ -1615,11 +1621,11 @@ internal sealed class MachineSession : DisposableBase
                 throw;
             }
 
-            Swap(before, after, changed, carriesSwitches);
+            Swap(before, after, changed, carriesSwitches, another);
             return;
         }
 
-        Swap(before, BuildNext(file, configuration, saved), changed, carriesSwitches);
+        Swap(before, BuildNext(file, configuration, saved), changed, carriesSwitches, another);
     }
 
     // The next machine: a machine file's, or a configuration kept nowhere.
@@ -1637,17 +1643,17 @@ internal sealed class MachineSession : DisposableBase
     // What the window says when the machine left in place has let go of its journal.
     private const string LetGo = "Recovery journal was released; you will be prompted before discarding unsaved media.";
 
-    // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
+    // Puts the new machine in the old one's place, with its speed and volume, and its display unless it is another. Its sound mode is its own
     // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
-    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesSwitches)
+    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesSwitches, bool another)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
-        if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
+        if (!another && changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
 
         // The display shown stays, unless the change was the one the machine starts on.
-        if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
+        if (!another && changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
         }
@@ -1660,8 +1666,13 @@ internal sealed class MachineSession : DisposableBase
 
         Host = after;
         before.Dispose();
-        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure));
+
+        // Bytes another machine left unsent are said with its name, as they are not the shown one's.
+        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure)
+            .Select(note => another && note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? $"{before.Name}: {note}" : note));
+
         Keep();
+        if (another) { Switched?.Invoke(this, EventArgs.Empty); }
         OnChanged();
     }
 

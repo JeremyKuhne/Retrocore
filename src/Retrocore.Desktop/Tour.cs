@@ -185,6 +185,17 @@ internal static class Tour
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Light; }
             }),
             ("10-settings", () => window.ShowView(PaneView.Settings)),
+
+            // Closed twice, as opening a disk or game with the pane already closed does, it opens as wide as it was.
+            ("10-settings-again", () =>
+            {
+                double width = window.PaneWidth;
+                window.ShowScreen();
+                window.ShowScreen();
+                window.Reveal(PaneView.Settings);
+                window.UpdateLayout();
+                Expect(window.PaneWidth == width, $"the pane opens {width} wide again, not {window.PaneWidth}");
+            }),
             ("10a-recent", () =>
             {
                 string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];

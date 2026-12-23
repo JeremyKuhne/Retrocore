@@ -188,7 +188,11 @@ internal sealed partial class MachinePane : ScrollViewer
             if (_missing.Count != 0) { SayMissing(host); }
         }
 
-        foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices)) { _window.Notify(note, "warning"); }
+        // Bytes held for no file are only said, and close by themselves; a file not written waits for the person.
+        foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices))
+        {
+            _window.Notify(note, note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? "info" : "warning");
+        }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
         // ejected.
@@ -1043,7 +1047,8 @@ internal sealed partial class MachinePane : ScrollViewer
                 [
                     ("Show It", () => _ = ShowSetAside(id)),
                     ("Discard", () => _ = DiscardSetAside(id, machine, files, revision)),
-                ]);
+                ],
+                about: id);
         }
     }
 

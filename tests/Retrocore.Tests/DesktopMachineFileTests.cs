@@ -272,6 +272,43 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  The monitor picked for a machine stays as it starts and stops, and another machine starts on its own, which is
+    ///  said as it takes the other's place.
+    /// </summary>
+    [TestMethod]
+    public void AnotherMachineStartsOnItsOwnMonitor()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string first = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        int switched = 0;
+        session.Switched += (_, _) => switched++;
+        string own = session.Host.Screen;
+        string picked = session.Host.Screens.First(screen => screen != own);
+        session.Host.Screen = picked;
+        session.Start();
+        session.Stop();
+        session.Host.Screen.Should().Be(picked, "the same machine keeps the monitor picked for it");
+        switched.Should().Be(0);
+
+        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines[0]));
+        session.Host.Screen.Should().Be(own, "another machine starts on its own monitor");
+        switched.Should().Be(1);
+
+        session.Host.Screen = picked;
+        session.Show(first);
+        session.Host.Screen.Should().Be(own);
+        switched.Should().Be(2);
+
+        session.Host.Screen = picked;
+        session.SaveAsMachine(first, "Monitor");
+        session.Host.Screen.Should().Be(picked, "a machine saved is the same one");
+        switched.Should().Be(2);
+    }
+
+    /// <summary>
     ///  Save as Machine... on the quick start shown moves it, with its journal's changed disk, into the default data
     ///  folder, where it is shown from, listed and copied beside its file; it keeps its id.
     /// </summary>

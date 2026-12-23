@@ -285,9 +285,18 @@ internal sealed partial class MachinePane
         await ShowFromLibrary(local);
     }
 
-    // Save as Machine...: a recent quick start moved into the default data folder, under a name.
+    // Save as Machine...: a recent quick start moved into the default data folder, under a name. The one shown moves
+    // only while it is off, so when it runs that is asked first, and it stops once there is a name.
     private async Task SaveAsMachine(string path, string name)
     {
+        bool stops = Runs();
+        if (stops && await _window.Ask(
+            $"{name} must be stopped before it can be saved. Its disks and tapes keep their changes, but the program running now ends.",
+            ["Stop and Save"]) is null)
+        {
+            return;
+        }
+
         string? given = await _window.Input(
             "Save as Machine",
             "Machine name",
@@ -295,6 +304,12 @@ internal sealed partial class MachinePane
             text => string.IsNullOrWhiteSpace(text) ? "Enter a machine name." : null);
 
         if (given is null) { return; }
+        if (stops && Runs())
+        {
+            await Release("stopping", _session.Stop, keeping: true);
+            if (Runs()) { return; }
+        }
+
         string? moved = null;
         Try(() => moved = _session.SaveAsMachine(path, given.Trim()));
         if (moved is not null)
@@ -308,6 +323,8 @@ internal sealed partial class MachinePane
         }
 
         RefreshMachines();
+
+        bool Runs() => _session.Running && _session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, Path.GetFullPath(path));
     }
 
     // Offers to copy the images the machine shown uses from elsewhere into its own folder, so the folder is all of it.

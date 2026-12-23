@@ -88,6 +88,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
+| Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -120,6 +121,10 @@ as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given t
   it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
   all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
   contents.
+- On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
+  pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
+  files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
+  file has the computer's date and time, in Greenwich's.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
   LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
   change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
@@ -150,6 +155,7 @@ format. `media new` alone lists the kinds:
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
+| `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K.
@@ -157,8 +163,9 @@ format. `media new` alone lists the kinds:
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
-  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, and Disk BASIC is in the
-  Color Computer's ROM. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
+  TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the
+  Color Computer's ROM, and an Alto's operating system is installed for its own pack, so another that starts is a copy
+  of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
   refused.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
@@ -203,7 +210,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own title and the
   like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
   says which of them a format does not keep.
-- Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
+- Tapes, and the Altair's, Alto's and Portable Disk Drive's disks, have no other format here.
 
 ## The media window
 
@@ -307,6 +314,7 @@ left from a longer version or read by the program itself: a change leaves them o
 | CP/M of the Altair 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
+| Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
 space.
@@ -339,12 +347,13 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
   and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under its own name.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
+- An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are copied as they are,
-but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it does take is used,
-such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
-a conversion makes, and which types and locks the image has no place for.
+capitals, except on an Alto pack, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes
+are copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one
+it does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a
+change of extension that a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
@@ -364,7 +373,8 @@ stays as it is, in a `.bas` file if it has that name. A byte that is no characte
 `\x8F`, with a warning. Other files, and damaged ones, are copied as above, and so is a text file with zeros in it,
 which holds records. **Copy as Text To…** in the window's menu does the same.
 
-`put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to an image:
+`put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to one of these
+systems:
 
 | System | Text | A `.bas` file |
 | --- | --- | --- |
@@ -376,13 +386,14 @@ which holds records. **Copy as Text To…** in the window's menu does the same.
 | LDOS 5 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
+| Xerox Alto | ASCII | Text |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS or SOS loses the `.bas` from its name.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS and for CP/M, where CBASIC's source files are such.
-- TRSDOS 6, LS-DOS and Pascal have no BASIC that Retrocore checks other listings against.
+  dialect, for TRSDOS 6, LS-DOS, the Alto and for CP/M, where CBASIC's source files are such.
+- TRSDOS 6, LS-DOS, Pascal and the Alto have no BASIC that Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

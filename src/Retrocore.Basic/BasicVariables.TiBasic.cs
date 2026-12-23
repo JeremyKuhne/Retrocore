@@ -11,6 +11,9 @@ namespace Retrocore.Basic;
 // function of DEF has a place in the program's text. The strings go down from StringTop: the address of what points
 // at one, its length, its characters, and its length again. A FOR loop has three items on the value stack: the limit,
 // the step, and on top the variable, whose third byte is LoopMark.
+//
+// Extended BASIC's are the same but for its subprograms, whose symbols are in tables of their own, and the 32K memory
+// expansion, which has the numbers' values.
 public sealed partial class BasicVariables
 {
     // A symbol's bytes: its flags, its name's length, the next symbol, the name's address, and its value.
@@ -22,6 +25,7 @@ public sealed partial class BasicVariables
     // A symbol's flags, over its count of subscripts.
     private const byte TiString = 0x80;
     private const byte TiFunction = 0x40;
+    private const byte TiShared = 0x20;
     private const byte TiSubscripts = 0x07;
 
     // What a string has before its characters: its owner's address, then its length; and with the length after them.
@@ -34,10 +38,20 @@ public sealed partial class BasicVariables
     // The value stack's items.
     private const int TiStackItem = 8;
     private const byte TiLoopMark = 0x67;
+    private const byte TiCallMark = 0x6A;
     private const int TiValueStackBase = 0x8324;
     private const int TiVideoMemory = 0x4000;
+    private const int TiMemoryEnd = 0x10000;
+
+    // A line's number in Extended BASIC's table, without BREAK's mark.
+    private const int TiLineNumber = 0x7FFF;
 
     private bool TiBasic => _dialect is TiBasicDialect;
+
+    private bool TiExtended => _dialect is TiExtendedBasicDialect;
+
+    // Whether numbers are in the 32K memory expansion, where a symbol has their address in place of the value.
+    private bool TiExpanded => TiExtended && Word(TiExtendedBasicDialect.ExpansionTop) != 0;
 
     // The symbols, in the order TI BASIC made them. While a function is evaluated its parameter is the newest, which
     // hides the program's variable of that name, and a function without one has a symbol without a name.
@@ -68,10 +82,19 @@ public sealed partial class BasicVariables
             bool function = (flags & TiFunction) != 0;
             if (!function && (flags & TiSubscripts) != 0) { continue; }
             BasicVariableKind kind = function ? BasicVariableKind.Function : TiKind(flags);
-            variables.Add(new(name, kind, symbol, symbol + TiSymbolValue));
+            variables.Add(new(name, kind, symbol, TiPlace(symbol, flags, inExpansion: kind == BasicVariableKind.Real)));
         }
 
         return variables;
+    }
+
+    // Where a symbol's value is, or an array's largest subscripts. A subprogram's parameter that shares the variable
+    // CALL gave it has the place of that variable's, a number's in the expansion in the value's own place there.
+    private int TiPlace(int symbol, byte flags, bool inExpansion)
+    {
+        int place = symbol + TiSymbolValue;
+        if (inExpansion && TiExpanded) { place = Word(place); }
+        return (flags & TiShared) != 0 ? Word(place) : place;
     }
 
     private List<BasicArray> TiArrays()
@@ -82,21 +105,24 @@ public sealed partial class BasicVariables
         {
             int count = flags & TiSubscripts;
             if ((flags & TiFunction) != 0 || count == 0) { continue; }
+            int place = TiPlace(symbol, flags, inExpansion: false);
             int[] dimensions = new int[count];
             for (int index = 0; index < count; index++)
             {
-                dimensions[index] = Word(symbol + TiSymbolValue + (index * 2)) + 1 - lowest;
+                dimensions[index] = Word(place + (index * 2)) + 1 - lowest;
             }
 
             BasicVariableKind kind = TiKind(flags);
-            int elements = symbol + TiSymbolValue + (count * 2);
+            int elements = place + (count * 2);
+            bool expanded = kind == BasicVariableKind.Real && TiExpanded;
+            if (expanded) { elements = Word(elements); }
 
-            // An array that doesn't fit in VDP RAM is damaged.
+            // An array that doesn't fit in its memory is damaged.
             double size = dimensions.Aggregate(
                 (double)ValueSize(kind),
                 (total, dimension) => total * Math.Max(dimension, 0));
 
-            if (elements + size > TiVideoMemory) { continue; }
+            if (elements + size > (expanded ? TiMemoryEnd : TiVideoMemory)) { continue; }
             arrays.Add(new(name, kind, symbol, dimensions, elements, ValueSize(kind), lowest, LastFastest: true));
         }
 
@@ -135,7 +161,7 @@ public sealed partial class BasicVariables
         byte[] characters = value.Text ?? [];
         if (characters.Length > byte.MaxValue)
         {
-            throw new ArgumentException("TI BASIC's strings are up to 255 characters.");
+            throw new ArgumentException($"{_dialect.DisplayName}'s strings are up to 255 characters.");
         }
 
         int place = characters.Length == 0 ? 0 : TiStringSpace(characters.Length);
@@ -206,24 +232,41 @@ public sealed partial class BasicVariables
         int bottom = Word(TiValueStackBase);
         while (item > bottom && item < TiVideoMemory && loops.Count < MaximumEntries)
         {
-            if (_memory.Read(item + 2) != TiLoopMark)
+            byte mark = _memory.Read(item + 2);
+
+            // The loops under a CALL are its caller's, whose variables the subprogram can't name.
+            if (TiExtended && mark == TiCallMark) { break; }
+            if (mark != TiLoopMark)
             {
                 item -= TiStackItem;
                 continue;
             }
 
+            int size = (TiExtended ? 4 : 3) * TiStackItem;
+
             // FOR starts with three of the variable's item, in whose places the limit and the step go: after an error
-            // in either the step's place still has it, and that is no loop.
-            if (_memory.Read(item - TiStackItem + 2) == TiLoopMark)
+            // in either the step's place still has it, and that is no loop. Extended BASIC marks the variable's first,
+            // over copies of it: one is where the line's place goes when the loop starts.
+            bool unfinished = TiExtended
+                ? Word(item - TiStackItem) == Word(item)
+                : _memory.Read(item - TiStackItem + 2) == TiLoopMark;
+
+            if (unfinished)
             {
-                item -= 3 * TiStackItem;
+                item -= size;
                 continue;
             }
 
-            double step = TiRead(BasicVariableKind.Real, item - TiStackItem).Number;
-            double limit = TiRead(BasicVariableKind.Real, item - (2 * TiStackItem)).Number;
-            loops.Add(new(Word(item + 4), step, limit, Word(Word(item + 6) - 2)));
-            item -= 3 * TiStackItem;
+            // Extended BASIC has an item more under the variable's: the line's place in the table, and the text's.
+            int step = item - size + (2 * TiStackItem);
+            int line = TiExtended ? Word(Word(item - TiStackItem) - 2) & TiLineNumber : Word(Word(item + 6) - 2);
+            loops.Add(new(
+                Word(item + 4),
+                TiRead(BasicVariableKind.Real, step).Number,
+                TiRead(BasicVariableKind.Real, step - TiStackItem).Number,
+                line));
+
+            item -= size;
         }
 
         return loops;

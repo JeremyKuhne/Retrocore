@@ -332,11 +332,27 @@ internal sealed partial class DebugSession
         int data = Word(TiBasicDialect.DataPointer);
         string next = data >> 8 == 0xFF ? "none" : $"${data:X4}";
         (int start, int end) = Basic.ProgramBounds(Interpreter.Memory);
+        int symbols = start;
+        List<JsonNode?> expansion = [];
+        if (Basic is TiExtendedBasicDialect && Word(TiExtendedBasicDialect.ExpansionTop) != 0)
+        {
+            // With the 32K memory expansion the symbols are up to the VDP RAM's end, and the numbers below the program.
+            symbols = Word(TiBasicDialect.MemoryTop) + 1;
+            int numbers = Word(TiExtendedBasicDialect.ExpansionFreeEnd) + 1;
+            expansion.Add(new JsonObject
+            {
+                ["name"] = "Numbers",
+                ["value"] = span(numbers, start),
+                ["variablesReference"] = 0
+            });
+        }
+
         return
         [
             new JsonObject { ["name"] = "Free", ["value"] = span(stack, limit), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Strings", ["value"] = span(limit, free), ["variablesReference"] = 0 },
-            new JsonObject { ["name"] = "Variables", ["value"] = span(free, start), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(free, symbols), ["variablesReference"] = 0 },
+            .. expansion,
             new JsonObject { ["name"] = "Program", ["value"] = span(start, end), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Next DATA", ["value"] = next, ["variablesReference"] = 0 }
@@ -460,10 +476,18 @@ internal sealed partial class DebugSession
     {
         if (Basic == BasicDialect.BusinessBasic) { return BasicVariablesNow.BusinessDefinition(name); }
         if (View() is not { } view) { return null; }
+
+        // Extended BASIC's subprograms have functions of their own, whose symbols have their places.
+        (BasicSourceLine Line, int Statement)? defined = Basic is TiExtendedBasicDialect
+            ? DefinitionPlace(view, name)
+            : null;
+
         foreach (BasicSourceLine line in view.Source.NumberedLines)
         {
             for (int statement = 0; statement < line.Statements.Count; statement++)
             {
+                if (defined is { } only && (line.Number, statement) != (only.Line.Number, only.Statement)) { continue; }
+
                 // BBC BASIC's names are case-sensitive, and its DEF FN may have no parameter: FNa is not FNA.
                 bool bbc = Basic is BbcBasicDialect;
                 Regex definition = bbc ? BbcDefinition() : Basic is TiBasicDialect ? TiDefinition() : Definition();
@@ -477,6 +501,15 @@ internal sealed partial class DebugSession
         }
 
         return null;
+    }
+
+    // Where the DEF of the function a name has now is: on the last line that starts before the place its symbol has.
+    private (BasicSourceLine Line, int Statement)? DefinitionPlace(BasicView view, string name)
+    {
+        if (BasicVariablesNow.Find(name) is not { Kind: BasicVariableKind.Function } function) { return null; }
+        int address = Word(function.ValueAddress);
+        KeyValuePair<int, int> line = view.Addresses.Where(line => line.Value <= address).MaxBy(line => line.Value);
+        return Locate(view, line.Key, address);
     }
 
     // A subscript as BASIC takes it: TI BASIC rounds it, a half up, and the others drop its fraction.

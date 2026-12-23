@@ -1902,8 +1902,9 @@ text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Lev
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
-BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam once it is loaded, and TI BASIC on the
-TI-99/4A once it is chosen from the menu. It is in three places besides the Command Palette:
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam once it is loaded, and TI BASIC or,
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
+Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1939,9 +1940,9 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC or TI BASIC has a **BASIC** thread beside the CPU's.
-Its call stack is the statement running, then each GOSUB in progress at the
-statement that called it; it shows **BASIC: ready** at the prompt.
+Atari BASIC, SmartBASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
+the statement that called it; it shows **BASIC: ready** at the prompt.
 
 - **Breakpoints** in the machine's program stop at a line's first statement; an
   inline breakpoint (Shift+F9) stops at a later one. Conditions are BASIC
@@ -1970,7 +1971,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (DEF FN, in AppleSoft
-  and Business BASIC, and TI BASIC's DEF), **Loops** (the FOR loops in
+  and Business BASIC, and the TI BASICs' DEF), **Loops** (the FOR loops in
   progress) and **Program** (where the program, variables, arrays and strings are).
   Set Value takes a BASIC expression and writes it as BASIC stores it; a string goes
   into string space. Watches, hovers and the Debug Console evaluate BASIC
@@ -2011,6 +2012,12 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   have no codes, but for I/O ERROR's two digits, and a program can't take one. A watch's results are kept to the numbers
   TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
   condition is a number, as IF's is.
+- **TI Extended BASIC** (version 110) runs from its cartridge, which a launch's `cartridge` names; `basic` then runs a
+  program in it, and a file without a dialect of its own is taken as its. A line has any number of statements between
+  `::`, and those after THEN and ELSE are part of the IF. In a subprogram the BASIC frame has the subprogram's variables,
+  functions and loops, and a parameter that shares the caller's variable changes that when it is set. **Step Over** runs
+  a CALL without stopping in its subprogram, and **Step Out** runs to the statement after the CALL. An error has the
+  code CALL ERR gives, and one that ON ERROR takes counts as handled. A main program that runs into a SUB ends there.
 
 ### BASIC files
 

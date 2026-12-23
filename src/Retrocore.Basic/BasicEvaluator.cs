@@ -111,9 +111,9 @@ public sealed partial class BasicEvaluator
             return new AtariBasicExpression(_variables, _memory).Evaluate(expression);
         }
 
-        if (_dialect is TiBasicDialect)
+        if (_dialect is TiBasicDialect tiBasic)
         {
-            return new TiBasicExpression(_variables, _functions).Evaluate(expression);
+            return new TiBasicExpression(tiBasic, _variables, _functions).Evaluate(expression);
         }
 
         if (_dialect is Level1Dialect)

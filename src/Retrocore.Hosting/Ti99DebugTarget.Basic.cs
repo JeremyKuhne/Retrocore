@@ -66,21 +66,25 @@ internal sealed partial class Ti99DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Only once TI BASIC has started: the title screen, the menu and cartridges use the same memory.
+    ///   Only once TI BASIC or a cartridge's Extended BASIC has started: the title screen, the menu and other
+    ///   cartridges use the same memory.
     ///  </para>
     /// </remarks>
-    public override BasicDialect? Basic => Stepper.InBasic ? TiBasicDialect.Instance : null;
+    public override BasicDialect? Basic => InExtendedBasic
+        ? TiExtendedBasicDialect.Instance
+        : InTiBasic ? TiBasicDialect.Instance : null;
 
     /// <inheritdoc/>
-    public override BasicRom? BasicRom => Stepper.InBasic ? _basicRom : null;
+    public override BasicRom? BasicRom => InExtendedBasic ? s_extendedBasicRom : InTiBasic ? _basicRom : null;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The sources of the console ROM and of TI BASIC's GROMs, before TI BASIC has started.
+    ///   The sources of the console ROM and of TI BASIC's GROMs, or Extended BASIC's cartridge, before either has
+    ///   started.
     ///  </para>
     /// </remarks>
-    public override bool HasBasicSource => _basicRom is not null;
+    public override bool HasBasicSource => _basicRom is not null || _hasExtendedBasic;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -93,10 +97,11 @@ internal sealed partial class Ti99DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   TI BASIC is always the menu's first item, and the title screen takes any key.
+    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second; the title screen takes
+    ///   any key.
     ///  </para>
     /// </remarks>
-    public override char BasicPromptKey => '1';
+    public override char BasicPromptKey => _hasExtendedBasic ? '2' : '1';
 
     /// <inheritdoc/>
     public override bool BasicRomInMemory => true;
@@ -133,6 +138,7 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override ushort BasicPlace(ushort pc)
     {
+        if (InExtendedBasic) { return ExtendedPlace(pc); }
         if (pc >= ConsoleRomEnd) { return Elsewhere; }
         return pc == Stepper.GplFetch && Stepper.GromAddress is >= ConsoleRomEnd and ushort address ? address : pc;
     }
@@ -151,13 +157,19 @@ internal sealed partial class Ti99DebugTarget
             int place = Word(TiBasicDialect.LinePointer);
             int first = Word(TiBasicDialect.FirstLine) + 2;
             int last = Word(TiBasicDialect.LastLine) - 1;
-            return Word(Math.Max(first, Math.Min(place, last)) - 2);
+            return LineAt(Math.Max(first, Math.Min(place, last)) - 2);
         }
     }
 
+    // The number in the line number table, whose high bit is BREAK's mark in Extended BASIC and never set in TI BASIC.
+    private int LineAt(int entry) => Word(entry) & 0x7FFF;
+
+    private bool InTiBasic => _basicRom is not null && Stepper.BasicStarted is not 0 && !InExtendedBasic;
+
     /// <inheritdoc/>
-    public override (int Line, int Address)? BasicStatementStart(ushort pc) =>
-        BasicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, Word(TiBasicDialect.ProgramPointer)) : null;
+    public override (int Line, int Address)? BasicStatementStart(ushort pc) => InExtendedBasic
+        ? ExtendedStatementStart(pc)
+        : BasicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, Word(TiBasicDialect.ProgramPointer)) : null;
 
     /// <inheritdoc/>
     public override int BasicTextPointer => Word(TiBasicDialect.ProgramPointer) - 1;
@@ -208,6 +220,7 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
+        if (InExtendedBasic) { return ExtendedBasicError(); }
         if (BasicPlace((ushort)ProgramCounter) == _loopIsOpen)
         {
             return (BasicRom.NoLine, Message(_loopMessage), false);
@@ -215,13 +228,14 @@ internal sealed partial class Ti99DebugTarget
 
         int message = GromWord(Word(0x8300 | BasicPeek(SubroutineStack)));
         string text = Message(message);
-        if (message == _ioMessage)
-        {
-            int block = Word(FileBlock) + FileOperation;
-            text = $"{text} {BasicPeek((ushort)block)}{BasicPeek((ushort)(block + 1)) >> 5}";
-        }
-
+        if (message == _ioMessage) { text = $"{text} {IoErrorDigits()}"; }
         return (-1, text, false);
+    }
+
+    private string IoErrorDigits()
+    {
+        int block = Word(FileBlock) + FileOperation;
+        return $"{BasicPeek((ushort)block)}{BasicPeek((ushort)(block + 1)) >> 5}";
     }
 
     /// <inheritdoc/>
@@ -234,7 +248,7 @@ internal sealed partial class Ti99DebugTarget
     {
         int first = Word(TiBasicDialect.FirstLine);
         int entry = Word(TiBasicDialect.LastLine) + 1 - TiBasicDialect.EntrySize;
-        while (entry >= first && Word(entry) != line) { entry -= TiBasicDialect.EntrySize; }
+        while (entry >= first && LineAt(entry) != line) { entry -= TiBasicDialect.EntrySize; }
         if (entry < first) { throw new InvalidOperationException($"Line {line} is not in the program."); }
         SetWord(TiBasicDialect.LinePointer, entry + 2);
         SetWord(TiBasicDialect.ProgramPointer, textPointer + 1);
@@ -245,15 +259,24 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   As the end of a program goes there, without its ** DONE **: the GPL interpreter goes on at ToCommands with
     ///   nothing on its subroutine stack or TI BASIC's value stack, and no program running. Files the program has open
-    ///   stay open in their devices.
+    ///   stay open in their devices. Extended BASIC goes as from an error: one in a subprogram
+    ///   leaves its variables to the prompt.
     ///  </para>
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
     {
-        SetWord(TiBasicDialect.ProgramRuns, 0);
-        SetWord(TiBasicDialect.ValueStack, Word(ValueStackBase));
         BasicPoke(SubroutineStack, EmptyStack);
-        SetWord(GplAddressRegister, _toCommands);
+        if (InExtendedBasic)
+        {
+            SetWord(GplAddressRegister, ExtendedToCommands);
+        }
+        else
+        {
+            SetWord(TiBasicDialect.ProgramRuns, 0);
+            SetWord(TiBasicDialect.ValueStack, Word(ValueStackBase));
+            SetWord(GplAddressRegister, _toCommands);
+        }
+
         SetWord(GplGromRegister, GromReadData);
         SetWord(GplVideoRegister, VideoWriteAddress);
 
@@ -341,9 +364,15 @@ internal sealed partial class Ti99DebugTarget
     private byte PeekGrom(int address)
     {
         int offset = address % Tmc0430.Space;
-        return address / Tmc0430.Space < Ti99Roms.ConsoleGroms && offset < Tmc0430.Size
-            ? _machine.Console.Bus.Groms[address / Tmc0430.Space].Contents[offset]
-            : (byte)0;
+        int chip = address / Tmc0430.Space;
+        IReadOnlyList<Tmc0430> groms = _machine.Console.Bus.Groms;
+        if (chip >= Ti99Roms.ConsoleGroms)
+        {
+            chip -= Ti99Roms.ConsoleGroms;
+            groms = _machine.Cartridge?.Groms ?? [];
+        }
+
+        return chip < groms.Count && offset < Tmc0430.Size ? groms[chip].Contents[offset] : (byte)0;
     }
 
     private int Word(int address) => (BasicPeek((ushort)address) << 8) | BasicPeek((ushort)(address + 1));

@@ -251,7 +251,7 @@
     ;; The number of the one that shows now.
     OldValue = $50
 
-    jsr StartDrawing
+    jsr StartListDrawing
     jsr KeepClip
     ldy #LIST_CONTROL_COUNT
     lda [ListDefinition::ControlPointer],y

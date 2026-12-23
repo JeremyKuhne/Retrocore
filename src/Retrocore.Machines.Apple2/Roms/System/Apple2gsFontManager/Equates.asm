@@ -509,11 +509,11 @@ FILE_ACCESS = $C3
 ;; A window's template: rWindParam1.
 RESOURCE_WINDOW = $800E
 
-;; The TaskMaster finds clicks in windows, with bit 2, and a click in an information bar doesn't activate a window,
+;; The <TaskMaster> finds clicks in windows, with bit 2, and a click in an information bar doesn't activate a window,
 ;; with bit 15.
 TASK_MASK = $8004
 
-;; The TaskMaster's code for a click in a window's contents: wInContent.
+;; The <TaskMaster>'s code for a click in a window's contents: wInContent.
 WINDOW_CONTENT = $13
 
 ;; The first of its codes for places on the screen.
@@ -873,7 +873,7 @@ DialogWindow = $98
 ;; The handle of the control with the size to edit.
 SizeEditor = $9C
 
-;; The TaskMaster's record of an event: the kind, the message, the ticks, the place, the modifiers, the task's data
+;; The <TaskMaster>'s record of an event: the kind, the message, the ticks, the place, the modifiers, the task's data
 ;; and the mask.
 EventRecord = $A0
 
@@ -1135,55 +1135,55 @@ TOOL_INT2_DEC = $260B
 ;; The number of the Toolbox's call <Dec2Int>.
 TOOL_DEC2_INT = $280B
 
-;; The number of the Toolbox's call CloseWindow.
+;; The number of the Toolbox's call <CloseWindow>.
 TOOL_CLOSE_WINDOW = $0B0E
 
-;; The number of the Toolbox's call ShowWindow.
+;; The number of the Toolbox's call <ShowWindow>.
 TOOL_SHOW_WINDOW = $130E
 
-;; The number of the Toolbox's call TaskMaster.
+;; The number of the Toolbox's call <TaskMaster>.
 TOOL_TASK_MASTER = $1D0E
 
-;; The number of the Toolbox's call BeginUpdate.
+;; The number of the Toolbox's call <BeginUpdate>.
 TOOL_BEGIN_UPDATE = $1E0E
 
-;; The number of the Toolbox's call EndUpdate.
+;; The number of the Toolbox's call <EndUpdate>.
 TOOL_END_UPDATE = $1F0E
 
-;; The number of the Toolbox's call GetUpdateRgn.
+;; The number of the Toolbox's call <GetUpdateRgn>.
 TOOL_GET_UPDATE_RGN = $300E
 
-;; The number of the Toolbox's call NewWindow2.
+;; The number of the Toolbox's call <NewWindow2>.
 TOOL_NEW_WINDOW2 = $610E
 
-;; The number of the Toolbox's call InsertMItem.
+;; The number of the Toolbox's call <InsertMItem>.
 TOOL_INSERT_M_ITEM = $0F0F
 
-;; The number of the Toolbox's call SetMItemName.
+;; The number of the Toolbox's call <SetMItemName>.
 TOOL_SET_M_ITEM_NAME = $3A0F
 
-;; The number of the Toolbox's call GetCtlTitle.
+;; The number of the Toolbox's call <GetCtlTitle>.
 TOOL_GET_CTL_TITLE = $0D10
 
-;; The number of the Toolbox's call DrawControls.
+;; The number of the Toolbox's call <DrawControls>.
 TOOL_DRAW_CONTROLS = $1010
 
-;; The number of the Toolbox's call FindControl.
+;; The number of the Toolbox's call <FindControl>.
 TOOL_FIND_CONTROL = $1310
 
-;; The number of the Toolbox's call TrackControl.
+;; The number of the Toolbox's call <TrackControl>.
 TOOL_TRACK_CONTROL = $1510
 
-;; The number of the Toolbox's call SetCtlValue.
+;; The number of the Toolbox's call <SetCtlValue>.
 TOOL_SET_CTL_VALUE = $1910
 
-;; The number of the Toolbox's call GetCtlValue.
+;; The number of the Toolbox's call <GetCtlValue>.
 TOOL_GET_CTL_VALUE = $1A10
 
-;; The number of the Toolbox's call GetCtlRefCon.
+;; The number of the Toolbox's call <GetCtlRefCon>.
 TOOL_GET_CTL_REF_CON = $2310
 
-;; The number of the Toolbox's call GetCtlHandleFromID.
+;; The number of the Toolbox's call <GetCtlHandleFromID>.
 TOOL_GET_CTL_HANDLE_FROM_ID = $3010
 
 ;; The number of the Toolbox's call <LESetText>.

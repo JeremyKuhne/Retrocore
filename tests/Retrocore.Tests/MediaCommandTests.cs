@@ -348,6 +348,25 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  A tape becomes its sound, which lists the same files but is not changed, and the sound a tape again.
+    /// </summary>
+    [TestMethod]
+    public void ConvertsATape()
+    {
+        string tape = Path.Join(_folder, "tape.cas");
+        string wave = Path.Join(_folder, "tape.wav");
+        string back = Path.Join(_folder, "back.cas");
+        File.WriteAllBytes(tape, [.. new byte[255], 0xA5, .. SystemTape.Write("GAME", [(0x7000, [1, 2, 3])], 0x7000)]);
+        Run(0, "convert", tape).Should().Contain("WAV  .wav  keeps all the data");
+        Run(0, "convert", tape, wave).Should().Contain("a WAV image");
+        Run(0, "ls", wave).Should().Contain("GAME");
+        Run(1, "mv", wave, "GAME", "PLAY").Should().Contain("Convert it to CAS");
+        Run(1, "convert", wave, back).Should().Contain("The recording itself");
+        Run(0, "convert", wave, back, "--lossy");
+        File.ReadAllBytes(back).Should().Equal(File.ReadAllBytes(tape));
+    }
+
+    /// <summary>
     ///  <c>new</c> makes a formatted disk, with another's system when it is given one, and lists what it makes.
     /// </summary>
     [TestMethod]

@@ -114,6 +114,10 @@ internal sealed class MediaWindow : Window
 
     // The map, or null text in its place on a volume that has none, when the preview is asked for it.
     private readonly DiskMapPanel _map = new(s_fixed) { IsVisible = false };
+    // The image whose sound the tape's panel has, and the sound, or null when it is no recording.
+    private byte[]? _signalOf;
+    private WaveSignal? _signal;
+
     private readonly TapePanel _tape = new(s_fixed) { IsVisible = false };
     private readonly FlatButton _mapForm;
     private bool _isMap;
@@ -720,7 +724,7 @@ internal sealed class MediaWindow : Window
     private void CloseEditor(FileEditor editor)
     {
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
-        bool onTape = _active.Location is ImageLocation on && on.Volume is ITapeVolume;
+        bool onTape = _active.Location is ImageLocation on && (on.Volume is ITapeVolume || on.Image.Volumes.Count == 0);
         bool isAsked = !_panes.IsVisible || (focused && editor.Target is SectorTarget);
         bool onMap = _isMap && !onTape && isAsked && _map.On is not null;
         editor.Stop();
@@ -1324,7 +1328,7 @@ internal sealed class MediaWindow : Window
             string more = losses.Count > Most ? $"\nAnd {losses.Count - Most} more." : "";
             string? answer = await Dialog.Ask(
                 _overlay,
-                $"{converted.Format} does not hold all of this disk. {Path.GetFileName(path)} would be without:\n\n{string.Join('\n', losses.Take(Most))}{more}",
+                $"{converted.Format} does not hold all of this image. {Path.GetFileName(path)} would be without:\n\n{string.Join('\n', losses.Take(Most))}{more}",
                 ["Convert Anyway"]);
 
             if (answer is null) { return; }
@@ -1614,15 +1618,27 @@ internal sealed class MediaWindow : Window
         ImageLocation? on = _active.Location as ImageLocation;
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
-        if (on?.Volume is ITapeVolume tape)
+        ITapeVolume? tape = on?.Volume as ITapeVolume;
+        if (on is not null && (tape is not null || on.Image.Volumes.Count == 0))
         {
-            _previewTitle.Text = $"{title}  ·  Tape";
-            _tape.Show(tape, [.. selected.Select(item => item.File?.Path).OfType<string>()]);
+            // The tape shows at once, as what asked for it can give it the keyboard, and its sound once it is read. The
+            // sound stays the same while only the selection changes.
+            byte[] image = on.Image.Bytes;
+            string[] files = [.. selected.Select(item => item.File?.Path).OfType<string>()];
+            bool isRead = ReferenceEquals(_signalOf, image);
             bool focused = _map.IsKeyboardFocusWithin;
+            _previewTitle.Text = $"{title}  ·  Tape";
+            _tape.Show(tape, files, isRead ? _signal : null);
             _preview.IsVisible = false;
             _tape.IsVisible = true;
             if (focused) { _tape.FocusTimes(); }
             _map.IsVisible = false;
+            if (isRead) { return; }
+            const int Parts = 4000;
+            WaveSignal? signal = await Task.Run(() => WaveSignal.Read(image, Parts));
+            if (asked != _previews) { return; }
+            (_signalOf, _signal) = (image, signal);
+            if (signal is not null) { _tape.Show(tape, files, signal); }
             return;
         }
 

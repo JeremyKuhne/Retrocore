@@ -69,6 +69,12 @@ public sealed partial class Trs80Cassette : ICassetteRecorder
     }
 
     /// <summary>
+    ///  Gets the output that the program last wrote, bits 0-1 of port <c>$FF</c>: 1 for one side, 2 for the other and
+    ///  0 for rest.
+    /// </summary>
+    internal int OutputLevel => _outputLevel;
+
+    /// <summary>
     ///  Gets the 1500 baud signal's level, which port <c>$FF</c> bit 0 reads: true while high.
     /// </summary>
     internal bool Level => _playingHighSpeed is { Level: true };

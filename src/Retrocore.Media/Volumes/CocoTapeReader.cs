@@ -25,7 +25,10 @@ internal static class CocoTapeReader
     /// </summary>
     internal const int TypeAt = CocoTape.NameLength;
 
-    private const int HeaderLength = 15;
+    /// <summary>
+    ///  How many bytes a name block has.
+    /// </summary>
+    internal const int HeaderLength = 15;
 
     /// <summary>
     ///  Finds the files.

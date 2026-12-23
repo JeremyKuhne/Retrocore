@@ -12,12 +12,13 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  Writes a disk image in another format that holds the same kind of disk, and says what that format cannot hold.
+///  Writes a disk's or tape's image in another format that holds the same kind, and says what that format cannot hold.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The disk is read as a drive would read it and written as a drive would save it, so a format's codec decides what is
-///   lost. The image itself is never changed. Tapes are not converted here.
+///   lost. A TRS-80's or Color Computer's tape is written as the sound that the machine records, or as the bytes in it.
+///   The image itself is never changed.
 ///  </para>
 /// </remarks>
 public static class ImageConverter
@@ -38,7 +39,7 @@ public static class ImageConverter
     /// <param name="extension">Its file's extension, with or without the dot, or null.</param>
     /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
     /// <returns>The images, without any that would be the same bytes; empty when there is no other format.</returns>
-    /// <exception cref="InvalidDataException">The image cannot be read as a disk.</exception>
+    /// <exception cref="InvalidDataException">The image cannot be read as a disk or tape.</exception>
     public static IReadOnlyList<ConvertedImage> All(byte[] image, string? extension, MediaReading reading)
     {
         List<ConvertedImage> images = [];
@@ -52,7 +53,7 @@ public static class ImageConverter
             }
             catch (Exception exception) when (IsRefusal(exception))
             {
-                // The format has no place for a disk of this shape.
+                // The format has no place for a disk of this shape, or a tape of this length.
             }
         }
 
@@ -71,7 +72,7 @@ public static class ImageConverter
     /// </param>
     /// <returns>The image in that format.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The image cannot be read as a disk, or the format cannot hold it.
+    ///  The image cannot be read as a disk or tape, or the format cannot hold it.
     /// </exception>
     public static ConvertedImage Convert(byte[] image, string? extension, MediaReading reading, string format)
     {
@@ -88,14 +89,14 @@ public static class ImageConverter
         }
         catch (Exception exception) when (IsRefusal(exception))
         {
-            throw new InvalidDataException($"{target.Format} cannot hold this disk. {exception.Message}", exception);
+            throw new InvalidDataException($"{target.Format} cannot hold this image. {exception.Message}", exception);
         }
 
         string Refusal()
         {
             if (name == reading.Format) { return $"The image is a {name} already."; }
             return targets.Count == 0
-                ? "No other format holds this disk."
+                ? "No other format holds this image."
                 : $"A {reading.Format} image is not written as {name}. It is written as {string.Join(", ", targets.Select(target => target.Format))}.";
         }
     }
@@ -132,12 +133,70 @@ public static class ImageConverter
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
+            "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
+            "WAV" => Recording(image, reading),
             "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 
         return [.. targets.Where(target => target.Format != reading.Format)];
     }
+
+    // A tape as the machine records it.
+    private static EncodedImage Sound(byte[] image, MediaReading reading)
+    {
+        bool isCoco = reading.Volumes[0] is CocoTapeFiles;
+        byte[] wave = isCoco ? CocoSound.ToWave(image) : Trs80Sound.Write(image);
+        byte[] heard = Tape(wave, isCoco);
+        if (heard.AsSpan().SequenceEqual(image)) { return new(wave, []); }
+
+        IReadOnlyList<string> lost = isCoco
+            ? Lost(CocoTapeReader.Read(image), CocoTapeReader.Read(heard), "sound")
+            : Lost(Trs80TapeReader.Read(image), Trs80TapeReader.Read(heard), "sound");
+
+        return With(new(wave, lost), "What the image has beside its files can be other bytes when the sound is read.");
+    }
+
+    // The bytes in a recording. A file that is cut short there can take the next one's for its own when only the bytes
+    // are left.
+    private static EncodedImage Bytes(byte[] wave, bool isCoco)
+    {
+        const string Sound = "The recording itself: only the bytes that read from it are kept.";
+        if (isCoco) { return new(Tape(wave, isCoco), [Sound]); }
+        (byte[] tape, _, int[] starts) = Trs80Sound.Read(new(wave));
+        return new(tape, [Sound, .. Lost(Trs80TapeReader.Read(tape, starts), Trs80TapeReader.Read(tape), "CAS")]);
+    }
+
+    // The files that do not read from the other image as they do from this one, whether they are whole here or not.
+    private static List<string> Lost(IReadOnlyList<TapeRecording> files, IReadOnlyList<TapeRecording> others, string other)
+    {
+        List<string> lost = [];
+        int next = 0;
+        foreach (TapeRecording file in files)
+        {
+            int at = next;
+            while (at < others.Count && !IsSame(file, others[at])) { at++; }
+            if (at < others.Count) { next = at + 1; }
+            else { lost.Add($"'{file.File.Path}' does not read from the {other} as it does here."); }
+        }
+
+        return lost;
+
+        static bool IsSame(TapeRecording file, TapeRecording other) =>
+            file.File == other.File && file.Contents is null == other.Contents is null && file.Contents.AsSpan().SequenceEqual(other.Contents);
+    }
+
+    private static List<ConversionTarget> Recording(byte[] image, MediaReading reading) => reading.Volumes switch
+    {
+        [] => throw new InvalidDataException("Retrocore finds no tape in this recording, so it is not converted."),
+        [CocoTapeFiles or Trs80TapeFiles] =>
+        [
+            new("CAS", "cas", () => Bytes(image, reading.Volumes[0] is CocoTapeFiles))
+        ],
+        _ => []
+    };
+
+    private static byte[] Tape(byte[] wave, bool isCoco) => isCoco ? CocoSound.Read(new(wave)).Bytes : Trs80Sound.Read(new(wave)).Bytes;
 
     // An image in which no file system reads, such as a game's own disk, by its size and extension.
     private static IReadOnlyList<ConversionTarget> Unread(byte[] image, string kind, string format)

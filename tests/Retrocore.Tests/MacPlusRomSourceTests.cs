@@ -28,8 +28,8 @@ namespace Retrocore.Tests;
 public sealed class MacPlusRomSourceTests
 {
     // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0xF456;
-    private const string SourceHash = "7214C0332E0E2B03D78804DBAD0305877BA9A107358B49D2B9BE3F1C15D90D5F";
+    private const int SourceLength = 0x1712C;
+    private const string SourceHash = "FD9D69826064D042CDA654A1CBFAC20A326A5DEBE47DB72BC76EC54CF1C7C71C";
 
     private const uint RomOrigin = 0x40_0000;
 
@@ -1408,27 +1408,54 @@ public sealed class MacPlusRomSourceTests
     private static short[] Rectangle(MacDrawingCalls calls, uint address) =>
         [calls.At(address), calls.At(address + 2), calls.At(address + 4), calls.At(address + 6)];
 
-    // The routines of a module whose documentation has a Keeps section.
-    private static IEnumerable<string> RoutinesWithKeeps(string module)
+    /// <summary>
+    ///  Gets the routines of a module whose documentation has a <c>Keeps:</c> section.
+    /// </summary>
+    /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
+    /// <returns>Their names.</returns>
+    internal static IEnumerable<string> RoutinesWithKeeps(string module) =>
+        EntriesWithKeeps(module).Where(name => !name.Contains(':'));
+
+    /// <summary>
+    ///  Gets the routines of a module, and the entries inside of them, whose documentation has a <c>Keeps:</c> section.
+    /// </summary>
+    /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
+    /// <returns>Their names, with the routine's before an entry's.</returns>
+    internal static IEnumerable<string> EntriesWithKeeps(string module)
     {
         bool keeps = false;
-        foreach (string line in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
+        string routine = "";
+        foreach (string text in File.ReadLines(Path.Join(SourceFolder, $"PlusRom.{module}.asm")))
         {
+            string line = text.Trim();
             if (line.StartsWith(";; Keeps:", StringComparison.Ordinal))
             {
                 keeps = true;
             }
-            else if (line.StartsWith(".proc ", StringComparison.Ordinal)
-                || (line.EndsWith(':') && line[0] is not (';' or ' ')))
+            else if (line == ".endproc")
+            {
+                routine = "";
+            }
+            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
+            {
+                routine = line[6..];
+                if (keeps) { yield return routine; }
+                keeps = false;
+            }
+            else if (line.EndsWith(':') && line[0] != ';')
             {
                 // Some routines go on into the next one, and are only a label.
-                if (keeps) { yield return line.EndsWith(':') ? line[..^1] : line[6..]; }
+                if (keeps) { yield return routine.Length == 0 ? line[..^1] : $"{routine}::{line[..^1]}"; }
                 keeps = false;
             }
         }
     }
 
-    private static AssemblyResult Assemble() =>
+    /// <summary>
+    ///  Assembles the source.
+    /// </summary>
+    /// <returns>The result.</returns>
+    internal static AssemblyResult Assemble() =>
         MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"));
 
     // The top frame's source file and line.

@@ -55,7 +55,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
 | The Atari ST's keyboard's program (`src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard*.asm`) | Written in the style | [IntelligentKeyboard.md](IntelligentKeyboard.md) |
-| The Macintosh Plus's ROM, revision 3 (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Being written in the style, from the ROM's start on: reset, startup, self-test, system errors, the ROM's debuggers, interrupts, cursor, trap dispatcher, Device Manager, keyboard driver, events, the File Manager, QuickDraw and the Font Manager so far | [MacPlusRom.md](MacPlusRom.md) |
+| The Macintosh Plus's ROM, revision 3 (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Being written in the style, from the ROM's start on: reset, startup, self-test, system errors, the ROM's debuggers, interrupts, cursor, trap dispatcher, Device Manager, keyboard driver, events, the File Manager, QuickDraw, the Font Manager and the Toolbox's managers so far | [MacPlusRom.md](MacPlusRom.md) |
 | The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
 | The TI-99/4A's console GROM 0 (`src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`), in GPL | Written in the style | [Ti99Monitor.md](Ti99Monitor.md) |
 | The TI-99/4A's console GROMs 1 and 2, TI BASIC (`src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`), in GPL | Written in the style | [Ti99Basic.md](Ti99Basic.md) |

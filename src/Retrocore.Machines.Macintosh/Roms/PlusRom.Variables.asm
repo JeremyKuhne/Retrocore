@@ -18,6 +18,9 @@ Debugger = $0120
 ;; Nonzero while the disk driver reads to compare with memory: a byte. The startup clears the long here.
 ComparingRead = $012C
 
+;; Not 0 to have <LoadSeg> call the debugger before the segment's routine runs: a byte.
+BreakOnLoad = $012D
+
 ;; The last speed the disk driver set for a 400K drive, or -1 for none: a word.
 LastDriveSpeed = $0138
 
@@ -113,6 +116,18 @@ NoCharacter = $02F9
 
 ;; The address of the first of the drive speed's bytes, which are among the sound's words at the end of memory.
 SpeedBytes = $0312
+
+;; The word of flags that <InitZoneRoutine> gives a new heap zone, <Zone::FLAGS>.
+ZoneFlags = $0326
+
+;; The data of a block that is being made larger, which a grow zone function must leave where it is, or 0. <GZRootHnd>
+;; is its handle, or 0 for a nonrelocatable one.
+;; Also: gzRootPtr (INSIDEMAC2)
+GrowRootBlock = $032C
+
+;; A handle to the relocatable block that is being moved, which a grow zone function must not release, or 0.
+;; Also: gzMoveHnd (INSIDEMAC2)
+MovedHandle = $0330
 
 ;; A routine that <DrawAlertBox> goes to once instead of drawing a system error's alert, or not above 0 for none. Its
 ;; top bit is set when it has.
@@ -227,6 +242,33 @@ DiskSwitchHook = $03EA
 ;; The volume control block of the volume that the File Manager's last call used, for <AskForDisk>.
 CallVolume = $03EE
 
+;; Where <SystemTable> has <ClockCommand>.
+ClockCommandVector = $054C
+
+;; Where <SystemTable> has <StartProgram>.
+StartProgramVector = $07E0
+
+;; The routine behind <LoadAtOnce>, which a System can change: trap $A0F9's entry.
+LoadAtOnceVector = $07E4
+
+;; The routine behind <UpdateResFileRoutine>'s compaction, which a System can change: trap $A0FA's entry.
+CompactVector = $07E8
+
+;; The routine behind <OpenResourceMap>, which a System can change: trap $A0FB's entry.
+OpenMapVector = $07EC
+
+;; The routine behind <LoadData>, which a System can change: trap $A0FC's entry.
+LoadDataVector = $07F0
+
+;; The routine behind <MeasureLine>, which a System can change: trap $A0FD's entry.
+MeasureLineVector = $07F4
+
+;; The routine behind <FindWord>, which a System can change: trap $A0FE's entry.
+FindWordVector = $07F8
+
+;; The routine behind <FindLineEnd>, which a System can change: trap $A0FF's entry.
+FindLineEndVector = $07FC
+
 ;; Eight routines that draw and hide the cursor, set from <CursorVectors>.
 CursorRoutines = $0800
 
@@ -315,11 +357,58 @@ SwapFontRoutine = $08E0
 ;; Nonzero until QuickDraw is set up: a byte.
 NoQuickDraw = $08F3
 
+;; Whether a program is being launched, $FF00, or chained to, 0: a word.
+IsLaunch = $0902
+
+;; A handle to segment 0 of the program that is being started, a <SegmentZero>.
+SegmentZeroHandle = $0930
+
+;; What <ExitToShell> gives <ChainRoutine::LaunchRoutine> to start the Finder, 8 bytes: a <LaunchBlock> up to its
+;; options.
+FinderLaunch = $093A
+
 ;; The name of the scrap's file, which <ScrapName> points at: 16 bytes.
 ScrapNameText = $0970
 
+;; The <BitMap> of the icon that <PlotIconRoutine> draws, 14 bytes.
+IconImage = $0A0E
+
+;; The <WindowRecord::KIND> of the window that <CurDeactive> got last, or of a front window that was closed since:
+;; a word.
+DeactivatedKind = $0A22
+
+;; A handle to what was on the screen under the menu that is open.
+UnderMenu = $0A28
+
+;; What a Toolbox routine tells another that it calls: a word. <SelectWindow> and <BringToFront> have the first byte 0,
+;; but it isn't 0 for the calls of <MoveWindow> and <ZoomWindow>, which paint the window themselves. For <DragControl>
+;; it is 0, and not 0 while <TrackControl> has it drag a scroll bar's box.
+ToolboxFlag = $0A44
+
+;; The routine that <TrackControl> has <DragControl> call while a control's part is dragged, or 0.
+DragAction = $0A46
+
+;; The state of the floating point arithmetic: a word. <InitAllPacksRoutine> sets it to 0, and package 4 uses it.
+FloatingState = $0A4A
+
+;; The routine that is called when floating point arithmetic is to stop at an error.
+FloatingHaltVector = $0A4C
+
+;; Bit 7 is set while <SystemTaskRoutine> gives the desk accessories their time: a byte.
+InSystemTask = $0A62
+
+;; A routine that <SystemClick> calls for a click in the close box of a desk accessory's window, or 0 for it to close
+;; the accessory.
+AccessoryCloseHook = $0A88
+
+;; What <TextRecord::WORD_BREAK> of a new text gets: the routine that finds if a character ends a word.
+WordBreakRoutine = $0AF6
+
 ;; Code that <AskForDisk> makes to repeat a call: its trap word and a return.
 RepeatedTrap = $0B00
+
+;; A handle to the map of the ROM's resources.
+RomMapHandle = $0B06
 
 ;; The address of the drive speed's bytes that the disk driver writes, which the startup sets as <SpeedBytes>.
 SpeedBytesInUse = $0B0A
@@ -346,11 +435,35 @@ StartupRegisters = $0B36
 ;; The width added to each space when the fonts' widths were last looked up, or -1 to have them looked up again.
 LastExtraSpace = $0B4C
 
-;; Where TextEdit starts when it breaks a text into lines again: a byte, 0 for the start of the selection.
+;; Where the Resource Manager found a resource last, a <FoundResource>. While a file is opened, its first long is how
+;; many bytes of resources <LoadAtOnce> can read together, or 0.
+LastResource = $0B80
+
+;; Whether the Resource Manager's call looks only in the current file: a byte.
+OneFileOnly = $0B9A
+
+;; What <OneFileOnly> was for <LastIndex>: a byte.
+LastOneFileOnly = $0B9B
+
+;; The index that <GetIndResourceRoutine> takes to follow <LastResource>, or -1: a word.
+LastIndex = $0B9C
+
+;; What <OpenResFileRoutine> may do with the file, <IoParam::PERMISSION>: a byte, which it clears.
+ResourcePermission = $0BA4
+
+;; Where TextEdit starts to draw after it has broken a text at the left into lines again: a byte, more than 0 for the
+;; character before the word at the change, 0 for that before the start of the selection, and less than 0 for the
+;; line's start.
 LineBreakStart = $0BA5
 
 ;; A word the startup clears, and nothing else in the ROM uses.
 Variable0BAC = $0BAC
+
+;; The highest address that a heap zone under the stack ends at, or <ApplLimit> if that was set later: a long.
+HeapCeiling = $0BAE
+
+;; Not 0 to have <LoadSeg> move a segment to the end of the heap before it locks it there: a byte.
+MoveSegmentsHigh = $0BB2
 
 ;; Not 0 to go by a font family's own widths for styles on devices other than the screen, too: a byte that nothing in
 ;; the ROM sets.
@@ -378,6 +491,16 @@ FontDeviceTable = $09B2
 
 ;; The number of the family of <LastFOND>, or of a font without a family: a word, -1 for none.
 LastFamily = $0BC6
+
+;; The handles of the packages 8 to 15, which are resources.
+MorePackageHandles = $0BC8
+
+;; The routine that <CallMethod> goes to if no class has the routine.
+MissingMethod = $0BE8
+
+;; A handle to a word for each class of a program in Object Pascal: the number of the class that it comes from, or 0.
+;; The class's number is where its word is.
+ClassTable = $0BEC
 
 ;; Not 0 if the widths in use are fractional: a byte.
 FractionalWidths = $0BF5

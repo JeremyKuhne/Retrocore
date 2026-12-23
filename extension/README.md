@@ -145,9 +145,12 @@ The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROM
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
-menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. Start Machine starts it
-bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
-image of up to 8 KB) or with a `.wav` tape
+menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
+TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
+no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
+lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
+bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a standard, paged
+or Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
 program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
@@ -170,15 +173,15 @@ whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended
 RAM a `cartridgeRam` file keeps between sessions; other boards come later. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
-press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER. The arrow keys, Delete, Insert, Esc
-(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys, and the panel has buttons for
+press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER, and on the 99/4, which has none. The arrow keys, Delete, Insert, Esc
+(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys (the 99/4's are on SHIFT), and the panel has buttons for
 ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
 numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
 keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
 false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
-of its own beside the TMS 9900's, when the console's ROM is TI's: its PC and status byte, its calls, and the console
+of its own beside the TMS 9900's, when the console's ROM is the 99/4A's: its PC and status byte, its calls, and the console
 GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
 the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
 is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.
@@ -193,7 +196,7 @@ the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commo
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco
-Adam, the Xerox Alto II or I, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
+Adam, the Xerox Alto II or I, and the TI-99/4A, 99/4QI and 99/4. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
 which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in

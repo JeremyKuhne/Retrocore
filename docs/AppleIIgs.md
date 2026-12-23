@@ -59,14 +59,16 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 ## Cards
 
 **Add Card** on an empty slot in the Retro Devices view, or in the desktop app's machine pane, puts in a 16- or
-13-sector Disk II controller, a Mockingboard or a ProFile card, and **Remove Card** takes it out; the cards are kept
-with the saved machine. Each slot has built-in firmware too, such as the mouse's in slot 4 and the 3.5-inch drives' in
-slot 5, and the Control Panel's Slots setting chooses which of the two the firmware uses. A card that goes in, as at
-each launch that has it, sets its slot to Your Card, and one that comes out sets it back, but for slot 7, whose standard
-setting is Your Card. The firmware reads the settings only as the power comes on: a slot that was a card's at the last
-start uses a card added while the machine runs at once, and another waits for the next start, for which Control-Open
-Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file with the others, so a slot stays the
-card's in a later launch that has no card there, until the Control Panel changes it.
+13-sector Disk II controller, a Mockingboard, a ProFile card or a [3.5 controller with Apple's
+firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and 1440K disks too, and **Remove Card**
+takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in
+slot 4 and the 3.5-inch drives' in slot 5, and the Control Panel's Slots setting chooses which of the two the firmware
+uses. A card that goes in, as at each launch that has it, sets its slot to Your Card, and one that comes out sets it
+back, but for slot 7, whose standard setting is Your Card. The firmware reads the settings only as the power comes on:
+a slot that was a card's at the last start uses a card added while the machine runs at once, and another waits for the
+next start, for which Control-Open Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file
+with the others, so a slot stays the card's in a later launch that has no card there, until the Control Panel changes
+it.
 
 ## The keyboard and mouse
 
@@ -94,8 +96,14 @@ and sets its button with `pressed`.
   `gsos Open` stops at one, or with a log message traces them
   ([Breakpoints.md](Breakpoints.md#toolbox-and-gsos-call-breakpoints)). Stepping over an inline GS/OS call goes past
   its parameters.
+- Retrocore Memory names the parts of banks `$E0` and `$E1`: the screens, with the line and byte, and what the
+  firmware keeps there, such as the battery RAM's copy at `$E1/02C0`, by Apple's memory map of May 1986. A byte that
+  the source of the ROM names, such as `BlinkCount` at `$E1/0145` or, on ROM 01, `SettingBorder` at `$E1/02DC`, has that
+  name, and an expression can use it.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
-  and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
+  and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5 controller's drives are named by its slot, as
+  `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
+  3.5-inch disk that the machine ejects is kept for you to save.
 
 ## AppleSoft
 
@@ -263,4 +271,3 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - The source of what is not AppleSoft, the Monitor or the 80-column firmware in ROMs 00 and 03. ROM 01's is complete.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
-- The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

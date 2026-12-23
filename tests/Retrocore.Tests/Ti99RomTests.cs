@@ -34,6 +34,12 @@ public partial class Ti99RomTests
         "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
     ];
 
+    private static readonly string[] s_original =
+    [
+        "ti99_4/994_rom_hb.u610", "ti99_4/994_rom_lb.u611",
+        "ti99_4/994_grom0.u500", "ti99_4/994_grom1.u501", "ti99_4/994_grom2.u502"
+    ];
+
     private static string RomRoot => Environment.GetEnvironmentVariable("RETROCORE_TI99_ROMS")
         ?? Path.Join(ExternalTestData.Root, "ti99-roms", "extract");
 
@@ -69,7 +75,8 @@ public partial class Ti99RomTests
     {
         const string Program = "IN ROM";
         bool qi = model == "99-4qi";
-        using Ti99DebugTarget target = Launch(new() { ["model"] = model, ["video"] = video }, qi);
+        string[] dumps = qi ? [.. s_console, "ti99_4qi/994qi_grom0.u29"] : s_console;
+        using Ti99DebugTarget target = Launch(new() { ["model"] = model, ["video"] = video }, dumps);
         Ti99Machine machine = target.Machine;
 
         // The cartridge's header at >6000 has its list of programs at >6010: no next one, a start and a name.
@@ -96,6 +103,63 @@ public partial class Ti99RomTests
         string menu = string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
         menu.Should().Contain("1 FOR TI BASIC");
         menu.Contains("2 FOR IN ROM", StringComparison.Ordinal).Should().Be(!qi);
+    }
+
+    /// <summary>
+    ///  The TI-99/4 of 1979 runs its own ROMs: its title screen, its menu with Equation Calculator, and its TI BASIC, with
+    ///  every character and the keys that edit from its 40-key keyboard, both joysticks and a disk.
+    /// </summary>
+    [TestMethod]
+    public void TheOriginalConsoleRunsTiBasic()
+    {
+        const string Left = "\u0088", Insert = "\u0084", Erase = "\u0087", Clear = "\u0082", Quit = "\u0085";
+        RequireDumps(s_original);
+        using Ti99DebugTarget target = Launch(new() { ["model"] = "99-4", ["diskController"] = true }, s_original);
+        Ti99Machine machine = target.Machine;
+        string Shown() => string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
+        machine.Run(4 * Second);
+        Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN").And.Contain("1979  TEXAS INSTRUMENTS");
+        Type(machine, " ");
+        machine.Run(Second);
+        Shown().Should().Contain("1 FOR TI BASIC").And.Contain("2 FOR EQUATION CALCULATOR");
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Shown().Should().Contain("TI BASIC READY");
+
+        Type(machine, "10 REM !\"#$%&'()*+,-./\r20 REM 0123456789:;<=>?@^_\r30 REM ABCDEFGHIJKLM\r");
+        Type(machine, "40 REM NOPQRSTUVWXYZ\r50 FOR I=1 TO 500\r60 NEXT I\r70 INPUT A$\r80 PRINT A$&\"-OK\";2^3\r");
+        Type(machine, "RUN\rtyped early\r");
+        machine.Run(Second);
+        Shown().Should().Contain(">10 REM !\"#$%&'()*+,-./ ")
+            .And.Contain(">20 REM 0123456789:;<=>?@^_ ")
+            .And.Contain(">30 REM ABCDEFGHIJKLM ")
+            .And.Contain(">40 REM NOPQRSTUVWXYZ ")
+            .And.Contain("TYPED EARLY-OK 8");
+
+        Type(machine, $"NEW\rLOST{Erase}10 PRINT \"GOD\"{Left}{Left}{Insert}O\r20 GOTO 20\rRUN\r");
+        machine.Run(Second);
+        Type(machine, Clear);
+        machine.Run(Second);
+        Shown().Should().Contain("10 PRINT \"GOOD\"").And.Contain("BREAKPOINT AT 20").And.NotContain("LOST");
+
+        machine.DiskController.Should().NotBeNull();
+        machine.DiskController.Insert(0, Ti99DiskFormat.Read(FormattedDisk()));
+        Type(machine, "NEW\r10 CALL JOYST(1,A,B)\r20 CALL JOYST(2,C,D)\r30 CALL KEY(1,E,F)\r");
+        Type(machine, "40 CALL KEY(2,G,H)\r50 PRINT A;B;C;D;E;G\rSAVE DSK1.STICKS\rNEW\rOLD DSK1.STICKS\r");
+        target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true, ["right"] = true, ["fire"] = true });
+        target.ApplyControllers(
+        [
+            new("One", 0, 0, ControllerButtons.None),
+            new("Two", -32768, 32767, ControllerButtons.West)
+        ]);
+
+        Type(machine, "RUN\r");
+        machine.Run(3 * Second);
+        Shown().Should().Contain(" 4  4 -4 -4  18  18 ");
+
+        Type(machine, Quit);
+        machine.Run(4 * Second);
+        Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN");
     }
 
     /// <summary>
@@ -482,10 +546,9 @@ public partial class Ti99RomTests
     /// <summary>
     ///  Launches the machine on the console's dumps, or without them on the SDK's build.
     /// </summary>
-    private static Ti99DebugTarget Launch(JsonObject args, bool qi = false)
+    private static Ti99DebugTarget Launch(JsonObject args, string[]? dumps = null)
     {
-        string[] dumps = qi ? [.. s_console, "ti99_4qi/994qi_grom0.u29"] : s_console;
-        if (dumps.All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
+        if ((dumps ?? s_console).All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
         else { args["roms"] = "sdk"; }
         args["sound"] = "off";
         args["controllers"] = false;

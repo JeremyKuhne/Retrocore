@@ -172,7 +172,7 @@ internal sealed partial class CocoDebugTarget
     /// </remarks>
     public override IReadOnlyList<DebugRegion> Regions =>
     [
-        .. (_machine.Configuration.Board.HighRom ? s_highRomRegions : s_regions).Select(region => region.Kind != "rom" || region.Start >= 0xFF00 ? region : ReadArea(region.Start) switch
+        .. (_machine.Configuration.Board.HighRom ? s_highRomRegions : s_regions).Select(region => region.Kind != "rom" || region.Start >= 0xFF00 ? region : ReadArea((uint)region.Start) switch
         {
             CocoMemoryArea.Ram => region with { Name = "RAM, which the map puts over the ROM", Kind = "ram" },
             CocoMemoryArea.ExtendedBasic => region with { Name = Coco3 ? "Internal ROM, lower half" : ExtendedName },

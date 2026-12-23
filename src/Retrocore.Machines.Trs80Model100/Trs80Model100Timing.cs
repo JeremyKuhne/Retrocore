@@ -12,7 +12,7 @@ public static class Trs80Model100Timing
     /// <summary>
     ///  The 80C85's clock: the 4.9152 MHz crystal divided by two, 2.4576 MHz.
     /// </summary>
-    public const int ClockHertz = 2_457_600;
+    public const int ClockHertz = Media.Trs80.Trs80Model100Tape.ClockHertz;
 
     /// <summary>
     ///  The CPU cycles in one 60 Hz frame of the display.

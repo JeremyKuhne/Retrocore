@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Media;
 using System.Buffers.Binary;
 
-namespace Retrocore.Machines.Trs80Model100;
+namespace Retrocore.Media.Trs80;
 
 /// <summary>
 ///  A cassette recording as the Model 100 sees it: the level the tape starts at, and the time between each change of
@@ -28,6 +27,11 @@ public sealed class Trs80Model100Tape : IMedium
     ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its starting level, then its half cycles.
     /// </summary>
     public const string SnapshotKind = "model100-half-cycles";
+
+    /// <summary>
+    ///  The 80C85's cycles a second, which a half cycle's length is counted in.
+    /// </summary>
+    public const int ClockHertz = 2_457_600;
 
     private readonly List<int> _halves;
     private bool _writeProtected;
@@ -81,7 +85,7 @@ public sealed class Trs80Model100Tape : IMedium
     ///  Sets the level a recording starts at, before its first change.
     /// </summary>
     /// <param name="high">The level.</param>
-    internal void Start(bool high)
+    public void Start(bool high)
     {
         if (_halves.Count != 0 || StartsHigh == high) { return; }
         StartsHigh = high;
@@ -92,7 +96,7 @@ public sealed class Trs80Model100Tape : IMedium
     ///  Adds a half cycle to a recording.
     /// </summary>
     /// <param name="cycles">Its length.</param>
-    internal void Add(long cycles)
+    public void Add(long cycles)
     {
         _halves.Add((int)Math.Clamp(cycles, 1, int.MaxValue));
         Version++;
@@ -201,8 +205,17 @@ public sealed class Trs80Model100Tape : IMedium
             int value = file.Sample(index);
             if (high ? value > -Hysteresis : value < Hysteresis) { continue; }
             high = !high;
-            long cycle = (long)index * Trs80Model100Timing.ClockHertz / file.SampleRate;
-            halves.Add((int)Math.Max(1, cycle - last));
+            long cycle = (long)index * ClockHertz / file.SampleRate;
+            long length = Math.Max(1, cycle - last);
+
+            // A quiet of more than 14 minutes is more cycles than one half cycle holds, so it is several, an odd number, which leave the level as one does.
+            for (; length > int.MaxValue; length -= 1L << 31)
+            {
+                halves.Add(1 << 30);
+                halves.Add(1 << 30);
+            }
+
+            halves.Add((int)Math.Max(1, length));
             last = cycle;
         }
 
@@ -218,7 +231,7 @@ public sealed class Trs80Model100Tape : IMedium
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rate);
         const short Amplitude = 16000;
-        long samples = (Cycles * rate / Trs80Model100Timing.ClockHertz) + 1;
+        long samples = (Cycles * rate / ClockHertz) + 1;
         byte[] wave = WaveFile.Create(samples, rate);
 
         // Each change lands on the sample its cycle falls in, so lengths do not drift.
@@ -228,7 +241,7 @@ public sealed class Trs80Model100Tape : IMedium
         foreach (int half in _halves)
         {
             cycle += half;
-            long end = cycle * rate / Trs80Model100Timing.ClockHertz;
+            long end = cycle * rate / ClockHertz;
             for (; sample < end; sample++)
             {
                 WaveFile.Put(wave, sample, high ? Amplitude : (short)-Amplitude);

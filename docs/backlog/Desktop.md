@@ -89,7 +89,7 @@ closing or dragging it never moves or resizes the machine's picture.
   there; a right-click has everything the drive's row in Drives has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in Drives, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
-- **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the Switch Machine
+- **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
   picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the quick starts, newest first, which are not saved yet;
   - **Starred**: the starred machines from Recent and Saved;
@@ -257,7 +257,17 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
 - **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the Drives
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
   cards and media could not be put back). The pane has VS Code's 35 pixel title, RETROCORE or SETTINGS.
-- **VS Code's own widgets**: the quick pick (Switch Machine, a setting's values, Add Card), the modal dialog (Save over
+- **The machine picker** (`MachinePicker`), which New Machine, Switch Machine and Start Machine share in place of the
+  extension's quick pick, as the catalog outgrew one list: the makers on the left, with **Recent** (the machine shown
+  and the recent quick starts') first, and the chosen maker's machines on the right, each with its processor and
+  memory. It opens on Recent once that has two machines, and until then on the shown machine's maker. The versions of
+  a machine, such as the enhanced and original IIe, are buttons on one row (under it in a narrow or zoomed window),
+  and the selected one's full description is at the bottom. The search takes nicknames and words in any order,
+  whatever their punctuation (`c64`, `mac plus`, `trs80 level 1`). Among the makers' machines Up and Down go on from
+  one maker to the next, and Tab and Page Up and Page Down go by maker; in what a search found, the arrows and page
+  keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a
+  test checks that it has every machine of the catalog.
+- **VS Code's own widgets**: the quick pick (a setting's values, Add Card), the modal dialog (Save over
   an image, Remove Card with disks in it, Reset Saved Machine), and error and information notifications at the bottom
   right.
 
@@ -276,7 +286,7 @@ What the extension's views and panel do, the desktop app does, with the extensio
 | The mouse card: a click captures the pointer, Esc lets it go | The pointer over the picture is the mouse, mapped onto the bounds the program set: no capture, no Esc, and no platform calls |
 | A session that ended: its last picture dimmed, with Restart and Start Machine | An off machine's last picture dimmed over black, with Start This Machine and Switch Machine |
 
-`--tour folder` walks the window through these (running, a row selected, off, Switch Machine, a setting, a card
+`--tour folder` walks the window through these (running, a row selected, off, Switch Machine with a search, a setting, a card
 added, a dialog, a notification, the light theme, the settings, a TRS-80 and a crashed 64) and saves a picture of the window at
 each, so the look can be checked without a person at the keyboard; `--tour-disk image` adds a disk inserted, booted
 from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's

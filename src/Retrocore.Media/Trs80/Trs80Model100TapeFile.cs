@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Trs80Model100;
+namespace Retrocore.Media.Trs80;
 
 /// <summary>
 ///  A file on a Model 100's tape: its name, its kind, and its bytes as RAM holds them.

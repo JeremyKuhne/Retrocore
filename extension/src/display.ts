@@ -969,7 +969,7 @@ function showKeys(){
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
-        :machine()==='atarist'?'Audio output (YM2149 sound)'
+        :machine()==='atarist'?'Audio output (YM2149 and STE sampled sound)'
         :'Audio output';
     for(const button of [0,1]){
         const element=document.querySelector('[data-button="'+button+'"]');

@@ -23,7 +23,7 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
-///   the machine's follows. Other machines' tapes are recognized by their formats, but their files are not listed yet.
+///   the machine's follows. A Model 100's is a recording of its sound. Other machines' tapes are recognized by their formats, but their files are not listed yet.
 ///  </para>
 /// </remarks>
 public static class MediaRecognizer
@@ -225,7 +225,11 @@ public static class MediaRecognizer
         if (T64Format.IsT64(image)) { return Or("T64", []); }
         if (TapFormat.IsTap(image)) { return Or("TAP", []); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
-        if (image.AsSpan().StartsWith("RIFF"u8)) { return Or("WAV", []); }
+        if (image.AsSpan().StartsWith("RIFF"u8))
+        {
+            return Or("WAV", Attempt(() => Model100TapeFiles.Open(image)) is { } recording ? [new("WAV", [recording], [])] : []);
+        }
+
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;

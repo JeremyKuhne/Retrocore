@@ -1,29 +1,32 @@
 # The Atari ST
 
 Retrocore's Atari ST is [`StMachine`](../src/Retrocore.Machines.AtariST/StMachine.cs): Atari's 520ST and 1040ST of 1985
-and 1986 and Mega ST of 1987, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and its GEM desktop in ROM. It has
-the ST's screens, 320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and white; its YM2149 sound chip; a
-keyboard whose own microcomputer runs Atari's firmware; a mouse and two joysticks; two 3½-inch floppy drives; and
-printer, serial and MIDI ports. The Mega ST adds the blitter, which moves blocks of the screen, and a clock. This guide
+and 1986, Mega ST of 1987 and STE of 1989, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and its GEM desktop
+in ROM. It has the ST's screens, 320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and white; its YM2149
+sound chip; a keyboard whose own microcomputer runs Atari's firmware; a mouse and two joysticks; two 3½-inch floppy
+drives; and printer, serial and MIDI ports. The Mega ST adds the blitter, which moves blocks of the screen, and a clock,
+and the [STE](#the-ste) the blitter, 4096 colors, scrolling, sampled sound and two more controller ports. This guide
 covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how the machine was worked
 out from Atari's documents, and the models that come next.
 
 ## Launching
 
-**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST** and the **Atari
-Mega ST**, which start as they are or with a disk image in drive A. The desktop app's **Open a Disk or Game** starts an
-Atari ST with an `.st` or `.msa` disk. A launch configuration has `"machine": "atarist"`, with `"model": "megast"` for
-the Mega ST, and a project's target is `atarist` or `megast`, with `68000` as its CPU.
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
+ST** and the **Atari STE**, which start as they are or with a disk image in drive A. The desktop app's **Open a Disk or
+Game** starts an Atari ST with an `.st` or `.msa` disk. A launch configuration has `"machine": "atarist"`, with
+`"model": "megast"` for the Mega ST or `"ste"` for the STE, and a project's target is `atarist`, `megast` or `atariste`,
+with `68000` as its CPU.
 
 The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `tos104.bin`, TOS's, and `keyboard.u1`,
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
-`atarist-roms/extract` folder, there or in its `st` folder. The SDK can't build them yet, so a launch needs them.
+`atarist-roms/extract` folder, there or in its `st` folder. The STE's are those of the `ste` set, `tos106.bin` or
+`tos162.bin` and `keyboard.u1`, there or in its `ste` folder. The SDK can't build them yet, so a launch needs them.
 
 | Option | What it does |
 | --- | --- |
-| `model` | `st` (the default) or `megast`. |
-| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two. |
-| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096. |
+| `model` | `st` (the default), `megast` or `ste`. |
+| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two, and the STE `1.06` or `1.62` (its default). |
+| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096. |
 | `time` | The Mega ST's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
@@ -32,11 +35,12 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 | `programFiles` | Files to put on the disk beside the `executable`. |
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
 | `sound` | `speaker` (the default) or `off`. |
-| `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without; else 0. |
+| `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, and about 15 and 43 on the STE; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
 
-**Put a disk in drive A.** With none, TOS keeps trying the drive, and takes about a minute to draw the desktop. With any
-readable disk it takes a few seconds.
+**Put a disk in drive A.** With none, TOS keeps trying the drive, and takes about a minute to draw the desktop, or 40
+seconds on the STE. With any readable disk it takes a few seconds. The STE's waits first for a hard disk to answer,
+until ten seconds after power-on.
 
 A launch stops where the 68000's reset exception enters the ROM, unless it starts something.
 
@@ -44,16 +48,16 @@ A launch stops where the 68000's reset exception enters the ROM, unless it start
 
 `executable` starts a program built for the ST, as a double click on the desktop does. It goes on a new disk in drive A,
 with its `.RSC` file, if one of its name is beside it, the `programFiles`, and the `DESKTOP.INF` that the desktop of TOS
-1.04 writes to start a program by itself, so `tos` must be `1.04`, `disks` can have only drive B's, and there can be no
-hard disk: the debugger takes out one that a saved machine has. A `.ttp` is on it as a `.TOS`, since the desktop would
-ask for its command line, and a name that GEMDOS can't have, of more than 8 characters and 3, or one with an `@`,
-becomes `PROGRAM.PRG` or `PROGRAM.TOS`. The disk holds 711 KB. It is in no file of the host's until it is saved from the
-drive.
+1.04 writes to start a program by itself, so `tos` must be `1.04`, or either of the STE's, `disks` can have only drive
+B's, and there can be no hard disk: the debugger takes out one that a saved machine has. A `.ttp` is on it as a `.TOS`,
+since the desktop would ask for its command line, and a name that GEMDOS can't have, of more than 8 characters and 3, or
+one with an `@`, becomes `PROGRAM.PRG` or `PROGRAM.TOS`. The disk holds 711 KB. It is in no file of the host's until it
+is saved from the drive.
 
-The launch stops at the program's first instruction, about 7 seconds after power-on in the machine's time, or more for a
-long one. The symbols in the file name its addresses in breakpoints, expressions, the listing and the call stack: the
-assemblers' and linkers' usual 14-byte ones, and the long names of HiSoft's (GenST's `OPT X+`). There are no source
-lines.
+The launch stops at the program's first instruction, about 7 seconds after power-on in the machine's time, 16 on the
+STE, or more for a long one. The symbols in the file name its addresses in breakpoints, expressions, the listing and the
+call stack: the assemblers' and linkers' usual 14-byte ones, and the long names of HiSoft's (GenST's `OPT X+`). There
+are no source lines.
 
 `source` and `program` load code into RAM at `$010000` by default once TOS has drawn its desktop, and the PC is set to
 that address. The program is not one GEMDOS started: it runs in supervisor mode, so that it can reach the chips, and it
@@ -89,9 +93,25 @@ for a program that needs the arrows or Control.
 
 ## The blitter
 
-TOS 1.02 and later find the Mega ST's blitter and use it to draw, unless **Blitter** in the desktop's Options menu is
-turned off. The 68000 waits while the blitter has the bus, so an instruction that starts or meets a transfer can take
-much longer than usual, and in the blitter's HOG mode until the transfer is done.
+TOS 1.02 and later find the Mega ST's and STE's blitter and use it to draw, unless **Blitter** in the desktop's Options
+menu is turned off. The 68000 waits while the blitter has the bus, so an instruction that starts or meets a transfer can
+take much longer than usual, and in the blitter's HOG mode until the transfer is done.
+
+## The STE
+
+What the STE adds has registers of its own, which Atari's *STE Developer Addendum* describes:
+
+- **Colors:** each of red, green and blue has 16 levels, whose lowest bit is above its other three in the palette's
+  register, so the ST's colors stay as they were.
+- **Scrolling:** the screen can start at any word (`$FF820D`), a line can be longer in memory than on the screen
+  (`$FF820F`), and it can start up to 15 pixels into its first words (`$FF8265`). A program can also write the address
+  the video has reached.
+- **Sampled sound:** frames of 8-bit samples, in mono or stereo, at 6,258 to 50,066 a second, play from memory at
+  `$FF8900` without the 68000's help. A volume control on a serial line (`$FF8922`) sets the levels of the output, which
+  is in stereo. Its bass and treble are kept and not heard.
+- **Controller ports:** four joysticks and four paddles are read at `$FF9200`. The key bar's **Joystick** is for the
+  keyboard's two ports, as on the ST; a client can hold these with `retro/joystick`, whose ports 3 to 6 are joysticks 0
+  to 3. There is no light gun.
 
 ## Disks and ports
 
@@ -101,13 +121,13 @@ serial port and MIDI IN take what the host sends ([Devices](Devices.md)).
 
 ## Hard disks
 
-A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host makes
-blank ones, of 20 MB, the size of Atari's SH204, or of any size to 256 MB. TOS has no hard disk driver of its own, so a
-new disk needs Atari's:
+A hard disk on the ST's hard disk port, the Atari Computer System Interface, is a raw image of its blocks. The host
+makes blank ones, of 20 MB, the size of Atari's SH204, or of any size to 256 MB. TOS has no hard disk driver of its own,
+so a new disk needs Atari's:
 
 1. Start with a floppy of Atari's Hard Disk Utilities in drive A, whose `AUTO` folder starts the driver, `AHDI.PRG`.
-2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour for
-   20 MB; a blank disk needs only **Partition**.
+2. Partition the disk with `HDX.PRG`. Its **Format** also checks every block, which takes the ST a quarter of an hour
+   for 20 MB; a blank disk needs only **Partition**.
 3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
 
 The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time

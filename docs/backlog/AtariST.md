@@ -1,8 +1,8 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
 Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
-debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST does, with hard disks. The
-proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST, with hard disks, and phase 5's
+STE do. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -213,9 +213,10 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
 ## Shape in the code base
 
 A new machine project, `Retrocore.Machines.AtariST`, with `StMachine`, `StModel`, `StBus`, `StGlue`,
-`StMemoryController`, `StShifter`, `StDma`, `StBlitter`, `StKeyboard`, `StAudio` and `AcsiHostAdapter`, then `SteDmaSound`
-and `SteControllers`, `MegaSteCache` and `MegaSteControlUnit`, and `StBookIde`; `StDebugTarget` and `StTraps` in
-`Retrocore.Hosting`; the chips of decision 4; and the image formats and FAT volumes in `Retrocore.Media`.
+`StMemoryController`, `StShifter`, `StDma`, `StBlitter`, `StKeyboard`, `StAudio` and `AcsiHostAdapter`, the STE's
+`StSampledSound`, `StMicrowire`, `Lmc1992` and `StControllerPorts`, then `MegaSteCache` and `MegaSteControlUnit`, and
+`StBookIde`; `StDebugTarget` and `StTraps` in `Retrocore.Hosting`; the chips of decision 4; and the image formats and
+FAT volumes in `Retrocore.Media`.
 
 What it reuses:
 
@@ -328,8 +329,8 @@ used.
 - The blitter, in shared and HOG modes, the clock, 2 and 4 MB, and the launch's `model`: done. TOS 1.02 and 1.04 draw
   the same screens with the blitter as without it. TOS 1.04 settles what the manual leaves open: where the Y increment
   goes with NFSR, and that the source's X increment has a sign to set even for one word.
-- The hard disk port: done. A SCSI disk answers behind an adapter, as Atari's drives had an Adaptec controller behind one
-  [5]. Atari's HDX 3.5 formatted and partitioned a blank disk there and HINSTALL put the driver on it, and TOS 1.00,
+- The hard disk port: done. A SCSI disk answers behind an adapter, as Atari's drives had an Adaptec controller behind
+  one [5]. Atari's HDX 3.5 formatted and partitioned a blank disk there and HINSTALL put the driver on it, and TOS 1.00,
   1.02 and 1.04 start from it.
 
 ### 4. The rest of the debugger
@@ -343,7 +344,16 @@ used.
 
 ### 5. The STE
 
-- Its palette, scrolling, writable video address, sampled sound, the LMC1992, the controllers and TOS 1.06 and 1.62.
+- Its palette, scrolling, writable video address, sampled sound, the LMC1992, the controllers and TOS 1.06 and 1.62:
+  done. Both draw the screen that TOS 1.04 draws on the ST. TOS settles two things: a bank set too large repeats after
+  its own size, not as the ST's does, and the Microwire data register ends at 0, where the addendum has it end as it
+  began. MAME 0.289's `ste` has neither, and waits for the register for ever, so it is no oracle here.
+- Left: the light gun, the filters after the sound's converters, how the LMC1992's bass and treble sound, and the
+  controller ports' joysticks from the host's keys.
+- Readings without a document: writes to the video base's high bytes clear its low one; a scrolled line's extra words
+  are read before its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as
+  one to `$FF8265` does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's;
+  and one 8.011 MHz clock for all, where the STE's 68000 has 8.021 or 8.054 MHz.
 
 ### 6. The Mega STE and the portables
 

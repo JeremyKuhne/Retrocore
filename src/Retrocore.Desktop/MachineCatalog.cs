@@ -336,6 +336,15 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_megaStRam = new("ramKilobytes", "Memory",
         [new("2 MB", 2048, "The Mega ST 2"), new("4 MB", 4096, "The Mega ST 4")], 2048);
 
+    private static readonly MachineChoice s_steTos = new("tos", "TOS",
+        [new("1.62", "1.62", "January 1990"), new("1.06", "1.06", "July 1989")], "1.62");
+
+    private static readonly MachineChoice s_steRam = new("ramKilobytes", "Memory",
+        [new("1 MB", 1024, "The 1040STE"), new("512 KB", 512, "The 520STE"), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+
+    private static readonly MachineChoice s_steSound = new("sound", "Sound",
+        [new("On", "speaker", "The YM2149 and the sampled sound, in stereo"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_stMonitor = new("monitor", "Monitor",
     [
         new("Color", "color", "The SC1224: 320x200 in 16 colors and 640x200 in 4"),
@@ -367,7 +376,7 @@ internal static class MachineCatalog
         options.ToDictionary(option => option.Key, option => option.Value);
 
     /// <summary>
-    ///  Gets the machines, in the order Switch Machine lists them.
+    ///  Gets the machines, in the order the extension lists them; <see cref="MachineDirectory"/> has the picker's.
     /// </summary>
     internal static IReadOnlyList<CatalogMachine> Machines { get; } =
     [
@@ -615,6 +624,8 @@ internal static class MachineCatalog
             Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
             Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
+        new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
+            Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_steSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -781,6 +792,7 @@ internal static class MachineCatalog
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atarist"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
         ["megast"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
+        ["atariste"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
         ["altair"] = new(["dsk"], [], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),

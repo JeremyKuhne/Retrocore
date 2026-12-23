@@ -214,7 +214,7 @@ internal sealed class FileText
                     bool isRefused = _family switch
                     {
                         // Each of these ends or packs the text there.
-                        TextFamily.Cpm => value is 0 or EndOfText,
+                        TextFamily.Cpm or TextFamily.Model100 => value is 0 or EndOfText,
                         TextFamily.Pascal => value is 0 or 0x10 or (byte)'\n' or (byte)'\r' or >= 0x80,
                         _ => value == 0
                     };
@@ -369,7 +369,7 @@ internal sealed class FileText
         int both = text.Count([carriageReturn, lineFeed]);
         int returns = text.Count(carriageReturn) - both;
         int feeds = text.Count(lineFeed) - both;
-        if (both + returns + feeds == 0) { return _family == TextFamily.Cpm ? "\r\n" : "\r"; }
+        if (both + returns + feeds == 0) { return _family is TextFamily.Cpm or TextFamily.Model100 ? "\r\n" : "\r"; }
         return both >= Math.Max(returns, feeds) ? "\r\n" : returns >= feeds ? "\r" : "\n";
     }
 

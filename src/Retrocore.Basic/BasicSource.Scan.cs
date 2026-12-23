@@ -86,7 +86,7 @@ public sealed partial class BasicSource
                 diagnostics.Add(new(
                     index,
                     BasicSeverity.Warning,
-                    $"The line is longer than the {dialect.InputLimit} characters {dialect.DisplayName} lets you type; it can be stored, but not typed or edited on the machine.",
+                    $"The line is longer than the {dialect.InputLimit} characters {dialect.DisplayName} lets you type; it can be stored, but not {(dialect is TiExtendedBasicDialect ? "typed" : "typed or edited")} on the machine.",
                     dialect.InputLimit,
                     line.Length));
             }
@@ -161,6 +161,8 @@ public sealed partial class BasicSource
                 AtariBasicDialect => AtariBasicDialect.StatementOffsets(stored),
                 SmartBasicDialect => SmartBasicDialect.StatementOffsets(stored),
                 Level1Dialect => Level1Dialect.StatementOffsets(stored),
+
+                TiExtendedBasicDialect => TiExtendedBasicDialect.StatementOffsets(stored),
 
                 // A line has one statement.
                 TiBasicDialect => [0],

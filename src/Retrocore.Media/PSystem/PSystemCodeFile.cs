@@ -25,6 +25,10 @@ namespace Retrocore.Media;
 ///   word before Data_Size, Exit_IC, is where the code that returns is, and the code follows Data_Size, which is
 ///   negative when that is native code.
 ///  </para>
+///  <para>
+///   In an assembled segment that isn't linked yet each native procedure has a relocation list of its own, after its
+///   code, and its Exit_IC is the offset, in words, of the list's end.
+///  </para>
 /// </remarks>
 public sealed class PSystemCodeFile
 {
@@ -172,8 +176,9 @@ public sealed class PSystemCodeFile
         {
             order = length >= SegmentHeader && start != 0 ? Order(code[12..]) ?? throw Damaged(name) : throw Damaged(name);
             constants = PSystemSegment.Word(code[14..], order) * 2;
-            procedures = Procedures(code, order, constants, name);
-            relocations = Relocations(code, order, name);
+            int list = PSystemSegment.Word(code[2..], order) * 2;
+            if (list != 0) { Relocate(code, list, order, relocations, name); }
+            procedures = Procedures(code, order, constants, kind == PSystemSegmentKind.Separate ? relocations : null, name);
             if (outer)
             {
                 int end = Math.Min(data.Length, start + length + (Word(family, 2) * 2));
@@ -200,7 +205,13 @@ public sealed class PSystemCodeFile
         int Word(ReadOnlySpan<byte> from, int offset) => PSystemSegment.Word(from[offset..], mostFirst);
     }
 
-    private static List<PSystemProcedure> Procedures(ReadOnlySpan<byte> code, bool mostFirst, int constants, string name)
+    // Reads the procedures, and for a segment that isn't linked the relocations of each.
+    private static List<PSystemProcedure> Procedures(
+        ReadOnlySpan<byte> code,
+        bool mostFirst,
+        int constants,
+        HashSet<int>? relocations,
+        string name)
     {
         int dictionary = Word(code, 0) * 2;
         if (dictionary < SegmentHeader || dictionary + 2 > code.Length) { throw Damaged(name); }
@@ -228,11 +239,17 @@ public sealed class PSystemCodeFile
 
             int size = (short)Word(code, at);
             bool native = size < 0;
-            int exit = native ? 0 : Word(code, at - 2);
+            int exit = Word(code, at - 2);
             int entry = at + 2;
             int end = starts.Where(start => start >= entry).Min();
-            if (!native && (exit < entry || exit >= end)) { throw Damaged(name); }
-            procedures.Add(new(number, entry, exit, end, native ? 0 : size, native));
+            if (native && relocations is not null && exit != 0)
+            {
+                end = Math.Min(end, Relocate(code, exit * 2, mostFirst, relocations, name));
+                if (end < entry) { throw Damaged(name); }
+            }
+            else if (!native && (exit < entry || exit >= end)) { throw Damaged(name); }
+
+            procedures.Add(new(number, entry, native ? 0 : exit, end, native ? 0 : size, native));
         }
 
         return procedures;
@@ -240,30 +257,25 @@ public sealed class PSystemCodeFile
         int Word(ReadOnlySpan<byte> from, int offset) => PSystemSegment.Word(from[offset..], mostFirst);
     }
 
-    // The relocation list goes down from its last word: for each sublist its type, in the high byte, the number of its
-    // offsets, and those. Type 0 ends it.
-    private static HashSet<int> Relocations(ReadOnlySpan<byte> code, bool mostFirst, string name)
+    // Adds a relocation list's offsets, and gets where the list starts. It goes down from its last word: for each
+    // sublist its type, in the high byte, the number of its offsets, and those. One of type 0, with none, ends it.
+    private static int Relocate(ReadOnlySpan<byte> code, int at, bool mostFirst, HashSet<int> offsets, string name)
     {
-        HashSet<int> offsets = [];
-        int at = Word(code, 2) * 2;
-        if (at == 0) { return offsets; }
-
         while (Next(code) is int type && type >> 8 != 0)
         {
             for (int count = Next(code); count > 0; count--) { offsets.Add(Next(code)); }
         }
 
-        return offsets;
+        _ = Next(code);
+        return at + 2;
 
         int Next(ReadOnlySpan<byte> from)
         {
             if (at < SegmentHeader || at + 2 > from.Length) { throw Damaged(name); }
-            int value = Word(from, at);
+            int value = PSystemSegment.Word(from[at..], mostFirst);
             at -= 2;
             return value;
         }
-
-        int Word(ReadOnlySpan<byte> from, int offset) => PSystemSegment.Word(from[offset..], mostFirst);
     }
 
     // The units an outer segment uses, ten bytes each: a name and a number, up to a blank name. The guide packs the

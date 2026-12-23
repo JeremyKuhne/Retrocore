@@ -32,7 +32,8 @@ public sealed class PSystemSegment
     public required PSystemMachineType MachineType { get; init; }
 
     /// <summary>
-    ///  Gets the name of the program or unit a segment procedure is in, or its own name for an outer segment.
+    ///  Gets the name of the program or unit a segment procedure is in, or its own name for an outer segment. It is
+    ///  empty for assembled code that isn't linked.
     /// </summary>
     public required string Owner { get; init; }
 

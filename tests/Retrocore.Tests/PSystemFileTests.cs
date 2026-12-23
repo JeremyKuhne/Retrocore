@@ -180,6 +180,36 @@ public class PSystemFileTests
     }
 
     /// <summary>
+    ///  A native procedure the Assembler wrote, not linked yet, ends before the relocation list its Exit_IC points at.
+    /// </summary>
+    [TestMethod]
+    public void AnUnlinkedProcedureEndsAtItsRelocations()
+    {
+        // In place of HELPER: MOV @>1234,R1 and B *R11, then the list from $20 to its last word, $28.
+        byte[] data = CodeFile(mostFirst: true);
+        Slot(data, 1, "HELPER", block: 2, words: 0x17, PSystemSegmentKind.Separate, information: 0x8800, mostFirst: true);
+        data.AsSpan(296, 8).Fill((byte)' ');
+        Span<byte> helper = data.AsSpan(2 * Block);
+        Header(helper, "HELPER", dictionary: 0x2C, relocations: 0, constants: 0, mostFirst: true);
+        Words(helper, 0x16, mostFirst: true, 0x28 / 2, 0xFFFF);
+        Convert.FromHexString("C0601234045B").CopyTo(helper[0x1A..]);
+        Words(helper, 0x20, mostFirst: true, 0, 0, 0x1C, 1, 0x0400, 0x18 / 2, 1);
+
+        PSystemCodeFile file = PSystemCodeFile.Read(data);
+        PSystemSegment segment = file.Segments[1];
+        segment.Owner.Should().BeEmpty();
+        segment.Procedures.Should().Equal(
+            new PSystemProcedure(Number: 1, Entry: 0x1A, Exit: 0, End: 0x20, DataSize: 0, IsNative: true));
+
+        new PSystemDisassembler(file).Disassemble(segment, segment.Procedures[0])
+            .Select(line => (line.Offset, line.Comment)).Should().Equal((0x1A, "relocated"), (0x1E, ""));
+
+        Words(helper, 0x16, mostFirst: true, 0x7000);
+        Action read = () => PSystemCodeFile.Read(data);
+        read.Should().Throw<InvalidDataException>().WithMessage("Segment HELPER is damaged.");
+    }
+
+    /// <summary>
     ///  Damaged code files are refused, and Apple Pascal's reader says what a IV.0 code file is.
     /// </summary>
     [TestMethod]

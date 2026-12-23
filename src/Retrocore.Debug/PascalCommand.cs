@@ -30,7 +30,7 @@ namespace Retrocore.Debug;
 ///   <c>--pascal catalog disk [--json]</c> lists the files. <c>--pascal extract disk NAME output [--raw]</c> writes
 ///   one, a text file as plain text unless <c>--raw</c>. <c>--pascal segments code</c> lists a code file's segments
 ///   and procedures, and <c>--pascal disassemble code [SEGMENT[.PROCEDURE]]</c> disassembles them: p-code as p-code,
-///   and assembled procedures as 6502 code from offset 0, or in a IV.0 code file as TMS 9900 code. A code file is a file's path, or a disk and the file's
+///   and assembled procedures as 6502 code from offset 0, or in a IV.0 code file the TMS 9900's. A code file is a file's path, or a disk and the file's
 ///   name.
 ///  </para>
 ///  <para>
@@ -765,7 +765,7 @@ internal static partial class PascalCommand
     {
         foreach (PSystemSegment segment in file.Segments)
         {
-            string owner = segment.Owner == segment.Name ? "" : $" of {segment.Owner}";
+            string owner = segment.Owner.Length == 0 || segment.Owner == segment.Name ? "" : $" of {segment.Owner}";
             string data = segment.DataSize == 0 ? "" : $", {segment.DataSize} words of globals";
             string code = segment.Code.IsEmpty ? "not in the file" : $"{segment.Code.Length} bytes, {segment.MachineType}";
             Console.WriteLine($"{segment.Name,-8} segment {segment.Number,3}  {segment.Kind}{owner}  {code}{data}");

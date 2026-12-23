@@ -932,5 +932,6 @@ there.
 - **Phase 14, BCPL's source lines in the debugger** (2026-12-23): a launch's build has the compiler list its code
   (`BCPL/F/A`), after each source line the words made for it. The lines have no numbers, so `BcplListing` finds each in
   the source as the compiler reads it, with the files it gets in their places, and `BcplMapModule` puts them at the load
-  map's addresses. The listing also names each variable's place in the frame, which would give the local variables, and
-  `ASM/L` lists an assembly source's lines with their places. Neither is used yet.
+  map's addresses. Code that has no line, at the end of a loop, a switch or a procedure, is known by the labels that the
+  lines before jump to. The listing also names each variable's place in the frame, which would give the local variables,
+  and `ASM/L` lists an assembly source's lines with their places. Neither is used yet.

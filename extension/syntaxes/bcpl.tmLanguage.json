@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "BCPL",
   "scopeName": "source.retrocore-bcpl",
-  "comment": "BCPL as the Xerox Alto's compiler takes it (BCPL Reference Manual, September 1979). Case matters.",
+  "comment": "BCPL as the Xerox Alto's compiler takes it (BCPL Reference Manual, September 1979). Case matters, and the words of a source all in upper case, which the compiler also takes, are not known here.",
   "patterns": [
     { "include": "#comment" },
     { "include": "#string" },

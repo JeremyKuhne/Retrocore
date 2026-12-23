@@ -4,7 +4,6 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
-using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Debug;
@@ -43,7 +42,7 @@ internal static partial class EmulatedBcplTools
     ///  The paths of its sources, assembly's (<c>.asm</c>) among them, and of any compiled (<c>.br</c>) files, in the
     ///  order the loader takes them. It starts in the first, which can't be assembly.
     /// </param>
-    /// <param name="lines">Whether to find where each BCPL source line's code is, for a debugger.</param>
+    /// <param name="lines">Whether to find which BCPL source line the code is for, for a debugger.</param>
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
     /// <exception cref="ArgumentException">
@@ -129,7 +128,7 @@ internal static partial class EmulatedBcplTools
         pack = Translate(pack, translated, sources, errors, listings, poll);
         if (errors.Count != 0) { return Failed(errors); }
 
-        Dictionary<string, IReadOnlyList<(int Word, SourceLine Line)>> places = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, IReadOnlyList<BcplPlace>> places = [with(StringComparer.OrdinalIgnoreCase)];
         foreach ((string source, string listing) in listings?.Where(entry => !IsAssembly(entry.Key)) ?? [])
         {
             places[Path.ChangeExtension(source, ".BR")] = BcplListing.Read(listing, BcplListing.Lines(sources[source], Gotten));
@@ -160,9 +159,21 @@ internal static partial class EmulatedBcplTools
 
         return new(made, []) { Lines = places };
 
-        // The files on the host that a line gets.
-        IEnumerable<string> Gotten(string path, string line) =>
-            Gets(line, assembly: false).Select(name => Beside(path, name)).OfType<string>();
+        // The files that a line gets, on the host or on the pack.
+        IEnumerable<(string Name, string? Path, string[] Text)> Gotten(string? path, string line)
+        {
+            foreach (string file in Gets(line, assembly: false))
+            {
+                if (path is not null && Beside(path, file) is { } beside)
+                {
+                    yield return (file, beside, File.ReadAllLines(beside));
+                }
+                else if (Has(volume, file))
+                {
+                    yield return (file, null, Text(volume.Read(file)).Split('\n'));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -312,6 +323,7 @@ internal static partial class EmulatedBcplTools
         // finds too many levels of .GET, or a compiler that has filled the pack, as listings can. So what is done is
         // kept, without the listings, and the rest runs again.
         string[] waiting = translated;
+        string? unlisted = null;
         while (waiting.Length != 0)
         {
             byte[] image = RunImage(pack, [.. waiting.Select(Command)], poll);
@@ -337,6 +349,13 @@ internal static partial class EmulatedBcplTools
                 done++;
             }
 
+            if (done == 0 && listings is not null && !IsAssembly(waiting[0]) && unlisted != waiting[0])
+            {
+                // Its listing alone may be more than the pack has room for.
+                unlisted = waiting[0];
+                continue;
+            }
+
             if (done == 0)
             {
                 string why = IsAssembly(waiting[0])
@@ -354,7 +373,7 @@ internal static partial class EmulatedBcplTools
 
         string Command(string source) => IsAssembly(source)
             ? $"ASM/E {source}"
-            : $"BCPL/F{(listings is null ? "" : "/A")} {source}";
+            : $"BCPL/F{(listings is null || source == unlisted ? "" : "/A")} {source}";
 
         string[] Lines(IEditableVolume volume, string name)
         {

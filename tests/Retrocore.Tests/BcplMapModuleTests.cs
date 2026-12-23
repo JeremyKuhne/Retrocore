@@ -119,12 +119,13 @@ public class BcplMapModuleTests
         BcplMapModule module = new(
             "   a.BR\t\t\t  1400\r\tMain\t\t  1001\t  1401\tP     X\r\t\t\t\t  1410\t\t    11 (9)\r"
                 + "   b.BR\t\t\t  1411\r\tNext\t\t  1004\t  1412\tP     X\r\t\t\t\t  1413\t\t     3 (3)\r",
-            new Dictionary<string, IReadOnlyList<(int Word, SourceLine Line)>>(StringComparer.OrdinalIgnoreCase)
+            new Dictionary<string, IReadOnlyList<BcplPlace>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["A.br"] = [(1, first), (5, second)],
-                ["b.BR"] = [(1, other)],
+                ["A.br"] = [new(1, first, Begins: true), new(5, second, Begins: true), new(7, first, Begins: false)],
+                ["b.BR"] = [new(1, other, Begins: true)],
             });
 
+        module.Entries("/work/a.bcpl", 3).Should().Equal(0x301 * 2);
         module.Entries("/work/a.bcpl", 5).Should().Equal(0x305 * 2);
         module.Entries("/work/b.bcpl", 5).Should().Equal(0x30A * 2);
         module.Entries("/work/a.bcpl", 4).Should().BeEmpty();
@@ -135,7 +136,8 @@ public class BcplMapModuleTests
         target.Load(0x204 * 2, [0x03, 0x0A]);
         Line(0x301).Should().Be(first);
         Line(0x304).Should().Be(first);
-        Line(0x308).Should().Be(second);
+        Line(0x306).Should().Be(second);
+        Line(0x308).Should().Be(first, "its loop's test is there");
         Line(0x309).Should().BeNull("nothing is known of a file's first word");
         Line(0x30B).Should().Be(other);
         Line(0x30C).Should().BeNull();

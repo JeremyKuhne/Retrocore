@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Hosting;
 using System.Text;
 
 namespace Retrocore.Debug;
@@ -18,11 +17,11 @@ namespace Retrocore.Debug;
 internal sealed record BcplProgram(IReadOnlyDictionary<string, byte[]> Files, IReadOnlyList<BcplError> Errors)
 {
     /// <summary>
-    ///  Gets where the code of each BCPL source line begins, by compiled file (<c>.BR</c>), as words of its code from
-    ///  1; empty unless the build was asked for it.
+    ///  Gets which BCPL source line the code is for, by compiled file (<c>.BR</c>); empty unless the build was asked
+    ///  for it.
     /// </summary>
-    internal IReadOnlyDictionary<string, IReadOnlyList<(int Word, SourceLine Line)>> Lines { get; init; } =
-        new Dictionary<string, IReadOnlyList<(int Word, SourceLine Line)>>();
+    internal IReadOnlyDictionary<string, IReadOnlyList<BcplPlace>> Lines { get; init; } =
+        new Dictionary<string, IReadOnlyList<BcplPlace>>();
 
     /// <summary>
     ///  Gets the load map's text, with the Alto's line ends, empty when there are errors.

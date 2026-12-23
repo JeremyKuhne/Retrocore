@@ -56,6 +56,7 @@ internal sealed partial class CocoDebugTarget
             dumps => CocoRoms.LoadCloneDiskBasic(model, dumps),
             DiskBasicSize,
             "The disk controller's dump");
-        return dump is null && model == CocoModel.Cp400 ? DiskBasicRom(sdk, 11, model) : dump;
+        if (dump is null && model == CocoModel.Cp400) { dump = DiskBasicRom(sdk, 11, model); }
+        return dump;
     }
 }

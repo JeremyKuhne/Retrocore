@@ -336,8 +336,8 @@
 ;; In: BlockSize = the bytes
 ;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
 ;; Out: carry = set when that was enough or there was no more to purge, clear for pass 5 and more
-;; Out: PurgePass = the pass of the next step, less one. That is this pass again when it was enough, and <PURGE_PASSES>
-;;   when there is no more to purge
+;; Out: PurgePass = the pass of the next step, less one. That is the pass that it stopped in when there was enough, and
+;;   <PURGE_PASSES> when there is no more to purge
 .proc PurgeRegion
     cmp #PURGE_PASSES
     bcc Start

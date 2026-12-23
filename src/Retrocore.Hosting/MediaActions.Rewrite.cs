@@ -160,7 +160,8 @@ internal static partial class MediaActions
         }
     }
 
-    // Whether the machine is reading a tape. One that has come to its end has nothing more to give.
+    // Whether the machine is reading a tape. One that has come to its end has nothing more to give, and one still at its
+    // start is where the changed one goes in: a Color Computer's motor relay is closed until its ROM opens it.
     private static bool IsPlaying(TapeTransport tape) =>
-        tape.Motor && tape.Mode == TapeMode.Playing && tape.Position < tape.Length;
+        tape.Motor && tape.Mode == TapeMode.Playing && tape.Position > 0 && tape.Position < tape.Length;
 }

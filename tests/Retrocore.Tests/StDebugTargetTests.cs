@@ -353,6 +353,102 @@ public sealed class StDebugTargetTests
         }
     }
 
+    /// <summary>
+    ///  With Atari's ROM, breakpoints stop at TOS's calls by their names and log them, the call stack names the call
+    ///  whose routine is running, and the listing and expressions know Line-A's words and the system variables.
+    /// </summary>
+    [TestMethod]
+    public void CallsAndVariablesHaveNames()
+    {
+        StRoms.LoadOrSkip("st/tos104.bin");
+        string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "program.s"), disk = Path.Join(folder, "disk.st");
+            File.WriteAllBytes(disk, StBoard.FormattedImage());
+            File.WriteAllText(source, """
+                .cpu M68000
+                        .dbyt $A000
+                        MOVE.L #Text,-[A7]
+                        MOVE.W #9,-[A7]
+                        TRAP #1
+                        ADDQ.L #6,A7
+                        MOVE.W #4,-[A7]
+                        TRAP #14
+                        ADDQ.L #2,A7
+                        MOVE.L #Block,D1
+                        MOVE.W #$C8,D0
+                        TRAP #2
+                Text:   .byte "Hi", 0, 0
+                Block:  .dbyt 1, Control - $10000, 0, 0, 1, Control - $10000, 0, 0, 1, Names - $10000
+                Control: .dbyt 52, 1, 1, 1, 0
+                Names:  .dbyt 1, Text - $10000
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonArray breakpoints =
+            [
+                new JsonObject { ["name"] = "gemdos Cconws", ["logMessage"] = "{gemdos} at {PC}" },
+                new JsonObject { ["name"] = "bios bconout" },
+                new JsonObject { ["name"] = "xbios Getrez" },
+                new JsonObject { ["name"] = "aes" },
+                new JsonObject { ["name"] = "linea nothing" }
+            ];
+
+            client.Request("launch", new()
+            {
+                ["machine"] = "atarist",
+                ["romDirectory"] = StRoms.Directory,
+                ["disks"] = new JsonArray(disk),
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = breakpoints }).Array("breakpoints")
+                ?.OfType<JsonObject>().Select(breakpoint => breakpoint.Bool("verified"))
+                .Should().Equal(true, true, true, true, false);
+
+            client.Request("disassemble", new()
+            {
+                ["memoryReference"] = "0x010000",
+                ["instructionCount"] = 1
+            }).Array("instructions")?[0].String("instruction").Should().Be(".dbyt $A000 ; Initialization");
+
+            Read("[_drvbits].l").Should().StartWith("$3 ", "TOS lists drives A and B");
+            Read("[_sysbase].l").Should().StartWith("$FC0000 ");
+            Read("[_nflops].w").Should().StartWith("$2 ");
+            Read("[phystop].l").Should().StartWith("$100000 ");
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("output").String("output").Should().Contain("Cconws \"Hi\" at $1000C");
+            client.Event("stopped").String("description").Should().StartWith("BIOS call Bconout ($03) at $FC");
+            JsonArray frames = client.Request("stackTrace", new() { ["threadId"] = 1 }).Array("stackFrames") ?? [];
+            frames.Should().Contain(frame => (frame.String("name") ?? "").EndsWith(" (Cconws)", StringComparison.Ordinal));
+
+            client.Request("setFunctionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(breakpoints[2]?.DeepClone(), breakpoints[3]?.DeepClone())
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("description").Should().Be("XBIOS call Getrez ($04) at $010014.");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("description").Should().Be("AES call form_alert ($34) at $010022.");
+            StDebugTarget target = Target(client);
+            target.DescribeSystemCall(target.ProgramCounter).Should().Be("form_alert \"Hi\"");
+
+            string Read(string expression) =>
+                client.Request("evaluate", new() { ["expression"] = expression }).String("result") ?? "";
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static StDebugTarget Target(DapTestClient client) => (StDebugTarget)(typeof(DebugSession)
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));

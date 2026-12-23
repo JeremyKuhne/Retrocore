@@ -113,6 +113,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         byte[] contents = Contents();
         return kind switch
         {
+            FilePreviewKind.Code => CodeListing.Of(fileSystem, file, contents),
             FilePreviewKind.Bytes => FilePreview.Bytes(fileSystem, file, contents),
             FilePreviewKind.Text => new(FilePreviewKind.Text, FilePreview.AsText(fileSystem, file, contents)),
             _ => FilePreview.Of(fileSystem, file, contents)

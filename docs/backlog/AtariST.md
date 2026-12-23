@@ -330,7 +330,10 @@ used.
 ### 4. The rest of the debugger
 
 - The keyboard's 6301 as a thread of `StDebugTarget`.
-- `StTraps`, the system variables' include, and programs (`.PRG`, `.TOS`, `.TTP`) loaded with their symbols.
+- `StTraps` and `SystemVariables.asm`: done, for breakpoints, log messages, the call stack and expressions. The guide's
+  address for `_drvbits` is a misprint. Left: a `TRAP`'s call in the disassembly, from the instruction that pushed its
+  number.
+- Programs (`.PRG`, `.TOS`, `.TTP`) loaded with their symbols.
 
 ### 5. The STE
 

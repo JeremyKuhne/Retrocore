@@ -12,7 +12,8 @@ debugger, Start Machine and the Desktop, with its packs as drives (3f), and its 
 completes the phase. Phase 4 has the Diablo 44 and blank packs (4a), the Alto file system (4b), Xerox's software
 compared with ContrAlto 2's screens (4c), and ROM1's Mesa emulator from source, with the 2K ROM the default (4d), which
 completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a), and the keyset and the
-software that needs them (5b); booting from the net is next.
+software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
+things [it leaves](#5-the-ethernet); phase 6, the rest, is next.
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -333,8 +334,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - Two Retrocore Altos playing Maze War (built, 5a), and the keyset in the clients, which the game is played with
   (built).
 - The other programs that need the Ethernet: BravoX, `FTP`, BattleShip, Invaders and the Mesa Chess (built, 5b).
-- Booting from the net with IFS run as a server, IFS's file service from `FTP`, and Chat, which needs a server to talk
-  to (and which the Executive fetches from a boot server on a pack without it, such as `allgames.dsk`).
+- Booting from the net with IFS run as a server, and IFS's file service from `FTP` (checked, 5b).
+- Left: Chat, which needs a server to talk to (and which the Executive fetches from a boot server on a pack without it,
+  such as `allgames.dsk`); holding BS or a disk address's keys at the boot in the clients, which only a program can do
+  now; BattleShip and the Mesa Chess between two machines; and a ContrAlto on the same network.
 
 ### 6. The rest of the PROMs and options
 
@@ -773,7 +776,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   whole. `AltoUdpEther` is the cable over UDP, by multicast on the loopback interface (the launch's `ethernet` is
   `computer`) or broadcast on the local network (`network`), in ContrAlto 2's datagrams; without the option the board
   isn't fitted. Two machines running `MazeWar` from `allgames.dsk` find each other and play one game
-  (`AltoMazeWarTests`). Not yet tried: a ContrAlto on the same network, and Windows' and macOS's loopback multicast.
+  (`AltoMazeWarTests`). Not yet tried: Windows' and macOS's loopback multicast.
   One fault came out in the engine: a fetch after a store in the same reference read the word stored, not the other
   word of the pair (section 2.3's double-word store/fetch), so EBLOC's interrupts were lost. The memory address
   board's flip-flop a2b (`AIM.SIL-7`) toggles at each store or fetch of a reference, and the engine now does.
@@ -781,5 +784,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   Desktop (`alto/keyset`), which type nothing on it; Maze War's five keys turn around, turn left, go forward, turn
   right and back up. With the board fitted, two Altos copy a file with `FTP` (`AltoFtpTests`; the other Alto is
   `0#2#`, net 0 and host 2), Invaders plays, BravoX opens (it needs a 2K ROM), the Mesa Chess opens after about 10
-  name lookups that no server answers, and BattleShip opens and waits for an opponent. BattleShip and Chess haven't
-  been played between two machines.
+  name lookups that no server answers, and BattleShip opens and waits for an opponent. LCM+L's IFS, run as a server in
+  a network namespace of its own on Linux, boots an Alto with BS held: its Breath of Life packet starts the loader,
+  which fetches `DMT.boot` over EFTP and runs it. It answers the OS's time request, and the Alto's `FTP` lists and
+  retrieves its files (plans repo, `tools/ifs-server`). IFS takes only the datagrams sent from port 42424, so
+  `AltoUdpEther` sends from the port that it listens on and knows its own datagrams by what is in them.

@@ -69,7 +69,11 @@ public class AltoUdpEtherTests
         ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
         ether.IsCopy(wired, [0, 1, 0x22, 0x11]).Should().BeFalse();
         ether.IsCopy(wireless, [0, 1, 0x22, 0x11]).Should().BeTrue();
+        ether.IsCopy(wired, [0, 2, 0x22, 0x11, 1, 2]).Should().BeFalse();
+
+        // Another station between a packet and its copy, from the same port, is another sender.
         ether.IsCopy(wired, [0, 1, 0x22, 0x12]).Should().BeFalse();
+        ether.IsCopy(wireless, [0, 2, 0x22, 0x11, 1, 2]).Should().BeTrue();
     }
 
     private static bool Hears(AltoUdpEther ether, ushort mark, TimeSpan wait)

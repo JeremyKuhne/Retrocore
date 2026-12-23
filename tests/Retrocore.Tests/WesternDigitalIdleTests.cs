@@ -210,13 +210,15 @@ public class WesternDigitalIdleTests
         object theirs = reference.CaptureState().State;
         foreach (FieldInfo field in mine.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
         {
-            // The reference predates the drives' disk change latch, the track 0 line of a sensor outside and the WD1772.
+            // The reference predates the drives' disk change latch, the track 0 line of a sensor outside, the WD1772 and
+            // weakly recorded data.
             if (field.Name is "Cylinders"
                 or "DoorsOpened"
                 or "TrackZeroLine"
                 or "MotorPulses"
                 or "SpunUp"
-                or "InterruptLatched")
+                or "InterruptLatched"
+                or "Noise")
             {
                 continue;
             }

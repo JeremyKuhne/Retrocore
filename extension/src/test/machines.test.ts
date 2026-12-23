@@ -57,7 +57,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model I (Level II)",
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
-        "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200",
+        "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "CP 400", "MX-1600", "Color 64", "CD-6809", "Micro-SEP 1600", "Micro-SEP Model 3",
+        "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
@@ -170,7 +171,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("apple1")?.tapeFormats, ["wav"]);
     assert.deepEqual(machineById("apple1")?.diskFormats, [], "the Apple-1 has no disks");
     assert.deepEqual(machineById("apple1")?.basicDialects, ["apple1"], "Apple-1 BASIC loads into its $E000 bank");
-    for (const id of ["coco1", "coco2", "coco3"]) {
+    for (const id of ["coco1", "coco2", "coco3", "cp400", "mx1600", "color64", "cd6809", "microsep1600", "microsep3"]) {
         const coco = machineById(id);
         assert.equal(coco?.configuration.machine, "coco");
         assert.equal(coco?.configuration.model, id);
@@ -231,7 +232,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         const atari = machineById(id);
         assert.deepEqual(atari?.configuration, { machine: "atari800", model: id });
-        assert.deepEqual(atari?.diskFormats, ["atr", "xfd"]);
+        assert.deepEqual(atari?.diskFormats, ["atr", "xfd", "atx"]);
         assert.deepEqual(atari?.tapeFormats, ["cas", "wav"]);
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);

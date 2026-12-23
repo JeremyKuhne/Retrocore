@@ -63,6 +63,15 @@ InitApplZone = $A02C
 ;; Copies bytes: D0 of them, from (A0) to (A1).
 BlockMove = $A02E
 
+;; Puts an event in the event queue.
+PostEvent = $A02F
+
+;; Takes an event from the event queue.
+GetOSEvent = $A031
+
+;; Waits a number of ticks.
+Delay = $A03B
+
 ;; Copies the clock chip's parameter memory and time to low memory.
 InitUtil = $A03F
 
@@ -102,17 +111,71 @@ HideCursor = $A852
 ;; Shows the cursor again.
 ShowCursor = $A853
 
+;; Sets up a drawing port, whose regions the caller has made.
+InitPort = $A86D
+
 ;; Sets up QuickDraw.
 InitGraf = $A86E
 
 ;; Opens a drawing port for the whole screen.
 OpenPort = $A86F
 
+;; Moves the drawing port's rectangle to a point of its bits.
+MovePortTo = $A877
+
 ;; Closes a drawing port.
 ClosePort = $A87D
 
+;; Draws a character.
+DrawChar = $A883
+
+;; Draws a string, whose first byte is its length.
+DrawString = $A884
+
+;; Draws characters.
+DrawText = $A885
+
+;; Gets a character's width.
+CharWidth = $A88D
+
+;; Moves the pen to a point.
+MoveTo = $A893
+
+;; Moves the pen by a distance.
+Move = $A894
+
+;; Gets the pen's place.
+GetPen = $A89A
+
+;; Sets the pen's size.
+PenSize = $A89B
+
+;; Sets the pen to one black pixel.
+PenNormal = $A89E
+
+;; Draws a rectangle's outline.
+FrameRect = $A8A1
+
 ;; Fills a rectangle with the pen's pattern.
 PaintRect = $A8A2
+
+;; Fills a rectangle with the background.
+EraseRect = $A8A3
+
+;; Moves a rectangle.
+OffsetRect = $A8A8
+
+;; Makes a rectangle smaller on every side, or larger.
+InsetRect = $A8A9
+
+;; Tells whether a point is in a rectangle.
+PtInRect = $A8AD
+
+;; Draws the outline of a rectangle with round corners.
+FrameRoundRect = $A8B0
+
+;; Inverts a rectangle with round corners.
+InverRoundRect = $A8B3
 
 ;; Fills a rectangle with round corners.
 FillRoundRect = $A8B4
@@ -122,6 +185,12 @@ CopyBits = $A8EC
 
 ;; Sets up the Font Manager.
 InitFonts = $A8FE
+
+;; Draws an icon in a rectangle.
+PlotIcon = $A94B
+
+;; Inverts the menu bar, or a menu's title.
+FlashMenuBar = $A94C
 
 ;; Gets the next event.
 GetNextEvent = $A970

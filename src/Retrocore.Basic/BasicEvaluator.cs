@@ -28,7 +28,8 @@ public sealed partial class BasicEvaluator
     private static readonly HashSet<string> s_refused =
     [
         "RND", "FRE", "POS", "USR", "INP", "INKEY$", "TIME$", "POINT", "PDL", "SCRN(", "TAB(", "SPC(", "VARPTR", "MEM",
-        "ERL", "ERR", "CVI", "CVS", "CVD", "EOF", "LOC", "LOF", "MKI$", "MKS$", "MKD$", "USING"
+        "ERL", "ERR", "CVI", "CVS", "CVD", "EOF", "LOC", "LOF", "MKI$", "MKS$", "MKD$", "USING",
+        "EVAL", "BUTTON", "BOTON"
     ];
 
     private readonly BasicDialect _dialect;
@@ -397,7 +398,7 @@ public sealed partial class BasicEvaluator
         if (_dialect.KeywordAt(_bytes, _at, out int length) is { } word)
         {
             _at += length;
-            return word == "FN" ? Function() : Call(word);
+            return word == "FN" ? Function() : Call(_dialect.EnglishWord(word), word);
         }
 
         if (char.IsAsciiLetter((char)value)) { return Name(); }
@@ -578,11 +579,12 @@ public sealed partial class BasicEvaluator
         }
     }
 
-    private BasicResult Call(string word)
+    // A function by its English word, and by the dialect's in messages.
+    private BasicResult Call(string word, string shown)
     {
         if (s_refused.Contains(word))
         {
-            throw new FormatException($"{word.TrimEnd('(')} cannot be evaluated without running BASIC.");
+            throw new FormatException($"{shown.TrimEnd('(')} cannot be evaluated without running BASIC.");
         }
 
         Skip();
@@ -622,7 +624,7 @@ public sealed partial class BasicEvaluator
             "MID$" => new(BasicValue.Of([.. Text0().Skip(Count(1) - 1).Take(arguments.Count > 2 ? Count(2) : 255)])),
             "STRING$" => Repeat(arguments),
             "INSTR" => Whole(Instr(arguments)),
-            _ => throw new FormatException($"{word} is not a function.")
+            _ => throw new FormatException($"{shown} is not a function.")
         };
     }
 
@@ -705,7 +707,13 @@ public sealed partial class BasicEvaluator
     private bool Take(string keyword)
     {
         Skip();
-        if (_at >= _bytes.Length || _dialect.KeywordAt(_bytes, _at, out int length) != keyword) { return false; }
+        if (_at >= _bytes.Length
+            || _dialect.KeywordAt(_bytes, _at, out int length) is not { } word
+            || _dialect.EnglishWord(word) != keyword)
+        {
+            return false;
+        }
+
         _at += length;
         return true;
     }

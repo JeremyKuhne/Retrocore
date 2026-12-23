@@ -41,7 +41,7 @@ public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot
             FloppySize = FloppySize.Inch525,
             Controller = controller,
             // A binary load file (.xex) goes in on a disk that boots it.
-            Formats = ["atr", "xfd", "xex"],
+            Formats = ["atr", "xfd", "atx", "xex"],
             SaveFormats = ["atr", "xfd"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 40,
@@ -65,7 +65,7 @@ public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot
     public string Label { get; set; } = "";
 
     /// <summary>
-    ///  Gets or sets the image's format, <c>ATR</c> or <c>XFD</c>.
+    ///  Gets or sets the image's format, <c>ATR</c>, <c>XFD</c> or <c>ATX</c>.
     /// </summary>
     public string Format { get; set; } = "ATR";
 
@@ -98,7 +98,7 @@ public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="label">What the host calls its image.</param>
-    /// <param name="format">The image's format, <c>ATR</c> or <c>XFD</c>.</param>
+    /// <param name="format">The image's format, <c>ATR</c>, <c>XFD</c> or <c>ATX</c>.</param>
     public void Insert(AtariDisk disk, string label = "", string format = "ATR")
     {
         ArgumentNullException.ThrowIfNull(disk);

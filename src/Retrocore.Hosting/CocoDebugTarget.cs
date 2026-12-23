@@ -166,12 +166,13 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   Each ROM region is named by what the map reads there now: a ROM, the cartridge's, RAM, as a 64K
     ///   machine's all-RAM map and the CoCo 3's MMU can put there, or nothing; the vectors at $FFE0 read the ROM
-    ///   whatever the map. The regions split where the CoCo 3 maps its 8K pages apart.
+    ///   whatever the map. The regions split where the CoCo 3 maps its 8K pages apart, or at the Micro-SEP 1600's
+    ///   own ROM.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<DebugRegion> Regions =>
     [
-        .. s_regions.Select(region => region.Kind != "rom" || region.Start >= 0xFF00 ? region : ReadArea(region.Start) switch
+        .. (_machine.Configuration.Board.HighRom ? s_highRomRegions : s_regions).Select(region => region.Kind != "rom" || region.Start >= 0xFF00 ? region : ReadArea(region.Start) switch
         {
             CocoMemoryArea.Ram => region with { Name = "RAM, which the map puts over the ROM", Kind = "ram" },
             CocoMemoryArea.ExtendedBasic => region with { Name = Coco3 ? "Internal ROM, lower half" : ExtendedName },
@@ -181,6 +182,7 @@ internal sealed partial class CocoDebugTarget
                 Name = region.Start < 0xA000 ? "BASIC ROM, lower half" : "BASIC ROM, upper half"
             },
             CocoMemoryArea.Cartridge => region with { Name = "Cartridge ROM" },
+            CocoMemoryArea.HighRom => region with { Name = "Spanish BASIC ROM" },
             _ => region with { Name = "No ROM mapped here", Kind = "none" }
         })
     ];
@@ -189,7 +191,8 @@ internal sealed partial class CocoDebugTarget
 
     private bool Dragon => _machine.Configuration.Board.IsDragon;
 
-    private bool Coco3 => _machine.Model == CocoModel.Coco3;
+    // Whether the machine is a CoCo 3, or the clone of one.
+    private bool Coco3 => _machine.Configuration.Board.HasGime;
 
     private static readonly DebugRegion[] s_regions =
     [
@@ -202,6 +205,15 @@ internal sealed partial class CocoDebugTarget
         new("Cartridge ROM", 0xFE00, 0x100, "rom"),
         new("I/O", 0xFF00, 0xE0, "io"),
         new("Vectors, from the ROM", 0xFFE0, 0x20, "rom")
+    ];
+
+    // The Micro-SEP 1600's, whose own ROM has the end of the cartridge's space.
+    private static readonly DebugRegion[] s_highRomRegions =
+    [
+        .. s_regions.TakeWhile(region => region.Start < 0xE000),
+        new("Cartridge ROM", 0xE000, 0x1000, "rom"),
+        new("Spanish BASIC ROM", 0xF000, 0xF00, "rom"),
+        .. s_regions.SkipWhile(region => region.Start < 0xFF00)
     ];
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
@@ -308,8 +320,8 @@ internal sealed partial class CocoDebugTarget
         if (Dragon) { return; }
 
         string sdk = CocoSdkModules.SdkDirectory(directory);
-        bool coco3 = _machine.Model == CocoModel.Coco3;
-        if (coco3 && CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom) && File.Exists(Path.Join(sdk, "Coco3.asm")))
+        bool coco3 = Coco3;
+        if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && File.Exists(Path.Join(sdk, "Coco3.asm")))
         {
             Coco3Assembly rom = CocoSdkModules.AssembleCoco3(sdk);
             debug.Add(new SourceMapModule(rom.Coco3, area: null));
@@ -332,7 +344,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         string source = Path.Join(sdk, "ColorBasic.asm");
-        if (!coco3 && CocoSdkModules.VersionOf(_machine.Bus.ColorBasicRom) is { } version && File.Exists(source))
+        if (!coco3 && ColorVersion is { } version && File.Exists(source))
         {
             Assembler.AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(source, version);
             debug.Add(new SourceMapModule(colorBasic, CocoMemoryArea.ColorBasic));
@@ -340,7 +352,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         source = Path.Join(sdk, "ExtendedBasic.asm");
-        if (!coco3 && CocoSdkModules.ExtendedVersionOf(_machine.Bus.ExtendedBasicRom) is { } extended && File.Exists(source))
+        if (!coco3 && ExtendedVersion is { } extended && File.Exists(source))
         {
             Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended);
             debug.Add(new SourceMapModule(extendedBasic, CocoMemoryArea.ExtendedBasic));
@@ -446,11 +458,13 @@ internal sealed partial class CocoDebugTarget
     {
         if (Dragon) { return DragonHardware(); }
         CocoConfiguration configuration = _machine.Configuration;
-        bool coco3 = configuration.Model == CocoModel.Coco3;
+        CocoBoard board = configuration.Board;
+        bool coco3 = board.HasGime;
         string gime = configuration.GimeRevision == CocoGimeRevision.Gime1987 ? "1987 GIME" : "1986 GIME";
+        string vdg = configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : board.PalM ? "MC6847 VDG, PAL-M" : "MC6847 VDG";
         string video = coco3
             ? configuration.RgbMonitor ? $"{gime}, RGB monitor" : $"{gime}, composite monitor"
-            : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
+            : vdg;
 
         CocoDiskPak? disk = _machine.Bus.DiskController;
         CocoMultiPak? multiPak = _machine.Bus.MultiPak;
@@ -460,7 +474,11 @@ internal sealed partial class CocoDebugTarget
 
         List<HardwareRow> rows =
         [
-            new("model", "Color Computer", ModelName, "The launch's model: coco1, coco2 or coco3."),
+            new(
+                "model",
+                "Color Computer",
+                ModelName,
+                "The launch's model: coco1, coco2 or coco3, or a clone, cp400, mx1600, color64, cd6809, microsep1600 or microsep3."),
             new(
                 "cpu",
                 "Processor",
@@ -470,12 +488,14 @@ internal sealed partial class CocoDebugTarget
                 "rom",
                 "ROM",
                 RomText(),
-                "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_COCO_ROMS or the cache's coco-roms/extract, else built from the SDK's sources."),
+                board.CloneSet is { } set
+                    ? $"MAME's {set} set, from romDirectory, RETROCORE_COCO_CLONE_ROMS or the cache's coco-clone-roms/extract."
+                    : "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_COCO_ROMS or the cache's coco-roms/extract, else built from the SDK's sources."),
             new(
                 "memory",
                 "Memory",
                 $"{configuration.RamBytes / 1024} KB",
-                "The launch's ramKilobytes option: 4, 16, 32 or 64 KB on a CoCo 1 or 2, 128 or 512 KB on a CoCo 3."),
+                "The launch's ramKilobytes option: 4, 16, 32 or 64 KB on a CoCo 1 or 2, 128 or 512 KB on a CoCo 3. A clone has 64 KB, or 16 on a CP 400 or CD-6809, or 128 or 512 KB on a Micro-SEP Model 3."),
             new("video", "Video", video, "The launch's lowercase option on a CoCo 2, or gime and monitor on a CoCo 3."),
             new(
                 "cassette",
@@ -513,7 +533,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     // The Multi-Pak: its switch and selection, then each slot with the devices of its pak.
-    private static IEnumerable<HardwareRow> MultiPakRows(CocoMultiPak multiPak)
+    private IEnumerable<HardwareRow> MultiPakRows(CocoMultiPak multiPak)
     {
         string selected = multiPak.ScsSlot == multiPak.CtsSlot
             ? $"slot {multiPak.CtsSlot} selected"
@@ -573,6 +593,14 @@ internal sealed partial class CocoDebugTarget
 
     private string RomText()
     {
+        if (CloneSet is not null)
+        {
+            CocoBoard board = _machine.Configuration.Board;
+            return board.HasGime
+                ? $"{ModelName} BASIC, from Super Extended Color BASIC 2.0"
+                : $"{ModelName} BASIC, from Color BASIC 1.{board.ColorBasicVersion - 10} and Extended Color BASIC 1.{board.ExtendedBasicVersion - 10}";
+        }
+
         if (_machine.Model == CocoModel.Coco3)
         {
             return "Color, Extended and Super Extended Color BASIC 2.0" + (SdkRoms ? ", from the SDK's sources" : "");
@@ -589,11 +617,25 @@ internal sealed partial class CocoDebugTarget
         return color + extended + (SdkRoms ? ", from the SDK's sources" : "");
     }
 
+    // The versions of Color and Extended BASIC in the machine: what a clone's were made from, or what the ROMs say.
+    private int? ColorVersion => _machine.Configuration.Board.ColorBasicVersion is > 0 and var version
+        ? version
+        : CocoSdkModules.VersionOf(_machine.Bus.ColorBasicRom);
+
+    private int? ExtendedVersion => _machine.Configuration.Board.ExtendedBasicVersion is > 0 and var version
+        ? version
+        : CocoSdkModules.ExtendedVersionOf(_machine.Bus.ExtendedBasicRom);
+
     // The disk controller's row: its chip and its ROM's version.
-    private static string DiskText(CocoDiskPak disk) =>
+    private string DiskText(CocoDiskPak disk) =>
         CocoSdkModules.DiskVersionOf(disk.Rom.Bytes) is { } version
             ? $"WD1793, Disk Extended Color BASIC 1.{version - 10}"
-            : "WD1793, Disk Extended Color BASIC";
+            : _machine.Model switch
+            {
+                CocoModel.Cp400 => "WD1793, the CP 450's Disk BASIC",
+                CocoModel.Cd6809 => "WD1793, Codimex's Disk BASIC",
+                _ => "WD1793, Disk Extended Color BASIC"
+            };
 
     private string ModelName => _machine.Model switch
     {

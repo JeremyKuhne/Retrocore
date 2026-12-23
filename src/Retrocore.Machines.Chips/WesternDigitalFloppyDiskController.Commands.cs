@@ -15,6 +15,9 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private int _direction = 1;
 
+    // The state of a 32-bit xorshift generator, never 0.
+    private uint _noise = 0x1771_2793;
+
     // The gap between an ID field and its data, and the bytes of a data field after the data (its CRC).
     private const int IdToDataBytes = 30;
     private const int CrcBytes = 2;
@@ -282,7 +285,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     {
         foreach (FloppySector sector in disk.Track(_cylinders[_selected], Side))
         {
-            if (sector.Track == Track && sector.DoubleDensity == _doubleDensity) { return true; }
+            if (sector.Track == Track && sector.DoubleDensity == _doubleDensity && !sector.IdCrcError) { return true; }
         }
 
         return false;
@@ -310,27 +313,25 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (Current is not { } disk) { return; }
 
         IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
-        if (sectors.Count == 0) { return; }
-        int spacing;
-        long offset;
-        if (SectorLayout is { } layout)
-        {
-            // The ID fields are where the format puts them, a sector's bytes apart from the first.
-            spacing = layout.Pitch * ByteCycles;
-            offset = _rotation - (layout.FirstId * ByteCycles);
-        }
-        else
-        {
-            spacing = (_rotationCycles - _indexPulseCycles) / sectors.Count;
-            offset = _rotation - _indexPulseCycles;
-        }
-
-        if (offset < 0 || offset % spacing != 0 || offset / spacing >= sectors.Count) { return; }
-        FloppySector sector = sectors[(int)(offset / spacing)];
+        if (Passing(sectors) is not { } sector) { return; }
         if (sector.DoubleDensity != _doubleDensity) { return; }
         bool address = (_command & 0xF0) == 0xC0;
         if (!address && (sector.Track != Track || sector.Sector != Sector)) { return; }
         if (!address && _sideSelectOutput && sector.Side != Side) { return; }
+
+        if (!address)
+        {
+            // An ID field with a bad CRC isn't the sector's, but the search remembers it until it finds a good one.
+            if (sector.IdCrcError)
+            {
+                _status |= CrcError;
+                return;
+            }
+
+            // A read of an ID field with no data field after it goes on searching.
+            if (!sector.HasData && (_command & 0xE0) == 0x80) { return; }
+            _status &= unchecked((byte)~CrcError);
+        }
 
         _sector = sector;
         _sectorDisk = disk;
@@ -339,6 +340,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         {
             ushort crc = IdCrc(sector);
             _buffer = [sector.Track, sector.Side, sector.Sector, sector.SizeCode, (byte)(crc >> 8), (byte)crc];
+            if (sector.IdCrcError) { _status |= CrcError; }
             Sector = sector.Track;
             _wait = ByteCycles;
             _phase = Phase.Reading;
@@ -357,8 +359,55 @@ public sealed partial class WesternDigitalFloppyDiskController
         // Past the end of a field shorter than the command takes come its CRC and the gap; the gap's bytes stand for both.
         _buffer = new byte[Length(sector)];
         _buffer.AsSpan().Fill(_doubleDensity ? (byte)0x4E : (byte)0xFF);
-        sector.Data[..Math.Min(_buffer.Length, sector.Data.Length)].CopyTo(_buffer);
+        ReadData(sector).AsSpan(0, Math.Min(_buffer.Length, sector.Data.Length)).CopyTo(_buffer);
         _phase = Phase.Reading;
+    }
+
+    // The sector whose ID field starts to pass the head now, or null.
+    private FloppySector? Passing(IReadOnlyList<FloppySector> sectors)
+    {
+        if (sectors.Count == 0) { return null; }
+        if (sectors[0].Angle is not null)
+        {
+            // The image says where each ID field is.
+            foreach (FloppySector sector in sectors)
+            {
+                if (sector.Angle is { } angle && (long)(angle * _rotationCycles) == _rotation) { return sector; }
+            }
+
+            return null;
+        }
+
+        int spacing;
+        long offset;
+        if (SectorLayout is { } layout)
+        {
+            // The ID fields are where the format puts them, a sector's bytes apart from the first.
+            spacing = layout.Pitch * ByteCycles;
+            offset = _rotation - (layout.FirstId * ByteCycles);
+        }
+        else
+        {
+            spacing = (_rotationCycles - _indexPulseCycles) / sectors.Count;
+            offset = _rotation - _indexPulseCycles;
+        }
+
+        return offset < 0 || offset % spacing != 0 || offset / spacing >= sectors.Count ? null : sectors[(int)(offset / spacing)];
+    }
+
+    // A sector's data as it reads this time: any weakly recorded part of it is noise.
+    private byte[] ReadData(FloppySector sector)
+    {
+        byte[] data = sector.Data.ToArray();
+        for (int index = sector.WeakOffset ?? data.Length; index < data.Length; index++)
+        {
+            _noise ^= _noise << 13;
+            _noise ^= _noise >> 17;
+            _noise ^= _noise << 5;
+            data[index] = (byte)(_noise >> 24);
+        }
+
+        return data;
     }
 
     // The bytes a sector command moves: the sector's, or on a WD2795 or WD2797 what its L flag makes of the ID field's
@@ -386,8 +435,11 @@ public sealed partial class WesternDigitalFloppyDiskController
                 ? (sector.DataAddressMark == 0xFB ? (byte)0 : HeadLoaded)
                 : (byte)((0xFB - sector.DataAddressMark) << 5);
 
-            // The CRC read is the field's only when the command took the field's length.
-            if (sector.CrcError || _buffer.Length != sector.Data.Length) { _status |= CrcError; }
+            // The CRC read is the field's only when the command took the field's length, and noise has no CRC.
+            if (sector.CrcError || sector.WeakOffset is not null || _buffer.Length != sector.Data.Length)
+            {
+                _status |= CrcError;
+            }
         }
 
         bool multiple = !address && _sector is not null && (_command & 0x10) != 0;
@@ -400,7 +452,12 @@ public sealed partial class WesternDigitalFloppyDiskController
             return;
         }
 
+        // A last byte that nobody read still asks for it: the status shows the request with the command done, as the 1050's
+        // does after a long sector (Altirra Hardware Reference Manual, table 54). A WD1772's is dropped, as no source here says
+        // what it does.
+        bool unread = _request && !_wd1772;
         Finish();
+        _request = unread;
     }
 
     // The first byte must be in the data register when the data field starts, or the write ends with lost data.

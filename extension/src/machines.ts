@@ -238,6 +238,46 @@ const cocoDisk: MachineChoice = {
     default: false
 };
 
+const coco3Memory: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "128 KB", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 128
+};
+
+const coco3Monitor: MachineChoice = {
+    option: "monitor",
+    label: "Monitor",
+    values: [
+        { label: "Composite", detail: "A TV or composite monitor", value: "composite" },
+        { label: "RGB", detail: "The CM-8 RGB monitor", value: "rgb" }
+    ],
+    default: "composite"
+};
+
+const coco3Gime: MachineChoice = {
+    option: "gime",
+    label: "GIME",
+    values: [
+        { label: "1986", detail: "Early CoCo 3 GIME (timer period = value + 2)", value: "1986" },
+        { label: "1987", detail: "Late CoCo 3 GIME (timer period = value + 1)", value: "1987" }
+    ],
+    default: "1986"
+};
+
+const cocoCloneMemory: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "64 KB", value: 64 },
+        { label: "16 KB", value: 16 }
+    ],
+    default: 64
+};
+
 const dragonDisk = dragonDiskController("DragonDOS");
 const tanoDisk = dragonDiskController("SuperDOS");
 
@@ -1113,37 +1153,87 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
-            {
-                option: "ramKilobytes",
-                label: "Memory",
-                values: [
-                    { label: "128 KB", value: 128 },
-                    { label: "512 KB", value: 512 }
-                ],
-                default: 128
-            },
-            {
-                option: "monitor",
-                label: "Monitor",
-                values: [
-                    { label: "Composite", detail: "A TV or composite monitor", value: "composite" },
-                    { label: "RGB", detail: "The CM-8 RGB monitor", value: "rgb" }
-                ],
-                default: "composite"
-            },
-            {
-                option: "gime",
-                label: "GIME",
-                values: [
-                    { label: "1986", detail: "Early CoCo 3 GIME (timer period = value + 2)", value: "1986" },
-                    { label: "1987", detail: "Late CoCo 3 GIME (timer period = value + 1)", value: "1987" }
-                ],
-                default: "1986"
-            },
+            coco3Memory,
+            coco3Monitor,
+            coco3Gime,
             cocoCpu,
             cocoDisk,
             cocoSound
         ]
+    },
+    // The clones have no SDK build yet: each needs MAME's set. The Micro-SEP 1600's BASIC has Spanish words, which the
+    // editor's Color BASIC does not know.
+    {
+        id: "cp400",
+        label: "CP 400",
+        detail: "Prológica's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
+        configuration: { machine: "coco", model: "cp400" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [cocoCloneMemory, cocoCpu, cocoDisk, cocoSound]
+    },
+    {
+        id: "mx1600",
+        label: "MX-1600",
+        detail: "Dynacom's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
+        configuration: { machine: "coco", model: "mx1600" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoDisk, cocoSound]
+    },
+    {
+        id: "color64",
+        label: "Color 64",
+        detail: "LZ's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB",
+        configuration: { machine: "coco", model: "color64" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoDisk, cocoSound]
+    },
+    {
+        id: "cd6809",
+        label: "CD-6809",
+        detail: "Codimex's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
+        configuration: { machine: "coco", model: "cd6809" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [cocoCloneMemory, cocoCpu, cocoDisk, cocoSound]
+    },
+    {
+        id: "microsep1600",
+        label: "Micro-SEP 1600",
+        detail: "A Color Computer for Mexico's schools: 6809, a BASIC with Spanish words and 64 KB",
+        configuration: { machine: "coco", model: "microsep1600" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: [],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoDisk, cocoSound]
+    },
+    {
+        id: "microsep3",
+        label: "Micro-SEP Model 3",
+        detail: "A Color Computer 3 for Mexico's schools: 6809, Extended Color BASIC, the GIME and 128 KB",
+        configuration: { machine: "coco", model: "microsep3" },
+        diskFormats: ["dsk"],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
+        dos: false,
+        choices: [coco3Memory, coco3Monitor, coco3Gime, cocoCpu, cocoDisk, cocoSound]
     },
     {
         id: "dragon32",
@@ -1344,7 +1434,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 800",
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 48 KB",
         configuration: { machine: "atari800", model: "atari800" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1357,7 +1447,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 400",
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 16 KB",
         configuration: { machine: "atari800", model: "atari400" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1370,7 +1460,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 1200XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 11, F1 to F4, Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari1200xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1383,7 +1473,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 600XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB",
         configuration: { machine: "atari800", model: "atari600xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1396,7 +1486,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 800XL",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB",
         configuration: { machine: "atari800", model: "atari800xl" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1409,7 +1499,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 65XE",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari65xe" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
@@ -1422,7 +1512,7 @@ export const machines: readonly Machine[] = [
         label: "Atari 130XE",
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 128 KB",
         configuration: { machine: "atari800", model: "atari130xe" },
-        diskFormats: ["atr", "xfd"],
+        diskFormats: ["atr", "xfd", "atx"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],

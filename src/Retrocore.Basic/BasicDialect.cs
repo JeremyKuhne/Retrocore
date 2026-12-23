@@ -131,6 +131,22 @@ public abstract partial class BasicDialect
     };
 
     /// <summary>
+    ///  Gets the CP 400's BASIC with Prológica's CP 450 disk controller fitted, whose Disk BASIC adds a word to Tandy's.
+    /// </summary>
+    public static BasicDialect Cp450DiskBasic => ColorBasicDialect.Cp450;
+
+    /// <summary>
+    ///  Gets the CD-6809's BASIC with Codimex's disk controller fitted, whose Disk BASIC adds nine words to Tandy's.
+    /// </summary>
+    public static BasicDialect CodimexDiskBasic => ColorBasicDialect.Codimex;
+
+    /// <summary>
+    ///  Gets the Micro-SEP 1600's BASIC, Color BASIC with Spanish words. With Tandy's disk controller fitted the machine
+    ///  runs <see cref="ColorBasicWith"/>'s instead.
+    /// </summary>
+    public static BasicDialect MicrosepBasic => ColorBasicDialect.Microsep;
+
+    /// <summary>
     ///  Gets the Dragon's Extended Color BASIC as the ROMs fitted know it, which crunch only their own words.
     /// </summary>
     /// <param name="dragonDos">Whether DragonDOS, or SuperDOS, whose words are the same, is fitted.</param>
@@ -208,6 +224,12 @@ public abstract partial class BasicDialect
     ///  <c>petbasic</c> for <c>cbmbasic</c>, its name before the VIC-20 shared it.
     /// </summary>
     public virtual IReadOnlyList<string> Aliases => [];
+
+    /// <summary>
+    ///  Gets the command typed to run the program in memory: <c>RUN</c>, unless the dialect's words are another
+    ///  language's.
+    /// </summary>
+    public virtual string RunCommand => "RUN";
 
     /// <summary>
     ///  Gets the reserved words in token order: the first is token $80.
@@ -320,6 +342,13 @@ public abstract partial class BasicDialect
 
         return set.Contains(word);
     }
+
+    /// <summary>
+    ///  Gets the English word for one of this dialect's, which says what it does whatever language it is in.
+    /// </summary>
+    /// <param name="word">The word, as <see cref="KeywordAt"/> gives it.</param>
+    /// <returns>The English word, or <paramref name="word"/> itself when it is one or has none.</returns>
+    public virtual string EnglishWord(string word) => word;
 
     /// <summary>
     ///  Gets the token that marks a FOR entry on BASIC's stack.

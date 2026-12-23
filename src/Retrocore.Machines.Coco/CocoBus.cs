@@ -44,6 +44,10 @@ namespace Retrocore.Machines.Coco;
 ///   Dragon 64 has a second ROM, which that strap's line selects instead, and a 6551 (<see cref="DragonSerial"/>) between
 ///   PIA 0's addresses (<see cref="CocoBoard.IsDragon64"/>).
 ///  </para>
+///  <para>
+///   The Brazilian and Mexican clones are Color Computers here. The Micro-SEP 1600 has a third ROM of its own at
+///   <c>$F000-$FEFF</c>, over the cartridge's (<see cref="CocoBoard.HighRom"/>).
+///  </para>
 /// </remarks>
 public sealed partial class CocoBus : IBus<ushort, byte>
 {
@@ -63,6 +67,9 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     private readonly (byte[] Low, byte[] High)? _firstBasic;
     private readonly (byte[] Low, byte[] High)? _secondBasic;
     private byte _floating;
+
+    // The Micro-SEP 1600's ROM at $F000-$FEFF, or null.
+    private readonly byte[]? _highRom;
 
     // PIA 1's PB2 where a strap, or a Dragon 64's pull-up, holds it, or null where it follows PIA 0's PB6.
     private readonly bool? _ramStrap;
@@ -124,6 +131,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
 
         _colorBasic = roms.ColorBasic.ToArray();
         _extendedBasic = roms.ExtendedBasic.ToArray();
+        _highRom = board.HighRom ? roms.HighRom.ToArray() : null;
         if (board.IsDragon64)
         {
             _firstBasic = (_extendedBasic, _colorBasic);
@@ -605,6 +613,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         < 0xC000 when _dragon => CocoMemoryArea.DragonBasic,
         < 0xA000 => _extendedBasic.Length == 0 ? CocoMemoryArea.None : CocoMemoryArea.ExtendedBasic,
         < 0xC000 => CocoMemoryArea.ColorBasic,
+        >= 0xF000 and < 0xFF00 when _highRom is not null => CocoMemoryArea.HighRom,
         < 0xFF00 => CartridgeRom is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
         >= 0xFF20 and < 0xFF40 when _dragonSerial is not null && (address & 4) != 0 => CocoMemoryArea.None,
         < 0xFF40 => CocoMemoryArea.Io,
@@ -765,6 +774,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         if (Sam.MapType1 && Sam.MemorySize >= 2) { return _ram[address & _ramMask]; }
         if (address < 0xA000) { return _extendedBasic.Length == 0 ? _floating : _extendedBasic[address - 0x8000]; }
         if (address < 0xC000) { return _colorBasic[address - 0xA000]; }
+        if (address >= 0xF000 && _highRom is not null) { return _highRom[address - 0xF000]; }
         return CartridgeRom is { } cartridge ? cartridge.Read(address - 0xC000) : _floating;
     }
 

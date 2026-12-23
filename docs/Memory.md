@@ -63,7 +63,7 @@ W65C816 yet.
   label's bytes begin a row of their own; each byte stays in its column, and **Up** and **Down** keep the column,
   or go to the nearest byte the row has. Each editor remembers the choice.
 - **The machine's characters.** On the Apple-1, the Apple II, the Apple III, the Commodore PET, the TRS-80
-  Models I, II, III and 4, the Kaypro II and 4, and the CoCo 1, 2 and 3, the text column draws each byte as the
+  Models I, II, III and 4, the Kaypro II and 4, and the CoCo 1, 2 and 3 with their clones, the text column draws each byte as the
   machine's own character generator does under its current modes: the Apple II's inverse and flashing text,
   flashing as it does, the Apple III's character set as SOS loaded it, the PET's uppercase/graphics or
   lowercase/uppercase set, the Model I's block graphics, the Kaypro's blinking high-bit cells, the CoCo's

@@ -100,7 +100,7 @@ The 8080 and 8085 also ran hardware that is not a personal computer. It is recor
 3. **The Intel peripherals are shared chips**, in `Retrocore.Machines.Chips` beside `Pio8155`, each tested against
    its Intel data sheet as the 6850 was.
 4. **Every ROM is user supplied**, as for the other machines, with SDK sources where documents (published listings
-   for the Radio-86RK, Sol-20 and H8) make that practical. SOLOS waits on [its license](Sol20.md#rom-sources).
+   for the Radio-86RK, Sol-20 and H8) make that practical. [SOLOS has one](Sol20.md#rom-sources).
 
 ## Open
 

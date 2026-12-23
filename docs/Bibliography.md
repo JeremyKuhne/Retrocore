@@ -94,6 +94,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | WK11 | Apple ][ Pascal 1.1 P-Code Interpreter 6502 Disassembly, by Willi Kusche (1990s) | | | <https://archive.org/details/Apple_2_Pascal_11_PCodeIntDism> |
 | UCSD20 | UCSD Pascal II.0 system source listings (scanned May 2006) | 1979 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_Listing> |
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
+| SOLSM78 | Sol Systems Manual, 730000, fourth printing: the listing of SOLOS 1.3 in section IX | 1978 | Processor Technology | <https://archive.org/details/bitsavers_processorTystemsManualJan1978_29975518> |
+| SOLOSUM77 | SOLOS/CUTER User's Manual | 1977 | Software Technology | <https://archive.org/details/bitsavers_processorTCUTERUsersManual1977_2487434> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 
 ## How the Apple Pascal documents were checked

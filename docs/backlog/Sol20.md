@@ -1,8 +1,8 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **planned, 2026-12-22.** Nothing is built. Jeremy asked for a plan for both, with the Sol-20 as the primary
-machine. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them; the
-[SOLOS source](#rom-sources) is a question for him.
+Status: **planned, 2026-12-22.** Only the [SOLOS source](#rom-sources) is built. Jeremy asked for a plan for both, with
+the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
+them.
 
 The Sol is an 8080A computer of 1977: a main board, the Sol-PC, in a walnut-sided case with its keyboard. The board has
 everything a small computer or a terminal needs: a 64 by 16 display, a cassette interface, a serial and a parallel
@@ -118,10 +118,10 @@ blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know be
 
 ### ROM sources
 
-The SDK normally has each ROM as a source that builds to the dump. SOLOS suits that well, as the manual prints its whole
-listing. But it is copyright 1977 by Software Technology Corporation, and
-[ConvertingSources.md](../ConvertingSources.md) does not cover it: no grant of a license was found. **Jeremy decides**
-whether a SOLOS source may be carried. Everything before phase 7 works without one.
+SOLOS has its source, [Solos.asm](../../src/Retrocore.Machines.Sol/Roms/Solos.asm), which builds to the dump's bytes and
+keeps the names of the listing the manual prints ([log](../conversions/Solos.md)). It is copyright 1977 by Software
+Technology Corporation, and no grant of a license was found: Jeremy decided on 2026-12-22 that it may be carried, as
+[ConvertingSources.md](../ConvertingSources.md) records. It is not in the packaged SDK until a machine launches with it.
 
 ## Phases
 
@@ -136,7 +136,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 4. Text tapes | `.ENT` files, the text of SOLOS's own `ENTR` commands [2], and `.SVT` virtual tapes, by their form in the TOSEC set | Each `.ENT` and `.SVT` in the set opens, or is refused by an error that names the line: `util.b` and `tassm.s` have damaged lines, and `dutil-com` starts with another command; on the Sol-20, BASIC/5, TREK80 and an `.SVT` program run |
 | 5. North Star | The S-100 card interface; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
 | 6. Double density | The MDS-A-D card, with its 512-byte sectors | Its CP/M 2.2 disk for the Sol boots, and passes the checks that the Altair's CP/M does |
-| 7. ROM sources and projects | SOLOS as an SDK source, if Jeremy agrees; the `sol` SDK target; projects, which build to a tape | A source, if carried, builds to the dump's bytes; a project runs from F5 on both models |
+| 7. ROM sources and projects | `Solos.asm` in the packaged SDK, for a launch without a dump; the `sol` SDK target; projects, which build to a tape | A launch without a dump runs the source; a project runs from F5 on both models |
 | 8. Helios II | HOLD in the 8080, the controller, a codec for its disks, and PTDOS, from the manual [12] | PTDOS boots from the disk in [10] and lists that disk's files |
 
 Phases 1 to 4 and 7 are the whole of a Sol-10. After these, if wanted: BASIC/5 and Extended Cassette BASIC as dialects

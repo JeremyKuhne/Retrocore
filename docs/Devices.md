@@ -753,7 +753,7 @@ opens in its place when no library has an image) or record to a new tape in an e
 toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"), **Save** for a changed disk, and
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
-that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
+that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG, STX) or **Save Anyway**;
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
 **Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a

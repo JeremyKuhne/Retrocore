@@ -28,7 +28,8 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   This writes every sector's data by itself, which the format allows, where Pasti's tools leave out what the track's
-///   image has. An ID field with a bad CRC gets another bad one, as a <see cref="FloppySector"/> has only that it is bad.
+///   image has. An ID field with a bad CRC gets another bad one, as a <see cref="FloppySector"/> has only that it is bad,
+///   and no data, as the format can't say that it has any.
 ///  </para>
 /// </remarks>
 public static class StxFormat
@@ -320,8 +321,12 @@ public static class StxFormat
         FloppyLosses losses = new();
         foreach ((int cylinder, _, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
         {
-            int length = sectors.Sum(sector => sector.Data.Length);
-            if (length > MostDoubleDensityData) { losses.Add("High-density tracks", cylinder); }
+
+            // Sectors with places of their own can overlap, and are always double density.
+            bool isHighDensity = sectors[0].Angle is null
+                && sectors.Sum(sector => sector.Data.Length) > MostDoubleDensityData;
+
+            if (isHighDensity) { losses.Add("High-density tracks", cylinder); }
             if (cylinder >= MaximumCylinders) { losses.Add($"Tracks past {MaximumCylinders - 1}", cylinder); }
             foreach (FloppySector sector in sectors)
             {
@@ -392,8 +397,8 @@ public static class StxFormat
         {
             FloppySector sector = sectors[index];
             if (!plain) { descriptors.AddRange(Descriptor(sector, index, sectors.Count, area.Count)); }
-            if (IsWritten(sector)) { area.AddRange(sector.Data); }
             if (!IsWritten(sector)) { continue; }
+            area.AddRange(sector.Data);
             foreach (byte bits in sector.RandomBits.Span) { masks.Add((byte)~bits); }
             foreach (ushort time in sector.BlockTimes.Span) { times.AddRange([(byte)(time >> 8), (byte)time]); }
         }
@@ -409,7 +414,7 @@ public static class StxFormat
         return record;
     }
 
-    // Whether a sector's data is written: the format has an ID field with a bad CRC as one alone.
+    // Whether a sector's data is written: in the format, an ID field with a bad CRC has none.
     private static bool IsWritten(FloppySector sector) => sector.HasData && !sector.IdCrcError;
 
     // Whether a sector needs no descriptor, as the next of a track's 512-byte ones with nothing else to say.

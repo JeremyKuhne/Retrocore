@@ -36,10 +36,10 @@ public sealed class FloppyDisk : IImageLock
     public const int MaximumCylinders = 255;
 
     // The most sectors with places of their own on a track, which is what an ATX's sector index counts.
-    // The bytes from a sector's place to its data: its ID field, gap 2, the sync and the data mark.
-    private const int IdToData = 44;
-
     private const int MaximumPlacedSectors = 256;
+
+    // About the bytes from a sector's place to its data: its ID field, gap 2, the sync and the data mark.
+    private const int IdToData = 45;
 
     private readonly Dictionary<(int Cylinder, int Side), List<FloppySector>> _tracks = [];
     private readonly Dictionary<(int Cylinder, int Side), byte[]> _trackImages = [];

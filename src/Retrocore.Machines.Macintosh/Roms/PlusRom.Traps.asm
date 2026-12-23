@@ -36,8 +36,14 @@ Close = $A001
 ;; Reads from a file or a driver.
 Read = $A002
 
+;; Writes to a file or a driver.
+Write = $A003
+
 ;; Asks something of a driver, by a code.
 Control = $A004
+
+;; Gets something from a driver, by a code.
+Status = $A005
 
 ;; Gets a file's information.
 GetFileInfo = $A00C
@@ -54,8 +60,14 @@ GetVol = $A014
 ;; Sets the volume that is used when none is named.
 SetVol = $A015
 
+;; Ejects a volume's disk.
+Eject = $A017
+
 ;; Makes a heap zone.
 InitZone = $A019
+
+;; Frees a relocatable block, by its handle.
+DisposHandle = $A023
 
 ;; Makes the application's heap zone afresh.
 InitApplZone = $A02C
@@ -72,8 +84,17 @@ GetOSEvent = $A031
 ;; Waits a number of ticks.
 Delay = $A03B
 
+;; Compares two strings.
+CmpString = $A03C
+
+;; Makes a driver's device control entry.
+DrvrInstall = $A03D
+
 ;; Copies the clock chip's parameter memory and time to low memory.
 InitUtil = $A03F
+
+;; Makes room for a block as low as it can be in the heap.
+ResrvMem = $A040
 
 ;; Discards blocks of the heap that may be read again.
 PurgeMem = $A04D
@@ -83,6 +104,9 @@ RDrvrInstall = $A04F
 
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
+
+;; Calls the hierarchical file system's routines, by a number.
+HFSDispatch = $A060
 
 ;; Sets up the File Manager: <InitFileSystem>.
 InitFileSystem = $A06C
@@ -99,7 +123,7 @@ NewHandle = $A122
 ;; Gets a volume's information, with what the hierarchical file system adds.
 HGetVInfo = $A207
 
-;; Makes a directory a working directory: HFSDispatch with 1 in D0.
+;; Makes a directory a working directory: <HFSDispatch> with 1 in D0.
 OpenWD = $A260
 
 ;; Sets the cursor's image.
@@ -119,6 +143,9 @@ InitGraf = $A86E
 
 ;; Opens a drawing port for the whole screen.
 OpenPort = $A86F
+
+;; Makes a drawing port the current one.
+SetPort = $A873
 
 ;; Moves the drawing port's rectangle to a point of its bits.
 MovePortTo = $A877
@@ -204,8 +231,17 @@ InitResources = $A995
 ;; Gets a resource, by its type and number.
 GetResource = $A9A0
 
+;; Gets a resource by its type and name.
+GetNamedResource = $A9A1
+
+;; Loads a resource whose block was purged.
+LoadResource = $A9A2
+
 ;; Gives back a resource's memory.
 ReleaseResource = $A9A3
+
+;; Gets a resource's number, type and name.
+GetResInfo = $A9A8
 
 ;; Beeps.
 SysBeep = $A9C8

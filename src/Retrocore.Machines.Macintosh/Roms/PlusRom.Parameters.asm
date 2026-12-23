@@ -13,6 +13,22 @@
 
 ;; The parameter block of a File or Device Manager call, which A0 points to.
 .enum IoParam
+    ;; The next request in the queue, or 0, as <Task::NEXT>.
+    NEXT = 0
+    ;; What kind of queue it is in, a word, as <Task::TYPE>.
+    TYPE = 4
+    ;; The trap word of the call: a word.
+    ;; Also: ioTrap (INSIDEMAC3)
+    TRAP = 6
+    ;; For the File Manager, the call's routine.
+    ;; Also: ioCmdAddr (INSIDEMAC3)
+    ROUTINE = 8
+    ;; A routine to call when the request is done, or 0.
+    ;; Also: ioCompletion (INSIDEMAC3)
+    COMPLETION = 12
+    ;; The result, a word: above 0 until the request is done.
+    ;; Also: ioResult (INSIDEMAC3)
+    RESULT = 16
     ;; The name of the file, volume or driver, or 0.
     ;; Also: ioNamePtr (INSIDEMAC4)
     NAME = 18
@@ -49,6 +65,9 @@
     ;; The bytes to read or write.
     ;; Also: ioReqCount (INSIDEMAC4)
     COUNT = 36
+    ;; The bytes that have been read or written.
+    ;; Also: ioActCount (INSIDEMAC4)
+    ACTUAL = 40
     ;; What <IoParam::POSITION> is from.
     ;; Also: ioPosMode (INSIDEMAC4)
     POSITION_MODE = 44
@@ -68,12 +87,27 @@
 ;; The bytes to give a parameter block for a file or a driver.
 IO_PARAM_BYTES = 50
 
+;; The bytes of the parameter block that <MakeParameterBlock> makes. Some of the hierarchical calls need longer ones.
+PARAMETER_BLOCK_BYTES = 64
+
+;; What <IoParam::TYPE> has for a driver's request.
+;; Also: ioQType (INSIDEMAC3)
+DRIVER_REQUEST = 2
+
+;; Of a trap word, set for a call that returns at once and is done later.
+;; Also: asyncTrpBit (INSIDEMAC4)
+ASYNCHRONOUS_BIT = 10
+
 ;; Of <IoParam::POSITION_MODE>, from the start of the file or the disk.
 ;; Also: fsFromStart (INSIDEMAC4)
 FROM_START = 1
 
 ;; The reference number of the disk driver, unit 4.
 DISK_DRIVER = -5
+
+;; The control code that has a driver stop at once.
+;; Also: killCode (INSIDEMAC3)
+CONTROL_KILL = 1
 
 ;; The disk driver's control code that ejects a disk.
 CONTROL_EJECT = 7
@@ -89,6 +123,17 @@ CONTROL_TRACK_CACHE = 9
     ;; The reference number of the drive's driver.
     ;; Also: dQRefNum (INSIDEMAC4)
     DRIVER = 8
+.endenum
+
+;; A mounted volume, as offsets into its volume control block.
+.enum MountedVolume
+    ;; The drive's number, or 0 when the disk isn't in one: a word.
+    ;; Also: vcbDrvNum (INSIDEMAC4)
+    DRIVE = 72
+    ;; The number of the drive's driver: a word. When <MountedVolume::DRIVE> is 0, it is the number of the drive that
+    ;; the disk was ejected from, or, below 0, its negative for a volume that was only put offline.
+    ;; Also: vcbDRefNum (INSIDEMAC4)
+    DRIVER = 74
 .endenum
 
 ;; The result of a disk call when the drive isn't there.
@@ -162,9 +207,18 @@ STARTUP_BYTES = 2 * 512
     ;; An interrupt that the ROM doesn't expect, such as the programmer's switch's.
     ;; Also: dsIrqErr (INSIDEMAC3)
     UNEXPECTED_INTERRUPT = 13
+    ;; A driver has no request, or its queue has something else.
+    ;; Also: dsIOCoreErr (INSIDEMAC3)
+    IO_SYSTEM = 14
+    ;; The File Manager's queue has something else than a call.
+    ;; Also: dsFSErr (INSIDEMAC3)
+    FILE_SYSTEM = 27
     ;; The stack has grown into the application's heap.
     ;; Also: dsStkNHeap (INSIDEMAC3)
     STACK_IN_HEAP = 28
+    ;; Not an error: "Please insert the disk", for <AskForDisk>.
+    ;; Also: dsReinsert (INSIDEMAC3)
+    INSERT_DISK = 30
     ;; Not an error: the greeting, "Welcome to Macintosh".
     GREETING = 40
     ;; The program to start with, or the Finder, isn't there.

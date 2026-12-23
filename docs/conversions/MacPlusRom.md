@@ -14,6 +14,10 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Interrupts.asm` | Queues, the interrupts of the VIA and the serial chip, and the vertical blanking | `$4019CA` to `$401C89` |
 | `PlusRom.Cursor.asm` | The cursor's routines | `$401C8A` to `$401F49` |
 | `PlusRom.Dispatcher.asm` | The trap dispatcher, and reading and changing its tables | `$401F4A` to `$40202F` |
+| `PlusRom.Devices.asm` | The Device Manager: calling drivers, their queues, installing and removing them | `$402030` to `$402567` |
+| `PlusRom.Keyboard.asm` | The keyboard's driver | `$402568` to `$4026EB` |
+| `PlusRom.Events.asm` | The Operating System's event queue | `$4026EC` to `$402851` |
+| `PlusRom.FileQueue.asm` | The File Manager's queue, `HFSDispatch`, and asking for a disk | `$402852` to `$402C4F` |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -86,3 +90,11 @@ The drafter's, recorded for the owner's review.
 - `GetTrapAddress` and `SetTrapAddress` take a number without the new traps' bits as the 64K ROM's did: `$00` to `$4F`,
   `$54` and `$57` are the Operating System's, and the others the Toolbox's.
 - Trap `$A833`, which gives the address and the size of the screen, is in no document at hand.
+- `HFSDispatch` takes calls that *Inside Macintosh* doesn't list: 0, which gives the text `1.2A`, and 3, 4 and 12 to 15.
+  Its calls 16 and 17, which are to lock and unlock a range of a file, do nothing for a volume of the ROM's own.
+- The byte at `$349` makes every asynchronous call of the File Manager wait for its end. Nothing in the ROM sets it.
+- A call that needs an ejected disk asks for it, then is made again by code that the ROM writes in low memory: the trap
+  word and an `RTS`, at `$0B00`.
+- The keyboard's driver posts nothing for a key that has no character unless a program asks for it, one key at a time,
+  with a byte that no document at hand describes (`NoCharacter`).
+- `FlushEvents` also has the widths of a font's characters looked up again (`LastExtraSpace`).

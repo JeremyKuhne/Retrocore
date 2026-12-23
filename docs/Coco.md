@@ -397,7 +397,7 @@ They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3`
 the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
 the folder itself or one of its name. Without them the SDK's sources build their BASIC, by the launch's
 `roms` as for the Color Computers. They build the CP 450's Disk BASIC too. Codimex's has no source: without its dump Tandy's
-runs in its place, as it does on either with `diskBasic`. The SDK's projects build machine-language programs for them, `bare`.
+runs in its place. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
 
 ## ROMs
 

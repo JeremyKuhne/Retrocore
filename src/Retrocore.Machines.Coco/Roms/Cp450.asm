@@ -122,7 +122,7 @@ INIT80_BYTE:
     CLR ,Y+
     STA ,Y+
     CLR ,Y
-    LDA #$30                        ; as these two registers are already
+    LDA #$30                        ; the same values again
     STA VIDEO80+4
     CLR VIDEO80+5
     LDA #$3B
@@ -174,7 +174,7 @@ Z80BOOT_PIAS:
     LD [PIA0+3],A
     LD [PIA1+1],A
     LD [PIA1+3],A
-    LD BC,0
+    LD BC,0                         ; a wait, which ends on its first pass: $FFFF has equal bytes
 Z80BOOT_WAIT:
     DEC BC
     LD A,C
@@ -198,8 +198,8 @@ Z80BOOT_MOVE:
 Z80LOADER_COPY:
 
 ;; Reads track 0's sector 1 of drive 0, 512 bytes, to <Z80LOAD>, complements it and runs it. It tries three times,
-;; and then shows <Z80FAIL> and stays there; it does so too when the sector starts with $E5, as a formatted disk with
-;; no system does.
+;; and then shows <Z80FAIL> and stays there; it does so too when the complemented sector starts with $E5, the byte
+;; CP/M fills a new disk with.
     .logicalorg Z80RUN
 Z80LOADER:
     LD A,3
@@ -284,7 +284,7 @@ Z80LOADER_RUN:
     EI
     JP Z80LOAD
 
-;; "FALHA DE SISTEMA !!! (TECLE <RESET>)", system failure, press RESET, in the VDG's codes, ended by a zero.
+;; "FALHA DE SISTEMA !!! (TECLE <RESET> )", system failure, press RESET, in the VDG's codes, ended by a zero.
 Z80FAIL:
     .byte $46, $41, $4C, $48, $41, $60, $44, $45, $60, $53, $49, $53, $54, $45, $4D, $41
     .byte $60, $61, $61, $61, $60, $68, $54, $45, $43, $4C, $45, $60, $7C, $52, $45, $53

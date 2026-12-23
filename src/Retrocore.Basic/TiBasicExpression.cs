@@ -412,9 +412,9 @@ internal sealed partial class TiBasicExpression
 
     private static FormatException Conflict(string name) => new($"NAME CONFLICT: {name}.");
 
-    [GeneratedRegex(@"^[-+]?(\d+\.?\d*|\.\d+)(E[-+]?\d+)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[-+]?(\d+\.?\d*|\.\d+)(E[-+]?\d+)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex NumberText();
 
-    [GeneratedRegex(@"^[-+]?(E[-+]?\d+)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[-+]?(E[-+]?\d+)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex NoDigits();
 }

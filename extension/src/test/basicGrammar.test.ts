@@ -334,7 +334,13 @@ test("TI BASIC finds its words only as whole words", () => {
     assert.ok(has(scopes("tibasic", "30 TO$=\"A\"", "TO$"), "variable.other"), "a word and $ is a name");
     assert.ok(has(scopes("tibasic", "30 @X=1", "@X"), "variable.other"), "a name may start with @");
     assert.ok(has(scopes("tibasic", "30 A[1]=1", "A[1]"), "variable.other"), "brackets are a name's");
+    assert.ok(has(scopes("tibasic", "30 PRINT @X", "@X"), "variable.other"), "and is one where it is read");
     assert.ok(has(scopes("tibasic", "GOTO @again", "@again"), "entity.name.label"));
+    assert.ok(has(scopes("tibasic", "GOTO @again", "GOTO"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "ON X GO SUB 10,@again", "@again"), "entity.name.label"));
+    assert.ok(has(scopes("tibasic", "IF A THEN @one ELSE @two", "@two"), "entity.name.label"));
+    assert.ok(has(scopes("tibasic", "IF A THEN @one ELSE @two", "ELSE"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "30 X=1e5", "e5"), "variable.other"), "only a capital E is an exponent's");
     assert.ok(has(scopes("tibasic", "30 FOR I=1TO 9", "TO"), "keyword.control"), "a number ends at a letter");
     assert.ok(has(scopes("tibasic", "30 A$=B$&SEG$(C$,1,2)", "&"), "keyword.operator"), "& is no remark");
     assert.ok(has(scopes("tibasic", "30 A$=B$&SEG$(C$,1,2)", "SEG$"), "support.function"));

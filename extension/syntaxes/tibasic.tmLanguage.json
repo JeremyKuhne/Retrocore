@@ -42,8 +42,30 @@
           "include": "#escape"
         },
         {
-          "match": "@[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9@\\[\\]\\\\_$]|\\s*[=(])",
-          "name": "entity.name.label.retrocore-tibasic"
+          "begin": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(?:(GO\\s+TO|GO\\s+SUB|GOTO|GOSUB|THEN|ELSE)|(RESTORE|BREAK|UNBREAK))(?![A-Za-z0-9@\\[\\]\\\\_$]))(?=\\s*[0-9@])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.retrocore-tibasic"
+            },
+            "2": {
+              "name": "keyword.other.retrocore-tibasic"
+            }
+          },
+          "end": "(?=[^\\s,0-9@])|$",
+          "patterns": [
+            {
+              "match": "@[A-Za-z_][A-Za-z0-9_]*",
+              "name": "entity.name.label.retrocore-tibasic"
+            },
+            {
+              "match": "\\d+",
+              "name": "constant.numeric.retrocore-tibasic"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.retrocore-tibasic"
+            }
+          ]
         },
         {
           "match": "(?i:(?<![A-Za-z@\\[\\]\\\\_])(CALL))\\s+([A-Za-z]+)",
@@ -284,7 +306,7 @@
           }
         },
         {
-          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?",
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[E][+-]?\\d+)?",
           "name": "constant.numeric.retrocore-tibasic"
         },
         {

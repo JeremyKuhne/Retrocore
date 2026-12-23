@@ -1935,9 +1935,9 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 - **TI BASIC** also takes only whole words, and a name may have `@`, `[`, `]`, `\` and `_`. A line has one statement,
   1 to 32767 are its numbers, and commands such as RUN and LIST are refused in a program. RUN makes its variables,
   arrays and DEF functions from the program's text, so the Debug Console can set a variable but not make one. Its errors
-  have no numbers, and a program can't take one. A watch's
-  results are kept to the numbers TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF
-  are refused in one, and a condition is a number, as IF's is.
+  have no codes, but for I/O ERROR's two digits, and a program can't take one. A watch's results are kept to the numbers
+  TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
+  condition is a number, as IF's is.
 
 ### BASIC files
 

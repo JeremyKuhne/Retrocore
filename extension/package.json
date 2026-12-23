@@ -308,7 +308,7 @@
         "extensions": [
           ".tibasic.bas"
         ],
-        "configuration": "./basic-language-configuration.json",
+        "configuration": "./tibasic-language-configuration.json",
         "icon": {
           "light": "./media/basic.svg",
           "dark": "./media/basic.svg"

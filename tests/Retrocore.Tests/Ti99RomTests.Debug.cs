@@ -420,7 +420,8 @@ public partial class Ti99RomTests
             .Should().Throw<FormatException>("IF takes no string");
 
         foreach (string wrong in (string[])["", "1+", "A$+1", "RND", "EOF(1)", "D(4)", "D", "A(1)", "{$C7}",
-            "{$C7}{$FF}", "(-8)^.5", "SIN(2E10)", "TAN(-2E10)", "VAL(\".\")", "VAL(\"1E\")", "(1", "1 2",
+            "{$C7}{$FF}", "(-8)^.5", "SIN(2E10)", "TAN(-2E10)", "VAL(\".\")", "VAL(\"1E\")",
+            "VAL(CHR$(10))", "VAL(\"5\"&CHR$(10))", "(1", "1 2",
             "SQR(-1)", "FNX", "C$*2", "\"A", "PRINT", "ASC(\"\")", "CHR$(-1)", "NEWARRAY(11)", "C$&\"X\">C$"])
         {
             evaluator.Invoking(of => of.Evaluate(wrong)).Should().Throw<FormatException>(wrong);

@@ -152,7 +152,7 @@ public class TapeVolumeTests
         brief.Delete("A").Should().Equal(code);
 
         ITapeVolume data = Open([.. basic, .. Trs80(isFast: false, [1, 2])]);
-        FluentActions.Invoking(() => data.Delete("A")).Should().Throw<IOException>().WithMessage("*last program*");
+        FluentActions.Invoking(() => data.Delete("A")).Should().Throw<IOException>().WithMessage("*last file*");
         FluentActions.Invoking(() => data.Write("CODE", LoadModule.Write(0x7000, s_code, 0x7000), new("SYSTEM"))).Should().Throw<ArgumentException>();
 
         // A program of the other kind goes in one's place, under its name.

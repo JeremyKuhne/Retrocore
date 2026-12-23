@@ -261,7 +261,7 @@ public readonly ref struct WaveFile
     }
 
     /// <summary>
-    ///  Gives a WAV file with other samples, and its other chunks as they are.
+    ///  Gives a WAV file with other samples, and its other chunks as they are, but for the count of samples in one.
     /// </summary>
     /// <param name="wave">The file.</param>
     /// <param name="samples">The bytes of the samples, in the file's format.</param>
@@ -272,6 +272,8 @@ public readonly ref struct WaveFile
         // The last of more than one has the samples.
         int found = -1;
         int after = 0;
+        int fact = -1;
+        int frame = 1;
         for (int offset = 12; offset + 8 <= wave.Length;)
         {
             uint declared = BinaryPrimitives.ReadUInt32LittleEndian(wave[(offset + 4)..]);
@@ -280,6 +282,13 @@ public readonly ref struct WaveFile
             if (wave.Slice(offset, 4).SequenceEqual("data"u8))
             {
                 (found, after) = (offset, next);
+            }
+
+            // A file of floats has how many samples each channel has.
+            if (wave.Slice(offset, 4).SequenceEqual("fact"u8) && size >= 4) { fact = offset + 8; }
+            if (wave.Slice(offset, 4).SequenceEqual("fmt "u8) && size >= 16)
+            {
+                frame = Math.Max(1, BinaryPrimitives.ReadUInt16LittleEndian(wave[(offset + 10)..]) * BinaryPrimitives.ReadUInt16LittleEndian(wave[(offset + 22)..]) / 8);
             }
 
             offset = next;
@@ -299,6 +308,11 @@ public readonly ref struct WaveFile
         BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(found + 4), samples.Length);
         samples.CopyTo(changed.AsSpan(found + 8));
         wave[after..].CopyTo(changed.AsSpan(changed.Length - (wave.Length - after)));
+        if (fact >= 0)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(fact < found ? fact : fact + changed.Length - wave.Length), samples.Length / frame);
+        }
+
         return changed;
     }
 

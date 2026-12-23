@@ -46,6 +46,12 @@ internal sealed class Model100TapeFiles : TapeFiles
         _rate = file.SampleRate;
         _frame = file.FrameLength;
         if (file.Truncation is { } truncation) { Report(truncation); }
+        IReadOnlyList<MediaFile> files = List();
+        for (int index = 0; index < recordings.Count; index++)
+        {
+            if (!recordings[index].HasOthers) { continue; }
+            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which is moved or deleted with it.");
+        }
     }
 
     /// <summary>
@@ -68,10 +74,16 @@ internal sealed class Model100TapeFiles : TapeFiles
     /// <remarks>
     ///  <para>
     ///   Where two parts meet, the last half cycle of one joins the wait of the next, or a leader's first bits are lost to
-    ///   a change of level, which a tenth of a second more than covers.
+    ///   a change of level, which a tenth of a second more than covers. Quiet at the end of one, however long, is a wait
+    ///   of the next's too.
     ///  </para>
     /// </remarks>
-    protected override bool IsAt(byte[] tape, int start, int at) => Math.Abs(start - at) <= _rate / 10 * _frame;
+    protected override bool IsAt(byte[] tape, int start, int at)
+    {
+        const int Few = 4;
+        return Math.Abs(start - at) <= _rate / 10 * _frame
+            || (start < at && Trs80Model100Tape.FromWave(WaveFile.Replace(_wave, tape.AsSpan(start, at - start))).HalfCycles.Count <= Few);
+    }
 
     /// <inheritdoc/>
     protected override string OnTape(string name) => name;
@@ -91,23 +103,30 @@ internal sealed class Model100TapeFiles : TapeFiles
         {
             int start = index == 0 ? 0 : At(file, found[index].Start);
             int end = index + 1 == found.Count ? file.Frames * file.FrameLength : At(file, found[index + 1].Start);
-            recordings.Add(Recording(found[index], start, end, At(file, found[index].HeaderEnd)));
+            recordings.Add(Recording(found[index], start, end) with
+            {
+                // What is before the first header is in its file's part.
+                NameAt = At(file, found[index].Start),
+                HeaderEnd = At(file, found[index].HeaderEnd),
+                HasOthers = found[index].HasOthers
+            });
         }
 
         return recordings;
     }
 
-    // Where the frame that a time falls in is. FromWave gives a frame's time in whole cycles, rounded down.
+    // Where the frame that FromWave gave a time is. It rounds a frame's time down to whole cycles, so this rounds up.
     private static int At(WaveFile file, long cycles)
     {
         const int Clock = Trs80Model100Tape.ClockHertz;
         return (int)Math.Min(((cycles * file.SampleRate) + Clock - 1) / Clock, file.Frames) * file.FrameLength;
     }
 
-    private static TapeRecording Recording(Trs80Model100Recording found, int start, int end, int headerEnd)
+    private static TapeRecording Recording(Trs80Model100Recording found, int start, int end)
     {
-        (string name, string extension, byte[] bytes) = found.File;
-        string shown = $"{string.Concat(name.Select(character => character is >= ' ' and <= '~' and not '/' ? character : '_'))}.{extension}";
+        (_, string extension, byte[] bytes) = found.File;
+        string name = string.Concat(found.Name.Select(value => value is >= 0x20 and < 0x7F and not (byte)'/' ? (char)value : '_')).TrimEnd();
+        string shown = $"{(name.Length == 0 ? "_" : name)}.{extension}";
         byte[]? contents = !found.IsWhole ? null : extension switch
         {
             "BA" => bytes[..^2],
@@ -125,7 +144,7 @@ internal sealed class Model100TapeFiles : TapeFiles
             ExecutionAddress: isMachine ? BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) : null,
             Problem: found.IsWhole ? null : "Its data is cut short or has a bad checksum.");
 
-        return new(start, end, start, file, contents, shown) { HeaderEnd = headerEnd };
+        return new(start, end, NameAt: null, file, contents, shown);
     }
 
     /// <inheritdoc/>
@@ -190,13 +209,13 @@ internal sealed class Model100TapeFiles : TapeFiles
                 throw new ArgumentException($"'{name}' is not a Model 100 file's name, which ends in .BA, .DO or .CO.", nameof(name));
         }
 
-        Trs80Model100TapeFile file = new(Path.GetFileNameWithoutExtension(name), extension, bytes);
-        byte[] sound = Sound(Trs80Model100TapeFiles.ToTape([file]));
+        Trs80Model100TapeFile file = new(name[..^(extension.Length + 1)], extension, bytes);
+        byte[] sound = Sound(there is null ? Trs80Model100TapeFiles.ToTape([file]) : Trs80Model100TapeFiles.ToTape(file, Found(there).Name));
 
         // A recording of few samples a second can be too coarse for the machine's tones.
         return Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromWave(WaveFile.Replace(_wave, sound))) is [{ } read]
             && read.Bytes.AsSpan().SequenceEqual(bytes)
-                ? sound
+                ? [.. there is { NameAt: { } at } ? Image[there.Start..at] : [], .. sound]
                 : throw new IOException($"The recording has {_rate:N0} samples a second, which is too few for the machine's sound.");
     }
 
@@ -211,17 +230,23 @@ internal sealed class Model100TapeFiles : TapeFiles
         }
 
         // Its own data follows a new header.
-        int index = Recordings.TakeWhile(each => each != recording).Count();
-        Trs80Model100Recording found = Trs80Model100TapeFiles.Find(Trs80Model100Tape.FromWave(_wave))[index];
-        Trs80Model100Tape header = Trs80Model100TapeFiles.Header(found, extension.Length == 0 ? name : name[..^extension.Length]);
+        Trs80Model100Tape header = Trs80Model100TapeFiles.Header(Found(recording), extension.Length == 0 ? name : name[..^extension.Length]);
         return [.. Image[..at], .. Sound(header), .. Image[recording.HeaderEnd..]];
     }
+
+    private Trs80Model100Recording Found(TapeRecording recording) =>
+        Trs80Model100TapeFiles.Find(Trs80Model100Tape.FromWave(_wave))[Recordings.TakeWhile(each => each != recording).Count()];
 
     // A tape's sound in the recording's format.
     private byte[] Sound(Trs80Model100Tape tape)
     {
         WaveFile made = WaveFile.Read(tape.ToWave(_rate));
         WaveFile file = WaveFile.Read(_wave);
+        if ((long)made.Frames * _frame > Array.MaxLength)
+        {
+            throw new InvalidDataException("The file's sound would be larger than a recording can be here.");
+        }
+
         byte[] sound = new byte[made.Frames * _frame];
         for (int frame = 0; frame < made.Frames; frame++)
         {

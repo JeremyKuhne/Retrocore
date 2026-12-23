@@ -103,9 +103,30 @@ public static partial class Trs80Model100TapeFiles
     {
         ArgumentNullException.ThrowIfNull(files);
         List<int> halves = [];
-        foreach (Trs80Model100TapeFile file in files) { Write(halves, file, endWholeText); }
+        foreach (Trs80Model100TapeFile file in files)
+        {
+            ArgumentNullException.ThrowIfNull(file);
+            Write(halves, file, NameBytes(file.Name), endWholeText);
+        }
+
         return new Trs80Model100Tape(startsHigh: false, halves);
     }
+
+    /// <summary>
+    ///  Makes a tape of a file with the name that one on a tape has, as it is there.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="name">The six bytes of the name.</param>
+    /// <returns>The tape.</returns>
+    /// <exception cref="ArgumentException">The file's kind or bytes are not a tape file's.</exception>
+    internal static Trs80Model100Tape ToTape(Trs80Model100TapeFile file, byte[] name)
+    {
+        List<int> halves = [];
+        Write(halves, file, name, endWholeText: true);
+        return new(startsHigh: false, halves);
+    }
+
+    private static byte[] NameBytes(string name) => Encoding.ASCII.GetBytes(CheckName(name).PadRight(NameLength));
 
     /// <summary>
     ///  Reads the files from a tape: each header whose checksum holds, with the data after it.
@@ -129,6 +150,7 @@ public static partial class Trs80Model100TapeFiles
         (List<bool> bits, List<long> ends) = Bits(tape.HalfCycles);
         BitReader reader = new(bits, ends);
         List<Trs80Model100Recording> files = [];
+        bool others = false;
         while (reader.NextBlock())
         {
             // A block that is not a good header, garbled or a data block, is passed over for the next.
@@ -137,6 +159,9 @@ public static partial class Trs80Model100TapeFiles
                 || header[0] is not (BasicKind or TextKind or MachineKind)
                 || !Sums(header.AsSpan(1)))
             {
+                // After a file that does not read, they are its own.
+                if (files.Count == 0) { others = true; }
+                else if (files[^1].IsWhole) { files[^1] = files[^1] with { HasOthers = true }; }
                 continue;
             }
 
@@ -153,7 +178,12 @@ public static partial class Trs80Model100TapeFiles
 
             // When its data is not there, the next header may be.
             if (bytes is null) { reader.Position = resume; }
-            files.Add(new(new(name, extension, bytes ?? fields.ToArray()), bytes is not null, start, headerEnd));
+            files.Add(new(new(name, extension, bytes ?? fields.ToArray()), bytes is not null, start, headerEnd, header[1..(1 + NameLength)])
+            {
+                HasOthers = others
+            });
+
+            others = false;
         }
 
         return files;
@@ -233,10 +263,8 @@ public static partial class Trs80Model100TapeFiles
         return sum == 0;
     }
 
-    private static void Write(List<int> halves, Trs80Model100TapeFile file, bool endWholeText)
+    private static void Write(List<int> halves, Trs80Model100TapeFile file, byte[] name, bool endWholeText)
     {
-        ArgumentNullException.ThrowIfNull(file);
-        string name = CheckName(file.Name);
         byte[] bytes = file.Bytes;
         byte[] fields = new byte[HeaderFields];
         switch (file.Extension.ToUpperInvariant())
@@ -333,7 +361,7 @@ public static partial class Trs80Model100TapeFiles
         }
 
         List<int> halves = [];
-        Header(halves, kind, CheckName(name), fields);
+        Header(halves, kind, NameBytes(name), fields);
         return new(startsHigh: false, halves);
     }
 
@@ -401,10 +429,10 @@ public static partial class Trs80Model100TapeFiles
 
     // A header block: the leader, the kind, the name in six characters and the fields, with a checksum leaving out the
     // kind.
-    private static void Header(List<int> halves, byte kind, string name, ReadOnlySpan<byte> fields)
+    private static void Header(List<int> halves, byte kind, byte[] name, ReadOnlySpan<byte> fields)
     {
         byte[] bytes = new byte[NameLength + HeaderFields];
-        Encoding.ASCII.GetBytes(name.PadRight(NameLength)).CopyTo(bytes, 0);
+        name.CopyTo(bytes, 0);
         fields.CopyTo(bytes.AsSpan(NameLength));
         LeaderAndSync(halves);
         DataByte(halves, kind);

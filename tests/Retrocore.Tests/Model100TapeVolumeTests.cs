@@ -39,7 +39,7 @@ public class Model100TapeVolumeTests
         volume.Read("CODE.CO").Should().Equal(s_code);
         (volume.List()[2].Address, volume.List()[2].ExecutionAddress).Should().Be((0xE000, 0xE001));
 
-        // Each header and block has about four seconds of wait and leader before it.
+        // Each header and block has about three seconds of wait and leader before it.
         volume.Parts[0].Start.Should().Be(TimeSpan.Zero);
         volume.Parts[1].Start.TotalSeconds.Should().BeApproximately(volume.Parts[0].Length.TotalSeconds, 0.001);
         volume.Parts.Sum(part => part.Length.TotalSeconds).Should().BeApproximately(new WaveTape(Wave()).Seconds, 0.001);
@@ -115,6 +115,7 @@ public class Model100TapeVolumeTests
         // Not enough samples a second for the tones.
         ITapeVolume coarse = Open(Tape().ToWave(11025));
         coarse.Read("LIST.DO").Should().Equal(s_text);
+        Open(coarse.Write("LIST.DO", s_code.AsSpan(4, 1), overwrite: true)).Read("LIST.DO").Should().Equal(s_code[4]);
         MediaRecognizer.Read(Tape().ToWave(4000), "wav").Single().Volumes.Should().BeEmpty();
     }
 
@@ -152,6 +153,50 @@ public class Model100TapeVolumeTests
     }
 
     /// <summary>
+    ///  Sound that is no file's stays: what is before the first, quiet at the end, and a block whose header does not read,
+    ///  of which the volume says so.
+    /// </summary>
+    [TestMethod]
+    public void OtherSoundStays()
+    {
+        byte[] wave = Wave();
+        byte[] quiet = WaveFile.Replace(wave, [.. wave[44..], .. new byte[44100 * 4]]);
+        ITapeVolume volume = Open(quiet);
+        volume = Open(volume.Write("NOTE.DO", s_text));
+        volume = Open(volume.Move("PROG.BA", 3));
+        Names(volume).Should().Equal("LIST.DO", "CODE.CO", "NOTE.DO", "PROG.BA");
+        volume.Problems.Should().BeEmpty();
+
+        // The first header is lost, and its file's block is before the second.
+        wave.AsSpan(44 + (44100 * 6) + 26000, 20000).Clear();
+        volume = Open(wave);
+        Names(volume).Should().Equal("LIST.DO", "CODE.CO");
+        volume.Problems.Should().ContainSingle().Which.Should().Contain("'LIST.DO'");
+        byte[] before = wave[44..(44 + (44100 * 13))];
+        byte[] renamed = volume.Rename("LIST.DO", "FOOD");
+        renamed.AsSpan(44, before.Length).SequenceEqual(before).Should().BeTrue();
+        Names(Open(renamed)).Should().Equal("FOOD.DO", "CODE.CO");
+        byte[] replaced = volume.Write("LIST.DO", "Tea\r\n"u8, overwrite: true);
+        replaced.AsSpan(44, before.Length).SequenceEqual(before).Should().BeTrue();
+        Open(replaced).Read("LIST.DO").Should().Equal("Tea\r\n"u8.ToArray());
+    }
+
+    /// <summary>
+    ///  A file keeps a name that a new one cannot have when its contents change.
+    /// </summary>
+    [TestMethod]
+    public void AReplacedFileKeepsItsName()
+    {
+        byte[] wave = [.. Trs80Model100TapeFiles.ToTape(new("", "DO", s_text), "my f/x"u8.ToArray()).ToWave()];
+        ITapeVolume volume = Open(wave);
+        Names(volume).Should().Equal("my f_x.DO");
+        byte[] changed = volume.Write("my f_x.DO", "Tea\r\n"u8, overwrite: true);
+        Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromWave(changed)).Single().Name.Should().Be("my f/x");
+        Open(changed).Read("my f_x.DO").Should().Equal("Tea\r\n"u8.ToArray());
+        Names(Open(volume.Write("A/B.DO", s_text))).Should().Equal("my f_x.DO", "A_B.DO");
+    }
+
+    /// <summary>
     ///  Other chunks of the file, before and after its samples, stay.
     /// </summary>
     [TestMethod]
@@ -166,6 +211,11 @@ public class Model100TapeVolumeTests
         changed.AsSpan(changed.Length - note.Length).SequenceEqual(note).Should().BeTrue();
         BinaryPrimitives.ReadInt32LittleEndian(changed.AsSpan(4)).Should().Be(changed.Length - 8);
         Names(Open(changed)).Should().Equal("PROG.BA", "CODE.CO");
+
+        // One says how many samples there are.
+        byte[] counted = [.. wave[..36], .. "fact"u8, 4, 0, 0, 0, 9, 9, 9, 9, .. wave[36..]];
+        changed = Open(counted).Delete("LIST.DO");
+        BinaryPrimitives.ReadInt32LittleEndian(changed.AsSpan(44)).Should().Be((changed.Length - 56) / 2);
     }
 
     /// <summary>

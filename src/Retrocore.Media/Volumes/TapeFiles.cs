@@ -146,6 +146,11 @@ internal abstract class TapeFiles : ITapeVolume
     // the tape ends in would take what follows it as its own, and so would one before a file with a short leader.
     private byte[] Joined(List<byte[]> parts)
     {
+        if (parts.Sum(part => (long)part.Length) > Array.MaxLength)
+        {
+            throw new InvalidDataException("The tape would be larger than one can be here.");
+        }
+
         byte[] tape = [.. parts.SelectMany(part => part)];
         return AreApart(tape, parts)
             ? ToImage(tape)
@@ -212,7 +217,7 @@ internal abstract class TapeFiles : ITapeVolume
         List<byte[]> parts = Pieces();
         parts.RemoveAt(index);
         return Reads([.. parts.SelectMany(part => part)]).Count == 0
-            ? throw new IOException("Nothing left on the tape would say which machine it is for, so its last program is not deleted.")
+            ? throw new IOException("Nothing left on the tape would say which machine it is for, so its last file is not deleted.")
             : Joined(parts);
     }
 

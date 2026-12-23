@@ -28,6 +28,11 @@ internal sealed record TapeRecording(int Start, int End, int? NameAt, MediaFile 
     internal int HeaderEnd { get; init; }
 
     /// <summary>
+    ///  Gets whether its part has other sound that could be a file's, on a recording of sound.
+    /// </summary>
+    internal bool HasOthers { get; init; }
+
+    /// <summary>
     ///  Counts the bytes of a stretch of tape that a leader does not have.
     /// </summary>
     /// <param name="tape">The stretch.</param>

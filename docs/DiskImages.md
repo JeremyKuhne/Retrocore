@@ -54,9 +54,9 @@ image with several volumes; the first is the default. `get` replaces a file only
 `view` chooses the form from the file's type and contents; `--text`, `--hex` and `--code` say which instead. Text shows
 a byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
 file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
-TRSDOS 6 program, the address that a SOS interpreter starts with, `$2000` for a ProDOS system program, `$0100` for a
-CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows as instructions too. Apple Pascal's
-files, which are mostly p-code, and the Portable Disk Drive's have no such form. `find` looks for the text anywhere in a
+TRSDOS 6 program, the address in a Model 100's `.CO` file, the address that a SOS interpreter starts with, `$2000` for a
+ProDOS system program, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows
+as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text anywhere in a
 name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also looks in the
 files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
 
@@ -178,13 +178,14 @@ file copied from a tape gets the extension that a disk needs:
   told from data, and shows as that.
 - A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape
   ends in.
-- A Model 100 file's name has six characters and the extension that says its kind, which a new name does not change. Text
+- A Model 100 file's name has up to six characters and the extension that says its kind, which a new name does not change. Text
   and listings that are copied to its tape become `.DO` and `.BA` files.
 - A Model 100 recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to
   one that has too few is refused.
-- Nothing on a tape without programs would say which machine it is for, so the last one is not deleted.
+- Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
-- WAV recordings of other machines' tapes, and the other machines' own tape images, have no files here yet.
+- WAV recordings of the TRS-80's and Color Computer's tapes, and any tapes of machines that are not named here, list no
+  files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
 it. **Move Earlier on the Tape** and **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down,
@@ -480,6 +481,7 @@ systems:
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Xerox Alto | ASCII | Text |
+| Model 100 tape | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS or SOS loses the `.bas` from its name.

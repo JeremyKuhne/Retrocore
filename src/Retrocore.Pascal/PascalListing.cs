@@ -23,6 +23,9 @@ namespace Retrocore.Pascal;
 ///   A segment is named by the first <c>PROGRAM</c>, <c>UNIT</c> or <c>SEGMENT</c> heading in it, and a procedure by
 ///   its heading, as the compiler names them: the first eight characters, in capitals, are what a code file keeps.
 ///  </para>
+///  <para>
+///   The p-System's version IV.0 writes the same columns, but means other things by some (<see cref="IsPSystem"/>).
+///  </para>
 /// </remarks>
 public sealed partial class PascalListing
 {
@@ -32,21 +35,23 @@ public sealed partial class PascalListing
     private readonly Dictionary<(int Segment, int Procedure), List<PascalVariable>> _variables = [];
     private readonly Dictionary<int, PascalListingLine> _lines = [];
 
-    private PascalListing(List<PascalListingLine> lines)
+    private PascalListing(List<PascalListingLine> lines, bool pSystem)
     {
         Lines = lines;
+        IsPSystem = pSystem;
+        if (pSystem)
+        {
+            ReadPSystem(lines);
+            return;
+        }
+
         foreach (PascalListingLine line in lines)
         {
             _lines.TryAdd(line.Line, line);
             (int, int) procedure = (line.Segment, line.Procedure);
             if (!line.IsDeclaration)
             {
-                if (!_statements.TryGetValue(procedure, out List<PascalListingLine>? statements))
-                {
-                    _statements[procedure] = statements = [];
-                }
-
-                statements.Add(line);
+                AddStatement(line);
                 continue;
             }
 
@@ -61,11 +66,7 @@ public sealed partial class PascalListing
             }
         }
 
-        foreach (List<PascalListingLine> statements in _statements.Values)
-        {
-            statements.Sort((first, second) => first.Offset != second.Offset ? first.Offset.CompareTo(second.Offset) : first.Line.CompareTo(second.Line));
-        }
-
+        SortStatements();
         Declarations(lines);
     }
 
@@ -73,6 +74,11 @@ public sealed partial class PascalListing
     ///  Gets the listing's lines, in order.
     /// </summary>
     public IReadOnlyList<PascalListingLine> Lines { get; }
+
+    /// <summary>
+    ///  Gets whether the Compiler of the p-System's version IV.0 wrote it, rather than one of Apple Pascal's.
+    /// </summary>
+    public bool IsPSystem { get; }
 
     /// <summary>
     ///  Reads a listing.
@@ -83,8 +89,15 @@ public sealed partial class PascalListing
     {
         ArgumentNullException.ThrowIfNull(text);
         List<PascalListingLine> lines = [];
+        bool pSystem = IsPSystemListing(text);
         foreach (string line in text.Split('\n'))
         {
+            if (pSystem)
+            {
+                if (PSystemLine(line.TrimEnd('\r')) is { } read) { lines.Add(read); }
+                continue;
+            }
+
             if (Entry().Match(line.TrimEnd('\r')) is not { Success: true } match) { continue; }
 
             string depth = match.Groups["depth"].Value;
@@ -97,7 +110,19 @@ public sealed partial class PascalListing
                 match.Groups["text"].Value));
         }
 
-        return new PascalListing(lines);
+        return new PascalListing(lines, pSystem);
+    }
+
+    /// <summary>
+    ///  Reads a text file as a listing when most of its lines are a listing's.
+    /// </summary>
+    /// <param name="text">The file, as plain text.</param>
+    /// <returns>The listing, or null for another text.</returns>
+    internal static PascalListing? Find(string text)
+    {
+        PascalListing listing = Parse(text);
+        int lines = text.Split('\n').Count(line => line.Trim().Length != 0);
+        return listing.Lines.Count != 0 && listing.Lines.Count * 2 >= lines ? listing : null;
     }
 
     /// <summary>
@@ -123,6 +148,22 @@ public sealed partial class PascalListing
         _segments.TryGetValue(segment, out string? own) && string.Equals(CodeName(own), CodeName(name), StringComparison.Ordinal);
 
     /// <summary>
+    ///  Gets the number of a segment the listing compiles, by the first eight characters of its name.
+    /// </summary>
+    /// <param name="name">Its name in the code file, such as <c>PASCALIO</c>.</param>
+    /// <returns>The number, or null.</returns>
+    public int? NumberOf(string name)
+    {
+        string code = CodeName(name);
+        foreach ((int segment, string own) in _segments)
+        {
+            if (string.Equals(CodeName(own), code, StringComparison.Ordinal)) { return segment; }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     ///  Gets a procedure's name.
     /// </summary>
     /// <param name="segment">The segment's number.</param>
@@ -136,7 +177,11 @@ public sealed partial class PascalListing
     /// <param name="line">The source line's number.</param>
     /// <returns>The listing's line, or null for a line that declares or that the listing does not have.</returns>
     public PascalListingLine? Statement(int line) =>
-        _lines.TryGetValue(line, out PascalListingLine? found) && !found.IsDeclaration ? found : null;
+        _lines.TryGetValue(line, out PascalListingLine? found)
+            && _statements.TryGetValue((found.Segment, found.Procedure), out List<PascalListingLine>? statements)
+            && statements.Contains(found)
+                ? found
+                : null;
 
     /// <summary>
     ///  Gets the source line a p-code of a procedure is in: the last statement whose code starts at or before it.
@@ -228,23 +273,11 @@ public sealed partial class PascalListing
             }
 
             sections[procedure] = section;
-            List<(List<string> Names, int Size, string Type, bool Reference)> declared = [];
-            foreach (string group in groups.Split(';'))
-            {
-                int colon = group.IndexOf(':', StringComparison.Ordinal);
-                if (colon < 0) { continue; }
-
-                string names = group[..colon].Trim();
-                bool reference = parameters && names.StartsWith("VAR ", StringComparison.OrdinalIgnoreCase);
-                if (reference) { names = names[4..]; }
-                string type = group[(colon + 1)..].Trim();
-                List<string> identifiers = [.. names.Split(',').Select(name => name.Trim()).Where(name => Identifier().IsMatch(name))];
-                if (identifiers.Count > 0)
-                {
-                    declared.Add((identifiers, reference ? 1 : Size(type, parameters), type, reference));
-                }
-
-            }
+            List<(List<string> Names, int Size, string Type, bool Reference)> declared =
+            [
+                .. Groups(groups, parameters).Select(group =>
+                    (group.Names, group.Reference ? 1 : Size(group.Type, parameters), group.Type, group.Reference))
+            ];
 
             if (parameters)
             {
@@ -257,16 +290,39 @@ public sealed partial class PascalListing
         }
     }
 
+    // The names a declaration has, by type.
+    private static List<(List<string> Names, string Type, bool Reference)> Groups(string text, bool parameters)
+    {
+        List<(List<string> Names, string Type, bool Reference)> groups = [];
+        foreach (string group in text.Split(';'))
+        {
+            int colon = group.IndexOf(':', StringComparison.Ordinal);
+            if (colon < 0) { continue; }
+
+            string names = group[..colon].Trim();
+            bool reference = parameters && names.StartsWith("VAR ", StringComparison.OrdinalIgnoreCase);
+            if (reference) { names = names[4..]; }
+            string type = group[(colon + 1)..].Trim();
+            List<string> identifiers =
+                [.. names.Split(',').Select(name => name.Trim()).Where(name => Identifier().IsMatch(name))];
+
+            if (identifiers.Count > 0) { groups.Add((identifiers, type, reference)); }
+        }
+
+        return groups;
+    }
+
     // A VAR section's names: each group's words follow the last group's, and a group gives its last name the lowest
     // word, as the Compiler allocates a list from its end. A size that is not known ends what can be placed.
-    private void Locals((int, int) procedure, List<(List<string> Names, int Size, string Type, bool Reference)> declared, int word)
+    // Gets the word after them, or null.
+    private int? Locals((int, int) procedure, List<(List<string> Names, int Size, string Type, bool Reference)> declared, int word)
     {
         foreach ((List<string> names, int size, string type, bool reference) in declared)
         {
             if (size <= 0)
             {
                 Add(procedure, new PascalVariable(names[^1], word, 0, type, reference));
-                return;
+                return null;
             }
 
             for (int index = 0; index < names.Count; index++)
@@ -276,6 +332,8 @@ public sealed partial class PascalListing
 
             word += names.Count * size;
         }
+
+        return word;
     }
 
     // A heading's parameters: in the order their arguments are pushed, so the last has the lowest word and the first
@@ -305,6 +363,25 @@ public sealed partial class PascalListing
         }
     }
 
+    private void AddStatement(PascalListingLine line)
+    {
+        (int, int) procedure = (line.Segment, line.Procedure);
+        if (!_statements.TryGetValue(procedure, out List<PascalListingLine>? statements))
+        {
+            _statements[procedure] = statements = [];
+        }
+
+        statements.Add(line);
+    }
+
+    private void SortStatements()
+    {
+        foreach (List<PascalListingLine> statements in _statements.Values)
+        {
+            statements.Sort((first, second) => first.Offset != second.Offset ? first.Offset.CompareTo(second.Offset) : first.Line.CompareTo(second.Line));
+        }
+    }
+
     private void Add((int, int) procedure, PascalVariable variable)
     {
         if (!_variables.TryGetValue(procedure, out List<PascalVariable>? variables))
@@ -312,7 +389,10 @@ public sealed partial class PascalListing
             _variables[procedure] = variables = [];
         }
 
-        if (!variables.Exists(known => known.Word == variable.Word)) { variables.Add(variable); }
+        if (!variables.Exists(known => known.Word == variable.Word && known.IsArgument == variable.IsArgument))
+        {
+            variables.Add(variable);
+        }
     }
 
     /// <summary>

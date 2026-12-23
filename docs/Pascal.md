@@ -143,7 +143,11 @@ processor's RAM. What differs from Apple Pascal:
   SEG name the memory code runs from, such as `P-Code card GROM $6308`.
 - A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
   `XJP` have only an offset into the segment's constants, in words.
-- The debugger doesn't read IV.0's compiler listings, so there are no source breakpoints or names of variables.
+- A source debugs by line through IV.0's listing in the same way. TI's Compiler asks for no listing file, so name one at
+  the top of the program, as in `(*$L WORK:HELLO.LST.TEXT*)`. The listing of a program with units in it covers them too.
+- A listing doesn't show the number of a procedure written whole on its heading's line, so that line takes no breakpoint;
+  nor the size of an array, a record or a type with a name of its own. A variable of one shows its first word, and a
+  parameter of one can leave a heading's others without names.
 
 At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.
 
@@ -622,7 +626,9 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.
 - `PSystemTests` decode version IV.0's p-code and read its stack from memory of the tests' own. With the P-Code card's
   ROMs, `Ti99RomTests` read the stack at the p-System's command line, and `node tools/Test-PSystemDap.mjs` drives the
-  debug host on it.
+  debug host on it, and stops in the source of a program compiled there.
+- `PSystemListingTests` read the listings TI's Compiler wrote for programs of the tests' own, against the words the
+  compiled code uses.
 
 ### The disks
 
@@ -645,7 +651,6 @@ They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple 
 
 ## What is not done yet
 
-- **The p-System's listings.** Version IV.0's differ from II.1's, and nothing reads them yet.
 - **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
   command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
 - **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is

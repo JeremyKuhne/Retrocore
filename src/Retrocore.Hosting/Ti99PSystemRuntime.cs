@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Ti99;
+using Retrocore.Media.Floppy;
 using Retrocore.Pascal;
 
 namespace Retrocore.Hosting;
@@ -69,6 +70,7 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
 
     private readonly Ti99Machine _machine;
     private readonly PSystemMachine _pSystem;
+    private readonly PSystemLibrary _library;
     private PSystemRegisters? _registers;
     private bool _active;
 
@@ -83,6 +85,7 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     {
         _machine = machine;
         _pSystem = new(Memory, Locate);
+        _library = new(() => machine.DiskController?.Drives.Select(drive => drive.Disk).OfType<FloppyDisk>() ?? []);
     }
 
     /// <inheritdoc/>
@@ -108,7 +111,17 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
     internal override bool NumbersSegments => false;
 
     /// <inheritdoc/>
-    internal override bool ReadsListings => false;
+    internal override int Generation => _library.Generation;
+
+    /// <inheritdoc/>
+    internal override IReadOnlyList<(string File, PascalListing Listing)> Listings => _library.Listings;
+
+    /// <inheritdoc/>
+    internal override bool Refresh() => _library.Refresh();
+
+    /// <inheritdoc/>
+    internal override int FirstPcode(string name, PascalListingLine statement) =>
+        _library.FirstPcode(name, statement);
 
     /// <inheritdoc/>
     internal override bool Scan()
@@ -187,7 +200,7 @@ internal sealed class Ti99PSystemRuntime : PascalRuntime
             ushort record = Word(At(vector + (number * 2)));
             if (record == 0 || Word(At(record + GlobalData)) != data) { continue; }
             int words = Word(At(Word(At(record + SegmentInformation)) + DataSize));
-            if (words != 0) { return frame with { Mark = At(data), Words = words }; }
+            if (words != 0) { return frame with { Procedure = 1, Mark = At(data), Words = words, Locals = words }; }
         }
 
         return null;

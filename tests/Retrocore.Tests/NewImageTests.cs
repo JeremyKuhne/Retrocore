@@ -69,6 +69,38 @@ public sealed class NewImageTests
     }
 
     /// <summary>
+    ///  An Atari ST's hard disk has the fewest partitions that are under 16 MB, up to four, and larger ones after that,
+    ///  whose sectors are larger so that there are fewer than 32,768.
+    /// </summary>
+    /// <param name="kilobytes">The size.</param>
+    /// <param name="partitions">The partitions.</param>
+    /// <param name="cluster">The bytes in a cluster, two sectors.</param>
+    [TestMethod]
+    [DataRow(1024, 1, 1024)]
+    [DataRow(16 * 1024, 1, 1024)]
+    [DataRow(20 * 1024, 2, 1024)]
+    [DataRow(64 * 1024, 4, 1024)]
+    [DataRow((64 * 1024) + 1, 4, 2048)]
+    [DataRow(200 * 1024, 4, 4096)]
+    [DataRow(256 * 1024, 4, 4096)]
+    public void AtariHardDisksHavePartitions(int kilobytes, int partitions, int cluster)
+    {
+        byte[] image = NewImage.Create(Kind("atarist-hd"), ".img", kilobytes: kilobytes);
+        image.Length.Should().Be(kilobytes * 1024);
+        MediaReading reading = MediaRecognizer.Read(image, ".img").Single();
+        reading.Notes.Should().BeEmpty();
+        reading.Volumes.Should().HaveCount(partitions);
+        foreach (IMediaVolume volume in reading.Volumes)
+        {
+            volume.FileSystem.Should().Be("FAT16");
+            VolumeSpace space = volume.Space ?? throw new AssertFailedException("It has no size.");
+            space.UnitBytes.Should().Be(cluster);
+            space.Free.Should().Be(space.Total);
+            ((long)space.Total * cluster * partitions).Should().BeInRange(image.Length * 95L / 100, image.Length);
+        }
+    }
+
+    /// <summary>
     ///  What a disk cannot be is refused with the reason.
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -84,6 +116,7 @@ public sealed class NewImageTests
     [DataRow("prodos", ".po", null, 100, "*holds 140 to 32767K*")]
     [DataRow("prodos", ".woz", null, 800, "*.woz holds 140K*")]
     [DataRow("rsdos", ".dsk", null, 160, "*has one size*")]
+    [DataRow("atarist-hd", ".img", null, 1000, "*holds 1024 to 262144K*")]
     public void RefusesWhatItCannotMake(string kind, string extension, string? name, int? kilobytes, string reason)
     {
         Action make = () => NewImage.Create(Kind(kind), extension, name, kilobytes);

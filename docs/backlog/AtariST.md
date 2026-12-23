@@ -388,7 +388,8 @@ used.
 - **Done:** the files of FAT12 and FAT16 volumes, on floppies and in Atari's partitions, list, copy and change
   (`Retrocore.Media/Fat`), and `.ST` and `.MSA` convert to each other. TOS reads the second of a volume's two allocation
   tables, and writes it seconds before the first, so that one is read here too.
-- Blank formatted floppies and hard disks, and `.STX` if decision 8 allows it.
+  `retrocore media new` makes formatted floppies, and hard disks with partitions that Atari's driver uses.
+- `.STX`, if decision 8 allows it.
 - The keyboard's ROM and the boot ROM as SDK sources. Then ask about TOS.
 
 ### 8. Later

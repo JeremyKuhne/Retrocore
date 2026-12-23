@@ -226,15 +226,20 @@ format. `media new` alone lists the kinds:
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
+| `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
+| `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
-  disk's 32,767. Only PO, 2MG and HDV hold more than 140K.
+  disk's 32,767. Only PO, 2MG and HDV hold more than 140K. For an Atari ST's hard disk it is the whole disk, 20,480 unless
+  it is given.
+- An Atari ST's hard disk has the fewest partitions that are each under 16 MB, up to four, and four larger ones past
+  64 MB, which take version 3 or later of Atari's driver. TOS sees them once [the driver runs](AtariST.md#hard-disks).
 - A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS,
   TRSDOS 6 and LS-DOS disks that start their machine are made with the system's own `BACKUP`, Disk BASIC is in the
-  Color Computer's ROM, and an Alto's operating system is installed for its own pack, so another that starts is a copy
+  Color Computer's ROM and TOS in the Atari ST's, and an Alto's operating system is installed for its own pack, so another that starts is a copy
   of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
   refused.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
@@ -281,7 +286,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own
   title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
   which of them a format does not keep.
-- Tapes, and the Altair's, Alto's and Portable Disk Drive's disks, have no other format here.
+- Tapes, the Altair's, Alto's and Portable Disk Drive's disks, and an Atari ST's hard disks have no other format here.
 
 ## The media window
 

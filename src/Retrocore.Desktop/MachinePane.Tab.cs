@@ -565,25 +565,47 @@ internal sealed partial class MachinePane
             return false;
         }
 
-        IReadOnlyList<DeviceState> lost = _session.DrivesLost(choice, none.Value);
+        IReadOnlyList<DeviceState>? lost = null;
+        Try(() => lost = _session.DrivesLost(choice, none.Value));
+        if (lost is null) { return; }
+
+        // A changed disk the machine ejected has a row of its own, where it is saved or discarded.
+        DeviceState? holder = host.UnsavedEjected().Select(disk => disk.Drive).FirstOrDefault(from => lost.Any(drive => drive.Id == from.Id));
+        if (holder is not null)
+        {
+            _window.Notify(
+                $"Retrocore: {holder.Info.Name} has an ejected disk with unsaved changes. Save or discard it before removing the {name}.",
+                "warning");
+
+            return;
+        }
+
         if ((lost.Count != 0 || HoldAnything(host, devices))
             && await _window.Ask($"Remove the {name}? What is in its drives is ejected.", ["Remove"]) != "Remove")
         {
             return;
         }
 
-        foreach (DeviceState drive in lost.Where(drive => drive.Can(MediaOperations.Eject)))
+        // The answer is for what was in the drives as it was asked.
+        foreach (DeviceState drive in lost.Where(drive => drive.Can(MediaOperations.Eject) && drive.Media is not null))
         {
             JsonObject args = [];
-            if (drive.Generation is { } generation && drive.Kind == DeviceKind.Cartridge)
-            {
-                args["generation"] = generation;
-            }
-
+            if (drive.Generation is { } generation) { args["generation"] = generation; }
             if (!await Send(answer => _session.Device(drive.Id, "eject", answer), args, Still)) { return; }
         }
 
-        if (Still()) { Try(() => _session.SetSetting(choice, none.Value)); }
+        if (!Still()) { return; }
+        Try(() =>
+        {
+            // An Undo or a drop during the questions can have put something in again.
+            if (_session.DrivesLost(choice, none.Value).Any(drive => drive.Can(MediaOperations.Eject)))
+            {
+                _window.Notify($"Retrocore: the {name}'s drives changed while confirming, so it was not removed.", "warning");
+                return;
+            }
+
+            _session.SetSetting(choice, none.Value);
+        });
     }
 
     // Whether there is anything in the drives now, which may be since their row was drawn.

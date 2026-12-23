@@ -1136,28 +1136,31 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the drives with something in them that a changed setting would take away, as a Model I's go with its
-    ///  Expansion Interface.
+    ///  Gets the drives that a changed setting would take away with something in them, or with a changed disk the
+    ///  machine ejected still theirs, as a Macintosh's external drive goes with its setting.
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="value">Its new value.</param>
-    /// <returns>The drives; none when the machine can't be set up with the value, which setting it says.</returns>
+    /// <returns>The drives.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine cannot change the setting, as it starts with disks.
+    /// </exception>
     internal IReadOnlyList<DeviceState> DrivesLost(MachineChoice choice, object value)
     {
-        List<DeviceState> held = [.. Host.DeviceStates().Where(device => device.Media is not null)];
+        IReadOnlyList<DeviceState> devices = Host.DeviceStates();
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value, devices.Select(device => device.Media?.Format ?? "")) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+
+        HashSet<string> ejected = [.. Host.UnsavedEjected().Select(disk => disk.Drive.Id)];
+        List<DeviceState> held = [.. devices.Where(device => device.Media is not null || ejected.Contains(device.Id))];
         if (held.Count == 0) { return []; }
-        try
-        {
-            using MachineHost now = new(Configuration);
-            using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value));
-            HashSet<string> gone = [.. now.DeviceStates().Select(device => device.Id)];
-            gone.ExceptWith(next.DeviceStates().Select(device => device.Id));
-            return [.. held.Where(device => gone.Contains(device.Id))];
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        using MachineHost now = new(Configuration);
+        using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value));
+        HashSet<string> gone = [.. now.DeviceStates().Select(device => device.Id)];
+        gone.ExceptWith(next.DeviceStates().Select(device => device.Id));
+        return [.. held.Where(device => gone.Contains(device.Id))];
     }
 
     /// <summary>

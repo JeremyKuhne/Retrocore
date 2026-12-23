@@ -1567,37 +1567,38 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
+    // The catalog's machines used lately, the one shown first and then the recent quick starts', newest first. One that
+    // cannot be read, or is of a machine the catalog lacks, is left out, as the picker lists every machine anyway.
+    private List<CatalogMachine> RecentMachines()
+    {
+        List<CatalogMachine> recent = _session.CatalogMachine is { } current ? [current] : [];
+        try
+        {
+            recent.AddRange(Entries(_session.ListMachines()["recent"])
+                .Select(entry => Text(entry["machine"]) is { } id ? MachineCatalog.ById(id) : null)
+                .OfType<CatalogMachine>());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _window.Notify($"Could not list recent machines: {exception.Message}");
+        }
+
+        return recent;
+    }
+
     private async Task SwitchMachine(string title = "Switch Machine")
     {
-        // The machine shown has a check, as the extension's $(check) marks it.
-        CatalogMachine? current = _session.CatalogMachine;
-        List<QuickPickItem<CatalogMachine>> items = [new() { Label = "Machines", Separator = true }];
-        items.AddRange(MachineCatalog.Machines.Select(machine => new QuickPickItem<CatalogMachine>
-        {
-            Label = machine.Label,
-            Detail = machine.Detail,
-            DescriptionIcon = machine == current ? "check" : null,
-            Picked = machine == current,
-            Value = machine,
-        }));
+        CatalogMachine? picked = await _window.PickMachine(title, _session.CatalogMachine, RecentMachines());
+        if (picked is not { } chosen) { return; }
 
-        QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, title, "Select a machine");
-        if (picked?.Value is not { } chosen) { return; }
         // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
     }
 
     private async Task StartMachine()
     {
-        QuickPickItem<CatalogMachine>? picked = await _window.Pick(
-            [.. MachineCatalog.Machines.Select(machine => new QuickPickItem<CatalogMachine>
-            {
-                Label = machine.Label, Detail = machine.Detail, Value = machine
-            })],
-            "Start Machine",
-            "Select a machine to start");
-
-        if (picked?.Value is not { } chosen) { return; }
+        CatalogMachine? picked = await _window.PickMachine("Start Machine", _session.CatalogMachine, RecentMachines());
+        if (picked is not { } chosen) { return; }
 
         // What it starts with: itself, or a file of the kind it takes, as the extension's second quick pick asks.
         IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(chosen);

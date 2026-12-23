@@ -367,7 +367,7 @@ internal static class MachineCatalog
         options.ToDictionary(option => option.Key, option => option.Value);
 
     /// <summary>
-    ///  Gets the machines, in the order Switch Machine lists them.
+    ///  Gets the machines, in the order the extension lists them; <see cref="MachineDirectory"/> has the picker's.
     /// </summary>
     internal static IReadOnlyList<CatalogMachine> Machines { get; } =
     [

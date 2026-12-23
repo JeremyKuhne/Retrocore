@@ -9,9 +9,9 @@ backlog](backlog/AppleIIgs.md) has what comes next, what the documents left open
 
 ## Launching
 
-**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list it as Apple IIgs (ROM 01) and
-Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source, a binary program or an
-AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
+**Retrocore: Start Machine…** in the editor lists it as Apple IIgs (ROM 01) and Apple IIgs (ROM 03), and Start Machine
+in the desktop app as Apple IIgs, with a button for each ROM. They start as they are or with a disk, and in the editor
+with a source, a binary program or an AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
 
 ```json
 {

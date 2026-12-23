@@ -58,6 +58,11 @@ internal sealed class MacRomContractChecker
     public int Running => _running.Count;
 
     /// <summary>
+    ///  The routines that have not returned, the last one called at the end.
+    /// </summary>
+    public IEnumerable<string> Unfinished => _running.Select(call => call.Routine);
+
+    /// <summary>
     ///  Runs to the next instruction at a name of the source's.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -114,7 +119,8 @@ internal sealed class MacRomContractChecker
             action();
         }
 
-        uint address = _machine.Processor.Registers.ProgramCounter;
+        // The processor has 24 lines for an address, and a handle's flags can be in the high byte.
+        uint address = _machine.Processor.Registers.ProgramCounter & 0xFF_FFFF;
         uint[] registers = Registers(_machine);
 
         // One routine can go on into the next, and then both return.
@@ -140,7 +146,7 @@ internal sealed class MacRomContractChecker
             target = BinaryPrimitives.ReadUInt32BigEndian(_machine.Bus.Ram[(int)through..]);
         }
 
-        _running.Add((routine, target, registers[15], registers));
+        _running.Add((routine, target & 0xFF_FFFF, registers[15], registers));
     }
 
     // D0 to D7 and A0 to A7.

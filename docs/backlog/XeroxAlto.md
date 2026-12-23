@@ -15,7 +15,8 @@ completes the phase. Phase 5 has the Ethernet board and its cable over UDP (5a),
 software that needs them, with a net boot and FTP from an IFS server (5b), which completes the phase but for the few
 things [it leaves](#5-the-ethernet). Phase 6, the rest, has the last of the PROMs (6a), the
 Trident disks (6b), the Orbit with a Dover printer (6c), and the 3K RAM checked and keys held at the boot (6d), which
-completes the phase. Phase 7, the Alto I and what it needs, comes next.
+completes the phase. Phase 7 has the Alto I (7a) and the audio DAC with Smalltalk-72's music system (7b).
+Phase 8 has Mesa's byte codes in the debugger. The rest is [later work](#7-later).
 The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -102,7 +103,7 @@ the plans repository. None may be committed.
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board, built from its schematic and matching the dumps. `A32` is the mouse's (phase 3c); `A65` and `A64` decode the I/O addresses 177000B-177037B, and `A90` and `A91` an encoded keyboard, the path the ADL keyboard takes, which the Microswitch keyboard doesn't use (phase 6a). |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. Built from the board's schematic and matching the dumps (phase 3b). |
 | ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
-| Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
+| Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the Alto I. |
 
 Software is on disk packs, not in ROM. Bitsavers has a collection of Diablo images (`bits/Xerox/Alto/disk_images`):
 the Alto OS and Executive, BCPL, Bravo and BravoX, Laurel, Smalltalk-72 and Smalltalk-76, the games and the
@@ -129,10 +130,10 @@ code.
 
 ## Proposed decisions
 
-1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii`: the Alto II
-   XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
-   Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44, the Trident and the Orbit
-   are options; the Alto I is a later variant.
+1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii` (the Alto I's is
+   `alto-i`): the Alto II XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31
+   drives and the Ethernet. The 1K ROM and 3K RAM configurations (the launch's `controlStore`), the Diablo 44, the
+   Trident and the Orbit are options; the Alto I is the launch's `model`.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
    fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
    `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
@@ -148,7 +149,7 @@ code.
    microcode disassembly. The emulator's instruction set is a second level, as Apple Pascal's p-code and the TI-99's
    GPL are: an ISA description, a disassembler and an assembler for the Alto's Nova instructions (section 3 and
    appendix E), and a debug view that reads the emulator's PC and accumulators out of the R registers the standard
-   microcode keeps them in, with breakpoints and steps at that level. Mesa's byte codes are a third level later.
+   microcode keeps them in, with breakpoints and steps at that level. Mesa's byte codes are a third level (phase 8).
 4. **The devices at the hardware level.** The disk controller is the Diablo's bits under the disk tasks' microcode;
    the display is its FIFO and timing under the display tasks'; the Ethernet is its FIFO and state machine under the
    Ethernet task's, each from its manual chapter and its board's schematic. Nothing traps an OS call or a disk
@@ -211,7 +212,7 @@ the dispatches, which sit on the processor's boards and change its R addressing,
 page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
 `AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive` (with `DiabloPack` and `DiabloTrack`, built in
 phase 3d), `AltoEthernet`, `TridentController` (with `TridentDrive`, `TridentPack` and `TridentTrack`, built in phase
-6b), `AltoOrbit`, `RosAdapter` and `DoverPrinter` (built in phase 6c), and later `AltoAudio`.
+6b), `AltoOrbit`, `RosAdapter` and `DoverPrinter` (built in phase 6c), and `AltoAudio` (built in phase 7b).
 
 What it reuses:
 
@@ -353,9 +354,11 @@ there.
 
 ### 7. Later
 
-- The Alto I, with its own microcode and memory timing, whose sources then follow ROM0's, and the audio DAC with
-  Smalltalk-72's music system, which needs both.
-- Mesa's byte codes as a debug level, and BCPL's frames and Smalltalk's contexts as call stacks.
+- The Alto I, with its own microcode and memory timing (built, 7a).
+- The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I (built, 7b). Its organ keyboard can't
+  be played, and its other pieces aren't checked.
+- Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
+  isn't ROM1's, the names of modules and procedures, and BCPL's frames and Smalltalk's contexts as call stacks.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
 - RS-232, the other communications boards and raw host Ethernet.
@@ -843,3 +846,50 @@ there.
   microcode for a disk boot, and for a boot from the Ethernet the loader that the boot server sends, which reads the
   second keyboard word for its file's number. Checked with IFS: BS loads its file 0, and BS with `'` file 10B, the
   network's Executive in the usual order.
+- **Phase 7a, the Alto I** (2026-12-23): the launch's `model` `alto1` (Start Machine's and the Desktop's "Xerox Alto I")
+  is an Alto I with 64K words, 1K of ROM and 1K of control RAM, from section 2.3 and the schematics
+  (`AltoI_Schematics.pdf` in the plans repo, whose pages 65 to 71 are the memory interface). `AltoIRom0.mu` is its ROM0,
+  version 23, byte-identical: 894 of its words are the Alto II's at other addresses. The rest are for the store in
+  cycle 5, the clock's place in R37, and the traps where the Alto II has its own instructions, and a task 6 that
+  nothing here wakes: it moves words between a device and a list of blocks at 520B, like the disk's. No document
+  describes it; appendix J gives tasks 5 and 6 to a tape controller, but that one's list is at 622B. `VERS` reads an
+  unprogrammed location of the constant ROM for its ones. The memory waits for cycle 5 to store as well as to fetch,
+  and keeps nothing: a fetch after cycle 6 from an even address reads 0, as does an I/O address that nothing answers.
+  The refresh task's microcode never blocks; the refresh cycle ends its wakeup (sheet 65). `DP14`, the dispatch on IR,
+  follows section 3.4's table where the Alto II's doesn't; Xerox's `MadTest` calls it "new" and the Alto II's "old",
+  and completes a pass on both (by hand on the Alto I). The Alto I's boots of two packs match ContrAlto 2's as the Alto
+  II's do, but for one thing: ContrAlto's takes the next `MAR<-` in cycle 7 of a reference, where the schematic makes
+  it wait in cycles 3 and 4 only and section 2.3 has an example with it in cycle 6. Bravo, Pinball and Smalltalk-72
+  show ContrAlto's screens, and `FTP` copies a file from an Alto I to an Alto II.
+- **Phase 7b, the music hardware** (2026-12-23): `AltoAudio` is a digital-to-analog converter at 177776B and an organ
+  keyboard at 177140B-177157B, which the launch's `musicHardware` fits. The hardware manual (its list of I/O addresses)
+  and *Reserved Alto Memory Locations* (January 1975) give only the addresses, and no schematic of either is known, so
+  the converter does what the Smalltalk-72 music system, the one program for it here, needs: it holds each 16-bit word
+  stored until the next, as a level around 100000B. The keyboard has no key held; which bits are keys, and that they
+  read 0 while held, is from ContrAlto 2's `OrganKeyboard.cs`. Nothing plays without the keyboard, as the system takes
+  the Alto I's 0 for keys held.
+  The system's microcode, `EIGHTFOLD.WAVE`, replaces the memory refresh task's in the control RAM and stores a word
+  every second scan line, 13,128 a second (a comment in it that ContrAlto's source quotes has 240 in 18 ms, 13,333).
+  To play `hh` from ContrAlto's `music.dsk` on an Alto I with the Ethernet board, whose `SIO` the microcode's loader
+  boots with: give the Executive a date, such as `12/22 1200`, then `@hh@`, and when the Executive is back
+  `resume hh.sv2` (the boot loses the command file's own), and to Smalltalk `hh p` and Line Feed. The first 2,712 words
+  are those that ContrAlto 2's converter gets, but for a leftover word among the first eight (`AltoAudioTests` checks
+  2,600); then a
+  loudness change, made 60 times a second, falls at another sample, as the two machines' speeds differ.
+- **Phase 8, Mesa's byte codes in the debugger** (2026-12-23): on an Alto with ROM1, Mesa is a processor beside the
+  emulated instruction set, with the thread **Mesa** (`MesaDebugProcessor`). ROM1 starts each byte code at one of four
+  microinstructions (`AltoMesaStarts`), which are the instruction boundaries to break at and step to. `MesaByteCodes`
+  names and decodes the codes from *Mesa 6.0 Bytecodes* and *Mesa 4.0 Microcode Update*. The registers are the
+  processor's in *Mesa Processor Principles of Operation*: PC, the local and global frames, the code segment, the
+  evaluation stack and the wakeup disable counter. The call stack is the local frames' return links, so it is there
+  whether the calls were seen or not; a caller whose call wasn't seen shows where it goes on. A step over or out waits
+  for the procedure to return, though another process may run meanwhile. The `mesa` bank has the four banks of memory
+  as the byte codes run, a word's right half first; its addresses are 19 bits, or 17 with
+  one memory bank, where every other bank's are 16.
+  A `NOOP` at an odd byte is padding, which ROM1 passes without starting it, so it is never stopped at. PC can't be set,
+  as ROM1 has fetched the code by the time it starts it. Two things in Laurel weren't as the documents have them: the
+  microcode takes `LADRB`'s and `GADRB`'s operand from the next byte, though the memo calls them aligned, and the long
+  pointers' `RBL`, `WBL` and `BLTL` aren't in the documents' table.
+  `MesaDebugProcessorTests` steps small programs and needs no pack. `MesaSoftwareTests` follows the first 400,000 byte
+  codes of Laurel and of the Mesa Chess: each goes on where the decoder says, and each return lands where the caller's
+  frame says.

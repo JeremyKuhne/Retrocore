@@ -18,6 +18,10 @@ namespace Retrocore.Cpu.Alto;
 ///   takes is left unprogrammed, as the dumped PROMs leave it: every output 0, which is
 ///   <see cref="AltoProms.MicrocodeComplementedBits"/> as a microinstruction and 177777B as a constant.
 ///  </para>
+///  <para>
+///   <c>AltoIRom0.mu</c> holds the Alto I's ROM0, with the same definitions and constants. Its PROMs give ones where
+///   they are unprogrammed.
+///  </para>
 /// </remarks>
 public static class AltoSdkMicrocode
 {
@@ -30,6 +34,11 @@ public static class AltoSdkMicrocode
     ///  The name of ROM1's source.
     /// </summary>
     public const string Rom1Source = "AltoIIRom1.mu";
+
+    /// <summary>
+    ///  The name of the Alto I's ROM0 source.
+    /// </summary>
+    public const string AltoIRom0Source = "AltoIRom0.mu";
 
     private const string ResourcePrefix = "Retrocore.Cpu.Alto.Roms.";
 
@@ -65,19 +74,30 @@ public static class AltoSdkMicrocode
     public static AltoMicroassembly AssembleRom1() => AltoMicroassembler.Assemble(Rom1Source, ReadSource);
 
     /// <summary>
+    ///  Assembles the Alto I's ROM0 source.
+    /// </summary>
+    /// <returns>The assembly, with its diagnostics.</returns>
+    public static AltoMicroassembly AssembleAltoIRom0() => AltoMicroassembler.Assemble(AltoIRom0Source, ReadSource);
+
+    /// <summary>
     ///  Gets the 1K microinstructions an assembly puts in a ROM, its unused locations unprogrammed.
     /// </summary>
     /// <param name="assembly">The assembly.</param>
+    /// <param name="model">The model, whose PROMs give zeros (the Alto II) or ones (the Alto I) there.</param>
     /// <returns>The microinstructions in logical form.</returns>
-    public static uint[] RomImage(AltoMicroassembly assembly)
+    public static uint[] RomImage(AltoMicroassembly assembly, AltoModel model = AltoModel.AltoII)
     {
         ArgumentNullException.ThrowIfNull(assembly);
+
+        uint unprogrammed = model == AltoModel.AltoI
+            ? ~AltoProms.MicrocodeComplementedBits
+            : AltoProms.MicrocodeComplementedBits;
 
         uint[] image = new uint[AltoProms.MicrocodeWords];
         for (int address = 0; address < image.Length; address++)
         {
             image[address] = assembly.Sources[address] is null
-                ? AltoProms.MicrocodeComplementedBits
+                ? unprogrammed
                 : assembly.Microcode[address];
         }
 

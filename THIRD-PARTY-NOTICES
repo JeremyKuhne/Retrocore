@@ -940,11 +940,12 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-29. ContrAlto 2 — UDPEncapsulation.cs, the Alto's Ethernet over UDP (https://github.com/jdersch/Contralto2)
+29. ContrAlto 2 — UDPEncapsulation.cs, the Alto's Ethernet over UDP, and OrganKeyboard.cs (https://github.com/jdersch/Contralto2)
 
    src/Retrocore.Hosting/AltoUdpEther.cs sends the Xerox Alto's Ethernet packets in the UDP format of ContrAlto 2's
    ContraltoLib/IO/UDPEncapsulation.cs, so that the two can share a network: the port, the length word and the byte
-   order.
+   order. The organ keyboard in src/Retrocore.Machines.Alto/AltoAudio.cs reads as ContraltoLib/IO/OrganKeyboard.cs's
+   does with no key held: the keys are the upper six bits of its words, and read 0 while held.
 
    BSD 3-Clause License
 

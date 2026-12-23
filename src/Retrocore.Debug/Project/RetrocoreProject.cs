@@ -385,6 +385,7 @@ internal sealed class RetrocoreProject
             string reason = machine.Machine switch
             {
                 "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
+                DebugMachines.Ti99 => "the SDK has no source for its ROMs",
                 _ => "the SDK has no environment for it"
             };
 

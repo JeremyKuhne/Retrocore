@@ -137,6 +137,10 @@ public sealed class Ti99Rs232Card : Ti99PeripheralCard
     }
 
     /// <inheritdoc/>
+    public override MemoryKind KindAt(ushort address) =>
+        IsDsrSelected && address is >= ParallelStart and < DsrStart + DsrSpace ? MemoryKind.Io : base.KindAt(address);
+
+    /// <inheritdoc/>
     public override void WriteMemory(ushort address, byte value)
     {
         if (IsDsrSelected && address >= ParallelStart && address < DsrStart + DsrSpace)

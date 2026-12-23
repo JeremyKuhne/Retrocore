@@ -46,7 +46,11 @@ internal sealed record Card(
             "addProFile",
             Machines: ["apple2", "apple2gs", "apple3"]),
         new("3.5 disk controller", "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks", "addDisk35"),
-        new("3.5 disk controller, Apple's firmware", "Apple's card in full: its firmware on its own 65C02, driving two SuperDrives", "addSuperDrive"),
+        new(
+            "3.5 disk controller, Apple's firmware",
+            "Apple's card in full: its firmware on its own 65C02, driving two SuperDrives",
+            "addSuperDrive",
+            Machines: ["apple2", "apple2gs"]),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),

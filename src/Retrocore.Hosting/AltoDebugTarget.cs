@@ -10,9 +10,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The Xerox Alto II as a debug target: the emulated instruction set that the emulator task's standard microcode runs
-///  (Alto Hardware Manual, section 3.1), its registers, memory and instructions, with the machine's display and
-///  keyboard.
+///  The Xerox Alto, an Alto II or an Alto I, as a debug target: the emulated instruction set that the emulator task's
+///  standard microcode runs (Alto Hardware Manual, section 3.1), its registers, memory and instructions, with the
+///  machine's display and keyboard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -38,13 +38,17 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     private const int ProgramStart = 0x200 * 2;
 
     // The longest an emulated instruction can take, in cycles, with the other tasks' microinstructions within it: a
-    // BITBLT or BLT over the whole screen, while the display and the disk take their cycles.
+    // BITBLT or BLT over the whole screen, while the display and the disk take their cycles. One that starts Mesa lasts
+    // as long as Mesa runs without an interrupt or a call to the emulated instructions (IBesideProcessor's
+    // RunsWithinInstruction).
     private const int LongestInstruction = 1 << 20;
 
     private static readonly DebugRegisters s_registers = new(AltoEmulatorIsa.Description);
 
     private readonly AltoMachine _machine;
     private readonly byte[] _pixels;
+    private readonly IReadOnlyList<IDebugProcessor>? _processors;
+    private readonly IReadOnlyList<DebugMemoryBank>? _banks;
     private string _screen = DebugScreens.White;
     private bool _resetPending;
 
@@ -56,21 +60,61 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         : base(machine)
     {
         _machine = machine;
-        Stepper = new(machine);
+        if (machine.MesaStarts is { } starts)
+        {
+            Mesa = new(this, starts);
+            _processors = [this, Mesa];
+            _banks = [Mesa.Bank];
+        }
+
+        Stepper = new(machine, Mesa);
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["alto/mouse"] = Mouse,
             ["alto/keyset"] = Keyset,
             ["retro/media"] = Media
         };
+
+        // Only an Alto with the music hardware has a sound to turn off.
+        if (machine.Audio is not null)
+        {
+            requests["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            };
+        }
+
+        Requests = requests;
     }
 
     /// <summary>
     ///  Gets the machine.
     /// </summary>
     internal AltoMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the view of Mesa, or null on an Alto without ROM1, whose Mesa programs bring microcode of their own.
+    /// </summary>
+    internal MesaDebugProcessor? Mesa { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The emulated instruction set, then <see cref="Mesa"/>.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors => _processors ?? base.Processors;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Memory in the order of Mesa's bytes, <c>mesa</c>, with <see cref="Mesa"/>.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugMemoryBank> Banks => _banks ?? base.Banks;
 
     /// <inheritdoc/>
     public override string ThreadName => "Alto emulator";
@@ -151,7 +195,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     public override Enum ProgramArea => AltoMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public override string ContractModel => "Alto II";
+    public override string ContractModel => IsAltoI ? "Alto I" : "Alto II";
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> UsedRegisters { get; } = ["AC0", "AC1", "AC2", "AC3"];
@@ -253,14 +297,14 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "model",
             "Model",
             ContractModel,
-            "Xerox's Alto II (1976): the microcoded processor at 5.88 MHz, its emulator task running the Nova-like "
-                + "instruction set."),
+            (IsAltoI ? "Xerox's Alto of 1973" : "Xerox's Alto II (1976)")
+                + ": the microcoded processor at 5.88 MHz, its emulator task running the Nova-like instruction set."),
         MicrocodeRow(),
         new(
             "memory",
             "Memory",
             _machine.Memory.Extended ? "4 banks of 64K words" : "64K words",
-            "16-bit words; the debugger shows them as bytes, high byte first."),
+            "16-bit words; the debugger shows them as bytes, high byte first" + (Mesa is null ? "." : ", or low byte first in Mesa's order.")),
         new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory."),
         new(
             "disk",
@@ -272,13 +316,19 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             [.. _machine.Disk.Drives.Select(drive => drive.Id)]),
         TridentRow(),
         EthernetRow(),
-        PrinterRow()
+        PrinterRow(),
+        MusicRow()
     ];
+
+    private bool IsAltoI => _machine.Engine.Model == AltoModel.AltoI;
 
     private HardwareRow MicrocodeRow()
     {
         (string value, string detail) = _machine.Engine.Configuration switch
         {
+            _ when IsAltoI => (
+                "1K ROM, from the SDK's source",
+                "The Alto I's ROM0 from AltoIRom0.mu, with 1K of control RAM."),
             AltoControlStoreConfiguration.TwoKRom => (
                 "2K ROM, from the SDK's source",
                 "ROM0 from AltoIIRom0.mu, and ROM1, the Mesa emulator, from AltoIIRom1.mu; with 1K of control RAM."),
@@ -333,6 +383,22 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "None",
             "The launch's doverPrinter option fits the Orbit and a Dover laser printer.");
 
+    private HardwareRow MusicRow() => _machine.Audio is not null
+        ? new(
+            "music",
+            "Music hardware",
+            SoundMode == "off" ? "Fitted, sound off" : "Fitted",
+            "The digital-to-analog converter and organ keyboard of the Smalltalk-72 music system, which plays on an "
+                + "Alto I. No organ key is ever held.")
+        : new(
+            "music",
+            "Music hardware",
+            "None",
+            "The launch's musicHardware option fits the converter and organ keyboard of the Smalltalk-72 music system.");
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => _machine.Audio is null ? null : SoundMode;
+
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 
     /// <inheritdoc/>
@@ -368,7 +434,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     public override void Reset()
     {
         base.Reset();
-        Stepper = new(_machine);
+        Mesa?.Forget();
+        Stepper = new(_machine, Mesa);
         _resetPending = true;
     }
 

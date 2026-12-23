@@ -68,8 +68,12 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
     /// </summary>
     /// <param name="slot">The slot it is in, 1 to 7.</param>
     /// <param name="rom">Its EPROM, <see cref="RomSize"/> bytes.</param>
+    /// <param name="namesSlot">
+    ///  Whether its drives are named by the slot too, in a machine that has other 3.5-inch drives. The card then stays in
+    ///  that slot.
+    /// </param>
     /// <exception cref="ArgumentException">The EPROM is not 32K.</exception>
-    internal Apple2SuperDriveCard(int slot, ReadOnlySpan<byte> rom)
+    internal Apple2SuperDriveCard(int slot, ReadOnlySpan<byte> rom, bool namesSlot = false)
     {
         if (rom.Length != RomSize)
         {
@@ -79,7 +83,8 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
         Slot = slot;
         _rom = rom.ToArray();
         _port = new(Swim);
-        Drives = [new Apple2HardwareDisk35Drive(this, drive: 1), new Apple2HardwareDisk35Drive(this, drive: 2)];
+        int? named = namesSlot ? slot : null;
+        Drives = [new Apple2HardwareDisk35Drive(this, drive: 1, named), new Apple2HardwareDisk35Drive(this, drive: 2, named)];
         Processor = new(new Apple2SuperDriveBus(this), ProcessorVariant.Wdc65C02);
         Reset();
     }

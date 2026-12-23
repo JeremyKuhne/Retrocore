@@ -88,10 +88,10 @@ internal sealed partial class DebugSession
     {
         Enum read = Target.Processor.ReadArea(inSpace);
         if (bank is null) { return (AreaName(read), Target.Processor.KindAt(inSpace), true, true); }
-        ushort address = (ushort)inSpace;
+        uint address = inSpace;
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
         bool reads = bank.ReadBy(Target.Processor, address), writes = bank.WrittenBy(Target.Processor, address);
-        string part = bank.PartAt?.Invoke(address) ?? bank.Label;
+        string part = bank.PartAt?.Invoke((ushort)address) ?? bank.Label;
         string access = (reads, writes) switch
         {
             (true, true) => "the CPU reads and writes it here now",

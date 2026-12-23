@@ -1,9 +1,10 @@
 # The Apple IIgs's Apple Desktop Bus tools: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm` and its folder: the Toolbox's tool set 9 and the
-microcontroller's reset in ROM 01's bank `$FF`, `$8000`-`$86BA`. It is written by the SDK from the ROM's bytes; no Apple
-listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
-`Apple2gsAdbToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm` and its folder: the Toolbox's tool set 9, with the
+microcontroller's reset in ROM 01's bank `$FF`, `$8000`-`$86BA`, and without it in ROM 03's bank `$FC`, `$D6B2`-`$DBDE`.
+It is written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by
+SHA-256, and against the dump when it is there. `Apple2gsAdbToolTests` calls the tools in the ROMs, through the
+Toolbox's dispatcher.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 9, for the microcontroller's commands and status
 bytes; the *Apple IIGS Toolbox Quick Reference* (1989) for the functions, their arguments and errors; the *Apple IIGS
@@ -12,12 +13,15 @@ leaves out.
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsSelfTest.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code. ROM 03 has the reset in bank `$FF`, with the functions.
 - N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
 - N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page. The arguments
   are above it, the last one first.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
 
 - `SyncADBReceive` never works in ROMs 00 and 01. It says that a command waits, and then waits for that command's answer
   before it sends anything, so it gives up with `$0910`. ROM 03 sends the command, but does not wait for the answer
@@ -39,3 +43,4 @@ leaves out.
 - The microcontroller's memory at `$51` has `$A5` after a reset. When it is not there the machine just came on. ROM 00
   does this too, and ROM 03 does not leave it there.
 - The date "March 17, 1987" is after the code. Nothing in the ROM uses it.
+- In ROM 03 function 12 of the table is a call that does nothing.

@@ -11,6 +11,183 @@
     jmp ReturnGood
 .endproc
 
+.if ROM_VERSION = 3
+;; Makes the RAM disk: one block of the size that the battery RAM has for its largest, but at most all of the memory
+;; less two banks. The smallest size does not count.
+;; In: X, Y = 16 bits wide
+;; Out: carry = set when it has no size, or no room
+.proc MakeRamDisk
+    ; No memory yet, no handle and no directory.
+    stz a:RamDiskBytes
+    stz a:RamDiskBytes + 2
+    stz a:RamDiskHandles
+    stz a:RamDiskHandles + 2
+    stz a:RamDiskFormatted
+
+    ; The banks of memory.
+    pea 0
+    pea 0
+    ldx #TOOL_TOTAL_MEMORY
+    jsl ToolDispatcher
+    pla
+    pla
+
+    ; Two of them are not for it.
+    sep #%00110000
+    .a8
+    .i8
+    dec a
+    dec a
+    asl a
+    cmp a:SettingRamDiskMinimum + 1
+    bcc MakeDisk
+    lda a:SettingRamDiskMinimum + 1
+
+    ;; X has the size, in units of 32 KB.
+    MakeDisk:
+    tax
+    rep #%00110000
+    .a16
+    .i16
+    txa
+    beq Fail
+    pha
+
+    ; Gets the block: the result, the size, the owner, the attributes and no address.
+    pea 0
+    pea 0
+    lsr a
+    pha
+    sta a:RamDiskBytes + 2
+    lda #0
+    ror a
+    pha
+    sta a:RamDiskBytes
+    pea OWNER_RAM_DISK
+    pea ATTRIBUTE_NO_SPECIAL | ATTRIBUTE_PAGE
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    pla
+    sta WorkHandle
+    pla
+    sta WorkHandle + 2
+    bcs DropCount
+    sta a:RamDiskHandles + 2
+    lda WorkHandle
+    sta a:RamDiskHandles
+    ldy #0
+    lda [WorkHandle],y
+    sta BlockAddress
+    iny
+    iny
+    lda [WorkHandle],y
+    sta BlockAddress + 2
+
+    ; A unit has 64 blocks.
+    pla
+    tax
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta a:RamDiskBlocks
+
+    ;; Clears the next 32 KB.
+    ClearUnit:
+    lda #0
+    tay
+
+    ;; The next word.
+    ClearNext:
+    sta [BlockAddress],y
+    iny
+    iny
+    bpl ClearNext
+    tya
+    clc
+    adc BlockAddress
+    sta BlockAddress
+    bcc CountUnit
+    inc BlockAddress + 2
+
+    ;; One less.
+    CountUnit:
+    dex
+    bne ClearUnit
+    clc
+    rts
+
+    ;; There is no room.
+    DropCount:
+    pla
+    stz a:RamDiskBytes
+    stz a:RamDiskBytes + 2
+
+    ;; There is no RAM disk.
+    Fail:
+    sec
+    rts
+.endproc
+
+;; Finds a block of the RAM disk.
+;; The caller's parameters have the block's number, 4 bytes.
+;; Out: BlockAddress = its address, carry = clear
+;; Out: carry = set for an error, with <CallError>
+;; Entry:
+;;   FindBlockOfA = finds the block whose number is in A
+.proc FindRamBlock
+    lda l:DeviceParameters + 2
+    bne BadBlock
+    lda l:DeviceParameters
+
+    ;; The block's number is in A.
+    FindBlockOfA:
+    cmp a:RamDiskBlocks
+    bcs BadBlock
+    pha
+    lda a:RamDiskHandles
+    sta WorkHandle
+    lda a:RamDiskHandles + 2
+    sta WorkHandle + 2
+    beq NoMemory
+    ldy #0
+    lda [WorkHandle],y
+    sta BlockAddress
+    iny
+    iny
+    lda [WorkHandle],y
+    sta BlockAddress + 2
+
+    ; A block has two pages.
+    pla
+    asl a
+    adc BlockAddress + 1
+    sta BlockAddress + 1
+    clc
+    rts
+
+    ;; The disk has no such block.
+    BadBlock:
+    lda #ERROR_BAD_BLOCK
+    bra Fail
+
+    ;; There is no handle. <RamDiskBlocks> is 0 then, so the code does not get here. The block's number, which has to
+    ;; come from the stack, would take the error's place in A.
+    NoMemory:
+    lda #ERROR_IO
+    pla
+
+    ;; The error.
+    Fail:
+    sta CallError
+    sec
+    rts
+.endproc
+.else
 ;; Makes the RAM disk: a table with a handle for each 16 KB of its largest size, which get their memory when they are
 ;; first used. Its smallest size gets the memory here.
 ;; In: X, Y = 16 bits wide
@@ -221,6 +398,7 @@
     sec
     rts
 .endproc
+.endif
 
 ;; Writes an empty directory on the RAM disk before the first command, unless that is Init: Pascal's when there is a 0
 ;; at the entry of ProDOS 8, and otherwise ProDOS's. The volume's name is RAM5.
@@ -353,9 +531,17 @@ PascalDirectory:
     and #$00FF
     cmp #COMMAND_COUNT
     bcc RunCommand
+.if ROM_VERSION = 3
+    and #(~COMMAND_EXTENDED) & $FF
+    cmp #COMMAND_COUNT
+    bcc RunCommand
+    jsr RejectCommand
+    bra GiveError
+.else
     sbc #COMMAND_EXTENDED
     cmp #COMMAND_COUNT
     bcs RejectCommand
+.endif
 
     ;; Runs the command.
     RunCommand:
@@ -364,6 +550,10 @@ PascalDirectory:
     tax
     jsr (RamDiskCommands, x)
 
+.if ROM_VERSION = 3
+    ;; The end.
+    GiveError:
+.endif
     ; The error goes to SmartPort, and to the caller by <LeaveCall>.
     sep #%00100000
     .a8
@@ -549,5 +739,7 @@ RamDiskCommands:
 RamDiskName:
     .byte 7, "RAMCARD         ", 0, $C0
     .word $1000
+.if ROM_VERSION != 3
 
     .res $1800 - *, 0
+.endif

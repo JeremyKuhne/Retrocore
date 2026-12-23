@@ -12,16 +12,21 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class Ti99DebugTarget
 {
-    // The console ROM's two 4K halves and the GROMs, by MAME's names in its ti99_4a set (mame -listroms ti99_4a).
-    private const string HighBytes = "994a_rom_hb.u610";
-    private const string LowBytes = "994a_rom_lb.u611";
+    // The console ROM's two 4K halves, the even bytes' first, and the GROMs, by MAME's names in its ti99_4a set (mame
+    // -listroms ti99_4a), and the 99/4's in its ti99_4 set.
+    private const string ConsoleSet = "ti99_4a";
+    private const string OriginalSet = "ti99_4";
+    private static readonly string[] s_roms = ["994a_rom_hb.u610", "994a_rom_lb.u611"];
     private static readonly string[] s_groms = ["994a_grom0.u500", "994a_grom1.u501", "994a_grom2.u502"];
+    private static readonly string[] s_originalRoms = ["994_rom_hb.u610", "994_rom_lb.u611"];
+    private static readonly string[] s_originalGroms = ["994_grom0.u500", "994_grom1.u501", "994_grom2.u502"];
 
     // The machine's variable, and its folder in the cache, where the plans repository's ti99-roms assets go.
     private const string RomVariable = "RETROCORE_TI99_ROMS";
     private const string RomFolder = "ti99-roms/extract";
 
     private const string RomsNeeded = "MAME's ti99_4a set unzipped, in its folder or alone";
+    private const string OriginalRomsNeeded = "MAME's ti99_4 set unzipped, in its folder or alone";
 
     // The 99/4QI's GROM 0, by MAME's name in its ti99_4qi set (mame -listroms ti99_4qi). Its other chips are the
     // 99/4A's.
@@ -33,6 +38,19 @@ internal sealed partial class Ti99DebugTarget
     // The disk controller's two 4K DSR ROMs, by MAME's names in its ti99_fdc set (mame -listroms ti99_fdc).
     private static readonly string[] s_diskDsr = ["fdc_dsr.u26", "fdc_dsr.u27"];
     private const string DiskSet = "ti99_fdc";
+
+    // diskController's names for the cards other than TI's, and their DSR ROMs' chips by MAME's names in its sets (mame
+    // -listroms ti99_ccdcc, ti99_ccfdc and ti99_ddcc1), the one with the DSR's header first. CorComp's two sets are
+    // versions of one card's ROM.
+    private const string CorCompController = "corcomp";
+    private const string MyarcController = "myarc";
+    private static readonly (string Set, string[] Chips)[] s_corCompDsr =
+    [
+        ("ti99_ccdcc", ["ccdcc_v89.u3", "ccdcc_v89.u4"]),
+        ("ti99_ccfdc", ["ccfdc_v89mg.u1", "ccfdc_v89mg.u2"])
+    ];
+
+    private static readonly (string Set, string[] Chips)[] s_myarcDsr = [("ti99_ddcc1", ["ddcc1.u3"])];
 
     // The RS232 card's 4K DSR ROM, by MAME's name in its ti99_rs232 set (mame -listroms ti99_rs232).
     private const string Rs232Dsr = "rs232pio_dsr.u1";
@@ -55,21 +73,35 @@ internal sealed partial class Ti99DebugTarget
         ("pcode_grom7.u22", Tmc0430.Size)
     ];
 
+    // memoryExpansion's names: the console's own 32K on its 16-bit bus, and the cards other than TI's.
+    private const string ConsoleMemory = "16-bit";
+    private static readonly Dictionary<string, Func<Ti99MemoryCard>> s_memoryCards = new()
+    {
+        ["ams-128k"] = () => new Ti99AmsCard(128),
+        ["ams-256k"] = () => new Ti99AmsCard(256),
+        ["ams-512k"] = () => new Ti99AmsCard(512),
+        ["ams-1m"] = () => new Ti99AmsCard(1024),
+        ["foundation-128k"] = Ti99BankedMemoryCard.Foundation,
+        ["myarc-128k"] = () => Ti99BankedMemoryCard.Myarc(large: false),
+        ["myarc-512k"] = () => Ti99BankedMemoryCard.Myarc(large: true)
+    };
+
     // The Speech Synthesizer's two 16K speech ROMs, by MAME's names in its ti99_speech set (mame -listroms
     // ti99_speech), the first the vocabulary's first 16 KB (the model's reading).
     private static readonly string[] s_speechRoms = ["cd2325a.u2a", "cd2326a.u2b"];
     private const string SpeechSet = "ti99_speech";
 
     /// <summary>
-    ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default) or <c>99-4qi</c>,
-    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
-    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
-    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its
-    ///  P-Code card, with the memory expansion it needs, when <c>pcodeCard</c> is true, the Speech
-    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game
-    ///  controllers move the joysticks unless <c>controllers</c> is false.
+    ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
+    ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
+    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
+    ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
+    ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
+    ///  <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
+    ///  memory expansion it needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless
+    ///  <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -85,23 +117,36 @@ internal sealed partial class Ti99DebugTarget
     ///   beside the 99/4A's or with them.
     ///  </para>
     ///  <para>
+    ///   The 99/4's ROMs are MAME's <c>ti99_4</c> set, in its folder or alone: <c>994_rom_hb.u610</c>,
+    ///   <c>994_rom_lb.u611</c> and <c>994_grom0.u500</c>-<c>994_grom2.u502</c>. The SDK has no sources for them, so it
+    ///   needs the dumps, and has neither the ROM's source nor the BASIC debugger, which know the 99/4A's.
+    ///  </para>
+    ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
     ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
-    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
+    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which names its board and holds the ROM and the
+    ///   GROMs it has. A ROM image over 8 KB is a latched board's, by its name
+    ///   (<see cref="Ti99CartridgePackage.FromImage"/>).
     ///  </para>
     ///  <para>
-    ///   <c>cartridgeRam</c> names a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does:
-    ///   it loads at the launch when it exists, and is written as the session ends and at the recovery journal's
-    ///   checkpoints: the first one when the file didn't exist, else once the RAM has changed
-    ///   (<see cref="IRecordingTarget"/>). It is refused for a launch with no cartridge with RAM, and a file of
-    ///   another size is refused.
+    ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini
+    ///   Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB): it loads at the launch when it exists, and
+    ///   is written as the session ends and at the recovery journal's checkpoints: the first one when the file didn't
+    ///   exist, else once the RAM has changed (<see cref="IRecordingTarget"/>). It is refused for a launch with no
+    ///   cartridge with RAM, and a file of another size is refused.
     ///  </para>
     ///  <para>
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
     ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
     ///   <see cref="Ti99DiskFormat"/>) or DMK.
+    ///  </para>
+    ///  <para>
+    ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
+    ///   CorComp's (<see cref="Ti99CorCompController"/>), whose DSR ROM is MAME's <c>ti99_ccdcc</c> set, or its
+    ///   <c>ti99_ccfdc</c>, and Myarc's (<see cref="Ti99MyarcController"/>), with its <c>ti99_ddcc1</c>; the sets go in
+    ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
@@ -113,6 +158,13 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
     ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder. The console starts the p-System in them at power-up.
+    ///  </para>
+    ///  <para>
+    ///   <c>memoryExpansion</c> <c>16-bit</c> is a console with the 32K modification, at the card's addresses without
+    ///   its wait states (<see cref="Ti99Bus.ExpansionRam"/>); the box then has no memory card. The other memory cards
+    ///   are <c>ams-128k</c>, <c>ams-256k</c>, <c>ams-512k</c> and <c>ams-1m</c>, the Super AMS card by its RAM
+    ///   (<see cref="Ti99AmsCard"/>), and <c>foundation-128k</c>, <c>myarc-128k</c> and <c>myarc-512k</c>, whose 32K
+    ///   banks the program switches (<see cref="Ti99BankedMemoryCard"/>).
     ///  </para>
     ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
@@ -130,11 +182,12 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        bool qi = (args.String("model") ?? "99-4a") switch
+        Ti99Model model = (args.String("model") ?? "99-4a") switch
         {
-            "99-4a" => false,
-            "99-4qi" => true,
-            string other => throw new ArgumentException($"model is 99-4a or 99-4qi, not {other}.")
+            "99-4a" => Ti99Model.Ti994A,
+            "99-4qi" => Ti99Model.Ti994QI,
+            "99-4" => Ti99Model.Ti994,
+            string other => throw new ArgumentException($"model is 99-4a, 99-4qi or 99-4, not {other}.")
         };
 
         bool pal = (args.String("video") ?? "ntsc") switch
@@ -144,8 +197,21 @@ internal sealed partial class Ti99DebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
-        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args, qi);
-        Ti99Machine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A);
+        bool original = model == Ti99Model.Ti994;
+        if (original && pal)
+        {
+            throw new ArgumentException("video pal is the 99/4A's or the 99/4QI's: the 99/4 has a TMS9918, for NTSC.");
+        }
+
+        if (original && args.String("basic") is not null)
+        {
+            throw new ArgumentException("basic needs the 99/4A's or the 99/4QI's ROMs: the 99/4 has another TI BASIC.");
+        }
+
+        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args, model);
+        Tms9918Model video = original ? Tms9918Model.Tms9918 : Tms9918Model.Tms9918A;
+        if (pal) { video = Tms9918Model.Tms9929A; }
+        Ti99Machine machine = new(roms, video);
         string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
         {
@@ -153,21 +219,17 @@ internal sealed partial class Ti99DebugTarget
         }
 
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
-        if (disks.Length > Ti99DiskController.MaximumDrives)
-        {
-            throw new ArgumentException($"The disk controller has {Ti99DiskController.MaximumDrives} drives.");
-        }
-
         List<Ti99PeripheralCard> cards = [];
 
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
         string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
         bool pcodeCard = args.Bool("pcodeCard") == true;
-        bool memoryExpansion = args.Bool("memoryExpansion") ?? pcodeCard;
+        bool memoryExpansion = MemoryExpansion(args, out string? memoryName) ?? pcodeCard;
         if (pcodeCard && !memoryExpansion)
         {
-            throw new ArgumentException("pcodeCard needs the memory expansion: leave memoryExpansion out or true.");
+            throw new ArgumentException(
+                "pcodeCard needs the memory expansion: memoryExpansion can't be false.");
         }
 
         if (pcodeCard && args.String("basic") is not null)
@@ -175,13 +237,17 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("basic needs the console's title screen, which pcodeCard's p-System replaces.");
         }
 
-        if (memoryExpansion)
+        if (memoryName == ConsoleMemory)
         {
-            cards.Add(new Ti99MemoryExpansion());
+            machine.Console.Bus.AddExpansionRam();
+        }
+        else if (memoryExpansion)
+        {
+            cards.Add(memoryName is null ? new Ti99MemoryExpansion() : s_memoryCards[memoryName]());
         }
 
         bool hasDisks = disks.Any(disk => disk is not null);
-        bool diskController = args.Bool("diskController") ?? hasDisks;
+        bool diskController = DiskController(args, out string? controllerName) ?? hasDisks;
         if (hasDisks && !diskController)
         {
             throw new ArgumentException("disks go in the disk controller's drives: leave diskController out or true.");
@@ -189,7 +255,21 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            cards.Add(new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
+            Ti99FloppyCard card = controllerName switch
+            {
+                CorCompController => new Ti99CorCompController(
+                    LoadControllerDsr(deviceRoms, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize)),
+                MyarcController => new Ti99MyarcController(
+                    LoadControllerDsr(deviceRoms, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize)),
+                _ => new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms")))
+            };
+
+            if (disks.Length > card.Drives.Count)
+            {
+                throw new ArgumentException($"The disk controller has {card.Drives.Count} drives.");
+            }
+
+            cards.Add(card);
         }
 
         if (args.Bool("rs232Card") == true)
@@ -222,7 +302,7 @@ internal sealed partial class Ti99DebugTarget
 
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
         Play(machine.Cs2Drive, args.FullPath("cassette2"));
-        Ti99DebugTarget target = new(machine, qi);
+        Ti99DebugTarget target = new(machine, model);
         if (args.FullPath("cartridgeRam") is { } ram)
         {
             target.KeepCartridgeRam(ram);
@@ -239,12 +319,72 @@ internal sealed partial class Ti99DebugTarget
         return target;
     }
 
-    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args, bool qi) => LaunchRoms.Choose(
+    /// <summary>
+    ///  Reads the <c>memoryExpansion</c> option: a boolean, for TI's card, or the name of another kind.
+    /// </summary>
+    /// <param name="options">A launch's arguments, or a project target's options.</param>
+    /// <param name="name">
+    ///  The kind's name, <c>16-bit</c> for the console's own 32K or a card's, or null for TI's card or none.
+    /// </param>
+    /// <returns>Whether there is a memory expansion, or null when the option is missing or null.</returns>
+    /// <exception cref="ArgumentException">The value is something else.</exception>
+    internal static bool? MemoryExpansion(JsonObject options, out string? name)
+    {
+        const string Option = "memoryExpansion";
+        name = options[Option] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        if (name is not null && (name == ConsoleMemory || s_memoryCards.ContainsKey(name))) { return true; }
+        name = null;
+        try
+        {
+            return options.Bool(Option);
+        }
+        catch (ArgumentException)
+        {
+            string names = string.Join(", ", s_memoryCards.Keys);
+            throw new ArgumentException($"{Option} must be true, false, {ConsoleMemory} or one of {names}.");
+        }
+    }
+
+    /// <summary>
+    ///  Reads the <c>diskController</c> option: a boolean, for TI's card, or the name of another maker's.
+    /// </summary>
+    /// <param name="options">A launch's arguments, or a project target's options.</param>
+    /// <param name="name">The other card's name, <c>corcomp</c> or <c>myarc</c>, or null for TI's or none.</param>
+    /// <returns>Whether there is a disk controller, or null when the option is missing or null.</returns>
+    /// <exception cref="ArgumentException">The value is something else.</exception>
+    internal static bool? DiskController(JsonObject options, out string? name)
+    {
+        const string Option = "diskController";
+        name = options[Option] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        if (name is CorCompController or MyarcController) { return true; }
+        name = null;
+        try
+        {
+            return options.Bool(Option);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException($"{Option} must be true, false, {CorCompController} or {MyarcController}.");
+        }
+    }
+
+    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args, Ti99Model model) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
-        dumps => LaunchRoms.Load(() => LoadRoms(dumps, qi), qi ? QiRomsNeeded : RomsNeeded),
-        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms"), qi));
+        dumps => LaunchRoms.Load(() => LoadRoms(dumps, model), Needed(model)),
+        () => model == Ti99Model.Ti994
+            ? throw new MissingRomsException(
+                $"The TI-99/4 needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
+                    + $"{OriginalRomsNeeded}.")
+            : Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms"), model == Ti99Model.Ti994QI));
+
+    private static string Needed(Ti99Model model) => model switch
+    {
+        Ti99Model.Ti994QI => QiRomsNeeded,
+        Ti99Model.Ti994 => OriginalRomsNeeded,
+        _ => RomsNeeded
+    };
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)
@@ -313,6 +453,44 @@ internal sealed partial class Ti99DebugTarget
 
         bool swapped = chips[0][0] != DsrHeader && chips[1][0] == DsrHeader;
         return swapped ? [.. chips[1], .. chips[0]] : [.. chips[0], .. chips[1]];
+    }
+
+    /// <summary>
+    ///  Loads another maker's disk controller's DSR ROM from the console's ROM folder, or from its set's folder or the
+    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when there is none.</param>
+    /// <param name="maker">The maker, as <c>CorComp's</c>.</param>
+    /// <param name="sets">The MAME sets the ROM is in, any of which will do, with their chips in address order.</param>
+    /// <param name="size">The ROM's size, all chips.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentException">No set is whole, or one is the wrong size.</exception>
+    internal static byte[] LoadControllerDsr(
+        string? directory,
+        string maker,
+        (string Set, string[] Chips)[] sets,
+        int size)
+    {
+        string needed = string.Join(" or ", sets.Select(set => $"{set.Set} set ({string.Join(" and ", set.Chips)})"));
+        if (directory is not null)
+        {
+            foreach ((string set, string[] chips) in sets)
+            {
+                string[] folders = [directory, Path.Join(directory, set), Path.Join(directory, "ti99_4a")];
+                string? folder = folders.FirstOrDefault(
+                    candidate => chips.All(chip => File.Exists(Path.Join(candidate, chip))));
+
+                if (folder is null) { continue; }
+                byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(folder, chip)))];
+                return rom.Length == size
+                    ? rom
+                    : throw new ArgumentException($"{folder}'s {set} chips have {rom.Length} bytes, not {size}.");
+            }
+        }
+
+        throw new ArgumentException(
+            $"{maker} disk controller needs its DSR ROM, MAME's {needed}: set romDirectory to its folder, and roms to "
+                + "sdk if the console's set isn't there too.");
     }
 
     /// <summary>
@@ -432,14 +610,14 @@ internal sealed partial class Ti99DebugTarget
     // The first byte of a DSR ROM's standard header.
     private const byte DsrHeader = 0xAA;
 
-    // Loads Mini Memory's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
+    // Loads the cartridge's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
     // save it to.
     private void KeepCartridgeRam(string path)
     {
         if (_machine.Cartridge is not { Ram.IsEmpty: false } cartridge)
         {
             throw new ArgumentException(
-                "cartridgeRam keeps Mini Memory's RAM, and the launch has no cartridge with RAM: leave it out.");
+                "cartridgeRam keeps a cartridge's RAM, and the launch has no cartridge with RAM: leave it out.");
         }
 
         _cartridgeRamPath = path;
@@ -449,7 +627,7 @@ internal sealed partial class Ti99DebugTarget
         if (saved.Length != cartridge.Ram.Length)
         {
             throw new ArgumentException(
-                $"The cartridge RAM {path} has {saved.Length} bytes; Mini Memory's RAM has {cartridge.Ram.Length}.");
+                $"The cartridge RAM {path} has {saved.Length} bytes; the cartridge's RAM has {cartridge.Ram.Length}.");
         }
 
         saved.CopyTo(cartridge.Ram);
@@ -473,7 +651,7 @@ internal sealed partial class Ti99DebugTarget
 
         try
         {
-            return package ? Ti99CartridgePackage.Read(bytes) : Ti99CartridgePackage.FromImages(bytes, gromBytes);
+            return package ? Ti99CartridgePackage.Read(bytes) : Ti99CartridgePackage.FromImage(path, bytes, gromBytes);
         }
         catch (InvalidDataException exception)
         {
@@ -528,12 +706,13 @@ internal sealed partial class Ti99DebugTarget
     }
 
     /// <summary>
-    ///  Loads the console ROM and GROMs from a folder of dumps, or from its <c>ti99_4a</c> folder.
+    ///  Loads the console ROM and GROMs from a folder of dumps, or from its <c>ti99_4a</c> folder, or the
+    ///  99/4's <c>ti99_4</c>.
     /// </summary>
     /// <param name="directory">The folder.</param>
-    /// <param name="qi">
-    ///  True for the 99/4QI's GROM 0, with the 99/4A's chips, in the folder, or in a <c>ti99_4qi</c> folder there
-    ///  or beside them.
+    /// <param name="model">
+    ///  The console. The 99/4QI's are the 99/4A's but for its GROM 0, in the folder, or in a <c>ti99_4qi</c> folder
+    ///  there or beside them.
     /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
@@ -544,15 +723,18 @@ internal sealed partial class Ti99DebugTarget
     ///   halves interleave with U610's first.
     ///  </para>
     /// </remarks>
-    internal static Ti99Roms LoadRoms(string directory, bool qi = false)
+    internal static Ti99Roms LoadRoms(string directory, Ti99Model model = Ti99Model.Ti994A)
     {
-        string set = Path.Join(directory, "ti99_4a");
-        string folder = !File.Exists(Path.Join(directory, HighBytes)) && Directory.Exists(set) ? set : directory;
-        byte[] high = File.ReadAllBytes(Path.Join(folder, HighBytes));
-        byte[] low = File.ReadAllBytes(Path.Join(folder, LowBytes));
+        bool original = model == Ti99Model.Ti994;
+        string[] roms = original ? s_originalRoms : s_roms;
+        string[] groms = original ? s_originalGroms : s_groms;
+        string set = Path.Join(directory, original ? OriginalSet : ConsoleSet);
+        string folder = !File.Exists(Path.Join(directory, roms[0])) && Directory.Exists(set) ? set : directory;
+        byte[] high = File.ReadAllBytes(Path.Join(folder, roms[0]));
+        byte[] low = File.ReadAllBytes(Path.Join(folder, roms[1]));
         if (high.Length != Ti99Bus.RomSize / 2 || low.Length != Ti99Bus.RomSize / 2)
         {
-            throw new ArgumentException($"{HighBytes} and {LowBytes} are 4 KB each.", nameof(directory));
+            throw new ArgumentException($"{roms[0]} and {roms[1]} are 4 KB each.", nameof(directory));
         }
 
         byte[] rom = new byte[Ti99Bus.RomSize];
@@ -562,8 +744,8 @@ internal sealed partial class Ti99DebugTarget
             rom[(index * 2) + 1] = low[index];
         }
 
-        string first = Path.Join(folder, s_groms[0]);
-        if (qi)
+        string first = Path.Join(folder, groms[0]);
+        if (model == Ti99Model.Ti994QI)
         {
             string[] places =
             [
@@ -576,12 +758,12 @@ internal sealed partial class Ti99DebugTarget
             first = places.FirstOrDefault(File.Exists) ?? throw new FileNotFoundException(message: null, QiGrom);
         }
 
-        byte[] groms =
+        byte[] contents =
         [
             .. File.ReadAllBytes(first),
-            .. s_groms.Skip(1).SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))
+            .. groms.Skip(1).SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))
         ];
 
-        return new Ti99Roms(rom, groms);
+        return new Ti99Roms(rom, contents);
     }
 }

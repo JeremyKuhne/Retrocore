@@ -96,7 +96,7 @@ interface PanelWindow extends Element { innerHeight: number; devicePixelRatio: n
 interface PanelDocument { pointerLockElement: Element | undefined; events: Element; activeElement: Element | undefined }
 
 function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true): {
-    posted: unknown[]; screen: Element; byId: Map<string, Element>; buttons: Element[]; codes: Element[]; latches: Element[]; taps: Element[]; window: PanelWindow;
+    posted: unknown[]; screen: Element; byId: Map<string, Element>; groups: Element[]; buttons: Element[]; codes: Element[]; latches: Element[]; taps: Element[]; window: PanelWindow;
     body: Element; saved: () => unknown; sharpSize: (machine: string, width: number, height: number, ratio: number) => unknown;
     document: PanelDocument; frames: (() => void)[];
 } {
@@ -109,7 +109,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     const codes = [new Element({ code: "3" }), new Element({ code: "27" })];
     const taps = [new Element({ tap: "98" }), new Element({ tap: "68" })];
     const latches = [new Element({ latch: "REPEAT" }), new Element({ latch: "55" }), new Element({ latch: "58" })];
-    const groups = [new Element({ machine: "apple2 apple3" }), new Element({ machine: "trs80-model1" })];
+    const groups = [new Element({ machine: "apple2 apple3" }), new Element({ machine: "trs80-model1" }), new Element({ machine: "alto" }), new Element({ machine: "lisa alto-music" })];
     // A panel 1240 pixels wide with 900 left for the screen, at 100% display scaling: room for the IIe at 2x.
     const window: PanelWindow = Object.assign(new Element(), { innerHeight: 1000, devicePixelRatio: 1, AudioContext: audioContext });
     const body = new Element();
@@ -158,7 +158,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     };`).runInContext(context);
     new Script(panelScript(focusOnLoad)).runInContext(context);
     const sharpSize = context.sharpSize as (machine: string, width: number, height: number, ratio: number) => unknown;
-    return { posted, screen, byId, buttons, codes, latches, taps, window, body, saved: getState, sharpSize, document, frames };
+    return { posted, screen, byId, groups, buttons, codes, latches, taps, window, body, saved: getState, sharpSize, document, frames };
 }
 
 test("with a mouse card, a click locks the pointer and the mouse moves the card's mouse", () => {
@@ -370,6 +370,18 @@ test("on the Alto, Home and the arrows hold the keyset's keys, and its keyboard'
     }
     screen.dispatch("keydown", event("KeyA", "a"));
     assert.deepEqual(posted.splice(0), [{ code: 97 }]);
+});
+
+test("on the Alto, the sound controls show only with the music hardware", () => {
+    const { groups, window } = loadPanel();
+    const hidden = (frame: Record<string, unknown>): boolean[] => {
+        window.dispatch("message", { data: { machine: "alto", rows: [], cycles: 1, running: true, ...frame } });
+        return groups.slice(2).map(group => group.hidden);
+    };
+    assert.deepEqual(hidden({}), [false, true]);
+    assert.deepEqual(hidden({ sound: "speaker" }), [false, false]);
+    assert.deepEqual(hidden({ sound: "off" }), [false, false], "off, it can be turned on");
+    assert.deepEqual(hidden({}), [false, true]);
 });
 
 test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {
@@ -852,7 +864,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1422,7 +1434,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {

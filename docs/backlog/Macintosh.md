@@ -311,12 +311,10 @@ What is missing:
   exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
   disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
   HD SC Setup and the Finder wrote (`MacPlusTests`).
-- **The Plus's ROM as source** (phase 7, under way): `PlusRom.asm` has the ROM's first 92 KB, byte for byte: its header,
-  the reset, the self-test, the startup up to the first program, system errors, the ROM's two debuggers, interrupts,
-  the cursor, the trap dispatcher, the Device Manager, the keyboard's driver, events, the File Manager, the start of the
-  SCSI disks' drivers, QuickDraw, the Font Manager, the Memory Manager and the Toolbox's managers. The debugger maps it
-  over the running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
-  `MacPlusRomSourceManagerTests`). Its [log](../conversions/MacPlusRom.md) has the method and the decisions.
+- **The Plus's ROM as source** (phase 7): `PlusRom.asm` has the whole ROM, byte for byte. The debugger maps it over the
+  running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
+  `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
+  build when there is no dump. Its [log](../conversions/MacPlusRom.md) has the method and the decisions.
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).
@@ -449,7 +447,8 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 7. ROM sources
 
 - The Plus's ROM (revision 3) as native 68000 source, byte-identical, with *Inside Macintosh*'s names for its traps,
-  globals and equates, converted module by module as the Lisa's boot ROM was; then the 128K's and 512K's 64 KB ROM,
+  globals and equates, written, and used by the tests and by the launch of the Plus and the 512Ke when the dump is
+  missing, and with a switch its revisions 1 and 2, which a launch doesn't offer. Next, the 128K's and 512K's 64 KB ROM,
   then the SE's. Each lets its machines launch and test without dumps.
 
 ### 8. Later

@@ -422,6 +422,108 @@
     rts
 .endproc
 
+.if ROM_VERSION = 3
+;; Goes up the used list to the next gap that is not empty: what <GoUp> does, but for blocks that touch.
+;; In: UpperHandle = the handle below it
+;; Out: LowerHandle, UpperHandle = the handles before and after the gap
+;; Out: GapStart, GapEnd = the gap between their blocks
+;; Out: zero = set when there is no such gap
+;; Entry:
+;;   Found = returns with the zero flag clear, and X and Y 16 bits wide
+;;   Return = returns with the flag as it is
+.proc GoUpToGap
+    ;; The next gap up.
+    NextGap:
+    sep #%00010000
+    .i8
+    lda UpperHandle
+    sta LowerHandle
+    lda UpperHandle + 2
+    sta LowerHandle + 2
+    ldy #HandleNext
+    lda [LowerHandle],y
+    sta UpperHandle
+    ldy #HandleNext + 2
+    lda [LowerHandle],y
+    sta UpperHandle + 2
+    beq Return
+    ldy #HandleSize
+    clc
+    lda [LowerHandle],y
+    adc [LowerHandle]
+    sta GapStart
+    ldy #HandleSize + 2
+    lda [LowerHandle],y
+    ldy #2
+    adc [LowerHandle],y
+    sta GapStart + 2
+    lda [UpperHandle],y
+    sta GapEnd + 2
+    lda [UpperHandle]
+    sta GapEnd
+    cmp GapStart
+    bne Found
+    lda GapStart + 2
+    cmp GapEnd + 2
+    bne Found
+    bra NextGap
+
+    ;; The gap has some bytes.
+    Found:
+    iny
+
+    ;; The end, with Z.
+    Return:
+    rep #%00010000
+    .i16
+    rts
+.endproc
+
+;; Goes down the used list to the next gap that is not empty: what <GoDown> does, but for blocks that touch.
+;; In: LowerHandle = the handle above it
+;; Out: LowerHandle, UpperHandle = the handles before and after the gap
+;; Out: GapStart, GapEnd = the gap between their blocks
+;; Out: zero = set when there is no such gap
+.proc GoDownToGap
+    ;; The next gap down.
+    NextGap:
+    sep #%00010000
+    .i8
+    lda LowerHandle
+    sta UpperHandle
+    lda LowerHandle + 2
+    sta UpperHandle + 2
+    ldy #HandlePrevious
+    lda [UpperHandle],y
+    sta LowerHandle
+    ldy #HandlePrevious + 2
+    lda [UpperHandle],y
+    sta LowerHandle + 2
+    beq GoUpToGap::Return
+    ldy #HandleSize
+    clc
+    lda [LowerHandle],y
+    adc [LowerHandle]
+    sta GapStart
+    ldy #HandleSize + 2
+    lda [LowerHandle],y
+    ldy #2
+    adc [LowerHandle],y
+    sta GapStart + 2
+    lda [UpperHandle],y
+    sta GapEnd + 2
+    lda [UpperHandle]
+    sta GapEnd
+    cmp GapStart
+    bne GoUpToGap::Found
+    lda GapStart + 2
+    cmp GapEnd + 2
+    bne GoUpToGap::Found
+    bra NextGap
+.endproc
+.i16
+.endif
+
 ;; Makes a block with new handles, each linked to the one before and the one after it. The first is the block's own.
 ;; In: A = the count of handles, BlockOwner = their owner
 ;; Out: carry = set when there is room, with WorkHandle = the table, Y = its size

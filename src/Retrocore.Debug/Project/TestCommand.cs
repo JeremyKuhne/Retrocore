@@ -235,8 +235,9 @@ internal static class TestCommand
         }
     }
 
-    // Why a target's machine can't run, the SDK having no build of a ROM it needs and its dump not found, or null. A
-    // machine file may name their folder, so its launch says what is missing.
+    // Why a target's machine can't run, the dump of a ROM not found and the SDK having no build of
+    // it, or the options asking for the dump, or null. A machine file may name their folder, so its launch says what is
+    // missing.
     private static string? MissingRoms(ProjectTarget target)
     {
         if (!target.Machine.NeedsDumps || target.MachineFile is not null) { return null; }

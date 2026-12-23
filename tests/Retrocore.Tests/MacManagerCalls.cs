@@ -17,9 +17,9 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
     private const int True = 0x100;
     private const int False = 0;
 
-    // The first part of the ROM that the managers are, and its end.
+    // The first of the ROM that the managers and drivers are, and its end.
     private const uint First = 0x40_F456;
-    private const uint End = 0x41_712C;
+    private const uint End = 0x42_0000;
 
     // Low memory.
     private const uint MouseMoved = 0x828;

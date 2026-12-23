@@ -42,6 +42,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | INSIDEMAC5 | Inside Macintosh, Volume V | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_V_1986.pdf> |
+| MACDCD | Rigid Disk Interface Spec (the Hard Disk 20's, version 1.2a) | 1985 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/disk/hd20/> |
 | MACTN86 | Macintosh Technical Notes, 1986 collection | 1986 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | MACTN87 | Macintosh Technical Notes, 1987 collection | 1987 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | GMFH | Guide to the Macintosh Family Hardware, second edition | 1990 | Addison-Wesley | <https://archive.org/details/apple-guide-macintosh-family-hardware> |

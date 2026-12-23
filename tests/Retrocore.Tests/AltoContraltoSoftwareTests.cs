@@ -36,6 +36,9 @@ public class AltoContraltoSoftwareTests
     /// </summary>
     /// <param name="session">The session's name.</param>
     [TestMethod]
+    [DataRow("alto1-bravo")]
+    [DataRow("alto1-pinball")]
+    [DataRow("alto1-smalltalk72")]
     [DataRow("bravo")]
     [DataRow("calculator")]
     [DataRow("draw")]
@@ -81,7 +84,11 @@ public class AltoContraltoSoftwareTests
             ? AltoControlStoreConfiguration.OneKRam
             : AltoControlStoreConfiguration.TwoKRom;
 
-        AltoMachine alto = new(controlStore: controlStore ?? roms);
+        AltoModel model = oracle.TryGetProperty("altoI", out JsonElement altoI) && altoI.GetBoolean()
+            ? AltoModel.AltoI
+            : AltoModel.AltoII;
+
+        AltoMachine alto = new(controlStore: controlStore ?? roms, model: model);
         byte[] image = File.ReadAllBytes(AltoDiskTests.MediaFile(pack));
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), pack, DiabloPackCodec.Name);
         alto.Boot();

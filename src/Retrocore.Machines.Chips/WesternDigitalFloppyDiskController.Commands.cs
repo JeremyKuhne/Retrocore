@@ -170,6 +170,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private int StepCycles()
     {
+        if (StepRates is { } rates) { return rates[_command & 3] * _cyclesPerMillisecond / Speed; }
         if (_wd1772) { return s_stepRates1772[_command & 3] * _cyclesPerMillisecond / Speed; }
         int rate = Is179x ? s_stepRates1791[_command & 3] : s_stepRates1771[_command & 3] * (_fd1771At1Megahertz ? 2 : 1);
         return rate * _cyclesPerMillisecond / (_eightInch ? 2 : 1);

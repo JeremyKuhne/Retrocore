@@ -65,9 +65,15 @@
     sta SmartPortTries
     php
     phb
+.if ROM_VERSION = 3
+    lda #0
+    pha
+    plb
+.else
     pea $0000
     plb
     plb
+.endif
     lda SpeedRegister
     pha
     sta SmartPortSpeed
@@ -98,9 +104,15 @@
 
     ;; Runs the boot block, unless there was an error.
     StartProgram:
+.if ROM_VERSION = 3
+    lda #0
+    pha
+    plb
+.else
     pea $0000
     plb
     plb
+.endif
     lda #SHADOW_NO_SUPER_HI_RES
     sta ShadowRegister
     pla
@@ -136,10 +148,18 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; The count of parameters of each command, from 0 (status) to 12. The last three have no names in Apple's documents.
+;; <COMMAND_SENDS> is set for a command that sends data. SmartPort checks the counts for calls to unit 0, itself.
+CommandCounts:
+    .byte 3, 3, 3 | COMMAND_SENDS, 1, 3 | COMMAND_SENDS, 1, 1, 1, 4, 4 | COMMAND_SENDS
+    .byte 3 | COMMAND_SENDS, 3, 4 | COMMAND_SENDS
+.else
 ;; The count of parameters of each command, from 0 (status) to 9 (write). <COMMAND_SENDS> is set for a command that
 ;; sends data. SmartPort checks the counts only for calls to unit 0, itself.
 CommandCounts:
     .byte 3, 3, 3 | COMMAND_SENDS, 1, 3 | COMMAND_SENDS, 1, 1, 1, 3, 3 | COMMAND_SENDS
+.endif
 
 ;; Makes a table of what gives back bit 7 of one byte of a group of seven.
 ;;
@@ -179,11 +199,16 @@ PacketStart:
     ; Unused.
     .res $C5FB - *, 0
 
-;; What programs and ProDOS look at: that SmartPort takes extended calls, 0 for the size, which a status call gives,
-;; ProDOS's status byte, and the entry's offset.
+;; What programs and ProDOS look at: that SmartPort takes extended calls (ROM 03 also sets bit 6, which has no meaning
+;; in the *Apple IIgs Firmware Reference*), 0 for the size, which a status call gives, ProDOS's status byte, and the
+;; entry's offset.
 Identification:
     .assert * = $C5FB, "Identification must stay at $C5FB."
+.if ROM_VERSION = 3
+    .byte SMARTPORT_EXTENDED | %01000000
+.else
     .byte SMARTPORT_EXTENDED
+.endif
     .word 0
     .byte PRODOS_STATUS, <ProDosEntry
 

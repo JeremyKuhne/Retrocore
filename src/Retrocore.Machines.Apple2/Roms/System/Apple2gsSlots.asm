@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's ROM pages of slots 4 to 7, ROM 01 ($C400-$C7FF of bank $FF)
+;; The Apple IIgs's ROM pages of slots 4 to 7 ($C400-$C7FF of ROM 01's bank $FF)
 ;;
 ;; The pages of the devices that are built in assemble byte-identically from these files, in address order:
 ;;
@@ -13,15 +13,17 @@
 ;; Monitor and `BASIC` are called in bank $00. Bank $FF has the pages at the same addresses for the firmware's own use.
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of these pages, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; ROM 03 has them at the same addresses, and AppleTalk's entries in the pages of slots 1 and 2 too, which
+;; Apple2gsSerial.asm has. ROM 00 has another version, which this source does not build.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The entries are called in emulation mode, and the firmware runs in native mode with 8-bit registers.
@@ -42,6 +44,7 @@ ROM_VERSION = 1
 .include "Apple2gsFunctions/Equates.asm"
 .include "../DiskII/Switches.asm"
 .include "Apple2gsSlots/Equates.asm"
+.include "Apple2gsSlots/NetworkEquates.asm"
 
 .org $C400
 

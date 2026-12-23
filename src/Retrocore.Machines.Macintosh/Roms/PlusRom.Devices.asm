@@ -91,6 +91,9 @@ LOCKED_BIT = 7
     ;; Status calls.
     ;; Also: dStatEnable (INSIDEMAC3)
     STATUS_BIT = 3
+    ;; A control call before a program's heap is made anew.
+    ;; Also: dNeedGoodBye (INSIDEMAC2, INSIDEMAC3)
+    GOODBYE_BIT = 4
 .endenum
 
 ;; The start of a driver, as offsets. The routines are words, offsets from the driver's start.
@@ -184,7 +187,8 @@ ERROR_NO_RESOURCE = -192
 LOOK_IN_ROM = $FFFF
 
 ;; Entries in <DriverVectors>.
-;; Parameters: name = the routine
+;; Parameters:
+;;   name = the routine
 .macro DriverVector name
     .dbyt name - DriverVectors
 .endmacro

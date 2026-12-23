@@ -39,4 +39,12 @@ public interface ITi99CartridgeRom
     /// <param name="address">The byte's address, <c>&gt;6000</c>-<c>&gt;7FFF</c>.</param>
     /// <param name="value">The byte on D0-D7.</param>
     void Write(ushort address, byte value);
+
+    /// <summary>
+    ///  Writes one CRU bit, which the port carries on CRUCLK, A3-A14 and CRUOUT; most cartridges ignore it. None
+    ///  drives CRUIN, so a read there gives what the rest of the console does.
+    /// </summary>
+    /// <param name="bitAddress">The bit's address on A3-A14, half of software's CRU address.</param>
+    /// <param name="value">The bit on CRUOUT.</param>
+    void WriteCru(ushort bitAddress, bool value);
 }

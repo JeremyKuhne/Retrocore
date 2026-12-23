@@ -290,9 +290,15 @@
     beq Wait
     lda #SCC_END_SEND
     sta SccControl,y
+.if ROM_VERSION = 3
+    lda #KEY_XOFF & ASCII_BITS
+    bcs Send
+    lda #KEY_XON & ASCII_BITS
+.else
     lda #KEY_XOFF
     bcs Send
     lda #KEY_XON
+.endif
 
     ;; Sends it.
     Send:

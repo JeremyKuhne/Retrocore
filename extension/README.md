@@ -119,8 +119,9 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Lisa guide](../docs/Lisa.md)). The Macintosh Plus and 512K enhanced run
+their ROM from its source in the same way; the 128K, 512K and SE need MAME's `mac128k`, `mac512k` and `macse` dumps
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -128,14 +129,22 @@ Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
 the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)); a [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
-the SDK's source, ROM1's Mesa emulator included. `controlStore` picks `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
+the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
+of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
+red, yellow and blue. With the 2K ROM, a program written in Mesa, such as Laurel, shows its byte codes on a thread of
+their own, **Mesa**, to break at, pause and step in, with the local frames of the procedures that called each other as
+its call stack. The emulated instructions run only for interrupts and what the program calls them for, so step on that
+thread. Its memory
+references name the four banks in the order the byte codes run, as `mesa:0x04020`: a word's right half first.
+`ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
 `hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
 with: turn around, turn left, forward, turn right and back. `doverPrinter` fits the Orbit with a Dover laser printer,
-whose pages go into the PDF file that Record names.
+whose pages go into the PDF file that Record names. `musicHardware` fits the converter and organ keyboard that the
+Smalltalk-72 music system, an Alto I program, plays with; it wants the Ethernet board too.
+With it, `sound` is `speaker` (the default) or `off`.
 `bootKeys` has the keys held each time it boots, such as `BS` to boot from a server on the Ethernet, `BS '` for that
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; its programs are its emulator's instructions and microcode, which a project doesn't build, so
@@ -144,40 +153,54 @@ The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROM
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
-menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. Start Machine starts it
-bare, with a source file or binary program, with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM
-image of up to 8 KB) or with a `.wav` tape
+menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
+TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
+no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
+lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
+bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a `.rpk`
+package or a ROM image, banked when over 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller, its RS232 card and its P-Code card,
 and with or without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
-program the debugger loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at
-`>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in
-the `bare` environment.
+program the debugger loads goes into the 256-byte scratchpad, or with the 32K (a launch's `memoryExpansion`) at
+`>A000`-`>FFFF`. `"memoryExpansion": "16-bit"` is a console modified to hold the 32K itself, without wait states,
+and `ams-128k`, `ams-256k`, `ams-512k`, `ams-1m`, `foundation-128k`, `myarc-128k` and `myarc-512k` are other memory
+cards, whose pages or banks a program switches. A [project](#projects) with
+`tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
 put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti99_fdc` DSR set in `romDirectory` or
-its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A launch's
+its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
+`diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
+double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
+`ti99_4a` folder or a folder of the set's name in it. A launch's
 `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
 its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
-`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K card it needs,
+`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K of memory it needs,
 given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
 UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
 ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
-`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
-whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
-RAM a `cartridgeRam` file keeps between sessions; other boards come later. `cassette1` and `cassette2` put `.wav`
+`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package, whose layout names its board: the
+standard one; the paged one, whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's;
+Mini Memory's; DataBioTics' SUPER SPACE II (`super`), 32 KB of RAM in four banks selected on the CRU at `>0800`; the
+MBX cartridges' (`mbx`), with banks selected at `>6FFE` and 1 KB of RAM; homebrew boards of up to 128 KB (`paged379i`),
+512 KB (`paged378`) or 2 MB (`paged377`), banked by a write to `>6000`, `>6002`, `>6004` and so on; DataBioTics' ROMs of
+up to 64 KB banked on the CRU (`pagedcru`); and emulated GROMs that fill their 8 KB (`gromemu`), as RXB's. A
+`cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM image over 8 KB is a homebrew board's: the
+`paged379i` one, whose banks are in the opposite order, when its name ends in `9.bin` or `3.bin`, else the `paged378`
+one, or `paged377` past 512 KB. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
-press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER. The arrow keys, Delete, Insert, Esc
-(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys, and the panel has buttons for
+press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER, and on the 99/4, which has none. The arrow keys, Delete, Insert, Esc
+(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys (the 99/4's are on SHIFT), and the panel has buttons for
 ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
 numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
 keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
 false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
-of its own beside the TMS 9900's, when the console's ROM is TI's: its PC and status byte, its calls, and the console
+of its own beside the TMS 9900's, when the console's ROM is the 99/4A's: its PC and status byte, its calls, and the console
 GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
 the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
 is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.
@@ -192,7 +215,7 @@ the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commo
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco
-Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
+Adam, the Xerox Alto II or I, and the TI-99/4A, 99/4QI and 99/4. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
 which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
@@ -220,8 +243,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
-     Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
+     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a `.rpk`
+     package or a ROM image, banked when over 8 KB, in its cartridge port;
    - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
@@ -229,8 +252,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
-   Unsupported hardware and volatile cartridge state remain launch-only, except the TI-99/4A Mini
-   Memory's RAM, which `cartridgeRam` keeps.
+   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A cartridge's
+   RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the

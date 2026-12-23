@@ -15,54 +15,59 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native source for the Macintosh Plus's ROM, <c>PlusRom.asm</c>, which is being written from the
-///  ROM's start on, and the debugger's use of it.
+///  Verifies the SDK's native source for the Macintosh Plus's ROM, <c>PlusRom.asm</c>, and the
+///  debugger's use of it.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins what the source has so far, so no ROM is needed. With MAME's <c>macplus</c> set in
+///   A digest pins the source's bytes, so no ROM is needed. With MAME's <c>macplus</c> set in
 ///   <c>RETROCORE_MAC_ROMS</c>, the build also compares byte for byte, which names the first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
 public sealed class MacPlusRomSourceTests
 {
-    // The length and SHA-256 of the part of revision 3, 342-0341-C and 342-0342-B interleaved, that the source has.
-    private const int SourceLength = 0x1712C;
-    private const string SourceHash = "FD9D69826064D042CDA654A1CBFAC20A326A5DEBE47DB72BC76EC54CF1C7C71C";
-
     private const uint RomOrigin = 0x40_0000;
 
     private static string SourceFolder => Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Macintosh");
 
     /// <summary>
-    ///  The source assembles without diagnostics to the ROM's first bytes.
+    ///  The source assembles without diagnostics to each revision of the ROM.
     /// </summary>
+    /// <param name="revision">The revision.</param>
+    /// <param name="hash">The ROM's SHA-256.</param>
     [TestMethod]
-    public void SourceMatchesItsDigest()
+    [DataRow(1, "C5D862605867381AF6200DD52F5004CC00304A36AB996531F15E0B1F8A80BC01")]
+    [DataRow(2, "06F598FF0F64C944E7C347BA55AE60C792824C09C74F4A55A32C0141BF91B8B3")]
+    [DataRow(3, "DD908E2B65772A6B1F0C859C24E9A0D3DCDE17B1C6A24F4ABD8955846D7895E7")]
+    public void SourceMatchesItsDigest(int revision, string hash)
     {
-        AssemblyResult result = Assemble();
+        AssemblyResult result = Assemble(revision);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlyMemory<byte> bytes = MacDebugTarget.PlusRomBytes(result);
-        bytes.Length.Should().Be(SourceLength);
-        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(SourceHash);
+        bytes.Length.Should().Be(MacModel.MacPlus.RomSize);
+        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(hash);
     }
 
     /// <summary>
     ///  With the dump, the source compares byte for byte.
     /// </summary>
+    /// <param name="revision">The ROM's revision.</param>
     [TestMethod]
-    public void SourceMatchesTheDump()
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void SourceMatchesTheDump(int revision)
     {
-        ReadOnlySpan<byte> expected = MacRoms.LoadMachineOrSkip(MacModel.MacPlus).Bus.Rom;
-        ReadOnlySpan<byte> actual = MacDebugTarget.PlusRomBytes(Assemble()).Span;
+        ReadOnlySpan<byte> expected = MacRoms.LoadPlusDumpOrSkip(revision);
+        ReadOnlySpan<byte> actual = MacDebugTarget.PlusRomBytes(Assemble(revision)).Span;
         int first = actual.CommonPrefixLength(expected);
         first.Should().Be(actual.Length, $"the first difference is at ${RomOrigin + (uint)first:X6}");
     }
 
     /// <summary>
-    ///  The source beside the host maps the Macintosh Plus's and the 512K enhanced's running ROM when that starts with
-    ///  the same bytes: the launch stops at the reset entry in <c>PlusRom.Start.asm</c>, the source's names evaluate,
+    ///  The source beside the host maps the Macintosh Plus's and the 512K enhanced's running ROM when that has the
+    ///  same bytes: the launch stops at the reset entry in <c>PlusRom.Start.asm</c>, the source's names evaluate,
     ///  and its lines take breakpoints. The ROM is the source's own build, so CI needs no dump.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -115,6 +120,36 @@ public sealed class MacPlusRomSourceTests
     }
 
     /// <summary>
+    ///  A ROM of an earlier revision gets that revision's source, and starts up to its search for a disk.
+    /// </summary>
+    /// <param name="revision">The revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void EarlierRevisionsHaveTheirSource(int revision)
+    {
+        AssemblyResult assembled = Assemble(revision);
+        string folder = RomFolder(MacDebugTarget.PlusRomBytes(assembled).Span);
+        try
+        {
+            MacDebugTarget target = MacDebugTarget.Launch(new() { ["machine"] = "macplus", ["romDirectory"] = folder });
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, directory: null);
+            debug.Resolve("FindStartupDisk").Should().Be((int)assembled.Symbols["FindStartupDisk"]);
+            debug.Resolve("REVISION").Should().Be(revision);
+
+            // They reset the SCSI bus in this routine.
+            MacRomContractChecker checker = new(target.Machine, assembled, new() { ["StartScsiDisks"] = 7 });
+            checker.RunTo("FindStartupDisk");
+            checker.Returned.Should().Equal("StartScsiDisks");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A ROM that differs from the source gets none of its names.
     /// </summary>
     [TestMethod]
@@ -141,14 +176,14 @@ public sealed class MacPlusRomSourceTests
     /// <summary>
     ///  Each routine that runs in a startup keeps the registers that the source says. Most run before there is a stack,
     ///  and so return through an address register, where the debugger's own check of <c>Keeps:</c>, which follows calls,
-    ///  doesn't see them. Apple's ROM runs to its search for a startup disk; the source's own build, which needs no dump,
-    ///  fails its checksum and draws the sad Macintosh.
+    ///  doesn't see them. The ROM runs to its search for a startup disk; one with a wrong byte fails its checksum and
+    ///  draws the sad Macintosh. The ROM is the source's own build, so CI needs no dump.
     /// </summary>
-    /// <param name="isApples">Whether the ROM is Apple's.</param>
+    /// <param name="isRight">Whether the ROM is as it should be.</param>
     [TestMethod]
     [DataRow(data: true)]
     [DataRow(data: false)]
-    public void RoutinesKeepWhatTheirSourceSays(bool isApples)
+    public void RoutinesKeepWhatTheirSourceSays(bool isRight)
     {
         // Each routine and the address register it returns through, or 7 for the stack.
         Dictionary<string, int> routines = new()
@@ -161,10 +196,9 @@ public sealed class MacPlusRomSourceTests
         };
 
         AssemblyResult assembled = Assemble();
-        byte[] rom = new byte[MacModel.MacPlus.RomSize];
-        if (isApples)
+        byte[] rom = MacDebugTarget.PlusRomBytes(assembled).ToArray();
+        if (isRight)
         {
-            MacRoms.LoadMachineOrSkip(MacModel.MacPlus).Bus.Rom.CopyTo(rom);
             routines.Add("TestPattern", 5);
             routines.Add("SetErrorVectors", 6);
             string[] called =
@@ -179,14 +213,14 @@ public sealed class MacPlusRomSourceTests
         }
         else
         {
-            MacDebugTarget.PlusRomBytes(assembled).Span.CopyTo(rom);
+            rom[^1] ^= 1;
             routines.Add("DrawIcon", 6);
             routines.Add("DrawFace", 6);
         }
 
         MacintoshMachine machine = new(MacModel.MacPlus, rom);
         MacRomContractChecker checker = new(machine, assembled, routines);
-        checker.RunTo(isApples ? "FindStartupDisk" : "ShowFailure::Count");
+        checker.RunTo(isRight ? "FindStartupDisk" : "ShowFailure::Count");
         checker.Returned.Should().BeEquivalentTo(routines.Keys);
         checker.Running.Should().Be(0);
     }
@@ -1454,9 +1488,10 @@ public sealed class MacPlusRomSourceTests
     /// <summary>
     ///  Assembles the source.
     /// </summary>
+    /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The result.</returns>
-    internal static AssemblyResult Assemble() =>
-        MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"));
+    internal static AssemblyResult Assemble(int revision = 3) =>
+        MacDebugTarget.AssemblePlusRom(Path.Join(SourceFolder, "PlusRom.asm"), revision);
 
     // The top frame's source file and line.
     private static (string? Path, int? Line) Top(DapTestClient client)
@@ -1465,19 +1500,12 @@ public sealed class MacPlusRomSourceTests
         return ((string?)top?["source"]?["path"], (int?)top?["line"]);
     }
 
-    // Writes a ROM, or its first bytes with zeros after them, as the Macintosh Plus's two chips, which the 512K
-    // enhanced's launch takes too. The caller deletes the folder.
+    // Writes a ROM as the Macintosh Plus's two chips, which the 512K enhanced's launch takes too. The caller deletes the
+    // folder.
     private static string RomFolder(ReadOnlySpan<byte> rom)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-plus-").FullName;
-        byte[] high = new byte[MacModel.MacPlus.RomSize / 2], low = new byte[high.Length];
-        for (int index = 0; index < rom.Length; index++)
-        {
-            (index % 2 == 0 ? high : low)[index / 2] = rom[index];
-        }
-
-        File.WriteAllBytes(Path.Join(folder, "342-0341-c.u6d"), high);
-        File.WriteAllBytes(Path.Join(folder, "342-0342-b.u8d"), low);
+        MacRoms.WritePlusChips(rom, folder);
         return folder;
     }
 }

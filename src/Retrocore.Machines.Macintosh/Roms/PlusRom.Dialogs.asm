@@ -204,8 +204,7 @@ PRESSED_TICKS = 8
 BUTTON_PART = 10
 
 ;; The window's kind for an alert, a plain box with a double frame.
-;; Also: dBoxProc (INSIDEMAC3)
-ALERT_WINDOW = 1
+ALERT_WINDOW = WindowShape::DIALOG
 
 ;; The events that <ModalDialogRoutine> waits for: 0 to 6, and <WINDOW_ACTIVATE>.
 MODAL_EVENTS = $017F

@@ -19,12 +19,12 @@ function bankBase(name: string | null): string {
     return name === null ? "0x0000" : `${name}:0x0000`;
 }
 
-/** The size of a memory view's window: a bank or a 16-bit CPU's whole space, or 64K of a wider CPU's. */
+/** The size of a memory view's window: a 16-bit CPU's or bank's whole space, or 64K of a wider one's. */
 const windowSize = 0x10000;
 
-/** The window of a space an address is in: $0000 in a bank, or such as $FE0000 in the Lisa's 68000's space. */
-function windowOf(bank: string | null, address: number): number {
-    return bank === null ? address - address % windowSize : 0;
+/** The window of a space an address is in: $0000 in a 16-bit one, or such as $FE0000 in the Lisa's 68000's. */
+function windowOf(address: number): number {
+    return address - address % windowSize;
 }
 
 /**
@@ -32,7 +32,7 @@ function windowOf(bank: string | null, address: number): number {
  * 0xFE0000, where every address the debugger's retro/memory requests give or answer is an offset from it.
  */
 function windowReference(bank: string | null, origin: number): string {
-    return origin === 0 ? bankBase(bank) : `0x${hex(origin, 6)}`;
+    return origin === 0 ? bankBase(bank) : `${bank === null ? "" : `${bank}:`}0x${hex(origin, 6)}`;
 }
 
 export interface MemoryBank {
@@ -49,8 +49,10 @@ export interface MemoryBank {
     coprocessor?: boolean;
     /** Whether its CPU keeps a word's high byte first, as the 6809 does. */
     bigEndian?: boolean;
-    /** Hex digits of its addresses: 6 for the Lisa's 68000, 4 for a bank or a 16-bit CPU. */
+    /** Hex digits of its addresses: 6 for the Lisa's 68000, 4 for a 16-bit CPU or bank. */
     addressDigits?: number;
+    /** How many addresses it has: 0x10000 for a 16-bit CPU or bank. */
+    size?: number;
 }
 
 /** Retrocore Memory's view type. */
@@ -229,7 +231,7 @@ async function goTo(session: vscode.DebugSession, bank: string | null, text: str
         return await addressIn(session, bank, trimmed);
     } catch (error) {
         // Digits alone are hex, as in memory references, unless they name a label.
-        if (/^[0-9A-Fa-f]{1,4}$/.test(trimmed) || (bank === null && /^[0-9A-Fa-f]{5,6}$/.test(trimmed))) return parseInt(trimmed, 16);
+        if (/^[0-9A-Fa-f]{1,6}$/.test(trimmed)) return parseInt(trimmed, 16);
         throw error;
     }
 }
@@ -299,7 +301,7 @@ export function registerMemory(context: vscode.ExtensionContext): void {
     const bookmarks = (session: vscode.DebugSession): MemoryBookmark[] =>
         bookmarkStore(context.workspaceState.get<unknown>(bookmarksKey)).get(session.configuration.name) ?? [];
     const bookmarksIn = (session: vscode.DebugSession, bank: string | null, origin: number) =>
-        bookmarks(session).filter(item => item.bank === bank && windowOf(bank, item.address) === origin)
+        bookmarks(session).filter(item => item.bank === bank && windowOf(item.address) === origin)
             .map(item => ({ name: item.name, address: item.address - origin }));
     // Keeps a launch configuration's bookmarks and shows them in every editor of its sessions.
     const keepBookmarks = async (session: vscode.DebugSession, list: MemoryBookmark[]): Promise<void> => {
@@ -446,16 +448,16 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                 const { banks } = await session.customRequest("retro/memoryBanks") as { banks: MemoryBank[] };
                 bank = banks.find(item => item.name === start.bank);
                 if (bank === undefined) throw new Error(`The machine has no memory bank named ${start.bank}.`);
-                // A CPU's references reach 24 bits, but only as far as its own addresses go.
-                if (!inSpace(start.address, bank.addressDigits ?? 4)) throw new Error(`${reference} is not an address in the CPU's memory.`);
+                // A reference reaches 24 bits, but only as far as its CPU's or bank's own addresses go.
+                if (!inSpace(start.address, bank.size)) throw new Error(`${reference} is not an address in ${bank.name ?? "the CPU's memory"}.`);
             } catch (error) {
                 panel.webview.html = blankPage(`Retrocore: ${message(error)}`);
                 return;
             }
 
             // The page shows a 64K window of the space, the one the address is in, at offsets from its origin.
-            const origin = windowOf(start.bank, start.address);
-            const digits = bank.addressDigits ?? 4;
+            const origin = windowOf(start.address);
+            const digits = bank.addressDigits ?? 4, size = bank.size;
             const base = windowReference(start.bank, origin);
             const subscriber = subscriptionSessions.has(session.id) ? randomBytes(16).toString("hex") : undefined;
             let disposed = false;
@@ -512,8 +514,8 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                             break;
                         case "banks": {
                             // The other banks this editor's bytes can be compared with, read now, as a card can go in.
-                            // Each is read from $0000, as this editor's own is from its window's start, so its bytes line
-                            // up by offset; the machine's references, such as bank1:0xD000, start where the bank does.
+                            // Each is named by its $0000; the machine's references, such as bank1:0xD000, start where the
+                            // bank does.
                             const { banks } = await session.customRequest("retro/memoryBanks") as { banks: MemoryBank[] };
                             await reply({
                                 banks: banks.filter(item => item.name !== start.bank).map(item => ({
@@ -534,8 +536,11 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                             await reply(null);
                             if (name === start.bank) break;
                             const column = panel.viewColumn;
-                            // A bank's addresses are 16-bit, so one opened from a window past $FFFF keeps the offset.
-                            const address = name === null ? origin + Number(received.address) : Number(received.address);
+                            // A space that ends before the address keeps the offset in the window.
+                            const { banks } = await session.customRequest("retro/memoryBanks") as { banks: MemoryBank[] };
+                            const space = banks.find(item => item.name === name);
+                            const offset = Number(received.address);
+                            const address = inSpace(origin + offset, space?.size) ? origin + offset : offset;
                             await openMemory(session, `${name === null ? "" : `${name}:`}0x${hex(address, 4)}`, column);
                             const own = vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab =>
                                 tab.input instanceof vscode.TabInputCustom && tab.input.uri.toString() === document.uri.toString()
@@ -544,12 +549,15 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                             break;
                         }
                         case "readOther": {
-                            // Only a bank the machine has, as the page lists them.
+                            // Only a bank the machine has, as the page lists them. Its window at this editor's addresses is
+                            // read, or its first where it ends before them, so the bytes line up by offset.
                             const reference = String(received.reference);
                             const { banks } = await session.customRequest("retro/memoryBanks") as { banks: MemoryBank[] };
-                            if (!banks.some(item => bankBase(item.name) === reference)) throw new Error(`The machine has no memory bank at ${reference} now.`);
+                            const space = banks.find(item => bankBase(item.name) === reference);
+                            if (space === undefined) throw new Error(`The machine has no memory bank at ${reference} now.`);
                             if (disposed) break;
-                            await reply(await session.customRequest("retro/memory/read", { memoryReference: reference, offset: received.offset, count: received.count, subscriber }));
+                            const window = windowReference(space.name, inSpace(origin, space.size) ? origin : 0);
+                            await reply(await session.customRequest("retro/memory/read", { memoryReference: window, offset: received.offset, count: received.count, subscriber }));
                             break;
                         }
                         case "labels":
@@ -694,16 +702,16 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                         case "goto": {
                             // An address outside this window is answered as elsewhere, which the page can open.
                             const address = await goTo(session, start.bank, String(received.text));
-                            if (!inSpace(address, digits)) throw new Error(`$${hex(address, digits)} is past the CPU's addresses.`);
-                            await reply(windowOf(start.bank, address) === origin ? { address: address - origin } : { elsewhere: address });
+                            if (!inSpace(address, size)) throw new Error(`$${hex(address, digits)} is past ${start.bank ?? "the CPU"}'s addresses.`);
+                            await reply(windowOf(address) === origin ? { address: address - origin } : { elsewhere: address });
                             break;
                         }
                         case "window": {
-                            // Another window of the CPU's space in this editor's place, at an address in it.
+                            // Another window of the space in this editor's place, at an address in it.
                             const address = Number(received.address);
                             await reply(null);
                             const column = panel.viewColumn;
-                            await openMemory(session, `0x${hex(address, 6)}`, column);
+                            await openMemory(session, `${start.bank === null ? "" : `${start.bank}:`}0x${hex(address, 6)}`, column);
                             const own = vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab =>
                                 tab.input instanceof vscode.TabInputCustom && tab.input.uri.toString() === document.uri.toString()
                                 && tab.group.viewColumn === column);
@@ -798,13 +806,13 @@ export function registerMemory(context: vscode.ExtensionContext): void {
                                 pick.show();
                             });
                             pick.dispose();
-                            if (chosen === undefined || (chosen.bank === start.bank && windowOf(chosen.bank, chosen.address) === origin)) {
+                            if (chosen === undefined || (chosen.bank === start.bank && windowOf(chosen.address) === origin)) {
                                 await reply({ bookmarks: bookmarksIn(session, start.bank, origin), address: chosen === undefined ? undefined : chosen.address - origin, name: chosen?.name });
                                 break;
                             }
                             // A bookmark in another space or window: an editor showing it goes there, else one opens.
                             await reply({ bookmarks: bookmarksIn(session, start.bank, origin) });
-                            const window = windowOf(chosen.bank, chosen.address);
+                            const window = windowOf(chosen.address);
                             const showing = [...editors].find(item => item.session.id === session.id && item.bank === chosen.bank && item.origin === window);
                             if (showing !== undefined) {
                                 showing.panel.reveal();

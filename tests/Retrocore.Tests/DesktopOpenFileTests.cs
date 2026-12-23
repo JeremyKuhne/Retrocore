@@ -77,6 +77,8 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
     [DataRow("game.rom", 8192, null)]
+    [DataRow("game.st", 737_280, "atarist")]
+    [DataRow("game.msa", 1024, "atarist")]
     public void AFileGoesToItsMachine(string name, int length, string? machine)
     {
         string path = Write(name, new byte[length]);

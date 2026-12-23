@@ -10,8 +10,9 @@ machine was worked out from Atari's documents, and the models that come next.
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, which starts as
-it is or with a disk image in drive A. A launch configuration names it with `"machine": "atarist"`, and a project's
-target as `atarist`, with `68000` as its CPU.
+it is or with a disk image in drive A. The desktop app's **Open a Disk or Game** starts one with an `.st` or `.msa`
+disk. A launch configuration names it with `"machine": "atarist"`, and a project's target as `atarist`, with `68000` as
+its CPU.
 
 The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `tos104.bin`, TOS's, and `keyboard.u1`,
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
@@ -47,7 +48,7 @@ States keyboard's, whatever the host's.
 | Home | Clr Home |
 | Caps Lock | Caps Lock, a key like the others, which TOS turns over. It doesn't follow the host's. |
 | F1 to F10 | F1 to F10 in the desktop app. In the editor, which keeps them, they are the key bar's buttons. |
-| Numeric keypad | The keypad, or a joystick |
+| Numeric keypad | The keypad, or a joystick. In the desktop app the arrow keys and Ctrl are the joystick too while it is on. |
 | Ctrl+F12, Ctrl+Break | The reset switch |
 
 Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
@@ -58,7 +59,9 @@ screen. The keyboard's firmware drops a step when the mouse turns back, and a pr
 desktop app the two pointers can drift apart; pushing against the screen's edge brings them together.
 
 The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which most games read, then in port 0, the
-mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires.
+mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the
+arrow keys push it and Ctrl fires as well, and opening a disk with **Open a Disk or Game** turns it on, so turn it off
+for a program that needs the arrows or Control.
 
 ## Disks and ports
 
@@ -74,8 +77,9 @@ show whatever mode the program is in.
 
 A function breakpoint such as `gemdos Fopen`, `xbios Setscreen` or `aes form_alert` stops at a call to TOS by its name,
 a log message can trace the calls with their parameters, and the call stack names the call after the routine it reached
-([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's names
-in expressions, from the SDK's [`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm).
+([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's
+names in expressions, from the SDK's
+[`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm).
 
 ## What is not modeled
 

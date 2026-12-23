@@ -141,7 +141,7 @@ public sealed class DesktopLisaMouseTests
             using MachineHost host = new(new JsonObject { ["machine"] = "atarist", ["romDirectory"] = folder });
             host.SteppingMouseButtons.Should().Be(2);
             ((int[])[0, 1, 2, 3]).Select(host.HasMouseButton).Should().Equal(true, false, true, false);
-            host.HasKeypadJoystick.Should().BeTrue();
+            host.HasKeyJoystick.Should().BeTrue();
             StKeyboard keyboard = ((typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.GetValue(host) as StDebugTarget) ?? throw new AssertFailedException("No Atari ST target."))
                 .Machine.Bus.Keyboard;

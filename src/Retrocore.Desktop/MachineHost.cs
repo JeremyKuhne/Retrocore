@@ -638,7 +638,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64, the Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
+    ///  Sets a port's joystick on the 64, an Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
     ///  keys and numeric keypad hold it; nothing on another machine.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>

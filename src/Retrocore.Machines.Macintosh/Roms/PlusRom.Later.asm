@@ -15,7 +15,7 @@ ChainRoutine = $40F556
 ;; The routine of the Launch trap, $A9F2.
 LaunchRoutine = $40F55C
 
-;; The routine of the unnamed trap, $A0F8.
+;; The routine of trap $A0F8.
 TrapA0F8 = $40F67A
 
 ;; The routine of the ExitToShell trap, $A9F4.
@@ -27,7 +27,7 @@ GetAppParms = $40F710
 ;; The routine of the RDrvrInstall trap, $A04F.
 RDrvrInstallRoutine = $40F72C
 
-;; The routine of the unnamed trap, $A037.
+;; The routine of trap $A037.
 TrapA037 = $40F790
 
 ;; The routine of the WriteParam trap, $A038.
@@ -48,16 +48,16 @@ CmpStringRoutine = $40F7EE
 ;; The routine of the RelString trap, $A050.
 RelStringRoutine = $40F804
 
-;; The routine of the unnamed trap, $A854.
+;; The routine of the UprString trap, $A054.
 UprString = $40F878
 
 ;; The routine of the InitUtil trap, $A03F.
 InitUtilRoutine = $40FCC2
 
-;; The routine of the unnamed trap, $A051.
+;; The routine of trap $A051.
 TrapA051 = $40FE18
 
-;; The routine of the unnamed trap, $A052.
+;; The routine of trap $A052.
 TrapA052 = $40FE22
 
 ;; The routine of the SetAppBase trap, $A057.
@@ -69,16 +69,16 @@ InitApplZoneRoutine = $40FEE4
 ;; The routine of the InitZone trap, $A019.
 InitZoneRoutine = $40FF38
 
-;; The routine of the unnamed trap, $A81A.
+;; The routine of the GetZone trap, $A01A.
 GetZone = $40FFA4
 
-;; The routine of the unnamed trap, $A81B.
+;; The routine of the SetZone trap, $A01B.
 SetZone = $40FFAA
 
 ;; The routine of the MaxBlock trap, $A061.
 MaxBlock = $40FFB0
 
-;; The routine of the unnamed trap, $A84C.
+;; The routine of the CompactMem trap, $A04C.
 CompactMem = $40FFBE
 
 ;; The routine of the PurgeMem trap, $A04D.
@@ -93,7 +93,7 @@ FreeMem = $410014
 ;; The routine of the ResrvMem trap, $A040.
 ResrvMemRoutine = $41001E
 
-;; The routine of the unnamed trap, $A81D.
+;; The routine of the MaxMem trap, $A01D.
 MaxMem = $41003C
 
 ;; The routine of the SetGrowZone trap, $A04B.
@@ -108,7 +108,7 @@ StackSpace = $41009E
 ;; The routine of the MaxApplZone trap, $A063.
 MaxApplZone = $4100AE
 
-;; The routine of the unnamed trap, $A81E.
+;; The routine of the NewPtr trap, $A01E.
 NewPtrRoutine = $4100D6
 
 ;; The routine of the DisposPtr trap, $A01F.
@@ -126,16 +126,16 @@ PtrZone = $41011C
 ;; The routine of the NewEmptyHandle trap, $A066.
 NewEmptyHandle = $41013A
 
-;; The routine of the unnamed trap, $A822.
+;; The routine of the NewHandle trap, $A022.
 NewHandleRoutine = $41014E
 
-;; The routine of the unnamed trap, $A823.
+;; The routine of the DisposHandle trap, $A023.
 DisposHandleRoutine = $410170
 
-;; The routine of the unnamed trap, $A825.
+;; The routine of the GetHandleSize trap, $A025.
 GetHandleSize = $410190
 
-;; The routine of the unnamed trap, $A824.
+;; The routine of the SetHandleSize trap, $A024.
 SetHandleSizeRoutine = $41019C
 
 ;; The routine of the HandleZone trap, $A026.
@@ -150,10 +150,10 @@ EmptyHandle = $4101DC
 ;; The routine of the ReallocHandle trap, $A027.
 ReallocHandleRoutine = $4101EC
 
-;; The routine of the unnamed trap, $A829.
+;; The routine of the HLock trap, $A029.
 HLockRoutine = $410230
 
-;; The routine of the unnamed trap, $A82A.
+;; The routine of the HUnlock trap, $A02A.
 HUnlockRoutine = $41023A
 
 ;; The routine of the HPurge trap, $A049.
@@ -522,10 +522,10 @@ FindControl = $4132E6
 ;; The routine of the InitResources trap, $A995.
 InitResourcesRoutine = $413376
 
-;; The routine of the unnamed trap, $A0F9.
+;; The routine of trap $A0F9.
 TrapA0F9 = $4134D4
 
-;; The routine of the unnamed trap, $A0FB.
+;; The routine of trap $A0FB.
 TrapA0FB = $413618
 
 ;; The routine of the RsrcZoneInit trap, $A996.
@@ -552,7 +552,7 @@ SetResFileAttrs = $413844
 ;; The routine of the UpdateResFile trap, $A999.
 UpdateResFile = $413910
 
-;; The routine of the unnamed trap, $A0FA.
+;; The routine of trap $A0FA.
 TrapA0FA = $4139DC
 
 ;; The routine of the CloseResFile trap, $A99A.
@@ -600,7 +600,7 @@ Get1NamedResource = $413E2E
 ;; The routine of the GetNamedResource trap, $A9A1.
 GetNamedResourceRoutine = $413E32
 
-;; The routine of the unnamed trap, $A0FC.
+;; The routine of trap $A0FC.
 TrapA0FC = $414136
 
 ;; The routine of the LoadResource trap, $A9A2.
@@ -633,10 +633,10 @@ CurResFile = $41450E
 ;; The routine of the ResError trap, $A9AF.
 ResError = $414516
 
-;; The routine of the unnamed trap, $A9AC.
+;; The routine of trap $A9AC.
 TrapA9AC = $41451E
 
-;; The routine of the unnamed trap, $A9AE.
+;; The routine of trap $A9AE.
 TrapA9AE = $41452E
 
 ;; The routine of the GetResAttrs trap, $A9A6.
@@ -753,7 +753,7 @@ FindDItem = $415064
 ;; The routine of the Munger trap, $A9E0.
 MungerRoutine = $415588
 
-;; The routine of the unnamed trap, $A819.
+;; The routine of trap $A819.
 TrapA819 = $4155B6
 
 ;; The routine of the HandToHand trap, $A9E1.
@@ -771,7 +771,7 @@ HandAndHand = $41572C
 ;; The routine of the PtrAndHand trap, $A9EF.
 PtrAndHand = $415750
 
-;; The routine of the unnamed trap, $A9F8.
+;; The routine of trap $A9F8.
 TrapA9F8 = $415760
 
 ;; The routine of the LongMul trap, $A867.
@@ -915,7 +915,7 @@ TEUpdate = $4162E0
 ;; The routine of the TEClick trap, $A9D4.
 TEClick = $41630E
 
-;; The routine of the unnamed trap, $A0FD.
+;; The routine of trap $A0FD.
 TrapA0FD = $4165FA
 
 ;; The routine of the TECopy trap, $A9D5.
@@ -927,10 +927,10 @@ TECut = $4167D4
 ;; The routine of the TEDelete trap, $A9D7.
 TEDelete = $4167E2
 
-;; The routine of the unnamed trap, $A0FE.
+;; The routine of trap $A0FE.
 TrapA0FE = $416854
 
-;; The routine of the unnamed trap, $A0FF.
+;; The routine of trap $A0FF.
 TrapA0FF = $4168C8
 
 ;; The routine of the TEActivate trap, $A9D8.
@@ -1047,13 +1047,13 @@ Date2Secs = $4170CA
 ;; The routine of the SCSIDispatch trap, $A815.
 SCSIDispatchRoutine = $41712C
 
-;; The routine of the unnamed trap, $A058.
+;; The routine of trap $A058.
 TrapA058 = $4175D2
 
-;; The routine of the unnamed trap, $A059.
+;; The routine of trap $A059.
 TrapA059 = $4175E0
 
-;; The routine of the unnamed trap, $A05A.
+;; The routine of trap $A05A.
 TrapA05A = $4175FA
 
 ;; Sets up the SCSI Manager, and starts the disks' drivers.

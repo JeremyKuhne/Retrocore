@@ -666,8 +666,8 @@ DrawingCopyright:
     move.l [BitMap::BOUNDS,a4],-[a7]
     jsr [ShieldCursorTrap,pc]
 
-    ; Three rectangles are left to <CopyRectangle>. The second one, the port's visible region, can also be one that has
-    ; a rectangle in this place.
+    ; Three rectangles are left to <CopyRectangle>. The second one, mostly the port's visible region, can also be one
+    ; that has a rectangle in this place.
     cmpi.w #RECTANGLE_REGION_BYTES,[a1]
     bne UseMask
     cmpi.w #RECTANGLE_REGION_BYTES,[a3]

@@ -196,7 +196,7 @@
 
 ;; Finds if there is a font of a size, which needs no scaling: the RealFont trap.
 ;; In: 4(a7) = the size, a word, 6(a7) = the font's number, a word
-;; Out: 4(a7) = 1 if there is one, and else 0, a byte, a7 = after the two
+;; Out: a7 = after the two, (a7) = 1 if there is one, and else 0, a byte that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc RealFont
     clr.w [8,a7]
@@ -324,7 +324,7 @@
 ;; how many lines there are to the last: a byte for each. It makes drawing quicker. If the font has one, or there is no
 ;; memory, this does nothing.
 ;; In: a0 = a handle to the <FontRecord>
-;; Out: d0 = the result, a word, if the table was tried
+;; Out: d0 = the error, a word, if there was no memory
 ;; Keeps: d3-d7, a2-a7
 .proc MakeHeights
     movem.l d3-d7/a2-a4,-[a7]
@@ -379,7 +379,7 @@
     sub.w d7,d6
     beq.w Empty
 
-    ; Up to 16 columns at a time, with a mask for them in D0.
+    ; The columns of a word, and if there are more, up to 16 of the next one, with a mask for them in D0.
     NextPart:
     move.w d7,d2
     move.w d7,d0

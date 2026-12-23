@@ -35,7 +35,7 @@ COMBINE_INSET = 8
     FIRST_LINE = -22
     ;; The next line where the second region changes: a word.
     SECOND_LINE = -24
-    ;; The line that is being done: a word, and one more after it, which isn't used.
+    ;; The line that is being done: a word.
     LINE = -26
     ;; Where the next point goes.
     POINT = -30
@@ -98,7 +98,7 @@ COMBINE_INSET = 8
 ;; The least bytes that <CombineRegions> gives a row, for want of memory.
 LEAST_ROW_BYTES = 40
 
-;; The most bytes that it gives one.
+;; What it gives one where the division for its share overflows.
 MOST_ROW_BYTES = 30000
 
 ;; The memory that it leaves between the stack and the heap.
@@ -476,8 +476,9 @@ InvertSecond:
     moveq #-1,d3
 
 ;; Combines two rows.
-;; In: d2 = 0 if the result is empty where the first row is, or -1 if it is the second row there, a word, d3 = the same
-;; for the second row and the first one, a0 = the first row, a1 = the second one, a2 = where the result goes
+;; In: d2 = 0 if the result is empty where the first row isn't, or -1 if it is the second row there, a word, d3 = the
+;;   same for where the second row isn't, and the first one, a0 = the first row, a1 = the second one, a2 = where the
+;;   result goes
 ;; Keeps: d4-d7, a3-a7
 .proc CombineRow
     move.w [a0]+,d0

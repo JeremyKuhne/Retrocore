@@ -55,7 +55,8 @@
     LINE = -140
     ;; The address of the loop for the mode.
     LOOP = -144
-    ;; What goes to <DrawImage> as a pattern's address. Nothing sets it, as images need none.
+    ;; What goes to <DrawImage> as a pattern's address: not set for an image, which needs none, and what <ColorPattern>
+    ;; gives if the port's colors make the image all one color.
     PATTERN = -148
     ;; The routine that makes a line as wide as the destination.
     WIDEN = -152
@@ -302,7 +303,7 @@
     adda.w d1,a0
     move.l a0,[StretchFrame::TO_ADDRESS,a6]
 
-    ; Half of the first line of the source counts before it starts, to round.
+    ; Starts with half of the source's height, to round.
     move.w [StretchFrame::FROM_SIZE,a6],d0
     lsr.w #1,d0
     neg.w d0
@@ -356,7 +357,7 @@
     movea.l [StretchFrame::WIDEN,a6],a3
     jsr [a3]
 
-    ; Draws the line, and once more while the balance is over 0.
+    ; Draws the line, and once more while the balance isn't under 0.
     NextLine:
     move.w [StretchFrame::LINE,a6],d0
     cmp.w [StretchFrame::SEEN,a6],d0
@@ -713,7 +714,7 @@
 .endproc
 
 ;; Copies a line, with two points to three: the second one comes twice.
-;; In: a0 = the line, a1 = where it goes, a2 = the end of that
+;; In: d0 = less than 256, a word, a0 = the line, a1 = where it goes, a2 = the end of that
 ;; Keeps: d3-d7, a2-a7
 .proc WidenHalfMore
     move.b [a0]+,d0
@@ -750,7 +751,7 @@
 .endproc
 
 ;; Copies a line, with each point twice.
-;; In: a0 = the line, a1 = where it goes, a2 = the end of that
+;; In: d0 = less than 256, a word, a0 = the line, a1 = where it goes, a2 = the end of that
 ;; Keeps: d2-d7, a2-a7
 .proc WidenTwice
     move.b [a0]+,d0
@@ -770,7 +771,7 @@
 .endproc
 
 ;; Copies a line, with each point three times.
-;; In: a0 = the line, a1 = where it goes, a2 = the end of that
+;; In: d0 = less than 256, a word, a0 = the line, a1 = where it goes, a2 = the end of that
 ;; Keeps: d3-d7, a2-a7
 .proc WidenThrice
     move.b [a0]+,d0

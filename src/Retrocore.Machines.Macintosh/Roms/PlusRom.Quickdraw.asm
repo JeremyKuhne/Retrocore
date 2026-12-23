@@ -5,9 +5,9 @@
 ;; goes and how it is done. This has the traps for the cursor, for bits in memory, for random numbers and for ports, and
 ;; the routines that expand a pattern, draw one line of points, and use the ports' colors.
 ;;
-;; A5 points to the address of the variable for the current port, the last of <QuickDrawGlobals>, so a routine gets the
-;; port by two loads. The Toolbox's calls take their parameters on the stack, the last one at 4(a7), and take them off;
-;; a point is a long there, its line in the high word. *Inside Macintosh*, Volume III (INSIDEMAC3), lists them.
+;; A5 points to the address of the variable for the current port, the highest of <QuickDrawGlobals>, so a routine gets
+;; the port by two loads. The Toolbox's calls take their parameters on the stack, the last one at 4(a7), and take them
+;; off; a point is a long there, its line in the high word. *Inside Macintosh*, Volume III (INSIDEMAC3), lists them.
 
 ;; The highest number a random number is worked out to, a prime.
 RANDOM_RANGE = $7FFFFFFF
@@ -624,7 +624,7 @@ SparseBits:
 ;; Inverts some points of a line.
 ;; In: d3 = the first point's column, a word, d4 = the column after the last, a word that is more, a0 = the first byte
 ;;   of the line, at column 0
-;; Out: a0 = the word that has the last column
+;; Out: a0 = the word of the column after the last
 ;; Keeps: d2, d7, a1-a7
 .proc InvertColumns
     move.l a0,d1
@@ -921,7 +921,7 @@ SolidRuns:
 .endproc
 
 ;; Sets up QuickDraw's variables: the InitGraf trap.
-;; In: 4(a7) = the address of the last of <QuickDrawGlobals>, the current port, a5 = where to write that
+;; In: 4(a7) = the address of the highest of <QuickDrawGlobals>, the current port, a5 = where to write that
 ;; Out: a7 = after the address
 ;; Keeps: d3-d7, a2-a6
 .proc InitGraf

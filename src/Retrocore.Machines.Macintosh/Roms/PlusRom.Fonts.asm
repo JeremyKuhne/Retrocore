@@ -34,7 +34,7 @@ APPLICATION_FONT = 1
 ;; The numbers from here on don't fit in the number of a 'FONT' resource.
 FAMILY_ONLY_FONT = $0200
 
-;; The call of a device's driver for its fonts: to get its <FontDevice>, or to change a <FontAnswer>.
+;; The call of a device's driver for its fonts: to get its <FontDevice>, or to tell it of a <FontRequest>.
 ;; Also: fMgrCtl1 (INSIDEMAC3)
 FONT_DEVICE_CALL = 8
 
@@ -53,7 +53,8 @@ FONT_HEIGHTS_BIT = 0
 ;; The bit of <FontRecord::TYPE> for a table of their fractional widths.
 FONT_WIDTHS_BIT = 1
 
-;; The bit of the first byte of <FontFamily::FLAGS> that has fractional widths for styles without <FractEnable>.
+;; The bit of the first byte of <FontFamily::FLAGS> that has the family's own extra widths for styles used without
+;; <FractEnable> too, though rounded.
 ALWAYS_FRACTIONAL_BIT = 4
 
 ;; The bit there that has whole widths for styles in any case.
@@ -164,7 +165,7 @@ PURGEABLE_BIT = 6
 
 ;; Gets the font for a text: the FMSwapFont trap. <SwapFontRoutine> does it.
 ;; In: 4(a7) = a <FontRequest>, a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = the <FontAnswer>, a7 = after the request's address
+;; Out: a7 = after the request's address, (a7) = the <FontAnswer>, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc FMSwapFont
     move.l [SwapFontRoutine].w,-[a7]
@@ -173,7 +174,7 @@ PURGEABLE_BIT = 6
 
 ;; Gets the font for a text, and the <WidthTable> for it, <WidthPtr>.
 ;; In: 4(a7) = a <FontRequest>, a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = <LastFontAnswer>, a7 = after the request's address
+;; Out: a7 = after the request's address, (a7) = <LastFontAnswer>, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc SwapFont
     lea [LastFontAnswer].w,a0
@@ -320,7 +321,7 @@ PURGEABLE_BIT = 6
     movem.w [a0],d2-d4
 
     ; D5 is the size of the font's table of offsets and widths, a word for each character and two more. D7 is the width
-    ; of its last one, for the characters that the font doesn't have.
+    ; of its missing symbol, the one before the last, for the characters that the font doesn't have.
     move.w d4,d5
     sub.w d3,d5
     move.w d5,d1
@@ -521,7 +522,7 @@ PURGEABLE_BIT = 6
     move.l [a7]+,d0
     add.l d0,[WidthTable::WIDTHS + 4 * ' ',a0]
 
-    ; A device with a driver may change the answer.
+    ; A device with a driver gets the request. *Inside Macintosh* has it get the answer, to change it.
     CallDevice:
     moveq #-1,d0
     move.b [FontRequest::DEVICE,a3],d0
@@ -719,8 +720,9 @@ PURGEABLE_BIT = 6
     move.w d0,[WidthTable::FAMILY,a0]
     bra TakeNew
 
-    ; There is no memory for another table. If this isn't the first one, its place in the list is taken all the same,
-    ; with 0 for the table: a mistake, it seems.
+    ; The list is full, and its last table is used again, or there is no memory for another table. In that case the
+    ; empty place in the list is taken all the same, unless it is the first one, with 0 for the table: a mistake, it
+    ; seems.
     NoRoom:
     tst.w d5
     beq Search
@@ -799,7 +801,7 @@ PURGEABLE_BIT = 6
 
 ;; Multiplies two fixed-point numbers. That is quick if one of them is 1, or the second one a whole number.
 ;; In: 4(a7) = a number, 8(a7) = the other one
-;; Out: 8(a7) = the product, a7 = after the first number; the caller leaves room for it, 12(a7) as it calls
+;; Out: a7 = after the two, (a7) = the product, a long that the caller has made room for
 ;; Keeps: d2-d7, a2-a6
 .proc MultiplyFixed
     movea.l [a7]+,a1
@@ -836,7 +838,7 @@ PURGEABLE_BIT = 6
 
 ;; Divides two words, to a fixed-point number.
 ;; In: 4(a7) = what to divide by, a word, 6(a7) = what to divide, a word
-;; Out: 4(a7) = the result; the caller leaves room for it, 8(a7) as it calls
+;; Out: a7 = after the two, (a7) = the result, a long that the caller has made room for
 ;; Keeps: d2-d7, a2-a6
 .proc DivideWords
     movea.l [a7]+,a1

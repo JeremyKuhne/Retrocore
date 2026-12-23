@@ -5,7 +5,7 @@
 ;; it is negative to the upper right: the tangent with the other sign. *Inside Macintosh*, Volume III (INSIDEMAC3),
 ;; lists the calls.
 
-;; How much less than the tangent of an angle a slope can be to get the angle, of 65536.
+;; How much more than the tangent of an angle a slope can be to still get the angle, of 65536.
 SLOPE_LEEWAY = 500
 
 ;; The first angle whose tangent has its whole part in <TangentWholes>.

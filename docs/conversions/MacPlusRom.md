@@ -28,7 +28,7 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Trees.asm` | The B*-trees of the extents' and the catalog's files | `$4066DC` to `$407699` |
 | `PlusRom.Caches.asm` | The caches, and reading and writing the disk | `$40769A` to `$407D3F` |
 | `PlusRom.ScsiStart.asm` | Loading and starting the SCSI disks' drivers | `$407D40` to `$407E57` |
-| `PlusRom.PackedTraps.asm` | The table that the trap dispatcher's tables are made from, a byte or three for each trap | `$407E58` to `$4082C5` |
+| `PlusRom.PackedTraps.asm` | The table that the trap dispatcher's tables are made from, from 1 to 5 bytes for each trap | `$407E58` to `$4082C5` |
 | `PlusRom.Quickdraw.asm` | QuickDraw's small routines: bits, colors, patterns, the loops that draw a line through a mask, ports and points | `$4082C6` to `$408AB5` |
 | `PlusRom.Text.asm` | Drawing and measuring text | `$408AB6` to `$409667` |
 | `PlusRom.Lines.asm` | Lines and the pen | `$409668` to `$409E7D` |
@@ -211,11 +211,15 @@ The drafter's, recorded for the owner's review.
   `FontMetrics`, which gives 7 (a test run with each).
 - System 4.1 also has its own `DrawPicture`, `StdGetPic`, `SectRect`, `MeasureText`, `FMSwapFont`, `InitFonts`,
   `GetFontName`, `RealFont`, `SetFontLock` and `SetFScaleDisable`. The test puts the ROM's back.
-- The rest of this list is from reading the code. A character that a font doesn't have is drawn as the font's missing
-  symbol by a loop of its own in `DrawTextRun`, which doesn't count the character.
+- The rest of this list is from reading the code. A character that a font doesn't have, when it has no missing symbol
+  either, isn't counted by the loop of `DrawTextRun`.
 - `OpenPicture` leaves the pen hidden when there is no memory for the picture.
-- `StretchBits` passes the address of a pattern that was never set. The modes it draws with don't use one.
-- When `SwapFont` has no memory for a family's widths, it takes the 0 of an empty entry in its list as a table's handle.
+- For a destination that is wider than about 2,000 points, `StretchBits` leaves a high byte in D0 that the routines for
+  one and a half, two and three times the width take as part of the first byte's place in their tables, so that the
+  line starts with wrong points.
+- Leaning text moves one line more than its buffer has, above the image.
+- When `SwapFont` has no memory for another table of widths, it takes the 0 of an empty entry in its list as a table's
+  handle.
 - `SearchFamily` leaves A1 as the last trap left it when a family has the size, but no font of it with any of the
   asked style.
 - With scaling on, the factor by which a table's widths are larger than the font's is stored wrong, but nothing in the

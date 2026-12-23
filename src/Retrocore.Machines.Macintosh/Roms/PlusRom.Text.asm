@@ -774,7 +774,8 @@ Done:
     btst #0,[1,a2]
     sne [TextFrame::USES_HEIGHTS,a6]
 
-    ; The rectangle around the text. What isn't drawn by <Mode::COPY> has room at the right for the style.
+    ; The rectangle around the text. In the modes <Mode::OR>, <Mode::XOR> and <Mode::CLEAR> it has room at the right for
+    ; the style.
     move.l [DrawingPort::PEN,a3],d2
     move.l d2,[TextFrame::PEN,a6]
     move.w d2,[TextFrame::BOX + Rectangle::LEFT,a6]
@@ -972,7 +973,7 @@ Done:
     clr.l -[a7]
     dbf d3,NextLong
     move.l a7,[TextFrame::IMAGE,a6]
-    clr.l -[a7] ; the letters are read and written by longs, up to one after the end
+    clr.l -[a7] ; the letters are read and written by longs, which can start before the image
 
     ; The font's tables follow its image.
     FindTables:
@@ -1227,7 +1228,8 @@ Done:
     CountSmear:
     dbf d2,NextSmear
 
-    ; Leaning: turns each line to the right, from the last one up, D4 sixteenths of a point.
+    ; Leaning: moves each line to the right by D4 sixteenths of a point, from the last but one up. The last line stays.
+    ; This does one line more than there are, above the image.
     clr.w d2
     move.b [FontAnswer::ITALIC,a4],d2
     beq Underline

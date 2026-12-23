@@ -40,7 +40,8 @@ PLAY_BUFFER_BYTES = 256
 
 ;; Does the next call of the picture that is drawn.
 ;; In: 4(a7) = the <PictureWalk>, a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = 0 after the last call, or without memory for one, or else 1, a byte, a7 = after the walk's address
+;; Out: a7 = after the walk's address, (a7) = 0 after the last call, or without memory for one, or else 1, a byte that
+;;   the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc PlayCall
     link a6,#PlayFrame::LOCALS

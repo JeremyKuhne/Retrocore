@@ -89,7 +89,7 @@ LEAST_PACKED_BYTES = 8
     FROM_BITS = 28
 .endenum
 
-;; The frame and the parameters of <SeedFill> and <CalcMask>, from A6. The first two are what those put there.
+;; The frame and the parameters of <SeedFill> and <CalcMask>, from A6. <SeedFrame::OUTSIDE> is what those put there.
 .enum SeedFrame
     ;; The bytes from the end of a line of the result to the next one: a word.
     TO_GAP = -2

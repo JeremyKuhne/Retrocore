@@ -376,7 +376,7 @@ FONT_REQUEST_BYTES = 16
     ;; How far a letter can start to the left of the pen, a negative word or 0.
     ;; Also: fKernMax (INSIDEMAC4)
     KERN = 8
-    ;; The descent, negated, or the high word of <FontRecord::WIDTHS> if it isn't negative.
+    ;; The descent, negated.
     ;; Also: fNDescent (INSIDEMAC4)
     DESCENT_NEGATIVE = 10
     ;; The width of the rectangle around all letters: a word.
@@ -494,7 +494,7 @@ FONT_DEVICE_BYTES = 28
     ;; <FontRequest::SIZE>.
     ;; Also: widthFSize (INSIDEMAC4)
     SIZE = 1038
-    ;; <FontRequest::STYLE>, with the byte after it 0.
+    ;; <FontRequest::STYLE>, and <FontRequest::DRAWING> after it.
     ;; Also: widthFace (INSIDEMAC4)
     STYLE = 1040
     ;; <FontRequest::DEVICE>.
@@ -512,10 +512,10 @@ FONT_DEVICE_BYTES = 28
     ;; A handle to the <FontFamily>, or 0.
     ;; Also: widthFHand (INSIDEMAC4)
     FAMILY_HANDLE = 1054
-    ;; Not 0 if the widths are the family's: a byte.
+    ;; Not 0 if the widths are fractional, the family's or the font's: a byte.
     ;; Also: widthUsedFam (INSIDEMAC4)
     FAMILY_WIDTHS = 1058
-    ;; The style of the font that was found: a byte.
+    ;; What the font that was found doesn't have of the style: a byte.
     ;; Also: widthAFace (INSIDEMAC4)
     STYLE_FOUND = 1059
     ;; What to enlarge the letters by, down, a fixed-point word with 8 bits of fraction.
@@ -531,7 +531,7 @@ FONT_DEVICE_BYTES = 28
     ;; The same across, which the widths are enlarged by.
     ;; Also: widthHFactor (INSIDEMAC4)
     ACROSS_FACTOR = 1066
-    ;; The size of the font that was found: a word.
+    ;; The size of the font that was found, a word. Without a family, it has the font's number times 128 in it too.
     ;; Also: widthASize (INSIDEMAC4)
     SIZE_FOUND = 1068
     ;; The table's size in bytes: a word.
@@ -539,7 +539,7 @@ FONT_DEVICE_BYTES = 28
     BYTES = 1070
 .endenum
 
-;; QuickDraw's variables, which the program has in its own memory, as offsets from the first one, the current port. A5
+;; QuickDraw's variables, which the program has in its own memory, as offsets from the current port, the highest one. A5
 ;; points to the address of that one. <InitGraf> sets them up.
 .enum QuickDrawGlobals
     ;; The white pattern.
@@ -597,7 +597,7 @@ FONT_DEVICE_BYTES = 28
 ;; The bytes of <QuickDrawGlobals>.
 QUICK_DRAW_BYTES = 206
 
-;; Where the first of <QuickDrawGlobals> is, from the current port.
+;; Where the lowest of <QuickDrawGlobals> is, from the current port. The first 22 bytes have no use that the ROM shows.
 QUICK_DRAW_START = -202
 ;; What <GetFontInfo> gives: four words.
 .enum FontInfo
@@ -752,7 +752,7 @@ PICTURE_SAVE_BYTES = 98
 
 ;; The parameters of the routines that draw a shape by a <Verb>, from A6.
 .enum ShapeCall
-    ;; The shape's rectangle.
+    ;; The shape's rectangle, or a handle to the polygon or region.
     RECTANGLE = 8
     ;; The <Verb>, a byte.
     VERB = 12

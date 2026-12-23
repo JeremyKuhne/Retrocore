@@ -21,7 +21,7 @@ POLYGON_START_BYTES = POLYGON_HEADER_BYTES + 32 * POINT_BYTES
     TO = 8
     ;; The rectangle to map from.
     FROM = 12
-    ;; A handle to the polygon or region.
+    ;; A handle to the polygon or region, or the address of the size, the point or the rectangle.
     SHAPE = 16
 .endenum
 
@@ -173,7 +173,7 @@ FillPoly:
 .endproc
 
 ;; Ends the polygon that is open: works out the rectangle around it, gives back the room that it doesn't need and shows
-;; the pen again. The ClosePgon trap.
+;; the pen again. The ClosePoly trap.
 ;; In: a5 = where the address of <QuickDrawGlobals> is
 ;; Keeps: d3-d7, a2-a6
 .proc ClosePoly

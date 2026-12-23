@@ -243,7 +243,7 @@
 ;; what the picture had last. If the pen is hidden, apart from what <OpenPicture> does, the drawing isn't kept.
 ;; In: a5 = where the address of <QuickDrawGlobals> is
 ;; Out: d0 = 1 if the drawing must go in the picture, and else what it was, zero = set if there is no picture,
-;;   negative = set if the pen is hidden, a3 = the current port, a4 = the address of <QuickDrawGlobals>
+;;   negative = set if the pen is hidden apart from that, a3 = the current port, a4 = the address of <QuickDrawGlobals>
 ;; Keeps: d3-d7, a2, a5-a7
 .proc KeepPort
     move.l d7,-[a7]

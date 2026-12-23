@@ -231,7 +231,8 @@ PICTURE_WALK_BYTES = 52
 ;; Starts to keep a picture of what is drawn in the current port, and hides the pen: the OpenPicture trap. If the port
 ;; has a picture open, or there isn't enough memory, the result is 0. That second one leaves the pen hidden.
 ;; In: 4(a7) = the rectangle that the picture is for, a5 = where the address of <QuickDrawGlobals> is
-;; Out: 4(a7) = a handle to the <Picture>, or 0, a7 = after the rectangle's address
+;; Out: a7 = after the rectangle's address, (a7) = a handle to the <Picture>, or 0, a long that the caller has made room
+;;   for
 ;; Keeps: d3-d7, a2-a6
 .proc OpenPicture
     link a6,#0

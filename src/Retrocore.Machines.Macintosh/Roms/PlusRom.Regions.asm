@@ -672,8 +672,8 @@ XOrRgn:
     moveq #COMBINE_XOR,d0
     nop
 
-;; Combines two regions. What the same region twice, an empty one or two rectangles give is known without a look at the
-;; lines.
+;; Combines two regions. It is known without a look at the lines for the same region twice, for an empty one, for
+;; regions that are apart, and for what two rectangles have in common.
 ;; In: d0 = how, <COMBINE_SECT> to <COMBINE_XOR>, a word, 4(a7) = a handle to the region for the result, 8(a7) = one to
 ;;   the second region, 12(a7) = one to the first
 ;; Out: a7 = after the three

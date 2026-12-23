@@ -821,6 +821,7 @@ public sealed class MacPlusRomSourceTests
         calls.Call(0xA86E, calls.LongAt(machine.Processor.Registers.A5));
         calls.Call(0xA8FE);
         calls.Call(0xA86F, Port);
+        calls.Call(0xA86D, Port);
         uint whole = calls.Words(0, 0, MacDrawingCalls.Lines, 8 * MacDrawingCalls.RowBytes);
         uint bits = calls.Words(6, 0x2000, MacDrawingCalls.RowBytes, 0, 0, MacDrawingCalls.Lines, 256);
         calls.Call(0xA875, bits);
@@ -1220,6 +1221,7 @@ public sealed class MacPlusRomSourceTests
                 width.Should().BeGreaterThan(0);
                 calls.Call(0xA837, 5, text + 1, places);
                 calls.At(places + 10).Should().Be((short)width);
+                calls.Word(0xA886, text, 1, 5).Should().Be((short)width);
                 calls.Call(0xA893, 20, 40);
                 calls.Call(0xA884, text);
                 calls.Count().Should().BeGreaterThan(20);
@@ -1403,9 +1405,11 @@ public sealed class MacPlusRomSourceTests
             {
                 keeps = true;
             }
-            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
+            else if (line.StartsWith(".proc ", StringComparison.Ordinal)
+                || (line.EndsWith(':') && line[0] is not (';' or ' ')))
             {
-                if (keeps) { yield return line[6..]; }
+                // Some routines go on into the next one, and are only a label.
+                if (keeps) { yield return line.EndsWith(':') ? line[..^1] : line[6..]; }
                 keeps = false;
             }
         }

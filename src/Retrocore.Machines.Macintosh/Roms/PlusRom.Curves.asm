@@ -1148,7 +1148,7 @@ FillArc:
     move.w [ArcFrame::OUTER_RIGHT,a6],d2
     bra.w DrawLast
 
-    ; The arc comes from the right radius's right around to the left one's left, if it is more than half a turn.
+    ; The arc goes around from the left radius's right to the right one's left, if it is more than half a turn.
     AroundInside:
     move.w [ArcFrame::LEFT_SIDE,a6],d0
     and.w [ArcFrame::RIGHT_SIDE,a6],d0

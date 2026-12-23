@@ -303,7 +303,7 @@
 .endproc
 
 ;; The part of <FindFont> that looks for the size and the style in a family.
-;; In: d0 = a handle to the <FontFamily>, a3 = the <FontRequest>
+;; In: (a7) = the size, a word, which it takes off, d0 = a handle to the <FontFamily>, a3 = the <FontRequest>
 .proc SearchFamily
     move.w [a7]+,d5 ; the size
     move.l a2,-[a7]
@@ -485,7 +485,7 @@
     .byte $04, $08, $01, $03, $03, $02, $01, $00
 .endproc
 
-;; The screen's <FontDevice>. An italic letter isn't wider, though though *Inside Macintosh* gives 1 for it.
+;; The screen's <FontDevice>. An italic letter isn't wider, though *Inside Macintosh* gives 1 for it.
 ScreenFontDevice:
     .dbyt FONT_DOTS_PER_INCH, FONT_DOTS_PER_INCH
     .byte 0, 1, 1 ; bold: smears once

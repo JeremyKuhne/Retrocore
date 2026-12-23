@@ -329,10 +329,10 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, except on an Alto pack, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are
-copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it
-does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
-a conversion makes, and which types and locks the image has no place for.
+capitals, except on an Alto pack, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes
+are copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one
+it does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a
+change of extension that a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 

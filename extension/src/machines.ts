@@ -861,6 +861,41 @@ const ti99Expansion: MachineChoice = {
             label: "32K on the 16-bit bus",
             detail: "The console modified to hold the 32K itself, without wait states",
             value: "16-bit"
+        },
+        {
+            label: "Super AMS card, 128K",
+            detail: "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF",
+            value: "ams-128k"
+        },
+        {
+            label: "Super AMS card, 256K",
+            detail: "256K in 4K pages",
+            value: "ams-256k"
+        },
+        {
+            label: "Super AMS card, 512K",
+            detail: "512K in 4K pages",
+            value: "ams-512k"
+        },
+        {
+            label: "Super AMS card, 1 MB",
+            detail: "1 MB in 4K pages",
+            value: "ams-1m"
+        },
+        {
+            label: "Foundation 128K card",
+            detail: "Four 32K banks, switched at CRU >1E00, without its RAM disk",
+            value: "foundation-128k"
+        },
+        {
+            label: "Myarc 128K card",
+            detail: "Four 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-128k"
+        },
+        {
+            label: "Myarc 512K card",
+            detail: "Sixteen 32K banks, switched at CRU >1000, without its RAM disk",
+            value: "myarc-512k"
         }
     ],
     default: false
@@ -2175,8 +2210,8 @@ export const machines: readonly Machine[] = [
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a .rpk or a ROM image from >6000 (8 KB a
     // bank), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
-    // the disk controller card, and the expansion box's 32K card or the console's own 32K if chosen. A program loads in
-    // the scratchpad at >8300, or with the 32K at >A000.
+    // the disk controller card, and the expansion box's memory card or the console's own 32K if chosen. A program loads
+    // in the scratchpad at >8300, or with either at >A000.
     {
         id: "ti99-4a",
         label: "TI-99/4A",

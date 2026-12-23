@@ -191,6 +191,13 @@ internal static class MachineCatalog
         new("None", Value: false, "The console's own 256-byte scratchpad"),
         new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
         new("32K on the 16-bit bus", "16-bit", "The console modified to hold the 32K itself, without wait states"),
+        new("Super AMS card, 128K", "ams-128k", "128K in 4K pages, which a program maps at >2000->3FFF and >A000->FFFF"),
+        new("Super AMS card, 256K", "ams-256k", "256K in 4K pages"),
+        new("Super AMS card, 512K", "ams-512k", "512K in 4K pages"),
+        new("Super AMS card, 1 MB", "ams-1m", "1 MB in 4K pages"),
+        new("Foundation 128K card", "foundation-128k", "Four 32K banks, switched at CRU >1E00, without its RAM disk"),
+        new("Myarc 128K card", "myarc-128k", "Four 32K banks, switched at CRU >1000, without its RAM disk"),
+        new("Myarc 512K card", "myarc-512k", "Sixteen 32K banks, switched at CRU >1000, without its RAM disk"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",

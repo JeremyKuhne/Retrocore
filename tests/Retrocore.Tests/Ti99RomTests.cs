@@ -351,13 +351,14 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion, the
-    ///  card's or the console's own.
+    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion, TI's
+    ///  card's, the console's own or the Super AMS card's.
     /// </summary>
     /// <param name="expansion">The launch's <c>memoryExpansion</c>.</param>
     [TestMethod]
     [DataRow("true")]
     [DataRow("16-bit")]
+    [DataRow("ams-1m")]
     public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion(string expansion)
     {
         string[] cartridge = ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];

@@ -330,14 +330,14 @@ public sealed class Ti99Machine
     /// <remarks>
     ///  <para>
     ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where the board has RAM; the
-    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches.
+    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches, or the Super AMS card's registers.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
     {
         if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Dsr)
         {
-            return ExpansionBox?.PeekMemory((ushort)address) is null ? MemoryKind.None : MemoryKind.Rom;
+            return ExpansionBox?.PeekMemory((ushort)address) is null ? MemoryKind.None : Kind(Ti99MemoryArea.Dsr);
         }
 
         if (Ti99Bus.AreaAt((ushort)address) is not Ti99MemoryArea.Cartridge)
@@ -414,10 +414,10 @@ public sealed class Ti99Machine
         : area;
 
     // The memory expansion's space is RAM when the box has the card or the console its own. The DSR space is ROM while
-    // a card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a
-    // device with the Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge
-    // with ROM is in, in any of its banks, whose peek reads the selected one, and none otherwise; a cartridge's RAM in
-    // it is KindAt's. The sound chip, the video display processor and the GROMs are the console's devices.
+    // a card's DSR is selected, for the whole area (KindAt narrows it to the ROM's image), or the Super AMS card's
+    // registers. The speech areas are a device with the Speech Synthesizer on the port, and nothing without it. The
+    // cartridge's is ROM when a cartridge with ROM is in, in any of its banks, whose peek reads the selected one, and
+    // none otherwise; a cartridge's RAM in it is KindAt's. The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge?.RomBanks.Any(bank => !bank.IsEmpty) == true
@@ -428,9 +428,12 @@ public sealed class Ti99Machine
         Ti99MemoryArea.LowExpansion or Ti99MemoryArea.HighExpansion => HasMemoryExpansion
             ? MemoryKind.Ram
             : MemoryKind.None,
-        Ti99MemoryArea.Dsr => ExpansionBox?.Cards.Any(card => card.IsDsrSelected) == true
-            ? MemoryKind.Rom
-            : MemoryKind.None,
+        Ti99MemoryArea.Dsr => ExpansionBox?.Cards.FirstOrDefault(card => card.IsDsrSelected) switch
+        {
+            Ti99AmsCard => MemoryKind.Io,
+            { DsrRom.IsEmpty: false } => MemoryKind.Rom,
+            _ => MemoryKind.None
+        },
         Ti99MemoryArea.Rs232Dsr or Ti99MemoryArea.DiskDsr or Ti99MemoryArea.PcodeDsr =>
             OfSelectedCard(Ti99MemoryArea.Dsr) == area ? MemoryKind.Rom : MemoryKind.None,
         Ti99MemoryArea.Sound => MemoryKind.Io,

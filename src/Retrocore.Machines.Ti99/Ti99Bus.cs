@@ -250,7 +250,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets the memory expansion's RAM on the 16-bit side, in <see cref="Ti99MemoryExpansion.Ram"/>'s order, or an
+    ///  Gets the memory expansion's RAM on the 16-bit side, in the card's order (<see cref="Ti99MemoryExpansion"/>), or an
     ///  empty span in a console without the modification (<see cref="AddExpansionRam"/>).
     /// </summary>
     public Span<byte> ExpansionRam => _expansionRam;

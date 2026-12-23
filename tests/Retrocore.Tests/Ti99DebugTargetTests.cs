@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -880,7 +881,27 @@ public class Ti99DebugTargetTests
 
             args["memoryExpansion"] = "16bit";
             Action wrong = () => Ti99DebugTarget.Launch(args);
-            wrong.Should().Throw<ArgumentException>().WithMessage("memoryExpansion must be true, false or 16-bit.");
+            wrong.Should().Throw<ArgumentException>().WithMessage("memoryExpansion must be true, false, 16-bit or one of ams-128k*");
+
+            // Every other kind the pickers offer is a card that gives its name in the memory row.
+            MachineChoice choice = MachineCatalog.Machines
+                .Single(machine => machine.Id == "ti99-4a").Choices
+                .Single(choice => choice.Option == "memoryExpansion");
+
+            string[] names =
+            [
+                .. choice.Values.Select(value => value.Value).OfType<string>().Where(name => name != "16-bit")
+            ];
+
+            names.Should().HaveCount(7);
+            foreach (string name in names)
+            {
+                args["memoryExpansion"] = name;
+                using Ti99DebugTarget other = Ti99DebugTarget.Launch(args);
+                string size = name == "ams-1m" ? "1 MB" : name[(name.IndexOf('-') + 1)..].ToUpperInvariant();
+                other.Hardware()[4].Value.Should().Contain(size).And.Contain("card (");
+                other.DefaultLoadAddress.Should().Be(0xA000);
+            }
         }
         finally
         {

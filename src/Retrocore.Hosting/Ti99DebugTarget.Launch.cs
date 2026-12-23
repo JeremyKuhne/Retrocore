@@ -60,6 +60,19 @@ internal sealed partial class Ti99DebugTarget
         ("pcode_grom7.u22", Tmc0430.Size)
     ];
 
+    // memoryExpansion's names: the console's own 32K on its 16-bit bus, and the cards other than TI's.
+    private const string ConsoleMemory = "16-bit";
+    private static readonly Dictionary<string, Func<Ti99MemoryCard>> s_memoryCards = new()
+    {
+        ["ams-128k"] = () => new Ti99AmsCard(128),
+        ["ams-256k"] = () => new Ti99AmsCard(256),
+        ["ams-512k"] = () => new Ti99AmsCard(512),
+        ["ams-1m"] = () => new Ti99AmsCard(1024),
+        ["foundation-128k"] = Ti99BankedMemoryCard.Foundation,
+        ["myarc-128k"] = () => Ti99BankedMemoryCard.Myarc(large: false),
+        ["myarc-512k"] = () => Ti99BankedMemoryCard.Myarc(large: true)
+    };
+
     // The Speech Synthesizer's two 16K speech ROMs, by MAME's names in its ti99_speech set (mame -listroms
     // ti99_speech), the first the vocabulary's first 16 KB (the model's reading).
     private static readonly string[] s_speechRoms = ["cd2325a.u2a", "cd2326a.u2b"];
@@ -70,7 +83,7 @@ internal sealed partial class Ti99DebugTarget
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true (<c>16-bit</c> puts the 32K in the console instead) and its disk controller
+    ///  when <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and its disk controller
     ///  when <c>diskController</c> is true, as it is by default when <c>disks</c> names disks for DSK1-DSK3, its RS232
     ///  card when <c>rs232Card</c> is true, its P-Code card, with the memory expansion it needs, when <c>pcodeCard</c>
     ///  is true, the Speech Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or
@@ -128,7 +141,10 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   <c>memoryExpansion</c> <c>16-bit</c> is a console with the 32K modification, at the card's addresses without
-    ///   its wait states (<see cref="Ti99Bus.ExpansionRam"/>); the box then has no memory card.
+    ///   its wait states (<see cref="Ti99Bus.ExpansionRam"/>); the box then has no memory card. The other memory cards
+    ///   are <c>ams-128k</c>, <c>ams-256k</c>, <c>ams-512k</c> and <c>ams-1m</c>, the Super AMS card by its RAM
+    ///   (<see cref="Ti99AmsCard"/>), and <c>foundation-128k</c>, <c>myarc-128k</c> and <c>myarc-512k</c>, whose 32K
+    ///   banks the program switches (<see cref="Ti99BankedMemoryCard"/>).
     ///  </para>
     ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
@@ -194,11 +210,11 @@ internal sealed partial class Ti99DebugTarget
         string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
         bool pcodeCard = args.Bool("pcodeCard") == true;
-        bool memoryExpansion = MemoryExpansion(args, out bool consoleMemory) ?? pcodeCard;
+        bool memoryExpansion = MemoryExpansion(args, out string? memoryName) ?? pcodeCard;
         if (pcodeCard && !memoryExpansion)
         {
             throw new ArgumentException(
-                "pcodeCard needs the memory expansion: leave memoryExpansion out, true or 16-bit.");
+                "pcodeCard needs the memory expansion: leave memoryExpansion out, or not false.");
         }
 
         if (pcodeCard && args.String("basic") is not null)
@@ -206,13 +222,13 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("basic needs the console's title screen, which pcodeCard's p-System replaces.");
         }
 
-        if (consoleMemory)
+        if (memoryName == ConsoleMemory)
         {
             machine.Console.Bus.AddExpansionRam();
         }
         else if (memoryExpansion)
         {
-            cards.Add(new Ti99MemoryExpansion());
+            cards.Add(memoryName is null ? new Ti99MemoryExpansion() : s_memoryCards[memoryName]());
         }
 
         bool hasDisks = disks.Any(disk => disk is not null);
@@ -275,24 +291,28 @@ internal sealed partial class Ti99DebugTarget
     }
 
     /// <summary>
-    ///  Reads the <c>memoryExpansion</c> option: a boolean, or <c>16-bit</c> for the 32K in the console.
+    ///  Reads the <c>memoryExpansion</c> option: a boolean, for TI's card, or the name of another kind.
     /// </summary>
     /// <param name="options">A launch's arguments, or a project target's options.</param>
-    /// <param name="inConsole">Whether the 32K is the console's, on its 16-bit bus, rather than the card's.</param>
+    /// <param name="name">
+    ///  The kind's name, <c>16-bit</c> for the console's own 32K or a card's, or null for TI's card or none.
+    /// </param>
     /// <returns>Whether there is a memory expansion, or null when the option is missing or null.</returns>
     /// <exception cref="ArgumentException">The value is something else.</exception>
-    internal static bool? MemoryExpansion(JsonObject options, out bool inConsole)
+    internal static bool? MemoryExpansion(JsonObject options, out string? name)
     {
-        const string Name = "memoryExpansion";
-        inConsole = options[Name] is JsonValue value && value.TryGetValue(out string? text) && text == "16-bit";
-        if (inConsole) { return true; }
+        const string Option = "memoryExpansion";
+        name = options[Option] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        if (name is not null && (name == ConsoleMemory || s_memoryCards.ContainsKey(name))) { return true; }
+        name = null;
         try
         {
-            return options.Bool(Name);
+            return options.Bool(Option);
         }
         catch (ArgumentException)
         {
-            throw new ArgumentException($"{Name} must be true, false or 16-bit.");
+            string names = string.Join(", ", s_memoryCards.Keys);
+            throw new ArgumentException($"{Option} must be true, false, {ConsoleMemory} or one of {names}.");
         }
     }
 

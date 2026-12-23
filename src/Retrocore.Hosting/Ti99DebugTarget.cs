@@ -494,7 +494,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "memory",
             "Memory",
             MemoryText(),
-            "The scratchpad repeats through >8000->83FF; a cartridge's RAM is in >6000->7FFF; the 32K memory "
+            "The scratchpad repeats through >8000->83FF; a cartridge's RAM is in >6000->7FFF; the memory "
                 + "expansion, from the launch's memoryExpansion or pcodeCard option, at >2000->3FFF and >A000->FFFF."),
         new("video", "Video", _machine.Console.Bus.Video.Model.ToString().ToUpperInvariant(), "Its interrupt reaches the processor through the TMS 9901."),
         new(
@@ -538,7 +538,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "P-Code",
             _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
             "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K card "
-                + "unless memoryExpansion is 16-bit, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
+                + "unless memoryExpansion names another, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
                 + "or ti99_4a folder: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
             []),
         new(
@@ -625,11 +625,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             parts.Add($"{cartridge.Ram.Length / 1024}K of cartridge RAM");
         }
 
-        if (_machine.HasMemoryExpansion)
+        if (!_machine.Console.Bus.ExpansionRam.IsEmpty)
         {
-            parts.Add(_machine.Console.Bus.ExpansionRam.IsEmpty
-                ? "the 32K memory expansion"
-                : "the 32K memory expansion on the 16-bit bus");
+            parts.Add("the 32K memory expansion on the 16-bit bus");
+        }
+        else if (_machine.ExpansionBox?.MemoryExpansion is { } card)
+        {
+            parts.Add(card.Description);
         }
 
         parts.Add("16 KB of video RAM");

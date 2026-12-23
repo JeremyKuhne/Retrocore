@@ -117,9 +117,6 @@ internal sealed class MediaWindow : Window
     private readonly FlatButton _mapForm;
     private bool _isMap;
 
-    // Whether the map gets the keyboard once it shows, after a sector of it was edited.
-    private bool _focusMap;
-
     // What was looked for in bytes last.
     private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -677,14 +674,21 @@ internal sealed class MediaWindow : Window
     private void CloseEditor(FileEditor editor)
     {
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
+        bool onMap = _isMap && _map.On is not null && (!_panes.IsVisible || (focused && editor.Target is SectorTarget));
         editor.Stop();
         _editor = null;
+        if (onMap)
+        {
+            // Before the editor goes, or the keyboard would go to the list. The map is made again right after.
+            _map.IsVisible = true;
+            _map.View.Focus();
+        }
+
         _previewed.Children.Remove(editor);
         _formButtons.IsVisible = true;
         _done.IsVisible = false;
-        _focusMap = _isMap && (!_panes.IsVisible || (focused && editor.Target is SectorTarget));
         ShowPreview();
-        if (_focusMap) { return; }
+        if (onMap) { return; }
         if (!_panes.IsVisible)
         {
             FocusPreview();
@@ -1523,8 +1527,6 @@ internal sealed class MediaWindow : Window
                 _map.Show(now, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
                 _preview.IsVisible = false;
                 _map.IsVisible = true;
-                if (_focusMap) { _map.View.Focus(); }
-                _focusMap = false;
                 return;
             }
             catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -1538,8 +1540,7 @@ internal sealed class MediaWindow : Window
         }
 
         if (asked != _previews) { return; }
-        bool focus = _focusMap || _map.IsKeyboardFocusWithin;
-        _focusMap = false;
+        bool focus = _map.IsKeyboardFocusWithin;
         _map.IsVisible = false;
         _preview.IsVisible = true;
         _previewTitle.Text = title;

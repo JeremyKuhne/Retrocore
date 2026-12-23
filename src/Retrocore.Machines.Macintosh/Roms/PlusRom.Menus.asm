@@ -604,8 +604,9 @@ BLINK_BITS = %1100
 ;; Follows the mouse from the menu bar while the button is held, and opens the menus it comes to, until an item is
 ;; chosen or not: the MenuSelect trap. An item of a desk accessory goes to it (<SystemMenuRoutine>).
 ;; In: 4(a7) = where the button was pressed, a point of the screen
-;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if none was chosen, or
-;;   the menu's number and 0 if <MBarHook>'s routine ended the call, a long that the caller has made room for
+;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if none was chosen or the
+;;   choice went to a desk accessory, or the menu's number and 0 if <MBarHook>'s routine ended the call, a long that the
+;;   caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc MenuSelect
     link a6,#MenuSelectFrame::LOCALS
@@ -1273,8 +1274,8 @@ BLINK_BITS = %1100
 ;; menu bar is a desk accessory's, the choice goes to it (<SystemMenuRoutine>), but as what <HiliteMenu> leaves in D0
 ;; instead of the item.
 ;; In: 4(a7) = the character, in a word's low half
-;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if there is none, a long
-;;   that the caller has made room for
+;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if there is none or it
+;;   went to a desk accessory, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc MenuKey
     movem.l d3-d5/a3,-[a7]
@@ -1457,8 +1458,8 @@ BLINK_BITS = %1100
 ;; and a mark, a less-than sign and a letter for the style (<StyleLetters>), and a left parenthesis for an item that
 ;; can't be used. Each of several items goes where the first went, so they come out the other way round, unless that
 ;; number is so large that each goes to the end.
-;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the items' text, a string, 10(a7)
-;;   = the menu's handle
+;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the items' text, a string that
+;;   isn't empty, 10(a7) = the menu's handle
 ;; Out: a7 = without the parameters
 ;; Keeps: d3-d7, a2-a6
 .proc InsMenuItem
@@ -1652,7 +1653,7 @@ StyleLetters:
 .endproc
 
 ;; Makes a place for a new item in the bits of those that can be used. It isn't checked if the item has a bit: from item
-;; 32 on, this mixes up the others'.
+;; 33 on, this mixes up the others'.
 ;; In: a0 = the menu (<MenuRecord>), d5 = the item, a word, from 1 to 31
 ;; Keeps: d1, d3-d7, a0-a7
 .proc OpenItemBit
@@ -1698,7 +1699,7 @@ StyleLetters:
     movea.l [a3],a0
     move.w [$001C,a7],d0
 
-    ; Its bit goes out of those of the items that can be used, and one that is set comes in at the top. From item 32 on,
+    ; Its bit goes out of those of the items that can be used, and one that is set comes in at the top. From item 33 on,
     ; this mixes up the others'.
     move.l [MenuRecord::ENABLED,a0],d1
     move.w d0,d2
@@ -1774,8 +1775,8 @@ StyleLetters:
 .endproc
 
 ;; Puts the names of all resources of a type in a menu, sorted: the InsertResMenu trap. Names that start with a period
-;; or a percent sign are left out, and a name that is among the items from the first new one on. For fonts, those of the
-;; families and those of the fonts are sorted together.
+;; or a percent sign are left out, and a name that the search for its place among the items from the first new one on
+;; meets. For fonts, those of the families and those of the fonts are sorted together.
 ;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the type, 10(a7) = the menu's
 ;;   handle
 ;; Out: a7 = without the parameters
@@ -1796,7 +1797,7 @@ StyleLetters:
     move.w [NewItemFrame::AFTER,a6],d6
     addq.w #1,d6
 
-    ; D5 is the first new item, and D7 that and how many were added.
+    ; D5 is the first new item, and D7 is D5 plus the number of items added.
     bsr.w LimitItem
     move.w d5,d7
     NextType:
@@ -1823,8 +1824,8 @@ StyleLetters:
     cmpi.b #'%',[1,a4]
     beq NameDone
 
-    ; Its place among the items from the first new one to the menu's end, by the names' order. D6 is the item it is
-    ; compared with.
+    ; Its place among the items from the first new one to the menu's end, by the names' order. The first name goes there
+    ; without a comparison. D6 is the item it is compared with.
     move.w d5,d6
     cmp.w d7,d6
     beq PlaceFound

@@ -267,7 +267,7 @@ The drafter's, recorded for the owner's review.
 - `FixAtan2` corrects only the low word of a coordinate of $80000000, so the angle can be wrong then. `FixRatio` gives
   $80000000 for -32768 by -1.
 - While the menu bar is a desk accessory's, `MenuKey` gives `SystemMenu` what `HiliteMenu` leaves in D0, not the item.
-- `InsMenuItem` and `DelMenuItem` mix up which items can be used when the item's number is more than 31.
+- `InsMenuItem` and `DelMenuItem` mix up which items can be used when the item's number is more than 32.
 - Changing the size of a nonrelocatable block uses 0 as its handle, and so reads and writes at address 0.
 - `Launch` takes the options that a technical note describes for later System files, but uses only one bit of them: to
   open the program's file for reading only.

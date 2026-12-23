@@ -179,7 +179,7 @@ ERROR_NO_HANDLE = -115
 ERROR_LOCKED_BLOCK = -117
 
 ;; Makes the application's heap zone anew, empty: the InitApplZone trap. Writes to the disks what is left to write, as a
-;; program that ends may have files open, and loads the packages.
+;; program that ends may have files open, and finds the packages.
 ;; Out: d0 = 0
 ;; Keeps: d3-d7, a2-a6
 .proc InitApplZoneRoutine

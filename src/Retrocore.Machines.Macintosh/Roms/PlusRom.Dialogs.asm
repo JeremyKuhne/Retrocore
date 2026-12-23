@@ -1695,7 +1695,8 @@ PictureResource:
 .endproc
 
 ;; Draws an item if it touches a region.
-;; In: a2 = the item, DialogCall::PARAMETERS = the region's handle, a4 = the dialog, d3 = the item's number less 1
+;; In: a2 = the item, DialogCall::PARAMETERS = the region's handle, a4 = the dialog, d3 = the item's number less 1, a
+;;   word, a6 = <DialogCall>'s frame with the item's rectangle
 .proc UpdateItem
     move.l [DialogItem::BOX + Rectangle::BOTTOM,a2],-[a7]
     move.l [DialogItem::BOX,a2],-[a7]

@@ -40,7 +40,7 @@ CLOCK_CLOSED = $D5
 ;; Of <HardwareFlags>, set for a clock chip with 256 bytes of settings.
 MORE_SETTINGS_BIT = 6
 
-;; Of <HardwareFlags>, set after a start that found the settings and the 256 bytes good.
+;; Of <HardwareFlags>, set after a start that found the settings good, and the 256 bytes if the chip has them.
 SETTINGS_GOOD_BIT = 5
 
 ;; What is at <MORE_SETTINGS_MARK_AT> of the 256 bytes once they have been set up, 'Bugs'.
@@ -365,7 +365,7 @@ WithoutMarks:
     .byte $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF
 
 ;; Each character's capital. The plain letters have one, and those with a mark and the ligatures whose capital the
-;; Macintosh's character set has. Character $60, a grave accent, gives $61.
+;; Macintosh's first character set has. Character $60, a grave accent, gives $61.
 UpperCase:
     .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F
     .byte $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $1A, $1B, $1C, $1D, $1E, $1F

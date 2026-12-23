@@ -120,8 +120,8 @@ SpeedBytes = $0312
 ;; The word of flags that <InitZoneRoutine> gives a new heap zone, <Zone::FLAGS>.
 ZoneFlags = $0326
 
-;; The data of a block that is being made larger, which a grow zone function must leave where it is, or 0. <GZRootHnd> is
-;; its handle, or 0 for a nonrelocatable one.
+;; The data of a block that is being made larger, which a grow zone function must leave where it is, or 0. <GZRootHnd>
+;; is its handle, or 0 for a nonrelocatable one.
 ;; Also: gzRootPtr (INSIDEMAC2)
 GrowRootBlock = $032C
 
@@ -373,7 +373,8 @@ ScrapNameText = $0970
 ;; The <BitMap> of the icon that <PlotIconRoutine> draws, 14 bytes.
 IconImage = $0A0E
 
-;; The <WindowRecord::KIND> of the window that was deactivated last, or closed while it was in front: a word.
+;; The <WindowRecord::KIND> of the window that <CurDeactive> got last, or of a front window that was closed since:
+;; a word.
 DeactivatedKind = $0A22
 
 ;; A handle to what was on the screen under the menu that is open.

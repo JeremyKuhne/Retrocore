@@ -2104,7 +2104,8 @@ GrayPattern:
 ;; Goes on for <DragTheRgn> when the mouse isn't where the outline can be.
 ;; In: d4 = the mouse's point, d5 = whether the outline is on the screen, a word, a3 = the region, a6 = <DragCall>'s
 ;;   frame
-;; Out: d4 = the point for the outline, d5 = whether it is on the screen now, a word
+;; Out: d4 = the point kept in <DragCall::LIMIT>'s rectangle if the outline was and is on the screen, d5 = whether it is
+;;   on the screen now, a word
 .proc OutsideLimit
     ; Outside of <DragCall::SLOP>'s rectangle, the outline disappears.
     subq.w #2,a7
@@ -2121,7 +2122,8 @@ GrayPattern:
     Trap PaintRgn
     bra DragTheRgn::Moved
 
-    ; Inside of it, the point stays at the edge of <DragCall::LIMIT>'s rectangle.
+    ; Inside of it, the outline is drawn again if it wasn't there, and otherwise the point stays at the edge of
+    ; <DragCall::LIMIT>'s rectangle.
     Near:
     tst.w d5
     bne Pin

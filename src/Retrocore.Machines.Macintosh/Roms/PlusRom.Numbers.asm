@@ -352,8 +352,8 @@ FLOAT_SIGN_BIT = 15
     bra.w GiveShortResult
 .endproc
 
-;; Divides two words to a fixed point number: the FixRatio trap. It isn't rounded. By 0 it gives $7FFFFFFF or $80000001,
-;; and for -32768 by -1 $80000000.
+;; Divides two words to a fixed point number: the FixRatio trap. It isn't rounded. 0 by 0 gives 1, another number by 0
+;; $7FFFFFFF or $80000001, and -32768 by -1 $80000000.
 ;; In: 4(a7) = what to divide by, a word, 6(a7) = what to divide, a word
 ;; Out: a7 = without the parameters, (a7) = the quotient, a long that the caller has made room for, a0 = changed
 ;; Keeps: d0-d7, a1-a6

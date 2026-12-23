@@ -831,8 +831,8 @@ ICON_POINTS = 32
 ;; the control's value: the TrackControl trap.
 ;; In: 4(a7) = the routine's address, 0 for none, or -1 for the control's (<ControlRecord::ACTION>), 8(a7) = where the
 ;;   button was pressed, a point in the window's coordinates, 12(a7) = the control's handle
-;; Out: a7 = without the parameters, (a7) = the part that the button was let go in, or 0 if that isn't the one it was
-;;   pressed in, a word that the caller has made room for
+;; Out: a7 = without the parameters, (a7) = the part that the button was let go in if that is the first one that the
+;;   mouse was in, or the part that was dragged, or 0, a word that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc TrackControl
     link a6,#TrackControlCall::LOCALS

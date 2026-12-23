@@ -107,15 +107,17 @@ internal sealed class Trs80TapeFiles : TapeFiles
             throw new ArgumentException("A TRS-80 tape takes a BASIC program, or a machine-language one as a /CMD file has it.", nameof(contents), exception);
         }
 
-        // A file that is replaced keeps its name's bytes, which can be others than a new name has.
-        if (there is null) { CheckName(name); }
-        byte[] recorded = SystemTape.Write(there?.NameAt is null ? name.ToUpperInvariant() : "", blocks, entry);
-        if (there?.NameAt is { } nameAt)
+        // A program that is replaced keeps its name's bytes, which can be others than a new name has.
+        if (there is { NameAt: { } nameAt, File.Type: Trs80TapeReader.System })
         {
+            byte[] recorded = SystemTape.Write("", blocks, entry);
             Image.Slice(nameAt, SystemTape.NameLength).CopyTo(recorded.AsSpan(1));
+            return [.. Leader(), .. recorded];
         }
 
-        return [.. Leader(), .. recorded];
+        name = there?.File.Name ?? name;
+        CheckName(name);
+        return [.. Leader(), .. SystemTape.Write(name.ToUpperInvariant(), blocks, entry)];
     }
 
     // The leader and sync byte that the tape's other recordings have.

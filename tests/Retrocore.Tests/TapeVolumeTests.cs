@@ -151,6 +151,12 @@ public class TapeVolumeTests
         FluentActions.Invoking(() => data.Delete("A")).Should().Throw<IOException>().WithMessage("*last program*");
         FluentActions.Invoking(() => data.Write("CODE", LoadModule.Write(0x7000, s_code, 0x7000), new("SYSTEM"))).Should().Throw<ArgumentException>();
 
+        // A program of the other kind goes in one's place, under its name.
+        ITapeVolume other = Open(data.Write("A", LoadModule.Write(0x7000, s_code, 0x7000), overwrite: true));
+        other.List().Select(file => (file.Name, file.Type)).Should().Equal(("A", "SYSTEM"), ("DATA", "data"));
+        other = Open(Open([.. basic, .. code]).Write("CODE", program, overwrite: true));
+        other.List().Select(file => (file.Name, file.Type)).Should().Equal(("A", "BASIC"), ("C", "BASIC"));
+
         // The same name with an extension is the same file, and a replaced one keeps a name that a new one cannot have.
         code["CODE"u8.Length] = 0;
         int name = code.AsSpan().IndexOf("CODE"u8);

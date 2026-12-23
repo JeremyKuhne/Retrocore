@@ -102,7 +102,7 @@ internal abstract class TapeFiles : ITapeVolume
         TapeRecording? there = index < 0 ? null : Recordings[index];
         byte[] recording = Record(path, contents, options, there);
 
-        // A new file goes after the last one, with whatever follows that.
+        // A new file goes after the last one.
         List<byte[]> parts = Pieces();
         if (there is null) { parts.Add(recording); }
         else { parts[index] = recording; }

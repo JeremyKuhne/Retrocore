@@ -69,9 +69,11 @@ internal static class EmulatedAltoExecutive
     internal static byte[] Run(byte[] image, IReadOnlyList<string> commands)
     {
         int buffer = StaticPlace(Encoding.Latin1.GetString(Volume(image).Read(StaticsFile)), "OsBuffer");
+        // Emptied, so that a command from the pack's last use isn't taken for one of these.
+        image = Volume(WithCommands(image, commands)).Write(RunningFile, [], overwrite: true);
         AltoMachine alto = new();
         DiabloDrive drive = alto.Disk.Drives[0];
-        drive.Insert(DiabloPack.FromImage(WithCommands(image, commands)), "work", DiabloPackCodec.Name);
+        drive.Insert(DiabloPack.FromImage(image), "work", DiabloPackCodec.Name);
         alto.Boot();
 
         bool started = false;
@@ -98,9 +100,10 @@ internal static class EmulatedAltoExecutive
             if (idle == StuckLooks) { break; }
         }
 
-        if (!started) { throw new InvalidDataException("The pack's operating system never started."); }
-        string command = Encoding.Latin1.GetString(Volume(Pack(drive)).Read(RunningFile)).Split('\r')[0];
-        throw new TimeoutException($"The Alto never finished {command}.");
+        string command = started ? Encoding.Latin1.GetString(Volume(Pack(drive)).Read(RunningFile)).Split('\r')[0] : "";
+        throw command.Length == 0
+            ? new InvalidDataException("The pack's operating system never started, or its Executive ran nothing.")
+            : new TimeoutException($"The Alto never finished {command}.");
     }
 
     private static byte[] Pack(DiabloDrive drive) =>

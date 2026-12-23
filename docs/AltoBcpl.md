@@ -50,7 +50,7 @@ hello.bcpl(6): error: UNDEFINED NAME: zork
 ```
 
 The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
-The compiler gives the source line and not its number, so for a line that a file has more than once, the error has the
+The compiler gives the source line and not its number, so for a line that is in the files more than once, the error has the
 line's text instead.
 The compiler goes round for good on some very small sources, such as one with statics and a single procedure that only
 returns, as it also does on another emulator, ContrAlto 2. Another procedure or external name can help. The command gives up when the

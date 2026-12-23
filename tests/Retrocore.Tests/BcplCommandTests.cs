@@ -122,12 +122,18 @@ public class BcplCommandTests
              x 	2
             """;
 
-        EmulatedBcplTools.CompilerErrors(Listing.ReplaceLineEndings("\n"), "twice.bcpl", sources).Should().Equal(
+        EmulatedBcplTools.CompilerErrors(Listing.ReplaceLineEndings("\n"), "twice.bcpl", sources, Lines).Should().Equal(
             new BcplError(source, Line: null, "UNDEFINED NAME: x, at: x = 1"),
             new BcplError(source, Line: 7, "UNDEFINED NAME: x"));
 
-        EmulatedBcplTools.CompilerErrors("BCPL\n  other\nERROR : ODD\n", "twice.bcpl", sources).Should().Equal(
+        EmulatedBcplTools.CompilerErrors("BCPL\n  other\nERROR : ODD\n", "twice.bcpl", sources, Lines).Should().Equal(
             new BcplError(source, Line: null, "ODD, at: other"));
+
+        // A file that the pack has is searched too, and nothing says when the compiler is back from it.
+        EmulatedBcplTools.CompilerErrors("BCPL\n SYSDEFS.D\n  y = 1\n]\nERROR : ODD\n[\nERROR : ODD\n", "twice.bcpl", sources, Lines)
+            .Should().Equal(new BcplError("SYSDEFS.D", Line: 3, "ODD"), new BcplError(source, Line: 3, "ODD"));
+
+        string[] Lines(string name) => name == "SYSDEFS.D" ? ["structure S:", "  y = 1", "]"] : File.ReadAllLines(source);
     }
 
     /// <summary>
@@ -147,7 +153,7 @@ public class BcplCommandTests
                SYS.BK
             	Ws		  1002	     4	P     X
             WARNING -- the static Ws at   1455 is outside a static area
-            WARNING -- Not enough static space was reserved
+            \fWARNING -- Not enough static space was reserved
 
             \fUndefined names
                 first referenced in hello.BR:
@@ -161,6 +167,9 @@ public class BcplCommandTests
             new BcplError("two.BR", Line: null, "The EXTERNAL name Main was also defined in hello.BR"),
             new BcplError(File: null, Line: null, "Not enough static space was reserved."),
             new BcplError("/work/hello.3", Line: null, "NoSuch is not defined in the files or the operating system."));
+
+        EmulatedBcplTools.LoaderErrors("WARNING -- the static v at   1455 is outside a static area\n", compiled).Should()
+            .Equal(new BcplError(File: null, Line: null, "the static v at   1455 is outside a static area."));
     }
 
     /// <summary>

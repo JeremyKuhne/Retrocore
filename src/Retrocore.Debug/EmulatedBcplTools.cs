@@ -40,7 +40,7 @@ internal static partial class EmulatedBcplTools
     /// </param>
     /// <returns>The program, or its errors.</returns>
     /// <exception cref="ArgumentException">A name isn't one the Alto takes, or two files share one.</exception>
-    /// <exception cref="InvalidDataException">The pack doesn't have what it needs.</exception>
+    /// <exception cref="InvalidDataException">The pack doesn't have what it needs, or never starts.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>
     /// <exception cref="TimeoutException">The compiler or the loader never finished.</exception>
     internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files)
@@ -143,11 +143,13 @@ internal static partial class EmulatedBcplTools
     /// <param name="listing">The <c>.BT</c> file's text.</param>
     /// <param name="source">The source's name on the pack.</param>
     /// <param name="sources">The path of each file put on the pack, by its name there.</param>
+    /// <param name="text">Gives a file's lines, by its name on the pack; none for a file it doesn't have.</param>
     /// <returns>The errors.</returns>
     internal static IEnumerable<BcplError> CompilerErrors(
         string listing,
         string source,
-        IReadOnlyDictionary<string, string> sources)
+        IReadOnlyDictionary<string, string> sources,
+        Func<string, string[]> text)
     {
         string[] lines = [.. listing.Split('\n').Skip(1)];
         List<string> files = [source];
@@ -166,9 +168,9 @@ internal static partial class EmulatedBcplTools
                 }
 
                 // Without a line of its own, the error says what the source line is.
-                (string path, int? at) = Locate(files, read, sources);
+                (string file, int? at) = Locate(files, read, text);
                 if (at is null && read.Count != 0) { message += $", at: {read[^1].Trim()}"; }
-                yield return new(path, at, message);
+                yield return new(sources.GetValueOrDefault(file, file), at, message);
                 reported = true;
             }
             else if (line.StartsWith(' ') && IsFile(line[1..], sources))
@@ -187,28 +189,23 @@ internal static partial class EmulatedBcplTools
     // Finds the file and the line, from 1, of the source lines an error gives: the lines together, or the last alone.
     // The line is null when they are in more than one place, and the file is then the source unless only one file has
     // them.
-    private static (string Path, int? Line) Locate(
-        List<string> files,
-        List<string> read,
-        IReadOnlyDictionary<string, string> sources)
+    private static (string File, int? Line) Locate(List<string> files, List<string> read, Func<string, string[]> text)
     {
-        string source = sources.GetValueOrDefault(files[0], files[0]);
-        string[] paths = [.. files.Where(sources.ContainsKey).Select(file => sources[file]).Distinct()];
+        string[] named = [.. files.Distinct(StringComparer.OrdinalIgnoreCase)];
         for (int skipped = 0; skipped < read.Count; skipped += Math.Max(1, read.Count - 1))
         {
             List<string> wanted = read[skipped..];
-            List<(string Path, int Line)> places =
-                [.. paths.SelectMany(path => Places(File.ReadAllLines(path), wanted).Select(index => (path, index + 1)))];
+            List<(string File, int Line)> places =
+                [.. named.SelectMany(file => Places(text(file), wanted).Select(index => (file, index + 1)))];
 
             if (places.Count == 1) { return places[0]; }
             if (places.Count != 0)
             {
-                return (places.All(place => place.Path == places[0].Path) ? places[0].Path : source, null);
+                return (places.All(place => place.File == places[0].File) ? places[0].File : files[0], null);
             }
         }
 
-        // Lines that no file here has are of the last file read, if that is the pack's.
-        return (sources.ContainsKey(files[^1]) ? source : files[^1], null);
+        return (files[0], null);
     }
 
     /// <summary>
@@ -223,7 +220,7 @@ internal static partial class EmulatedBcplTools
         const string Warning = "WARNING -- ";
         Dictionary<string, string> paths = new(compiled, StringComparer.OrdinalIgnoreCase);
         string? file = null;
-        bool shortOfRoom = map.Contains("Not enough", StringComparison.Ordinal);
+        bool shortOfRoom = map.Contains("Not enough static", StringComparison.OrdinalIgnoreCase);
         foreach (string mapped in map.Split('\n'))
         {
             string line = mapped.TrimStart('\f');
@@ -273,7 +270,10 @@ internal static partial class EmulatedBcplTools
         {
             string listing = Path.ChangeExtension(source, ".BT");
             int before = errors.Count;
-            if (Has(volume, listing)) { errors.AddRange(CompilerErrors(Text(volume.Read(listing)), source, sources)); }
+            if (Has(volume, listing))
+            {
+                errors.AddRange(CompilerErrors(Text(volume.Read(listing)), source, sources, Lines));
+            }
 
             // A compiler that stops without an error in the listing, such as for want of room, leaves no code.
             string code = Path.ChangeExtension(source, ".BR");
@@ -284,6 +284,12 @@ internal static partial class EmulatedBcplTools
         }
 
         return compiled;
+
+        string[] Lines(string name)
+        {
+            if (sources.TryGetValue(name, out string? path)) { return File.ReadAllLines(path); }
+            return Has(volume, name) ? Text(volume.Read(name)).Split('\n') : [];
+        }
     }
 
     // The text files that go on the pack: the sources, and what they get that is beside them.

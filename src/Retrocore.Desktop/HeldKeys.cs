@@ -3,13 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Input;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's or the Macintosh's keys the screen holds down: by a key of the host's while it is down, or by a button that latches
-///  one, such as Open Apple.
+///  The Apple IIgs's, the Macintosh's or the Atari ST's keys the screen holds down: by a key of the host's while it is
+///  down, or by a button that latches one, such as Open Apple.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,8 +23,13 @@ namespace Retrocore.Desktop;
 ///   Control is Right Ctrl. A key that a model's keyboard doesn't have isn't held, so that the host's keypad types on
 ///   the Macintosh 128K and 512K, without theirs.
 ///  </para>
+///  <para>
+///   The Atari ST's keys, as the display panel's <c>stKeys</c> have them, are the host's by their place on a United
+///   States keyboard. Either Alt is Alternate, Page Up Help and Page Down Undo. Its Caps Lock is a key like the others,
+///   which TOS turns over.
+///  </para>
 /// </remarks>
-/// <param name="send">Presses or lets go of a key, by its Apple Desktop Bus code.</param>
+/// <param name="send">Presses or lets go of a key, by its Apple Desktop Bus code, or the ST's scan code.</param>
 internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
 {
     private static readonly Dictionary<PhysicalKey, byte> s_codes = new()
@@ -119,6 +125,107 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.AltLeft] = AdbKeyboard.Option
     };
 
+    private static readonly Dictionary<PhysicalKey, StKey> s_atariSt = new()
+    {
+        [PhysicalKey.Escape] = StKey.Escape,
+        [PhysicalKey.Digit0] = StKey.D0,
+        [PhysicalKey.Digit1] = StKey.D1,
+        [PhysicalKey.Digit2] = StKey.D2,
+        [PhysicalKey.Digit3] = StKey.D3,
+        [PhysicalKey.Digit4] = StKey.D4,
+        [PhysicalKey.Digit5] = StKey.D5,
+        [PhysicalKey.Digit6] = StKey.D6,
+        [PhysicalKey.Digit7] = StKey.D7,
+        [PhysicalKey.Digit8] = StKey.D8,
+        [PhysicalKey.Digit9] = StKey.D9,
+        [PhysicalKey.Minus] = StKey.Minus,
+        [PhysicalKey.Equal] = StKey.Equals,
+        [PhysicalKey.Backspace] = StKey.Backspace,
+        [PhysicalKey.Tab] = StKey.Tab,
+        [PhysicalKey.A] = StKey.A,
+        [PhysicalKey.B] = StKey.B,
+        [PhysicalKey.C] = StKey.C,
+        [PhysicalKey.D] = StKey.D,
+        [PhysicalKey.E] = StKey.E,
+        [PhysicalKey.F] = StKey.F,
+        [PhysicalKey.G] = StKey.G,
+        [PhysicalKey.H] = StKey.H,
+        [PhysicalKey.I] = StKey.I,
+        [PhysicalKey.J] = StKey.J,
+        [PhysicalKey.K] = StKey.K,
+        [PhysicalKey.L] = StKey.L,
+        [PhysicalKey.M] = StKey.M,
+        [PhysicalKey.N] = StKey.N,
+        [PhysicalKey.O] = StKey.O,
+        [PhysicalKey.P] = StKey.P,
+        [PhysicalKey.Q] = StKey.Q,
+        [PhysicalKey.R] = StKey.R,
+        [PhysicalKey.S] = StKey.S,
+        [PhysicalKey.T] = StKey.T,
+        [PhysicalKey.U] = StKey.U,
+        [PhysicalKey.V] = StKey.V,
+        [PhysicalKey.W] = StKey.W,
+        [PhysicalKey.X] = StKey.X,
+        [PhysicalKey.Y] = StKey.Y,
+        [PhysicalKey.Z] = StKey.Z,
+        [PhysicalKey.BracketLeft] = StKey.LeftBracket,
+        [PhysicalKey.BracketRight] = StKey.RightBracket,
+        [PhysicalKey.Enter] = StKey.Return,
+        [PhysicalKey.ControlLeft] = StKey.Control,
+        [PhysicalKey.ControlRight] = StKey.Control,
+        [PhysicalKey.Semicolon] = StKey.Semicolon,
+        [PhysicalKey.Quote] = StKey.Apostrophe,
+        [PhysicalKey.Backquote] = StKey.Backquote,
+        [PhysicalKey.ShiftLeft] = StKey.LeftShift,
+        [PhysicalKey.Backslash] = StKey.Backslash,
+        [PhysicalKey.Comma] = StKey.Comma,
+        [PhysicalKey.Period] = StKey.Period,
+        [PhysicalKey.Slash] = StKey.Slash,
+        [PhysicalKey.ShiftRight] = StKey.RightShift,
+        [PhysicalKey.AltLeft] = StKey.Alternate,
+        [PhysicalKey.AltRight] = StKey.Alternate,
+        [PhysicalKey.Space] = StKey.Space,
+        [PhysicalKey.CapsLock] = StKey.CapsLock,
+        [PhysicalKey.F1] = StKey.F1,
+        [PhysicalKey.F2] = StKey.F2,
+        [PhysicalKey.F3] = StKey.F3,
+        [PhysicalKey.F4] = StKey.F4,
+        [PhysicalKey.F5] = StKey.F5,
+        [PhysicalKey.F6] = StKey.F6,
+        [PhysicalKey.F7] = StKey.F7,
+        [PhysicalKey.F8] = StKey.F8,
+        [PhysicalKey.F9] = StKey.F9,
+        [PhysicalKey.F10] = StKey.F10,
+        [PhysicalKey.Home] = StKey.Home,
+        [PhysicalKey.ArrowUp] = StKey.Up,
+        [PhysicalKey.ArrowLeft] = StKey.Left,
+        [PhysicalKey.ArrowRight] = StKey.Right,
+        [PhysicalKey.ArrowDown] = StKey.Down,
+        [PhysicalKey.Insert] = StKey.Insert,
+        [PhysicalKey.Delete] = StKey.Delete,
+        [PhysicalKey.IntlBackslash] = StKey.International,
+        [PhysicalKey.PageUp] = StKey.Help,
+        [PhysicalKey.PageDown] = StKey.Undo,
+        [PhysicalKey.NumPadParenLeft] = StKey.KeypadLeftParenthesis,
+        [PhysicalKey.NumPadParenRight] = StKey.KeypadRightParenthesis,
+        [PhysicalKey.NumPadDivide] = StKey.KeypadSlash,
+        [PhysicalKey.NumPadMultiply] = StKey.KeypadMultiply,
+        [PhysicalKey.NumPadSubtract] = StKey.KeypadMinus,
+        [PhysicalKey.NumPadAdd] = StKey.KeypadPlus,
+        [PhysicalKey.NumPadDecimal] = StKey.KeypadPeriod,
+        [PhysicalKey.NumPadEnter] = StKey.KeypadEnter,
+        [PhysicalKey.NumPad0] = StKey.Keypad0,
+        [PhysicalKey.NumPad1] = StKey.Keypad1,
+        [PhysicalKey.NumPad2] = StKey.Keypad2,
+        [PhysicalKey.NumPad3] = StKey.Keypad3,
+        [PhysicalKey.NumPad4] = StKey.Keypad4,
+        [PhysicalKey.NumPad5] = StKey.Keypad5,
+        [PhysicalKey.NumPad6] = StKey.Keypad6,
+        [PhysicalKey.NumPad7] = StKey.Keypad7,
+        [PhysicalKey.NumPad8] = StKey.Keypad8,
+        [PhysicalKey.NumPad9] = StKey.Keypad9
+    };
+
     private readonly Dictionary<PhysicalKey, byte> _down = [];
     private readonly HashSet<byte> _latched = [];
     private bool _capsLockDown;
@@ -127,11 +234,13 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     ///  Holds a key the host's keyboard has pressed; its repeats hold nothing more.
     /// </summary>
     /// <param name="key">The host's key.</param>
-    /// <param name="machine">The launch's machine, <c>apple2gs</c> or a Macintosh's such as <c>mac128k</c>.</param>
+    /// <param name="machine">
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c> or a Macintosh's such as <c>mac128k</c>.
+    /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock)
+        if (key == PhysicalKey.CapsLock && machine != "atarist")
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -149,6 +258,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
 
     private static byte? Code(PhysicalKey key, string machine)
     {
+        if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
         if (!s_codes.TryGetValue(key, out byte code)) { return null; }
         if (machine == "apple2gs" || (machine == "macse" && key == PhysicalKey.ControlRight)) { return code; }
         if (s_macintosh.TryGetValue(key, out byte other)) { return other; }
@@ -169,7 +279,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// <returns>Whether the key was held.</returns>
     internal bool Release(PhysicalKey key)
     {
-        if (key == PhysicalKey.CapsLock)
+        if (key == PhysicalKey.CapsLock && !_down.ContainsKey(key))
         {
             bool was = _capsLockDown;
             _capsLockDown = false;

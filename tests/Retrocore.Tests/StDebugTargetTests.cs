@@ -252,7 +252,7 @@ public sealed class StDebugTargetTests
             JsonObject sticks = client.Request("retro/joystick", new() { ["port"] = 2, ["left"] = true });
             keyboard.Joystick0.Should().Be(StJoystick.Left);
             (sticks.String("port1"), sticks.String("port2")).Should().Be(("up, fire", "left"));
-            client.Request("atarist/mouse", new() { ["dx"] = 3, ["dy"] = -2, ["left"] = true });
+            client.Request("atarist/mouse", new() { ["dx"] = 3, ["dy"] = -2, ["pressed"] = true });
 
             void Press(int code, bool pressed) =>
                 client.Request("atarist/key", new() { ["code"] = code, ["pressed"] = pressed });
@@ -453,8 +453,11 @@ public sealed class StDebugTargetTests
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
 
-    // Writes the synthetic ROM as TOS 1.04, with a keyboard ROM of zeros, in a folder the caller deletes.
-    private static string RomFolder()
+    /// <summary>
+    ///  Writes the synthetic ROM as TOS 1.04, with a keyboard ROM of zeros.
+    /// </summary>
+    /// <returns>The folder, which the caller deletes.</returns>
+    internal static string RomFolder()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
         byte[] rom = LisaBusTests.Rom(Rom);

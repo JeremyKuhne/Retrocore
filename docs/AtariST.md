@@ -1,0 +1,84 @@
+# The Atari ST
+
+Retrocore's Atari ST is [`StMachine`](../src/Retrocore.Machines.AtariST/StMachine.cs): Atari's 520ST and 1040ST of 1985
+and 1986, a 68000 at 8 MHz with 512 KB to 4 MB of memory, and TOS and its GEM desktop in ROM. It has the ST's screens,
+320 by 200 in 16 colors, 640 by 200 in 4 and 640 by 400 in black and white; its YM2149 sound chip; a keyboard whose own
+microcomputer runs Atari's firmware; a mouse and two joysticks; two 3½-inch floppy drives; and printer, serial and MIDI
+ports. This guide covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how the
+machine was worked out from Atari's documents, and the models that come next.
+
+## Launching
+
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, which starts as
+it is or with a disk image in drive A. A launch configuration names it with `"machine": "atarist"`, and a project's
+target as `atarist`, with `68000` as its CPU.
+
+The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `tos104.bin`, TOS's, and `keyboard.u1`,
+the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
+`atarist-roms/extract` folder, there or in its `st` folder. The SDK can't build them yet, so a launch needs them.
+
+| Option | What it does |
+| --- | --- |
+| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). |
+| `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST (the default), 2048 or 4096. |
+| `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
+| `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
+| `sound` | `speaker` (the default) or `off`. |
+| `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without; else 0. |
+| `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
+
+**Put a disk in drive A.** With none, TOS keeps trying the drive, and takes about a minute to draw the desktop. With any
+readable disk it takes a few seconds.
+
+A launch stops where the 68000's reset exception enters the ROM. Its program (`source` or `program`) loads into RAM at
+`$010000` by default once TOS has drawn its desktop, and the PC is set to that address. The program is not one GEMDOS
+started: it runs in supervisor mode, so that it can reach the chips, and it ends by looping or resetting.
+
+## The keyboard, the mouse and the joysticks
+
+The host's keys are the ST's by their place on the keyboard, and are down while they are held. The layout is the United
+States keyboard's, whatever the host's.
+
+| Host | Atari ST |
+| --- | --- |
+| Either Alt | Alternate |
+| Either Ctrl | Control |
+| Page Up, Page Down | Help, Undo |
+| Home | Clr Home |
+| Caps Lock | Caps Lock, a key like the others, which TOS turns over. It doesn't follow the host's. |
+| F1 to F10 | F1 to F10 in the desktop app. In the editor, which keeps them, they are the key bar's buttons. |
+| Numeric keypad | The keypad, or a joystick |
+| Ctrl+F12, Ctrl+Break | The reset switch |
+
+Help and Undo are on the key bar too. Shift+Insert pastes the clipboard's text, typed on the ST's keyboard.
+
+In the editor, a click on the screen captures the mouse, and Esc lets it go. In the desktop app the pointer over the
+picture moves the ST's. The host's left and right buttons are the mouse's. A step of the mouse is a dot of the ST's
+screen. The keyboard's firmware drops a step when the mouse turns back, and a program can scale the steps, so in the
+desktop app the two pointers can drift apart; pushing against the screen's edge brings them together.
+
+The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which most games read, then in port 0, the
+mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires.
+
+## Disks and ports
+
+The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, which pack them, as well as DMK and IMD.
+A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
+serial port and MIDI IN take what the host sends ([Devices](Devices.md)).
+
+## Debugging
+
+Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
+[Lisa](Lisa.md). Memory reads as it does in supervisor mode, so TOS's variables below `$800` and the chips' registers
+show whatever mode the program is in.
+
+A function breakpoint such as `gemdos Fopen`, `xbios Setscreen` or `aes form_alert` stops at a call to TOS by its name,
+a log message can trace the calls with their parameters, and the call stack names the call after the routine it reached
+([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's names
+in expressions, from the SDK's [`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm).
+
+## What is not modeled
+
+- A cartridge in a launch, and hard disks on the DMA port.
+- The boot ROM of the first 520STs in a launch, which loads TOS from a disk.
+- Game controllers as the joysticks.

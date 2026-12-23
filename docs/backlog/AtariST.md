@@ -1,7 +1,7 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop, and the
-debugger launches it, but the clients' catalogs don't have it yet. The proposed decisions below go ahead as written
+Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
+debugger, the extension and the Desktop ([guide](../AtariST.md)). The proposed decisions below go ahead as written
 unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
@@ -317,7 +317,8 @@ used.
 - `StDebugTarget`, as the Lisa's and Macintosh's, which the clients launch the machine through: done for the 68000's
   registers, memory and breakpoints, the screen, the keys, mouse and joysticks, the disks and the ports, as `machine`
   `atarist`. Left: the cartridge slot, and game controllers for the joysticks.
-- The extension's and the Desktop's catalogs, and a project's machine.
+- The extension's and the Desktop's catalogs, with keys held by their place, the mouse and the keypad's joystick, and a
+  project's machine: done.
 - With no disk in drive A, TOS tries it for most of a minute before the desktop: 58 seconds, and 59 in MAME 0.289.
 - Traces against MAME's from reset to the first disk access, and screens against both oracles', with raster and border
   programs among them. The desktop's screen memory is MAME's, byte for byte, with the three ROMs in low resolution.

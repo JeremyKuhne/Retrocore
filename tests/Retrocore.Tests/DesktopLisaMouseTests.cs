@@ -7,14 +7,15 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Macintosh;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop moves the Lisa's and the Macintosh's mice by steps, through their debug targets' <c>lisa/mouse</c>
-///  and <c>mac/mouse</c>, where an Apple II's mouse card is put at a place.
+///  Retrocore Desktop moves the Lisa's, the Macintosh's and the Atari ST's mice by steps, through their debug targets'
+///  <c>lisa/mouse</c>, <c>mac/mouse</c> and <c>atarist/mouse</c>, where an Apple II's mouse card is put at a place.
 /// </summary>
 [TestClass]
 public sealed class DesktopLisaMouseTests
@@ -125,6 +126,69 @@ public sealed class DesktopLisaMouseTests
             List<(byte Code, bool Down)> sent = [];
             return new HeldKeys(sent.Add).Press(key, machine) ? MacKeyboard.FromAdbCode(sent[0].Code) : null;
         }
+    }
+
+    /// <summary>
+    ///  The Atari ST's mouse steps once for two dots of its color picture, has a left and a right button, and the
+    ///  host's keys hold the ST's by their place, Caps Lock too.
+    /// </summary>
+    [TestMethod]
+    public void AtariStMouseStepsAndKeysAreHeld()
+    {
+        string folder = StDebugTargetTests.RomFolder();
+        try
+        {
+            using MachineHost host = new(new JsonObject { ["machine"] = "atarist", ["romDirectory"] = folder });
+            host.SteppingMouseButtons.Should().Be(2);
+            ((int[])[0, 1, 2, 3]).Select(host.HasMouseButton).Should().Equal(true, false, true, false);
+            host.HasKeypadJoystick.Should().BeTrue();
+            StKeyboard keyboard = ((typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(host) as StDebugTarget) ?? throw new AssertFailedException("No Atari ST target."))
+                .Machine.Bus.Keyboard;
+
+            host.StepMouse(3, -1, pressed: true);
+            (keyboard.PendingRight, keyboard.PendingDown).Should().Be((1, 0), "a dot of low resolution is two of the picture's");
+            host.StepMouse(1, -1);
+            (keyboard.PendingRight, keyboard.PendingDown).Should().Be((2, -1), "what was left of a step counts");
+            keyboard.MouseButtons.Should().Be((true, false));
+            host.StepMouse(0, 0, pressed: true, button: 2);
+            host.StepMouse(0, 0, pressed: false);
+            keyboard.MouseButtons.Should().Be((false, true));
+
+            host.HoldsKeys.Should().BeTrue();
+            host.HoldKey((byte)StKey.Alternate, down: true);
+            keyboard.IsDown(StKey.Alternate).Should().BeTrue();
+            host.HoldKey((byte)StKey.Alternate, down: false);
+            keyboard.IsDown(StKey.Alternate).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        List<(byte Code, bool Down)> sent = [];
+        HeldKeys held = new(sent.Add);
+        foreach ((PhysicalKey key, StKey st) in (ReadOnlySpan<(PhysicalKey, StKey)>)
+        [
+            (PhysicalKey.Q, StKey.Q),
+            (PhysicalKey.Digit0, StKey.D0),
+            (PhysicalKey.ShiftRight, StKey.RightShift),
+            (PhysicalKey.AltRight, StKey.Alternate),
+            (PhysicalKey.CapsLock, StKey.CapsLock),
+            (PhysicalKey.F10, StKey.F10),
+            (PhysicalKey.PageUp, StKey.Help),
+            (PhysicalKey.PageDown, StKey.Undo),
+            (PhysicalKey.NumPadEnter, StKey.KeypadEnter)
+        ])
+        {
+            held.Press(key, "atarist").Should().BeTrue();
+            held.Press(key, "atarist").Should().BeTrue("the host's repeats hold nothing more");
+            held.Release(key).Should().BeTrue();
+            sent.Should().Equal(((byte)st, true), ((byte)st, false));
+            sent.Clear();
+        }
+
+        held.Press(PhysicalKey.F11, "atarist").Should().BeFalse();
     }
 
     /// <summary>

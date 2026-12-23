@@ -330,6 +330,16 @@ internal static class KeyMap
             [Key.Down] = 31
         },
 
+        // The Atari ST types through its keys (StKeyboard), for a key that HeldKeys doesn't know by its place.
+        ["atarist"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127
+        },
+
         // The Adam's keys that type no character are 128 plus their place in its matrix (AdamKey), as MAME maps a
         // PC's keys to them: F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET,
         // Page Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE and Caps Lock LOCK.

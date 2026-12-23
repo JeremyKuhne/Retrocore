@@ -2226,6 +2226,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "lisa" or "mac128k" or "mac512k" or "macplus" or "macse" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
             "ti99-4a" => "Audio output (SN76489 sound)",
+            "atarist" => "Audio output (YM2149 sound)",
             _ => "Audio output",
         }));
 

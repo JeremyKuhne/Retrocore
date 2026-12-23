@@ -301,6 +301,22 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atariSound = new("sound", "Sound",
         [new("On", "speaker", "POKEY and the console speaker through the TV"), new("Off", "off")], "speaker");
 
+    // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
+    private static readonly MachineChoice s_stTos = new("tos", "TOS",
+        [new("1.04", "1.04", "April 1989"), new("1.02", "1.02", "April 1987"), new("1.00", "1.00", "November 1985")], "1.04");
+
+    private static readonly MachineChoice s_stRam = new("ramKilobytes", "Memory",
+        [new("1 MB", 1024, "The 1040ST"), new("512 KB", 512, "The 520ST"), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+
+    private static readonly MachineChoice s_stMonitor = new("monitor", "Monitor",
+    [
+        new("Color", "color", "The SC1224: 320x200 in 16 colors and 640x200 in 4"),
+        new("Monochrome", "monochrome", "The SM124: 640x400 in black and white"),
+    ], "color");
+
+    private static readonly MachineChoice s_stSound = new("sound", "Sound",
+        [new("On", "speaker", "The YM2149 through the monitor's speaker"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_model3Ram = new("ramKilobytes", "Memory",
         [new("48 KB", 48), new("32 KB", 32), new("16 KB", 16)], 48);
 
@@ -540,6 +556,8 @@ internal static class MachineCatalog
         new("atari130xe", "Atari 130XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 128 KB",
             Options(("machine", "atari800"), ("model", "atari130xe")),
             [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+        new("atarist", "Atari ST", "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
+            Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -680,6 +698,7 @@ internal static class MachineCatalog
         ["atari800xl"] = new(["atr", "xfd"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari65xe"] = new(["atr", "xfd"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd"], ["cas", "wav"], ["rom", "car"], ["xex"]),
+        ["atarist"] = new(["st", "msa", "dmk", "imd"], [], [], []),
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),

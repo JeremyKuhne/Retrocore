@@ -126,7 +126,8 @@ const screens: Record<string, string> = {
     alto: "trs80-model1",
     "ti99-4a": "coco",
     bbc: "coco",
-    atari800: "coco"
+    atari800: "coco",
+    atarist: "coco"
 };
 
 /** What a device holds, as its questions name it: a tape or a disk (block storage's volumes are disks too). */

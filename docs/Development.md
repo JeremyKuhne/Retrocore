@@ -183,7 +183,7 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
+adds the other machines but the CoCo 3, TI-99/4A, Macintosh, Dragon and Atari ST idling at their prompts, runs the JIT application with
 instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
 dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
@@ -404,7 +404,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Machines.Acorn`](../src/Retrocore.Machines.Acorn) | BBC Micro Model B and Model A: paged ROMs, VIAs, video ULA and SAA5050, sound, serial ULA and cassette, Intel 8271, and SDK ROM sources. |
 | [`Retrocore.Machines.Commodore`](../src/Retrocore.Machines.Commodore) | Commodore PET 2001 and 4032: PIAs and VIA, video, keyboards, sound, Datasettes, IEEE-488 bus with 4040/2040 dual drives; the VIC-20: VIAs, keyboard, Datasette, cartridges, expansion RAM, and the serial bus with 1540/1541 drives; the C64: VIC-II, SID, CIA, Datasette, cartridges, and 1541 serial drives; the C128: MMU, VDC, Z80, C64 and CP/M modes, and 1571 and 1541 drives, which the debugger launches as `c128` ([`C128DebugTarget`](../src/Retrocore.Hosting/C128DebugTarget.cs), with the 8502's and the Z80's threads; not yet in the extension's catalog, Start Machine or the Desktop); and SDK ROM sources. |
 | [`Retrocore.Machines.Atari`](../src/Retrocore.Machines.Atari) | Atari 400, 800, XL and XE: ANTIC, GTIA/CTIA, POKEY, PIA, cartridges, SIO bus with 410 recorder and hardware-level 810 and 1050 drives, and SDK ROM sources. |
-| [`Retrocore.Machines.AtariST`](../src/Retrocore.Machines.AtariST) | Atari ST: the 68000's board with the GLUE, memory controller, Shifter and DMA chips, the 68901, the keyboard with its 6301's own firmware, mouse and joysticks, the sound chip and two floppy drives ([plan](backlog/AtariST.md)). The debugger launches it by `machine`, `atarist`; the clients' catalogs don't have it yet. |
+| [`Retrocore.Machines.AtariST`](../src/Retrocore.Machines.AtariST) | Atari ST: the 68000's board with the GLUE, memory controller, Shifter and DMA chips, the 68901, the keyboard with its 6301's own firmware, mouse and joysticks, the sound chip and two floppy drives ([guide](AtariST.md), [plan](backlog/AtariST.md)). |
 | [`Retrocore.Machines.Altair`](../src/Retrocore.Machines.Altair) | MITS Altair 8800: 88-2SIO/88-SIO serial cards, 88-ACR cassette, front panel, 88-DCDD 8-inch drives, and DBL/MBL boot PROM sources. |
 | [`Retrocore.Machines.Imsai`](../src/Retrocore.Machines.Imsai) | IMSAI 8080 ([plan](backlog/Imsai8080.md)), not yet launchable: the 8080, RAM, the SIO 2 serial board with its terminal, and the CP-A front panel. |
 | [`Retrocore.Machines.S100`](../src/Retrocore.Machines.S100) | What S-100 machines share: the Altair's and IMSAI's front panel. |

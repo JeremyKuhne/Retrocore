@@ -209,6 +209,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
+   - on the Atari ST and Mega ST, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS 1.04 starts from a
+     disk built for it;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 
@@ -1470,10 +1472,12 @@ for what is emulated.
 
 ## Debugging on the Atari ST
 
-`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware. `model`
-picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or monochrome screen, and `disks` the images in
-drives A and B. Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to
-F10 and **Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
+`"machine": "atarist"` debugs an Atari ST at the 68000's level, on MAME's dumps of TOS and the keyboard's firmware.
+`model` picks the ST or the Mega ST, `tos` the version of TOS, `ramKilobytes` the memory, `monitor` the color or
+monochrome screen, and `disks` the images in drives A and B. `executable` starts a GEMDOS program from a disk built for
+it, stopping at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
+Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to F10 and
+**Joystick**, which makes the numeric keypad one. See the [Atari ST guide](../docs/AtariST.md).
 
 ## Debugging on the Commodore PET
 

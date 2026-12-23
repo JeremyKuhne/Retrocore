@@ -206,7 +206,7 @@ internal sealed class DebugInfo
         Enum? read = null;
         foreach (IDebugModule module in Covering(address))
         {
-            if (Active(module, memory, address, ref read) && module.Position(memory, address) is not null)
+            if (Active(module, memory, address, ref read) && module.LabelApplies(memory, address))
             {
                 return module.Label(address);
             }

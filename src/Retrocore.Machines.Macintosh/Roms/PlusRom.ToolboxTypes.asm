@@ -190,7 +190,7 @@ INACTIVE_CONTROL = 255
     ;; How far under a line's top its base line is: a word.
     ;; Also: teAscent (INSIDEMAC3)
     ASCENT = 26
-    ;; Where the mouse was clicked, in the port's coordinates.
+    ;; Where the mouse was clicked, or was last while the button is held, in the port's coordinates.
     ;; Also: teSelPoint (INSIDEMAC3)
     MOUSE = 28
     ;; The place where the selection starts: a word.

@@ -110,7 +110,7 @@ MORE_LINES_BYTES = 8
 ;; How many bytes <CanMakeRoom> wants free over what they need.
 SPARE_ROOM = 128
 
-;; How much room there has to be for any call: a bit less than a block.
+;; How much room there has to be for any call, besides what <CanMakeRoom> adds.
 CALL_ROOM = 127
 
 ;; Of the high byte of <TextRecord::RECALCULATE>, set for a text that follows the caret, by <TEAutoViewRoutine>.
@@ -598,7 +598,7 @@ BACKSPACE_CHARACTER = 8
 .endproc
 
 ;; Finds the place in a line that the mouse is at: <DoText> with <TextAction::FIND>.
-;; In: d3 = the place where the line starts, a word, d0 = twice the line's number, a word
+;; In: d0 = twice the line's number, a word, a3 = the <TextRecord>, a6 = <DoTextFrame>'s frame
 .proc FindInLine
     movem.l d2-d7/a2-a4,-[a7]
     lea [TextRecord::LINE_STARTS,a3,d0.w],a2
@@ -687,8 +687,8 @@ BACKSPACE_CHARACTER = 8
 .endproc
 
 ;; Finds the rectangle of the characters that are in one line, for <TextRecord::SELECTION>, and moves the pen there.
-;; In: d3 = the first one's place, d5 = the last one's, words, a2 = the line's entry in <TextRecord::LINE_STARTS>,
-;;   a3 = the <TextRecord>, a6 = <DoTextFrame>'s frame
+;; In: d3 = the first one's place, d5 = the place after the last one, words, a2 = the line's entry in
+;;   <TextRecord::LINE_STARTS>, a3 = the <TextRecord>, a6 = <DoTextFrame>'s frame
 ;; Out: d4 = the place where the line's part ends, d0 = changed, d6-d7 = changed, carry or zero = set if there are none
 .proc FindPart
     bsr.w FindLineBox
@@ -704,7 +704,7 @@ BACKSPACE_CHARACTER = 8
 
 ;; Saves the registers for <DrawLines::EndDoText>, and finds the line that a place is in.
 ;; In: d3-d4 = the two places, in any order, words, a3 = the <TextRecord>
-;; Out: d3 = the first place, d4 = the last one, d5 = the last one, longs, a2 = the line's entry in
+;; Out: d3 = the first place, d4 = the last one, longs, d5 = the last one, a word, a2 = the line's entry in
 ;;   <TextRecord::LINE_STARTS>
 .proc FindFirstLine
     movea.l [a7]+,a0
@@ -1028,7 +1028,8 @@ BACKSPACE_CHARACTER = 8
 .endproc
 
 ;; Begins a call: makes its <EditCall> frame, locks the record and the characters, and sets the port up. If there is no
-;; room for a small block, the call ends here, and nothing is done.
+;; room for a small block, the call ends here, and nothing is done. But this routine's return address is still on the
+;; stack then, so that the registers come back wrong.
 ;; In: (a7) = the return address of this routine, 4(a7) = that of the call itself, 8(a7) = the <TextRecord>'s handle,
 ;;   d1 = how many bytes of parameters the call has
 ;; Out: a6 = the frame, a4 = the <TextRecord>'s handle, a3 = the <TextRecord>, a2 = the address of the parameters before
@@ -1348,7 +1349,7 @@ BACKSPACE_CHARACTER = 8
 
 ;; Breaks a text into lines after a change.
 ;; In: d7 = how many characters fewer there are, a word, or <ALL_LINES>, a3 = the <TextRecord>, a4 = its handle, with
-;;   <TextRecord::START> where the text changed
+;;   <TextRecord::START> where the text changed and <TextRecord::END> where the part that was replaced ended
 ;; Out: a3 = the <TextRecord>, which can have moved, d2 = the place from which on it has to be drawn, d4 = the place up
 ;;   to which it has, words
 ;; Keeps: d3, d5-d7, a2, a4-a7
@@ -1509,7 +1510,7 @@ BACKSPACE_CHARACTER = 8
     rts
 .endproc
 
-;; Shows the selection or the caret of a text: the TEActivate trap.
+;; Shows the selection of a text, or has <TEIdleRoutine> show the caret: the TEActivate trap.
 ;; In: 4(a7) = the <TextRecord>'s handle
 ;; Out: a7 = without the parameter
 ;; Keeps: d3-d7, a2-a6

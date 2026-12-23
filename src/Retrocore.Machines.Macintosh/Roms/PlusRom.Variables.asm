@@ -120,7 +120,8 @@ SpeedBytes = $0312
 ;; The word of flags that <InitZoneRoutine> gives a new heap zone, <Zone::FLAGS>.
 ZoneFlags = $0326
 
-;; The nonrelocatable block that a grow zone function must leave where it is, or 0.
+;; The data of a block that is being made larger, which a grow zone function must leave where it is, or 0. <GZRootHnd> is
+;; its handle, or 0 for a nonrelocatable one.
 ;; Also: gzRootPtr (INSIDEMAC2)
 GrowRootBlock = $032C
 
@@ -372,7 +373,7 @@ ScrapNameText = $0970
 ;; The <BitMap> of the icon that <PlotIconRoutine> draws, 14 bytes.
 IconImage = $0A0E
 
-;; What kind of window <CurDeactive> is, its <WindowRecord::KIND>: a word.
+;; The <WindowRecord::KIND> of the window that was deactivated last, or closed while it was in front: a word.
 DeactivatedKind = $0A22
 
 ;; A handle to what was on the screen under the menu that is open.
@@ -386,7 +387,7 @@ ToolboxFlag = $0A44
 ;; The routine that <TrackControl> has <DragControl> call while a control's part is dragged, or 0.
 DragAction = $0A46
 
-;; The state of the floating point arithmetic: a word. The ROM only sets it to 0 at the start (<InitAllPacksRoutine>).
+;; The state of the floating point arithmetic: a word. <InitAllPacksRoutine> sets it to 0, and package 4 uses it.
 FloatingState = $0A4A
 
 ;; The routine that is called when floating point arithmetic is to stop at an error.
@@ -449,7 +450,9 @@ LastIndex = $0B9C
 ;; What <OpenResFileRoutine> may do with the file, <IoParam::PERMISSION>: a byte, which it clears.
 ResourcePermission = $0BA4
 
-;; Where TextEdit starts when it breaks a text into lines again: a byte, 0 for the start of the selection.
+;; Where TextEdit starts to draw after it has broken a text at the left into lines again: a byte, more than 0 for the
+;; character before the word at the change, 0 for that before the start of the selection, and less than 0 for the
+;; line's start.
 LineBreakStart = $0BA5
 
 ;; A word the startup clears, and nothing else in the ROM uses.

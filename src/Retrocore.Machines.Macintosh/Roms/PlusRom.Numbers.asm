@@ -2,8 +2,8 @@
 ;; Macintosh Plus ROM: calculation with fixed point numbers ($4157B2-$415BDF)
 ;;
 ;; A *fixed point number* is a long with 16 bits after the point. A *fraction* is a long with 30 bits after the point,
-;; so it goes from -2 to nearly 2. A result that is too large becomes the largest number, and one that is too small the
-;; smallest.
+;; so it goes from -2 to nearly 2. Most routines give the largest number for a result that is too large, and the
+;; smallest for one that is too small, but <FracMul> of -2 by -2 gives 0.
 ;;
 ;; *Inside Macintosh*, Volume IV (INSIDEMAC4), lists the calls for fractions. The routines of the first part keep all
 ;; registers but A0, and take their parameters off the stack with <EnterMath> and <GiveShortResult::LeaveMath>.
@@ -352,7 +352,8 @@ FLOAT_SIGN_BIT = 15
     bra.w GiveShortResult
 .endproc
 
-;; Divides two words to a fixed point number: the FixRatio trap. It isn't rounded.
+;; Divides two words to a fixed point number: the FixRatio trap. It isn't rounded. By 0 it gives $7FFFFFFF or $80000001,
+;; and for -32768 by -1 $80000000.
 ;; In: 4(a7) = what to divide by, a word, 6(a7) = what to divide, a word
 ;; Out: a7 = without the parameters, (a7) = the quotient, a long that the caller has made room for, a0 = changed
 ;; Keeps: d0-d7, a1-a6
@@ -539,7 +540,8 @@ CosineTerms:
     .byte $2A, $A7, $F2, $9A
     .byte $FA, $6E, $2A, $42
 
-;; Finds the angle to a point: the FixAtan2 trap.
+;; Finds the angle to a point: the FixAtan2 trap. For $80000000 as one of the two it can give a wrong one, as only the
+;; low word of what is to be the largest number is corrected.
 ;; In: 4(a7) = the point's y, 8(a7) = its x, a number of the same kind
 ;; Out: a7 = without the parameters, (a7) = the angle in radians, a fixed point number from -3.14 to 3.14, a long that
 ;;   the caller has made room for, a0 = changed
@@ -571,10 +573,10 @@ CosineTerms:
     ble NotTurned
     addq.w #1 << ArctangentCase::TURNED_BIT,d6
     move.l d3,-[a7]
-    beq NoY
+    beq NoX
     move.l d0,-[a7]
     bra Divide
-    NoY:
+    NoX:
     move.l d3,d0
     IsZero:
     adda.l #8 * 4 + 4,a7

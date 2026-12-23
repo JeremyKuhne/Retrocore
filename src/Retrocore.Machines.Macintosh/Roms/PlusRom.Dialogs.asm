@@ -39,10 +39,10 @@ CONTROL_TEMPLATE_DEFINITION = 16
     ;; The window's kind, as for <NewWindow>: a word.
     ;; Also: dWindProc (INSIDEMAC3)
     KIND = 8
-    ;; Not 0 to show it: a word.
+    ;; Whether to show it: a word whose high byte counts.
     ;; Also: dVisible (INSIDEMAC3)
     VISIBLE = 10
-    ;; Not 0 for a close box: a word.
+    ;; Whether it has a close box: a word whose high byte counts.
     ;; Also: dGoAway (INSIDEMAC3)
     GOES_AWAY = 12
     ;; The long for <WindowRecord::REFERENCE>.
@@ -964,7 +964,8 @@ EmptyTitle:
 
 ;; Makes a dialog's port the one in use, locks its items, and selects the first item for typing if none was yet.
 ;; In: a4 = the dialog, a6 = <DialogCall>'s frame
-;; Out: a3 = the items' handle, DialogCall::PORT = the port that was in use, d3 = changed, d7 = changed
+;; Out: a3 = the items' handle, a2 = the item that text is typed in, or 0, DialogCall::PORT = the port that was in use,
+;;   d3 = changed, d7 = changed
 .proc UseDialog
     pea [DialogCall::PORT,a6]
     Trap GetPort
@@ -983,7 +984,8 @@ EmptyTitle:
 
 ;; Finds the item that text is typed in, or if there is none, the first one for typing that can be seen.
 ;; In: a4 = the dialog, a3 = the items' handle, a6 = <DialogCall>'s frame
-;; Out: d3 = the item's number less 1, a word, a2 = the item, d2 = <KEEP_SELECTION>, zero = set if there is none
+;; Out: d3 = the item's number less 1, a word, a2 = the item, d2 = <KEEP_SELECTION>, or zero = set and a2 = 0 if there
+;;   is none
 .proc FindTextItem
     move.w [DialogRecord::TEXT_ITEM,a4],d3
     bmi Look
@@ -1158,7 +1160,7 @@ EmptyTitle:
 .endproc
 
 ;; Does the same for what each item is drawn from, and gets the window's definition procedure, number 0.
-;; In: a3 = the items' handle, d4 = <ItemAction::KEEP> or <ItemAction::LET_GO>
+;; In: a3 = the items' handle, d4 = <ItemAction::KEEP> or <ItemAction::LET_GO>, a6 = <DialogCall>'s frame
 ;; Out: a2 = the definition procedure's handle
 ;; Keeps: d3-d7, a3-a7
 .proc DoForResources
@@ -1619,7 +1621,8 @@ PictureResource:
 .endproc
 
 ;; Makes an item's control or text, or gets its icon or picture, unless it has a handle already.
-;; In: a0 = its handle, d0 = its type, a byte, a2 = the item, a4 = the dialog, a6 = <DialogCall>'s frame
+;; In: a0 = its handle, d0 = its type, a byte, a2 = the item, a4 = the dialog, a6 = <DialogCall>'s frame with the item's
+;;   rectangle
 .proc MakeItem
     move.l a0,d1
     beq NoHandle
@@ -1711,7 +1714,8 @@ PictureResource:
 
 ;; Draws an item, unless it is a control or outside of the window. The routine of an item of the program's own is called
 ;; in any case.
-;; In: a2 = the item, a4 = the dialog, d3 = the item's number less 1, a word, a6 = <DialogCall>'s frame
+;; In: a2 = the item, a4 = the dialog, d3 = the item's number less 1, a word, a6 = <DialogCall>'s frame with the item's
+;;   rectangle
 .proc DrawItem
     bsr.w GetHandleAndType
     andi.b #~(1 << ITEM_DISABLED_BIT) & $FF,d0
@@ -1901,7 +1905,8 @@ PictureResource:
 .endproc
 
 ;; Handles an event for a dialog.
-;; In: a4 = the dialog in use, a3 = the items' handle, a6 = <DialogCall>'s frame with the event
+;; In: a4 = the dialog in use, a3 = the items' handle, a6 = <DialogCall>'s frame with the event, a2 = the item that text
+;;   is typed in, if there is one
 ;; Out: d3 = the number of the item that it is for, a word, or -1 for none or a disabled one
 .proc HandleEvent
     move.w [DialogCall::EVENT,a6],d0
@@ -2028,7 +2033,7 @@ PictureResource:
 
 ;; Ends the typing in an item, and begins it in another.
 ;; In: d3 = the new item's number less 1, a word, or -1 for none, a2 = the item, d2 = the selection
-;;   (<TextRecord::START>), a4 = the dialog, a6 = <DialogCall>'s frame
+;;   (<TextRecord::START>), a4 = the dialog, a6 = <DialogCall>'s frame with the item's rectangle
 ;; Keeps: d3-d7, a2-a7
 .proc SelectText
     tst.w [DialogRecord::TEXT_ITEM,a4]

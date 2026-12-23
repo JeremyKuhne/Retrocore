@@ -147,9 +147,11 @@ HEAP_GROWTH = $0400
 .endenum
 
 ;; The number of <SysError> for a zone with less than no free bytes.
+;; Also: negZcbFreeErr (INSIDEMAC5)
 FREE_BYTES_ERROR = 33
 
 ;; The result for a zone with <ZONE_CLOSED_BIT> set.
+;; Also: memROZErr (INSIDEMAC4)
 ERROR_ZONE_CLOSED = -99
 
 ;; The result for a handle of 0, or whose master pointer is.
@@ -165,9 +167,11 @@ ERROR_FREE_BLOCK = -111
 ERROR_PURGE_LOCKED = -112
 
 ;; The result for a block that isn't in a zone.
+;; Also: memAZErr (INSIDEMAC2)
 ERROR_NO_ZONE = -113
 
 ;; The result for an address that isn't a relocatable block's.
+;; Also: memBCErr (INSIDEMAC2)
 ERROR_NO_HANDLE = -115
 
 ;; The result for a block that is to be moved but is locked.
@@ -388,10 +392,11 @@ SetZone:
     bra MaxBlock::CheckBlock
 .endproc
 
-;; Purges all blocks that can be, moves the others together, and finds how much room that gives: the MaxMem trap.
+;; Purges all blocks that can be, and finds how much room moving the others together would give, but doesn't move them:
+;; the MaxMem trap.
 ;; In: d1 = the trap word, with <IN_SYSTEM> for the system's zone
-;; Out: d0 = the bytes of the largest free block, a0 = how many bytes the zone can grow by, which is 0 unless <TheZone>
-;;   is the application's
+;; Out: d0 = the bytes that the largest free block would have, a0 = how many bytes the application's zone can grow by if
+;;   it is <TheZone>, or 0
 ;; Keeps: d3-d7, a2-a6
 .proc MaxMem
     jsr [EnterForZone,pc]
@@ -1289,10 +1294,10 @@ EnterFailed:
     rts
 .endproc
 
-;; Purges blocks to get a free one that is large enough, and moves blocks together.
+;; Purges blocks to get a free one that is large enough, and moves blocks together if that gives one.
 ;; In: d0 = how many bytes, with the header, a6 = the zone
-;; Out: d1 = the bytes of a free block that is large enough, or of the largest one if none is, a0 = the block, or 0 if
-;;   none is
+;; Out: d1 = the bytes of a free block that is large enough, or if none is, what the largest one would have after moving
+;;   the blocks, a0 = the block, or 0 if none is
 ;; Keeps: d0, d2-d7, a1-a6
 .proc PurgeForRoom
     movem.l d2/a1-a4,-[a7]
@@ -1436,7 +1441,8 @@ MoveForRoom:
 ;; Gets a free block that is large enough, by all means: moves blocks together, has the application's zone grow, purges,
 ;; and asks the program.
 ;; In: d0 = how many bytes, with the header, d2 = 0 to only move and purge blocks, a6 = the zone
-;; Out: a0 = the free block, or 0, zero = set for 0, d1 = its bytes, or those of the largest one if none is large enough
+;; Out: a0 = the free block, or 0, zero = set for 0, d1 = its bytes, or what the largest one would have after moving the
+;;   blocks
 ;; Keeps: d0, d2-d7, a1-a6
 .proc MakeRoom
     movem.l d0/d2,-[a7]

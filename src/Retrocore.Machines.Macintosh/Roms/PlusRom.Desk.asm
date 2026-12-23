@@ -78,9 +78,9 @@ EVENT_KINDS = 12
     BOUNDS = 0
     ;; Its kind, as for <NewWindow>: a word.
     KIND = 8
-    ;; Not 0 to show it: a word.
+    ;; Whether to show it: a word whose high byte counts.
     VISIBLE = 10
-    ;; Not 0 for a close box: a word.
+    ;; Whether it has a close box: a word whose high byte counts.
     GOES_AWAY = 12
     ;; The long for <WindowRecord::REFERENCE>.
     REFERENCE = 14
@@ -94,7 +94,7 @@ EVENT_KINDS = 12
     BOUNDS = 0
     ;; Its value: a word.
     VALUE = 8
-    ;; Not 0 to show it: a word.
+    ;; Whether to show it: a word whose high byte counts.
     VISIBLE = 10
     ;; The largest value: a word.
     MAXIMUM = 12

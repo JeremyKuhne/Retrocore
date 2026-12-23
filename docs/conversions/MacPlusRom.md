@@ -261,8 +261,13 @@ The drafter's, recorded for the owner's review.
 - `TEPinScroll` doesn't limit how far it scrolls up or to the left: it adds what is too much instead of taking it off.
 - Handles whose first byte isn't 0 come back without it from the traps for a block's size.
 - The rest of this list is from reading the code. `MoveHHi` compares the wrong way round if what stays free
-  behind the block is large enough for a block, and `ReallocHandle` in a closed zone gives the same error whether or not
+  before the block is large enough for a block, and `ReallocHandle` in a closed zone gives the same error whether or not
   the new block would fit.
+- `MaxMem` purges, but moves nothing. It gives how much would be free if the blocks were moved together.
+- `FixAtan2` corrects only the low word of a coordinate of $80000000, so the angle can be wrong then. `FixRatio` gives
+  $80000000 for -32768 by -1.
+- While the menu bar is a desk accessory's, `MenuKey` gives `SystemMenu` what `HiliteMenu` leaves in D0, not the item.
+- `InsMenuItem` and `DelMenuItem` mix up which items can be used when the item's number is more than 31.
 - Changing the size of a nonrelocatable block uses 0 as its handle, and so reads and writes at address 0.
 - `Launch` takes the options that a technical note describes for later System files, but uses only one bit of them: to
   open the program's file for reading only.
@@ -285,6 +290,6 @@ The drafter's, recorded for the owner's review.
 - The text that `ParamText` puts in place of `^0` is itself searched for `^0`, so that a text with its own mark never
   ends.
 - `TEPaste` and `TEKey` take their caller's D7 into the check of the room for the new text.
-- The scrap's calls return with their registers shifted when there is no scrap yet and no memory for a new one, as a
-  return address stays on the stack. `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at
-  that of its first bytes.
+- `GetScrap` and `PutScrap` return with their registers shifted when there is no scrap yet and no memory for a new one,
+  as a return address stays on the stack. TextEdit's calls do the same when there is no memory for a small block.
+  `UnlodeScrap` doesn't look at the error of opening its file, nor `PutScrap` at that of its first bytes.

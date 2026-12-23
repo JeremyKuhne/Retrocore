@@ -115,7 +115,7 @@ ICON_POINTS = 32
     START = 12
     ;; The control's handle.
     CONTROL = 16
-    ;; The part that the button was let go in, or 0: a word.
+    ;; The part that the button was let go in or that was dragged, or 0: a word.
     RESULT = 20
 .endenum
 
@@ -711,8 +711,8 @@ ICON_POINTS = 32
 
 ;; Finds which part of a control a point is in: the TestControl trap.
 ;; In: 4(a7) = the point, in the window's coordinates, 8(a7) = the control's handle
-;; Out: a7 = without the parameters, (a7) = the part, or 0 for none, or if the control is hidden or can't be used, a
-;;   word that the caller has made room for
+;; Out: a7 = without the parameters, (a7) = the part, or 0 for none, or if the control is hidden or has
+;;   <INACTIVE_CONTROL>, a word that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc TestControl
     move.l a3,-[a7]
@@ -743,7 +743,7 @@ ICON_POINTS = 32
 
     ;; Drags the control, or the part that shows its value.
     ;; In: ToolboxFlag = 0 for the control, a word
-    ;; Out: d1 = how far it was dragged, down and then across, or 0
+    ;; Out: d1 = how far it was dragged, or 0: for a part down and then across, and for the control across and then down
     KeepFlag:
     link a6,#0
     movem.l d3-d4/a3-a4,-[a7]
@@ -841,7 +841,7 @@ ICON_POINTS = 32
     move.l [TrackControlCall::START,a6],[TrackControlCall::MOUSE,a6]
     bsr UseControlPort
 
-    ; D3 is the part that the button was pressed in, once there is one.
+    ; D3 is the first part that the mouse was in, which is where the button was pressed unless that was in none.
     moveq #0,d3
 
     ; The control's handle and the part stay on the stack for <HiliteControl>.

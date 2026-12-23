@@ -192,7 +192,7 @@ SetAppBase = $A057
 ;; Calls the hierarchical file system's routines, by a number.
 HFSDispatch = $A060
 
-;; Finds the largest free block without moving any.
+;; Finds how large a block would be free if all were moved together, without moving any.
 MaxBlock = $A061
 
 ;; Moves a relocatable block to the end of its heap zone.
@@ -819,7 +819,7 @@ PtrToXHand = $A9E2
 ;; Copies bytes to a new relocatable block.
 PtrToHand = $A9E3
 
-;; Loads all the packages.
+;; Finds all the packages, but doesn't load them.
 InitAllPacks = $A9E6
 
 ;; Adds bytes to the end of a relocatable block.

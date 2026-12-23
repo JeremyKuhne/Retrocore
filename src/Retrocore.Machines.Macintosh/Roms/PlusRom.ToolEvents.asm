@@ -98,7 +98,7 @@ LAST_EJECT_DIGIT = 2
 .endproc
 
 ;; Says whether the mouse's button is down: the Button trap.
-;; Out: 4(a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte while it is down
+;; Out: (a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte while it is down
 ;; Keeps: d2-d7, a2-a7
 .proc ButtonRoutine
     lea [4,a7],a1
@@ -112,7 +112,7 @@ LAST_EJECT_DIGIT = 2
 .endproc
 
 ;; Gets the ticks since the system started: the TickCount trap. It goes on into <Journal>.
-;; Out: 4(a7) = the ticks, a long that the caller has made room for
+;; Out: (a7) = the ticks, a long that the caller has made room for
 ;; Keeps: d2-d7, a2-a7
 .proc TickCount
     lea [4,a7],a1
@@ -172,7 +172,7 @@ LAST_EJECT_DIGIT = 2
 
 ;; Says whether the mouse's button is still down since it was pressed: the StillDown trap. That is so if it is down and
 ;; no event of the button waits in the queue.
-;; Out: 4(a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte if it is
+;; Out: (a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte if it is
 ;; Keeps: d3-d7, a2-a7
 .proc StillDown
     link a6,#ButtonFrame::LOCALS
@@ -195,7 +195,7 @@ LAST_EJECT_DIGIT = 2
 
 ;; Says whether the mouse's button is still down since it was pressed, as <StillDown>, and if not, takes the event of
 ;; its release out of the queue: the WaitMouseUp trap. It doesn't wait.
-;; Out: 4(a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte if it is still down
+;; Out: (a7) = a Boolean, a word that the caller has made room for, with 1 in the high byte if it is still down
 ;; Keeps: d3-d7, a2-a7
 .proc WaitMouseUp
     link a6,#ButtonFrame::LOCALS
@@ -231,7 +231,7 @@ LAST_EJECT_DIGIT = 2
 .proc GetNextEventRoutine
     movem.l [a7]+,d0-d2
 
-    ; The parameters once more, under the return address and the event's address for the hook.
+    ; The parameters once more, over the return address and the event's address for the hook.
     subq.w #2,a7
     move.l d0,-[a7]
     move.l d1,-[a7]

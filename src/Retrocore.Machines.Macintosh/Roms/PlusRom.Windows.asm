@@ -53,6 +53,12 @@
     ;; The close box.
     ;; Also: wInGoAway (INSIDEMAC3)
     CLOSE_BOX = 4
+    ;; The zoom box of a window that has its large size.
+    ;; Also: wInZoomIn (INSIDEMAC4)
+    ZOOM_IN = 5
+    ;; The zoom box of a window that hasn't.
+    ;; Also: wInZoomOut (INSIDEMAC4)
+    ZOOM_OUT = 6
 .endenum
 
 ;; What <FindWindow> answers. From <WindowPart::DRAG> on, it is <WindowHit>'s part and 2.
@@ -201,7 +207,7 @@ DRAGGED_AWAY = $8000
     AXIS = 12
     ;; The address of the rectangle that the mouse may leave <DragCall::LIMIT> for: outside of it, nothing is moved.
     SLOP = 14
-    ;; The address of the rectangle that keeps the outline.
+    ;; The address of the rectangle that the mouse's point is kept in.
     LIMIT = 18
     ;; Where the button was pressed, a point.
     START = 22
@@ -218,7 +224,8 @@ DRAGGED_AWAY = $8000
     LOCALS = -28
     ;; The content's rectangle with the new size, in the screen's coordinates.
     OUTLINE = -8
-    ;; The address of a rectangle: at the top left the least height and width, and at the bottom right the greatest.
+    ;; The address of a rectangle: at the top left the least height and width, and at the bottom right 1 more than the
+    ;; greatest.
     LIMITS = 8
     ;; Where the mouse's button was pressed, a point.
     START = 12
@@ -1415,7 +1422,7 @@ DRAGGED_AWAY = $8000
 .endproc
 
 ;; Draws a window's frame as the active window's or not: the HiliteWindow trap.
-;; In: 4(a7) = whether it is, a word whose high byte is 1 or 0, 6(a7) = the window (<WindowRecord>)
+;; In: 4(a7) = whether it is, a word whose high byte is odd or 0, 6(a7) = the window (<WindowRecord>)
 ;; Out: a7 = without the parameters
 ;; Keeps: d3-d7, a2-a6
 .proc HiliteWindow
@@ -1836,7 +1843,7 @@ DRAGGED_AWAY = $8000
 .endproc
 
 ;; Finds the first window that is shown: the FrontWindow trap. <GhostWindow> doesn't count.
-;; Out: 4(a7) = the window (<WindowRecord>), or 0, a long that the caller has made room for
+;; Out: (a7) = the window (<WindowRecord>), or 0, a long that the caller has made room for
 ;; Keeps: d1-d7, a1-a7
 .proc FrontWindow
     clr.l [4,a7]
@@ -1873,7 +1880,7 @@ DRAGGED_AWAY = $8000
     tst.b [a7]+
     beq.w Done
 
-    ; The rectangle doesn't reach the menu bar.
+    ; The rectangle doesn't reach the menu bar, unless its top is less than 0.
     movea.l [DragWindowCall::BOUNDS,a6],a0
     move.w [a0]+,d0
     move.w [MBarHeight].w,d1
@@ -1965,7 +1972,7 @@ GrayPattern:
 ;;   of the rectangle outside of which the outline isn't shown, 14(a7) = that of the one that the mouse's point is kept
 ;;   in, 18(a7) = where the button was pressed, a point, 22(a7) = the region's handle; all in the port's coordinates
 ;; Out: a7 = without the parameters, (a7) = how far it was dragged, down and then across, or <DRAGGED_AWAY> in both
-;;   words if the button was let go outside of the first rectangle, a long that the caller has made room for
+;;   words if the button was let go outside of the rectangle at 10(a7), a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc DragTheRgn
     link a6,#DragCall::LOCALS
@@ -2095,9 +2102,11 @@ GrayPattern:
 .endproc
 
 ;; Goes on for <DragTheRgn> when the mouse isn't where the outline can be.
-;; In: d4 = the mouse's point, d5 = whether the outline is on the screen, a word
+;; In: d4 = the mouse's point, d5 = whether the outline is on the screen, a word, a3 = the region, a6 = <DragCall>'s
+;;   frame
+;; Out: d4 = the point for the outline, d5 = whether it is on the screen now, a word
 .proc OutsideLimit
-    ; Outside of the second rectangle too, the outline disappears.
+    ; Outside of <DragCall::SLOP>'s rectangle, the outline disappears.
     subq.w #2,a7
     move.l d4,-[a7]
     move.l [DragCall::SLOP,a6],-[a7]
@@ -2112,7 +2121,7 @@ GrayPattern:
     Trap PaintRgn
     bra DragTheRgn::Moved
 
-    ; There it stays at the first rectangle's edge.
+    ; Inside of it, the point stays at the edge of <DragCall::LIMIT>'s rectangle.
     Near:
     tst.w d5
     bne Pin

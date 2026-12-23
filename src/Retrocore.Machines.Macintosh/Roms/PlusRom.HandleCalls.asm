@@ -1,8 +1,9 @@
 ; retrocore: style=strict
 ;; Macintosh Plus ROM: calls that change blocks of data, and the calls of an object's routines ($415588-$4157B1)
 ;;
-;; <MungerRoutine> finds and replaces bytes in a block. The routines after it copy blocks and add to them. They get
-;; their parameters in registers, as calls of the Operating System do.
+;; <MungerRoutine> finds and replaces bytes in a block. The routines from <HandToHandRoutine> to <PtrAndHandRoutine>
+;; copy blocks and add to them, and get their parameters in registers, as calls of the Operating System do. <CallMethod>
+;; calls an object's routine.
 ;;
 ;; *Inside Macintosh*, Volume III (INSIDEMAC3), lists the calls.
 

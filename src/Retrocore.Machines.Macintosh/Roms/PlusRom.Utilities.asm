@@ -40,7 +40,7 @@ CLOCK_CLOSED = $D5
 ;; Of <HardwareFlags>, set for a clock chip with 256 bytes of settings.
 MORE_SETTINGS_BIT = 6
 
-;; Of <HardwareFlags>, set after a start that found the settings good.
+;; Of <HardwareFlags>, set after a start that found the settings and the 256 bytes good.
 SETTINGS_GOOD_BIT = 5
 
 ;; What is at <MORE_SETTINGS_MARK_AT> of the 256 bytes once they have been set up, 'Bugs'.
@@ -61,7 +61,7 @@ MORE_SETTINGS_READ = $17
 ;; The start of one that writes one.
 MORE_SETTINGS_WRITE = $07
 
-;; The bits of a two-byte command's first byte, in the high byte of a word, that aren't the address's.
+;; The bits that are set in the first byte of any command for the 256 bytes, in the high byte of a word.
 MORE_SETTINGS_BITS = $3800
 
 ;; The result when two readings of the clock differ, twice.
@@ -89,7 +89,7 @@ APPLICATION_MASTER_POINTERS = 64
 
 ;; Mends the entries of the drivers whose <DeviceEntry::DRIVER> is a handle after the application's heap was emptied:
 ;; the RDrvrInstall trap, which only the system uses. A driver in that heap has gone, so its entry is cleared, but for
-;; its number and its storage. The others lose their window. Storage in that heap is taken from either.
+;; its number and its storage. The others lose their window, and their storage if it is in that heap.
 ;; Out: a7 = as it was
 ;; Keeps: d0-d7, a0-a6
 .proc RDrvrInstallRoutine
@@ -364,8 +364,8 @@ WithoutMarks:
     .byte $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF
     .byte $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF
 
-;; Each character's capital. The plain letters have one, and those with a mark whose capital the Macintosh's character
-;; set has. Character $60, a grave accent, gives $61.
+;; Each character's capital. The plain letters have one, and those with a mark and the ligatures whose capital the
+;; Macintosh's character set has. Character $60, a grave accent, gives $61.
 UpperCase:
     .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F
     .byte $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $1A, $1B, $1C, $1D, $1E, $1F

@@ -264,7 +264,7 @@ TWO_MONTHS_DAYS = 59
     HaveBlock:
     move.l a0,[a4]+
 
-    ; The count is the new state, which says that the scrap is in memory.
+    ; The count is the new state. It is more than 0, for a scrap in memory, until it gets to $8000.
     move.w [a4]+,[a4]
     bra UnlodeScrap::GiveResult
     InFile:
@@ -351,7 +351,7 @@ TWO_MONTHS_DAYS = 59
 
 ;; Makes an empty scrap if there is none yet. If that goes wrong, the call ends with the error, but this routine's
 ;; return address is still on the stack, so the registers come back wrong.
-;; In: d6 = the scrap's state, a word
+;; In: d6 = the scrap's state, a word, a6 = <ScrapCall>'s frame
 ;; Out: negative = clear, and the rest as for <BeginScrapCall::GetScrapState>
 .proc EnsureScrap
     tst.w d6

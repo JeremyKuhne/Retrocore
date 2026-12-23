@@ -38,7 +38,7 @@
     ;; The driver's number.
     ;; Also: dCtlRefNum (INSIDEMAC3)
     REFERENCE = 24
-    ;; The <Ticks> when the driver last got its time: a long.
+    ;; The <Ticks> when a driver with a <DeviceEntry::DELAY> last got its time: a long.
     ;; Also: dCtlCurTicks (INSIDEMAC3)
     TICKS = 26
     ;; The desk accessory's window, or 0.

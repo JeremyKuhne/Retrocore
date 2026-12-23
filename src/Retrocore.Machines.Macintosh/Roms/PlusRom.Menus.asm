@@ -61,6 +61,7 @@ MENU_BAR_MARGIN = 5
 .endenum
 
 ;; The error number of <SysError> for a menu, or their list, that has been purged.
+;; Also: menuPrgErr (INSIDEMAC5)
 MENU_PURGED = 84
 
 ;; What the pen does to a title in gray: the pattern's black points become white.
@@ -603,8 +604,8 @@ BLINK_BITS = %1100
 ;; Follows the mouse from the menu bar while the button is held, and opens the menus it comes to, until an item is
 ;; chosen or not: the MenuSelect trap. An item of a desk accessory goes to it (<SystemMenuRoutine>).
 ;; In: 4(a7) = where the button was pressed, a point of the screen
-;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if none was chosen, a
-;;   long that the caller has made room for
+;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if none was chosen, or
+;;   the menu's number and 0 if <MBarHook>'s routine ended the call, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a6
 .proc MenuSelect
     link a6,#MenuSelectFrame::LOCALS
@@ -694,7 +695,8 @@ BLINK_BITS = %1100
     add.w [MenuRecord::WIDTH,a0],d6
     move.w d6,[a1]+
 
-    ; <MBarHook>'s routine gets the rectangle, and can keep the menu from being opened with a result other than 0.
+    ; <MBarHook>'s routine gets the rectangle, and can end the call with a result other than 0. The menu's title stays
+    ; inverted then, and the result is the menu's number with item 0.
     move.w d5,d0
     bsr.w InvertTitle
     move.l [MBarHook].w,d0
@@ -1039,7 +1041,7 @@ BLINK_BITS = %1100
 .endproc
 
 ;; Makes a copy of the menu bar's list: the GetMenuBar trap.
-;; Out: 4(a7) = the copy's handle, a long that the caller has made room for
+;; Out: (a7) = the copy's handle, a long that the caller has made room for
 ;; Keeps: d3-d7, a2-a7
 .proc GetMenuBar
     bsr.w NewMenuList
@@ -1267,8 +1269,9 @@ BLINK_BITS = %1100
     rts
 .endproc
 
-;; Finds the item that a key chooses with the Command key, and inverts its menu's title: the MenuKey trap. An item of a
-;; desk accessory goes to it (<SystemMenuRoutine>).
+;; Finds the item that a key chooses with the Command key, and inverts its menu's title: the MenuKey trap. While the
+;; menu bar is a desk accessory's, the choice goes to it (<SystemMenuRoutine>), but as what <HiliteMenu> leaves in D0
+;; instead of the item.
 ;; In: 4(a7) = the character, in a word's low half
 ;; Out: a7 = without the parameter, (a7) = the menu's number and the item's, a word each, or 0 if there is none, a long
 ;;   that the caller has made room for
@@ -1453,7 +1456,7 @@ BLINK_BITS = %1100
 ;; that aren't shown: a circumflex and a digit for an icon, a slash and the key for the Command key, an exclamation mark
 ;; and a mark, a less-than sign and a letter for the style (<StyleLetters>), and a left parenthesis for an item that
 ;; can't be used. Each of several items goes where the first went, so they come out the other way round, unless that
-;; place is far after the last item.
+;; number is so large that each goes to the end.
 ;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the items' text, a string, 10(a7)
 ;;   = the menu's handle
 ;; Out: a7 = without the parameters
@@ -1472,7 +1475,8 @@ BLINK_BITS = %1100
 .endproc
 
 ;; Puts items in a menu from their text.
-;; In: a4 = the text, a string, a3 = the menu's handle, d6 = the first item's number, a word, a6 = <NewItemFrame>
+;; In: a4 = the text, a string that isn't empty, a3 = the menu's handle, d6 = the first item's number, a word,
+;;   a6 = <NewItemFrame>
 ;; Keeps: d6-d7, a3, a5-a7
 .proc AddItems
     clr.w d3
@@ -1647,7 +1651,8 @@ StyleLetters:
     rts
 .endproc
 
-;; Makes a place for a new item in the bits of those that can be used, where it is one of them.
+;; Makes a place for a new item in the bits of those that can be used. It isn't checked if the item has a bit: from item
+;; 32 on, this mixes up the others'.
 ;; In: a0 = the menu (<MenuRecord>), d5 = the item, a word, from 1 to 31
 ;; Keeps: d1, d3-d7, a0-a7
 .proc OpenItemBit
@@ -1693,7 +1698,8 @@ StyleLetters:
     movea.l [a3],a0
     move.w [$001C,a7],d0
 
-    ; Its bit goes out of those of the items that can be used, and one that is set comes in at the top.
+    ; Its bit goes out of those of the items that can be used, and one that is set comes in at the top. From item 32 on,
+    ; this mixes up the others'.
     move.l [MenuRecord::ENABLED,a0],d1
     move.w d0,d2
     subi.w #32,d2
@@ -1768,8 +1774,8 @@ StyleLetters:
 .endproc
 
 ;; Puts the names of all resources of a type in a menu, sorted: the InsertResMenu trap. Names that start with a period
-;; or a percent sign are left out, and a name that is there already. For fonts, those of the families and those of the
-;; fonts are sorted together.
+;; or a percent sign are left out, and a name that is among the items from the first new one on. For fonts, those of the
+;; families and those of the fonts are sorted together.
 ;; In: 4(a7) = the item that they go behind, a word, or 0 for the first place, 6(a7) = the type, 10(a7) = the menu's
 ;;   handle
 ;; Out: a7 = without the parameters
@@ -1790,7 +1796,7 @@ StyleLetters:
     move.w [NewItemFrame::AFTER,a6],d6
     addq.w #1,d6
 
-    ; D5 is the first new item, and D7 the one after the last.
+    ; D5 is the first new item, and D7 that and how many were added.
     bsr.w LimitItem
     move.w d5,d7
     NextType:
@@ -1817,7 +1823,8 @@ StyleLetters:
     cmpi.b #'%',[1,a4]
     beq NameDone
 
-    ; Its place among the new items, by the names' order. D6 is the item it is compared with.
+    ; Its place among the items from the first new one to the menu's end, by the names' order. D6 is the item it is
+    ; compared with.
     move.w d5,d6
     cmp.w d7,d6
     beq PlaceFound

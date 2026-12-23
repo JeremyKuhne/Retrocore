@@ -401,6 +401,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Copies the map of the ROM's resources to memory, and makes their handles.
+;; In: ResLoad = whether to put the addresses of their data in the handles
 ;; Out: a1 = the map's address
 .proc FillRomMap
     movea.l [ROMBase].w,a2
@@ -429,7 +430,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Clears the handles in a map that was just read, and loads the resources that are to be loaded at once.
-;; In: d6 = the file's number, a word
+;; In: d6 = the file's number, a word, LastResource = as for <LoadAtOnce>, a6 = <ResourceCall>'s frame
 .proc PrepareMap
     st [ResLoad].w
 
@@ -463,7 +464,8 @@ EmptyResourceFile:
 
 ;; Reads the first part of a file's data at once, and makes the resources that start in it from that. It doesn't work:
 ;; see <ReadFirstData>.
-;; In: a4 = the map's handle, LastResource = more than 0 if the file has the marks for this
+;; In: a4 = the map's handle, LastResource = more than 0 if the file has the marks for this, d6 = the file's number, a
+;;   word, a6 = <ResourceCall>'s frame
 ;; Out: d0 = 0, or -1 if it wasn't done, which the zero flag says too
 .proc LoadAtOnce
     movea.l [LoadAtOnceVector].w,a0
@@ -564,7 +566,7 @@ EmptyResourceFile:
 ;;
 ;; It tries three sizes, but it takes them from addresses 16, 12 and 8. Those are the 68000's vectors for errors, which
 ;; lead to the ROM, so as sizes they are too large for any room, and nothing is read.
-;; In: a4 = the map's handle, LastResource = 0 not to
+;; In: a4 = the map's handle, LastResource = 0 not to, d6 = the file's number, a word, a6 = <ResourceCall>'s frame
 ;; Out: d0 = 0 or more, or -1 if it wasn't read, which the negative flag says too, d7 = the block's handle,
 ;;   LastResource = how many bytes it has
 .proc ReadFirstData
@@ -917,7 +919,7 @@ EmptyResourceFile:
 ;; Gets a resource file's attributes: the GetResFileAttrs trap.
 ;; In: 4(a7) = the file's number, or 0 for the System file, a word
 ;; Out: a7 = without the parameter, (a7) = the attributes (<ResourceMap::ATTRIBUTES>), in the low byte of a word that
-;;   the caller has made room for
+;;   the caller has made room for, and that stays as it is if there is no such file
 ;; Keeps: d1-d7, a1-a6
 .proc GetResFileAttrs
     bsr BeginForFile
@@ -959,8 +961,7 @@ EmptyResourceFile:
 
 ;; Finds the resource of a map whose data comes next in the file, whichever type it has. This entry finds the first.
 ;; In: a4 = the map's handle
-;; Out: a2 = the entry (<ResourceEntry>), d0 = where its data is, zero = set, or a2 = the address of -1, d0 = $7FFFFFFF
-;;   and negative = set if there is none
+;; Out: a2 = the entry (<ResourceEntry>), d0 = where its data is, zero = set, or negative = set if there is none
 ;; Keeps: d2-d7, a0-a1, a3-a7
 .proc FindInFileOrder
     moveq #0,d1
@@ -1148,7 +1149,7 @@ EmptyResourceFile:
     ;; What <CompactVector> holds.
     ;; In: a4 = the map's handle, a3 = the buffer's handle, a2 = the entry, d7 = where the buffer goes in the file's
     ;;   data, a1 = where the buffer is filled to, d3 = its end, d4 = the end of what was read into it, d5 = where in
-    ;;   the file's data the bytes at A1 were read from
+    ;;   the file's data the bytes at A1 were read from, d6 = the file's number, a word, a6 = <ResourceCall>'s frame
     CopyNext:
     btst #ENTRY_CHANGED_BIT,[ResourceEntry::ATTRIBUTES,a2]
     beq FromFile
@@ -1429,8 +1430,8 @@ EmptyResourceFile:
     rts
 .endproc
 
-;; Writes a resource file's changes and closes it, and frees its resources: the CloseResFile trap. If it is the System
-;; file, all others are closed too.
+;; Writes a resource file's changes and closes it, and frees its resources: the CloseResFile trap. For the number 0, all
+;; others are closed first.
 ;; In: 4(a7) = the file's number, or 0 for the System file, a word
 ;; Out: a7 = without the parameter
 ;; Keeps: d1-d7, a1-a6
@@ -1538,7 +1539,8 @@ EmptyResourceFile:
 
 ;; Gets the current file's resource of a type by its index: the Get1IxResource trap.
 ;; In: 4(a7) = the index, from 1, a word, 6(a7) = the type
-;; Out: a7 = without the parameters, (a7) = the resource's handle, or 0, a long that the caller has made room for
+;; Out: a7 = without the parameters, (a7) = the resource's handle, or 0, a long that the caller has made room for, and
+;;   that stays as it is for an index less than 1
 ;; Keeps: d1-d7, a1-a6
 .proc Get1IxResource
     st [OneFileOnly].w
@@ -1547,7 +1549,8 @@ EmptyResourceFile:
 ;; Gets the open files' resource of a type by its index: the GetIndResource trap. The files are counted through from the
 ;; one opened last.
 ;; In: 4(a7) = the index, from 1, a word, 6(a7) = the type
-;; Out: a7 = without the parameters, (a7) = the resource's handle, or 0, a long that the caller has made room for
+;; Out: a7 = without the parameters, (a7) = the resource's handle, or 0, a long that the caller has made room for, and
+;;   that stays as it is for an index less than 1
 ;; Keeps: d1-d7, a1-a6
 .proc GetIndResourceRoutine
     bsr.w BeginCall::AsSet
@@ -1668,7 +1671,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Gets one of the types of the current file's resources: the Get1IxType trap.
-;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, which is 0 if there is none
+;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, or a long 0 if there is none
 ;; Out: a7 = without the parameters
 ;; Keeps: d1-d7, a1-a6
 .proc Get1IxType
@@ -1676,7 +1679,7 @@ EmptyResourceFile:
 .endproc
 
 ;; Gets one of the types of the open files' resources: the GetIndType trap.
-;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, which is 0 if there is none
+;; In: 4(a7) = the index, from 1, a word, 6(a7) = where to put the type, or a long 0 if there is none
 ;; Out: a7 = without the parameters
 ;; Keeps: d1-d7, a1-a6
 .proc GetIndType
@@ -1782,7 +1785,7 @@ EmptyResourceFile:
     st [OneFileOnly].w
 .endproc
 
-;; Gets a resource by its type and name: the GetNamedResource trap. The search is as for <GetResourceRoutine>, and
+;; Gets a resource by its type and name: the GetNamedResource trap. The search goes from the current file on, and
 ;; capitals count as small letters.
 ;; In: 4(a7) = the name's address, 8(a7) = the type
 ;; Out: a7 = without the parameters, (a7) = the resource's handle, or 0, a long that the caller has made room for
@@ -2105,7 +2108,7 @@ EmptyResourceFile:
     moveq #0,d0
 
     ;; Ends one that has any number.
-    ;; In: d0 = how many bytes, a word
+    ;; In: d0 = how many bytes, a long
     DropBytes:
     tst.b [RomMapInsert].w
     beq MapsRestored
@@ -2951,7 +2954,7 @@ ReturnFromWarning:
 ;; Gets a resource's attributes: the GetResAttrs trap.
 ;; In: 4(a7) = the resource's handle
 ;; Out: a7 = without the parameter, (a7) = the attributes (<ResourceEntry::ATTRIBUTES>), in the low byte of a word that
-;;   the caller has made room for
+;;   the caller has made room for, and that stays as it is after an error
 ;; Keeps: d1-d7, a1-a6
 .proc GetResAttrsRoutine
     bsr.w BeginCall::WithRom

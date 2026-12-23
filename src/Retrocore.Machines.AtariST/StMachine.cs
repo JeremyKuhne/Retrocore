@@ -10,7 +10,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.AtariST;
 
 /// <summary>
-///  The Atari ST: the 68000 on the <see cref="StBus"/>, with its memory, video, sound, keyboard and floppy disk drives.
+///  An Atari ST or Mega ST: the 68000 on the <see cref="StBus"/>, with its memory, video, sound, keyboard and floppy
+///  disk drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -35,7 +36,7 @@ public sealed class StMachine
 
     /// <summary>
     ///  The 68000 clocks <see cref="StepInstruction"/> runs by default: enough for the longest instruction, with its
-    ///  memory cycles' waits, and an exception's sequence.
+    ///  memory cycles' waits, and an exception's sequence. A blitter's transfer in HOG mode can take more.
     /// </summary>
     public const int DefaultInstructionClocks = 1024;
 
@@ -116,6 +117,7 @@ public sealed class StMachine
         if (Bus.BusHeldUntil > _clock) { Processor.BusHeldUntil = Bus.BusHeldUntil - _start; }
         Processor.Step();
         _clock = _start + Processor.Clocks;
+        if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(_clock); }
     }
 
     /// <summary>
@@ -251,7 +253,7 @@ public sealed class StMachine
     void IMachine.StepCycle() => Step();
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(uint address) => (int)StBus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((StMemoryArea)area);
@@ -307,13 +309,13 @@ public sealed class StMachine
     int? IKeyboard.Pending => Bus.Keyboard.Pending;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(uint address) => StBus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area(address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(uint address) => StBus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(StBus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area(address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is StMemoryArea typed ? Kind(typed) : MemoryKind.None;

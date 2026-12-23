@@ -1,8 +1,8 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
 Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
-debugger, the extension and the Desktop ([guide](../AtariST.md)). The proposed decisions below go ahead as written
-unless Jeremy changes them; each phase ends in a review.
+debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST does without its hard disk. The
+proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -325,7 +325,9 @@ used.
 
 ### 3. The Mega ST
 
-- The blitter, in shared and HOG modes, and the clock; 2 and 4 MB.
+- The blitter, in shared and HOG modes, the clock, 2 and 4 MB, and the launch's `model`: done. TOS 1.02 and 1.04 draw
+  the same screens with the blitter as without it. TOS 1.04 settles what the manual leaves open: where the Y increment
+  goes with NFSR, and that the source's X increment has a sign to set even for one word.
 - The hard disk port, with an ACSI disk that starts the machine through Atari's driver [5] [14].
 
 ### 4. The rest of the debugger

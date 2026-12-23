@@ -309,7 +309,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     : machine === "c128" ? "Commodore 128"
                         : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                             : machine === "atari800" ? model ?? "Atari 800"
-                                : machine === "atarist" ? "Atari ST"
+                                : machine === "atarist" ? model ?? "Atari ST"
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "imsai" ? "IMSAI 8080"
                                 : machine === "lisa" ? "Apple Lisa 2"

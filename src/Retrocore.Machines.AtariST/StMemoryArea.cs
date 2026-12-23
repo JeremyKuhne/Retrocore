@@ -57,5 +57,15 @@ public enum StMemoryArea
     /// <summary>
     ///  The keyboard's and the MIDI ports' 6850s at <c>$FFFC00</c>.
     /// </summary>
-    Acia
+    Acia,
+
+    /// <summary>
+    ///  The blitter at <c>$FF8A00</c>, on models with one.
+    /// </summary>
+    Blitter,
+
+    /// <summary>
+    ///  The clock at <c>$FFFC20</c>, on models with one.
+    /// </summary>
+    Clock
 }

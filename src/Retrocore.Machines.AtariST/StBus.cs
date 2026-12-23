@@ -34,16 +34,30 @@ namespace Retrocore.Machines.AtariST;
 ///   as one slot.
 ///  </para>
 ///  <para>
+///   The Mega ST's blitter is another master of the bus [4]. Setting its BUSY bit gives it the bus after one more
+///   cycle of the 68000's, in the model's reading of the manual's example, whose <c>NOP</c> still runs. It then has 64
+///   bus cycles and the 68000 the time of 64, in turn, or with HOG it has them all, and the 68000's internal work goes
+///   on meanwhile. The disk DMA comes before either. What the exchange itself takes isn't given, and is none here. Nor
+///   is what the chip does with a bus error: here it reads 1s, and what it writes is lost. The 6850s and the clock,
+///   which answer to the 68000's own E clock and VMA, are taken not to answer it, and its own registers don't.
+///  </para>
+///  <para>
+///   The Mega ST's clock is an RP5C15, whose 16 registers are the low four bits of the odd bytes from <c>$FFFC21</c>,
+///   with pull-ups for the four above. A PAL that sees VMA selects it [4], so its cycles are the 6850s'.
+///  </para>
+///  <para>
 ///   The interrupts are the GLUE's two, levels 2 and 4, which have the 68000's autovectors, and the 68901's, level 6,
 ///   which gives a vector of its own [1, section 10]. The 68901's lines are, from bit 7: the monochrome monitor's
-///   detect, low with one; RI; the floppy controller's interrupt, low; the two 6850s', low; the blitter's, which
-///   isn't there; CTS; DCD; and the printer's BUSY. Its timer B counts the display's lines [1, section 5.2]. The last
-///   three are the ports' (<see cref="StPorts"/>).
+///   detect, low with one; RI; the floppy controller's interrupt, low; the two 6850s', low; the blitter's, high while
+///   it is busy [5] and on a model without one; CTS; DCD; and the printer's BUSY. Its timer B counts the display's
+///   lines [1, section 5.2]. The last three are the ports' (<see cref="StPorts"/>).
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Engineering Hardware Specification of the Atari ST Computer System</em> (Atari, 7 January
 ///   1986); [2] <em>520ST and 1040ST Service Manual</em> (Atari), with schematic C070112 (1985); [3] <em>M68000
-///   Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B.
+///   Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [4] schematic C100166 of the Mega ST
+///   (Atari, 19 February 1987); [5] <em>User Manual for the Atari ST Bit-Block Transfer Processor (BLiTTER)</em>
+///   (Atari, 17 June 1987), section 4.6.
 ///  </para>
 /// </remarks>
 public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -58,11 +72,16 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint RomStart = 0xFC_0000;
     private const uint EndOfRom = 0xFF_0000;
     private const uint Registers = 0xFF_8000;
+    private const int BlitterMask = 0x3E;
     private const int SyncModeOffset = 0x20A;
     private const uint SystemMemory = 0x800;
     private const uint ResetVectors = 8;
     private const uint RomMask = 0x3_FFFE;
     private const int RomSelectSize = 0x1_0000;
+
+    // The blitter's turn, in bus cycles, and the 68000's, in the clocks they take.
+    private const int BlitterCycles = 64;
+    private const int ProcessorTurn = BlitterCycles * StGlue.SlotClocks;
 
     private const int ShortestCycle = 4;
     private const int ClocksPerECycle = 10;
@@ -80,6 +99,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int MidiClocksPerCharacter = 160;
 
     // The 68901's lines, all high but those pulled low.
+    private const byte BlitterLine = 0x08;
     private const byte AciaLine = 0x10;
     private const byte DiskLine = 0x20;
 
@@ -101,6 +121,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _soundClock;
     private ulong _nextAciaClock = ClocksPerAciaClock;
     private ulong _changeClock;
+    private ulong _crystalRemainder;
+
+    // Where the blitter next takes the bus, the cycles left of its turn, and where the 68000's last cycle ends.
+    private ulong _blitterClock;
+    private int _blitterTurn;
+    private ulong _processorClock;
 
     /// <summary>
     ///  Creates the board at power-up, its memory 0.
@@ -140,6 +166,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Audio = new(SoundChip);
         Keyboard = new(keyboardRom, KeyboardAcia);
         Ports = new(Mfp, MidiAcia);
+        Blitter = model.HasBlitter ? new(this) : null;
+        Clock = model.HasClock ? new() : null;
 
         // The board ties the controller's DDEN low.
         FloppyController.SetDensity(doubleDensity: true);
@@ -214,6 +242,16 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public StDma Dma { get; }
 
     /// <summary>
+    ///  Gets the bit-block transfer processor, or null for a model without one.
+    /// </summary>
+    public StBlitter? Blitter { get; }
+
+    /// <summary>
+    ///  Gets the clock, or null for a model without one.
+    /// </summary>
+    public Rp5c15? Clock { get; }
+
+    /// <summary>
     ///  Gets the interrupt level the board requests: 6 for the 68901, 4 for vertical and 2 for horizontal blanking.
     /// </summary>
     public int InterruptLevel =>
@@ -225,7 +263,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     internal ulong InterruptClock => Mfp.InterruptRequest ? _clock : _changeClock;
 
     /// <summary>
-    ///  Gets the clock the disk DMA keeps the bus until.
+    ///  Gets the clock the disk DMA or the blitter keeps the bus until.
     /// </summary>
     internal ulong BusHeldUntil { get; private set; }
 
@@ -286,7 +324,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets what the reset line reaches, as the reset switch and the <c>RESET</c> instruction do: every chip but the
-    ///  6850s, which have no reset pin. Memory and its configuration stay (<see cref="StMemoryController"/>).
+    ///  6850s and the clock, which have no reset pin. Memory and its configuration stay (<see
+    ///  cref="StMemoryController"/>).
     /// </summary>
     public void Reset()
     {
@@ -297,6 +336,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         SoundChip.Reset();
         FloppyController.Reset();
         Dma.Reset();
+        Blitter?.Reset();
         Keyboard.Reset();
         PortAChanged();
         InputsChanged();
@@ -308,6 +348,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="clock">The 68000 clocks since power-up.</param>
     public void RunTo(ulong clock)
     {
+        RunBlitter(clock);
         RunVideo(clock);
         ulong elapsed = clock - _clock;
         _clock = clock;
@@ -322,6 +363,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             _timerRemainder %= StMachine.ClocksPerSecond;
         }
 
+        RunClock(elapsed);
         FloppyController.Advance((long)elapsed);
         if (Dma.Transfer()) { BusHeldUntil = Math.Max(BusHeldUntil, clock) + DmaBurstClocks; }
         ulong sound = clock / StAudio.ClocksPerTick;
@@ -329,6 +371,83 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _soundClock = sound;
         RunKeyboard(elapsed);
         InputsChanged();
+    }
+
+    /// <summary>
+    ///  Says when a bus cycle of the 68000's ended, before which the blitter can't have the bus.
+    /// </summary>
+    /// <param name="clock">The 68000 clocks since power-up.</param>
+    internal void EndProcessorCycle(ulong clock) => _processorClock = clock;
+
+    // Does the blitter's bus cycles that start by a clock, each after the video's of its slot.
+    private void RunBlitter(ulong clock)
+    {
+        while (Blitter is { IsBusy: true } blitter)
+        {
+            ulong start = NextSlot(Math.Max(_blitterClock, Math.Max(_processorClock, BusHeldUntil)));
+            if (start > clock) { return; }
+            RunVideo(start);
+            blitter.Step();
+            _blitterClock = BusHeldUntil = start + StGlue.SlotClocks;
+            if (--_blitterTurn == 0)
+            {
+                _blitterTurn = BlitterCycles;
+                if (!blitter.IsHog) { _blitterClock += ProcessorTurn; }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Reads a word for the blitter.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The word; 1s where nothing answers the chip.</returns>
+    internal ushort BlitterRead(uint address)
+    {
+        StMemoryArea area = Area(address);
+        return area switch
+        {
+            StMemoryArea.Ram when address >= ResetVectors => MemoryController.Read(address),
+            StMemoryArea.Ram or StMemoryArea.Rom => ReadRom(address),
+            StMemoryArea.Cartridge => ReadCartridge(address),
+            _ => AnswersBlitter(area) ? ReadRegister(address, area, M68000DataStrobes.Word) : Undriven
+        };
+    }
+
+    /// <summary>
+    ///  Writes a word for the blitter; it is lost where nothing takes it.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The word.</param>
+    internal void BlitterWrite(uint address, ushort value)
+    {
+        StMemoryArea area = Area(address);
+        byte high = (byte)(value >> 8);
+        if (area == StMemoryArea.Ram)
+        {
+            if (address >= ResetVectors) { WriteMemory(address, M68000DataStrobes.Word, high, (byte)value); }
+        }
+        else if (AnswersBlitter(area))
+        {
+            WriteRegister(address, area, M68000DataStrobes.Word, high, (byte)value);
+        }
+    }
+
+    private static bool AnswersBlitter(StMemoryArea area) => area is StMemoryArea.MemoryController
+        or StMemoryArea.Shifter
+        or StMemoryArea.Dma
+        or StMemoryArea.Sound
+        or StMemoryArea.Mfp;
+
+    private void RunClock(ulong elapsed)
+    {
+        if (Clock is not { } clock) { return; }
+        _crystalRemainder += elapsed * Rp5c15.CrystalHertz;
+        if (_crystalRemainder >= StMachine.ClocksPerSecond)
+        {
+            clock.Advance((long)(_crystalRemainder / StMachine.ClocksPerSecond));
+            _crystalRemainder %= StMachine.ClocksPerSecond;
+        }
     }
 
     private void RunVideo(ulong clock)
@@ -378,6 +497,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         int lines = 0xFF & ~PortLines;
         if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
         if (FloppyController.InterruptRequest) { lines &= ~DiskLine; }
+        if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
         if (_isMonochrome) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }
     }
@@ -475,7 +595,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     /// <param name="address">The address; the low 24 bits are used.</param>
     /// <returns>The area. The first 8 bytes, which read as the ROM's, are memory's.</returns>
-    public static StMemoryArea Area(uint address)
+    public StMemoryArea Area(uint address)
     {
         address &= AddressMask;
         return address switch
@@ -493,7 +613,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 >= 0x604 and < 0x608 => StMemoryArea.Dma,
                 >= 0x608 and < 0x610 => StMemoryArea.MemoryController,
                 >= 0x800 and < 0x900 => StMemoryArea.Sound,
+                >= 0xA00 and < 0xA40 when Blitter is not null => StMemoryArea.Blitter,
                 >= 0x7A00 and < 0x7A40 => StMemoryArea.Mfp,
+                >= 0x7C20 and < 0x7C40 when Clock is not null => StMemoryArea.Clock,
                 >= 0x7C00 and < 0x7E00 => StMemoryArea.Acia,
                 _ => StMemoryArea.None
             }
@@ -524,7 +646,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             StMemoryArea.Mfp => (ushort)(0xFF00 | Mfp.Peek(offset >> 1)),
             StMemoryArea.Acia => (ushort)((Acia(offset).Peek(offset >> 1) << 8) | 0xFF),
             StMemoryArea.Dma => (offset & 2) == 0 ? (ushort)(0xFF00 | Dma.PeekData()) : (ushort)(0xFF00 | Dma.Status),
-            StMemoryArea.MemoryController or StMemoryArea.Shifter =>
+            StMemoryArea.MemoryController or StMemoryArea.Shifter or StMemoryArea.Blitter or StMemoryArea.Clock =>
                 ReadRegister(address, area, M68000DataStrobes.Word),
 
             _ => Undriven
@@ -627,6 +749,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return (ushort)(((upper && (offset & 2) == 0 ? SoundChip.Read() : 0xFF) << 8) | 0xFF);
             case StMemoryArea.Mfp:
                 return (ushort)(0xFF00 | (lower ? Mfp.Read(offset >> 1) : 0xFF));
+            case StMemoryArea.Blitter:
+                return Blitter?.Read(offset & BlitterMask) ?? Undriven;
+            case StMemoryArea.Clock:
+                return (ushort)(0xFFF0 | (Clock?.Read(offset >> 1) ?? 0xF));
             default:
                 return (ushort)(((upper ? Acia(offset).Read(offset >> 1) : 0xFF) << 8) | 0xFF);
         }
@@ -665,6 +791,18 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.Mfp when lower:
                 Mfp.Write(offset >> 1, low);
                 break;
+            case StMemoryArea.Blitter when Blitter is { } blitter:
+                if (blitter.Write(offset & BlitterMask, (ushort)((high << 8) | low), upper, lower))
+                {
+                    // The 68000 has the cycle after this one's.
+                    _blitterClock = NextSlot(_clock) + (2 * StGlue.SlotClocks);
+                    _blitterTurn = BlitterCycles;
+                }
+
+                break;
+            case StMemoryArea.Clock when lower:
+                Clock?.Write(offset >> 1, low);
+                break;
             case StMemoryArea.Acia when upper:
                 Acia(offset).Write(offset >> 1, high);
                 break;
@@ -678,14 +816,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private BusResponse RegisterResponse(StMemoryArea area) => area switch
     {
-        StMemoryArea.Acia => PeripheralResponse,
+        StMemoryArea.Acia or StMemoryArea.Clock => PeripheralResponse,
         StMemoryArea.Mfp or StMemoryArea.Sound => BusResponse.AcknowledgedAfter(ChipWait),
         _ => SlotResponse
     };
 
     // Waits for the 68000's next slot.
-    private BusResponse SlotResponse =>
-        BusResponse.AcknowledgedAfter((int)((0u - (uint)_clock) & (StGlue.SlotClocks - 1)));
+    private BusResponse SlotResponse => BusResponse.AcknowledgedAfter((int)(NextSlot(_clock) - _clock));
+
+    private static ulong NextSlot(ulong clock) => (clock + StGlue.SlotClocks - 1) & ~(StGlue.SlotClocks - 1UL);
 
     // Waits for the first of E's falls at least ten clocks on.
     private BusResponse PeripheralResponse

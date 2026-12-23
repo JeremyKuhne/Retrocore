@@ -91,10 +91,11 @@ public sealed class StKeyboard
     private int _mouseY;
     private int _mouseCycles;
 
-    // Where each wheel of the mouse is, in quarters of a turn.
     // The mouse and the joysticks share pins, and are moved by the machine's thread, the display's and the one that reads
     // game controllers.
     private readonly Lock _switches = new();
+
+    // Where each wheel of the mouse is, in quarters of a turn.
     private int _wheelX;
     private int _wheelY;
     private StJoystick _joystick0;
@@ -247,8 +248,11 @@ public sealed class StKeyboard
     /// <param name="y">The steps down, or up if negative.</param>
     public void MoveMouse(int x, int y)
     {
-        _mouseX += x;
-        _mouseY += y;
+        lock (_switches)
+        {
+            _mouseX += x;
+            _mouseY += y;
+        }
     }
 
     /// <summary>
@@ -299,12 +303,12 @@ public sealed class StKeyboard
     private void StepMouse()
     {
         _mouseCycles = 0;
-        int x = Math.Sign(_mouseX);
-        int y = Math.Sign(_mouseY);
-        _mouseX -= x;
-        _mouseY -= y;
         lock (_switches)
         {
+            int x = Math.Sign(_mouseX);
+            int y = Math.Sign(_mouseY);
+            _mouseX -= x;
+            _mouseY -= y;
             _wheelX = (_wheelX + x) & 3;
             _wheelY = (_wheelY + y) & 3;
             MovePins();

@@ -660,6 +660,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = StRoms.Directory,
+                ["controllers"] = false,
                 ["tos"] = tos,
                 ["ramKilobytes"] = kilobytes,
                 ["disks"] = new JsonArray(disk),
@@ -741,6 +742,7 @@ public sealed class StDebugTargetTests
             {
                 ["machine"] = "atarist",
                 ["romDirectory"] = StRoms.Directory,
+                ["controllers"] = false,
                 ["disks"] = new JsonArray(disk),
                 ["source"] = source,
                 ["stopOnEntry"] = true

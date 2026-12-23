@@ -603,23 +603,23 @@
     bsr.w FindDrives
     moveq #BOOT_NO_DRIVE,d7
     cmpi.w #1,[_nflops]
-    blt HasA
+    blt TryB
     clr.w [a7]
     bsr ReadFirstSector
     move.w d0,d7
 
     ; Drive B.
-    HasA:
+    TryB:
     tst.w d7
-    beq HasB
+    beq TryHardDisk
     cmpi.w #2,[_nflops]
-    blt HasB
+    blt TryHardDisk
     move.w #1,[a7]
     bsr ReadFirstSector
     move.w d0,d7
 
     ; No floppy disk: a hard disk's driver can try, though its answer isn't used.
-    HasB:
+    TryHardDisk:
     tst.w d7
     beq Done
     jsr [CallBoot]

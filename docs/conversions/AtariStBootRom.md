@@ -6,9 +6,9 @@ known, so most names are the SDK's own.
 
 ## Sources and citations
 
-- **HITCHHIKER90**: the system's variables, the BIOS's and XBIOS's calls, the disk's parameter block, the boot sector,
-  and the cartridge's header. The variables have its names (`SystemVariables.asm`), and the calls are named in the
+- **HITCHHIKER90**: the system's variables, the BIOS's and XBIOS's calls, the boot sector and the cartridge's header. The variables have its names (`SystemVariables.asm`), and the calls are named in the
   routines' comments.
+- **GEMDOS90**: the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
 - The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own
   classes have them.
@@ -35,7 +35,7 @@ known, so most names are the SDK's own.
   character map for the order of the fonts' letters, which only have those that the texts use.
 - BOOT-4. Faults are documented where they are, not fixed:
   - a bank of 2 MB counts as 1,920 KB (`SizeMemory`);
-  - the first bytes sent to the keyboard come from the wrong address, and do nothing (`StartKeyboard`);
+  - the bytes sent to the keyboard come from the wrong addresses, and do nothing (`StartKeyboard`);
   - the error handler's answer that asks for another try is cut to a word, and so never understood
     (`GetParameters`, `TransferSectors`);
   - writing to a disk always fails (`WriteFloppy`);

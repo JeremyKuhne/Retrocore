@@ -28,12 +28,13 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 The SDK can't build TOS, so a launch with TOS needs its ROM. It builds two others, byte for byte the same as the dumps:
 the keyboard's from [its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), when there is no
 `keyboard.u1`, and the boot ROM of the first 520STs, from [its](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
-With `roms` set to `dumps` the launch needs the dumps of both.
+With `roms` set to `dumps` the launch needs their dumps too, the boot ROM's only with `boot`.
 
 **The boot ROM** has no TOS: it shows a picture that asks for a disk, and starts the disk, which brings TOS, as Atari's
-first disks did. `"tos": "boot"` starts an ST with it, and an ST whose `tos` isn't given does when `roms` is `sdk`, or
-when no folder of dumps is named and the cache has none. A click on **OK** or Return tries the disk in drive A again.
-It reads floppies only, and has nothing that could start an `executable`.
+first disks did. `"tos": "boot"` starts an ST with it, and an ST with neither a `tos` nor an `executable` does when
+`roms` is `sdk`, or when no folder of dumps is named and the cache has none. The apps' TOS setting at its default, 1.04,
+is the same as none given. A click on **OK** or Return tries drive A again, and then drive B. It reads floppies only,
+and has nothing that could start an `executable`.
 
 | Option | What it does |
 | --- | --- |

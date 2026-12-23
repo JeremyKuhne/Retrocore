@@ -380,31 +380,31 @@ DRIVES_A_AND_B = $03
 ;; The parameters of a drive's disk: the block that `Getbpb` returns, and then what the program keeps for itself.
 .enum Bpb
     ;; The bytes of a sector: a word.
-    ;; Also: recsiz (HITCHHIKER90)
+    ;; Also: recsiz (GEMDOS90)
     SECTOR_BYTES = $00
     ;; The sectors of a cluster: a word.
-    ;; Also: clsiz (HITCHHIKER90)
+    ;; Also: clsiz (GEMDOS90)
     CLUSTER_SECTORS = $02
     ;; The bytes of a cluster: a word.
-    ;; Also: clsizb (HITCHHIKER90)
+    ;; Also: clsizb (GEMDOS90)
     CLUSTER_BYTES = $04
     ;; The sectors of the root directory: a word.
-    ;; Also: rdlen (HITCHHIKER90)
+    ;; Also: rdlen (GEMDOS90)
     ROOT_SECTORS = $06
     ;; The sectors of a file allocation table: a word.
-    ;; Also: fsiz (HITCHHIKER90)
+    ;; Also: fsiz (GEMDOS90)
     TABLE_SECTORS = $08
     ;; The first sector of the second table: a word.
-    ;; Also: fatrec (HITCHHIKER90)
+    ;; Also: fatrec (GEMDOS90)
     SECOND_TABLE = $0A
     ;; The first sector of the first cluster: a word.
-    ;; Also: datrec (HITCHHIKER90)
+    ;; Also: datrec (GEMDOS90)
     FIRST_CLUSTER = $0C
     ;; The number of clusters: a word.
-    ;; Also: numcl (HITCHHIKER90)
+    ;; Also: numcl (GEMDOS90)
     CLUSTERS = $0E
     ;; Flags, which the program doesn't use: a word.
-    ;; Also: bflags (HITCHHIKER90)
+    ;; Also: bflags (GEMDOS90)
     FLAGS = $10
     ;; The number of tracks: a word.
     TRACKS = $12
@@ -675,7 +675,7 @@ PROTECTION_SHIFT = 3
 
 ; The picture.
 
-;; The screen that the title picture is drawn on, and shown first.
+;; The title picture's screen that is shown first, still empty. The picture is drawn on the other.
 FirstScreen = $010000
 
 ;; The title picture's other screen.
@@ -719,7 +719,8 @@ SOUND_WAIT = $FF
 ;; The colors of the title picture that change in turn (<CycleColors>): from color 4 on.
 RAINBOW_COLORS = 12
 
-;; The changes after which the colors start again.
+;; The changes that the lists of colors are for. The signs' colors then start again, and <BackgroundColors> from its
+;; second.
 COLOR_CHANGES = 180
 
 ;; The interrupts from one change of the colors to the next.
@@ -806,7 +807,7 @@ TALL_FONT_LINES = 14
     TARGET_LAST_X = $42
     ;; The target's last line: a word.
     TARGET_LAST_Y = $44
-    ;; The target's words between the first and the last of a line, less one: a word.
+    ;; The target's words between the first and the last of a line, or -1 for a line of one word: a word.
     INNER_WORDS = $46
     ;; The bytes from the target's last word of a line to the first of the next: a word.
     TARGET_WRAP = $48

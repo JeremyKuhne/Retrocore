@@ -265,7 +265,8 @@ AllOnes:
     NextPiece:
     move.w #1,[Blit::PLANES,a6]
 
-    ; The columns before the piece. A negative number is of a second piece on the line.
+    ; The columns before the piece. A negative number leaves the piece on the line that is due: the first of all, or
+    ; the one before's.
     clr.w d0
     move.w [Blit::TARGET_Y,a6],d1
     move.b [a5]+,d0

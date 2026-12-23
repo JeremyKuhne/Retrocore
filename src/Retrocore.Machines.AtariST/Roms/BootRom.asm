@@ -5,10 +5,10 @@
 ;; memory there is, shows a picture that asks for the system's disk, and starts that disk's boot sector, which loads
 ;; TOS.
 ;;
-;; <Start> sets up the hardware and clears the memory, whose size it finds out once and keeps after a reset. <ShowTitle>
-;; draws the picture, tries to start from a disk, and then says what to do, and tries again each time the box's OK is
-;; clicked or Return is pressed (<LoadBootSector>). A small part of the BIOS is here for the boot sector to use: `Rwabs`,
-;; `Getbpb`, `Floprd` and `Ssbrk` (<BiosCalls>, <XbiosCalls>), which only read floppy disks.
+;; <Start> sets up the hardware and clears the memory, whose size it finds out once and keeps after a reset.
+;; <ShowTitle> draws the picture, tries to start from a disk, and then says what to do, and tries again each time the
+;; box's OK is clicked or Return is pressed (<LoadBootSector>). A small part of the BIOS is here for the boot sector to
+;; use: `Rwabs`, `Getbpb`, `Floprd` and `Ssbrk` (<BiosCalls>, <XbiosCalls>), which only read floppy disks.
 ;;
 ;; The rest is for the picture, which is a list of drawing commands (<DrawPicture>) that end up in one routine,
 ;; <CopyBlock>, and for the mouse, which the keyboard reports (<ReadKeyboard>) and <DrawPointer> shows.

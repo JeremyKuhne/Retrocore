@@ -96,8 +96,8 @@
 .endproc
 
 ;; Commands for the keyboard, which it never gets (<StartKeyboard>): a reset ($80, $01), relative mouse reports ($08), a
-;; threshold of one step on both axes ($0B, $01, $01), a 0, and no reports for the mouse's buttons alone ($07, $00). The
-;; last byte is not used.
+;; threshold of one step on both axes ($0B, $01, $01), a 0, and the mouse's buttons reported as the mouse's, not as keys
+;; ($07, $00). The last byte is not used.
 KeyboardCommands:
     .byte $80, $01
     .byte $08, $0B

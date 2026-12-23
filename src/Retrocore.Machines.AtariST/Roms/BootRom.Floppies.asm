@@ -99,8 +99,9 @@
 .endproc
 
 ;; Makes an error's code of the floppy controller's status. The last test is the wrong way round: data that is wrong by
-;; its check bytes gives <UsualError>, and a byte that was lost gives <ERROR_CHECK>.
-;; In: D0 = the status
+;; its check bytes gives <UsualError>, and a byte that was lost gives <ERROR_CHECK>. The first test never finds
+;; anything, as the bit isn't one of <READ_ERRORS>.
+;; In: D0 = the status's <READ_ERRORS>
 ;; Out: FloppyError = the code
 ;; Out: D1 = the code
 .proc SetFloppyError
@@ -474,7 +475,7 @@ LeftOver:
     .dbyt $AED6, $8C17, $FB80, $6A2B, $A600
 
 ;; Calls <hdv_init>'s routine.
-;; Out: D0 = the routine's answer
+;; Out: D0 = the routine's answer, or <ERROR_NO_DEVICE> if the vector is 0
 .proc InitializeDrives
     move.l [hdv_init],-[a7]
     ; Falls into CallOrFail.

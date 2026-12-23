@@ -613,8 +613,8 @@ LastMasks:
     jmp [a4]
 .endproc
 
-;; <Raster::CLEAR>, and what every operation without a routine comes out as. This routine and the next ones each have
-;; their <RasterPart>s at the same distances from Whole, with bytes between them that nothing runs.
+;; <Raster::CLEAR>, and what every operation without a routine comes out as, but <Raster::KEEP>. This routine and the
+;; next ones each have their <RasterPart>s at the same distances from Whole, with bytes between them that nothing runs.
 .proc RasterClear
     and.w d7,d0
     Whole:

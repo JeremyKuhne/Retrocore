@@ -363,9 +363,10 @@ internal static class MachineCatalog
         [new("On", "speaker", "POKEY and the console speaker through the TV"), new("Off", "off")], "speaker");
 
     // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
+    // The host starts an ST with neither a tos nor dumps with the boot ROM, so 1.04 says so.
     private static readonly MachineChoice s_stTos = new("tos", "TOS",
     [
-        new("1.04", "1.04", "April 1989"),
+        new("1.04", "1.04", "April 1989, or without its dump the first 520STs' boot ROM"),
         new("1.02", "1.02", "April 1987"),
         new("1.00", "1.00", "November 1985"),
         new("On a disk", "boot", "The first 520STs' boot ROM, which starts a disk"),

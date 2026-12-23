@@ -193,7 +193,9 @@ public class Model100TapeVolumeTests
         byte[] changed = volume.Write("my f_x.DO", "Tea\r\n"u8, overwrite: true);
         Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromWave(changed)).Single().Name.Should().Be("my f/x");
         Open(changed).Read("my f_x.DO").Should().Equal("Tea\r\n"u8.ToArray());
-        Names(Open(volume.Write("A/B.DO", s_text))).Should().Equal("my f_x.DO", "A_B.DO");
+        volume = Open(volume.Write("A/B.DO", s_text));
+        volume = Open(volume.Write("A/B.DO", "Tea\r\n"u8, overwrite: true));
+        Names(volume).Should().Equal("my f_x.DO", "A_B.DO");
     }
 
     /// <summary>

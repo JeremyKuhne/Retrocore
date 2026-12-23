@@ -56,9 +56,9 @@ a byte that is no character as `\x` and its code. `--code` shows the instruction
 file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
 TRSDOS 6 program, the address in a Model 100's `.CO` file, the address that a SOS interpreter starts with, `$2000` for a
 ProDOS system program, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows
-as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text anywhere in a
-name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also looks in the
-files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
+as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text
+anywhere in a name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also
+looks in the files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
 
 ## Changing an image
 
@@ -178,8 +178,8 @@ file copied from a tape gets the extension that a disk needs:
   told from data, and shows as that.
 - A change after which the machine could not tell the files apart is refused, such as a file put after one that the tape
   ends in.
-- A Model 100 file's name has up to six characters and the extension that says its kind, which a new name does not change. Text
-  and listings that are copied to its tape become `.DO` and `.BA` files.
+- A Model 100 file's name has up to six characters and the extension that says its kind, which a new name does not
+  change. Text and listings that are copied to its tape become `.DO` and `.BA` files.
 - A Model 100 recording needs enough samples a second for the machine's 2,400 Hz tone, and 11,025 is enough. A change to
   one that has too few is refused.
 - Nothing on a tape without files would say which machine it is for, so the last one is not deleted.

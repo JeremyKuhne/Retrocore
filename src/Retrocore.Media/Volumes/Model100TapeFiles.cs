@@ -50,7 +50,7 @@ internal sealed class Model100TapeFiles : TapeFiles
         for (int index = 0; index < recordings.Count; index++)
         {
             if (!recordings[index].HasOthers) { continue; }
-            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which is moved or deleted with it.");
+            Report($"Beside '{files[index].Path}' is the sound of a block of no file that reads, which is moved, replaced or deleted with it.");
         }
     }
 
@@ -86,7 +86,7 @@ internal sealed class Model100TapeFiles : TapeFiles
     }
 
     /// <inheritdoc/>
-    protected override string OnTape(string name) => name;
+    protected override string OnTape(string name) => name.Replace('/', '_');
 
     /// <inheritdoc/>
     protected override byte[] ToImage(byte[] tape) => WaveFile.Replace(_wave, tape);

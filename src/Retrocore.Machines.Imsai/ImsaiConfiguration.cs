@@ -41,6 +41,27 @@ public sealed class ImsaiConfiguration
     public int FloppyDrives { get; set; } = 4;
 
     /// <summary>
+    ///  Gets or sets whether the RAM is on RAM 4A boards, whose 1 KB blocks a program can protect from writes.
+    /// </summary>
+    public bool MemoryProtection { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the PIC-8 priority interrupt and clock board is there. Without it nothing interrupts the CPU.
+    /// </summary>
+    public bool PriorityInterrupts { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the boards' interrupt jumpers, for the PIC-8.
+    /// </summary>
+    public ImsaiInterruptLevels InterruptLevels { get; set; } = new();
+
+    /// <summary>
+    ///  Gets or sets the three rates the PIC-8's clock can run at, in tenths of a millisecond, each one of
+    ///  <see cref="ImsaiPic8.Intervals"/>.
+    /// </summary>
+    public IReadOnlyList<int> ClockIntervals { get; set; } = [10, 100, 1000];
+
+    /// <summary>
     ///  Checks the settings.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is out of range.</exception>
@@ -52,6 +73,21 @@ public sealed class ImsaiConfiguration
         {
             throw new ArgumentException(
                 $"The FIF's firmware is {ImsaiFloppyController.FirmwareSize} bytes, not {FloppyFirmware.Length}.");
+        }
+
+        int[] levels =
+        [
+            InterruptLevels.MemoryProtection,
+            InterruptLevels.Interval,
+            InterruptLevels.SerialA,
+            InterruptLevels.SerialB
+        ];
+
+        if (levels.Any(level => level is < 0 or > 7)) { throw new ArgumentException("Interrupt levels are 0 to 7."); }
+        if (ClockIntervals.Count != 3 || ClockIntervals.Any(interval => !ImsaiPic8.Intervals.Contains(interval)))
+        {
+            string offered = string.Join(", ", ImsaiPic8.Intervals.Select(tenths => tenths / 10.0));
+            throw new ArgumentException($"The PIC-8's clock has three intervals, each one of {offered} milliseconds.");
         }
 
         if (!ImsaiSio2.BaudRates.Contains(BaudRate))

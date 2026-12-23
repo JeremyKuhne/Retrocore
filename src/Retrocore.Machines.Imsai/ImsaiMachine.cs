@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Imsai;
 ///   It has no ROM: programs arrive through the front panel, the serial port or a disk. At power-on and after RESET it
 ///   is stopped at address 0 until RUN, as machines with IMSAI's Rev. 4 front panel modification (March 1977) are;
 ///   <see cref="FrontPanel"/>'s <see cref="S100FrontPanel.Run"/> starts it. The SIO 2's interrupts go to the bus's
-///   vectored lines, which need a PIC-8, so nothing here interrupts the CPU.
+///   vectored lines, as the memory boards' do, and only the PIC-8 takes those to the CPU.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiMachine
@@ -101,6 +101,7 @@ public sealed class ImsaiMachine
     private void CompleteCycle()
     {
         Bus.Tick();
+        Bus.TickInterrupts(Processor);
         if (FrontPanel.IsActive) { FrontPanel.Tick(Processor); }
         Bus.Floppy?.Tick(Processor);
     }
@@ -238,7 +239,7 @@ public sealed class ImsaiMachine
     void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write((ushort)address, value);
+        Bus.Poke((ushort)address, value);
     }
 
     /// <inheritdoc/>

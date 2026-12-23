@@ -294,7 +294,7 @@ internal sealed partial class ImsaiDebugTarget
 
         for (int index = 0; index < bytes.Length; index++)
         {
-            _machine.Bus.Write((ushort)(address + index), bytes[index]);
+            _machine.Bus.Poke((ushort)(address + index), bytes[index]);
         }
     }
 

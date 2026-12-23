@@ -41,8 +41,8 @@ Drive Hardware on the Apple IIGS" (1994) and the IWM's specification (1982) for 
   from its own.
 - A packet that no device takes is sent 1,000 times. Then the bus is reset, and its devices get their units again. A
   command is sent up to 1,000 times more, an extended one with a standard packet's type by then.
-- After a bad packet from a device REQ stays high until a later try ends well or the bus is idle: the call that would lower
-  it has the data bank `$FF`, where the switches are not.
+- After a bad packet from a device REQ stays high until a later try gets a good packet or none at all, or
+  the bus is idle: the call that would lower it has the data bank `$FF`, where the switches are not.
 - A call that starts again after a bad answer looks its unit up in the map again, so for a unit that the startup device
   moved it can go to another device.
 - `PreparePacket` sets the bank of the pointer to the second half of whole pages only after it has used it: the first

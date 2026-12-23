@@ -204,6 +204,7 @@
 
 ;; A call to unit 0, SmartPort itself: Status with code 0, Init, and Control with codes 0 and 1, which it refuses since
 ;; no device here interrupts.
+;; Out: DBR = $E1
 .proc ControllerCall
     bit Command
     bvs CheckCount
@@ -290,6 +291,7 @@
 ;; A call to a device: finds which it is by <UnitMap> and calls the RAM disk's, the ROM disk's or the 3.5-inch drives'
 ;; code, or goes on to <BusCall>.
 ;; In: ParameterCount = the caller's unit, ListCount = the list's count of parameters
+;; Out: DBR = $E1
 .proc UnitCall
     lda DeviceCount
     tax

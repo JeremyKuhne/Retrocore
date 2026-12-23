@@ -403,7 +403,7 @@ SavedZeroPage = $E114E2
 ;; SmartPort's own page zero, while the interrupts have the caller's.
 OwnZeroPage = $E11512
 
-; The boot of the 5.25-inch disk. The memory is Boot16.asm's, with `Boot` before most names.
+; The boot of the 5.25-inch disk. All but <BootSlotTimes16> are Boot.asm's memory, most with `Boot` before the name.
 
 ;; The pointer to the page the sector goes to, low byte first.
 BootPointer = LowResBase

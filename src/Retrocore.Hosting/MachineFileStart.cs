@@ -38,7 +38,7 @@ internal sealed record MachineFileStart(
     private static readonly string[] s_own = ["machineFile", "workspaceFolder"];
 
     // The launch's options that give a program to debug.
-    private static readonly string[] s_programs = ["source", "program", "basic", "basicSource", "executable"];
+    private static readonly string[] s_programs = ["source", "program", "basic", "basicSource", "executable", "bcpl"];
 
     // The launch's options that do not shape the machine's cards and media: the debugger's, the extension's own (its
     // media speeds, and what started it), VS Code's, how fast and how the machine runs, and what it runs. Any other the

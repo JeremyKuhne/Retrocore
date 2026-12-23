@@ -129,7 +129,7 @@ W65C816 yet.
   changes, so one on a name moves with it.
   All of them are kept in the launch's hints file, the disassembler's (`--hints`), so what you learn while
   debugging leads straight to `--disassemble`: the launch's `hints` setting names it, and without one it is
-  `<name>.hints.json` beside the source, program or debug file, made at the first mark (a project launch's is
+  `<name>.hints.json` beside the source, program or debug file, or the first of an Alto's `bcpl` files, made at the first mark (a project launch's is
   `<project name>.<target>.hints.json` beside its `retrocore.json`); a launch with none of those asks where at the
   first mark. Each mark is made to the file as it is then, so edits to it are kept, and
   a file that cannot be read is left alone and marks nothing. A bank's marks keep its name, such as

@@ -38,12 +38,13 @@ internal static partial class EmulatedBcplTools
     /// <param name="files">
     ///  The paths of its sources and of any compiled (<c>.br</c>) files, in the order the loader takes them.
     /// </param>
+    /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
     /// <exception cref="ArgumentException">A name isn't one the Alto takes, or two files share one.</exception>
     /// <exception cref="InvalidDataException">The pack doesn't have what it needs, or never starts.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>
     /// <exception cref="TimeoutException">The compiler or the loader never finished.</exception>
-    internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files)
+    internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files, Action? poll = null)
     {
         IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
         if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -99,11 +100,11 @@ internal static partial class EmulatedBcplTools
             pack = Remove(pack, name + extension);
         }
 
-        if (compiles.Length != 0) { pack = Compile(pack, compiles, sources, errors); }
+        if (compiles.Length != 0) { pack = Compile(pack, compiles, sources, errors, poll); }
         if (errors.Count != 0) { return Failed(errors); }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
-        volume = EmulatedAltoExecutive.Volume(RunImage(pack, "loader", [$"BLDR/L/V/F {name}/S {stemsInOrder}"]));
+        volume = EmulatedAltoExecutive.Volume(RunImage(pack, "loader", [$"BLDR/L/V/F {name}/S {stemsInOrder}"], poll));
         string map = Has(volume, $"{name}.BS") ? Text(volume.Read($"{name}.BS")) : "";
         errors.AddRange(LoaderErrors(map, compiles.ToDictionary(source => Path.ChangeExtension(source, ".BR"), source => sources[source])));
 
@@ -262,9 +263,14 @@ internal static partial class EmulatedBcplTools
     }
 
     // Compiles the sources, adding what is wrong with them to the errors, and gives the pack with the compiled files.
-    private static byte[] Compile(byte[] pack, string[] compiles, Dictionary<string, string> sources, List<BcplError> errors)
+    private static byte[] Compile(
+        byte[] pack,
+        string[] compiles,
+        Dictionary<string, string> sources,
+        List<BcplError> errors,
+        Action? poll)
     {
-        byte[] compiled = RunImage(pack, "compiler", [.. compiles.Select(source => $"BCPL/F {source}")]);
+        byte[] compiled = RunImage(pack, "compiler", [.. compiles.Select(source => $"BCPL/F {source}")], poll);
         IEditableVolume volume = EmulatedAltoExecutive.Volume(compiled);
         foreach (string source in compiles)
         {
@@ -339,16 +345,16 @@ internal static partial class EmulatedBcplTools
         return sources;
     }
 
-    private static byte[] RunImage(byte[] pack, string tool, IReadOnlyList<string> commands)
+    private static byte[] RunImage(byte[] pack, string tool, IReadOnlyList<string> commands, Action? poll)
     {
         try
         {
-            return EmulatedAltoExecutive.Run(pack, commands);
+            return EmulatedAltoExecutive.Run(pack, commands, poll);
         }
         catch (TimeoutException exception)
         {
             string hint = tool == "compiler"
-                ? " The compiler goes round for good on some very small sources; another procedure or external name can help."
+                ? " The compiler goes round for good on a source with unused names that uses fewer than two. An external procedure counts as used."
                 : "";
 
             throw new TimeoutException($"{exception.Message}{hint}", exception);

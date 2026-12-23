@@ -89,12 +89,7 @@ internal static class BcplCommand
             foreach (BcplError problem in program.Errors) { error.WriteLine(problem); }
             if (program.Errors.Count != 0) { return 1; }
 
-            foreach ((string file, byte[] contents) in program.Files)
-            {
-                image = EmulatedAltoExecutive.Volume(image).Write(file, contents, overwrite: true);
-            }
-
-            if (start) { image = EmulatedAltoExecutive.WithCommands(image, [name]); }
+            image = program.PutOn(image, name, start);
             NewImageFile.Save(to, () => image, overwrite);
             output.WriteLine($"Wrote {name}.RUN, {program.Files[$"{name}.RUN"].Length} bytes, on {to}.");
             return 0;

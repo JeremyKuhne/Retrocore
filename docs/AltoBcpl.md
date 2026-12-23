@@ -52,18 +52,16 @@ hello.bcpl(6): error: UNDEFINED NAME: zork
 The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
 The compiler gives the source line and not its number, so for a line that is in more than one place, the error has the
 line's text instead.
-The compiler goes round for good on some very small sources, such as one with statics and a single procedure that only
-returns, as it also does on another emulator, ContrAlto 2. Another procedure or external name can help. The command gives up when the
-compiler has left the disk alone for a minute of the Alto's time, and says so.
+The compiler goes round for good on some very small sources, as it also does on another emulator, ContrAlto 2. All those
+found use fewer than two names, and have others that they don't use, which a first procedure that isn't external is:
+`external [ Ws ]` with a `Main` that calls only `Ws` is one. With `external [ Ws; Main ]` it compiles, so make the first
+procedure external, and use at least one name besides it, as `Ws` is here. The command gives up when the compiler has
+left the disk alone for a minute of the Alto's time, and says so.
 
 ## Debugging
 
-The pack also gets the program's load map, `<program>.BS`, a text file with the address of each procedure and static in
-octal. Copy it out, and give it to the debugger with the pack:
-
-```console
-> retrocore media get hello.dsk hello.BS --text
-```
+A launch configuration can build the program itself. `bcpl` has its files, and the first pack in `disks` is the one with
+the tools:
 
 ```json
 {
@@ -71,12 +69,20 @@ octal. Copy it out, and give it to the debugger with the pack:
   "request": "launch",
   "name": "hello",
   "machine": "alto",
-  "disks": ["${workspaceFolder}/hello.dsk"],
-  "debugFile": "${workspaceFolder}/hello.BS"
+  "disks": ["${workspaceFolder}/tdisk4.dsk"],
+  "bcpl": ["${workspaceFolder}/hello.bcpl", "${workspaceFolder}/shout.bcpl"]
 }
 ```
 
-A function breakpoint then takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
+F5 then compiles and loads the program, boots a copy of the pack that starts it, and stops at its first procedure. An
+error in a source fails the launch, with its line. Building takes half a minute or more. The copy goes in drive 0 and
+is in no file, so save it from the Drives view to keep what the program writes.
+
+The debugger knows the names in the program's load map, `<program>.BS`, a text file with the address of each procedure
+and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
+`retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
+
+A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md) shows the procedures
 by name, and the disassembly and the memory view name the procedures and the static variables while the program is in
 memory.
 

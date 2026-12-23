@@ -87,7 +87,7 @@ internal sealed class RetrocoreProject
         "type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic",
         "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress",
         "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard", "cpu", "commandLine",
-        "programFiles"
+        "programFiles", "bcpl"
     ];
 
     private static readonly JsonDocumentOptions s_json = new()

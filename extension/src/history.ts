@@ -84,7 +84,7 @@ export interface RebuiltDisk {
     id: string;
     /** The drive's name, such as Drive 1. */
     drive: string;
-    /** The file the disk was built from: a dos launch's source or program, such as hello.s, or a project target's image. */
+    /** The file the disk was built from: a dos launch's source or program, such as hello.s, an Alto bcpl program's first file, or a project target's image. */
     built: string;
     /** That file's full path, or null when the launch gave none. */
     source?: string | null;

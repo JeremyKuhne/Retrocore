@@ -92,6 +92,12 @@ internal sealed partial class BcplMapModule : IDebugModule
         static bool IsSystem(string file) => file.EndsWith(".BK", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    ///  Gets where the program starts, at the first procedure of its first file: the lowest one, as <c>retrocore
+    ///  bcpl</c> loads the files.
+    /// </summary>
+    internal uint Start => _code.First(code => code.Value.Procedure).Key;
+
     /// <inheritdoc/>
     public Enum? Area => null;
 

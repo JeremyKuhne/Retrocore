@@ -97,6 +97,63 @@ public class BcplCommandTests
     }
 
     /// <summary>
+    ///  A launch builds the program and stops where it starts, with its procedures' names.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void ALaunchBuildsAProgram()
+    {
+        JsonArray files = [Write("hello.bcpl", Main), Write("add.bcpl", "external [ Add ]\nlet Add(n, lvSum) be @lvSum = @lvSum + n\n")];
+        Write("size.d", "manifest [ Size = 10 ]\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(AltoDiskTests.MediaFile("tdisk4.dsk")),
+            ["bcpl"] = files
+        });
+
+        JsonObject add = new() { ["name"] = "Add" };
+        client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray(add) });
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Names().Should().Equal("Main");
+        client.Request("continue", new() { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("function breakpoint");
+        Names().Should().Equal("Add", "Main");
+
+        IEnumerable<string?> Names() =>
+            (client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [])
+                .Select(frame => frame?["name"]?.GetValue<string>());
+    }
+
+    /// <summary>
+    ///  A launch that can't be built says why.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchRefusesWhatItCannotBuild()
+    {
+        string source = Write("hello.bcpl", Main);
+        Launch([]).Should().BeNull();
+        Fails(new() { ["machine"] = "alto", ["bcpl"] = new JsonArray() }, "*list of the program's files*");
+        Fails(new() { ["machine"] = "c64", ["bcpl"] = new JsonArray(source) }, "*for the alto*");
+        Fails(new() { ["machine"] = "alto", ["bcpl"] = new JsonArray(source) }, "*needs a pack*");
+        Fails(
+            new() { ["machine"] = "alto", ["bcpl"] = new JsonArray(source), ["debugFile"] = "hello.BS" },
+            "*can't give debugFile too*");
+
+        Fails(
+            new() { ["machine"] = "alto", ["bcpl"] = new JsonArray(source), ["bootKeys"] = "BS" },
+            "*can't give bootKeys too*");
+
+        static BcplLaunch? Launch(JsonObject args) => BcplLaunch.Build(args, _ => { }, () => { });
+
+        static void Fails(JsonObject args, string message) =>
+            ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
+    }
+
+    /// <summary>
     ///  The compiler's errors are given at the lines of the files on the host, an included file's too, and no pack is
     ///  made.
     /// </summary>

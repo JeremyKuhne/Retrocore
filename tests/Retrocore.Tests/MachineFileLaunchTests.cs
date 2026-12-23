@@ -113,6 +113,21 @@ public sealed class MachineFileLaunchTests
     }
 
     /// <summary>
+    ///  A launch's <c>bcpl</c> puts the pack it builds in the file's first drive, so the file isn't written.
+    /// </summary>
+    [TestMethod]
+    public void AnAltoProgramLeavesTheFileAsItIs()
+    {
+        string path = Write(MachineFile.Create("Work", "alto"), "Work");
+        MachineFileStart start = MachineFileStart.From(
+            new JsonObject { ["machineFile"] = path, ["bcpl"] = new JsonArray("/work/hello.bcpl") },
+            Folders());
+
+        start.Overrides.Should().Equal(["bcpl"]);
+        start.Writes.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A project launch leaves out the file's run, its build giving what runs; a launch of the file alone has it.
     /// </summary>
     [TestMethod]

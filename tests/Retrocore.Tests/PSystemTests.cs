@@ -36,6 +36,7 @@ public class PSystemTests
     [DataRow(new byte[] { 0x89, 0x01, 0x80, 0x80 }, "LOD 1, 128", 4)]
     [DataRow(new byte[] { 0x83, 0x02, 0x05, 0x07 }, "LDC 2, 5, 7", 4)]
     [DataRow(new byte[] { 0x95, 0x01, 0x02, 0x03 }, "CXI 1, 2, 3", 4)]
+    [DataRow(new byte[] { 0xF2, 0x81, 0x00 }, "LDCRL 256", 3)]
     [DataRow(new byte[] { 0x97 }, "CFP", 1)]
     [DataRow(new byte[] { 0x8A, 0x04 }, "UJP $0006", 2)]
     [DataRow(new byte[] { 0xD4, 0xFC }, "FJP -$0002", 2)]
@@ -105,6 +106,17 @@ public class PSystemTests
         frames[1].Procedure.Should().Be(1);
         frames[1].Offset.Should().Be(0x12, "it counts from the segment");
         frames[1].Words.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A mark stack control word of garbage ends the frames.
+    /// </summary>
+    [TestMethod]
+    public void AGarbageControlWordEndsTheFrames()
+    {
+        PSystemTestMemory memory = Machine();
+        memory.Words(0, 0x8000, 0x8000, 0x8100, 0x8000, 0x8000, 0x8000);
+        Reader(memory).Frames(Registers()).Should().ContainSingle();
     }
 
     /// <summary>

@@ -12,12 +12,13 @@ namespace Retrocore.Pascal;
 /// <remarks>
 ///  <para>
 ///   The opcodes and their parameters are those of the p-System's Internal Architecture guide (SofTech Microsystems
-///   0400101:04A), chapter 3 and appendix B. <c>CFP</c> is the exception: the guide gives it a byte, though its
-///   description takes the procedure from the stack, and the card's interpreter reads none.
+///   0400101:04A), chapter 3 and appendix B, but for two that are as the card's interpreter reads them. The guide gives
+///   <c>CFP</c> a byte, though its description takes the procedure from the stack, and the card reads none; and the
+///   guide's count of bytes to skip after <c>NAT-INFO</c> is a big number, and the card's a byte.
 ///  </para>
 ///  <para>
 ///   Strings, constants of many words and case tables aren't in the code but in the segment's constant pool, so
-///   <c>LCO</c>, <c>LDC</c> and <c>XJP</c> have only an offset in it, in words.
+///   <c>LCO</c>, <c>LDC</c>, <c>LDCRL</c> and <c>XJP</c> have only an offset in it, in words.
 ///  </para>
 /// </remarks>
 public static class PSystemPcode
@@ -35,7 +36,7 @@ public static class PSystemPcode
         D0 LDM U|D1 SPR|D2 EFJ S|D3 NFJ S|D4 FJP S|D5 FJPL L|D6 XJP B|D7 IXA B|D8 IXP U U|D9 STE U B|DA INN
         DB UNI|DC INT|DD DIF|DE SIGNAL|DF WAIT|E0 ABI|E1 NGI|E2 DUP1|E3 ABR|E4 NGR|E5 LNOT|E6 IND B|E7 INC B
         E8 EQSTR U U|E9 LESTR U U|EA GESTR U U|EB ASTR U U|EC CSTR|ED INCI|EE DECI|EF SCIP1 U|F0 SCIP2 U
-        F1 TJP S|F2 LDCRL|F3 LDRL|F4 STRL
+        F1 TJP S|F2 LDCRL B|F3 LDRL|F4 STRL
         """;
 
     private static readonly PSystemOpcode?[] s_opcodes = Opcodes();
@@ -82,7 +83,7 @@ public static class PSystemPcode
                     operands[index] = at + far;
                     break;
                 case PSystemOperand.Skipped:
-                    operands[index] = Big();
+                    operands[index] = read(at++);
                     at += operands[index];
                     break;
             }

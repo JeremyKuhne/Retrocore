@@ -18,8 +18,9 @@ namespace Retrocore.Pascal;
 ///  <para>
 ///   A call leaves the parameters on the stack, takes Data_Size words for the locals, and builds a mark stack control
 ///   word (MSCW) below them, of five words: the static and dynamic links, the caller's IPC from the start of its
-///   segment, the caller's environment record (E_Rec) and the caller's procedure number, negative in native code. An
-///   E_Rec has the address of the segment's global data, of its vector of E_Recs and of its Segment Information Block.
+///   segment, the caller's environment record (E_Rec) and the caller's procedure number, negative when the caller is to
+///   go on at its Exit_IC in place of that IPC. An E_Rec has the address of the segment's global data, of its vector of
+///   E_Recs and of its Segment Information Block. A native procedure, whose Data_Size is negative, has no MSCW.
 ///  </para>
 /// </remarks>
 /// <param name="memory">The memory; bank 0 has the stack and the records.</param>
@@ -78,7 +79,7 @@ public sealed class PSystemMachine(IPascalMemory memory, Func<ushort, PascalPoin
 
             ushort offset = Word(mark, 4);
             ushort environment = Word(mark, 6);
-            int procedure = Math.Abs((short)Word(mark, 8));
+            int procedure = Math.Abs((int)(short)Word(mark, 8));
             if (environment == 0 || procedure is 0 or > 255) { break; }
 
             frame = locate(environment) is { } segment

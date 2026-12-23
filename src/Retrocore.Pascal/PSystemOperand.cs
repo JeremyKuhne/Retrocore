@@ -35,7 +35,7 @@ public enum PSystemOperand
     LongJump,
 
     /// <summary>
-    ///  A big number and that many bytes, which the p-machine skips.
+    ///  An unsigned byte and that many bytes, which the p-machine skips.
     /// </summary>
     Skipped
 }

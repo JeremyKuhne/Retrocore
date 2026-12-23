@@ -3923,7 +3923,7 @@
               },
               "debugFile": {
                 "type": "string",
-                "description": "cc65 .dbg (from ld65 or Retrocore.Debug --assemble) or VICE labels for program."
+                "description": "cc65 .dbg (from ld65 or Retrocore.Debug --assemble) or VICE labels for program, or the load map (.BS) of an Alto BCPL program, for its procedures' and variables' names."
               },
               "loadAddress": {
                 "type": "number",

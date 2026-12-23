@@ -37,11 +37,11 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     // Where a program goes by default: word 1000B, past page 0 and the words the microcode and the display use there.
     private const int ProgramStart = 0x200 * 2;
 
-    // The longest an emulated instruction can take, in cycles, with the other tasks' microinstructions within it: a
-    // BITBLT or BLT over the whole screen, while the display and the disk take their cycles. One that starts Mesa lasts
-    // as long as Mesa runs without an interrupt or a call to the emulated instructions (IBesideProcessor's
+    // More than an emulated instruction takes, in cycles, with the other tasks' microinstructions within it: a BITBLT
+    // of the operating system's as Bitsavers' tdisk4.dsk boots takes 1.8 million. But one that starts Mesa lasts as
+    // long as Mesa runs without an interrupt or a call to the emulated instructions (IBesideProcessor's
     // RunsWithinInstruction).
-    private const int LongestInstruction = 1 << 20;
+    private const int LongestInstruction = 1 << 24;
 
     private static readonly DebugRegisters s_registers = new(AltoEmulatorIsa.Description);
 

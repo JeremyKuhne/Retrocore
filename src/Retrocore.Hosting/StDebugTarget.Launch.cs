@@ -20,6 +20,10 @@ internal sealed partial class StDebugTarget
     // The 68000's interrupt mask while TOS runs, which leaves out the horizontal blank's interrupts.
     private const int UsualMask = 3;
 
+    // The value of tos for the first 520STs' boot ROM, which loads TOS from a disk, and MAME's name of it.
+    private const string BootRom = "boot";
+    private const string BootRomChip = "tos099.bin";
+
     private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
     private const string DefaultSteTos = "1.62";
@@ -33,11 +37,19 @@ internal sealed partial class StDebugTarget
     // TOS counts the clock's years from GEMDOS's first.
     private const int ClockBaseYear = 1980;
 
-    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's
-    // and the Mega STE's.
+    // The boot ROM, and the versions of TOS whose ROMs are 192 KB, with MAME's names of the United States ones, then
+    // the STE's and the Mega STE's.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
+        [BootRom] = BootRomChip,
         [FirstTos] = "tos100.bin",
+        ["1.02"] = "tos102.bin",
+        [DefaultTos] = "tos104.bin"
+    };
+
+    // The Mega ST came with TOS 1.02, the first that knows the blitter.
+    private static readonly OrderedDictionary<string, string> s_megaStVersions = new()
+    {
         ["1.02"] = "tos102.bin",
         [DefaultTos] = "tos104.bin"
     };
@@ -99,23 +111,25 @@ internal sealed partial class StDebugTarget
     /// <summary>
     ///  Builds an Atari ST, Mega ST, STacy, STE or Mega STE from a launch's arguments: the <c>model</c>, <c>st</c> (the
     ///  default), <c>megast</c>, <c>stacy</c>, <c>ste</c> or <c>megaste</c>, the version of TOS in <c>tos</c>,
-    ///  <c>1.00</c> (only on the ST), <c>1.02</c> (not on the STacy) or <c>1.04</c> (the default), and on the STE
-    ///  <c>1.06</c> or <c>1.62</c> (its default), on the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory
-    ///  in <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's, STacy's and STE's default and the STacy's and Mega
-    ///  STE's least), <c>2048</c> (the Mega ST's default and least, and the Mega STE's default) or <c>4096</c>, the
-    ///  <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c> (the STacy's default, its panel), the floppy
-    ///  disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers,
-    ///  the Mega ST's, STacy's and Mega STE's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built
-    ///  for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
+    ///  <c>boot</c> (only on the ST, the first ones' boot ROM, without TOS), <c>1.00</c> (only on the ST), <c>1.02</c>
+    ///  (not on the STacy) or <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), on
+    ///  the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory in <c>ramKilobytes</c>, <c>512</c>,
+    ///  <c>1024</c> (the ST's, STacy's and STE's default and the STacy's and Mega STE's least), <c>2048</c> (the Mega
+    ///  ST's default and least, and the Mega STE's default) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the
+    ///  default) or <c>monochrome</c> (the STacy's default, its panel), the floppy disks in <c>disks</c>, for drives A
+    ///  and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers, the Mega ST's, STacy's and Mega STE's
+    ///  clock's <c>time</c>, the host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
+    ///  An <c>executable</c>, a GEMDOS program, starts from a disk built for it (<see cref="StartProgram"/>), with the
+    ///  <c>programFiles</c> beside it and the <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or
-    ///   <c>megaste</c> for the Mega STE, in
-    ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
-    ///   folder or its set's. The SDK has no source for TOS, so <c>roms</c> can't be <c>sdk</c>. It builds the
-    ///   keyboard's when the folder doesn't have it, unless <c>roms</c> is <c>dumps</c>.
+    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or <c>megaste</c> for
+    ///   the Mega STE, in <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c>
+    ///   folder, in the folder or its set's. The SDK has no source for TOS. It builds the boot ROM and the keyboard's
+    ///   when the folder doesn't have them, unless <c>roms</c> is <c>dumps</c>, and an ST whose <c>tos</c> isn't given
+    ///   starts with the boot ROM when <c>roms</c> is <c>sdk</c> or there are no dumps, unless it has an
+    ///   <c>executable</c> to run.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -150,7 +164,7 @@ internal sealed partial class StDebugTarget
 
         string tos = VersionOf(args, model);
         StLaunchProgram? program = ReadProgram(args, tos, disks, hardDisks);
-        (byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
+        (tos, byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
         StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
         for (int i = 0; i < disks.Length; i++)
         {
@@ -187,7 +201,9 @@ internal sealed partial class StDebugTarget
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    /// <exception cref="InvalidDataException">The SDK's source of the keyboard's ROM has errors.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The SDK's source of the boot ROM or the keyboard's has errors.
+    /// </exception>
     internal static string? MissingRoms(JsonObject args)
     {
         try
@@ -226,7 +242,7 @@ internal sealed partial class StDebugTarget
 
         if (model.HasBlitter && tos == FirstTos)
         {
-            string others = string.Join(" or ", versions.Keys.Where(version => version != FirstTos));
+            string others = string.Join(" or ", versions.Keys);
             throw new ArgumentException($"TOS {tos} is older than the {model.Name}: tos must be {others}.");
         }
 
@@ -241,6 +257,7 @@ internal sealed partial class StDebugTarget
         { IsAccelerated: true } => s_megaSteVersions,
         { IsEnhanced: true } => s_steVersions,
         { HasLcd: true } => s_stacyVersions,
+        { HasBlitter: true } => s_megaStVersions,
         _ => s_versions
     };
 
@@ -250,25 +267,43 @@ internal sealed partial class StDebugTarget
 
     private static string Needed(StModel model) => $"MAME's {SetOf(model)} set unzipped, in its folder or alone";
 
-    private static (byte[] Tos, byte[] Keyboard) ChooseRoms(
+    // The version is the one given, but for an ST without dumps whose version isn't given: the boot ROM's.
+    private static (string Version, byte[] Rom, byte[] Keyboard) ChooseRoms(
         JsonObject args,
         StModel model,
         string tos)
     {
-        (byte[] rom, byte[]? keyboard) = LaunchRoms.Choose<(byte[], byte[]?)>(
+        bool canBuild = tos == BootRom
+            || (model == StModel.St
+                && args.String("tos") is null or ""
+                && args.String("executable") is null or "");
+
+        (string version, byte[]? rom, byte[]? keyboard) = LaunchRoms.Choose<(string, byte[]?, byte[]?)>(
             args,
             RomVariable,
             RomFolder,
             directory => LaunchRoms.Load(
-                () => (Tos(directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
+                () => (tos, TosChip(args, directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
                 Needed(model)),
-            () => throw new MissingRomsException(
-                $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} to "
-                    + $"{Needed(model)}.")).Roms;
+            () => canBuild
+                ? (BootRom, null, null)
+                : throw new MissingRomsException(
+                    $"The {model.Name} needs TOS's ROM, which the SDK can't build: set romDirectory or {RomVariable} "
+                        + $"to {Needed(model)}.")).Roms;
 
-        // Built out here, so that an error in the source isn't taken for one in the dumps.
-        return (rom, keyboard ?? StSdkModules.BuildKeyboard(args.FullPath("sdkRoms")));
+        // Built out here, so that an error in a source isn't taken for one in the dumps.
+        string? sources = args.FullPath("sdkRoms");
+        return (version, rom ?? StSdkModules.BuildBootRom(sources), keyboard ?? StSdkModules.BuildKeyboard(sources));
     }
+
+    // TOS's dump or the boot ROM's, or null for the SDK's build of the boot ROM.
+    private static byte[]? TosChip(JsonObject args, string directory, StModel model, string tos) =>
+        tos != BootRom
+            ? Tos(directory, model, tos)
+            : args.String("roms") != "dumps"
+                && Trs80Model3DebugTarget.Find(directory, [SetOf(model)], BootRomChip) is null
+                    ? null
+                    : Chip(directory, SetOf(model), BootRomChip, StSdkModules.BootRomSize);
 
     // The keyboard's dump, or null for the SDK's build.
     private static byte[]? KeyboardChip(JsonObject args, string directory, string set) =>

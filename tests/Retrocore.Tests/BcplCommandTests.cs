@@ -168,8 +168,11 @@ public class BcplCommandTests
             new BcplError(File: null, Line: null, "Not enough static space was reserved."),
             new BcplError("/work/hello.3", Line: null, "NoSuch is not defined in the files or the operating system."));
 
-        EmulatedBcplTools.LoaderErrors("WARNING -- the static v at   1455 is outside a static area\n", compiled).Should()
-            .Equal(new BcplError(File: null, Line: null, "the static v at   1455 is outside a static area."));
+        const string Outside = "the static v at   1455 is outside a static area";
+        const string Common = "Not enough COMMON space";
+        EmulatedBcplTools.LoaderErrors($"WARNING -- {Outside}\nWARNING -- {Common}\n", compiled).Should().Equal(
+            new BcplError(File: null, Line: null, $"{Outside}."),
+            new BcplError(File: null, Line: null, $"{Common}."));
     }
 
     /// <summary>

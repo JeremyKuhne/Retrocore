@@ -63,7 +63,7 @@ internal static class EmulatedAltoExecutive
     /// <param name="commands">The commands, as they would be typed.</param>
     /// <returns>The pack's image after the commands.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The pack has no files of the Alto's, lacks <c>Sys.Bk</c>, or never starts.
+    ///  The pack has no files of the Alto's, lacks <c>Sys.Bk</c>, never starts, or runs nothing.
     /// </exception>
     /// <exception cref="TimeoutException">A command never finished.</exception>
     internal static byte[] Run(byte[] image, IReadOnlyList<string> commands)

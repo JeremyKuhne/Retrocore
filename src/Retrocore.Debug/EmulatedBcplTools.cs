@@ -187,7 +187,7 @@ internal static partial class EmulatedBcplTools
     }
 
     // Finds the file and the line, from 1, of the source lines an error gives: the lines together, or the last alone.
-    // The line is null when they are in more than one place, and the file is then the source unless only one file has
+    // The line is null when they are in no place or more than one, and the file is then the source unless only one file has
     // them.
     private static (string File, int? Line) Locate(List<string> files, List<string> read, Func<string, string[]> text)
     {

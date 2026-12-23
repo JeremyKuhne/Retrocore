@@ -18,6 +18,16 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 | `PlusRom.Keyboard.asm` | The keyboard's driver | `$402568` to `$4026EB` |
 | `PlusRom.Events.asm` | The Operating System's event queue | `$4026EC` to `$402851` |
 | `PlusRom.FileQueue.asm` | The File Manager's queue, `HFSDispatch`, and asking for a disk | `$402852` to `$402C4F` |
+| `PlusRom.Volumes.asm` | The File Manager's volumes: mounting, checking, writing out, ejecting | `$402C50` to `$4035FB` |
+| `PlusRom.Directories.asm` | Finding the volume of a call, information about volumes, and working directories | `$4035FC` to `$403DA9` |
+| `PlusRom.FlatVolumes.asm` | The volumes of the first Macintoshes' file system | `$403DAA` to `$403FF1` |
+| `PlusRom.Files.asm` | Opening, making, renaming, moving and deleting files, and what the disk has about them | `$403FF2` to `$404ECD` |
+| `PlusRom.FileData.asm` | Reading and writing files, their marks and ends, and closing them | `$404ECE` to `$4055DF` |
+| `PlusRom.Space.asm` | The allocation blocks of both kinds of volume, and the extents | `$4055E0` to `$406043` |
+| `PlusRom.Catalog.asm` | A hierarchical volume's catalog | `$406044` to `$4066DB` |
+| `PlusRom.Trees.asm` | The B*-trees of the extents' and the catalog's files | `$4066DC` to `$407699` |
+| `PlusRom.Caches.asm` | The caches, and reading and writing the disk | `$40769A` to `$407D3F` |
+| `PlusRom.ScsiStart.asm` | Loading and starting the SCSI disks' drivers | `$407D40` to `$407E57` |
 | `PlusRom.Hardware.asm` | The chips' registers and the memory's top, as equates | |
 | `PlusRom.Variables.asm` | The low memory that *Inside Macintosh* doesn't list | |
 | `PlusRom.Parameters.asm` | Parameter blocks and codes that programs share | |
@@ -28,9 +38,11 @@ to its `SourceEnd` (`MacPlusRomSourceTests`). `PlusRom.cfg` places it at `$40000
 
 ## Sources and citations
 
+- **INSIDEMAC2**: *Inside Macintosh*, Volume II: the entries of a flat volume's directory.
 - **INSIDEMAC3**, **INSIDEMAC4**: *Inside Macintosh*, Volumes III and IV: the traps' names and what their routines take
   and return, low memory's names (appendices D and C), the chips' registers and their names (Volume III, chapter 2), the
-  parameter blocks and the system startup information.
+  parameter blocks, the system startup information, and the volumes' control blocks, what is on the disks, and the SCSI
+  Manager.
 - **MACTN86**, **MACTN87**: the *Macintosh Technical Notes*, for a few low-memory names that the volumes don't list, and
   note 38 for the commands of the debugger on the screen.
 - **GMFH**: the *Guide to the Macintosh Family Hardware*, for `HWCfgFlags`.
@@ -49,7 +61,13 @@ every other name is this source's own.
 3. **Checking.** The bytes, against the digest and the dump; the names in `Also:` sections, against the documents' text;
    what routines keep, by running them: from the reset to the search for a disk with Apple's ROM, and to the sad
    Macintosh with the source's own build (`RoutinesKeepWhatTheirSourceSays`); and by typing commands into the ROM's
-   debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`).
+   debugger, whose memory and registers then change as its source says (`ScreenDebuggerObeysItsCommands`). The File
+   Manager's volumes are checked by its calls, on a flat and on a hierarchical disk that start out with something wrong
+   (`VolumesKeepWhatTheirSourceSays`). Its files are checked the same way, with files that are made, written, compared,
+   moved and deleted, in many pieces and many at once, and the disk is then read by this project's own reader
+   (`FilesKeepWhatTheirSourceSays`): every routine of these modules that says what it keeps runs in one of the two
+   tests, but for `GetVolumeBlock`. `GetBlock`'s registers aren't checked, as it goes back into its caller before it
+   returns.
 
 ## Decisions
 
@@ -97,4 +115,62 @@ The drafter's, recorded for the owner's review.
   word and an `RTS`, at `$0B00`.
 - The keyboard's driver posts nothing for a key that has no character unless a program asks for it, one key at a time,
   with a byte that no document at hand describes (`NoCharacter`).
+- `MountVol` makes room when memory or the table of open files is full: it puts the first of the ROM's volumes that is
+  in a drive offline and tries again, as long as there is one.
+- A hierarchical volume that wasn't unmounted is checked when it is mounted, and so slower to mount: the root
+  directory's name, the counts, the next number and the allocation blocks of every file. Three bits of the volume's
+  attributes tell what was put right. A flat volume is checked each time.
+- A disk that comes back keeps its volume only if each of its open files is there with the same length. Otherwise it is
+  mounted as another volume.
+- Writing a volume out for the last time clears the catalog's file in its control block twice. The second time is
+  surely meant for the extents' file, whose number stays there.
+- The search for a file goes through a list of directories that a program's routine can change, before each search
+  (`SetSearchPath`). It isn't made for a call that gives a directory's number.
+- `SetVolInfo` takes the date of a volume's last change and then sets it to now.
+- A call that isn't of the hierarchical file system gets at most `$7C00` as a volume's blocks.
+- `CloseWD` doesn't check that the working directory is in use: for a free one it reads low memory, at `$4C`, as the
+  volume's file system.
+- An earlier `GetVolInfo`, from before the hierarchical file system, is still there, and nothing calls it.
+- `OpenRF` of a resource fork that is open already compares the wrong byte of the flags, so the new entry doesn't get
+  the length that the other one has now, but the one on the disk.
+- `GetFCBInfo` reads its index as a word, where *Inside Macintosh* has a long.
+- `GetFCBInfo` for a reference number (index 0) takes A2 as the volume, where `HFSDispatch` has left the routine's
+  address, so that the call gives a wrong volume and `extFSErr`, as if it were for another file system (from reading the
+  code). System 4.1 has its own `HFSDispatch`, and a test run with it got the right volume.
+- When a changed resource fork on a hierarchical volume is closed or written out, its first block gets a copy of the
+  file's name and most of its record in the catalog, in bytes that a resource file leaves for the system. Nothing in the
+  ROM reads them.
+- A tree's routines leave their return address and the registers on a second stack, and two of them lose their place on
+  it after an error, so that the machine goes on at a wrong address: `FindTreeRecord` when it can't get the node where
+  the record was the last time, which a test run showed with a wrong number, and `AddTreeRecord` when it can't get a
+  node above the one that it has changed, which is from reading the code. `AllocateBits` has the same mistake for an
+  error of the disk while it looks for a run of free blocks, also from reading.
+- The room that a tree's routine takes there is 4 bytes too short for a record of the levels above the leaves, so that
+  `AddTreeRecord` doesn't keep D1 when it splits a node.
+- `OpenTree` checks the number of levels by its high byte, so that it takes up to 2,303 where a path has room for 8.
+- A file still has a buffer of its own when the program gives one to `Open`, as for the 64K ROM. Its first 10 bytes are
+  the caches': which block it has, and whether that has changed. The cache is looked in first.
+- Once the extents' file has grown, `AddExtents` returns a wrong number for the bytes that it has set aside, which
+  `Allocate` gives to the program (from reading the code).
+- `TransferBlocks` returns with the zero flag set when the driver tells that there is no disk, so that `GetCacheBlock`
+  takes the block for read (from reading the code).
+- Closing a changed file goes by the reference number in the parameter block, which a call of `UnmountVol` doesn't have
+  (from reading the code).
+- The next five are from reading the code. For a name that ends by going up (`::`), `FindFile` gives the directory that
+  it went up from as the one that the file is in. `GetCatInfo` tells it as the parent, and `Delete` and `Rename` check
+  one directory and change the other.
+- `Read` and `SetFPos` with a place before the file's start return an error, but leave the file's mark there.
+- A write that starts after the file's last block, and in the middle of one, leaves what the cache's buffer had in the
+  part of that block before the start.
+- `RemoveTreeRecord` keeps the high word of its caller's D3 in the number of the root's node that it frees when a tree
+  loses a level, so that the node may stay marked as used. When it can't read a node it clears a bit of memory at A1.
+- `OpenWD`, `GetWDInfo` and the call to change the default directory, when they don't wait for the queue, may use the
+  volume of the last call's search: they don't note their trap word, by which a call with a directory's number has no
+  search.
+- `Rename` with a volume's name as the new one renames the volume, also when the old name goes on to a file.
+- `FlushTree` returns the file's place in the table as an error when the volume's disk isn't in a drive.
+- Writing out a cache doesn't stop at an error of the disk and doesn't tell it.
+- System 4.1 and System 6.0.8 have their own `FindBlocks` and `TakeCatalogWork`. The tests put the ROM's back.
+- A SCSI disk's driver gets the start of the disk's second block, where the partitions' map is, and a long of the first
+  block in D7, which *Inside Macintosh* calls unused. Only 256 bytes of each of the two blocks are read.
 - `FlushEvents` also has the widths of a font's characters looked up again (`LastExtraSpace`).

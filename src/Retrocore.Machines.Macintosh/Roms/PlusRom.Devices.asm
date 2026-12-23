@@ -172,8 +172,7 @@ ERROR_NO_RESOURCE = -192
 LOOK_IN_ROM = $FFFF
 
 ;; Entries in <DriverVectors>.
-;; Parameters:
-;;   name = the routine
+;; Parameters: name = the routine
 .macro DriverVector name
     .dbyt name - DriverVectors
 .endmacro
@@ -406,7 +405,7 @@ DriverVectors:
 ;; Finds a driver's device control entry for a call. For a number that the unit table has no entry for, it returns
 ;; <ERROR_BAD_UNIT> to the call's caller.
 ;; In: d2 = the driver's number, d5 = the parameter block, (a7) = the return address and then the call's D3 to D5, A2
-;; and A3
+;;   and A3
 ;; Out: a1 = the entry, a2 = its handle
 ;; Keeps: d0, d1, d3-d7, a0, a3-a7
 .proc FindEntry

@@ -96,7 +96,7 @@ public abstract class Ti99PeripheralCard
     /// <summary>
     ///  Gets whether the block's first bit is on, so the DSR ROM answers <c>&gt;4000</c>-<c>&gt;5FFF</c>.
     /// </summary>
-    public bool IsDsrSelected { get; private set; }
+    public bool IsDsrSelected { get; private protected set; }
 
     /// <summary>
     ///  Gets the memory area of <c>&gt;4000</c>-<c>&gt;5FFF</c> while the card is selected, which tells its DSR

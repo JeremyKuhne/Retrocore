@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
@@ -60,6 +61,7 @@ public class Ti99DebugTargetTests
                 "disks",
                 "rs232",
                 "speech",
+                "pcode",
                 "joysticks");
 
             target.Hardware()[2].Value.Should().Be("none");
@@ -67,7 +69,7 @@ public class Ti99DebugTargetTests
             target.Hardware()[6].Value.Should().Be("off");
             target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[9].Value.Should().Be("none");
-            target.Hardware()[12].Value.Should()
+            target.Hardware()[13].Value.Should()
                 .Be("controllers off; joystick 1 centered, joystick 2 centered");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
@@ -549,6 +551,62 @@ public class Ti99DebugTargetTests
             Ti99DebugTarget.LoadDiskDsr(folder, build: true).Should().Equal(
                 Ti99SdkModules.BuildDisk(),
                 "the SDK's build takes a missing set's place");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>pcodeCard</c> puts the P-Code card in the expansion box, with the memory expansion, which it needs,
+    ///  and its chips from MAME's <c>ti99_pcode</c> set; without a chip, or with one of the wrong size, it is refused.
+    /// </summary>
+    [TestMethod]
+    public void ThePcodeCardBringsTheMemoryExpansion()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_pcode")).FullName;
+            string[] groms = ["0.u11", "1.u13", "2.u14", "3.u16", "4.u19", "5.u20", "6.u21", "7.u22"];
+            for (int number = 0; number < groms.Length; number++)
+            {
+                byte[] grom = new byte[Tmc0430.Size];
+                grom[0] = (byte)number;
+                File.WriteAllBytes(Path.Join(set, $"pcode_grom{groms[number]}"), grom);
+            }
+
+            File.WriteAllBytes(Path.Join(set, "pcode_rom0.u1"), new byte[Ti99PcodeCard.RomSize]);
+            string paged = Path.Join(set, "pcode_rom1.u18");
+            File.WriteAllBytes(paged, new byte[Ti99PcodeCard.PagedRomSize]);
+
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["pcodeCard"] = true
+            };
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
+            {
+                target.Hardware()[12].Value.Should().Be("P-Code card");
+                target.Machine.ExpansionBox?.MemoryExpansion.Should().NotBeNull();
+                Ti99PcodeCard? card = target.Machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Single();
+                card?.Groms.Select(grom => (int)grom.Contents[0]).Should().Equal(0, 1, 2, 3, 4, 5, 6, 7);
+            }
+
+            args["memoryExpansion"] = false;
+            Action bare = () => Ti99DebugTarget.Launch(args);
+            bare.Should().Throw<ArgumentException>().WithMessage("*needs the memory expansion*");
+            args.Remove("memoryExpansion");
+
+            File.WriteAllBytes(paged, new byte[0x1000]);
+            Action wrongSize = () => Ti99DebugTarget.Launch(args);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*4096 bytes*");
+            File.Delete(paged);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*pcode_rom1.u18 is missing*");
         }
         finally
         {
@@ -1044,7 +1102,7 @@ public class Ti99DebugTargetTests
 
             LowRows(6).Should().Be(0b0_0011);
             LowRows(7).Should().Be(0b1_0101, "past half way pushes, as the keys do; half way doesn't");
-            target.Hardware()[12].Value.Should()
+            target.Hardware()[13].Value.Should()
                 .Be("controllers off; joystick 1 fire, left, joystick 2 fire, right, up");
 
             target.Dispose();

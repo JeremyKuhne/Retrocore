@@ -2345,6 +2345,11 @@
                 "default": false,
                 "description": "TI-99/4A: TI's RS232 card in the Peripheral Expansion System, at CRU >1300: two TMS 9902 serial ports, RS232/1 and RS232/2, and a parallel port. What a port sends goes to the file Record names in Retro Devices. Its ROM is MAME's ti99_rs232 set (rs232pio_dsr.u1), in romDirectory's folder or its ti99_rs232 or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
               },
+              "pcodeCard": {
+                "type": "boolean",
+                "default": false,
+                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Needs MAME's ti99_pcode set in romDirectory's folder or its ti99_pcode or ti99_4a folder, with roms as sdk if the console's set isn't there too."
+              },
               "speech": {
                 "type": "boolean",
                 "default": false,

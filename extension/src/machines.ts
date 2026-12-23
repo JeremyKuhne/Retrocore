@@ -793,6 +793,20 @@ const ti99Rs232: MachineChoice = {
     default: false
 };
 
+const ti99Pcode: MachineChoice = {
+    option: "pcodeCard",
+    label: "P-Code card",
+    values: [
+        { label: "None", detail: "The console's own title screen and TI BASIC", value: false },
+        {
+            label: "P-Code card",
+            detail: "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set",
+            value: true
+        }
+    ],
+    default: false
+};
+
 const ti99Speech: MachineChoice = {
     option: "speech",
     label: "Speech Synthesizer",
@@ -2019,7 +2033,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic"],
         dos: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2168,6 +2182,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
+    // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
+    if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;

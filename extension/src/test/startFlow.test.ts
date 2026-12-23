@@ -425,3 +425,15 @@ test("a Model I launch configuration's memory and ROM become its setup's options
     assert.deepEqual(setupFromConfiguration({ machine: "trs80-model1", ramKilobytes: 48, expansionInterface: true })?.options, {},
         "Level II's defaults are left out");
 });
+
+test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () => {
+    const ti = machine("ti99-4a");
+    const bare: Setup = { machineId: "ti99-4a", kind: "machine", options: {} };
+    const pcode = withOption(ti, bare, "pcodeCard", true);
+    assert.deepEqual(setupConfiguration(pcode).pcodeCard, true);
+    assert.equal(optionValue(ti, bare, "memoryExpansion"), false);
+    assert.equal(optionValue(ti, pcode, "memoryExpansion"), true);
+    assert.equal(refusal(ti, bare, "memoryExpansion", false), undefined);
+    assert.equal(refusal(ti, pcode, "memoryExpansion", false), "TI-99/4A has the P-Code card, so it keeps its memory expansion.");
+    assert.equal(refusal(ti, pcode, "pcodeCard", false), undefined);
+});

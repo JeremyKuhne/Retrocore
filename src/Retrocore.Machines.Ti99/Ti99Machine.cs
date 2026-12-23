@@ -411,9 +411,8 @@ public sealed class Ti99Machine
         Ti99MemoryArea.Dsr => ExpansionBox?.Cards.Any(card => card.IsDsrSelected) == true
             ? MemoryKind.Rom
             : MemoryKind.None,
-        Ti99MemoryArea.Rs232Dsr or Ti99MemoryArea.DiskDsr => OfSelectedCard(Ti99MemoryArea.Dsr) == area
-            ? MemoryKind.Rom
-            : MemoryKind.None,
+        Ti99MemoryArea.Rs232Dsr or Ti99MemoryArea.DiskDsr or Ti99MemoryArea.PcodeDsr =>
+            OfSelectedCard(Ti99MemoryArea.Dsr) == area ? MemoryKind.Rom : MemoryKind.None,
         Ti99MemoryArea.Sound => MemoryKind.Io,
         Ti99MemoryArea.SpeechRead or Ti99MemoryArea.SpeechWrite => Speech is null ? MemoryKind.None : MemoryKind.Io,
         Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,

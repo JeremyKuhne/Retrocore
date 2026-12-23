@@ -142,6 +142,23 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
+    ///  With the P-Code card the console starts the UCSD p-System in place of its title screen. TI's manual for the card
+    ///  gives it 30 to 60 seconds to start.
+    /// </summary>
+    [TestMethod]
+    public void ThePcodeCardStartsThePSystem()
+    {
+        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
+        Ti99Machine machine = Launch(new JsonObject { ["pcodeCard"] = true }).Machine;
+        for (int i = 0; i < 60 && !Screen(machine, offset: 0).Contains("Command:", StringComparison.Ordinal); i++)
+        {
+            machine.Run(Second);
+        }
+
+        Screen(machine, offset: 0).Should().StartWith("Command: E(dit, R(un").And.Contain("U.C.S.D.  p-System  IV.0");
+    }
+
+    /// <summary>
     ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion.
     /// </summary>
     [TestMethod]

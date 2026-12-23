@@ -496,6 +496,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
                 + "TMS 6100s, with the expansion box, if any, behind it.",
             []),
         new(
+            "pcode",
+            "P-Code",
+            _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
+            "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K memory "
+                + "expansion, with MAME's ti99_pcode set in romDirectory or its ti99_pcode or ti99_4a folder: the UCSD "
+                + "p-System's ROMs and GROMs, which start it at power-up.",
+            []),
+        new(
             "joysticks",
             "Joysticks",
             JoysticksText(),

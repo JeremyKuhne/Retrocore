@@ -31,6 +31,23 @@ internal sealed partial class Ti99DebugTarget
     private const string Rs232Dsr = "rs232pio_dsr.u1";
     private const string Rs232Set = "ti99_rs232";
 
+    // The P-Code card's chips, by MAME's names in its ti99_pcode set (mame -listroms ti99_pcode): the 4K ROM at >4000,
+    // the paged 8K ROM at >5000, then GROMs 0 to 7.
+    private const string PcodeSet = "ti99_pcode";
+    private static readonly (string Name, int Size)[] s_pcodeChips =
+    [
+        ("pcode_rom0.u1", Ti99PcodeCard.RomSize),
+        ("pcode_rom1.u18", Ti99PcodeCard.PagedRomSize),
+        ("pcode_grom0.u11", Tmc0430.Size),
+        ("pcode_grom1.u13", Tmc0430.Size),
+        ("pcode_grom2.u14", Tmc0430.Size),
+        ("pcode_grom3.u16", Tmc0430.Size),
+        ("pcode_grom4.u19", Tmc0430.Size),
+        ("pcode_grom5.u20", Tmc0430.Size),
+        ("pcode_grom6.u21", Tmc0430.Size),
+        ("pcode_grom7.u22", Tmc0430.Size)
+    ];
+
     // The Speech Synthesizer's two 16K speech ROMs, by MAME's names in its ti99_speech set (mame -listroms
     // ti99_speech), the first the vocabulary's first 16 KB (the model's reading).
     private static readonly string[] s_speechRoms = ["cd2325a.u2a", "cd2326a.u2b"];
@@ -41,7 +58,8 @@ internal sealed partial class Ti99DebugTarget
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
-    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, the Speech
+    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its
+    ///  P-Code card, with the memory expansion it needs, when <c>pcodeCard</c> is true, the Speech
     ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game
     ///  controllers move the joysticks unless <c>controllers</c> is false.
     /// </summary>
@@ -80,6 +98,10 @@ internal sealed partial class Ti99DebugTarget
     ///   (<see cref="Ti99SerialPort"/>).
     ///  </para>
     ///  <para>
+    ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
+    ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder. The console starts the p-System in them at power-up.
+    ///  </para>
+    ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
     ///   <c>cd2326a.u2b</c>, in the console's ROM folder or its <c>ti99_speech</c> or <c>ti99_4a</c> folder. It plugs
     ///   into the console with the expansion box, if any, behind it (<see cref="Ti99SpeechSynthesizer"/>).
@@ -114,7 +136,14 @@ internal sealed partial class Ti99DebugTarget
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
         string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
-        if (args.Bool("memoryExpansion") == true)
+        bool pcodeCard = args.Bool("pcodeCard") == true;
+        bool memoryExpansion = args.Bool("memoryExpansion") ?? pcodeCard;
+        if (pcodeCard && !memoryExpansion)
+        {
+            throw new ArgumentException("pcodeCard needs the memory expansion: leave memoryExpansion out or true.");
+        }
+
+        if (memoryExpansion)
         {
             cards.Add(new Ti99MemoryExpansion());
         }
@@ -134,6 +163,11 @@ internal sealed partial class Ti99DebugTarget
         if (args.Bool("rs232Card") == true)
         {
             cards.Add(new Ti99Rs232Card(LoadRs232Dsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
+        }
+
+        if (pcodeCard)
+        {
+            cards.Add(LoadPcodeCard(deviceRoms));
         }
 
         if (cards.Count > 0)
@@ -327,6 +361,38 @@ internal sealed partial class Ti99DebugTarget
         return rom.Length == Ti99Rs232Card.DsrRomSize
             ? rom
             : throw new ArgumentException($"{path} has {rom.Length} bytes; the RS232 card's DSR ROM has 4 KB.");
+    }
+
+    /// <summary>
+    ///  Makes the P-Code card from its ROMs' and GROMs' dumps in the console's ROM folder, or in its
+    ///  <c>ti99_pcode</c> folder or the <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when there is none.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
+    internal static Ti99PcodeCard LoadPcodeCard(string? directory)
+    {
+        const string Needed = $"MAME's {PcodeSet} set";
+        if (directory is null)
+        {
+            throw new ArgumentException($"The P-Code card needs {Needed}: set romDirectory to its folder.");
+        }
+
+        string[] folders = [directory, Path.Join(directory, PcodeSet), Path.Join(directory, "ti99_4a")];
+        byte[][] chips = [.. s_pcodeChips.Select(Chip)];
+        return new(chips[0], chips[1], chips[2..]);
+
+        byte[] Chip((string Name, int Size) chip)
+        {
+            string path = folders.Select(folder => Path.Join(folder, chip.Name)).FirstOrDefault(File.Exists)
+                ?? throw new ArgumentException(
+                    $"The P-Code card needs {Needed}: {Path.Join(directory, chip.Name)} is missing.");
+
+            byte[] contents = File.ReadAllBytes(path);
+            return contents.Length == chip.Size
+                ? contents
+                : throw new ArgumentException($"{path} has {contents.Length} bytes; the chip has {chip.Size}.");
+        }
     }
 
     // The first byte of a DSR ROM's standard header.

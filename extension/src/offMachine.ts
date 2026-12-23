@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
+import { atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -473,6 +473,8 @@ export class OffMachine {
         if (basicOut !== undefined) return basicOut;
         const diskOut = dragonDiskRefusal(this.name ?? "The machine", configuration, option, value);
         if (diskOut !== undefined) return diskOut;
+        const memoryOut = pcodeMemoryRefusal(this.name ?? "The machine", configuration, option, value);
+        if (memoryOut !== undefined) return memoryOut;
         // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
         // the file. A project target's launch of a machine file is refused outright: the host gives it its target's catalog machine and
         // options, over the file, in more ways than are worth following here.

@@ -228,7 +228,7 @@ public sealed partial class BasicProgram
 
                 if (go && word is "TO" or "SUB") { word = word == "SUB" ? "GOSUB" : "GOTO"; }
                 int jump = Array.FindIndex(jumps, candidate => candidate.Word == word);
-                if (jump >= 0) { index = Targets(text, index, jumps[jump], labels, references); }
+                if (jump >= 0) { index = Targets(text, index, jumps[jump], labels, references, tail: extended); }
                 go = word == "GO";
                 continue;
             }
@@ -375,14 +375,16 @@ public sealed partial class BasicProgram
     private static bool InName(char character, bool periods) =>
         char.IsAsciiLetterOrDigit(character) || (periods && character == '.');
 
-    // Reads the line numbers and labels after a jump word: one, or a list after GOTO and GOSUB.
+    // Reads the line numbers and labels after a jump word: one, or a list after GOTO and GOSUB. With tail, a ! starts a
+    // remark, as in Extended BASIC.
     private static int Targets(
         string text,
         int at,
         (string Word, bool List, bool Required) jump,
         IReadOnlyDictionary<string, BasicLabel> labels,
         List<(int, int, string, bool, string)> references,
-        bool bbc = false)
+        bool bbc = false,
+        bool tail = false)
     {
         while (true)
         {
@@ -395,6 +397,7 @@ public sealed partial class BasicProgram
                 int next = SkipSpaces(text, end);
                 bool alone = next >= text.Length
                     || text[next] == ':'
+                    || (tail && text[next] == '!')
                     || StartsWord(text, next, "ELSE")
                     || (bbc && BbcWordAt(text, next) is "ELSE" or "REM")
                     || (jump.List && text[next] == ',');

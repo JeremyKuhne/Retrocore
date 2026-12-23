@@ -240,12 +240,14 @@ public sealed class TiExtendedBasicDialectTests
     public void LabelsAreLineNumbers()
     {
         const string Text = "failed:\n10 END\nform:\n20 IMAGE #\n30 ON ERROR failed :: PRINT USING form:1 ! GOTO x\n"
-            + "40 SUB failed\n50 GO SUB form\n";
+            + "40 SUB failed\n50 GO SUB form\n60 IF A THEN failed ! B\n70 RETURN form!\n";
 
         BasicProgram program = Parse(Text);
         Dialect.Detokenize(program.Lines[2].Tokens.Span).Should().Be("ON ERROR 10 :: PRINT USING 20:1 ! GOTO x");
         Dialect.Detokenize(program.Lines[3].Tokens.Span).Should().Be("SUB FAILED");
         Dialect.Detokenize(program.Lines[4].Tokens.Span).Should().Be("GO SUB 20");
+        Dialect.Detokenize(program.Lines[5].Tokens.Span).Should().Be("IF A THEN 10 ! B");
+        Dialect.Detokenize(program.Lines[6].Tokens.Span).Should().Be("RETURN 20 !");
     }
 
     private static string Refusal(string line) =>

@@ -2252,7 +2252,7 @@
                   9600
                 ],
                 "default": 9600,
-                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
+                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too, and the MIO's serial port. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
               },
               "console": {
                 "type": "string",

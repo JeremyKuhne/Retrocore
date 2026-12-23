@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Imsai;
 ///   The serial port's UART, a TMS6011, needs no setting up: jumpers give its rate and format, 8 data bits and 2 stop
 ///   bits. Nothing is connected to the parallel ports, so their outputs are kept and their inputs read $FF. Status bit 4
 ///   shows that the chosen port's output was written or, with control bit 6, that its input was read; only a device
-///   would clear either (pages 2-25 and 2-26), so here they stay set until a reset.
+///   would clear either (pages 2-25 and 2-26), so here they stay set. A reset is taken to leave them.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiMio : ISerialLine
@@ -172,8 +172,6 @@ public sealed class ImsaiMio : ISerialLine
     internal void Reset()
     {
         _control = 0;
-        Array.Clear(_written);
-        Array.Clear(_taken);
         _uart.Reset();
         Cassette.Reset();
     }

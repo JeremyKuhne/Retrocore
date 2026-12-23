@@ -72,6 +72,11 @@ public sealed class ImsaiDebugTargetTests
 
         Action noBoard = () => ImsaiDebugTarget.Launch(new JsonObject { ["cassette"] = "program.tap" });
         noBoard.Should().Throw<ArgumentException>().WithMessage("A cassette needs the MIO (mio).");
+        JsonArray intervals = [1, 1.04, 10];
+        Action between = () => ImsaiDebugTarget.Launch(new JsonObject { ["clockIntervals"] = intervals });
+        between.Should().Throw<ArgumentException>().WithMessage("The PIC-8's clock has three intervals*");
+        Action noLevels = () => ImsaiDebugTarget.Launch(new JsonObject { ["interruptLevels"] = 6 });
+        noLevels.Should().Throw<ArgumentException>().WithMessage("interruptLevels must be an object.");
         Action tooMuch = () => ImsaiDebugTarget.Launch(new JsonObject { ["ramKilobytes"] = 65 });
         tooMuch.Should().Throw<ArgumentException>().WithMessage("RAM must be 1 to 64 KB.");
     }

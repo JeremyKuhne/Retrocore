@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Imsai;
 ///  <para>
 ///   The board has no motor control. The recorder's operator is taken to press PLAY as a program turns the read circuit
 ///   on, and to stop the tape once a tenth of a second passes with a byte not read, so a program that reads one file
-///   leaves the tape before the next.
+///   leaves the tape before the next. Writing the control port or reading the data starts it again.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiCassette : S100Cassette

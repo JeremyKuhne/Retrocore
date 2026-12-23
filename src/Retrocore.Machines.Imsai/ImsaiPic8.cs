@@ -19,18 +19,18 @@ namespace Retrocore.Machines.Imsai;
 ///   One output port controls it. Bits 0 to 2 are the current priority, complemented: only a request of a higher level
 ///   interrupts, and 7 is the highest. Bit 3 at 0 turns that comparison off, so a request of any level does, 0 included.
 ///   Bits 4 to 6 each start one of three interval rates, and bit 7 drives a transistor for the user's circuit. Level
-///   <c>n</c> restarts at <c>n * 8</c>. The 8214 keeps no request that goes away, and after each interrupt it
-///   gives no other until the port is written again.
+///   <c>n</c> restarts at <c>n * 8</c>. A request that ends before it interrupts is lost. One that interrupts is
+///   held until the CPU acknowledges it, and no other follows until the port is written again.
 ///  </para>
 ///  <para>
 ///   The user manual says the opposite of bit 3: that a 1 overrides the comparison. The 8214's input is active low, and
-///   IMSAI's own CP/M writes $09 for "as though a level 6 interrupt is running", with "channel 7 left active", so its
-///   page 10-13 is taken for a mistake.
+///   IMSAI's own CP/M writes $09 for "AS THO A LEVEL 6 INT IS RUNNING", with "CHANNEL 7 IS LEFT ACTIVE", so its page
+///   10-13 is taken for a mistake.
 ///  </para>
 ///  <para>
-///   The clock's request alternates: a period's end asks for an interrupt, and the next, if the CPU has not
-///   acknowledged one meanwhile, takes the request away. Any acknowledge clears it. The three rates' gates are taken to
-///   be ORed, from the board's parts (a 7400 and a 7410) and from the manual's example of two at once.
+///   The clock's request alternates: a period's end asks for an interrupt, and the next takes the request away if it
+///   has not interrupted. Any acknowledge clears it. The three rates' gates are taken to be ORed, from the board's
+///   parts (a 7400 and a 7410) and from the manual's example of two at once.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiPic8
@@ -122,7 +122,8 @@ public sealed class ImsaiPic8
         if (asks != _requests) { processor.Signals ^= I8080Signals.InterruptRequest; }
     }
 
-    // The 8214's comparator, whose output latches the request and its level until the port is written.
+    // The 8214's comparator, whose output latches the request and its level until the acknowledge. Only the port's
+    // next write lets it latch another.
     private void Compare(int level)
     {
         int current = ~_control & 0x07;

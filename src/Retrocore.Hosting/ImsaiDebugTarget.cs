@@ -107,7 +107,7 @@ internal sealed partial class ImsaiDebugTarget
                 UpperCase = args.Bool("upperCase") ?? false,
                 MemoryProtection = args.Bool("memoryProtection") ?? false,
                 PriorityInterrupts = args.Bool("priorityInterrupts") ?? false,
-                InterruptLevels = Levels(args.Object("interruptLevels")),
+                InterruptLevels = Levels(args["interruptLevels"]),
                 ClockIntervals = ClockIntervals(args["clockIntervals"]),
                 Mio = (args.String("mio") ?? "none") switch
                 {
@@ -131,8 +131,9 @@ internal sealed partial class ImsaiDebugTarget
         return new(machine) { SdkFirmware = firmware is null, FastCassette = args.Bool("fastCassette") ?? true };
     }
 
-    private static ImsaiInterruptLevels Levels(JsonObject? args)
+    private static ImsaiInterruptLevels Levels(JsonNode? args)
     {
+        if (args is not (null or JsonObject)) { throw new ArgumentException("interruptLevels must be an object."); }
         ImsaiInterruptLevels levels = new();
         return args is null
             ? levels
@@ -143,19 +144,20 @@ internal sealed partial class ImsaiDebugTarget
                 args.Int("serialB") ?? levels.SerialB);
     }
 
-    // The launch gives milliseconds, and the board counts tenths.
     private static IReadOnlyList<int> ClockIntervals(JsonNode? args) => args switch
     {
         null => new ImsaiConfiguration().ClockIntervals,
-        JsonArray given =>
-        [
-            .. given.Select(
-                item => double.TryParse(item?.ToString(), CultureInfo.InvariantCulture, out double milliseconds)
-                    ? (int)Math.Round(milliseconds * 10)
-                    : 0)
-        ],
+        JsonArray given => [.. given.Select(Tenths)],
         _ => throw new ArgumentException("clockIntervals must be an array of three intervals in milliseconds.")
     };
+
+    // The launch gives milliseconds, and the board counts tenths. 0, which is no interval, stands for anything between.
+    private static int Tenths(JsonNode? interval)
+    {
+        if (!double.TryParse(interval?.ToString(), CultureInfo.InvariantCulture, out double milliseconds)) { return 0; }
+        double tenths = Math.Round(milliseconds * 10);
+        return Math.Abs((milliseconds * 10) - tenths) < 0.001 ? (int)tenths : 0;
+    }
 
     /// <summary>
     ///  Runs the machine until CP/M shows its prompt, and types a command at it (<see cref="CpmPrompt"/>).

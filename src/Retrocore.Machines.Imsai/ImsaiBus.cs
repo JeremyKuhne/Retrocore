@@ -14,9 +14,9 @@ namespace Retrocore.Machines.Imsai;
 /// <remarks>
 ///  <para>
 ///   Addresses past the RAM, and ports no board answers, read $FF, as the MPU-A's pull-ups leave the bus. The SIO 2 is
-///   at port 0, where IMSAI's software expects it, with the terminal on channel A, unless the MIO takes both. <c>IN $FF</c> reads the panel's high
-///   8 switches, and <c>OUT $FF</c> sets its 8 PROGRAMMED OUTPUT lights. The PIC-8 has no reset line in its manual, so
-///   RESET leaves it as it is.
+///   at port 0, where IMSAI's software expects it, with the terminal on channel A, unless the MIO takes both. <c>IN
+///   $FF</c> reads the panel's high 8 switches, and <c>OUT $FF</c> sets its 8 PROGRAMMED OUTPUT lights. The PIC-8 has
+///   no reset line in its manual, so RESET leaves it as it is.
 ///  </para>
 /// </remarks>
 public sealed class ImsaiBus : IS100Bus

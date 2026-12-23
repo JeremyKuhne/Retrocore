@@ -21,15 +21,17 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
     private readonly byte[] _wave;
     private readonly int _rate;
     private readonly int _frame;
+    private readonly int _volume;
     private readonly bool _isInverted;
     private readonly byte[][] _headers;
 
-    private CocoWaveFiles(byte[] wave, WaveFile file, List<(TapeRecording Recording, byte[] Header)> found, bool isInverted)
+    private CocoWaveFiles(byte[] wave, WaveFile file, List<(TapeRecording Recording, byte[] Header)> found, int volume, bool isInverted)
         : base(file.FrameBytes(), [.. found.Select(each => each.Recording)])
     {
         _wave = wave;
         _rate = file.SampleRate;
         _frame = file.FrameLength;
+        _volume = volume;
         _isInverted = isInverted;
         _headers = [.. found.Select(each => each.Header)];
         if (file.Truncation is { } truncation) { Report(truncation); }
@@ -43,24 +45,30 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
     /// <exception cref="InvalidDataException">The WAV file is of a kind that is not read.</exception>
     internal static CocoWaveFiles? OpenWave(byte[] wave)
     {
-        (List<(TapeRecording Recording, byte[] Header)> found, bool isInverted) = Find(wave);
-        return found.Count == 0 ? null : new(wave, WaveFile.Read(wave), found, isInverted);
+        (List<(TapeRecording Recording, byte[] Header)> found, int volume, bool isInverted) = Find(wave);
+        return found.Count == 0 ? null : new(wave, WaveFile.Read(wave), found, volume, isInverted);
     }
 
-    private static (List<(TapeRecording Recording, byte[] Header)> Files, bool IsInverted) Find(byte[] wave)
+    private static (List<(TapeRecording Recording, byte[] Header)> Files, int Volume, bool IsInverted) Find(byte[] wave)
     {
         WaveFile file = WaveFile.Read(wave);
-        (byte[] bytes, int[] frames, bool isInverted) = CocoSound.Read(new(wave));
+        (byte[] bytes, int[] frames, int volume, bool isInverted) = CocoSound.Read(new(wave));
 
         // The reader takes only a tape that starts with a leader, and a recording can start with noise.
         int first = bytes.AsSpan().IndexOf(CocoTape.Leader);
-        if (first < 0) { return ([], isInverted); }
+        if (first < 0) { return ([], volume, isInverted); }
         IReadOnlyList<TapeRecording> read = CocoTapeReader.Read(bytes[first..]);
         List<(TapeRecording Recording, byte[] Header)> files = [];
         for (int index = 0; index < read.Count; index++)
         {
             TapeRecording recording = read[index];
             int name = first + (recording.NameAt ?? recording.Start);
+            int leader = name - 4;
+            while (leader > first + recording.Start && bytes[leader - 1] == CocoTape.Leader)
+            {
+                leader--;
+            }
+
             int end = index + 1 == read.Count ? file.Frames : frames[first + recording.End];
             TapeRecording sound = recording with
             {
@@ -68,14 +76,14 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
                 End = end * file.FrameLength,
 
                 // The block's leader, and its checksum's end.
-                NameAt = frames[first + (index == 0 ? 0 : recording.Start)] * file.FrameLength,
+                NameAt = frames[leader] * file.FrameLength,
                 HeaderEnd = frames[name + CocoTapeReader.HeaderLength + 1] * file.FrameLength
             };
 
             files.Add((sound, bytes[name..(name + CocoTapeReader.HeaderLength)]));
         }
 
-        return (files, isInverted);
+        return (files, volume, isInverted);
     }
 
     /// <inheritdoc/>
@@ -112,7 +120,7 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
     /// <inheritdoc/>
     protected override byte[] Record(string name, ReadOnlySpan<byte> contents, MediaFileOptions options, TapeRecording? there)
     {
-        // The machine has 64K of memory, and this much already takes over 20 minutes to play.
+        // A program is at most the machine's memory, 64K. Text can be longer, and this much takes over 20 minutes to play.
         const int Most = 0x40000;
         if (contents.Length > Most)
         {
@@ -164,23 +172,10 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
             throw new InvalidDataException("The file's sound would be larger than a recording can be here.");
         }
 
-        int channel = file.LoudestChannel();
-        int lowest = 0;
-        int highest = 0;
-        for (int frame = 0; frame < file.Frames; frame++)
-        {
-            int sample = file.Sample(frame, channel);
-            lowest = Math.Min(lowest, sample);
-            highest = Math.Max(highest, sample);
-        }
-
-        const int Quietest = 4000;
-        const int Loudest = 30_000;
-        int volume = Math.Clamp((highest - lowest) / 2, Quietest, Loudest);
         byte[] sound = new byte[samples.Count * _frame];
         for (int frame = 0; frame < samples.Count; frame++)
         {
-            file.PutFrame(sound.AsSpan(frame * _frame, _frame), (short)(samples[frame] * volume));
+            file.PutFrame(sound.AsSpan(frame * _frame, _frame), (short)(samples[frame] * _volume));
         }
 
         return sound;

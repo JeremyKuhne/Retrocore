@@ -16,7 +16,12 @@ namespace Retrocore.Tests;
 [TestClass]
 public class CocoWaveVolumeTests
 {
-    private static readonly byte[] s_code = [.. Enumerable.Range(0, 600).Select(index => (byte)((index * 37) ^ (index >> 3)))];
+    // With as many $55 bytes in a row as a leader could have.
+    private static readonly byte[] s_code =
+    [
+        .. Enumerable.Range(0, 600).Select(index => index is >= 100 and < 160 ? (byte)0x55 : (byte)((index * 37) ^ (index >> 3)))
+    ];
+
     private static readonly byte[] s_text = Encoding.ASCII.GetBytes("MILK\rEGGS\r");
 
     // CODE from $3000 and NOTE, a text file with a leader before every block.
@@ -119,6 +124,151 @@ public class CocoWaveVolumeTests
         tape[first + 255 + 6] = 0xFF;
         ITapeVolume volume = Open(CocoTapeCodec.ToWave(new(tape)));
         volume.List().Single().Problem.Should().Contain("something that is no block");
+    }
+
+    /// <summary>
+    ///  Lost sound that is as long as many of a block's bytes takes nothing of the next file with it.
+    /// </summary>
+    [TestMethod]
+    public void ALongDropoutLeavesTheNextFile()
+    {
+        byte[] wave = CocoTapeCodec.ToWave(new(Tape()));
+        ITapeVolume whole = Open(wave);
+        int note = 44 + ((int)(whole.Parts[1].Start.TotalSeconds * CocoTapeCodec.SampleRate) * 2);
+
+        // CODE's last block is 90 bytes, half a second, and is before the end block and half a second of silence.
+        wave.AsSpan(note - 44100 - 100_000, 60_000).Clear();
+        ITapeVolume tape = Open(wave);
+        Names(tape).Should().Equal("CODE", "NOTE");
+        tape.List()[0].Problem.Should().NotBeNull();
+        tape.Read("NOTE").Should().Equal(s_text);
+    }
+
+    /// <summary>
+    ///  A recording that lost sound, or has more, anywhere either refuses a change or keeps the other files as they read.
+    /// </summary>
+    [TestMethod]
+    public void DamagedRecordingsKeepTheirOtherFiles()
+    {
+        byte[] sound = CocoTapeCodec.ToWave(new([.. Tape(), .. CocoTape.Write("LAST", 0x4000, [1, 2, 3], 0x4000)]));
+        Random random = new(1);
+        for (int round = 0; round < 40; round++)
+        {
+            List<byte> bytes = [.. sound];
+            int at = 44 + (random.Next((sound.Length - 44) / 2) * 2);
+            int length = Math.Min(random.Next(1, 40_000) * 2, bytes.Count - at);
+            switch (random.Next(3))
+            {
+                case 0:
+                    bytes.RemoveRange(at, length);
+                    break;
+                case 1:
+                    bytes.InsertRange(at, new byte[length]);
+                    break;
+                default:
+                    bytes.InsertRange(at, bytes[^length..]);
+                    break;
+            }
+
+            byte[] wave = WaveFile.Replace(sound, bytes.ToArray().AsSpan(44));
+            if (MediaRecognizer.Read(wave, "wav").Single().Volumes is not [ITapeVolume tape])
+            {
+                continue;
+            }
+
+            string[] paths = [.. tape.List().Select(file => file.Path)];
+            int index = random.Next(paths.Length);
+            int place = random.Next(paths.Length);
+            string[] kept = [.. paths.Where((_, each) => each != index).Select(path => Contents(tape, path))];
+            List<string> moved = [.. kept];
+            moved.Insert(place, Contents(tape, paths[index]));
+            Changed(() => tape.Delete(paths[index]), kept);
+            Changed(() => tape.Move(paths[index], place), [.. moved]);
+        }
+
+        static void Changed(Func<byte[]> change, string[] contents)
+        {
+            byte[] wave;
+            try
+            {
+                wave = change();
+            }
+            catch (IOException)
+            {
+                return;
+            }
+
+            ITapeVolume tape = Open(wave);
+            tape.List().Select(file => Contents(tape, file.Path)).Should().Equal(contents);
+        }
+
+        static string Contents(ITapeVolume tape, string path) =>
+            tape.List().Single(file => file.Path == path).Length is null ? "none" : Convert.ToHexString(tape.Read(path));
+    }
+
+    /// <summary>
+    ///  Hiss far from the tape's sound is not taken for bytes, and a click does not make a new file loud.
+    /// </summary>
+    [TestMethod]
+    public void NoiseIsNotTheTapes()
+    {
+        const int Rate = 44100;
+        const int Volume = 3000;
+        byte[] sound = CocoTapeCodec.ToWave(new(Tape()));
+        int hiss = Rate * 20;
+        int frames = (sound.Length - 44) / 2;
+        byte[] wave = WaveFile.Create(hiss + frames, Rate);
+        Random random = new(1);
+        for (int frame = 0; frame < hiss; frame++)
+        {
+            WaveFile.Put(wave, frame, (short)random.Next(-500, 500));
+        }
+
+        WaveFile source = WaveFile.Read(sound);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            WaveFile.Put(wave, hiss + frame, (short)(Math.Sign(source.Sample(frame)) * Volume));
+        }
+
+        WaveFile.Put(wave, Rate, short.MaxValue);
+        ITapeVolume tape = Open(wave);
+        tape.Problems.Should().BeEmpty();
+        byte[] added = tape.Write("MORE", s_text);
+        Open(added).Problems.Should().BeEmpty();
+        WaveFile changed = WaveFile.Read(added);
+        Enumerable.Range(hiss + frames, changed.Frames - hiss - frames).Max(frame => WaveFile.Read(added).Sample(frame)).Should().BeInRange(2800, 3200);
+    }
+
+    /// <summary>
+    ///  Sound before the first file that lists stays when that file is renamed or replaced.
+    /// </summary>
+    [TestMethod]
+    public void WhatIsBeforeTheFirstFileStays()
+    {
+        // The first name block has a wrong type, so its data are of no file.
+        byte[] tape = [.. CocoTape.Write("LOST", 0x3000, [1, 2, 3], 0x3000), .. CocoTape.Write("CODE", 0x3000, s_code, 0x3001)];
+        tape[tape.AsSpan().IndexOf((byte)0x3C) + 1] = 0x20;
+        byte[] wave = CocoTapeCodec.ToWave(new(tape));
+        ITapeVolume volume = Open(wave);
+        Names(volume).Should().Equal("CODE");
+        int kept = (int)(CocoTapeCodec.SampleRate * 2.5) * 2;
+        foreach (byte[] changed in (byte[][])[volume.Rename("CODE", "GAME"), volume.Write("CODE", volume.Read("CODE"), overwrite: true)])
+        {
+            changed.AsSpan(44, kept).SequenceEqual(wave.AsSpan(44, kept)).Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    ///  A recording of many damaged blocks opens in the time that its length takes.
+    /// </summary>
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = false)]
+    public void ManyBadBlocksAreRead()
+    {
+        byte[] name = CocoTape.Write("CODE", 0x3000, s_code, 0x3001);
+        byte[] bad = [0x55, 0x3C, 0x01, 0x00, 0x00];
+        byte[] tape = [.. name, .. Enumerable.Repeat(bad, 24_000).SelectMany(block => block)];
+        Names(Open(CocoTapeCodec.ToWave(new(tape)))).Should().Equal("CODE");
     }
 
     /// <summary>

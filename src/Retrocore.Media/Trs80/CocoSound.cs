@@ -29,23 +29,26 @@ internal static class CocoSound
     /// <param name="tape">The recording.</param>
     /// <returns>
     ///  The bytes as a <c>.cas</c> image has them, the frame that each starts at with the end of the last one after them,
-    ///  and whether the recording has its waves upside down, as some recorders make them.
+    ///  how far the waves of its blocks go to each side of their middle, and whether they are upside down, as some
+    ///  recorders make them.
     /// </returns>
-    internal static (byte[] Bytes, int[] Frames, bool IsInverted) Read(WaveTape tape)
+    internal static (byte[] Bytes, int[] Frames, int Volume, bool IsInverted) Read(WaveTape tape)
     {
         ulong[] levels = tape.Levels();
-        (byte[] Bytes, int[] Frames, int Good) upright = Read(tape, levels, isInverted: false);
-        (byte[] Bytes, int[] Frames, int Good) inverted = Read(tape, levels, isInverted: true);
+        (byte[] Bytes, int[] Frames, int Volume, int Good) upright = Read(tape, levels, isInverted: false);
+        (byte[] Bytes, int[] Frames, int Volume, int Good) inverted = Read(tape, levels, isInverted: true);
         return inverted.Good > upright.Good
-            ? (inverted.Bytes, inverted.Frames, true)
-            : (upright.Bytes, upright.Frames, false);
+            ? (inverted.Bytes, inverted.Frames, inverted.Volume, true)
+            : (upright.Bytes, upright.Frames, upright.Volume, false);
     }
 
-    private static (byte[] Bytes, int[] Frames, int Good) Read(WaveTape tape, ulong[] levels, bool isInverted)
+    private static (byte[] Bytes, int[] Frames, int Volume, int Good) Read(WaveTape tape, ulong[] levels, bool isInverted)
     {
-        (List<bool> bits, List<int> frames, List<bool> loud) = Bits(tape, levels, isInverted);
+        (List<bool> bits, List<int> frames, List<int> sizes) = Bits(tape, levels, isInverted);
         List<byte> bytes = [];
         List<int> starts = [];
+        List<bool> loud = Loud(sizes, frames, tape.SampleRate);
+        List<int> tapes = [];
         int good = 0;
         int at = 0;
         while (NextBlock(bits, at) is { } block)
@@ -56,12 +59,32 @@ internal static class CocoSound
             Take(at + ((leader - at) % 8), leader, isLoose: true);
             Take(leader, block.Start);
 
-            // One with a wrong byte can have its length wrong, and is not to take in a whole one after it.
+            // One that lost some of its sound seems to go on into the next one.
             int end = block.End;
-            if (block.IsGood) { good++; }
-            else if (NextBlock(bits, block.Start + 8, isGood: true) is { } next && next.Start < end)
+            if (block.IsGood)
             {
-                end = next.Start - 8 - ((next.Start - block.Start) % 8);
+                // The wrong way up, a repeated pattern can look like blocks of nothing.
+                if (block.End - block.Start > 32) { good++; }
+                tapes.AddRange(sizes[block.Start..block.End]);
+            }
+            else if (NextBlock(bits, block.Start + 8, isGood: true, before: end) is { } next)
+            {
+                end = next.Start - 8;
+                while (end - 8 >= block.Start + 8 && ByteAt(bits, end - 8) == CocoTape.Leader)
+                {
+                    end -= 8;
+                }
+
+                // It is given as so many bytes of no block that a reader notes them.
+                const int Noted = 32;
+                for (int index = 0; index < Math.Max(Noted, (end - block.Start) / 8); index++)
+                {
+                    bytes.Add(0xFF);
+                    starts.Add(frames[Math.Min(block.Start + (index * 8), end)]);
+                }
+
+                at = end;
+                continue;
             }
 
             Take(block.Start, end);
@@ -70,7 +93,8 @@ internal static class CocoSound
 
         Take(at, bits.Count, isLoose: true);
         starts.Add(starts.Count == 0 ? 0 : frames[Math.Min(at + ((bits.Count - at) / 8 * 8), bits.Count)]);
-        return ([.. bytes], [.. starts], good);
+        tapes.Sort();
+        return ([.. bytes], [.. starts], tapes.Count == 0 ? 0 : tapes[tapes.Count / 2] / 2, good);
 
         void Take(int from, int to, bool isLoose = false)
         {
@@ -84,9 +108,9 @@ internal static class CocoSound
         }
     }
 
-    // Each cycle as a bit, and the frame it starts at, with the end of the last one after them, and whether it is as loud
-    // as a tape's sound near it. Silence is no bit, nor is a cycle that it stretches.
-    private static (List<bool> Bits, List<int> Frames, List<bool> Loud) Bits(WaveTape tape, ulong[] levels, bool isInverted)
+    // Each cycle as a bit, and the frame it starts at, with the end of the last one after them, and how far it goes
+    // from its lowest to its highest. Silence is no bit, nor is a cycle that it stretches.
+    private static (List<bool> Bits, List<int> Frames, List<int> Sizes) Bits(WaveTape tape, ulong[] levels, bool isInverted)
     {
         const double Longest = 2;
         double one = (double)tape.SampleRate / OneHertz;
@@ -123,18 +147,18 @@ internal static class CocoSound
             highest = sample;
         }
 
-        List<bool> loud = Loud(sizes, frames, tape.SampleRate);
         frames.Add(end);
-        return (bits, frames, loud);
+        return (bits, frames, sizes);
     }
 
-    // Whether each cycle is at least two fifths as large as the tape's within five seconds of it. A second's is that of
-    // its fiftieth largest, so that a few clicks do not count.
+    // Whether each cycle is at least two fifths as large as the tape's within five seconds of it, and a fifth as large as
+    // the tape's anywhere. A second's is that of its fiftieth largest, so that a few clicks do not count.
     private static List<bool> Loud(List<int> sizes, List<int> frames, int rate)
     {
         const int Near = 5;
         const int Clicks = 50;
         const double Least = 0.4;
+        const double LeastAnywhere = 0.2;
         Dictionary<int, int> seconds = sizes
             .Select((size, index) => (Size: size, Second: frames[index] / rate))
             .GroupBy(cycle => cycle.Second, cycle => cycle.Size)
@@ -144,7 +168,8 @@ internal static class CocoSound
             second => second,
             second => Enumerable.Range(second - Near, (Near * 2) + 1).Max(each => seconds.GetValueOrDefault(each)));
 
-        return [.. sizes.Select((size, index) => size >= near[frames[index] / rate] * Least)];
+        double least = seconds.Count == 0 ? 0 : seconds.Values.Max() * LeastAnywhere;
+        return [.. sizes.Select((size, index) => size >= least && size >= near[frames[index] / rate] * Least)];
     }
 
     private static byte ByteAt(List<bool> bits, int at)
@@ -158,11 +183,11 @@ internal static class CocoSound
         return (byte)value;
     }
 
-    // The next block, from its sync byte to after its checksum, or null when no whole one follows.
-    private static (int Start, int End, bool IsGood)? NextBlock(List<bool> bits, int at, bool isGood = false)
+    // The next block, from its sync byte to after its checksum, or null when no whole one starts before a place.
+    private static (int Start, int End, bool IsGood)? NextBlock(List<bool> bits, int at, bool isGood = false, int before = int.MaxValue)
     {
         int window = 0;
-        for (int bit = at; bit < bits.Count; bit++)
+        for (int bit = at; bit < bits.Count && bit - 7 < before; bit++)
         {
             window = (window >> 1) | (bits[bit] ? 0x8000 : 0);
             if (window != ((CocoTape.Sync << 8) | CocoTape.Leader) || bit - at < 15) { continue; }
@@ -202,7 +227,8 @@ internal static class CocoSound
         double time = 0;
         sbyte high = (sbyte)(isInverted ? -1 : 1);
         bool afterBlock = false;
-        for (int at = 0; at < bytes.Length; at++)
+        int at = 0;
+        while (at < bytes.Length)
         {
             // The $55 straight after a block is its last byte, and the motor stops after that.
             int run = 0;
@@ -217,10 +243,13 @@ internal static class CocoSound
                 }
 
                 Silence();
-                for (; run > 1; run--, at++) { Byte(CocoTape.Leader); }
             }
 
-            Byte(bytes[at]);
+            // The leader, and the block as it is, whose data can have as many $55 bytes: the sync byte, the type, the
+            // length, the data and the checksum.
+            int block = at + run;
+            int end = block + 2 < bytes.Length ? Math.Min(block + bytes[block + 2] + 4, bytes.Length) : bytes.Length;
+            for (; at < end; at++) { Byte(bytes[at]); }
             afterBlock = true;
         }
 

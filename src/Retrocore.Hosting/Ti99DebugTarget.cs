@@ -643,7 +643,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     {
         if (cartridge is null) { return "none"; }
         List<string> parts = [];
-        string selected = $"bank {cartridge.Bank + 1} of {cartridge.BankCount}";
+        // A program can select a bank past an image that isn't a power of two of them.
+        string past = cartridge.Bank < cartridge.BankCount ? "" : ", empty";
+        string selected = $"bank {cartridge.Bank + 1} of {cartridge.BankCount}{past}";
         if (cartridge.Board is Ti99CartridgeBoard.Paged)
         {
             string banks = $"{Kilobytes(cartridge.Rom.Length)}K + {Kilobytes(cartridge.Rom2.Length)}K";

@@ -33,15 +33,16 @@ namespace Retrocore.Machines.Ti99;
 ///   hold the whole 8 KB. That is this model's input, not a format in circulation; those are read into it.
 ///  </para>
 ///  <para>
-///   DataBioTics' SUPER SPACE II has 32 KB of battery-backed RAM in four 8 KB banks. Its manual's table selects bank n
-///   by writing 16 bits to CRU address <c>&gt;0800</c> with bit 2n + 1 alone set (<c>&gt;0002</c>, <c>&gt;0008</c>,
-///   <c>&gt;0020</c> or <c>&gt;0080</c>), reading there gives zeros, and power-on selects bank 0 (<i>SUPER SPACE and
-///   SUPER SPACE II</i>, "Bank Switching SUPER SPACE II"). This model decodes those four bits alone, and a one written
-///   to one selects its bank; a zero does nothing. The manual's routine writes the same values but for bank 0, where
-///   its <c>SLA R1,0</c>, with 0 in R0, shifts 16 places and it writes zeros: here that leaves the bank as it was,
-///   since the manual doesn't say what the board does. DataBioTics' ROM cartridges bank the same way (Desk Top
-///   Publisher's own code writes <c>&gt;0008</c> and <c>&gt;0080</c> there), and the manual gives its bank logic up to
-///   64 KB of ROM: eight banks, whose bits by the same rule are the 16 the routine writes.
+///   DataBioTics' SUPER SPACE II has 32 KB of battery-backed RAM in four 8 KB banks. Its manual's commands for the
+///   SUPERBUG II debugger select bank n by writing a byte to CRU address <c>&gt;0800</c> with bit 2n + 1 alone set
+///   (<c>&gt;02</c>, <c>&gt;08</c>, <c>&gt;20</c> or <c>&gt;80</c>); reading there gives zeros, and power-on selects
+///   bank 0 (<i>SUPER SPACE and SUPER SPACE II</i>, "Bank Switching SUPER SPACE II"). This model decodes those four
+///   bits alone, and a one written to one selects its bank; a zero does nothing. The manual's routine for programs
+///   writes 16 bits, the same values but for bank 0, where its <c>SLA R1,0</c>, with 0 in R0, shifts 16 places and it
+///   writes zeros: here that leaves the bank as it was, since the manual doesn't say what the board does. DataBioTics'
+///   ROM cartridges bank the same way (Desk Top Publisher's own code writes <c>&gt;0008</c> and <c>&gt;0080</c> there),
+///   and the manual gives its bank logic up to 64 KB of ROM: eight banks, whose bits by the same rule are the 16 the
+///   routine writes.
 ///  </para>
 ///  <para>
 ///   An MBX cartridge keeps the first 4 KB of its ROM at <c>&gt;6000</c> and selects one of up to four 4 KB banks for

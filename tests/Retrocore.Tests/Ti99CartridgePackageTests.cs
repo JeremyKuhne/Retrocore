@@ -201,6 +201,8 @@ public class Ti99CartridgePackageTests
 
         Action odd = () => Ti99CartridgePackage.FromImage(name, new byte[0x2001], []);
         odd.Should().Throw<InvalidDataException>().WithMessage("*8 KB a bank*");
+        Action uneven = () => Ti99CartridgePackage.FromImage("game9.bin", new byte[0x6000], []);
+        uneven.Should().Throw<InvalidDataException>().WithMessage("*1, 2, 4, 8 or 16 of them.");
         Action big = () => Ti99CartridgePackage.FromImage(name, new byte[0x202000], []);
         big.Should().Throw<InvalidDataException>().WithMessage("*at most * KB.");
     }

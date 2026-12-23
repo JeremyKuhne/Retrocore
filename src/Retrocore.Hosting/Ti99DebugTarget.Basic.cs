@@ -375,7 +375,7 @@ internal sealed partial class Ti99DebugTarget
             groms = _machine.Cartridge?.Groms ?? [];
         }
 
-        return chip < groms.Count && offset < Tmc0430.Size ? groms[chip].Contents[offset] : (byte)0;
+        return chip < groms.Count && offset < groms[chip].Contents.Length ? groms[chip].Contents[offset] : (byte)0;
     }
 
     private int Word(int address) => (BasicPeek((ushort)address) << 8) | BasicPeek((ushort)(address + 1));

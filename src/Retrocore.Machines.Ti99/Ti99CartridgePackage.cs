@@ -200,7 +200,8 @@ public static class Ti99CartridgePackage
     /// <param name="groms">The GROMs' image, GROM 3 first, 8 KB a GROM.</param>
     /// <returns>The cartridge.</returns>
     /// <exception cref="InvalidDataException">
-    ///  An image is larger than its space, or a banked ROM isn't a multiple of 8 KB.
+    ///  An image is larger than its space, a banked ROM isn't a multiple of 8 KB, or one in the 74LS379's order isn't a
+    ///  power of two banks.
     /// </exception>
     public static Ti99Cartridge FromImage(string? name, ReadOnlySpan<byte> rom, ReadOnlySpan<byte> groms)
     {

@@ -19,9 +19,8 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
     private const int True = 0x100;
     private const int False = 0;
 
-    // The first of the 128K ROM that the managers and drivers are, and its end.
-    private const uint First = 0x40_F456;
-    private const uint End = 0x42_0000;
+    // An address after the later ROMs.
+    private const uint End = 0x44_0000;
 
     // The first of the 64K ROM that the Toolbox is, in words from the ROM's start.
     private const uint FirstOffset = 0x533A / 2;
@@ -35,8 +34,14 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
     private const uint ResErr = 0xA60;
     private const uint ApplZone = 0x2AA;
 
+    // Where the later ROMs have their managers and drivers from.
+    private readonly uint _first = machine.Model.IsSE ? 0x40_9896u : 0x40_F456;
+
+    // Where the later ROMs have the Toolbox's vectors.
+    private readonly uint _toolbox = machine.Model.IsSE ? 0xE00u : 0xC00;
+
     private readonly MacDrawingCalls _calls = new(machine, checker);
-    private readonly bool _hasLargeRom = machine.Model.RomSize == MacModel.MacPlus.RomSize;
+    private readonly bool _hasLargeRom = machine.Model.RomSize != MacModel.Mac512K.RomSize;
 
     /// <summary>
     ///  Reads the Operating System's 256 vectors and the Toolbox's 512, or the 64K ROM's 512 for both, which are words:
@@ -47,7 +52,7 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
         ? Enumerable.Range(0, 0x200).Select(index => 0x400 + 2 * (uint)index)
             .ToDictionary(address => address, address => (uint)(ushort)_calls.At(address))
         : Enumerable.Range(0, 0x100).Select(index => 0x400 + 4 * (uint)index)
-            .Concat(Enumerable.Range(0, 0x200).Select(index => 0xC00 + 4 * (uint)index))
+            .Concat(Enumerable.Range(0, 0x200).Select(index => _toolbox + 4 * (uint)index))
             .ToDictionary(address => address, _calls.LongAt);
 
     /// <summary>
@@ -68,7 +73,7 @@ internal sealed partial class MacManagerCalls(MacintoshMachine machine, MacRomCo
                     BinaryPrimitives.WriteUInt16BigEndian(machine.Bus.Ram[(int)address..], (ushort)routine);
                 }
             }
-            else if (routine is >= First and < End)
+            else if (routine >= _first && routine < End)
             {
                 _calls.SetLong(address, routine);
             }

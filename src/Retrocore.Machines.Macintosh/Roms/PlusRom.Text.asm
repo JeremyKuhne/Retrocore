@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's text ($408AB6-$409667)
+;; Macintosh Plus and SE ROMs: QuickDraw's text ($408AB6-$409667 and $4131EC-$413DD7)
 ;;
 ;; Text is drawn a run at a time, from the pen on, and moves the pen after itself. The Font Manager gives the font and
 ;; says what is left to do for the style and the size. A font's letters are side by side in one image: plain text goes
@@ -582,7 +582,11 @@ Done:
     ; Adds the characters' widths up.
     movea.l [MeasureCall::TEXT,a6],a0
     movea.l [WidthPtr].w,a1
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     move.w [MeasureCall::COUNT,a6],d2
     bra CountCharacter
     NextCharacter:
@@ -611,9 +615,52 @@ Done:
 ;; Keeps: d3-d7, a2-a6
 .proc MeasureText
     link a6,#FontCall::LOCALS
+    .if SE_ROM
+
+    ; Does the port measure text in the usual way?
+    movem.l d3-d6/a2-a4,-[a7]
+    movea.l [PlacesCall::TEXT,a6],a2
+    movea.l [PlacesCall::PLACES,a6],a3
+    move.w [PlacesCall::COUNT,a6],d3
+    moveq #0,d4
+    movea.l [a5],a4
+    movea.l [a4],a0
+    move.l [DrawingPort::ROUTINES,a0],d0
+    beq FromFont
+    movea.l d0,a1
+    move.l [DrawingRoutines::MEASURE,a1],d0
+    cmp.l [StdTxMeasVector].w,d0
+    beq FromFont
+
+    ; The port has a measuring routine of its own: measures the text up to each character with it. D4 is how many
+    ; characters, D6 the width before, and D5 what to add since a width didn't fit a word.
+    moveq #0,d6
+    moveq #0,d5
+    subq.w #2,a7
+    NextLength:
+    move.l a2,-[a7]
+    clr.w -[a7]
+    move.w d4,-[a7]
+    jsr [TextWidth,pc]
+    move.w [a7],d0
+    cmp.w d6,d0
+    bge NotSmaller
+    add.w d6,d5
+    NotSmaller:
+    add.w d5,d0
+    move.w d0,[a3]+
+    move.w [a7],d6
+    addq.w #1,d4
+    cmp.w d3,d4
+    ble NextLength
+    addq.w #2,a7
+    bra Done
+    FromFont:
+    .else
     movem.l d3-d4/a2,-[a7]
     movea.l [a5],a0
     movea.l [a0],a0
+    .endif
     lea [FontCall::REQUEST,a6],a1
     move.w [DrawingPort::FONT,a0],[a1]+
     move.w [DrawingPort::TEXT_SIZE,a0],[a1]+
@@ -626,9 +673,22 @@ Done:
     pea [FontCall::REQUEST,a6]
     movea.l [SwapFontRoutine].w,a0
     jsr [a0]
+    .if SE_ROM
+    movea.l [WidthPtr].w,a1
+    NextCharacter:
+    swap d4
+    move.w d4,[a3]+
+    swap d4
+    clr.w d0
+    move.b [a2]+,d0
+    lsl.w #2,d0
+    add.l [0,a1,d0.w],d4
+    dbf d3,NextCharacter
+    .endif
     movea.l [a7]+,a0
     move.w [FontAnswer::NUMERATORS + Point::ACROSS,a0],d3
     move.w [FontAnswer::DENOMINATORS + Point::ACROSS,a0],d4
+    .if SE_ROM = 0
     movea.l [PlacesCall::TEXT,a6],a0
     movea.l [WidthPtr].w,a1
     movea.l [PlacesCall::PLACES,a6],a2
@@ -643,6 +703,7 @@ Done:
     lsl.w #2,d0
     add.l [0,a1,d0.w],d1
     dbf d2,NextCharacter
+    .endif
 
     ; Enlarges each across by what the font doesn't have.
     cmp.w d3,d4
@@ -656,7 +717,11 @@ Done:
     move.w d0,[a2]+
     dbf d2,NextPlace
     Done:
+    .if SE_ROM
+    movem.l [a7]+,d3-d6/a2-a4
+    .else
     movem.l [a7]+,d3-d4/a2
+    .endif
     unlk a6
     movea.l [a7]+,a0
     adda.w #2 * 4 + 2,a7
@@ -983,7 +1048,11 @@ Done:
     mulu [TextFrame::FONT_ROW_BYTES,a6],d0
     adda.l d0,a0
     move.l a0,[TextFrame::COLUMNS,a6]
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w [FontRecord::WIDTHS,a2],d0
     add.l d0,d0
     lea [FontRecord::WIDTHS,a2,d0.l],a1

@@ -672,7 +672,7 @@ AtpRoutines:
 .endproc
 
 ;; Sends one more packet of an answer: <AtpControl::ADD_ANSWER>. For a request that must be done exactly once, it goes
-;; into the answer that is kept.
+;; into the answer that is kept. If it is too long, the <AtpPacket> isn't given back: a mistake.
 .proc AddAnswer
     move.w #ERROR_SEQUENCE_NUMBER,d0
     move.b [AtpAnswer::COUNT,a0],d2

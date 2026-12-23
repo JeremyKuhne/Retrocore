@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the package for floating-point numbers ($41DF8C-$41F14B)
+;; Macintosh Plus and SE ROMs: the package for floating-point numbers ($41DF8C-$41F14B and $41C180-$41D33F)
 ;;
 ;; The resource 'PACK' 4, version 2: the arithmetic of the IEEE's standard P754, draft 10.0, for the 68000. <FP68K> goes
 ;; to <FloatingPointPackage> with an operation on the stack, and the addresses of its operands. All results are worked
@@ -417,7 +417,11 @@ TO_DECIMAL_BYTES = 30
     .dbyt (routine - base) & $FFFF
 .endmacro
 
+    .if SE_ROM
+    RomBlock 1, FloatingPointPackage, DecimalPackage
+    .else
     RomBlock 10, FloatingPointPackage, CrossCursor
+    .endif
 
 ;; Does an operation on floating-point numbers.
 ;; In: 4(a7) = the <FloatOperation> plus a <FloatFormat>, a word; 6(a7) = the destination's address; 10(a7) = the
@@ -484,7 +488,11 @@ OperationWords:
     or.w d1,d6
     Unpack:
     swap d6
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     move.l d2,d3
     move.w d2,d6
     btst #READS_DESTINATION_BIT,d6
@@ -520,7 +528,11 @@ OperationWords:
     Dispatch:
     roxr.b #1,d6
     move.w d7,d0
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     pea [EndOperation,pc] ; Where the operation's routine goes back to.
     tst.w d2
     bne.w ReturnNan
@@ -612,19 +624,35 @@ FloatRoutines:
 ;;   word, and bit 31 set for a number that wasn't normal; d0-d1 = changed
 ;; Keeps: d7, a0-a3, a5-a6
 .proc UnpackNumber
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     andi.w #$E,d0
     move.w [Formats,pc,d0.w],d0
     jmp [UnpackNumber,pc,d0.w]
     Formats:
+    .if SE_ROM
+    FloatRoutine UnpackNumber, FromExtended
+    FloatRoutine UnpackNumber, FromDouble
+    .else
     FloatRoutine UnpackNumber, UnpackNumber::FromExtended
     FloatRoutine UnpackNumber, UnpackNumber::FromDouble
+    .endif
     FloatRoutine UnpackNumber, UnpackNumber::FromSingle
+    .if SE_ROM
+    FloatRoutine UnpackNumber, FromExtended
+    FloatRoutine UnpackNumber, FromInteger
+    FloatRoutine UnpackNumber, FromLong
+    FloatRoutine UnpackNumber, FromLongLong
+    .else
     FloatRoutine UnpackNumber, UnpackNumber::FromExtended
     FloatRoutine UnpackNumber, UnpackNumber::FromInteger
     FloatRoutine UnpackNumber, UnpackNumber::FromLong
     FloatRoutine UnpackNumber, UnpackNumber::FromLongLong
+    .endif
     FromInteger:
     moveq #15,d0
     move.w [a3],d4
@@ -711,7 +739,11 @@ FloatRoutines:
     addq.w #2,d2
     rts
     FromSingle:
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.l [a3],d4
     add.b d6,d6 ; Puts the sign in the first bit.
     add.l d4,d4
@@ -768,7 +800,11 @@ FloatRoutines:
     swap d0
     bset #QUIET_BIT,d0
     move.l d0,d4
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
     movea.w #NO_EXPONENT,a4
     bra FitNan
 .endproc
@@ -802,7 +838,11 @@ FloatRoutines:
 .proc FitNan
     btst #WHOLE_RESULT_BIT,d6
     beq NotWhole
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     moveq #1,d5
     ror.l #1,d5
     btst #LONG_RESULT_BIT,d6
@@ -918,7 +958,11 @@ FloatRoutines:
     bne.w FitDouble
     suba.l a3,a3
     bsr RaiseExponent
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     moveq #1,d2
     btst #0,d5 ; An odd digit?
     bsr RoundDigits
@@ -1013,7 +1057,11 @@ FloatRoutines:
     bset #RAISED_BIT + FloatFlag::OVERFLOW,d6
     bset #RAISED_BIT + FloatFlag::INEXACT,d6
     movea.w #NO_EXPONENT,a4
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     move.b [a0],d1
     andi.b #ROUND_MASK,d1
@@ -1048,10 +1096,18 @@ FloatRoutines:
     add.b d4,d4
     roxr.w #1,d7
     or.b d4,d7
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
     clr.b d4
     move.l #1 << 8,d1
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     btst #8,d4
     bsr.w RoundDigits
     movea.w #SINGLE_HIGHEST,a3
@@ -1081,7 +1137,11 @@ FloatRoutines:
     bset #0,d7
     LastBitKept:
     or.w d0,d7
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     move.l #1 << 11,d2
     btst #11,d5
     bsr.w RoundDigits
@@ -1110,13 +1170,25 @@ FloatRoutines:
 
     ; There is none for the fourth.
     Formats:
+    .if SE_ROM
+    FloatRoutine PackNumber, ToExtended
+    FloatRoutine PackNumber, ToDouble
+    FloatRoutine PackNumber, ToSingle
+    .else
     FloatRoutine PackNumber, PackNumber::ToExtended
     FloatRoutine PackNumber, PackNumber::ToDouble
     FloatRoutine PackNumber, PackNumber::ToSingle
+    .endif
     .dbyt 0
+    .if SE_ROM
+    FloatRoutine PackNumber, ToInteger
+    FloatRoutine PackNumber, ToLong
+    FloatRoutine PackNumber, ToLongLong
+    .else
     FloatRoutine PackNumber, PackNumber::ToInteger
     FloatRoutine PackNumber, PackNumber::ToLong
     FloatRoutine PackNumber, PackNumber::ToLongLong
+    .endif
     ToInteger:
     move.w d5,[a3]
     rts
@@ -1138,7 +1210,11 @@ FloatRoutines:
     bne CheckBit
     tst.l d5
     bne NextBit
+    .if SE_ROM
+    moveq #0,d3
+    .else
     clr.l d3
+    .endif
     bra AddSign
     NextBit:
     subq.w #1,d3
@@ -1223,15 +1299,29 @@ FloatRoutines:
     ; By the source: a number, zero, infinity. The first three are for a destination that is a number, then for zero and
     ; for infinity.
     Kinds:
+    .if SE_ROM
+    FloatRoutine AddNumbers, BothNumbers
+    FloatRoutine AddNumbers, ToDestination
+    .else
     FloatRoutine AddNumbers, AddNumbers::BothNumbers
     FloatRoutine AddNumbers, AddNumbers::ToDestination
+    .endif
     FloatRoutine AddNumbers, ReturnDestination::SourceIsResult
+    .if SE_ROM
+    FloatRoutine AddNumbers, ToSource
+    FloatRoutine AddNumbers, BothZero
+    .else
     FloatRoutine AddNumbers, AddNumbers::ToSource
     FloatRoutine AddNumbers, AddNumbers::BothZero
+    .endif
     FloatRoutine AddNumbers, ReturnDestination::SourceIsResult
     FloatRoutine AddNumbers, ReturnDestination
     FloatRoutine AddNumbers, ReturnDestination
+    .if SE_ROM
+    FloatRoutine AddNumbers, BothInfinite
+    .else
     FloatRoutine AddNumbers, AddNumbers::BothInfinite
+    .endif
 
     ; The one with the lower exponent goes to D4 and D5, and the other to D3 and A2.
     BothNumbers:
@@ -1320,7 +1410,11 @@ FloatRoutines:
 
     ; In the order of <AddNumbers::Kinds>.
     Kinds:
+    .if SE_ROM
+    FloatRoutine MultiplyNumbers, BothNumbers
+    .else
     FloatRoutine MultiplyNumbers, MultiplyNumbers::BothNumbers
+    .endif
     FloatRoutine MultiplyNumbers, ReturnDestination::SourceIsResult
     FloatRoutine MultiplyNumbers, ReturnDestination::SourceIsResult
     FloatRoutine MultiplyNumbers, ReturnDestination::SignIsRight
@@ -1336,7 +1430,11 @@ FloatRoutines:
     ; The product of four pairs of longs. Those with the source's low long are left out if that is 0.
     movem.l d5-d6/a0,-[a7]
     movea.l d4,a3 ; The source's high long. Its low one is at the stack's top.
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     movea.l d4,a0
     move.l [a7],d1
@@ -1350,7 +1448,11 @@ FloatRoutines:
     tst.l d5 ; Of the lowest long, only if it isn't 0 matters.
     sne d7
     move.l d4,d5
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l [a7],d1
     move.l a1,d0
     bsr MultiplyLongs
@@ -1388,7 +1490,11 @@ FloatRoutines:
     mulu d0,d3
     mulu d0,d1
     swap d2
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w d2,d0
     add.l d0,d3
     add.l d6,d3
@@ -1417,9 +1523,15 @@ FloatRoutines:
 
     ; In the order of <AddNumbers::Kinds>.
     Kinds:
+    .if SE_ROM
+    FloatRoutine DivideNumbers, BothNumbers
+    FloatRoutine DivideNumbers, ByZero
+    FloatRoutine DivideNumbers, ByInfinity
+    .else
     FloatRoutine DivideNumbers, DivideNumbers::BothNumbers
     FloatRoutine DivideNumbers, DivideNumbers::ByZero
     FloatRoutine DivideNumbers, DivideNumbers::ByInfinity
+    .endif
     FloatRoutine DivideNumbers, ReturnDestination::SignIsRight
     FloatRoutine DivideNumbers, ReturnInvalid
     FloatRoutine DivideNumbers, ReturnDestination::SignIsRight
@@ -1429,7 +1541,11 @@ FloatRoutines:
     ByZero:
     bset #RAISED_BIT + FloatFlag::DIVISION_BY_ZERO,d6
     movea.w #NO_EXPONENT,a4
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     rts
     ByInfinity:
@@ -1464,7 +1580,11 @@ FloatRoutines:
     tst.l d6
     bpl AddFirstBit
     move.l d5,d4
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
 
     ; The quotient's first bit went out at the left. It comes back from the extend flag.
     AddFirstBit:
@@ -1482,7 +1602,11 @@ FloatRoutines:
 ;; Out: d4-d5 = the last 64 bits of the quotient, d1-d2 = what is left, d0 = 0, a word
 ;; Keeps: d3, d6-d7, a0-a6
 .proc DivideDigits
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     bra FirstBit
     NextBit:
@@ -1521,9 +1645,17 @@ FloatRoutines:
 
     ; In the order of <AddNumbers::Kinds>.
     Kinds:
+    .if SE_ROM
+    FloatRoutine TakeRemainder, BothNumbers
+    .else
     FloatRoutine TakeRemainder, TakeRemainder::BothNumbers
+    .endif
     FloatRoutine TakeRemainder, ReturnInvalid
+    .if SE_ROM
+    FloatRoutine TakeRemainder, ByInfinity
+    .else
     FloatRoutine TakeRemainder, TakeRemainder::ByInfinity
+    .endif
     FloatRoutine TakeRemainder, ReturnDestination::SignIsRight
     FloatRoutine TakeRemainder, ReturnInvalid
     FloatRoutine TakeRemainder, ReturnDestination::SignIsRight
@@ -1602,6 +1734,17 @@ FloatRoutines:
 
     ; In the order of <AddNumbers::Kinds>.
     Kinds:
+    .if SE_ROM
+    FloatRoutine CompareNumbers, BothNumbers
+    FloatRoutine CompareNumbers, ByDestination
+    FloatRoutine CompareNumbers, BySource
+    FloatRoutine CompareNumbers, BySource
+    FloatRoutine CompareNumbers, Equal
+    FloatRoutine CompareNumbers, BySource
+    FloatRoutine CompareNumbers, ByDestination
+    FloatRoutine CompareNumbers, ByDestination
+    FloatRoutine CompareNumbers, BothInfinite
+    .else
     FloatRoutine CompareNumbers, CompareNumbers::BothNumbers
     FloatRoutine CompareNumbers, CompareNumbers::ByDestination
     FloatRoutine CompareNumbers, CompareNumbers::BySource
@@ -1611,6 +1754,7 @@ FloatRoutines:
     FloatRoutine CompareNumbers, CompareNumbers::ByDestination
     FloatRoutine CompareNumbers, CompareNumbers::ByDestination
     FloatRoutine CompareNumbers, CompareNumbers::BothInfinite
+    .endif
 
     ; The destination's sign decides.
     ByDestination:
@@ -1757,7 +1901,11 @@ FloatRoutines:
     IsNumber:
     bsr AlignWhole::ToLastBit
     ble CheckRange
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     moveq #1,d2
     btst #0,d5
     bsr.w RoundDigits
@@ -1795,7 +1943,11 @@ FloatRoutines:
     CheckLongLong:
     tst.l d4
     bpl Fits
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
     move.l d1,d4
     bra Invalid
 .endproc
@@ -1829,7 +1981,11 @@ FloatRoutines:
     movea.l d7,a2
     move.l d5,d7
     move.l d4,d6
+    .if SE_ROM
+    moveq #0,d3
+    .else
     clr.l d3
+    .endif
     move.l d3,d2
     add.l d7,d7
     addx.l d6,d6
@@ -1849,7 +2005,11 @@ FloatRoutines:
     subq.w #1,d3
     moveq #65,d1
     movea.w d1,a3
+    .if SE_ROM
+    moveq #0,d1
+    .else
     clr.l d1
+    .endif
     NextBit:
     add.l d7,d7
     addx.l d6,d6
@@ -1910,7 +2070,11 @@ FloatRoutines:
     bne NotZero
     ori.w #1 << (RAISED_BIT + FloatFlag::DIVISION_BY_ZERO) | MINUS,d6
     movea.w #NO_EXPONENT,a4
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     rts
     NotZero:
@@ -1918,7 +2082,11 @@ FloatRoutines:
     bne IsNumber
     rts
     IsNumber:
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
     suba.w #EXPONENT_BIAS,a4
     move.l a4,d4
     bpl Positive
@@ -1975,20 +2143,41 @@ FloatRoutines:
     move.w [Routines,pc,d7.w],d7
     jmp [OtherOperations,pc,d7.w]
     Routines:
+    .if SE_ROM
+    FloatRoutine OtherOperations, SetState
+    FloatRoutine OtherOperations, GetState
+    FloatRoutine OtherOperations, SetHalt
+    FloatRoutine OtherOperations, GetHalt
+    .else
     FloatRoutine OtherOperations, OtherOperations::SetState
     FloatRoutine OtherOperations, OtherOperations::GetState
     FloatRoutine OtherOperations, OtherOperations::SetHalt
     FloatRoutine OtherOperations, OtherOperations::GetHalt
+    .endif
     FloatRoutine OtherOperations, ConvertFromDecimal
     FloatRoutine OtherOperations, ConvertToDecimal
+    .if SE_ROM
+    FloatRoutine OtherOperations, Negate
+    FloatRoutine OtherOperations, Absolute
+    FloatRoutine OtherOperations, CopySign
+    .else
     FloatRoutine OtherOperations, OtherOperations::Negate
     FloatRoutine OtherOperations, OtherOperations::Absolute
     FloatRoutine OtherOperations, OtherOperations::CopySign
+    .endif
     FloatRoutine OtherOperations, TakeNextNumber
     FloatRoutine OtherOperations, RaiseGivenFlag
+    .if SE_ROM
+    FloatRoutine OtherOperations, Enter
+    .else
     FloatRoutine OtherOperations, OtherOperations::Enter
+    .endif
     FloatRoutine OtherOperations, LeaveProcedure
+    .if SE_ROM
+    FloatRoutine OtherOperations, TestFlag
+    .else
     FloatRoutine OtherOperations, OtherOperations::TestFlag
+    .endif
     SetState:
     move.w [a1],[a0]
     bra Done
@@ -2225,7 +2414,11 @@ FloatRoutines:
     lea [Decimal::DIGITS,a2],a4
     move.w [Decimal::EXPONENT,a2],d3
     swap d6
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     move.l d4,d5
     move.l d4,d7
     moveq #MOST_DIGITS,d2
@@ -2249,7 +2442,11 @@ FloatRoutines:
     CodeStart:
     bsr CodeDigits
     move.l d5,d4
+    .if SE_ROM
+    moveq #0,d5
+    .else
     clr.l d5
+    .endif
     moveq #8,d0
     bsr CodeDigits
     bra CodeRead
@@ -2283,7 +2480,11 @@ FloatRoutines:
     cmpi.b #'0',d0
     bne NextDigit
     IsZero:
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     AddSign:
     tst.b [a2]
     beq SignDone
@@ -2576,7 +2777,11 @@ SmallTens:
 .proc ConvertToDecimal
     move.w d6,d0 ; The source's format.
     rol.w #6,d0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     move.l d2,d3
     move.l d2,d6
     move.l d2,d7
@@ -2647,7 +2852,11 @@ SmallTens:
     ror.w #1,d6
     or.w d6,d0
     bsr.w StoreExtended
+    .if SE_ROM
+    moveq #0,d4
+    .else
     clr.l d4
+    .endif
     tst.b [a4]
     bne TryDigits
 

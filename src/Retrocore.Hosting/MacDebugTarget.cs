@@ -32,6 +32,8 @@ internal sealed partial class MacDebugTarget
     private const string LowMemory256KRomSource = "LowMemory256KRom.asm";
     private const string PlusRomSource = "PlusRom.asm";
     private const string Rom64KSource = "Rom64K.asm";
+    private const string SeRomSource = "SeRom.asm";
+    private const string TransceiverSource = "AdbTransceiver.asm";
     private const int RomOrigin = 0x40_0000;
 
     // Where the ROMs put the system heap, after their globals and the trap tables.
@@ -237,7 +239,7 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
     ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too. In the same way
-    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's.
+    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -246,7 +248,7 @@ internal sealed partial class MacDebugTarget
         AddLowMemory(debug, root, LowMemorySource);
         if (HasLargeRom) { AddLowMemory(debug, root, LowMemory128KRomSource); }
         if (_machine.Model.IsSE) { AddLowMemory(debug, root, LowMemory256KRomSource); }
-        else { AddRom(debug, root); }
+        AddRom(debug, root);
     }
 
     // Whether the ROM is the 128K one or the Macintosh SE's, and not one of the two 64K ones.
@@ -273,9 +275,12 @@ internal sealed partial class MacDebugTarget
 
         // The launch may have built it already, from the same folder.
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
-        AssemblyResult result = BuiltRom ?? (HasLargeRom
-            ? AssemblePlusRom(source, PlusRomRevision(rom))
-            : AssembleRom64K(source, Rom64KModel(rom)));
+        AssemblyResult result = BuiltRom ?? RomSource(_machine.Model) switch
+        {
+            SeRomSource => AssembleSeRom(source),
+            PlusRomSource => AssemblePlusRom(source, PlusRomRevision(rom)),
+            _ => AssembleRom64K(source, Rom64KModel(rom))
+        };
 
         if (result.Success && rom.SequenceEqual(RomBytes(result).Span))
         {
@@ -283,9 +288,9 @@ internal sealed partial class MacDebugTarget
         }
     }
 
-    // The SDK's source of a model's ROM, which there is none of for the Macintosh SE.
+    // The SDK's source of a model's ROM.
     private static string RomSource(MacModel model) =>
-        model.RomSize == MacModel.MacPlus.RomSize ? PlusRomSource : Rom64KSource;
+        model.IsSE ? SeRomSource : model.RomSize == MacModel.MacPlus.RomSize ? PlusRomSource : Rom64KSource;
 
     // One of the SDK's sources, in its ROM folder's Macintosh folder or in the folder given itself.
     private static string SourcePath(string root, string name)
@@ -317,15 +322,33 @@ internal sealed partial class MacDebugTarget
     internal static AssemblyResult AssembleRom64K(string path, int model = 512) =>
         AssembleRom(path, MacModel.Mac512K.RomSize, "MODEL", model);
 
-    private static AssemblyResult AssembleRom(string path, int size, string symbol, int value)
+    /// <summary>
+    ///  Assembles the SDK's source of the Macintosh SE's ROM where the ROM runs, at <c>$400000</c>.
+    /// </summary>
+    /// <param name="path">The <c>SeRom.asm</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleSeRom(string path) => AssembleRom(path, MacModel.MacSE.RomSize);
+
+    /// <summary>
+    ///  Assembles the SDK's source of the firmware of the Macintosh SE's Apple Desktop Bus transceiver, whose words have
+    ///  the low byte first, as the dump's do.
+    /// </summary>
+    /// <param name="path">The <c>AdbTransceiver.asm</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleTransceiver(string path) =>
+        LisaDebugTarget.AssembleChip(path, origin: 0, AdbTransceiver.FirmwareSize);
+
+    private static AssemblyResult AssembleRom(string path, int size, string? symbol = null, int value = 0)
     {
         string full = Path.GetFullPath(path);
+        Dictionary<string, long> symbols = [];
+        if (symbol is not null) { symbols[symbol] = value; }
         return SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, RomOrigin, size)
             {
                 SourceResolver = new FileAssemblySourceResolver(),
-                PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
+                PredefinedSymbols = symbols
             });
     }
 
@@ -349,26 +372,39 @@ internal sealed partial class MacDebugTarget
     internal static ReadOnlyMemory<byte> RomBytes(AssemblyResult result) => result.Sections[0].Bytes;
 
     /// <summary>
-    ///  Builds a model's ROM from the SDK's source: every model's but the Macintosh SE's.
+    ///  Builds a model's ROM from the SDK's source.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <returns>The successful assembly, for <see cref="RomBytes"/>.</returns>
     /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
-    internal static AssemblyResult BuildRom(MacModel model, string? directory = null)
+    internal static AssemblyResult BuildRom(MacModel model, string? directory = null) =>
+        Build(directory, RomSource(model), source => RomSource(model) switch
+        {
+            SeRomSource => AssembleSeRom(source),
+            PlusRomSource => AssemblePlusRom(source),
+            _ => AssembleRom64K(source, model.Id == DebugMachines.Mac128K ? 128 : 512)
+        });
+
+    /// <summary>
+    ///  Builds the firmware of the Macintosh SE's Apple Desktop Bus transceiver from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The successful assembly, for <see cref="RomBytes"/>.</returns>
+    /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
+    internal static AssemblyResult BuildTransceiver(string? directory = null) =>
+        Build(directory, TransceiverSource, AssembleTransceiver);
+
+    private static AssemblyResult Build(string? directory, string name, Func<string, AssemblyResult> assemble)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        string name = RomSource(model);
         string source = SourcePath(root, name);
         if (!File.Exists(source))
         {
             throw new ArgumentException($"The SDK's {name} is missing from {root}: set sdkRoms or roms.");
         }
 
-        AssemblyResult result = name == PlusRomSource
-            ? AssemblePlusRom(source)
-            : AssembleRom64K(source, model.Id == DebugMachines.Mac128K ? 128 : 512);
-
+        AssemblyResult result = assemble(source);
         return result.Success
             ? result
             : throw new ArgumentException($"{name} does not assemble: {result.Diagnostics[0].Message}");

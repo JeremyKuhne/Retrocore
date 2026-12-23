@@ -16,7 +16,8 @@ namespace Retrocore.Assembler;
 ///  </para>
 ///  <para>
 ///   National's COP421 is another: the Lisa's <c>Cop421.asm</c> defines a macro for each instruction under
-///   <c>.cpu Cop421</c>, for the keyboard and I/O microcontrollers' firmware.
+///   <c>.cpu Cop421</c>, for the keyboard and I/O microcontrollers' firmware. So is General Instrument's PIC1654, whose
+///   instructions the Macintosh SE's <c>Pic1654.asm</c> defines for the Apple Desktop Bus transceiver's firmware.
 ///  </para>
 /// </remarks>
 internal static class MacroCpus
@@ -32,10 +33,16 @@ internal static class MacroCpus
     internal const string Cop421 = "Cop421";
 
     /// <summary>
+    ///  General Instrument's PIC1654 microcontroller.
+    /// </summary>
+    internal const string Pic1654 = "Pic1654";
+
+    /// <summary>
     ///  Tests whether a <c>.cpu</c> name is a macro-only CPU's.
     /// </summary>
     /// <param name="name">The name, in any case; null before any <c>.cpu</c>.</param>
     /// <returns>Whether macros defined under it belong to it.</returns>
     internal static bool Contains(string? name) => string.Equals(name, Pcode, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(name, Cop421, StringComparison.OrdinalIgnoreCase);
+        || string.Equals(name, Cop421, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(name, Pic1654, StringComparison.OrdinalIgnoreCase);
 }

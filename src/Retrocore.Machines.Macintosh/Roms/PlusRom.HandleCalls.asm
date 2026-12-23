@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: calls that change blocks of data, and the calls of an object's routines ($415588-$4157B1)
+;; Macintosh Plus and SE ROMs: calls that change blocks of data, and the calls of an object's routines ($415588-$4157B1
+;; and $40FBB6-$40FDF3)
 ;;
 ;; <MungerRoutine> finds and replaces bytes in a block. The routines from <HandToHandRoutine> to <PtrAndHandRoutine>
 ;; copy blocks and add to them, and get their parameters in registers, as calls of the Operating System do. <CallMethod>
@@ -271,14 +272,24 @@ NEAR_METHOD_BIT = 0
 
 ;; Copies a block: the HandToHand trap.
 ;; In: a0 = the block's handle
-;; Out: a0 = the copy's handle, d0 = 0 or an error, d1 = the block's length, a1 = the block's handle, d2 = changed
+;; Out: a0 = the copy's handle, d0 = 0 or an error, d1 = the block's length, a1 = the block's handle, d2 = changed. In
+;;   the Macintosh SE D1 is the same as D0, and A1 as A0
 ;; Keeps: d3-d7, a2-a6
 .proc HandToHandRoutine
+    .if SE_ROM
+    Trap HGetState
+    move.b d0,-[a7]
+    .else
     move.b [a0],-[a7]
+    .endif
     move.l a0,-[a7]
 
     ; It can't be purged meanwhile. Its flags are put back at the end.
+    .if SE_ROM
+    Trap HNoPurge
+    .else
     bclr #PURGEABLE_BIT,[a0]
+    .endif
     movea.l a0,a1
     Trap GetHandleSize
     tst.l d0
@@ -288,8 +299,18 @@ NEAR_METHOD_BIT = 0
     movea.l [a1],a1
     bsr PtrToHandRoutine::CopyIfMade
     Restore:
+    .if SE_ROM
+    move.l d0,d1
+    movea.l a0,a1
+    movea.l [a7]+,a0
+    move.b [a7]+,d0
+    Trap HSetState
+    move.l d1,d0
+    movea.l a1,a0
+    .else
     movea.l [a7]+,a1
     move.b [a7]+,[a1]
+    .endif
     rts
 .endproc
 
@@ -336,12 +357,21 @@ NEAR_METHOD_BIT = 0
 ;; Adds a block's bytes to the end of another block: the HandAndHand trap.
 ;; In: a0 = the first block's handle, a1 = the other block's handle
 ;; Out: a0 = the other block's handle, d0 = 0 or an error, d1 = the first one's length, d2 = the other one's length
-;;   before, a1 = the first block's handle
+;;   before, a1 = the first block's handle. In the Macintosh SE D1 is the same as D0, and A1 as A0
 ;; Keeps: d3-d7, a2-a6
 .proc HandAndHand
+    .if SE_ROM
+    Trap HGetState
+    move.b d0,-[a7]
+    .else
     move.b [a0],-[a7]
+    .endif
     move.l a0,-[a7]
+    .if SE_ROM
+    Trap HNoPurge
+    .else
     bclr #PURGEABLE_BIT,[a0]
+    .endif
     Trap GetHandleSize
     tst.l d0
     bmi HandToHandRoutine::Restore
@@ -392,23 +422,52 @@ NEAR_METHOD_BIT = 0
     GoThere:
     move.w [MethodTable::ROUTINE,a0],d0
     bclr #NEAR_METHOD_BIT,d0
+    .if SE_ROM
+    bne NearMethod
+    .else
     beq InJumpTable
     jmp [MethodTable::ROUTINE,a0,d0.w]
+    .endif
     InJumpTable:
     jmp [0,a5,d0.w]
+    .if SE_ROM
+    NearMethod:
+    jmp [MethodTable::ROUTINE,a0,d0.w]
+    .endif
     NewClass:
     move.w d0,[a0]
+    .if SE_ROM
+    move.l a0,d2
+
+    ; The object's own class first, among all the entries.
+    NextOfList:
+    addq.l #4,a0
+    cmp.w [a0],d0
+    dbcc d1,NextOfList
+    beq Found
+    .endif
     movea.l [ClassTable].w,a1
     movea.l [a1],a1
+    .if SE_ROM
+    bra GetParent
+    .else
     move.l a0,d2
+    .endif
     NextEntry:
     addq.l #4,a0
     Compare:
     cmp.w [a0],d0
     dbcc d1,NextEntry
+    .if SE_ROM
+    beq Found
+    .else
     beq.w Found
+    .endif
 
     ; The entries are in order, so the search for the class before goes on from here.
+    .if SE_ROM
+    GetParent:
+    .endif
     move.w [0,a1,d0.w],d0
     bne Compare
     movea.l d2,a1

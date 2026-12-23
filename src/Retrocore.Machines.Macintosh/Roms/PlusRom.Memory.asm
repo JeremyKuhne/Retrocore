@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Memory Manager ($40FEE4-$410CBF)
+;; Macintosh Plus and SE ROMs: the Memory Manager ($40FEE4-$410CBF and $40A3CA-$40B28B)
 ;;
 ;; A heap zone starts with a <Zone>, has its blocks one after the other, and ends with a last block of <HEAP_END_BYTES>.
 ;; Each block has a header, a <HeapBlock>, and is free, nonrelocatable or relocatable. A program knows a relocatable
@@ -143,7 +143,11 @@ HEAP_GROWTH = $0400
     ADDRESS = 12
     ;; The first byte of its master pointer.
     MASTER = 16
-    BUFFER = 18
+    .if SE_ROM
+    ;; The <TheZone> of the caller: while blocks are moved, it is the block's.
+    ZONE = 18
+    .endif
+    BUFFER = 18 + SE_ROM * 4
 .endenum
 
 ;; The number of <SysError> for a zone with less than no free bytes.
@@ -192,8 +196,12 @@ ERROR_LOCKED_BLOCK = -117
     NoRoutine:
     move.w #$FFFF,[NoWindows].w
     clr.l [MenuList].w
+    .if SE_ROM
+    move.l [MinusOne].w,[LastExtraSpace].w
+    .else
     clr.l [LastFOND].w
     move.w #$FFFF,[LastFamily].w
+    .endif
     st [SEvtEnb].w
     moveq #PARAMETER_BLOCK_BYTES / 2 - 1,d0
     Clear:
@@ -238,6 +246,9 @@ ERROR_LOCKED_BLOCK = -117
     dbf d1,Clear
     move.l [a1]+,d1 ; <ZoneRequest::END>
     and.l [Lo3Bytes].w,d1
+    .if SE_ROM
+    andi.w #~3 & $FFFF,d1 ; to a multiple of 4
+    .endif
     movea.l d1,a3
 
     ; Raises <HeapCeiling> to this one's end, unless that is above the stack.
@@ -268,6 +279,27 @@ ERROR_LOCKED_BLOCK = -117
     move.w [ZoneFlags].w,[a2]+ ; <Zone::FLAGS>
     jsr [MakeFreeBlock,pc]
     jsr [MakeMasterPointers,pc]
+    .if SE_ROM
+
+    ; In a zone that doesn't start at a multiple of 4, makes the first block, of the master pointers, 2 bytes longer, so
+    ; that all blocks after it start at one.
+    move.l a6,d0
+    btst #1,d0
+    beq Aligned
+    subq.l #2,[Zone::FREE_BYTES,a6]
+    lea [Zone::BLOCKS,a6],a0
+    movea.l a0,a1
+    move.l [a0],d0
+    and.l [Lo3Bytes].w,d0
+    adda.l d0,a1
+    addq.b #2,[a0] ; how many bytes at its end aren't used
+    addq.l #2,[a0] ; its size
+    subq.l #2,[a1] ; the free block after it
+    move.l [a1],[2,a1]
+    addq.l #2,a1
+    move.l a1,[Zone::LOOK_FROM,a6]
+    Aligned:
+    .endif
     movem.l [a7]+,a2-a3/a6
     NoError:
     moveq #0,d0
@@ -456,6 +488,9 @@ SetZone:
 .proc StackSpace
     moveq #DISPATCHER_BYTES,d0
     add.l a7,d0
+    .if SE_ROM
+    andi.w #~3 & $FFFF,d0 ; to a multiple of 4
+    .endif
     movea.l [ApplZone].w,a0
     sub.l [a0],d0
     clr.w [MemErr].w
@@ -468,6 +503,9 @@ SetZone:
 ;; Keeps: d3-d7, a2-a6
 .proc MaxApplZone
     move.l [ApplLimit].w,d0
+    .if SE_ROM
+    andi.w #~3 & $FFFF,d0 ; to a multiple of 4
+    .endif
     move.l d0,d1
     lea [HeapEnd].w,a1
     sub.l [a1],d0
@@ -662,7 +700,8 @@ SetZone:
 
 ;; Finds the heap zone of a relocatable block: the HandleZone trap.
 ;; In: a0 = the handle
-;; Out: a0 = the <Zone>, <TheZone> for a handle without a block, d0 = <ERROR_FREE_BLOCK>, <ERROR_NO_ZONE> or 0
+;; Out: a0 = the <Zone>, or for a handle without a block <TheZone>, or in the Macintosh SE as
+;;   <EnterForHandle> gives it, d0 = <ERROR_FREE_BLOCK>, <ERROR_NO_ZONE> or 0
 ;; Keeps: d1, d3-d7, a2-a6
 .proc HandleZone
     jsr [EnterForHandle,pc]
@@ -671,11 +710,16 @@ SetZone:
 .endproc
 
 ;; Finds the handle of a relocatable block: the RecoverHandle trap. The result goes to <MemErr> only.
-;; In: a0 = the block's data, d1 = the trap word, with <IN_SYSTEM> for the system's zone
+;; In: a0 = the block's data, d1 = the trap word, with <IN_SYSTEM> for the system's zone, or in the Macintosh SE for the
+;;   one of the system's and the program's that the block is in
 ;; Out: a0 = the handle
 ;; Keeps: d3-d7, a2-a6
 .proc RecoverHandle
+    .if SE_ROM
+    jsr [EnterForZone::ForBlock,pc]
+    .else
     jsr [EnterForZone,pc]
+    .endif
     movea.l [HeapBlock::OWNER - HEAP_HEADER_BYTES,a0],a1
     adda.l a6,a1
     move.l [a1],d2
@@ -792,6 +836,30 @@ SetZone:
     rts
 .endproc
 
+.if SE_ROM
+;; Marks a relocatable block as a resource: the HSetRBit trap.
+;; In: a0 = the handle. Nothing happens for 0.
+;; Out: d0 = <ERROR_NO_BLOCK>, or 0
+;; Keeps: d1-d7, a0, a2-a6
+.proc HSetRBitRoutine
+    bsr GetMasterPointer
+    beq HLockRoutine::NoBlock
+    bset #RESOURCE_BLOCK_BIT,[a1]
+    bra HLockRoutine::NoError
+.endproc
+
+;; Takes that mark off a relocatable block: the HClrRBit trap.
+;; In: a0 = the handle. Nothing happens for 0.
+;; Out: d0 = <ERROR_NO_BLOCK>, or 0
+;; Keeps: d1-d7, a0, a2-a6
+.proc HClrRBitRoutine
+    bsr GetMasterPointer
+    beq HLockRoutine::NoBlock
+    bclr #RESOURCE_BLOCK_BIT,[a1]
+    bra HLockRoutine::NoError
+.endproc
+.endif
+
 ;; Gets a handle's master pointer. For a handle of 0, returns to its caller's caller, with d0 = 0.
 ;; In: a0 = the handle
 ;; Out: a1 = the handle without its first byte, d0 = the master pointer, zero = set for 0
@@ -808,6 +876,33 @@ SetZone:
     rts
 .endproc
 
+.if SE_ROM
+;; Gets a relocatable block's bits, <LOCKED_BIT>, <PURGEABLE_BIT> and <RESOURCE_BLOCK_BIT>: the HGetState trap.
+;; In: a0 = the handle
+;; Out: d0 = the master pointer's first byte, or <ERROR_NO_BLOCK>, or 0 for a handle of 0
+;; Keeps: d1-d7, a0, a2-a6
+.proc HGetStateRoutine
+    bsr GetMasterPointer
+    beq HLockRoutine::NoBlock
+    moveq #0,d0
+    move.b [a1],d0
+    clr.w [MemErr].w
+    rts
+.endproc
+
+;; Sets a relocatable block's bits, as <HGetStateRoutine> gives them: the HSetState trap.
+;; In: a0 = the handle, d0 = the master pointer's first byte. Nothing happens for a handle of 0.
+;; Out: d0 = <ERROR_NO_BLOCK>, or 0, d1 = changed
+;; Keeps: d2-d7, a0, a2-a6
+.proc HSetStateRoutine
+    move.b d0,d1
+    bsr GetMasterPointer
+    beq HLockRoutine::NoBlock
+    move.b d1,[a1]
+    bra HLockRoutine::NoError
+.endproc
+.endif
+
 ;; Makes more master pointers in <TheZone>: the MoreMasters trap.
 ;; Out: d0 = <ERROR_NO_MEMORY>, or 0
 ;; Keeps: d1-d7, a0, a3-a6
@@ -822,6 +917,18 @@ SetZone:
     movea.l [a7]+,a6
     move.w d0,[MemErr].w
     rts
+    .if SE_ROM
+
+
+    ;; Clears an address's high byte, where the pointer that a handle leads to has flags: the StripAddress trap of the
+    ;; Macintosh SE. The Macintosh Plus has neither.
+    ;; In: d0 = the address
+    ;; Out: d0 = without its high byte
+    ;; Keeps: d1-d7, a0-a7
+    StripAddressRoutine:
+    and.l [Lo3Bytes].w,d0
+    rts
+    .endif
 .endproc
 
 ;; Moves a relocatable block as far toward its zone's end as it can go: the MoveHHi trap. That is to the zone's end, or
@@ -885,6 +992,10 @@ SetZone:
     suba.w #MoveFrame::BUFFER,a7
     movea.l a7,a5
     move.l d1,[MoveFrame::ROOM,a5]
+    .if SE_ROM
+    move.l [TheZone].w,[MoveFrame::ZONE,a5]
+    move.l a6,[TheZone].w
+    .endif
     movea.l [a4],a0
     subq.w #HEAP_HEADER_BYTES,a0
     move.l [a0],[a5] ; <MoveFrame::SIZE>
@@ -990,6 +1101,9 @@ SetZone:
     move.l a0,[a2]+ ; <HeapBlock::OWNER>
     move.l a2,[a4]
     move.b [MoveFrame::MASTER,a5],[a4]
+    .if SE_ROM
+    move.l [MoveFrame::ZONE,a5],[TheZone].w
+    .endif
     moveq #0,d0
     adda.l [MoveFrame::ROOM,a5],a7
     adda.w #MoveFrame::BUFFER,a7
@@ -1167,7 +1281,8 @@ SetZone:
 ;; block isn't good, the trap's routine ends here, with the error.
 ;; In: a0 = the handle, d0 = a parameter
 ;; Out: a1 = the handle without its first byte, a0 = the block's data, or 0, zero = set for 0, a6 = its zone, or
-;;   <TheZone> without a block, d2 = d0, d7 = a0
+;;   without a block <TheZone>, or in the Macintosh SE the system's or the program's, whichever the handle is in, if
+;;   <TheZone> is one of them, d2 = d0, d7 = a0
 ;; Keeps: d0-d1, d3-d6, a2-a5
 .proc EnterForHandle
     movea.l [a7]+,a1
@@ -1184,6 +1299,22 @@ SetZone:
     move.l a0,d7
     rts
     NoBlock:
+    .if SE_ROM
+
+    ; If <TheZone> is the system's or the program's, takes the one of the two that the handle is in.
+    move.l a1,d0
+    beq ZoneKnown
+    cmpa.l [ApplZone].w,a6
+    beq Compare
+    cmpa.l [SysZone].w,a6
+    bne ZoneKnown
+    movea.l [ApplZone].w,a6
+    Compare:
+    cmp.l a6,d0
+    bhi ZoneKnown
+    movea.l [SysZone].w,a6
+    ZoneKnown:
+    .endif
     bsr CheckZone
     bra Check
 .endproc
@@ -1209,7 +1340,42 @@ EnterFailed:
     beq Check
     movea.l [SysZone].w,a6
     Check:
+    .if SE_ROM
+    bsr.w CheckZone
+    bmi EnterFailed
+    move.l d2,d0
+    rts
+
+    ;; The same for a block. If <TheZone> is the system's or the program's, or the trap word has <IN_SYSTEM>, it takes
+    ;; the one of the two that the block is in.
+    ;; In: d1 = the trap word, d0 = a parameter, a0 = the block's data
+    ;; Out: a6 = the zone, d2 = d0
+    ;; Keeps: d0-d1, d3-d7, a0, a2-a5
+    ForBlock:
+    movea.l [a7]+,a1
+    movem.l d3-d7/a2-a6,-[a7]
+    move.l a1,-[a7]
+    move.l d0,d2
+    movea.l [TheZone].w,a6
+    btst #10,d1 ; <IN_SYSTEM>
+    bne SystemFirst
+    cmpa.l [SysZone].w,a6
+    beq CompareBlock
+    cmpa.l [ApplZone].w,a6
+    bne HasZone
+    SystemFirst:
+    movea.l [SysZone].w,a6
+    CompareBlock:
+    move.l a0,d0
+    and.l [Lo3Bytes].w,d0
+    cmp.l [ApplZone].w,d0
+    bls HasZone
+    movea.l [ApplZone].w,a6
+    HasZone:
+    bsr.w CheckZone
+    .else
     bsr CheckZone
+    .endif
     bmi EnterFailed
     move.l d2,d0
     rts
@@ -1755,14 +1921,26 @@ MoveForRoom:
     move.l [BufPtr].w,d2
     sub.l [DefltStack].w,d2
 
+    .if SE_ROM
+    ;; Finds how far a zone may grow with <MinStack> bytes left to the stack from where it is.
+    ;; In: d2 = how far it may grow in any case
+    ;; Out: d2 = the same as a multiple of 4, d1 = the lower of the two, one too
+    ;; Keeps: d0, d3-d7, a0-a6
+    LimitToStack:
+    andi.w #~3 & $FFFF,d2
+    .else
     ;; Finds how far a zone may grow with <MinStack> bytes left to the stack from where it is.
     ;; In: d2 = how far it may grow in any case
     ;; Out: d1 = the lower of the two
     ;; Keeps: d0, d2-d7, a0-a6
     LimitToStack:
+    .endif
     move.l a7,d1
     and.l [Lo3Bytes].w,d1
     sub.l [MinStack].w,d1
+    .if SE_ROM
+    andi.w #~3 & $FFFF,d1 ; to a multiple of 4
+    .endif
     cmp.l d2,d1
     bcs Return
     move.l d2,d1
@@ -2171,8 +2349,22 @@ MoveForRoom:
     move.l [a2],d1
     and.l [Lo3Bytes].w,d1
     adda.l d1,a2
+    .if SE_ROM
+
+    ; Not before a relocatable block that can move.
+    tst.b [a2]
+    bpl CheckPlace
+    movea.l [HeapBlock::OWNER,a2],a1
+    adda.l a6,a1
+    tst.b [a1]
+    bpl NextPlace
+    CheckPlace:
+    .endif
     cmpa.l a0,a2
     bhi HasPlace
+    .if SE_ROM
+    NextPlace:
+    .endif
     cmpa.l a3,a2
     bcs FindPlace
     HasPlace:

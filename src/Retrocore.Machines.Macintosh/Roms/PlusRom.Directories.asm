@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: finding volumes, and working directories ($4035FC-$403DA9)
+;; Macintosh Plus and SE ROMs: finding volumes, and working directories ($4035FC-$403DA9 and $405082-$405843)
 ;;
 ;; A call says which volume or directory it is about in one of these ways:
 ;;
@@ -97,6 +97,11 @@ FINDER_BYTES = 32
 ;; Out: d0 = 0, or <ERROR_EXTERNAL>, zero = set when it is
 ;; Keeps: d1-d7, a0-a7
 .proc CheckOwnVolume
+    .if SE_ROM
+    move.l [CheckOwnVolumeVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.w [MountedVolume::FILE_SYSTEM,a2],d0
     beq Done
     moveq #ERROR_EXTERNAL,d0
@@ -113,6 +118,11 @@ FINDER_BYTES = 32
 ;;   word. Without a name, or with an empty one, A4 and D2 are both <IoParam::NAME>
 ;; Keeps: d1, d4-d7, a0, a1, a5-a7
 .proc FindCallVolume
+    .if SE_ROM
+    move.l [FindCallVolumeVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [IoParam::NAME,a0],d2
     movea.l d2,a4
     beq ByNumber
@@ -320,7 +330,11 @@ FINDER_BYTES = 32
     subq.w #1,d2
     movea.l a4,a1
     adda.l d3,a4
+    .if SE_ROM
+    addq.l #1,a4
+    .else
     adda.l #1,a4
+    .endif
     tst.w d3
     bgt ByName
     ByNumber:
@@ -423,7 +437,11 @@ FINDER_BYTES = 32
     bne CheckDefault
     move.l [OpenFileEntry::FILE,a1,d1.w],d0
     cmpi.l #FIRST_FILE_NUMBER,d0
+    .if SE_ROM
+    bcc CheckDefault
+    .else
     bcc.w CheckDefault
+    .endif
     NextFile:
     bsr.w NextFileEntry
     bcs CheckFile
@@ -639,7 +657,8 @@ FINDER_BYTES = 32
     bra Finish
 .endproc
 
-;; Copies a volume's name to where the caller wants it, if it does and that is in memory below <BufPtr>.
+;; Copies a volume's name to where the caller wants it, if it does and that is in memory below <BufPtr>, or in the
+;; Macintosh SE below <MemTop>.
 ;; In: a0 = the parameter block, a2 = the volume
 ;; Out: d0 = 0, zero = set
 ;; Keeps: d1-d7, a0-a7
@@ -649,7 +668,11 @@ FINDER_BYTES = 32
     move.l [IoParam::NAME,a0],d0
     beq Done
     and.l [Lo3Bytes].w,d0
+    .if SE_ROM
+    cmp.l [MemTop].w,d0
+    .else
     cmp.l [BufPtr].w,d0
+    .endif
     bgt Done
     movea.l d0,a1
     moveq #0,d0
@@ -885,9 +908,9 @@ FINDER_BYTES = 32
 .endproc
 
 ;; Finds a working directory and tells its number, its directory, volume and owner, and the volume's name.
-;; In: d1 = 0 in the high word, or a right number may count as a wrong one, a0 = the parameter block. With
-;;   <IoParam::DIRECTORY_INDEX> not above 0 it is the one with the number in <IoParam::VOLUME>; otherwise the one in
-;;   that place of those of the volume that the call names, or of all when <IoParam::VOLUME> is 0, and of
+;; In: d1 = in the Macintosh Plus, 0 in the high word, or a right number may count as a wrong one, a0 = the parameter
+;;   block. With <IoParam::DIRECTORY_INDEX> not above 0 it is the one with the number in <IoParam::VOLUME>; otherwise
+;;   the one in that place of those of the volume that the call names, or of all when <IoParam::VOLUME> is 0, and of
 ;;   <IoParam::DIRECTORY_OWNER>, or of all owners when that is 0
 ;; Out: d0 = 0, or an error, zero = set when there is none, d1 = the place of its entry, a word, or 0 when the number
 ;;   was a volume's or a drive's, a1 = <WorkingDirectories>' table, a2 = the volume
@@ -895,6 +918,9 @@ FINDER_BYTES = 32
 .proc FindWorkingDirectory
     tst.w [IoParam::DIRECTORY_INDEX,a0]
     bgt ByIndex
+    .if SE_ROM
+    moveq #0,d1
+    .endif
     move.w [IoParam::VOLUME,a0],d1
     bsr.w CheckDirectoryNumber
     beq ByNumber
@@ -954,7 +980,7 @@ FINDER_BYTES = 32
 .endproc
 
 ;; <FindWorkingDirectory> for <GetWDInfo>'s calls that don't wait for the File Manager's queue.
-;; In: d1 = 0 in the high word, as for <FindWorkingDirectory>, a0 = the parameter block, whose <IoParam::TRAP> nothing
+;; In: d1 = as for <FindWorkingDirectory>, a0 = the parameter block, whose <IoParam::TRAP> nothing
 ;;   sets, as for <OpenDirectoryAtOnce>
 ;; Out: d0 = 0, or an error, a word, which <IoParam::RESULT> has too
 ;; Keeps: d3-d7, a0-a7
@@ -989,7 +1015,7 @@ FINDER_BYTES = 32
     rts
 .endproc
 
-;; Is a number one that a working directory can have? Its entry may be free.
+;; Is a number one that a working directory can have? Its entry may be free, but not in the Macintosh SE.
 ;; In: d1 = the number, with 0 in the high word
 ;; Out: d0 = 0, or <ERROR_BAD_REFERENCE>, zero = set when it is, a1 = <WorkingDirectories>' table
 ;; Keeps: d1-d7, a0, a2-a7
@@ -1005,6 +1031,12 @@ FINDER_BYTES = 32
     swap d1
     tst.w d1
     bne Done
+    .if SE_ROM
+    move.l [a7],d1
+    subi.w #WORKING_DIRECTORY_BASE,d1
+    tst.l [WorkingDirectory::VOLUME,a1,d1.w]
+    beq Done
+    .endif
     moveq #0,d0
     Done:
     move.l [a7]+,d1

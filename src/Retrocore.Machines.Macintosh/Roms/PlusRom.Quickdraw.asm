@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's setting up, its drawing ports and what the rest of it uses ($4082C6-$408AB5)
+;; Macintosh Plus and SE ROMs: QuickDraw's setting up, its drawing ports and what the rest of it uses ($4082C6-$408AB5
+;; and $4129FC-$4131EB)
 ;;
 ;; The Macintosh draws with QuickDraw: text, lines, shapes and images, in a <DrawingPort>, which says where the drawing
 ;; goes and how it is done. This has the traps for the cursor, for bits in memory, for random numbers and for ports, and
@@ -1147,7 +1148,11 @@ InitPort:
 ;; Keeps: d0-d7, a0-a6
 .proc GlobalToLocal
     movem.l d0-d2/a0-a1,-[a7]
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     Convert:
     movea.l [a5],a0
     movea.l [a0],a0
@@ -1181,7 +1186,11 @@ InitPort:
 ;; Keeps: d0-d7, a0-a6
 .proc AddPt
     movem.l d0-d2/a1,-[a7]
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     bra SubPt::Change
 .endproc
 

@@ -140,7 +140,7 @@ public class MacSerialPortsTests
     [DataRow(data: true)]
     public void RomsDriverUsesThePorts(bool isPrinter)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac128K);
         machine.Bus.Drives.Internal.Insert(BootDisk(isPrinter));
         SccSerialPort port = isPrinter ? machine.Bus.PrinterPort : machine.Bus.ModemPort;
         SccSerialPort other = isPrinter ? machine.Bus.ModemPort : machine.Bus.PrinterPort;

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's copying of images to another size ($40D062-$40D8CF)
+;; Macintosh Plus and SE ROMs: QuickDraw's copying of images to another size ($40D062-$40D8CF and $4177DE-$41804B)
 ;;
 ;; <StretchBits> makes each line of the source as wide as the destination, in memory. To make an image lower, lines that
 ;; go to the same one are put together, so that what is black in one of them stays; to make it higher, a line is drawn
@@ -241,7 +241,11 @@
     sub.w [StretchFrame::ORIGIN,a6],d4
     jsr [InvertColumns,pc]
     ChooseLoop:
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     move.w [StretchFrame::MODE,a6],d2
     bmi.w Drawn
     bclr #2,d2 ; <Mode::NOT>

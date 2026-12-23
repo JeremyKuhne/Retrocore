@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the sound's driver ($4179B8-$417D27)
+;; Macintosh Plus and SE ROMs: the sound's driver ($4179B8-$417D27 and $436C88-$43701F)
 ;;
 ;; The driver .Sound, resource 'DRVR' 3. The hardware plays a byte of a buffer in memory (<SoundBase>) for each line of
 ;; the screen, <SOUND_WORDS> in a frame, so a task of the vertical blanking's (<SoundTask>) fills the buffer 60 times a
@@ -67,8 +67,17 @@ SET_VOLUME = 2
 
 ;; The calls that <SoundDriver> takes.
 SOUND_CALLS = RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
+.if SE_ROM
 
+;; What <QuietSound> fills the sound's buffer with: the middle of the levels.
+SILENT_LEVEL = $80
+.endif
+
+    .if SE_ROM
+    RomBlock 9, SoundDriver, XppDriver
+    .else
     RomBlock 1, SoundDriver, SonyDriver
+    .endif
 
 ;; The driver .Sound, from its <DriverHeader> on.
 SoundDriver:
@@ -110,7 +119,12 @@ SoundDriver:
 ;; Out: d0 = the level, 4 bytes of it, d1, a0 = changed
 ;; Keeps: d2-d7, a1-a7
 .proc QuietSound
+    .if SE_ROM
+    move.b #SILENT_LEVEL,d0
+    bsr FillWithLevel
+    .else
     bsr FillWithFirst
+    .endif
 
     ;; Stops timer 1, unless it is stopped.
     ;; Out: a0 = changed
@@ -137,12 +151,18 @@ SoundDriver:
     rts
 .endproc
 
-;; Fills the sound's buffer with its first byte, which makes no sound.
+;; Fills the sound's buffer with one byte, which makes no sound: its first, or, in the Macintosh SE, the last that was
+;; played, <SoundLevel>, so that the change to it doesn't click. After four tones that is by a mistake a byte from
+;; before the first tone's.
 ;; Out: d0 = the byte, 4 times, d1, a0 = changed
 ;; Keeps: d2-d7, a1-a7
 .proc FillWithFirst
+    .if SE_ROM
+    move.b [SoundLevel].w,d0
+    .else
     movea.l [SoundBase].w,a0
     move.b [a0],d0
+    .endif
 .endproc
 
 ;; Fills the sound's buffer with a byte, which is the square wave's height.
@@ -414,6 +434,9 @@ SoundDriver:
     addq.w #2,a6
     subq.w #1,[a7]
     bne NextOfFour
+    .if SE_ROM
+    move.b [-2,a2],[SoundLevel].w ; a mistake: A2 isn't in the buffer, but has the first tone's bytes
+    .endif
     movea.l [SoundBase].w,a6
     move.w #HALF_SOUND,[a7]
     subq.w #1,[2,a7]
@@ -455,6 +478,9 @@ SoundDriver:
     addq.w #2,a6
     subq.w #1,[2,a7]
     bne NextOfOne
+    .if SE_ROM
+    move.b [-2,a2],[SoundLevel].w ; a mistake: A2 isn't in the buffer, but has the first tone's bytes
+    .endif
     movea.l [SoundBase].w,a6
     move.w #FIRST_TONE_WORD,[2,a7]
     subq.w #1,[4,a7]
@@ -483,10 +509,28 @@ SoundDriver:
 
 ;; <SoundTask>'s routine for a <FreeSound>: makes the next frame's sound.
 ;;
-;; When it gets to the end of the data, it ends the sound at once, before the frame that it has just made is played.
+;; When it gets to the end of the data, it ends the sound at once, before the frame that it has just made is played. In
+;; the Macintosh SE it only ends the request, and goes on with the next request, if there is one, in the next frame.
 .proc PlayFreeSound
+    .if SE_ROM
+    movea.l [SoundDevice].w,a1
+    move.l [DeviceEntry::FIRST_REQUEST,a1],d0
+    bne HasRequest
+    bsr.w StopTask
+    bsr.w FillWithFirst
+    rts
+    HasRequest:
+    movea.l d0,a0
+    move.l [IoParam::ACTUAL,a0],d0
+    cmp.l [IoParam::COUNT,a0],d0
+    blt Checked
+    bsr.w EndSound
+    bra PlayFreeSound
+    Checked:
+    .else
     bsr CheckEnd
     beq PlayFourTones::Done
+    .endif
     move.l [DeviceEntry::POSITION,a1],d3
     move.w #1,[SoundTask + Task::COUNT].w
     move.l a4,-[a7]
@@ -539,8 +583,19 @@ SoundDriver:
     Made:
     movea.l [SoundDevice].w,a1
     move.l d3,[DeviceEntry::POSITION,a1]
+    .if SE_ROM
+    move.b [-2,a2],[SoundLevel].w
+    .endif
     movea.l [a7]+,a4
 
+    .if SE_ROM
+    ; At the end the request ends, but the frame is still played.
+    move.l [IoParam::ACTUAL,a0],d0
+    cmp.l [IoParam::COUNT,a0],d0
+    blt MoreToPlay
+    bsr.w EndSound::EndRequest
+    MoreToPlay:
+    .else
     ;; Gets the sound's request, and ends it if all of it has been played.
     ;; Out: a0 = the request, d0 = how many bytes have been played, or 0, zero = set if there is no request or it has
     ;;   ended, a1 = the driver's <DeviceEntry>, or changed at the end of a request
@@ -556,6 +611,7 @@ SoundDriver:
     NoRequest:
     moveq #0,d0
     Checked:
+    .endif
     rts
     SecondPart:
     tst.w d2

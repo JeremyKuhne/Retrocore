@@ -62,7 +62,9 @@ internal sealed partial class MacManagerCalls
 
         Long("FixMul", 3 * One / 2, 5 * One).Should().Be(15 * One / 2);
         Long("FixRatio", 1, 3).Should().Be(0x5555);
-        Word("FixRound", 0xFFFF_0000).Should().Be(-2, "where the ROM's answer isn't what one expects");
+        Word("FixRound", 0xFFFF_0000)
+            .Should().Be(machine.Model.IsSE ? (short)-1 : (short)-2, "the earlier ROMs' answer isn't what one expects");
+
         Word("FixRound", 3 * One / 2).Should().Be(2);
         if (!_hasLargeRom) { return; }
         Long("FixDiv", One, 4 * One).Should().Be(One / 4);
@@ -75,6 +77,7 @@ internal sealed partial class MacManagerCalls
 
         // Others of its answers that aren't what one expects.
         Long("FracMul", 0x8000_0000u, 0x8000_0000u).Should().Be(0, "-2 by -2 isn't found to be too large");
-        Long("Frac2Fix", 0x3FFF_FFFFu).Should().Be(0, "the rounding is lost");
+        Long("Frac2Fix", 0x3FFF_FFFFu)
+            .Should().Be(machine.Model.IsSE ? One : 0, "the Macintosh Plus's ROM loses the rounding");
     }
 }

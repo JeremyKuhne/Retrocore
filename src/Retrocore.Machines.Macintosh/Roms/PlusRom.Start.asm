@@ -21,12 +21,6 @@ CLOCK_READ_VOLUME = $A1
 ;; What the first byte of the settings is when they are good.
 SETTINGS_VALID = $A8
 
-;; The bits of a command that tell a two-byte one.
-CLOCK_LONG_MASK = $78
-
-;; What those bits are in a two-byte command.
-CLOCK_LONG = $38
-
 ;; Of <SPMisc2>, whether the mouse's fast movements are doubled.
 SETTING_MOUSE_SCALING_BIT = 6
 
@@ -1212,7 +1206,7 @@ SoundDriverName:
     clr.w -[a7]
 
     ; Looks in the ROM's resources first.
-    move.w #$FFFF,[RomMapInsert].w
+    move.w #LOOK_IN_ROM,[RomMapInsert].w
     Trap GetResource
     move.l [a7]+,d0
     beq NoSerialDrivers

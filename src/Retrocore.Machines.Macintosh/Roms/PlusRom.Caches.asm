@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the caches and reading and writing the disk ($40769A-$407D3F)
+;; Macintosh Plus and SE ROMs: the caches and reading and writing the disk ($40769A-$407D3F and $4091EE-$409895)
 ;;
 ;; The File Manager keeps blocks of the disks in three caches: <VolumeCache> or a volume's own <MountedVolume::CACHE>
 ;; for files and the volume's information, <CatalogCache> for the trees of hierarchical volumes and the directories of
@@ -61,6 +61,9 @@ BUFFER_FREE_BIT = 5
 
 ;; Of how <GetCacheBlock> gets a block, set to read it again when the cache has it.
 CACHE_AGAIN_BIT = 0
+
+;; How <GetCacheBlock> gets a block that it reads again.
+CACHE_AGAIN = 1 << CACHE_AGAIN_BIT
 
 ;; Of how <GetCacheBlock> gets a block, set for only one that is in the cache.
 CACHE_ONLY_BIT = 1
@@ -253,7 +256,8 @@ TRANSFER_BIT = 7
 ;;   <CACHE_AGAIN_BIT>, <CACHE_ONLY_BIT>, <CACHE_NEW_BIT> and <CACHE_DONT_HOLD_BIT>, d2 = which of its blocks, a1 = the
 ;;   cache, a2 = the volume when D0 is below 0, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NO_BUFFER>, <ERROR_BUFFER_HELD>, <ERROR_NOT_CACHED> or another error, zero = set when there is
-;;   none, a0 = the block. For <ERROR_NO_DISK> D0 is 0 as well, by a mistake, and the block wasn't read
+;;   none, a0 = the block. In the Macintosh Plus D0 is 0 for <ERROR_NO_DISK> as well, by a mistake, and the block
+;;   wasn't read
 ;; Keeps: d1-d7, a1-a7
 .proc GetCacheBlock
     move.l [GetCacheBlockVector].w,-[a7]
@@ -744,7 +748,7 @@ TRANSFER_BIT = 7
 
 ;; Reads a buffer's block from the disk.
 ;; In: a2 = the volume, a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
+;; Out: d0 = 0, or an error, zero = set when there is none, and in the Macintosh Plus for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc ReadBuffer
     move.l [a7]+,-[a6]
@@ -755,7 +759,7 @@ TRANSFER_BIT = 7
 
 ;; Writes a buffer's block to the disk, for a file's own buffer, which doesn't tell the volume or the file.
 ;; In: d1 = the open file, a word, a2 = the volume, a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
+;; Out: d0 = 0, or an error, zero = set when there is none, and in the Macintosh Plus for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteBufferOf
     move.l [a7]+,-[a6]
@@ -765,7 +769,7 @@ TRANSFER_BIT = 7
 
 ;; Writes a buffer's block to the disk.
 ;; In: a4 = the <CacheBuffer>, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
+;; Out: d0 = 0, or an error, zero = set when there is none, and in the Macintosh Plus for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteBuffer
     move.l [a7]+,-[a6]
@@ -773,10 +777,17 @@ TRANSFER_BIT = 7
     movea.l [CacheBuffer::VOLUME,a4],a2
     move.l [CacheBuffer::DISK_BLOCK,a4],d0
     move.w [CacheBuffer::REFERENCE,a4],d1
+    .if SE_ROM
+    beq TagBlock
+    .else
     nop
+    .endif
     SetBlockTags:
     movea.l [FCBSPtr].w,a1
     move.l [CacheBuffer::BLOCK,a4],d0
+    .if SE_ROM
+    TagBlock:
+    .endif
     bsr.w SetTags
     moveq #1,d1
 
@@ -799,8 +810,8 @@ TRANSFER_BIT = 7
 ;; stack's routine was started from, and the driver's completion goes on.
 ;; In: d1 = 0 to read, or nonzero to write, a byte, a0 = the driver's parameter block, a6 = the second stack, with the
 ;;   caller's return address, D1 to D7 and A0 to A5
-;; Out: d0 = 0, or <ERROR_NO_DISK>, or <ERROR_IO> for another error, which <DiskError> gets, zero = clear only for
-;;   <ERROR_IO>, d1-d7, a0-a5 = what the second stack had
+;; Out: d0 = 0, or <ERROR_NO_DISK>, or <ERROR_IO> for another error, which <DiskError> gets, zero = set for 0, and
+;;   in the Macintosh Plus for <ERROR_NO_DISK>, d1-d7, a0-a5 = what the second stack had
 .proc TransferBlocks
     move.l [TransferBlocksVector].w,-[a7]
     rts
@@ -833,7 +844,11 @@ TRANSFER_BIT = 7
     ; When the driver is ready already, its completion has set the bit.
     Working:
     bset #TRANSFER_BIT,[FileFlags].w
+    .if SE_ROM
+    bne Finish
+    .else
     bne GoOn
+    .endif
     Return:
     rts
 
@@ -855,6 +870,9 @@ TRANSFER_BIT = 7
     move.w d0,[DiskError].w
     moveq #ERROR_IO,d0
     Done:
+    .if SE_ROM
+    tst.w d0
+    .endif
     rts
     Restore:
     movem.l [a7]+,d4-d7/a4-a6
@@ -863,7 +881,7 @@ TRANSFER_BIT = 7
 
 ;; Reads blocks of the disk that follow each other into the program's memory.
 ;; In: d3 = the first block, d6 = how many bytes, a0 = the parameter block, a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
+;; Out: d0 = 0, or an error, zero = set when there is none, and in the Macintosh Plus for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc ReadDiskBlocks
     move.l [ReadDiskBlocksVector].w,-[a7]
@@ -895,7 +913,7 @@ TRANSFER_BIT = 7
 ;; Writes the program's memory to blocks of the disk that follow each other.
 ;; In: d1 = the open file, a word, d3 = the first block, d5 = the place in the file, d6 = how many bytes, a0 = the
 ;;   parameter block, a1 = the open files' table, a2 = the volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, and for <ERROR_NO_DISK>
+;; Out: d0 = 0, or an error, zero = set when there is none, and in the Macintosh Plus for <ERROR_NO_DISK>
 ;; Keeps: d1-d7, a0-a7
 .proc WriteDiskBlocks
     move.l [WriteDiskBlocksVector].w,-[a7]
@@ -910,8 +928,8 @@ TRANSFER_BIT = 7
 .endproc
 
 ;; Sets the tags that the disk's driver writes with a block, by which a damaged disk's files can be found.
-;; In: d0 = which of the file's blocks it is, or -1 for a block of the volume, d1 = the open file, or 0 for a block of
-;;   the volume, a word, a1 = the open files' table, a2 = the volume
+;; In: d0 = which of the file's blocks it is, or for a block of the volume -1, or in the Macintosh SE the disk's block,
+;;   d1 = the open file, or 0 for a block of the volume, a word, a1 = the open files' table, a2 = the volume
 ;; Keeps: d1-d7, a0-a7
 .proc SetTags
     move.l [SetTagsVector].w,-[a7]

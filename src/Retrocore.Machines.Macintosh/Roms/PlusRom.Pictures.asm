@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's calls for pictures ($40D8D0-$40DC17)
+;; Macintosh Plus and SE ROMs: QuickDraw's calls for pictures ($40D8D0-$40DC17 and $41804C-$418393)
 ;;
 ;; Between <OpenPicture> and <ClosePicture>, the drawing in a port goes to a picture. Each call becomes a code of
 ;; <PictureCode> and its data. <DrawPicture> does the calls again, moved and scaled to a rectangle. *Inside Macintosh*,

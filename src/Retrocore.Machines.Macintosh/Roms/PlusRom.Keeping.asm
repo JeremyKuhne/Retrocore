@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: keeping QuickDraw's calls in a picture ($40E278-$40E511)
+;; Macintosh Plus and SE ROMs: keeping QuickDraw's calls in a picture ($40E278-$40E511 and $418A04-$418C9D)
 ;;
 ;; What the drawing routines call to put themselves in the picture that is kept. What a call needs of the port goes in
 ;; the picture before it, if it isn't what the picture had last.

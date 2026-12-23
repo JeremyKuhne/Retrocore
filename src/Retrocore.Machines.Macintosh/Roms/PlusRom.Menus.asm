@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Menu Manager ($412198-$412D17)
+;; Macintosh Plus and SE ROMs: the Menu Manager ($412198-$412D17 and $40C854-$40D345)
 ;;
 ;; The menu bar's menus are in a list (<MenuBarList>, <MenuList>), each a <MenuRecord>, whose definition procedure draws
 ;; the menu's items and finds which one the mouse is on. While a menu is open, what it covers on the screen is kept in
@@ -13,6 +13,8 @@
     LAST = 0
     ;; Where the last title ends, a column: a word.
     RIGHT = 2
+    ;; Which kind of menu bar, for its definition procedure, which only the Macintosh SE's ROM has: a word.
+    VARIANT = 4
     ;; The entries, <MENU_ENTRY_BYTES> each, from the left of the bar to the right.
     ENTRIES = 6
 .endenum
@@ -80,11 +82,43 @@ MENU_SHADOW = 2 << 16 | 2
 ;; The ticks that a chosen item stays inverted, or not, while it blinks.
 BLINK_TICKS = 3
 
-;; How many of the screen's lines <FlashMenuBarRoutine> inverts, whatever the menu bar's height.
+;; How many of the screen's lines <FlashMenuBarRoutine> inverts in the Macintosh Plus, whatever the menu bar's height.
 FLASH_LINES = 20
 
 ;; How round the screen's corners are.
 MENU_BAR_CORNER = 16
+
+.if SE_ROM
+
+;; The type of the menu bar's definition procedure as a resource.
+MENU_BAR_TYPE = 'M' << 24 | 'B' << 16 | 'D' << 8 | 'F'
+
+;; The error number of <SysError> without <MENU_BAR_TYPE>'s resource 0.
+MENU_BAR_NOT_FOUND = -126
+
+;; The colors of a window's or a control's parts: a block in the lists of <AuxWinHead> and <AuxCtlHead>.
+.enum ColorRecord
+    ;; The next record's handle.
+    NEXT = 0
+    ;; The window or the control, or 0 in the last record, for all others.
+    ;; Also: auxWinOwner (INSIDEMAC5), acOwner (INSIDEMAC5)
+    OWNER = 4
+    ;; The color table's handle.
+    ;; Also: awCTable (INSIDEMAC5), acCTable (INSIDEMAC5)
+    COLORS = 8
+.endenum
+
+;; The bytes of a <ColorRecord>.
+COLOR_RECORD_BYTES = $1C
+
+;; The parameters of <SetWindowColors> and <SetControlColors>, from A6.
+.enum SetColorsFrame
+    ;; The color table's handle.
+    COLORS = 16
+    ;; The window or the control.
+    OWNER = 20
+.endenum
+.endif
 
 ;; The character for the mark that <CheckItem> gives an item.
 ;; Also: checkMark (INSIDEMAC3)
@@ -117,14 +151,15 @@ BLINK_BITS = %1100
 ;; The parameters of <MenuSelect> and its frame, from A6.
 .enum MenuSelectFrame
     ;; What the open menu covers, a rectangle, if there was no room to keep that, and otherwise 0 in the first long.
-    COVERED = -40
-    LOCALS = -40
+    ;; Only the Macintosh Plus uses this and <KEPT>.
+    COVERED = -40 + SE_ROM * $14
+    LOCALS = -40 + SE_ROM * $14
     ;; The port that was in use.
-    PORT = -32
+    PORT = -32 + SE_ROM * $14
     ;; The menu's rectangle.
-    MENU = -28
+    MENU = -28 + SE_ROM * $14
     ;; The <BitMap> of what is kept.
-    KEPT = -20
+    KEPT = -20 + SE_ROM * $14
     ;; Where the mouse's button was pressed, a point of the screen.
     START = 8
     ;; What is chosen: the menu's number, a word, and the item's, a word; or 0.
@@ -153,9 +188,205 @@ BLINK_BITS = %1100
     MENU = 14
 .endenum
 
-;; Sets up the Menu Manager, and draws an empty menu bar: the InitMenus trap.
+
+.if SE_ROM
+
+;; Sets two colors, of three words each. Nothing calls it.
+;; In: 4(a7) = the address of the first, 8(a7) = that of the second
+;; Out: a7 = without the parameters
+;; Keeps: d0-d7, a2-a6
+.proc SetTwoColors
+    movea.l [a7]+,a0
+    movea.l [a7]+,a1
+    move.l [a1]+,[FirstColor].w
+    move.w [a1],[FirstColor + 4].w
+    movea.l [a7]+,a1
+    move.l [a1]+,[SecondColor].w
+    move.w [a1],[SecondColor + 4].w
+    jmp [a0]
+.endproc
+
+;; Sets a window's color table: what the Macintosh II has as the SetWinColor trap. No trap of the Macintosh SE leads
+;; here, nor to the next three. The color table of the last record of the list counts for all windows that have none.
+;; In: 4(a7) = the color table's handle, 8(a7) = the window
+;; Out: a7 = without the parameters
+;; Keeps: d3-d7, a2-a6
+.proc SetWindowColors
+    movem.l a2-a3,-[a7]
+    movea.l [AuxWinHead].w,a2
+    lea [AuxWinHead].w,a3
+    bra SetControlColors::SetColors
+.endproc
+
+;; Sets a control's color table: what the Macintosh II has as the SetCtlColor trap.
+;; In: 4(a7) = the color table's handle, 8(a7) = the control
+;; Out: a7 = without the parameters
+;; Keeps: d3-d7, a2-a6
+.proc SetControlColors
+    movem.l a2-a3,-[a7]
+    movea.l [AuxCtlHead].w,a2
+    lea [AuxCtlHead].w,a3
+
+    ; Is it the color table of the last record?
+    SetColors:
+    link a6,#0
+    clr.l -[a7]
+    clr.w -[a7]
+    clr.l -[a7]
+    pea [6,a7]
+    movea.l a2,a1
+    bsr.w GetControlColors::GetColors
+    addq.w #2,a7
+    movea.l [a7]+,a0
+    movea.l [a0],a0
+    movea.l [ColorRecord::COLORS,a0],a0
+    cmpa.l [SetColorsFrame::COLORS,a6],a0
+    beq RemoveRecord
+    clr.l -[a7]
+    clr.w -[a7]
+    move.l [SetColorsFrame::OWNER,a6],-[a7]
+    pea [6,a7]
+    movea.l a2,a1
+    bsr GetControlColors::GetColors
+    move.b [a7]+,d0
+    movea.l [a7]+,a0
+    beq AddRecord
+    movea.l [a0],a0
+    move.l [SetColorsFrame::COLORS,a6],[ColorRecord::COLORS,a0]
+    Done:
+    unlk a6
+    movem.l [a7]+,a2-a3
+    movea.l [a7]+,a0
+    addq.w #8,a7
+    jmp [a0]
+
+    ; It has none of its own yet: a new record goes in front of the list.
+    AddRecord:
+    moveq #COLOR_RECORD_BYTES,d0
+    Trap NewHandle, CLEAR
+    move.l a0,[a3]
+    movea.l [a0],a0
+    move.l a2,[a0]
+    move.l [SetColorsFrame::COLORS,a6],[ColorRecord::COLORS,a0]
+    move.l [SetColorsFrame::OWNER,a6],[ColorRecord::OWNER,a0]
+    bra Done
+
+    ; It needs none of its own then. If it has none, this goes on beyond the list's end.
+    RemoveRecord:
+    movea.l a3,a1
+    NextRecord:
+    movea.l [a1],a0
+    move.l a0,d1
+    movea.l [a0],a0
+    move.l [ColorRecord::OWNER,a0],d0
+    cmp.l [SetColorsFrame::OWNER,a6],d0
+    beq Remove
+    movea.l a0,a1
+    bra NextRecord
+    Remove:
+    move.l [a0],[a1]
+    movea.l [ColorRecord::COLORS,a0],a0
+    Trap DisposHandle
+    movea.l d1,a0
+    Trap DisposHandle
+    bra Done
+.endproc
+
+;; Gets the <ColorRecord> of a window: what the Macintosh II has as the GetAuxWin trap.
+;; In: 4(a7) = where to put its handle, 8(a7) = the window, or 0 for the last record
+;; Out: a7 = without the parameters, (a7) = nonzero if it has one of its own, and otherwise the handle is the last
+;;   record's: a byte in a word that the caller has made room for
+;; Keeps: d3-d7, a2-a6
+.proc GetWindowColors
+    movea.l [AuxWinHead].w,a1
+    bra GetControlColors::GetColors
+.endproc
+
+;; Gets the <ColorRecord> of a control: what the Macintosh II has as the GetAuxCtl trap.
+;; In: 4(a7) = where to put its handle, 8(a7) = the control, or 0 for the last record
+;; Out: a7 = without the parameters, (a7) = nonzero if it has one of its own, and otherwise the handle is the last
+;;   record's: a byte in a word that the caller has made room for
+;; Keeps: d3-d7, a2-a6
+.proc GetControlColors
+    movea.l [AuxCtlHead].w,a1
+
+    ;; Looks through a list of them.
+    ;; In: a1 = the first one's handle, a7 = as for the routine
+    GetColors:
+    move.b #1,[$0C,a7]
+    move.l [8,a7],d0
+    NextRecord:
+    movea.l [a1],a0
+    cmp.l [ColorRecord::OWNER,a0],d0
+    beq Found
+    move.l a1,d2
+    move.l [a0],d1
+    movea.l d1,a1
+    bne NextRecord
+    tst.l d0
+    beq Found
+    clr.b [$0C,a7]
+    movea.l d2,a1
+    Found:
+    movea.l [4,a7],a0
+    move.l a1,[a0]
+    movea.l [a7]+,a0
+    addq.w #8,a7
+    jmp [a0]
+.endproc
+
+;; Sets up the Menu Manager for a program with its own menu bar definition procedure, a resource MBDF: the InitProcMenu
+;; trap. Without that resource it does what <InitMenus> does. *Inside Macintosh* has the variant in the low 3 bits of
+;; the number, but this ROM takes them apart. It then calls its own procedure all the same (<CallMenuBar>).
+;; In: 4(a7) = which kind of menu bar, a word for the procedure, 6(a7) = the resource's number, a word
+;; Out: a7 = without the parameters
+;; Keeps: d3-d7, a2-a6
+.proc InitProcMenu
+    subq.w #4,a7
+    move.l #MENU_BAR_TYPE,-[a7]
+    move.w [$0E,a7],-[a7]
+    Trap GetResource
+    move.l [a7]+,[MenuBarProcedure].w
+    beq Usual
+    bsr InitMenus::HasProcedure
+    movea.l [MenuList].w,a1
+    movea.l [a1],a1
+    movea.l [a7]+,a0
+    move.w [a7]+,[MenuBarList::VARIANT,a1]
+    addq.w #2,a7
+    Return:
+    jmp [a0]
+    Usual:
+    movea.l [a7]+,a0
+    addq.w #4,a7
+    move.l a0,-[a7]
+    bsr InitMenus
+    movea.l [a7]+,a0
+    bra Return
+.endproc
+.endif
+
+;; Sets up the Menu Manager, and draws an empty menu bar: the InitMenus trap. In the Macintosh SE it does nothing more
+;; if there is a menu bar already.
 ;; Keeps: d3-d7, a2-a6
 .proc InitMenus
+    .if SE_ROM
+    moveq #0,d0
+    subq.w #4,a7
+    move.l #MENU_BAR_TYPE,-[a7]
+    move.w d0,-[a7]
+    move.w #LOOK_IN_ROM,[RomMapInsert].w
+    Trap GetResource
+    move.l [a7]+,[MenuBarProcedure].w
+    bne HasProcedure
+    move.w #MENU_BAR_NOT_FOUND & $FFFF,d0
+    Trap SysError
+
+    ; With a list there already, nothing is changed.
+    HasProcedure:
+    move.l [MenuList].w,d0
+    bne.w Done
+    .endif
     bsr NewMenuList
     move.l a0,[MenuList].w
 
@@ -167,9 +398,19 @@ BLINK_BITS = %1100
     clr.w [MBarEnable].w
     clr.l [MBarHook].w
     clr.l [MenuHook].w
+    .if SE_ROM
+    clr.w [OpenMenuRectangle + Rectangle::BOTTOM].w
+    move.w #MenuBarMessage::START,d0
+    moveq #0,d1
+    bsr.w CallMenuBar
+    .else
     bsr MeasureMenuBar
+    .endif
     Trap ClearMenuBar
     Trap DrawMenuBar
+    .if SE_ROM
+    Done:
+    .endif
     rts
 .endproc
 
@@ -248,6 +489,7 @@ BLINK_BITS = %1100
     move.w [a2],d1
     bsr FindMenu
     bne Done
+    .if SE_ROM = 0
     jsr [UseScreenPort,pc]
 
     ; The title's width in the system font, with room around it.
@@ -259,6 +501,7 @@ BLINK_BITS = %1100
     Trap StringWidth
     moveq #TITLE_MARGIN,d3
     add.w [a7]+,d3
+    .endif
     move.w [5 * 4 + 4,a7],d1
     bsr FindMenu
     bne Before
@@ -266,26 +509,42 @@ BLINK_BITS = %1100
     ; In the last place.
     move.w [a3],d0
     addq.w #MENU_ENTRY_BYTES,d0
+    .if SE_ROM = 0
     move.w [MenuBarList::RIGHT,a3],d1
+    .endif
     bra Fill
 
     ; The entries from that menu's on move up, and their titles to the right.
     Before:
+    .if SE_ROM = 0
     move.w [MenuEntry::LEFT,a3,d0.w],d1
+    .endif
     move.w [a3],d2
     NextEntry:
     move.l [MenuEntry::MENU,a3,d2.w],[MENU_ENTRY_BYTES + MenuEntry::MENU,a3,d2.w]
     move.w [MenuEntry::LEFT,a3,d2.w],[MENU_ENTRY_BYTES + MenuEntry::LEFT,a3,d2.w]
+    .if SE_ROM = 0
     add.w d3,[MENU_ENTRY_BYTES + MenuEntry::LEFT,a3,d2.w]
+    .endif
     subq.w #MENU_ENTRY_BYTES,d2
     cmp.w d0,d2
     bge NextEntry
     Fill:
+    .if SE_ROM = 0
     add.w d3,[MenuBarList::RIGHT,a3]
+    .endif
     move.l a4,[MenuEntry::MENU,a3,d0.w]
+    .if SE_ROM = 0
     move.w d1,[MenuEntry::LEFT,a3,d0.w]
+    .endif
     addq.w #MENU_ENTRY_BYTES,[a3]
+    .if SE_ROM
+    move.w #MenuBarMessage::PLACE,d0
+    moveq #0,d1
+    bsr.w CallMenuBar
+    .else
     jsr [RestorePort,pc]
+    .endif
     Done:
     movem.l [a7]+,d3-d4/a2-a4
     DropSixBytes:
@@ -355,6 +614,65 @@ BLINK_BITS = %1100
     addq.w #2,a7
     jmp [a0]
 .endproc
+
+
+.if SE_ROM
+;; Draws an empty menu bar. The clipping region of the Window Manager's port is then the menu bar's rectangle.
+;; Keeps: d3-d7, a2-a7
+.proc EraseMenuBar
+    clr.w d0
+    moveq #-1,d1
+    bsr.w CallMenuBar
+    rts
+.endproc
+
+;; Draws the menu bar with its titles, a disabled menu's in gray: the DrawMenuBar trap.
+;; Keeps: d3-d7, a2-a7
+.proc DrawMenuBar
+    ; The Apple menu's title isn't inverted by the alarm then.
+    bset #7,[AlarmState].w
+    clr.w d0
+    moveq #0,d1
+    bsr.w CallMenuBar
+    rts
+.endproc
+
+;; Inverts a menu's title, instead of the one that was inverted: the HiliteMenu trap.
+;; In: 4(a7) = the menu's number, a word, or 0 for none
+;; Out: a7 = without the parameter
+;; Keeps: d3-d7, a2-a6
+.proc HiliteMenu
+    move.w [TheMenu].w,d1
+    beq NoneWas
+    cmp.w [4,a7],d1
+    beq SetNumber
+    bsr.w FindMenu
+    beq NoneWas
+    moveq #TitleState::PLAIN,d1
+    move.w d0,d1
+    move.w #MenuBarMessage::SHOW_TITLE,d0
+    bsr.w CallMenuBar
+    NoneWas:
+    move.w [4,a7],d1
+    bsr.w FindMenu
+    beq None
+    swap d0
+    move.w #TitleState::SELECTED,d0
+    swap d0
+    move.l d0,d1
+    move.w #MenuBarMessage::SHOW_TITLE,d0
+    bsr.w CallMenuBar
+    SetNumber:
+    movea.l [a7]+,a0
+    move.w [a7]+,[TheMenu].w
+    jmp [a0]
+    None:
+    movea.l [a7]+,a0
+    addq.l #2,a7
+    clr.w [TheMenu].w
+    jmp [a0]
+.endproc
+.else
 
 ;; Finds the rectangle of a menu's title.
 ;; In: a1 = the list (<MenuBarList>), d0 = where the menu's entry is in it, a word
@@ -459,6 +777,7 @@ BLINK_BITS = %1100
     rts
 .endproc
 
+
 ;; Draws gray over a title.
 ;; In: Scratch8 = its rectangle
 ;; Keeps: d3-d7, a2-a7
@@ -493,6 +812,7 @@ BLINK_BITS = %1100
     move.l [a7]+,d4
     bra.w DeleteMenu::DropWord
 .endproc
+.endif
 
 ;; Has an item of a menu, or the menu, usable: the EnableItem trap.
 ;; In: 4(a7) = the item, a word, or 0 for the menu, 6(a7) = the menu's handle (<MenuRecord>)
@@ -575,6 +895,30 @@ BLINK_BITS = %1100
     Trap SysError
 .endproc
 
+
+.if SE_ROM
+;; Shows a title of the menu bar as usual, by inverting it.
+;; In: d0 = where its entry is in the menu bar's list, a word, or 0 for the whole menu bar
+;; Keeps: d3-d7, a2-a7
+.proc ShowTitlePlain
+    moveq #TitleState::PLAIN,d1
+    bra ShowTitleSelected::Show
+.endproc
+
+;; Inverts a title of the menu bar.
+;; In: d0 = where its entry is in the menu bar's list, a word, or 0 for the whole menu bar
+;; Keeps: d3-d7, a2-a7
+.proc ShowTitleSelected
+    moveq #TitleState::SELECTED,d1
+    Show:
+    swap d1
+    move.w d0,d1
+    move.w #MenuBarMessage::SHOW_TITLE,d0
+    bsr.w CallMenuBar
+    rts
+.endproc
+.else
+
 ;; Inverts the title of a menu of the menu bar, in the port in use.
 ;; In: d1 = its number, a word, or 0 for none
 ;; Keeps: d3-d7, a2-a7
@@ -600,6 +944,7 @@ BLINK_BITS = %1100
     Done:
     rts
 .endproc
+.endif
 
 ;; Follows the mouse from the menu bar while the button is held, and opens the menus it comes to, until an item is
 ;; chosen or not: the MenuSelect trap. An item of a desk accessory goes to it (<SystemMenuRoutine>).
@@ -614,7 +959,9 @@ BLINK_BITS = %1100
     clr.l -[a7]
     Trap HiliteMenu
     clr.l [MenuSelectFrame::RESULT,a6]
+    .if SE_ROM = 0
     clr.l [MenuSelectFrame::COVERED,a6]
+    .endif
     Trap WaitMouseUp
     tst.b [a7]+
     beq.w Done
@@ -624,10 +971,26 @@ BLINK_BITS = %1100
     Trap SetPort
 
     ; D3 is the mouse's point, D4 the open menu's entry in the list, and D5 the entry of the menu that the mouse is at,
-    ; which are 0 for none.
+    ; which are 0 for none. In the Macintosh SE D5 stays when the mouse goes beside the titles.
+    .if SE_ROM
+    clr.w d5
+    .else
     bsr.w ClipToScreen
+    .endif
     clr.w d4
     move.l [MenuSelectFrame::START,a6],d3
+    .if SE_ROM
+    NextPlace:
+    move.w #MenuBarMessage::HIT,d0
+    move.l d3,d1
+    bsr.w CallMenuBar
+    tst.l d0
+    bmi.w InMenu
+    beq.w Chosen
+    move.l d0,d5
+    bsr.w GetMenu
+    move.w [a0],[MenuSelectFrame::RESULT,a6]
+    .else
     bra InBar
     NextPlace:
     moveq #0,d0
@@ -650,6 +1013,7 @@ BLINK_BITS = %1100
     bne NextTitle
     TitleKnown:
     move.w [MenuEntry::LEFT,a0,d5.w],d6
+    .endif
     cmp.w d5,d4
     beq.w InMenu
 
@@ -658,12 +1022,21 @@ BLINK_BITS = %1100
     beq Closed
     bsr.w CloseMenu
     move.w d4,d0
+    .if SE_ROM
+    bsr ShowTitlePlain
+    .else
     bsr.w InvertTitle
+    .endif
     Closed:
     move.w d5,d4
+    .if SE_ROM
+    clr.w [MenuSelectFrame::RESULT + 2,a6]
+    .else
     clr.l [MenuSelectFrame::RESULT,a6]
+    .endif
     tst.w d5
     beq Choose
+    .if SE_ROM = 0
     bsr.w GetMenu
 
     ; Its size has to be found first if the width is below 0.
@@ -695,11 +1068,17 @@ BLINK_BITS = %1100
     move.w d1,[a1]+
     add.w [MenuRecord::WIDTH,a0],d6
     move.w d6,[a1]+
+    .endif
 
-    ; <MBarHook>'s routine gets the rectangle, and can end the call with a result other than 0. The menu's title stays
+    ; <MBarHook>'s routine gets the rectangle, which in the Macintosh SE isn't set yet: it is still the last menu's, or
+    ; for the first one what was on the stack. It can end the call with a result other than 0. The menu's title stays
     ; inverted then, and the result is the menu's number with item 0.
     move.w d5,d0
+    .if SE_ROM
+    bsr ShowTitleSelected
+    .else
     bsr.w InvertTitle
+    .endif
     move.l [MBarHook].w,d0
     beq Open
     movea.l d0,a0
@@ -752,7 +1131,12 @@ BLINK_BITS = %1100
     bne TitleDone
     clr.w [MenuSelectFrame::RESULT,a6]
     move.w d5,d0
+    .if SE_ROM
+    beq TitleDone
+    bsr.w ShowTitlePlain
+    .else
     bsr.w InvertTitle
+    .endif
 
     ; The chosen menu's title stays inverted. A number below 0 is a desk accessory's menu's, and all are its own while
     ; <MBarEnable> is below 0.
@@ -768,6 +1152,9 @@ BLINK_BITS = %1100
     movem.l [a7]+,d3-d7/a3
     unlk a6
     move.l [a7]+,[a7]
+    .if SE_ROM
+    moveq #0,d1
+    .endif
     rts
     DeskAccessory:
     move.l [MenuSelectFrame::RESULT,a6],-[a7]
@@ -775,6 +1162,49 @@ BLINK_BITS = %1100
     clr.l [MenuSelectFrame::RESULT,a6]
     bra RestorePort
 .endproc
+
+.if SE_ROM
+
+;; Puts back what was on the screen under the open menu.
+;; In: d4 = where its entry is in the menu bar's list, a word
+;; Keeps: d3-d7, a2-a7
+.proc CloseMenu
+    movem.l d4/a2-a4,-[a7]
+    move.w #MenuBarMessage::CLOSE_MENU,d0
+    move.l d4,d1
+    bsr.w CallMenuBar
+    movem.l [a7]+,d4/a2-a4
+    rts
+.endproc
+
+;; Keeps what a menu will cover on the screen, and draws the menu.
+;; In: d4 = where its entry is in the menu bar's list, a word, d5 = the same, a6 = <MenuSelectFrame>
+;; Out: MenuSelectFrame::MENU = the menu's rectangle
+;; Keeps: d3-d7, a2-a7
+.proc OpenMenu
+    movem.l d4/a2-a4,-[a7]
+    move.w #MenuBarMessage::OPEN_MENU,d0
+    move.l d4,d1
+    bsr.w CallMenuBar
+    movea.l d0,a0
+    move.l [a0],[MenuSelectFrame::MENU,a6]
+    move.l [Rectangle::BOTTOM,a0],[MenuSelectFrame::MENU + Rectangle::BOTTOM,a6]
+    pea [MenuSelectFrame::MENU,a6]
+    Trap ClipRect
+
+    ; The definition procedure draws the items. The last two parameters are only room.
+    clr.w -[a7]
+    bsr.w GetMenu
+    move.l a1,-[a7]
+    pea [MenuSelectFrame::MENU,a6]
+    subq.w #8,a7
+    bsr GetMenuProcedure
+    jsr [a0]
+    bsr UnlockProcedure
+    movem.l [a7]+,d4/a2-a4
+    rts
+.endproc
+.else
 
 ;; Puts back what was on the screen under the open menu.
 ;; In: a6 = <MenuSelectFrame>
@@ -937,6 +1367,7 @@ BLINK_BITS = %1100
     Trap PenNormal
     rts
 .endproc
+.endif
 
 ;; Gets a menu's definition procedure into memory, and locks it.
 ;; In: a0 = the menu (<MenuRecord>)
@@ -949,7 +1380,11 @@ BLINK_BITS = %1100
     movea.l d0,a0
     move.l a0,-[a7]
     Trap LoadResource
+    .if SE_ROM
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a0]
+    .endif
     movea.l [a0],a0
     Done:
     rts
@@ -978,7 +1413,11 @@ BLINK_BITS = %1100
     move.l [MenuRecord::DEFINITION,a0],d0
     beq Done
     movea.l d0,a0
+    .if SE_ROM
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a0]
+    .endif
     Done:
     rts
 .endproc
@@ -1104,18 +1543,40 @@ BLINK_BITS = %1100
     move.l a0,-[a7]
     move.l a0,-[a7]
     move.l d0,-[a7]
+    .if SE_ROM = 0
     jsr [UseScreenPort,pc]
     bsr.w ClipToScreen
+    .endif
     move.w [$0014,a7],d1
     beq WholeBar
+    .if SE_ROM
+    bsr.w FindMenu
+    beq Restore
+    cmp.w [TheMenu].w,d1
+    beq IsSelected
+    bsr.w ShowTitleSelected
+    bra Restore
+    IsSelected:
+    bsr.w ShowTitlePlain
+    Restore:
+    .else
     bsr.w InvertTitleOf
     Restore:
     jsr [RestorePort,pc]
+    .endif
     Trap CopyRgn
     Trap DisposRgn
     move.l [a7]+,d4
     bra.w DeleteMenu::DropWord
     WholeBar:
+    .if SE_ROM
+    moveq #0,d0
+
+    ; What this turns over is part of the last open menu's rectangle too.
+    not.w [OpenMenuRectangle + Rectangle::BOTTOM].w
+    beq BarPlain
+    bsr.w ShowTitleSelected
+    .else
     movea.l [WMgrPort].w,a0
     pea [DrawingPort::RECTANGLE,a0]
     move.l [DrawingPort::CLIP,a0],-[a7]
@@ -1125,8 +1586,45 @@ BLINK_BITS = %1100
     Trap SetRecRgn
     move.l #MENU_BAR_CORNER << 16 | MENU_BAR_CORNER,-[a7]
     Trap InverRoundRect
+    .endif
     bra Restore
+    .if SE_ROM
+    BarPlain:
+    bsr.w ShowTitlePlain
+    bra Restore
+    .endif
 .endproc
+
+.if SE_ROM
+
+;; Calls the menu bar's definition procedure, always the ROM's own (<MenuBarDefinition>).
+;; In: d0 = one of <MenuBarMessage>, a word, d1 = its parameter, a long
+;; Out: d0 = the result, a long, MenuBarProcedure = the procedure's handle
+;; Keeps: d3-d7, a2-a7
+.proc CallMenuBar
+    clr.l -[a7]
+    movea.l [MenuList].w,a0
+    movea.l [a0],a0
+    move.w [MenuBarList::VARIANT,a0],-[a7]
+    move.w d0,-[a7]
+    move.l d1,-[a7]
+    subq.w #4,a7
+    move.l #MENU_BAR_TYPE,-[a7]
+    clr.w -[a7]
+    move.w #LOOK_IN_ROM,[RomMapInsert].w
+    Trap GetResource
+    move.l [a7]+,[MenuBarProcedure].w
+    movea.l [MenuBarProcedure].w,a0
+    Trap HLock
+    movea.l [MenuBarProcedure].w,a0
+    movea.l [a0],a0
+    jsr [a0]
+    movea.l [MenuBarProcedure].w,a0
+    Trap HUnlock
+    move.l [a7]+,d0
+    rts
+.endproc
+.endif
 
 ;; Finds an item of a menu.
 ;; In: a0 = the menu (<MenuRecord>), d0 = the item, a word, from 1 on
@@ -1510,9 +2008,16 @@ ItemCodes:
     .byte "^/!<", RETURN, ";("
 
 ;; The letters for an item's style: bold, italic, underlined, outlined and with a shadow, by <TextStyle>'s bits.
+.if SE_ROM = 0
 StyleLetters:
     .byte "BIUOS"
+.endif
 
+
+.if SE_ROM
+StyleLetters:
+    .byte $42, $49, $55, $4F, $53
+.endif
 ;; Takes a character of an item's text.
 ;; In: d0 = the character, a byte, a3 = the menu's handle, d6 = the item's number, a word, a6 = <NewItemFrame>
 ;; Keeps: d3-d4, d6-d7, a3-a7
@@ -1805,7 +2310,11 @@ StyleLetters:
     move.l [NewItemFrame::ITEMS,a6],-[a7]
     Trap CountResources
     move.w [a7]+,d4
+    .if SE_ROM
+    beq TypeDone
+    .else
     beq.w TypeDone
+    .endif
     moveq #1,d3
     NextResource:
     subq.w #4,a7
@@ -1824,8 +2333,8 @@ StyleLetters:
     cmpi.b #'%',[1,a4]
     beq NameDone
 
-    ; Its place among the items from the first new one to the menu's end, by the names' order. The first name goes there
-    ; without a comparison. D6 is the item it is compared with.
+    ; Its place among the items from the first new one to the menu's end, or in the Macintosh SE among the new ones, by
+    ; the names' order. The first name goes there without a comparison. D6 is the item it is compared with.
     move.w d5,d6
     cmp.w d7,d6
     beq PlaceFound
@@ -1847,6 +2356,10 @@ StyleLetters:
     Trap RelString
     bgt PlaceFound
     beq NameDone
+    .if SE_ROM
+    cmp.w d7,d6
+    beq PlaceFound
+    .endif
     moveq #0,d0
     move.b [a2],d0
     addq.w #ITEM_BYTES,d0

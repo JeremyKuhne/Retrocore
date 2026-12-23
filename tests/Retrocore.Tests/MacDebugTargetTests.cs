@@ -173,15 +173,13 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  A launch without the dumps, or that asks for the SDK's ROMs, says what it needs where the
-    ///  SDK can't build the ROM.
+    ///  A launch that asks for the dumps, and doesn't have them, says what it needs.
     /// </summary>
     /// <param name="machine">The launch's machine.</param>
     /// <param name="roms">The launch's <c>roms</c>.</param>
     [TestMethod]
     [DataRow("mac128k", "dumps")]
     [DataRow("macse", "dumps")]
-    [DataRow("macse", "sdk")]
     public void LaunchNeedsTheDumps(string machine, string roms)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
@@ -198,7 +196,7 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  Every ROM but the SE's can be the SDK's own build, which the debugger shows. A folder of sources without it is a
+    ///  Every ROM can be the SDK's own build, which the debugger shows. A folder of sources without it is a
     ///  fault.
     /// </summary>
     /// <param name="machine">The launch's machine.</param>
@@ -209,6 +207,7 @@ public sealed class MacDebugTargetTests
     [DataRow("mac512k", "512ke", "PlusRom.asm")]
     [DataRow("mac512k", null, "Rom64K.asm")]
     [DataRow("mac128k", null, "Rom64K.asm")]
+    [DataRow("macse", null, "SeRom.asm")]
     public void LaunchBuildsTheRom(string machine, string? model, string source)
     {
         JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };
@@ -217,7 +216,7 @@ public sealed class MacDebugTargetTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, directory: null);
         target.Hardware()[1].Description.Should().Contain("SDK's build");
-        debug.Resolve("FindStartupDisk").Should().BeInRange(0x40_0000, 0x41_FFFF);
+        debug.Resolve("FindStartupDisk").Should().BeInRange(0x40_0000, 0x43_FFFF);
 
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
@@ -255,7 +254,7 @@ public sealed class MacDebugTargetTests
             MacDebugTarget.MissingRoms("macse", args).Should().Contain("342s0440-b.bin is missing");
             args["roms"] = "sdk";
             MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
-            MacDebugTarget.MissingRoms("macse", args).Should().StartWith("The Macintosh SE needs its ROM");
+            MacDebugTarget.MissingRoms("macse", args).Should().BeNull("the SDK builds it");
 
             args["roms"] = "auto";
             File.WriteAllBytes(Path.Join(folder, "342-0221-a.u8d"), [0]);
@@ -695,7 +694,7 @@ public sealed class MacDebugTargetTests
     public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null, string? variant = null)
     {
         MacModel model = variant is null ? Model(id) : MacModel.Mac512KEnhanced;
-        string roms = MacRoms.LaunchRomsOrSkip(model);
+        string roms = MacRoms.LaunchRoms(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -769,7 +768,7 @@ public sealed class MacDebugTargetTests
     public void TrapsAreCallsByName(string id)
     {
         bool isLarge = id is "macplus" or "macse";
-        string roms = MacRoms.LaunchRomsOrSkip(Model(id));
+        string roms = MacRoms.LaunchRoms(Model(id));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -873,7 +872,7 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     public void BreakpointsNameTraps()
     {
-        string roms = MacRoms.LaunchRomsOrSkip(Model("macplus"));
+        string roms = MacRoms.LaunchRoms(Model("macplus"));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {

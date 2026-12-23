@@ -2147,8 +2147,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
-    // the cache's mac-roms/extract); the SDK builds every one's but the SE's. A disk is a DiskCopy 4.2 or raw image, in the
+    // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or
+    // RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or the SDK's build. A disk is a DiskCopy 4.2 or raw image, in the
     // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",

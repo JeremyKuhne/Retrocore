@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's copying of images and drawing of patterns ($40A284-$40AC6F)
+;; Macintosh Plus and SE ROMs: QuickDraw's copying of images and drawing of patterns ($40A284-$40AC6F and
+;; $4149F4-$4153DF)
 ;;
 ;; Rectangles, regions, and images that keep their size end here. <DrawImage> copies a rectangle of an image, or draws a
 ;; pattern in it, where three regions allow it. If they come down to a rectangle, <CopyRectangle> does it, a word or
@@ -783,7 +784,11 @@ DrawingCopyright:
 
     ; D7 inverts the source, or for a pattern it is the line's place in <DrawFrame::EXPANDED>, and D6 the pattern's
     ; long.
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     move.w [DrawFrame::MODE,a6],d2
     bmi.w Drawn
     bclr #2,d2 ; <Mode::NOT>

@@ -7,10 +7,9 @@ also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
 inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
 and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
-dumps you supply or, but for the SE, from the SDK's sources, and start the Finder from a System disk's image, the Plus
-and the SE from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not
-modeled. [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes
-next.
+dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SE from a
+SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not modeled.
+[The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
 
@@ -23,9 +22,9 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. All but the SE can also run the SDK's build of their ROM: `roms` `auto`, the default,
-takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk` always. The SE
-needs its dumps.
+transceiver, `342s0440-b.bin`. Without dumps they run the SDK's build of their ROMs, the SE of both: `roms` `auto`, the
+default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk`
+always.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -132,7 +131,11 @@ the startup, the ROM's own debuggers, the Operating System's and the Toolbox's m
 disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 So is the 64 KB ROM of the 128K and of the 512K, [`Rom64K.asm`](../src/Retrocore.Machines.Macintosh/Roms/Rom64K.asm),
-one source for both ([its log](conversions/Mac64KRom.md)).
+one source for both ([its log](conversions/Mac64KRom.md)), and the SE's,
+[`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's ([its
+log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
+[`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
+68000's code.
 
 ## What is not modeled
 

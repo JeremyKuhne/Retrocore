@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: copying bytes ($410CC0-$410F2F)
+;; Macintosh Plus and SE ROMs: copying bytes ($410CC0-$410F2F and $40B28C-$40B4FB)
 ;;
 ;; The routine of the BlockMove trap, which the ROM uses all over. It copies longs where it can, and 48 bytes at a time
 ;; in longer blocks. The bytes that are left at the end go through a jump into a row of instructions, which there is one

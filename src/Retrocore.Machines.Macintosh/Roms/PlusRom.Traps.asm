@@ -69,6 +69,9 @@ GetFileInfo = $A00C
 ;; Changes what the catalog says about a file.
 SetFileInfo = $A00D
 
+;; Takes a volume away.
+UnmountVol = $A00E
+
 ;; Mounts the volume in a drive.
 MountVol = $A00F
 
@@ -92,6 +95,9 @@ Eject = $A017
 
 ;; Makes a heap zone.
 InitZone = $A019
+
+;; Gets how many bytes of the heap are free.
+FreeMem = $A01C
 
 ;; Gives a block back that isn't to move.
 DisposPtr = $A01F
@@ -171,6 +177,12 @@ InitUtil = $A03F
 ;; Makes room for a block as low as it can be in the heap.
 ResrvMem = $A040
 
+;; Lets a block be purged.
+HPurge = $A049
+
+;; Keeps a block from being purged.
+HNoPurge = $A04A
+
 ;; Sets a heap zone's grow zone function.
 SetGrowZone = $A04B
 
@@ -198,6 +210,9 @@ WriteMoreSettings = $A052
 ;; Changes a string's letters to capitals.
 UprString = $A054
 
+;; Takes the flags off an address.
+StripAddress = $A055
+
 ;; Sets where the application's heap starts, after the system's.
 SetAppBase = $A057
 
@@ -219,11 +234,44 @@ MaxBlock = $A061
 ;; Moves a relocatable block to the end of its heap zone.
 MoveHHi = $A064
 
+;; Gets how many bytes the stack can still grow.
+StackSpace = $A065
+
+;; Notes that a block has a resource.
+HSetRBit = $A067
+
+;; Notes that a block has no resource.
+HClrRBit = $A068
+
+;; Gets a block's flags.
+HGetState = $A069
+
+;; Sets a block's flags.
+HSetState = $A06A
+
 ;; Sets up the File Manager: <InitFileSystem>.
 InitFileSystem = $A06C
 
 ;; Sets up the event queue: <InitEventQueue>.
 InitEventQueue = $A06D
+
+;; Counts the devices on the Apple Desktop Bus.
+CountADBs = $A077
+
+;; Gets what is known of a device on the Apple Desktop Bus, by its place in the list.
+GetIndADB = $A078
+
+;; Gets what is known of a device on the Apple Desktop Bus, by its address.
+GetADBInfo = $A079
+
+;; Sends a command on the Apple Desktop Bus.
+ADBOp = $A07C
+
+;; Gets the disk to start from.
+GetDefaultStartup = $A07D
+
+;; Gets or sets how long the ROM waits for a hard disk.
+InternalWait = $A07F
 
 ;; Makes a block that doesn't move, of D0 bytes, and gives its address in A0.
 NewPtr = $A11E
@@ -249,6 +297,12 @@ HGetVInfo = $A207
 ;; Makes a directory a working directory: <HFSDispatch> with 1 in D0.
 OpenWD = $A260
 
+;; Sets up the menu bar with a definition procedure.
+InitProcMenu = $A808
+
+;; Scrolls an edited text, but not past its ends.
+TEPinScroll = $A812
+
 ;; Says whether text scrolls when the mouse is dragged out of it.
 TEAutoView = $A813
 
@@ -257,6 +311,15 @@ SCSIDispatch = $A815
 
 ;; Gets the screen as a bit map.
 GetScreenBits = $A833
+
+;; Gets where QuickDraw's masks are.
+GetMaskTable = $A836
+
+;; Measures a text, by where each character ends.
+MeasureText = $A837
+
+;; Multiplies two fractions.
+FracMul = $A84A
 
 ;; Sets the cursor's image.
 SetCursor = $A851
@@ -432,11 +495,26 @@ InverRoundRect = $A8B3
 ;; Fills a rectangle with round corners.
 FillRoundRect = $A8B4
 
+;; Draws an oval's outline.
+FrameOval = $A8B7
+
+;; Fills an oval with the pen's pattern.
+PaintOval = $A8B8
+
+;; Gets the bytes back that <PackBits> packed.
+UnpackBits = $A8D0
+
+;; Draws a region's outline.
+FrameRgn = $A8D2
+
 ;; Paints a region.
 PaintRgn = $A8D3
 
 ;; Erases a region.
 EraseRgn = $A8D4
+
+;; Fills a region with a pattern.
+FillRgn = $A8D6
 
 ;; Makes an empty region.
 NewRgn = $A8D8
@@ -503,6 +581,9 @@ KillPicture = $A8F5
 
 ;; Draws a picture.
 DrawPicture = $A8F6
+
+;; Prints: the long on the stack says which routine.
+PrGlue = $A8FD
 
 ;; Sets up the Font Manager.
 InitFonts = $A8FE
@@ -594,6 +675,9 @@ FindWindow = $A92C
 ;; Closes a window whose record isn't the heap's.
 CloseWindow = $A92D
 
+;; Sets up the Menu Manager.
+InitMenus = $A930
+
 ;; Adds items to a menu's end.
 AppendMenu = $A933
 
@@ -656,6 +740,9 @@ HiliteControl = $A95D
 
 ;; Sets a control's title.
 SetCTitle = $A95F
+
+;; Sets a control's value.
+SetCtlValue = $A963
 
 ;; Finds which part of a control a point is in.
 TestControl = $A966
@@ -795,6 +882,15 @@ GetIcon = $A9BB
 ;; Makes a control from a resource.
 GetNewControl = $A9BE
 
+;; Gets a menu from a resource.
+GetRMenu = $A9BF
+
+;; Finds the characters of a key, with a table of a 'KCHR' resource.
+KeyTrans = $A9C3
+
+;; Opens a resource file, with a permission.
+OpenRFPerm = $A9C4
+
 ;; Finds a resource's entry in its map.
 RsrcMapEntry = $A9C5
 
@@ -815,6 +911,9 @@ TESetText = $A9CF
 
 ;; Finds where a text's lines start.
 TECalText = $A9D0
+
+;; Selects a part of an edited text.
+TESetSelect = $A9D1
 
 ;; Makes an edit record.
 TENew = $A9D2
@@ -882,7 +981,13 @@ ZeroScrap = $A9FC
 ;; Gets data of a type from the desk scrap.
 GetScrap = $A9FD
 
+;; Adds data to the desk scrap.
+PutScrap = $A9FE
+
 ;; Enters the debugger.
 Debugger = $A9FF
+
+;; Frees a picture's description in colour. The SE has no such routine.
+DisposPixMap = $AA04
 
 .endscope

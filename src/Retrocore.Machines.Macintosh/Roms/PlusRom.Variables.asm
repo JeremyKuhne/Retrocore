@@ -71,7 +71,8 @@ MouseButton = $0172
 ;; The keys that are held, a bit each by the key's code: 16 bytes.
 KeysHeld = $0174
 
-;; The key that repeats while it is held, its code and its character, or 0: a word.
+;; The key that repeats while it is held, its code and its character, or 0: a word. The Macintosh SE has
+;; `LastKeyboard` here.
 RepeatingKey = $0184
 
 ;; The tick that <RepeatingKey> went down at.
@@ -97,7 +98,8 @@ KeypadKey = $0217
 ;; Nonzero until the keyboard has told its model number: a byte.
 KeyboardModelAwaited = $0218
 
-;; The keyboard driver's routine that the vertical blanking's handler calls every 32 ticks, or 0.
+;; The keyboard driver's routine that the vertical blanking's handler calls every 32 ticks, or 0. The Macintosh SE's
+;; handler doesn't.
 KeyboardTask = $021A
 
 ;; The alarm's state: a byte. Bit 7 is clear while the Apple menu's title is inverted, bit 6 asks for a beep, bit 5 is
@@ -192,7 +194,7 @@ Key1Trans = $029E
 ;; The routine that turns a key of the keypad into a character, or 0.
 Key2Trans = $02A2
 
-;; The routine of <ExtStsDT> for channel B's lines that are the mouse's: down and up.
+;; The routine of <ExtStsDT> for channel B's DCD line, in the Macintosh Plus the mouse's: down and up.
 MouseLinesRoutine = $02C2
 
 ;; The lines of the SCC's channel A at its last external or status interrupt: a byte.
@@ -458,7 +460,8 @@ CursorTask = $08EE
 ;; Nonzero until the Window Manager is set up: a byte.
 NoWindows = $08F2
 
-;; The routine that QuickDraw asks for a font: <SwapFont>, or what has replaced <FMSwapFont>.
+;; The routine that QuickDraw asks for a font: the one of the trap <Traps::FMSwapFont>, which can be patched, or what
+;; does its work in the ROM.
 SwapFontRoutine = $08E0
 
 ;; Nonzero until QuickDraw is set up: a byte.
@@ -534,10 +537,12 @@ AppleTalkSendHook = $0B18
 ;; Also: HWCfgFlags (GMFH)
 HardwareFlags = $0B22
 
-;; The number of the item at the top of the open menu, when a long one has been scrolled: a word.
+;; The number of the item at the top of the open menu, when a long one has been scrolled: a word. In the Macintosh SE it
+;; is the line of the screen where the menu's first item starts, which can be above the menu.
 MenuTopItem = $0B26
 
-;; Whether the open menu's last item is drawn: a word whose high byte isn't 0 if so.
+;; Whether the open menu's last item is drawn: a word whose high byte isn't 0 if so. In the Macintosh SE it is the line
+;; of the screen where the last item ends.
 MenuAtEnd = $0B28
 
 ;; The SCSI disks whose drivers have been started, a bit each by number: a byte.
@@ -605,12 +610,16 @@ Variable0BB3 = $0BB3
 
 ; The Font Manager's variables.
 
+.if SE_ROM = 0
+
 ;; Not 0 once <FindFont> has tried its first choice of a font's family: a byte.
 SecondFamily = $015E
 
 ;; Not 0 once the Font Manager has asked for a font: a byte. The 128 KB ROM sets it and never looks at it. The 64 KB ROM
 ;; clears it for a font that it has only the widths of, and keeps it in <LastFontRequest>.
 FontAsked = $0986
+
+.endif
 
 ;; The size of text whose port has none, unless it is in the system's font and <SysFontSize> has one: a byte, 12.
 ;; The 64 KB ROM takes it for every font.
@@ -765,41 +774,44 @@ FindCallFileVector = $0790
 ;; Where <SystemTable> has <ShareFileState>.
 ShareFileStateVector = $0794
 
+.if ROM_BYTES > $010000
+
 ;; Where <ToolboxTable> has <StdText>.
-StdTextVector = $0E08
+StdTextVector = ToolboxTable + $0208
 
 ;; Where <ToolboxTable> has <StdLine>.
-StdLineVector = $0E40
+StdLineVector = ToolboxTable + $0240
 
 ;; Where <ToolboxTable> has <StdRect>.
-StdRectVector = $0E80
+StdRectVector = ToolboxTable + $0280
 
 ;; Where <ToolboxTable> has <StdRRect>.
-StdRRectVector = $0EBC
+StdRRectVector = ToolboxTable + $02BC
 
 ;; Where <ToolboxTable> has <StdOval>.
-StdOvalVector = $0ED8
+StdOvalVector = ToolboxTable + $02D8
 
 ;; Where <ToolboxTable> has <StdArc>.
-StdArcVector = $0EF4
+StdArcVector = ToolboxTable + $02F4
 
 ;; Where <ToolboxTable> has <StdPoly>.
-StdPolyVector = $0F14
+StdPolyVector = ToolboxTable + $0314
 
 ;; Where <ToolboxTable> has <StdRgn>.
-StdRgnVector = $0F44
+StdRgnVector = ToolboxTable + $0344
 
 ;; Where <ToolboxTable> has <StdBits>.
-StdBitsVector = $0FAC
+StdBitsVector = ToolboxTable + $03AC
 
 ;; Where <ToolboxTable> has <StdTxMeas>.
-StdTxMeasVector = $0FB4
+StdTxMeasVector = ToolboxTable + $03B4
 
 ;; Where <ToolboxTable> has <StdGetPic>.
-StdGetPicVector = $0FB8
+StdGetPicVector = ToolboxTable + $03B8
 
 ;; Where <ToolboxTable> has <StdPutPic>.
-StdPutPicVector = $0FC0
+StdPutPicVector = ToolboxTable + $03C0
 
 ;; Where <ToolboxTable> has <StdComment>.
-StdCommentVector = $0FC4
+StdCommentVector = ToolboxTable + $03C4
+.endif

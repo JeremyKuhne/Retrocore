@@ -30,6 +30,7 @@ places it at `$400000` for the editor. The addresses here are the third revision
 | `PlusRom.Trees.asm` | The B*-trees of the extents' and the catalog's files | `$4066DC` to `$407699` |
 | `PlusRom.Caches.asm` | The caches, and reading and writing the disk | `$40769A` to `$407D3F` |
 | `PlusRom.ScsiStart.asm` | Loading and starting the SCSI disks' drivers | `$407D40` to `$407E57` |
+| `PlusRom.TrapEntries.asm` | The macros for the table of traps | |
 | `PlusRom.PackedTraps.asm` | The table that the trap dispatcher's tables are made from, from 1 to 5 bytes for each trap | `$407E58` to `$4082C5` |
 | `PlusRom.Quickdraw.asm` | QuickDraw's small routines: bits, colors, patterns, the loops that draw a line through a mask, ports and points | `$4082C6` to `$408AB5` |
 | `PlusRom.Text.asm` | Drawing and measuring text | `$408AB6` to `$409667` |
@@ -40,7 +41,9 @@ places it at `$400000` for the editor. The addresses here are the third revision
 | `PlusRom.Angles.asm` | Angles and slopes | `$40B790` to `$40B981` |
 | `PlusRom.Polygons.asm` | Polygons | `$40B982` to `$40BBF5` |
 | `PlusRom.Regions.asm` | Drawing and calculating with regions | `$40BBF6` to `$40C2C5` |
-| `PlusRom.RegionEdges.asm` | What regions are made of: combining, sorting and packing their points | `$40C2C6` to `$40C8CB` |
+| `PlusRom.RegionEdges.asm` | What regions are made of: combining and sorting their points | `$40C2C6` to `$40C78D` |
+| `PlusRom.PackRegion.asm` | Making a region of its edges | `$40C78E` to `$40C855` |
+| `PlusRom.AddRegionEdges.asm` | Adding a region to the edges of another | `$40C856` to `$40C8CB` |
 | `PlusRom.ImageCalls.asm` | The traps for images: `CopyBits`, `CopyMask`, `SeedFill`, `CalcMask`, `ScrollRect`, packing | `$40C8CC` to `$40D061` |
 | `PlusRom.Stretch.asm` | Copying an image to another size | `$40D062` to `$40D8CF` |
 | `PlusRom.Pictures.asm` | Making and drawing pictures | `$40D8D0` to `$40DC17` |
@@ -64,7 +67,8 @@ places it at `$400000` for the editor. The addresses here are the third revision
 | `PlusRom.Numbers.asm` | Calculation with fixed point numbers | `$4157B2` to `$415BDF` |
 | `PlusRom.Desk.asm` | Desk accessories, and what is made from resources | `$415BE0` to `$41608D` |
 | `PlusRom.TextEdit.asm` | TextEdit, the editing of short texts | `$41608E` to `$416DAB` |
-| `PlusRom.Packages.asm` | The scrap, calling the packages, and dates | `$416DAC` to `$41712B` |
+| `PlusRom.Scrap.asm` | The scrap | `$416DAC` to `$416F8F` |
+| `PlusRom.Packages.asm` | Calling the packages, and dates | `$416F90` to `$41712B` |
 | `PlusRom.Scsi.asm` | The SCSI Manager | `$41712C` to `$4175D1` |
 | `PlusRom.TimeManager.asm` | The Time Manager | `$4175D2` to `$4176F7` |
 | `PlusRom.RomMap.asm` | The map of the ROM's own resources | `$4176F8` to `$417843` |
@@ -96,6 +100,8 @@ places it at `$400000` for the editor. The addresses here are the third revision
 | `PlusRom.Traps.asm` | The trap words the ROM uses, and the macro that writes them | |
 
 `LowMemory.asm` and `LowMemory128KRom.asm`, which the debugger also uses alone, have the documented low memory.
+
+Most of the files are the [Macintosh SE's ROM's](MacSeRom.md) too, with `.if SE_ROM` where the two differ.
 
 ## Sources and citations
 

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: desk accessories, and what is made from resources ($415BE0-$41608D)
+;; Macintosh Plus and SE ROMs: desk accessories, and what is made from resources ($415BE0-$41608D and $41021C-$4106E3)
 ;;
 ;; A desk accessory is a driver with a window, which it gets its events for from the system. Its number, less than 0, is
 ;; the window's <WindowRecord::KIND>, so that <GetAccessory> finds its driver.
@@ -110,7 +110,12 @@ EVENT_KINDS = 12
 
 ;; The frame of <GetNewWindow>, from A6.
 .enum GetWindowCall
+    .if SE_ROM
+    ;; A word that the ROM clears and doesn't use.
+    LOCALS = -2
+    .else
     LOCALS = 0
+    .endif
     ;; The window that it goes behind, or -1 for in front.
     BEHIND = 8
     ;; Where to put its record, or 0 for a new block.
@@ -177,7 +182,11 @@ EventRoutines:
     .dbyt GiveToFront - EventRoutines ; a key let go
     .dbyt GiveToFront - EventRoutines ; a key held
     .dbyt GiveToWindow - EventRoutines ; a window to draw
+    .if SE_ROM
+    .dbyt DiskEvent - EventRoutines ; a disk
+    .else
     .dbyt AddVolume - EventRoutines ; a disk
+    .endif
     .dbyt GiveToWindow - EventRoutines ; a window that becomes active, or no longer is
     .dbyt GiveNoEvent - EventRoutines ; not used
     .dbyt GiveToFront - EventRoutines ; the network
@@ -263,6 +272,18 @@ GiveToWindow:
     bsr GetAccessory
     bne GiveNoEvent
     bsr SendEvent
+    .if SE_ROM
+    bra EventTaken
+
+;; An event for a disk: one with an error in the message's high word is ejected, and another's volume is made known.
+DiskEvent:
+    tst.w [EventRecord::MESSAGE,a3]
+    beq AddVolume
+    movea.l [EjectDriveVector].w,a0
+    move.w [EventRecord::MESSAGE + 2,a3],d1
+    moveq #1,d2
+    jsr [a0]
+    .endif
     bra EventTaken
 
 ;; An event for a disk: makes the volume known. The error goes in the high word of the message, for the program.
@@ -273,7 +294,11 @@ AddVolume:
     Trap MountVol
     adda.w #StackRequest::VOLUME_BYTES,a7
     move.w d0,[EventRecord::MESSAGE,a3]
+    .if SE_ROM
+    bra.w GiveNoEvent
+    .else
     bra GiveNoEvent
+    .endif
 
 ;; Handles a press of the mouse's button in a desk accessory's window: the SystemClick trap.
 ;; In: 4(a7) = the window, or 0 for none, 8(a7) = the event (<EventRecord>)
@@ -290,7 +315,11 @@ AddVolume:
     move.l a4,d0
     beq.w InDesk
     movea.l a4,a0
+    .if SE_ROM
+    bsr.w GetAccessory
+    .else
     bsr GetAccessory
+    .endif
     bne Done
 
     ; Asks the window's definition procedure where in the window it is.
@@ -619,7 +648,10 @@ AddVolume:
 ;;   made room for
 ;; Keeps: d3-d7, a2-a6
 .proc GetNewWindow
-    link a6,#0
+    link a6,#GetWindowCall::LOCALS
+    .if SE_ROM
+    clr.w [GetWindowCall::LOCALS,a6]
+    .endif
     move.l a3,-[a7]
     clr.l [GetWindowCall::RESULT,a6]
     subq.w #4,a7
@@ -640,7 +672,12 @@ AddVolume:
     move.l [GetWindowCall::BEHIND,a6],-[a7]
     move.w [WindowTemplate::GOES_AWAY,a0],-[a7]
     move.l [WindowTemplate::REFERENCE,a0],-[a7]
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a3]
+    .endif
     Trap NewWindow
     move.l [a7]+,[GetWindowCall::RESULT,a6]
     move.l a3,-[a7]
@@ -681,7 +718,12 @@ AddVolume:
     move.l [a1]+,-[a7]
     move.w [a1]+,-[a7]
     move.l [a1]+,-[a7]
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a3]
+    .endif
     Trap NewControl
     move.l [a7]+,[GetControlCall::RESULT,a6]
     move.l a3,-[a7]
@@ -791,7 +833,11 @@ AddVolume:
     move.w d3,d0
     add.w d0,d0
     move.w [2,a0,d0.w],-[a7]
+    .if SE_ROM
+    Trap GetRMenu
+    .else
     bsr.w GetRMenu
+    .endif
     clr.w -[a7]
     Trap InsertMenu
     movea.l [a3],a0

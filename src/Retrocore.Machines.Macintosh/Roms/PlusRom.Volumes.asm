@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: mounting, writing out and ejecting volumes ($402C50-$4035FB)
+;; Macintosh Plus and SE ROMs: mounting, writing out and ejecting volumes ($402C50-$4035FB and $404698-$405081)
 ;;
 ;; A volume is a disk with a file system. While it is mounted, the File Manager keeps what it knows of it in a volume
 ;; control block, a <MountedVolume>, in the queue at <VCBQHdr>. The ROM's own file systems are the hierarchical one,
@@ -297,7 +297,11 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     lea [VolumeInformation::BACKED_UP,a1],a1
     moveq #VolumeInformation::EXTENTS_BYTES - VolumeInformation::BACKED_UP,d0
     Trap BlockMove
+    .if SE_ROM
+    suba.w #VolumeInformation::BACKED_UP,a1
+    .else
     suba.l #VolumeInformation::BACKED_UP,a1
+    .endif
 
     ; How large the two files are, and where.
     movea.l [FCBSPtr].w,a3
@@ -310,6 +314,9 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     movem.l [a7]+,a0-a1
     move.l [OpenFileEntry::SPACE,a3,d1.w],d0
     move.l d0,[VolumeInformation::EXTENTS_BYTES,a1]
+    .if SE_ROM
+    bclr #FILE_CHANGED_BIT,[OpenFileEntry::FLAGS,a3,d1.w]
+    .endif
     move.l [MountedVolume::BLOCK_BYTES,a2],d1
     jsr [DivideUp,pc]
     move.w d0,[MountedVolume::EXTENTS_BLOCKS,a2]
@@ -322,6 +329,9 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     movem.l [a7]+,a0-a1
     move.l [OpenFileEntry::SPACE,a3,d1.w],d0
     move.l d0,[VolumeInformation::CATALOG_BYTES,a1]
+    .if SE_ROM
+    bclr #FILE_CHANGED_BIT,[OpenFileEntry::FLAGS,a3,d1.w]
+    .endif
     move.l [MountedVolume::BLOCK_BYTES,a2],d1
     jsr [DivideUp,pc]
     move.w d0,[MountedVolume::CATALOG_BLOCKS,a2]
@@ -583,7 +593,11 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     beq HierarchicalFile
     move.w [OpenFileEntry::DIRECTORY_BLOCK,a1,d1.w],d3
     bsr.w GetDirectoryBlock
+    .if SE_ROM
+    bne NextVolume
+    .else
     bne.w Mounted
+    .endif
 
     ; A flat volume's: looks for the file's number in the block of the directory.
     moveq #0,d0
@@ -593,7 +607,11 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     beq FileFound
     bsr.w NextFlatEntry
     bcs CompareFile
+    .if SE_ROM
+    bra NextVolume
+    .else
     bra.w Mounted
+    .endif
     FileFound:
     lea [FlatEntry::FIRST_BLOCK,a5,d0.w],a3
     btst #RESOURCE_FORK_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
@@ -602,7 +620,11 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     CompareFork:
     move.w [a3]+,d0
     cmp.w [OpenFileEntry::FIRST_BLOCK,a1,d1.w],d0
+    .if SE_ROM
+    bne NextVolume
+    .else
     bne.w Mounted
+    .endif
     move.l [a3]+,d0
     bra CompareEnd
     HierarchicalFile:
@@ -616,16 +638,28 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     jsr [FindInCatalog,pc]
     movea.l a1,a3
     movem.l [a6]+,d2/a0-a1
+    .if SE_ROM
+    bne NextVolume
+    .else
     bne Mounted
+    .endif
     cmpi.b #FILE_RECORD,[a3]
+    .if SE_ROM
+    bne NextVolume
+    .else
     bne Mounted
+    .endif
     move.l [FileRecord::END,a3],d0
     btst #RESOURCE_FORK_BIT,[OpenFileEntry::FLAGS,a1,d1.w]
     beq CompareEnd
     move.l [FileRecord::RESOURCE_END,a3],d0
     CompareEnd:
     cmp.l [OpenFileEntry::END,a1,d1.w],d0
+    .if SE_ROM
+    bne.w NextVolume
+    .else
     bne Mounted
+    .endif
     NextFile:
     bsr.w NextFileEntry
     bcs.w CheckFile
@@ -727,10 +761,43 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
     beq NameRight
     subq.l #1,a1
     subq.l #1,a0
+    .if SE_ROM
+    moveq #0,d0
+    move.b [a0],d0
+    beq NoName
+    cmpi.w #VOLUME_NAME_LENGTH,d0
+    ble LengthRight
+    move.b #VOLUME_NAME_LENGTH,[a0]
+    LengthRight:
+    moveq #2,d0
+    movea.l a0,a1
+    suba.l a0,a0
+    moveq #0,d2
+    .else
     exg a0,a1
     moveq #1,d0
+    .endif
     jsr [RenameInCatalog,pc]
     bne MountVolume::BadVolume
+    .if SE_ROM
+    bra NameRight
+
+    ; The volume's information has no name: takes the root directory's.
+    NoName:
+    moveq #0,d0
+    move.b [a1],d0
+    beq.w MountVolume::BadVolume
+    cmpi.w #VOLUME_NAME_LENGTH,d0
+    ble CopyName
+    moveq #VOLUME_NAME_LENGTH,d0
+    CopyName:
+    move.b d0,[a0]+
+    subq.w #1,d0
+    addq.l #1,a1
+    NextCharacter:
+    move.b [a1]+,[a0]+
+    dbf d0,NextCharacter
+    .endif
 
     ; The blocks of the two trees' files.
     NameRight:
@@ -874,6 +941,11 @@ DRIVE_LOCKED = IoParam::CONTROL_PARAMETERS + 2
 ;; Out: d3 = -1 when some weren't or <MarkExtents> had an error, and as it was otherwise
 ;; Keeps: d1, d2, d4-d7, a1-a7
 .proc CheckExtents
+    .if SE_ROM
+    move.l [CheckExtentsVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     bsr.w CheckVolumeWritable
     bne Done

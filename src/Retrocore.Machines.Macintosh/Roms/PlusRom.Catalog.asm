@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: a hierarchical volume's catalog ($406044-$4066DB)
+;; Macintosh Plus and SE ROMs: a hierarchical volume's catalog ($406044-$4066DB and $407B12-$4081A5)
 ;;
 ;; The catalog has a <FileRecord> or a <DirectoryRecord> for each file and directory, under a key with the number of the
 ;; directory that it is in and its name. A directory also has a <ThreadRecord>, under its own number and an empty name:
@@ -197,7 +197,11 @@ KEY_LENGTH_BYTES = 1
     cmpi.l #ROOT_DIRECTORY,d5
     bne NotRoot
     moveq #ERROR_REMOVES_ROOT,d0
+    .if SE_ROM
+    bra Return
+    .else
     bra.w Return
+    .endif
     NotRoot:
     tst.w [DirectoryRecord::ENTRIES,a1]
     beq Remove
@@ -558,7 +562,11 @@ KEY_LENGTH_BYTES = 1
     movea.l a3,a0
     move.l d4,d2
     jsr [FindRecord,pc]
+    .if SE_ROM
+    bne Return
+    .else
     bne.w Return
+    .endif
     lea [a4],a0
     move.w [MountedVolume::CATALOG_FILE,a2],d0
     moveq #0,d2
@@ -570,7 +578,11 @@ KEY_LENGTH_BYTES = 1
     bne Done
     move.l [DirectoryRecord::DIRECTORY,a1],d0
     suba.l a0,a0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     jsr [FindExactRecord,pc]
     bne Return
     movea.l d5,a0
@@ -599,7 +611,11 @@ KEY_LENGTH_BYTES = 1
 .proc UpdateInCatalog
     move.l [a7]+,-[a6]
     movem.l d1-d2/a0-a1,-[a6]
+    .if SE_ROM
+    bsr TakeCatalogWork
+    .else
     bsr.w TakeCatalogWork
+    .endif
     move.w [MountedVolume::CATALOG_FILE,a2],d0
     jsr [UpdateTreeRecord,pc]
     beq Good
@@ -717,7 +733,11 @@ KEY_LENGTH_BYTES = 1
     move.l [KEY_DIRECTORY,a2],d0
     cmp.l [KEY_DIRECTORY,a3],d0
     bhi After
+    .if SE_ROM
+    bcs Before
+    .else
     bcs.w Before
+    .endif
     lea [KEY_NAME,a2],a0
     lea [KEY_NAME,a3],a1
     moveq #0,d0
@@ -755,7 +775,11 @@ KEY_LENGTH_BYTES = 1
     bne Return
     lea [ThreadRecord::NAME,a1],a0
     move.l [ThreadRecord::DIRECTORY,a1],d0
+    .if SE_ROM
+    bsr.w FindExactRecord
+    .else
     jsr [FindExactRecord,pc]
+    .endif
     Return:
     move.l [a6]+,-[a7]
     tst.w d0
@@ -769,12 +793,21 @@ KEY_LENGTH_BYTES = 1
 ;;   word, d2 = where it is, a0 = its key, a1 = the record
 ;; Keeps: d3-d7, a2-a7
 .proc FindExactRecord
+    .if SE_ROM
+    move.l [FindExactRecordVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     lea [a4],a1
     jsr [MakeCatalogKey,pc]
     move.l a0,d0
     bne Find
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     Find:
     lea [a4],a0
     move.w [MountedVolume::CATALOG_FILE,a2],d0
@@ -783,7 +816,9 @@ KEY_LENGTH_BYTES = 1
     cmpi.w #ERROR_NO_RECORD,d0
     bne Return
     moveq #ERROR_NOT_IN_CATALOG,d0
+    .if SE_ROM = 0
     nop
+    .endif
     Return:
     move.l [a6]+,-[a7]
     tst.w d0

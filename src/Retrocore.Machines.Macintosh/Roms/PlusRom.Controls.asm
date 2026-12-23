@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Control Manager ($412D18-$413353)
+;; Macintosh Plus and SE ROMs: the Control Manager ($412D18-$413353 and $40D346-$40D957)
 ;;
 ;; A window's controls, such as buttons and scroll bars, are a list that starts with the one made last
 ;; (<WindowRecord::CONTROLS>). Each is a <ControlRecord>, whose definition procedure draws it and says which part of it
@@ -257,8 +257,8 @@ ICON_POINTS = 32
     jmp [a0]
 .endproc
 
-;; Draws a control's part, if the control is shown and its rectangle touches the window's. It goes on into
-;; <CallControl>.
+;; Draws a control's part, if the control is shown and its rectangle touches the window's, which the Macintosh SE
+;; doesn't look at. It goes on into <CallControl>.
 ;; In: a3 = the control's handle, d1 = the part, or 0 for all
 ;; Out: d0 = changed
 ;; Keeps: d3-d7, a2-a7
@@ -266,6 +266,7 @@ ICON_POINTS = 32
     moveq #ControlMessage::DRAW,d0
     movea.l [a3],a0
     tst.b [ControlRecord::VISIBLE,a0]
+    .if SE_ROM = 0
     beq CallControl::Return
     movem.l d0-d1,-[a7]
 
@@ -279,6 +280,7 @@ ICON_POINTS = 32
     tst.b [a7]+
     adda.l #8,a7
     movem.l [a7]+,d0-d1
+    .endif
     beq CallControl::Return
 .endproc
 

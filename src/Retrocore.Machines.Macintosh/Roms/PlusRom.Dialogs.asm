@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Dialog Manager ($4148A8-$415587)
+;; Macintosh Plus and SE ROMs: the Dialog Manager ($4148A8-$415587 and $40EECA-$40FBB5)
 ;;
 ;; A dialog (<DialogRecord>) is a window with a list of items (<ItemList>): controls, texts, texts to type in, icons,
 ;; pictures and items that the program draws. An alert is a dialog that the ROM makes, shows until a button is pressed,
@@ -590,7 +590,12 @@ EmptyTitle:
     move.l a4,-[a7]
     Trap DisposDialog
     NextTime:
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a2]
+    .endif
     move.w [ACount].w,d1
     addq.w #1,d1
     cmpi.w #LAST_STAGE + 1,d1
@@ -654,7 +659,12 @@ EmptyTitle:
     bsr CopyItems
     move.l a0,-[a7]
     Trap NewDialog
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a2]
+    .endif
     move.l [a7]+,[GetNewDialogCall::RESULT,a6]
     moveq #4 + 4 + 2,d0
     EndCall:
@@ -957,7 +967,12 @@ EmptyTitle:
     move.l a3,-[a7]
     Trap LoadResource
     Loaded:
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a3]
+    .endif
     rts
 .endproc
 
@@ -1011,7 +1026,12 @@ EmptyTitle:
 .proc LeaveDialog
     move.l [DialogCall::PORT,a6],-[a7]
     Trap SetPort
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a3]
+    .endif
     rts
 .endproc
 
@@ -1082,13 +1102,29 @@ EmptyTitle:
     move.w [DialogCall::PARAMETERS,a6],d0
     jsr [a2]
     beq FreeAlert::DropWord
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HUnlock
+    Trap HNoPurge
+    .else
     andi.b #(1 << PURGEABLE_BIT) - 1,[a2]
+    .endif
     jsr [a4]
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HNoPurge
+    .else
     bclr #PURGEABLE_BIT,[a2]
+    .endif
     movea.l a2,a3
     moveq #ItemAction::KEEP,d4
     bsr DoForResources
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HNoPurge
+    .else
     bclr #PURGEABLE_BIT,[a2]
+    .endif
     bra FreeAlert::DropWord
 .endproc
 
@@ -1111,9 +1147,17 @@ EmptyTitle:
     subq.w #4,a7
     move.l a0,-[a7]
     move.w d0,-[a7]
+    .if SE_ROM
+    move.w #LOOK_IN_ROM,[RomMapInsert].w
+    .endif
     Trap GetResource
     movea.l [a7],a2
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a2]
+    .endif
     movea.l [a2],a1
     tst.l [a7]+
     rts
@@ -1142,7 +1186,12 @@ EmptyTitle:
     move.w [DialogCall::PARAMETERS,a6],d0
     jsr [a2]
     beq DropWord
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a2]
+    .endif
     bsr.w KeepOrLetGo::LetPurge
     jsr [a4]
     bsr.w KeepOrLetGo::LetPurge
@@ -1163,12 +1212,25 @@ EmptyTitle:
 ;; Out: a2 = the definition procedure's handle
 ;; Keeps: d3-d7, a3-a7
 .proc DoForResources
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a3]
+    .endif
     bsr.w DoForItems
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a3]
+    .endif
     subq.w #4,a7
     move.l #WINDOW_RESOURCE,-[a7]
     clr.w -[a7]
+    .if SE_ROM
+    move.w #LOOK_IN_ROM,[RomMapInsert].w
+    .endif
     bra.w GetAlertItems::CallGetResource
 .endproc
 
@@ -1513,7 +1575,12 @@ EmptyTitle:
     beq Next
     move.w d3,[DialogCall::PARAMETERS + 8,a6]
     Done:
+    .if SE_ROM
+    movea.l a3,a0
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a3]
+    .endif
     bra.w SetIText::DropTwoLongs
 .endproc
 
@@ -1602,7 +1669,12 @@ PictureResource:
     movea.l [a7]+,a2
     cmpi.w #ItemAction::LET_GO,d4
     beq LetPurge
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HNoPurge
+    .else
     bclr #PURGEABLE_BIT,[a2]
+    .endif
     rts
 
     ;; Lets a resource be purged if its attributes say so.
@@ -1614,7 +1686,12 @@ PictureResource:
     move.w [a7]+,d0
     btst #ENTRY_PURGEABLE_BIT,d0
     beq Done
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HPurge
+    .else
     bset #PURGEABLE_BIT,[a2]
+    .endif
     Done:
     rts
 .endproc
@@ -1809,7 +1886,12 @@ PictureResource:
     addq.w #1,d3
     CheckEnd:
     dbf d5,NextCharacter
+    .if SE_ROM
+    movea.l a2,a0
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a2]
+    .endif
     move.l [a2],-[a7]
     movea.l a2,a0
     Trap GetHandleSize
@@ -1837,7 +1919,11 @@ PictureResource:
     move.l [a3],d4
     beq Replace
     movea.l d4,a0
+    .if SE_ROM
+    Trap HLock
+    .else
     bset #LOCKED_BIT,[a0]
+    .endif
     movea.l [a0],a0
     move.b [a0]+,d0
     Replace:

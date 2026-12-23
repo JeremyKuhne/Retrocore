@@ -983,7 +983,8 @@ Table:  .byte 0
   `.cpu Pcode` is in effect again. So `Pcode.asm`'s `LDA`, `INC`, `NOP` and `STP`, which are p-codes, leave the
   6502's alone in an assembled procedure written under `.cpu Mos6502` in the same file; and under `.cpu Pcode`, an
   instruction that is no macro's is an error. `.cpu Cop421` is another, whose instructions the Lisa's `Cop421.asm`
-  writes for National's COP421.
+  writes for National's COP421, and `.cpu Pic1654`, whose instructions the Macintosh SE's
+  `Pic1654.asm` writes for General Instrument's PIC1654.
 
 ```asm
 .macro Delay count

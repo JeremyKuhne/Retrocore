@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: flat volumes ($403DAA-$403FF1)
+;; Macintosh Plus and SE ROMs: flat volumes ($403DAA-$403FF1 and $405844-$405A8B)
 ;;
 ;; The first Macintoshes' file system has no directories inside others and no trees, but a list of files in the blocks
 ;; from <MountedVolume::MAP_START> on, and a map with 12 bits for each allocation block. An allocation block's entry in

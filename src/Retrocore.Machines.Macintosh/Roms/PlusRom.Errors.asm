@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: exceptions and system errors ($401082-$401451)
+;; Macintosh Plus and SE ROMs: exceptions and system errors ($401082-$401451 and $4012C6-$401659)
 ;;
 ;; What happens when the 68000 takes an exception, or a program calls <SysError>: the registers are kept, and a debugger
 ;; or an alert, "Sorry, a system error occurred", says so. The alerts are in a table, the resource 'DSAT' 0 of the
@@ -186,6 +186,10 @@ UnexpectedInterrupt:
     ShowAlert:
     lea [ShowSystemAlert,pc],a1
     Call:
+    .if SE_ROM
+    move.l a1,d1
+    beq ShowAlert
+    .endif
     jsr [a1]
     tst.w d0
     bne ShowAlert
@@ -227,6 +231,7 @@ WideOpenRegion:
     .dbyt REGION_BYTES
     .dbyt $8001, $8001, $7FFF, $7FFF
 
+.if SE_ROM = 0
 ;; Beeps, or flashes the menu bar if the sound driver is playing or the volume is 0: the SysBeep trap.
 ;; In: 4(a7) = how long to beep, in ticks, a word
 ;; Out: a7 = after the word
@@ -259,6 +264,7 @@ WideOpenRegion:
     addq.w #2,a7
     jmp [a0]
 .endproc
+.endif
 
 ;; Has drawing reach only the alert's rectangle, <DSAlertRect>: puts it in <MakeAlertRegions>'s region, in the port's
 ;; coordinates.
@@ -302,7 +308,11 @@ WideOpenRegion:
     move.b [NoQuickDraw].w,d3
     Trap InitGraf
     move.b d3,[NoQuickDraw].w
+    .if SE_ROM
+    bsr MakeAlertRegions
+    .else
     bsr.w MakeAlertRegions
+    .endif
     move.l a6,-[a7]
     Trap InitPort
     move.w [DSErrCode].w,-[a7]
@@ -310,10 +320,18 @@ WideOpenRegion:
     bne HasTable
 
     ; No table: the sad Macintosh, with the test $F and the error's number.
+    .if SE_ROM
+    moveq #0,d6
+    move.w [a7]+,d6
+    clr.w d7
+    move.w #SAD_MAC_ERROR,d7
+    jmp [ShowFailure].l
+    .else
     move.w [a7]+,d1
     movea.w #SAD_MAC_ERROR,a4
     suba.l a3,a3
     bra.w ShowFailure
+    .endif
     HasTable:
     move.w [a7],d0
     bmi BoxDrawn
@@ -534,7 +552,11 @@ WideOpenRegion:
     st [CursorFollows].w
     clr.b [VBLQueue].w
     WaitDown:
+    .if SE_ROM
+    tst.b [MouseButton].w
+    .else
     btst #PortB::MOUSE_BUTTON_BIT,[ViaBase + Via::BUFFER_B]
+    .endif
     bne WaitDown
 
     ; Which button the mouse is on.
@@ -560,7 +582,11 @@ WideOpenRegion:
     eori.w #1,d3
     bsr InvertButton
     NoChange:
+    .if SE_ROM
+    tst.b [MouseButton].w
+    .else
     btst #PortB::MOUSE_BUTTON_BIT,[ViaBase + Via::BUFFER_B]
+    .endif
     beq NextTrack
     tst.b d3
     beq WaitDown

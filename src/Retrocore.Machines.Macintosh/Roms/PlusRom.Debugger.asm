@@ -1,10 +1,11 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the debuggers ($401452-$4019C9)
+;; Macintosh Plus and SE ROMs: the debuggers ($401452-$4019C9 and $40165A-$4019E7)
 ;;
 ;; The ROM has two debuggers. <ScreenDebugger> is the one that the programmer's switch brings up: a line for commands,
 ;; and memory or a register under it. *Macintosh Technical Note* 38, "The Macintosh Plus ROM Debugger" (MACTN86), tells
-;; how to use it. <SerialDebugger> comes first, and only stays if something answers on a serial port: a debugger on
-;; another computer, which it obeys (<SerialCommands>). No document describes that one.
+;; how to use it. `SerialDebugger` comes first, and only stays if something answers on a serial port: a debugger on
+;; another computer, which it obeys (`SerialCommands`). No document describes that one, and
+;; the Macintosh SE's ROM doesn't have it.
 ;;
 ;; Both work on the registers that <SysError> has kept from <ErrorRegisters> on, and what they change there is what the
 ;; program goes on with.
@@ -72,7 +73,7 @@ PRINTER_PORT = 2
 ;; The Shift key's code in <KeysHeld>.
 SHIFT_KEY = 56
 
-;; What <SerialDebugger> sends first: the kind of what follows.
+;; What `SerialDebugger` sends first: the kind of what follows.
 .enum SerialReport
     ;; The answer to a command that only asks whether the debugger is there, and what the debugger asks with.
     HERE = 0
@@ -106,7 +107,7 @@ ERROR_PORT_IN_USE = -97
 ;; What the debugger returns when nothing answers.
 NO_ANSWER = -8
 
-;; The bytes of <DebuggerPortSettings>.
+;; The bytes of `DebuggerPortSettings`.
 PORT_SETTINGS_BYTES = 16
 
 ;; The bit of an SCC control register's read that is set when a character has come.
@@ -642,6 +643,8 @@ Commands:
     bra Register
 .endproc
 
+.if SE_ROM = 0
+
 ;; The debugger that <Debugger> has until a startup disk brings another. It answers an interrupt that the ROM doesn't
 ;; expect by looking for another computer on a serial port, the modem port, or with the Shift key held the printer port.
 ;; Once one answers, it tells that computer of every system error, and does what it says (<SerialCommands>).
@@ -966,3 +969,4 @@ DebuggerPortSettings:
     move.l [CaughtTrapHandler],-[a7]
     rts
 .endproc
+.endif

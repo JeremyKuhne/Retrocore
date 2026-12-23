@@ -43,10 +43,10 @@ internal sealed partial class MacDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
-    ///   <c>macse</c> set's one file with the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. For
-    ///   every model but the SE <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c> or <c>PlusRom.asm</c>,
-    ///   in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses.
+    ///   <c>macse</c> set's one file, and that of the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
+    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's.
+    ///   <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or <c>SeRom.asm</c>, the
+    ///   last with <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -177,15 +177,10 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
-                if (model.IsSE)
-                {
-                    throw new MissingRomsException(
-                        $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or "
-                            + $"{RomVariable} to {needed}.");
-                }
-
-                AssemblyResult built = BuildRom(model, args.FullPath("sdkRoms"));
-                return (RomBytes(built).ToArray(), [], built);
+                string? sources = args.FullPath("sdkRoms");
+                AssemblyResult built = BuildRom(model, sources);
+                byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];
+                return (RomBytes(built).ToArray(), transceiver, built);
             }).Roms;
     }
 

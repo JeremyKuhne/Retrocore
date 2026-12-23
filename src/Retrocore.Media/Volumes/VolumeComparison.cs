@@ -69,6 +69,8 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
 
         // The files of a directory that does not read on one volume say nothing on the other.
         string[] hidden = [.. closed.Union(othersClosed)];
+        string[] left = [.. ours.Where(file => !IsOpen(file)).Select(file => file.Path)];
+        string[] othersLeft = [.. theirs.Where(file => !IsOpen(file)).Select(file => file.Path)];
         ours = [.. ours.Where(IsOpen)];
         theirs = [.. theirs.Where(IsOpen)];
         Dictionary<string, MediaFile> pairs = Pairs(first, ours, second, theirs);
@@ -104,12 +106,12 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         }
 
         notCompared.AddRange(unread.Select(path => $"{path} reads on neither."));
-        string[] othersUnread = [.. unread.Select(path => pairs.TryGetValue(path, out MediaFile? other) ? other.Path : path)];
+        string[] othersUnread = [.. othersLeft, .. unread.Select(path => pairs.TryGetValue(path, out MediaFile? other) ? other.Path : path)];
         HashSet<string> moved = [.. renamed.Values.Select(file => file.Path)];
         files.AddRange(added.Where(file => !moved.Contains(file.Path)).Select(file => new FileDifference(FileDifferenceKind.OnlySecond, First: null, file, Described(file))));
         HashSet<string> directories = [.. ours.Where(file => file.IsDirectory).Select(file => file.Path)];
         HashSet<string> others = [.. theirs.Where(file => file.IsDirectory).Select(file => file.Path)];
-        if (Sectors(first, directories, unread, second, others, othersUnread, files, rest) is { } limit)
+        if (Sectors(first, directories, [.. unread, .. left], second, others, othersUnread, files, rest) is { } limit)
         {
             notCompared.Add(limit);
         }

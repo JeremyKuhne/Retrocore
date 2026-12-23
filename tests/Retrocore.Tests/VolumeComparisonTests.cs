@@ -105,6 +105,10 @@ public sealed class VolumeComparisonTests
         difference.Text.Should().StartWith("What is in it does not read on the first.");
         comparison.NotCompared.Should().ContainSingle().Which.Should().StartWith("What is in SUB is not compared");
         VolumeComparison.Compare(closed, closed).IsSame.Should().BeTrue();
+
+        // A block of a file there that differs is not said to be of one that reads the same.
+        ISectorVolume changed = (ISectorVolume)Open(whole.Write("SUB/ONE", Contents(600, seed: 4), overwrite: true), ".po");
+        VolumeComparison.Compare(closed, changed).Rest.Should().NotContain(text => text.Contains("read the same", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -151,7 +155,7 @@ public sealed class VolumeComparisonTests
         {
             comparison.Files.Select(file => file.Path).Should().Equal("BOOT/SYS");
             comparison.Same.Should().Be(1);
-            comparison.NotCompared.Should().ContainSingle().Which.Should().Contain("only their files are compared");
+            comparison.NotCompared.Should().ContainSingle().Which.Should().Contain("of two systems");
         }
     }
 

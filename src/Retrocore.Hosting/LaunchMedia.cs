@@ -39,9 +39,9 @@ internal static class LaunchMedia
         ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable", "profile"];
 
     /// <summary>
-    ///  Gets the launch options that each list images.
+    ///  Gets the launch options that each list images, or a program's files.
     /// </summary>
-    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks"];
+    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks", "programFiles"];
 
     /// <summary>
     ///  Changes the paths of the images a machine starts with, wherever a set of options names them.

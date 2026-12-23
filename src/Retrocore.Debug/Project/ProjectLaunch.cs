@@ -45,7 +45,7 @@ internal static class ProjectLaunch
     internal static readonly string[] Replaced =
     [
         "source", "program", "debugFile", "basic", "executable", "basicSource", "dialect", "linkerConfiguration",
-        "loadAddress", "entryAddress", "dos"
+        "loadAddress", "entryAddress", "dos", "commandLine", "programFiles"
     ];
 
     /// <summary>

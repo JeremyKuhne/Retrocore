@@ -50,7 +50,8 @@ internal sealed partial class StDebugTarget
     ///  Mega ST's default and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
     ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
     ///  their controllers' numbers, the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>.
+    ///  <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built
+    ///  for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -89,6 +90,7 @@ internal sealed partial class StDebugTarget
         }
 
         string tos = VersionOf(args, model);
+        StLaunchProgram? program = ReadProgram(args, tos, disks, hardDisks);
         (byte[] rom, byte[] keyboard) = ChooseRoms(args, model, tos);
         StMachine machine = new(model, rom, keyboard, monitor, memory * 1024);
         for (int i = 0; i < disks.Length; i++)
@@ -107,8 +109,10 @@ internal sealed partial class StDebugTarget
             clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
         }
 
-        StDebugTarget target = new(machine, tos, monitor);
+        StDebugTarget target = new(machine, tos, monitor) { _launchProgram = program };
         target.SetSound(args.String("sound") ?? "speaker");
+
+        if (program is not null) { target.InsertProgramDisk(program); }
 
         // The 68000 powers up at a boundary, with its reset exception to take.
         machine.Step();

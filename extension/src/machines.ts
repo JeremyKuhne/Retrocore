@@ -1595,6 +1595,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
         choices: [stTos, stRam, stMonitor, stSound]
     },
     {
@@ -1606,6 +1607,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
+        executableFormats: ["prg", "app", "tos", "ttp"],
         choices: [megaStTos, megaStRam, stMonitor, stSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.

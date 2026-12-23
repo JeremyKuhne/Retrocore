@@ -338,7 +338,8 @@ used.
 - `StTraps` and `SystemVariables.asm`: done, for breakpoints, log messages, the call stack and expressions. The guide's
   address for `_drvbits` is a misprint. Left: a `TRAP`'s call in the disassembly, from the instruction that pushed its
   number.
-- Programs (`.PRG`, `.TOS`, `.TTP`) loaded with their symbols.
+- Programs (`.PRG`, `.APP`, `.TOS`, `.TTP`) loaded with their symbols: done, as TOS 1.04 starts them (`executable`).
+  GenST 2.08, run in the machine, settled how the symbols' values count and how its long names are kept.
 
 ### 5. The STE
 

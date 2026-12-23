@@ -157,6 +157,23 @@ internal static class JsonArgs
     internal static JsonArray? Array(this JsonNode? node, string name) => (node as JsonObject)?[name] as JsonArray;
 
     /// <summary>
+    ///  Reads a list of files' paths, without the nulls that are left where a file is gone.
+    /// </summary>
+    /// <param name="node">The object, or null.</param>
+    /// <param name="name">The property.</param>
+    /// <returns>The paths, empty when the value is missing or null.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The value is not a list, or an entry is neither a string nor null.
+    /// </exception>
+    internal static string[] FilePaths(this JsonNode? node, string name) => (node as JsonObject)?[name] switch
+    {
+        null => [],
+        JsonArray list when list.All(entry => entry is null || entry.GetValueKind() == JsonValueKind.String) =>
+            [.. list.OfType<JsonValue>().Select(entry => entry.GetValue<string>())],
+        _ => throw new ArgumentException($"{name} must be a list of files' paths.")
+    };
+
+    /// <summary>
     ///  Reads a list of images' paths, one per drive, a null leaving its drive empty.
     /// </summary>
     /// <remarks>

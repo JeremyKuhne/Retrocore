@@ -3274,7 +3274,19 @@
               },
               "executable": {
                 "type": "string",
-                "description": "Atari: a binary load file (.xex), which boots from drive 1 on a disk built for it. disks then names no disk for drive 1."
+                "description": "Atari: a binary load file (.xex), which boots from drive 1 on a disk built for it. disks then names no disk for drive 1. Atari ST: a GEMDOS program (.prg, .app, .tos or .ttp), which TOS 1.04 starts from drive A on a disk built for it, with its .rsc file. The launch stops at its first instruction, and its symbols name its addresses."
+              },
+              "programFiles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Atari ST: files to put on the disk beside the executable, such as the data it reads. Each has a name of up to 8 characters, a dot and 3."
+              },
+              "commandLine": {
+                "type": "string",
+                "maxLength": 125,
+                "description": "Atari ST: the executable's command line."
               },
               "autostart": {
                 "type": "boolean",
@@ -3663,6 +3675,18 @@
               "basicCartridge": "none",
               "executable": "^\"\\${workspaceFolder}/program.xex\"",
               "stopOnEntry": false
+            }
+          },
+          {
+            "label": "Retrocore: Atari ST: debug a program",
+            "description": "Start a GEMDOS program (.prg, .app, .tos or .ttp) with TOS 1.04, from a disk built for it, and stop at its first instruction.",
+            "body": {
+              "type": "retrocore",
+              "request": "launch",
+              "name": "Atari ST: program",
+              "machine": "atarist",
+              "executable": "^\"\\${workspaceFolder}/program.prg\"",
+              "stopOnEntry": true
             }
           }
         ]

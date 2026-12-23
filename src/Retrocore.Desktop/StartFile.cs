@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -139,6 +140,8 @@ internal static class StartFile
     {
         switch (extension)
         {
+            case "prg" when StProgram.IsProgram(image):
+                return "atarist";
             case "d64" or "g64" or "prg":
                 return Commodore(extension, image);
             case "t64" or "tap":
@@ -172,7 +175,7 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
-            case "st" or "msa":
+            case "st" or "msa" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":
                 return "colecovision";

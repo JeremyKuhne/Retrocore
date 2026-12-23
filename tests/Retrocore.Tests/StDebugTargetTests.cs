@@ -536,7 +536,12 @@ public sealed class StDebugTargetTests
         }
     }
 
-    private static StDebugTarget Target(DapTestClient client) => (StDebugTarget)(typeof(DebugSession)
+    /// <summary>
+    ///  Gets a session's target.
+    /// </summary>
+    /// <param name="client">The session's client.</param>
+    /// <returns>The target.</returns>
+    internal static StDebugTarget Target(DapTestClient client) => (StDebugTarget)(typeof(DebugSession)
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
 

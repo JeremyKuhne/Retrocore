@@ -144,6 +144,9 @@ internal sealed class MediaWindow : Window
         MinHeight = 320;
         this.Themed(BackgroundProperty, Palette.Editor);
 
+        // The icon of the activity bar's button that opens it.
+        TitleIcon.Follow(this, "files");
+
         foreach (MediaPane pane in new[] { _left, _right })
         {
             pane.Focused += (_, _) => Activate(pane);

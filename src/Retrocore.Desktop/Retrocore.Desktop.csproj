@@ -12,11 +12,14 @@
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn from Assets\app.svg and, at 32 pixels and smaller, Assets\app-small.svg. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <RetrocorePgoProfile Condition="'$(RetrocorePgoProfile)' == '' and '$(RuntimeIdentifier)' == 'win-x64'">$(MSBuildThisFileDirectory)Profiles\Apple2-win-x64-net11.mibc</RetrocorePgoProfile>
   </PropertyGroup>
   <ItemGroup>
     <!-- VS Code's icon font, for the views' icons as the extension shows them (Assets/codicon-LICENSE.txt). -->
     <AvaloniaResource Include="Assets\codicon.ttf" />
+    <AvaloniaResource Include="Assets\app.ico" />
     <None Include="Assets\codicon-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

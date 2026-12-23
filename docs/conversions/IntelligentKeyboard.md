@@ -46,8 +46,8 @@ it, so the names are the SDK's own.
   - after a refused reset the next command that takes parameters runs with old ones (`ResetCommand`);
   - keys are still reported while the fire button is watched, as the timer's interrupt tests that with `BITB` and then
     branches on the carry, which `BITB` leaves alone (`TimerInterrupt`);
-  - the tenths of a second of the arrows' repeats are 101 ms, and the hundredths between the reports of monitored
-    joysticks 11 ms (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
+  - the tenths of a second of the arrows' repeats are 101 ms, and the hundredths that the time between two
+    reports of monitored joysticks is counted in 11 ms (`TENTH_TICKS`, `HUNDREDTH_TICKS`).
 - IKB-5. The bytes between the sum's byte and the vectors are what the ROM has there (`Unused`). The program doesn't
   reach them, and its sum leaves them out.
 

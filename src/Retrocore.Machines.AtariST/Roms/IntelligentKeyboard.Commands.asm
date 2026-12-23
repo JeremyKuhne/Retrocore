@@ -139,8 +139,8 @@ CommandRoutines:
     rts
 .endproc
 
-;; Pauses the reports ($13) after those that are in the queue. The next command ends the pause, but not an inquiry,
-;; <LoadMemory>, or one that is refused.
+;; Pauses the reports ($13) after those that are in the queue. The next command to run ends the pause, but not an
+;; inquiry, <LoadMemory>, another $13, or one that is refused.
 .proc PauseReports
     tim #PAUSED,CommandState
     bne Done
@@ -211,8 +211,8 @@ CommandRoutines:
     rts
 .endproc
 
-;; Reports joystick 1's fire button without a pause ($18). Keys are reported too, as <TimerInterrupt> doesn't find out
-;; that it should leave them alone.
+;; Reports joystick 1's fire button without a pause ($18). Keys are reported too, as <TimerInterrupt>'s test for this
+;; mode doesn't work.
 .proc SetFireWatch
     ldaa #JOYSTICKS_ON | FIRE_WATCHED
     staa JoystickMode

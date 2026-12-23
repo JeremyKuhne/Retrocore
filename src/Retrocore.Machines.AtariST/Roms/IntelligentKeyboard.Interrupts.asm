@@ -137,7 +137,8 @@
     bitb #JOYSTICKS_ON
     beq ReadKeys
 
-    ; BITB leaves the carry as it was, so this doesn't tell whether FIRE_WATCHED is set.
+    ; BITB leaves the carry as it was, so this doesn't tell whether FIRE_WATCHED is set. The carry is what the additions
+    ; and comparisons above left, and clear at most ticks.
     bitb #FIRE_WATCHED
     bcs Done
 

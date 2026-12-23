@@ -19,9 +19,11 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The IMSAI has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM. Its
+///   The IMSAI has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM, or with
+///   <c>software</c>, one of IMSAI's programs in <see cref="ImsaiSdkModules"/>, which a launch reads into RAM there. Its
 ///   options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
-///   a program reads), <c>baudRate</c> (default 9600) and <c>upperCase</c>, and its boards': <c>memoryProtection</c>,
+///   a program reads), <c>baudRate</c> (default 9600) and <c>upperCase</c>, which <c>software</c> turns on unless the
+///   launch says otherwise, and its boards': <c>memoryProtection</c>,
 ///   <c>priorityInterrupts</c> with <c>interruptLevels</c> and <c>clockIntervals</c>, <c>mio</c> with <c>cassette</c>,
 ///   <c>cassetteBitRate</c> and <c>fastCassette</c>, and <c>linePrinter</c>.
 ///  </para>
@@ -56,6 +58,9 @@ internal sealed partial class ImsaiDebugTarget
     private readonly byte[] _pixels;
     private readonly S100MachinePanel _panel;
 
+    // The program that the launch put in RAM, or null.
+    private readonly ImsaiProgram? _software;
+
     // Whether drive 0 had a disk when the machine last started.
     private bool _foundDisk;
 
@@ -66,10 +71,12 @@ internal sealed partial class ImsaiDebugTarget
     ///  Wraps a machine, and presses RUN.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal ImsaiDebugTarget(ImsaiMachine machine)
+    /// <param name="software">The program that the launch put in RAM, or null.</param>
+    internal ImsaiDebugTarget(ImsaiMachine machine, ImsaiProgram? software = null)
         : base(machine)
     {
         _machine = machine;
+        _software = software;
         Stepper = new(new Core(machine), this, is8085: false);
         _video = (IVideoSource?)machine.Bus.Vio ?? machine.Terminal;
         _pixels = new byte[_video.Width * _video.Height * 4];
@@ -126,13 +133,29 @@ internal sealed partial class ImsaiDebugTarget
             _ => throw new ArgumentException("terminalPort must be a or b.")
         };
 
+        ImsaiProgram? software = args.String("software") switch
+        {
+            null or "none" => null,
+            "scs1" => ImsaiProgram.SelfContained,
+            "basic4k" => ImsaiProgram.Basic4K,
+            "basic8k" => ImsaiProgram.Basic8K,
+            "basic9k" => ImsaiProgram.Basic9K,
+            _ => throw new ArgumentException("software must be none, scs1, basic4k, basic8k or basic9k.")
+        };
+
+        // The FIF puts its loader where the software starts.
+        if (software is not null && disks.Length > 0 && disks[0] is not null)
+        {
+            throw new ArgumentException("software runs without a disk in drive 0, which would start instead.");
+        }
+
         ImsaiMachine machine = new(
             new ImsaiConfiguration
             {
                 RamKilobytes = args.Int("ramKilobytes") ?? 64,
                 Switches = checked((ushort)(args.Int("switches") ?? 0)),
                 BaudRate = args.Int("baudRate") ?? 9600,
-                UpperCase = args.Bool("upperCase") ?? false,
+                UpperCase = args.Bool("upperCase") ?? (software is not null),
                 MemoryProtection = args.Bool("memoryProtection") ?? false,
                 PriorityInterrupts = args.Bool("priorityInterrupts") ?? false,
                 InterruptLevels = Levels(args["interruptLevels"]),
@@ -158,13 +181,35 @@ internal sealed partial class ImsaiDebugTarget
                     : default
             });
 
+        if (software is { } program) { LoadSoftware(machine, program, sdkRoms); }
+
         for (int drive = 0; drive < disks.Length; drive++)
         {
             if (disks[drive] is { } path) { FloppyMedia.Insert(DrivesOf(machine)[drive], path); }
         }
 
         if (args.String("cassette") is { } tape) { S100CassetteMedia.Insert(CassetteOf(machine), tape); }
-        return new(machine) { SdkFirmware = firmware is null, FastCassette = args.Bool("fastCassette") ?? true };
+        ImsaiDebugTarget target = new(machine, software)
+        {
+            SdkFirmware = firmware is null,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
+        // A saved machine or the journal can put a disk in drive 0 yet, which is not to boot over the software.
+        if (software is not null) { target.PassDiskCheck(); }
+        return target;
+    }
+
+    // Reads a program into RAM at address 0, as its paper tape's loader does.
+    private static void LoadSoftware(ImsaiMachine machine, ImsaiProgram program, string? sdkRoms)
+    {
+        ReadOnlySpan<byte> bytes = ImsaiSdkModules.AssembleProgram(program, sdkRoms).Sections[0].Bytes.Span;
+        if (bytes.Length > machine.Configuration.RamKilobytes * 1024)
+        {
+            throw new ArgumentException($"software needs more than {machine.Configuration.RamKilobytes} KB of RAM.");
+        }
+
+        for (int address = 0; address < bytes.Length; address++) { machine.Bus.Poke((ushort)address, bytes[address]); }
     }
 
     private static ImsaiInterruptLevels Levels(JsonNode? args)
@@ -390,6 +435,11 @@ internal sealed partial class ImsaiDebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         directory ??= ImsaiSdkModules.RomDirectory;
+        if (_software is { } program)
+        {
+            debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleProgram(program, directory), ImsaiMemoryArea.Ram));
+        }
+
         if (_machine.Bus.Vio is not null && File.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
         {
             // A statement applies only where memory holds its bytes, so another firmware shows no source.
@@ -518,7 +568,7 @@ internal sealed partial class ImsaiDebugTarget
                     ? "none"
                     : $"Cassette at port ${mio.BasePort:X2}, {configuration.CassetteBitRate} bits a second, and a serial port"
                         + (_machine.Bus.Sio is null ? " with the terminal" : ""),
-                "The launch's mio option: second puts it beside the SIO 2, terminal in its place, as 9K BASIC needs; "
+                "The launch's mio option: second puts it beside the SIO 2, terminal in its place, as 9K BASIC's cassette needs; "
                     + "cassette loads a tape.",
                 _machine.Bus.Mio is { } board ? [board.Cassette.Id] : null),
             new(
@@ -609,11 +659,11 @@ internal sealed partial class ImsaiDebugTarget
 
     /// <summary>
     ///  Boots the disk in drive 0 when it went in after the machine started, as a saved machine's or the journal's does:
-    ///  the machine started without a disk, so the FIF's loader is not in memory.
+    ///  the machine started without a disk, so the FIF's loader is not in memory. Software of the launch's runs instead.
     /// </summary>
     internal void BootInserted()
     {
-        if (_foundDisk || Drives is not [{ Disk: not null }, ..]) { return; }
+        if (_software is not null || _foundDisk || Drives is not [{ Disk: not null }, ..]) { return; }
 
         // The reset is the launch's, not one to stop for.
         Reset();
@@ -622,7 +672,8 @@ internal sealed partial class ImsaiDebugTarget
 
     /// <summary>
     ///  Has the FIF's firmware look for a disk before one goes in, as it does only when it starts: a program is about to
-    ///  be loaded, and the firmware would write its loader over it. The machine is at its reset again, running.
+    ///  be loaded, or software is in RAM, and the firmware would write its loader over it. The machine is at its reset
+    ///  again, running.
     /// </summary>
     internal void PassDiskCheck()
     {

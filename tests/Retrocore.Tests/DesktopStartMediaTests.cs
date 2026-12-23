@@ -349,6 +349,13 @@ public sealed partial class DesktopStartMediaTests
     [TestMethod]
     public void SettingsKeepWhatTheFileNeeds()
     {
+        JsonObject basic8K = MachineCatalog.Configuration(Machine("imsai"));
+        MachineChoice capsLock = Machine("imsai").Choices.Single(choice => choice.Option == "upperCase");
+        MachineCatalog.Value(capsLock, basic8K).Should().Be(expected: false);
+        basic8K["software"] = "basic8k";
+        MachineCatalog.Value(capsLock, basic8K).Should().Be(expected: true, "an IMSAI's software turns caps lock on");
+        ((bool?)MachineCatalog.WithSetting(basic8K, capsLock, value: false)["upperCase"]).Should().BeFalse("off reaches the debug host");
+
         JsonObject atari = MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/star.rom");
         MachineChoice basic = Machine("atari800").Choices.Single(choice => choice.Option == "basicCartridge");
         MachineCatalog.Refusal("Atari 800", atari, basic, value: "c").Should().Be("Atari 800 starts with a cartridge in BASIC's slot, so BASIC stays out.");

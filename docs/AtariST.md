@@ -49,6 +49,7 @@ floppies only, and has nothing that could start an `executable`.
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
 | `programFiles` | Files to put on the disk beside the `executable`. |
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
+| `controllers` | Whether game controllers are joysticks; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
@@ -109,6 +110,10 @@ The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which 
 mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the
 arrow keys push it and Ctrl fires as well, and opening a disk with **Open a Disk or Game** turns it on, so turn it off
 for a program that needs the arrows or Control.
+
+Game controllers are joysticks too, unless `controllers` is false: the first in port 1, the second in port 0, and on the
+STE four more as the joysticks 0 to 3 of its controller ports. The left stick or the d-pad pushes the joystick, and A, B,
+X or Y fires.
 
 ## The blitter
 
@@ -210,7 +215,3 @@ source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
 shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
-
-## What is not modeled
-
-- Game controllers as the joysticks.

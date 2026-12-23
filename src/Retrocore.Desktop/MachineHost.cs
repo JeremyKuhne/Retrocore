@@ -1074,7 +1074,8 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Boots an IMSAI 8080 whose disk went in after it was built, as a saved machine's and the journal's do.
+    ///  Boots an IMSAI 8080 whose disk went in after it was built, as a saved machine's and the journal's do,
+    ///  unless it runs software of its own.
     /// </summary>
     internal void BootInserted()
     {

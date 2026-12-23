@@ -5,8 +5,8 @@ video board, SMP/80.0 of June 1, 1977: a terminal and a system monitor. `VioChar
 generator. Both were written in the maintained style from the start. The documents cited are VIOFM77, IMSAI's source of
 the firmware, and VIOD77, the manual of the VIO-D, a later board of the same design.
 
-No license to copy either was found. [The plan](../backlog/Imsai8080.md) that the owner had started lists the firmware
-among its SDK sources (decision 7 and phase 8).
+No license to copy either was found. The plan for the machine that the owner had started on 2026-12-22 lists
+the firmware among its SDK sources.
 
 ## Sources
 

@@ -188,7 +188,13 @@ public sealed class StProgramTests
 
             // The disk is in the drive from the start, for a host that only runs the machine. A null stands for a file
             // that is gone, and the options do nothing without a program.
-            JsonObject given = new() { ["romDirectory"] = folder, ["programFiles"] = new JsonArray((JsonNode?)null) };
+            JsonObject given = new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["programFiles"] = new JsonArray((JsonNode?)null)
+            };
+
             StDebugTarget.Launch(given).Machine.Drives[0].Disk.Should().BeNull();
             given["executable"] = path;
             StDebugTarget.Launch(given).Machine.Drives[0].Disk.Should().NotBeNull();
@@ -200,7 +206,7 @@ public sealed class StProgramTests
 
         void Refused(string message, params (string Name, JsonNode Value)[] options)
         {
-            JsonObject args = new() { ["romDirectory"] = folder };
+            JsonObject args = new() { ["romDirectory"] = folder, ["controllers"] = false };
             foreach ((string name, JsonNode value) in options) { args[name] = value; }
             Action launch = () => StDebugTarget.Launch(args);
             launch.Should().Throw<ArgumentException>().WithMessage(message);

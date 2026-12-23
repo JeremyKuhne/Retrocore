@@ -1121,7 +1121,7 @@ internal sealed class MainWindow : Window
                 break;
         }
 
-        if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(machine, FirstPort(host))); }
+        if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(FirstPort(host))); }
 
         Press(
             machine switch
@@ -1140,12 +1140,12 @@ internal sealed class MainWindow : Window
     }
 
     // The 64's, the Ataris' and the TI's joystick on the keys: off, the port most games read, then the other.
-    private FlatButton JoystickItem(string machine, int first)
+    private FlatButton JoystickItem(int first)
     {
         TextBlock joystick = new() { Text = JoystickLabel() };
         string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
-            + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires."
-            + (machine == "atarist" ? "" : " Game controllers work without this.");
+            + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
+            + "Game controllers work without this.";
 
         return StatusItem(joystick, tip, () =>
         {

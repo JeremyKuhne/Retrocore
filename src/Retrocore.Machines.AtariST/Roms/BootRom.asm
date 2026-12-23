@@ -21,6 +21,7 @@
 .cpu M68000
 
 .include "SystemVariables.asm"
+.include "Hardware.asm"
 .include "BootRom.Equates.asm"
 .include "BootRom.Memory.asm"
 

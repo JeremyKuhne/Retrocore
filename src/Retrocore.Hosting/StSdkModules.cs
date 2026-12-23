@@ -10,8 +10,8 @@ using Retrocore.Machines.AtariST;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the first Atari STs' boot ROM and for the program of the HD6301 in the keyboard,
-///  byte-identical to their ROMs.
+///  The SDK's native sources for the first Atari STs' boot ROM, for the first part of TOS 1.04 and for the program of
+///  the HD6301 in the keyboard, byte-identical to their ROMs.
 /// </summary>
 internal static class StSdkModules
 {
@@ -29,6 +29,21 @@ internal static class StSdkModules
     ///  Gets the boot ROM's size: 16K.
     /// </summary>
     internal const int BootRomSize = 0x4000;
+
+    /// <summary>
+    ///  Gets TOS 1.04's source file name.
+    /// </summary>
+    internal const string TosSource = "Tos.asm";
+
+    /// <summary>
+    ///  Gets where TOS 1.04 is.
+    /// </summary>
+    internal const int TosOrigin = 0xFC_0000;
+
+    /// <summary>
+    ///  Gets the size of what TOS 1.04's source has: its BIOS and GEMDOS, up to the VDI's lowest part.
+    /// </summary>
+    internal const int TosSize = 0xA292;
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.
@@ -64,6 +79,14 @@ internal static class StSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBootRom(string path) =>
         Assemble(path, M68000Isa.Name, BootRomOrigin, BootRomSize);
+
+    /// <summary>
+    ///  Assembles the BIOS and GEMDOS of TOS 1.04.
+    /// </summary>
+    /// <param name="path">The <c>Tos.asm</c> source.</param>
+    /// <returns>The assembly at <see cref="TosOrigin"/>, byte-identical to the ROM's first part.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleTos(string path) => Assemble(path, M68000Isa.Name, TosOrigin, TosSize);
 
     /// <summary>
     ///  Assembles the keyboard's program.
@@ -124,12 +147,29 @@ internal static class StSdkModules
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <param name="peek">Reads a byte of the machine's memory.</param>
     /// <returns>Whether the machine has the boot ROM, and its source is there.</returns>
-    internal static bool AddBootRom(DebugInfo debug, string? directory, Func<uint, byte> peek)
+    internal static bool AddBootRom(DebugInfo debug, string? directory, Func<uint, byte> peek) =>
+        Add(debug, SourcePath(directory, BootRomSource), AssembleBootRom, BootRomOrigin, peek);
+
+    /// <summary>
+    ///  Adds TOS 1.04's source to a session's debug information when the machine has the ROM that it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <param name="peek">Reads a byte of the machine's memory.</param>
+    /// <returns>Whether the machine has this TOS, and its source is there.</returns>
+    internal static bool AddTos(DebugInfo debug, string? directory, Func<uint, byte> peek) =>
+        Add(debug, SourcePath(directory, TosSource), AssembleTos, TosOrigin, peek);
+
+    private static bool Add(
+        DebugInfo debug,
+        string path,
+        Func<string, AssemblyResult> assemble,
+        int origin,
+        Func<uint, byte> peek)
     {
-        string path = SourcePath(directory, BootRomSource);
         if (!File.Exists(path)) { return false; }
-        AssemblyResult result = AssembleBootRom(path);
-        if (!Matches(result, BootRomOrigin, peek)) { return false; }
+        AssemblyResult result = assemble(path);
+        if (!Matches(result, origin, peek)) { return false; }
         debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description));
         return true;
     }

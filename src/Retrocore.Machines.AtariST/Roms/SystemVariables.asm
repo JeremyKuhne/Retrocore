@@ -151,8 +151,8 @@ _nflops = $04A6
 ;; The address where the processor's state is saved: a long.
 sav_context = $04AE
 
-;; The addresses of GEMDOS's two lists of buffers: the first for data, and the second for the file allocation table and
-;; the directories: two longs.
+;; The addresses of GEMDOS's two lists of buffers: the first for the file allocation table and the root directories,
+;; and the second for the other directories and data: two longs.
 _bufl = $04B2
 
 ;; How many times the 200 Hz system clock has ticked: a long.

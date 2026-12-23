@@ -219,7 +219,7 @@ KeyboardCommands:
 ;;   start = the address of the report, from its first byte on
 ;;   end = the address after its last byte
 ;;   routine = the address of the long with its routine's address
-.macro Report start, end, routine
+.macro ReportKindEntry start, end, routine
     Long start
     Long end
     Long routine
@@ -228,11 +228,11 @@ KeyboardCommands:
 ;; The reports of several bytes, by <ReportKind> from 1 on: the state, the mouse's place, its movement, the time and
 ;; both joysticks.
 ReportKinds:
-    Report StatusReport, AbsoluteMouseReport, StatusRoutine
-    Report AbsoluteMouseReport, MouseReport, MouseRoutine
-    Report MouseReport, TimeReport, MouseRoutine
-    Report TimeReport, JoystickReport, TimeRoutine
-    Report JoystickReport, JoystickReportEnd, JoystickRoutine
+    ReportKindEntry StatusReport, AbsoluteMouseReport, StatusRoutine
+    ReportKindEntry AbsoluteMouseReport, MouseReport, MouseRoutine
+    ReportKindEntry MouseReport, TimeReport, MouseRoutine
+    ReportKindEntry TimeReport, JoystickReport, TimeRoutine
+    ReportKindEntry JoystickReport, JoystickReportEnd, JoystickRoutine
 
 ;; Takes the byte of a report of one joystick.
 ;; In: D0 = the byte

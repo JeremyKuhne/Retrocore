@@ -603,7 +603,7 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
-        new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel and 64 KB",
+        new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
             Options(("machine", "imsai")),
             [
                 new("ramKilobytes", "Memory",
@@ -615,6 +615,11 @@ internal static class MachineCatalog
                     new("4 KB", 4, "One RAM 4A board"),
                 ], 64),
                 new("upperCase", "Caps lock", [new("Off", Value: false), new("On", Value: true, "Letters type as capitals, as IMSAI's BASICs need")], Default: false),
+                new("diskController", "Disk controller",
+                [
+                    new("None", Value: false),
+                    new("FIF", Value: true, "Four 8-inch drives; a disk in drive 0 boots"),
+                ], Default: false),
             ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),
@@ -740,6 +745,7 @@ internal static class MachineCatalog
         ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
+        ["imsai"] = new(["dsk", "imd"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),

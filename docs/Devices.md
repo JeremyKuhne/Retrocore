@@ -846,8 +846,8 @@ starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by fol
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
 one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A
-machine not saved yet, a quick start, has a dot after its name in both views, and a save action here
-and in the Machine view's **...** menu. A machine left for another, running or not, is kept in its file as it is first.
+machine not saved yet, a quick start, has a dot after its name in the library and in the Machine view, and
+a save action in the library and in the Machine view's **...** menu. A machine left for another, running or not, is kept in its file as it is first.
 Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
 extension's do. Saved has **Refresh**, and the **...** menu beside the machine's name has Open Machine File... and Save as
 Machine... too. The star is there too, as on the extension's Machine view.

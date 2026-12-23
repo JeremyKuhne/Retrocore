@@ -1715,18 +1715,16 @@ internal sealed partial class MachinePane : ScrollViewer
         // Asked again after each question, as another file dropped meanwhile can start another machine.
         bool Still()
         {
-            if (ReferenceEquals(host, _session.Host)) { return true; }
-            _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
+            string? problem = ReferenceEquals(host, _session.Host)
+                ? WhyNotNow(device)
+                : "the machine changed while the file was chosen, so nothing was inserted";
+
+            if (problem is null) { return true; }
+            _window.Notify($"Retrocore: {problem}.", "warning");
             return false;
         }
 
-        if (!await SavedForMachine(path) || !Still()) { return; }
-        if (WhyNotNow(device) is { } reason)
-        {
-            _window.Notify($"Retrocore: {reason}.", "warning");
-            return;
-        }
-
+        if (!Still() || !await SavedForMachine(path) || !Still()) { return; }
         JsonObject args = new() { ["path"] = path };
         if (device.Kind == DeviceKind.Cartridge)
         {

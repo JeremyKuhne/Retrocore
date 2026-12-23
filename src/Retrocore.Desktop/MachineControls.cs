@@ -5,6 +5,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Retrocore.Hosting;
@@ -266,18 +267,23 @@ internal sealed class MachineControls : StackPanel
         };
 
         AutomationProperties.SetName(volume, "Volume");
+
+        // Unmuting after a drag down to nothing goes back to where the drag began.
+        volume.AddHandler(
+            PointerPressedEvent,
+            (_, _) =>
+            {
+                if (_session.Host.Volume > 0) { _volume = _session.Host.Volume; }
+            },
+            RoutingStrategies.Tunnel);
+
         volume.ValueChanged += (_, _) =>
         {
             MachineHost now = _session.Host;
             now.Volume = (float)(volume.Value / 100);
-            if (volume.Value > 0)
-            {
-                // Not the last of a drag down to nothing, which unmuting would go back to.
-                if (volume.Value >= 10) { _volume = now.Volume; }
 
-                // Turning the volume up is asking to hear it.
-                if (now.SoundMode == "off") { SetSound(Heard(now)); }
-            }
+            // Turning the volume up is asking to hear it.
+            if (volume.Value > 0 && now.SoundMode == "off") { SetSound(Heard(now)); }
 
             ShowSound();
         };

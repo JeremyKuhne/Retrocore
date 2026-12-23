@@ -61,14 +61,15 @@ KeyThresh = $018E
 ;; Ticks between a held key's repeats: a word.
 KeyRepThresh = $0190
 
-;; Handlers of the <VIA>'s level 1 interrupts, eight addresses.
+;; Handlers of the VIA's level 1 interrupts, eight addresses.
 Lvl1DT = $0192
 
 ;; Handlers of the SCC's level 2 interrupts, eight addresses.
 Lvl2DT = $01B2
 
 ;; The VIA's base address.
-VIA = $01D4
+;; Also: VIA (INSIDEMAC3)
+ViaAddress = $01D4
 
 ;; The SCC's base address for reads.
 SCCRd = $01D8

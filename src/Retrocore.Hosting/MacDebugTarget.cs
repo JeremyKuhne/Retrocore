@@ -29,6 +29,8 @@ internal sealed partial class MacDebugTarget
     private const string LowMemorySource = "LowMemory.asm";
     private const string LowMemory128KRomSource = "LowMemory128KRom.asm";
     private const string LowMemory256KRomSource = "LowMemory256KRom.asm";
+    private const string PlusRomSource = "PlusRom.asm";
+    private const int PlusRomOrigin = 0x40_0000;
 
     // Where the ROMs put the system heap, after their globals and the trap tables.
     private const int HeapStart64KRom = 0xB00;
@@ -230,6 +232,11 @@ internal sealed partial class MacDebugTarget
     ///   <c>LowMemory128KRom.asm</c> has the ones that only the 128K ROM and later ones keep, and
     ///   <c>LowMemory256KRom.asm</c> the Macintosh SE's own.
     ///  </para>
+    ///  <para>
+    ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM as far as it goes
+    ///   (it is being written from the ROM's start on) when the ROM starts with the same bytes: revision 3, which the
+    ///   512K enhanced can have too.
+    ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
@@ -237,6 +244,7 @@ internal sealed partial class MacDebugTarget
         AddLowMemory(debug, root, LowMemorySource);
         if (HasLargeRom) { AddLowMemory(debug, root, LowMemory128KRomSource); }
         if (_machine.Model.IsSE) { AddLowMemory(debug, root, LowMemory256KRomSource); }
+        else if (HasLargeRom) { AddPlusRom(debug, root); }
     }
 
     // Whether the ROM is the 128K one or the Macintosh SE's, and not one of the two 64K ones.
@@ -244,8 +252,7 @@ internal sealed partial class MacDebugTarget
 
     private void AddLowMemory(DebugInfo debug, string root, string name)
     {
-        string direct = Path.Join(root, name);
-        string source = File.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
+        string source = SourcePath(root, name);
         if (!File.Exists(source)) { return; }
 
         AssemblyResult result = AssembleLowMemory(source);
@@ -256,6 +263,41 @@ internal sealed partial class MacDebugTarget
             condition: (_, _) => !_machine.Bus.IsOverlaid,
             equates: M68000Isa.Description));
     }
+
+    private void AddPlusRom(DebugInfo debug, string root)
+    {
+        string source = SourcePath(root, PlusRomSource);
+        if (!File.Exists(source)) { return; }
+
+        AssemblyResult result = AssemblePlusRom(source);
+        if (result.Success && _machine.Bus.Rom.StartsWith(PlusRomBytes(result).Span))
+        {
+            debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
+        }
+    }
+
+    // One of the SDK's sources, in its ROM folder's Macintosh folder or in the folder given itself.
+    private static string SourcePath(string root, string name)
+    {
+        string direct = Path.Join(root, name);
+        return File.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
+    }
+
+    /// <summary>
+    ///  Assembles the SDK's source of the Macintosh Plus's ROM where the ROM runs, at <c>$400000</c>.
+    /// </summary>
+    /// <param name="path">The <c>PlusRom.asm</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssemblePlusRom(string path) =>
+        LisaDebugTarget.AssembleChip(path, PlusRomOrigin, MacModel.MacPlus.RomSize);
+
+    /// <summary>
+    ///  Gets the part of the Macintosh Plus's ROM that its source has: up to the source's <c>SourceEnd</c>.
+    /// </summary>
+    /// <param name="result">The source's successful assembly.</param>
+    /// <returns>The bytes, from the ROM's start.</returns>
+    internal static ReadOnlyMemory<byte> PlusRomBytes(AssemblyResult result) =>
+        result.Sections[0].Bytes[..(int)(result.Symbols["SourceEnd"] - PlusRomOrigin)];
 
     /// <summary>
     ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds each source's will do.

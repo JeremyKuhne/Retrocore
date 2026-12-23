@@ -311,6 +311,10 @@ What is missing:
   exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
   disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
   HD SC Setup and the Finder wrote (`MacPlusTests`).
+- **The Plus's ROM as source** (phase 7, under way): `PlusRom.asm` has the ROM's first 4 KB, byte for byte: its header,
+  the reset, the self-test and the startup up to the first program. The debugger maps it over the running ROM, and
+  the tests check what its routines keep as they run (`MacPlusRomSourceTests`). Its
+  [log](../conversions/MacPlusRom.md) has the method and the decisions.
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).

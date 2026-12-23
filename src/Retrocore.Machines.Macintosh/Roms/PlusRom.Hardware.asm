@@ -1,9 +1,10 @@
 ; retrocore: style=strict
-;; The Macintosh Plus's hardware, as its ROM reaches it
+;; The Macintosh Plus's hardware, as its ROM reaches it, and the 128K's and 512K's
 ;;
 ;; The base addresses of the VIA, the IWM and the SCC and the offsets of their registers, from *Inside Macintosh*,
 ;; Volume III (INSIDEMAC3), chapter 2. Each chip is on one half of the data bus and decodes only a few address lines, so
-;; its registers are 512 bytes (the VIA and the IWM) or 2 bytes (the SCC) apart, at even or at odd addresses.
+;; its registers are 512 bytes (the VIA and the IWM) or 2 bytes (the SCC) apart, at even or at odd addresses. The
+;; debugger's variables at the top of memory are only the Plus's.
 
 ; The VIA, a 6522, on the high half of the bus: the even addresses.
 
@@ -217,11 +218,19 @@ TestRomAfterSetup = $F80088
 ;; What a tester's ROM has in front of each address it wants called.
 TEST_ROM_PRESENT = $55AAAA55
 
-; The top of memory's use before the ROM knows how much there is: memory repeats up to $400000, so that these reach the
-; last of it in every size.
+; The top of memory's use before the ROM knows how much there is. Memory repeats up to $400000. The 64K ROM takes the
+; last copy below $080000, the most that its machines have, and the Plus's the one below $400000, so that these reach
+; the last of it in every size.
+
+;; Where the last 32K of those start.
+.if ROM_BYTES = $010000
+TOP_MEMORY = $078000
+.else
+TOP_MEMORY = $3F8000
+.endif
 
 ;; The screen's first byte.
-TopScreen = $3FA700
+TopScreen = TOP_MEMORY + $2700
 
 ;; The bytes in a line of the screen.
 SCREEN_ROW_BYTES = 64
@@ -230,16 +239,16 @@ SCREEN_ROW_BYTES = 64
 SCREEN_BYTES = 342 * SCREEN_ROW_BYTES
 
 ;; Where a system error saves the registers, above the screen and below the sound's words: D0 to D7 and A0 to A7.
-ErrorRegisters = $3FFC80
+ErrorRegisters = TOP_MEMORY + $7C80
 
 ;; Of <ErrorRegisters>, A7.
-ErrorStackPointer = $3FFCBC
+ErrorStackPointer = TOP_MEMORY + $7CBC
 
 ;; The program counter that a system error saves, where the program goes on.
-ErrorProgramCounter = $3FFCC0
+ErrorProgramCounter = TOP_MEMORY + $7CC0
 
 ;; The status register that a system error saves: a word.
-ErrorStatus = $3FFCC4
+ErrorStatus = TOP_MEMORY + $7CC4
 
 ;; The bytes in the message of <TellDebugger>: a word.
 MessageBytes = $3FFCCA
@@ -274,7 +283,7 @@ DotAddress = $3FFCF8
 NextAddress = $3FFCFC
 
 ;; Where the sound's words start, whose high bytes are the samples and low bytes the 400K drive's speed.
-TopSound = $3FFD00
+TopSound = TOP_MEMORY + $7D00
 
 ;; How far the sound's words are below the end of memory.
 SOUND_FROM_TOP = $0300

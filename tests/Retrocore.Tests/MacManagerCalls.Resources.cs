@@ -30,31 +30,26 @@ internal sealed partial class MacManagerCalls
         uint one = Add("TEXT", 200, name, "Hello"u8);
         uint two = Add("TEXT", 201, _calls.Text("Farewell"), "Goodbye"u8);
         uint three = Add("TEXT", 202, 0, new byte[7000]);
-        Word("Count1Resources", Type("TEXT")).Should().Be(3);
+        if (_hasLargeRom) { UseOneFile(); }
         Word("CountResources", Type("TEXT")).Should().BeGreaterThanOrEqualTo(3);
-        Word("Count1Types").Should().BeGreaterThan(5);
         Word("CountTypes").Should().BeGreaterThan(10);
         uint type = _calls.Words(0, 0);
-        Call("Get1IxType", type, 1);
-        _calls.LongAt(type).Should().NotBe(0);
-        Call("Get1IxType", type, 99);
-        _calls.LongAt(type).Should().Be(0);
         for (int index = 1; index < 20; index++) { Call("GetIndType", type, index); }
-        Word("Unique1ID", Type("TEXT")).Should().BeGreaterThanOrEqualTo(0);
         Word("UniqueID", Type("TEXT")).Should().BeGreaterThanOrEqualTo(0);
-        Long("Get1IxResource", Type("TEXT"), 1).Should().NotBe(0);
-        Long("Get1IxResource", Type("TEXT"), 9).Should().Be(0);
         for (int index = 1; index < 5; index++) { Long("GetIndResource", Type("STR "), index); }
-        Long("Get1Resource", Type("TEXT"), 200).Should().Be(one);
+        Long(Newer("Get1Resource"), Type("TEXT"), 200).Should().Be(one);
         Long("GetResource", Type("TEXT"), 201).Should().Be(two);
         Long("GetResource", Type("NONE"), 201).Should().Be(0);
-        Long("Get1NamedResource", Type("TEXT"), name).Should().Be(one);
+        Long(Newer("Get1NamedResource"), Type("TEXT"), name).Should().Be(one);
         Long("GetNamedResource", Type("TEXT"), _calls.Text("greeting")).Should().Be(one);
         Long("GetNamedResource", Type("TEXT"), _calls.Text("Nobody")).Should().Be(0);
         Word("HomeResFile", one).Should().Be((short)number);
         Long("SizeRsrc", three).Should().Be(7000);
-        Long("MaxSizeRsrc", three).Should().Be(7000);
-        Long("RsrcMapEntry", one).Should().BeGreaterThan(0);
+        if (_hasLargeRom)
+        {
+            Long("MaxSizeRsrc", three).Should().Be(7000);
+            Long("RsrcMapEntry", one).Should().BeGreaterThan(0);
+        }
 
         // What the file has of a resource.
         uint ownNumber = _calls.Words(0), ownType = _calls.Words(0, 0), ownName = _calls.Bytes(new byte[256]);
@@ -65,7 +60,7 @@ internal sealed partial class MacManagerCalls
         Call("SetResInfo", two, 210, _calls.Text("A longer farewell"));
         NoError();
         Call("SetResInfo", two, 211, 0u);
-        Long("Get1NamedResource", Type("TEXT"), _calls.Text("A longer farewell")).Should().Be(two);
+        Long(Newer("Get1NamedResource"), Type("TEXT"), _calls.Text("A longer farewell")).Should().Be(two);
         Call("SetResAttrs", one, 0x20);
         (Word("GetResAttrs", one) & 0x20).Should().Be(0x20);
         Call("WriteResource", one);
@@ -89,23 +84,28 @@ internal sealed partial class MacManagerCalls
         (Word("GetResFileAttrs", number) & 0x40).Should().Be(0x40);
         Call("UpdateResFile", number);
         NoError();
-        Word("Count1Resources", Type("TEXT")).Should().Be(2);
+        if (_hasLargeRom) { Word("Count1Resources", Type("TEXT")).Should().Be(2); }
 
         // Opened again: read from the file, let go and taken out of the map.
         Call("CloseResFile", number);
         NoError();
         Call("SetResLoad", False);
         number = Word("OpenResFile", file);
-        uint again = Long("Get1Resource", Type("TEXT"), 200);
+        NoError();
+
+        // The 64K ROM's OpenResFile leaves loading on.
+        Call("SetResLoad", False);
+        uint again = Long(Newer("Get1Resource"), Type("TEXT"), 200);
+        again.Should().NotBe(0);
         _calls.LongAt(again).Should().Be(0, "it isn't loaded");
-        Long("MaxSizeRsrc", again).Should().BeGreaterThanOrEqualTo(600);
+        if (_hasLargeRom) { Long("MaxSizeRsrc", again).Should().BeGreaterThanOrEqualTo(600); }
         Long("SizeRsrc", again).Should().Be(600);
         Call("SetResLoad", True);
         Call("LoadResource", again);
         Contents(again)[..5].Should().Be("Hello");
         Call("ReleaseResource", again);
         NoError();
-        again = Long("Get1Resource", Type("TEXT"), 202);
+        again = Long(Newer("Get1Resource"), Type("TEXT"), 202);
         System("GetHandleSize", again).D0.Should().Be(3000);
         Call("DetachResource", again);
         NoError();
@@ -116,18 +116,83 @@ internal sealed partial class MacManagerCalls
         Call("UseResFile", 99);
         Word("ResError").Should().Be(-193);
         Call("SetResPurge", True);
-        again = Long("Get1Resource", Type("TEXT"), 200);
+        again = Long(Newer("Get1Resource"), Type("TEXT"), 200);
         System("EmptyHandle", again);
         Call("SetResPurge", False);
         Call("LoadResource", again);
         Call("ReleaseResource", again);
         Call("RmveResource", 0x1000u);
         Word("ResError").Should().Be(-196);
+        Word("OpenResFile", _calls.Text("Nothing here")).Should().Be(-1);
+        UseSegment();
+        if (_hasLargeRom)
+        {
+            UseLargeRom(file, number);
+        }
+        else
+        {
+            UseReferences();
+        }
+    }
+
+    // A segment of a program with one routine, called through its entry in the jump table, which loads it, and unloaded.
+    private void UseSegment()
+    {
+        const int Number = 99, Push = 0x3F3C, Jump = 0x4EF9;
+        const uint JumpTable = 0x934;
+        Add("CODE", Number, 0, Bytes(0, 1, 0x7E07, 0x4E75));
+        uint entry = machine.Processor.Registers.A5 + (ushort)_calls.At(JumpTable);
+        Bytes(0, Push, Number, Trap("LoadSeg")).CopyTo(machine.Bus.Ram[(int)entry..]);
+        uint code = entry + 2;
+        _calls.Code(0x4EB9, (int)(code >> 16), (int)code);
+        machine.Processor.Registers.D7.Should().Be(7, "the routine ran: MOVEQ #7,D7");
+        _calls.At(code).Should().Be(Jump);
+        Call("UnloadSeg", code);
+        _calls.BytesAt(entry, 8).Should().Equal(Bytes(0, Push, Number, Trap("LoadSeg")));
+    }
+
+    // References in a file to the System file's resources, which only the 64K ROM knows: AddReference and RmveReference.
+    private void UseReferences()
+    {
+        const int AddReference = 0xA9AC, RemoveReference = 0xA9AE;
+        uint cursor = Long("GetResource", Type("CURS"), 1);
+        cursor.Should().NotBe(0);
+        Long("GetResource", Type("CURS"), 300).Should().Be(0);
+        _calls.Call(AddReference, cursor, 300, _calls.Text("Another name"));
+        NoError();
+        Long("GetResource", Type("CURS"), 300).Should().Be(cursor);
+        Long("GetNamedResource", Type("CURS"), _calls.Text("Another name")).Should().Be(cursor);
+        _calls.Call(AddReference, cursor, 301, _calls.Text("Another name"));
+        Word("ResError").Should().Be(-195, "the file has one already");
+        _calls.Call(RemoveReference, cursor);
+        NoError();
+        Long("GetResource", Type("CURS"), 300).Should().Be(0);
+        _calls.Call(RemoveReference, cursor);
+        Word("ResError").Should().Be(-197);
+    }
+
+    // The routines that look only in the current file.
+    private void UseOneFile()
+    {
+        uint type = _calls.Words(0, 0);
+        Word("Count1Resources", Type("TEXT")).Should().Be(3);
+        Word("Count1Types").Should().BeGreaterThan(5);
+        Call("Get1IxType", type, 1);
+        _calls.LongAt(type).Should().NotBe(0);
+        Call("Get1IxType", type, 99);
+        _calls.LongAt(type).Should().Be(0);
+        Word("Unique1ID", Type("TEXT")).Should().BeGreaterThanOrEqualTo(0);
+        Long("Get1IxResource", Type("TEXT"), 1).Should().NotBe(0);
+        Long("Get1IxResource", Type("TEXT"), 9).Should().Be(0);
+    }
+
+    // The 128K ROM's: opening a file with a permission, and the resources that the ROM has.
+    private void UseLargeRom(uint file, int number)
+    {
         int read = Word("OpenRFPerm", file, 0, 0x100);
         read.Should().BeGreaterThan(0).And.NotBe(number, "it is opened again, to read from");
         Call("CloseResFile", read);
         Word("OpenRFPerm", file, 0, 0x300).Should().Be((short)number, "it is open already");
-        Word("OpenResFile", _calls.Text("Nothing here")).Should().Be(-1);
 
         // What the ROM has.
         const uint RomMapInsert = 0xB9E;
@@ -139,6 +204,9 @@ internal sealed partial class MacManagerCalls
         _calls.SetLong(RomMapInsert, 0xFFFF_0000 | (_calls.LongAt(RomMapInsert) & 0xFFFF));
         Long("RGetResource", Type("PACK"), 4);
     }
+
+    // The routine that looks only in the current file, or for the 64K ROM the one that looks in all.
+    private string Newer(string trap) => _hasLargeRom ? trap : trap.Replace("1", "", StringComparison.Ordinal);
 
     // The templates of windows, menus and dialogs.
     private void AddTemplates()

@@ -47,7 +47,7 @@ SQUARE_TONE_BYTES = 6
 ;; Of <Via::AUXILIARY_CONTROL>: timer 1 makes a square wave on port B's bit 7.
 TIMER_1_SQUARE_WAVE = %11000000
 
-;; The bytes that <SoundTask> has the level of the sound in are the words' high ones: the buffer's bytes.
+;; How many bytes the sound's buffer has. The sound's are the high ones of its words.
 SOUND_BUFFER_BYTES = SOUND_WORDS * 2
 
 ;; Half of the words of sound in a frame.

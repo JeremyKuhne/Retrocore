@@ -57,7 +57,7 @@ ERROR_NOT_MACINTOSH = -57
 ;; Also: badMDBErr (INSIDEMAC4)
 ERROR_BAD_INFORMATION = -60
 
-;; For <GetCacheBlock>, D1's bit to have a block's buffer free at once, without a call of <ReleaseCacheBlock>.
+;; For <GetCacheBlock>, D1's bit not to hold a block's buffer, without a call of <ReleaseCacheBlock>.
 CACHE_DONT_HOLD_BIT = 3
 
 ;; For <ReleaseCacheBlock>, has a changed block written at once.
@@ -72,13 +72,16 @@ CATALOG_RECORD_BYTES = 70
 ;; The least number that a new file or directory gets, less 1.
 LAST_SYSTEM_NUMBER = 15
 
-;; What <CheckCatalog> sets in <MountedVolume::ATTRIBUTES> when it had to put <MountedVolume::NEXT_NUMBER> right.
+;; What <CheckCatalog> or <CheckFlatFiles> sets in <MountedVolume::ATTRIBUTES> when it had to put
+;; <MountedVolume::NEXT_NUMBER> right.
 NEXT_NUMBER_FIXED_BIT = 0
 
-;; What <CheckCatalog> sets in <MountedVolume::ATTRIBUTES> when it had to put a count of files or directories right.
+;; What <CheckCatalog> or <CheckFlatFiles> sets in <MountedVolume::ATTRIBUTES> when it had to put a count of files or
+;; directories right.
 COUNTS_FIXED_BIT = 1
 
-;; What <CheckExtents> sets in <MountedVolume::ATTRIBUTES> when blocks of a file weren't marked as used.
+;; What <CheckExtents> sets in <MountedVolume::ATTRIBUTES> when blocks of a file weren't marked as used, and
+;; <CheckFlatFork> when the bytes that a fork has set aside weren't those of its blocks.
 BLOCKS_FIXED_BIT = 2
 
 ;; The length byte of a key of the extents' tree.

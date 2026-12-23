@@ -65,9 +65,9 @@ SCSI_BLOCK_BITS = $1F
 ;; The bytes of the two instructions that tell the SCSI Manager how to read: each is a word and two longs.
 SCSI_INSTRUCTION_BYTES = 20
 
-;; The SCSI Manager's instruction to go on, with an address that rises, a word.
+;; The SCSI Manager's instruction to transfer bytes, and move the address on by as many, a word.
 ;; Also: scInc (INSIDEMAC4)
-SCSI_MOVE = 1
+SCSI_TRANSFER = 1
 
 ;; The SCSI Manager's instruction to stop, a word.
 ;; Also: scStop (INSIDEMAC4)
@@ -203,7 +203,7 @@ SCSI_WAIT_TICKS = 60
     tst.w [a7]
     bne Failed
     movea.l d6,a0
-    move.w #SCSI_MOVE,[a0]+
+    move.w #SCSI_TRANSFER,[a0]+
     move.l a2,[a0]+
     move.l d4,[a0]+
     move.w #SCSI_STOP,[a0]+

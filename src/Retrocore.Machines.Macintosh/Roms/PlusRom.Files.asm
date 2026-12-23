@@ -525,7 +525,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     bra Finish
 .endproc
 
-;; Writes the changed blocks of a volume's directory, or its catalog, in <CatalogCache>.
+;; Has <FlushCache> write the changed blocks of a volume's directory, or its catalog, in <CatalogCache>.
 ;; In: a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, zero = set, a1 = the cache, d1 = 0
 ;; Keeps: d2-d7, a0, a2-a5, a7
@@ -959,7 +959,7 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
     beq FoundTarget
     cmpi.w #ERROR_BAD_NAME,d0
     bne Finish
-    tst.w d2 ; nothing of the name is left: it is the directory that <FindFile> looked in
+    tst.w d2 ; nothing of the name is left: only a flat volume gives that
     bne BadName
     bra Move
     FoundTarget:
@@ -1303,10 +1303,11 @@ FLAT_ENTRIES_END = DISK_BLOCK_BYTES - FLAT_ENTRY_BYTES
 ;; In: a0 = the parameter block, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none, a2 = the volume, a3 = as <FindCallVolume> has it on a
 ;;   hierarchical one, a5 = the file, a record in the catalog, or a <FlatEntry> on a flat volume, whose block A1 has
-;;   then, d6 = the number of the directory that it is in, or that it would be in for <ERROR_NO_FILE>, or its own for a
-;;   directory that the call gives by number and without a name, d7 = where in the catalog it is, or where to start
-;;   looking, a4 = the last part of the name, its characters, d2 = how many, a word. For a flat volume that a call names
-;;   without a file, D0 is <ERROR_BAD_NAME> and D2 is 0
+;;   then; on a hierarchical volume D6 is the number of the directory that it is in, or that it would be in for
+;;   <ERROR_NO_FILE>, or its own for a directory without a name, and when the name ends by going up, by a mistake, the
+;;   one that it went up from, d7 = where in the catalog it is, or where to start looking, a4 = the last part of the
+;;   name, its characters, d2 = how many, a word. For a flat volume that a call names without a file, D0 is
+;;   <ERROR_BAD_NAME> and D2 is 0
 ;; Keeps: d1, a0, a7
 .proc FindFile
     move.l [FindFileVector].w,-[a7]

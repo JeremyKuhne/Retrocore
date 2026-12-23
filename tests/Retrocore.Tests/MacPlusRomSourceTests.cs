@@ -451,8 +451,8 @@ public sealed class MacPlusRomSourceTests
 
     /// <summary>
     ///  The File Manager's files do what the source says, on a flat and on a hierarchical disk: files are made, written,
-    ///  read, renamed, moved and deleted, many at once and in many pieces, and the disk is as it was at the end. Each
-    ///  routine keeps what the source says all the while.
+    ///  read, renamed, moved and deleted, many at once and in many pieces, and their blocks are free again at the end.
+    ///  Each routine keeps what the source says all the while.
     /// </summary>
     /// <param name="disk">The disk that the machine starts from.</param>
     [TestMethod]
@@ -711,12 +711,13 @@ public sealed class MacPlusRomSourceTests
             Delete("New folder").Should().Be(0);
         }
 
-        // Moves something from the root to the directory whose name is at $60300 and whose parent is given, or 0.
-        int Move(string name, uint parent)
+        // Moves something from the root to the directory with the number that is given, or for 0 to the one whose name is
+        // at $60300.
+        int Move(string name, uint directory)
         {
             calls.SetName(name);
-            calls.SetLong(MacFileCalls.Block + 28, parent == 0 ? 0x6_0300u : 0);
-            calls.SetLong(MacFileCalls.Block + 36, parent);
+            calls.SetLong(MacFileCalls.Block + 28, directory == 0 ? 0x6_0300u : 0);
+            calls.SetLong(MacFileCalls.Block + 36, directory);
             calls.SetLong(MacFileCalls.Block + 48, 0);
             return calls.Call(0xA260, selector: 5);
         }

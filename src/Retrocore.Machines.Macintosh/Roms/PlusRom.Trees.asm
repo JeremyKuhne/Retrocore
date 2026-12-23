@@ -55,7 +55,7 @@ TREE_HEADER_BYTES = 30
     WORK = 12
     ;; How many levels the path has: a word.
     LEVEL = 16
-    ;; The node of the record that was found last, or 0.
+    ;; The node of the record that was looked for last, or of the place where it would be added, or 0.
     CURRENT_NODE = 18
     ;; Which of that node's records it is: a word.
     CURRENT_RECORD = 22
@@ -165,7 +165,8 @@ ERROR_BAD_TREE = 37
 ;; The system error when records that were counted to fit in a node don't.
 TREE_FAILURE = 64
 
-;; Closes a tree: writes what has changed, and forgets the tree and its nodes in the cache.
+;; Closes a tree: has <FlushCache> write what has changed and forget the nodes, which it may leave in the cache, and
+;; forgets the tree.
 ;; In: d0 = its file's place in the open files' table, a word, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
@@ -198,7 +199,8 @@ TREE_FAILURE = 64
 .endproc
 
 ;; Removes a record from a tree.
-;; In: d0 = the file's place in the open files' table, a word, a0 = the record's key, a6 = the second stack
+;; In: d0 = the file's place in the open files' table, a word, d3 = 0 in the high word, by a mistake: otherwise the
+;;   root's node isn't the one that is freed when the tree loses a level, a0 = the record's key, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NO_RECORD> or another error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
 .proc RemoveTreeRecord
@@ -212,6 +214,8 @@ TREE_FAILURE = 64
     suba.l a2,a2
     suba.l a3,a3
     jsr [SearchTree,pc]
+
+    ; By a mistake this also releases A1 when a node can't be got, which isn't a node that is held then.
     movea.l a1,a3
     bne.w Return
     move.w d1,d5
@@ -365,8 +369,8 @@ TREE_FAILURE = 64
     rts
 .endproc
 
-;; Writes a tree's header and nodes that have changed. When the volume's disk isn't in a drive it writes nothing, and
-;; the result is D0 as it came, which isn't 0.
+;; Has <FlushCache> write a tree's header and nodes that have changed, which it may leave in the cache. When the
+;; volume's disk isn't in a drive it writes nothing, and the result is D0 as it came, which isn't 0.
 ;; In: d0 = its file's place in the open files' table, a word, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
@@ -938,8 +942,8 @@ TREE_FAILURE = 64
     rts
 .endproc
 
-;; Notes that a node has changed, after its caller has changed a record in it. It has to be in the cache still, and
-;; <FlushTree> writes it.
+;; Notes that a node has changed, after its caller has changed a record in it. It has to be in the cache still, where
+;; <FlushTree> finds it.
 ;; In: d0 = the file's place in the open files' table, a word, d2 = the node, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NOT_CACHED> or another error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
@@ -1469,7 +1473,8 @@ TREE_FAILURE = 64
 ;; Finds a record in a tree's leaves, and notes the path to it.
 ;; In: a0 = its key, a4 = the tree, with its room at <Tree::WORK>, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NO_RECORD> or another error, zero = set when there is none, a1 = the leaf, or 0 for an empty
-;;   tree, d1 = which of its records it is, a word, or where it would have to be added, d2 = the leaf's number
+;;   tree, and with another error no node that is held, d1 = which of its records it is, a word, or where it would have
+;;   to be added, d2 = the leaf's number
 ;; Keeps: d3-d7, a2-a7
 .proc SearchTree
     move.l [a7]+,-[a6]

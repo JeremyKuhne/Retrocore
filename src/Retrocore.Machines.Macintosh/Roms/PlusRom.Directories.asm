@@ -533,9 +533,9 @@ FINDER_BYTES = 32
     bra.w FinishFileCall
 .endproc
 
-;; Changes when a volume was made, whether it is locked, and its name, and for a hierarchical one the clump's size, the
-;; backup's date and number and what the Finder keeps: the SetVolInfo call. The volume goes by its number. The date of
-;; the last change that the call has is lost, as it becomes now.
+;; Changes when a volume was made, whether it is locked, which it can't undo, and its name, and for a hierarchical one
+;; the clump's size, the backup's date and number and what the Finder keeps: the SetVolInfo call. The volume goes by its
+;; number. The date of the last change that the call has is lost, as it becomes now.
 ;; In: a0 = the parameter block, as in <VolumeParam>, d1 = the trap word
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too
 .proc SetVolInfo
@@ -868,7 +868,7 @@ FINDER_BYTES = 32
 .endproc
 
 ;; Tells about a working directory: the GetWDInfo call. <FindWorkingDirectory> has the parameters.
-;; In: a0 = the parameter block, d1 = the trap word
+;; In: a0 = the parameter block, d1 = the trap word, with 0 in the high word, as for <FindWorkingDirectory>
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too, d1 = the entry
 .proc GetWDInfo
     bsr.w StartFileCall
@@ -954,7 +954,8 @@ FINDER_BYTES = 32
 .endproc
 
 ;; <FindWorkingDirectory> for <GetWDInfo>'s calls that don't wait for the File Manager's queue.
-;; In: a0 = the parameter block
+;; In: d1 = 0 in the high word, as for <FindWorkingDirectory>, a0 = the parameter block, whose <IoParam::TRAP> nothing
+;;   sets, as for <OpenDirectoryAtOnce>
 ;; Out: d0 = 0, or an error, a word, which <IoParam::RESULT> has too
 ;; Keeps: d3-d7, a0-a7
 .proc GetDirectoryAtOnce
@@ -1013,7 +1014,8 @@ FINDER_BYTES = 32
 
 ;; Gets a working directory's number for a directory by the directory's number, for <OpenWD>'s calls that don't wait for
 ;; the File Manager's queue. Whether there is such a directory isn't checked.
-;; In: a0 = the parameter block
+;; In: a0 = the parameter block. Nothing sets its <IoParam::TRAP> here: without <HIERARCHICAL_BIT> there, <SetUpSearch>
+;;   may take the volume of the last call's search instead
 ;; Out: d0 = 0, or an error, a word, which <IoParam::RESULT> has too, and <IoParam::VOLUME> the number
 ;; Keeps: d3-d7, a0-a7
 .proc OpenDirectoryAtOnce
@@ -1036,7 +1038,8 @@ FINDER_BYTES = 32
 
 ;; Makes a directory the default one by its number, for <ChangeDirectory>'s calls that don't wait for the File Manager's
 ;; queue. Whether there is such a directory isn't checked.
-;; In: a0 = the parameter block
+;; In: a0 = the parameter block. Nothing sets its <IoParam::TRAP> here: without <HIERARCHICAL_BIT> there, <SetUpSearch>
+;;   may take the volume of the last call's search instead
 ;; Out: d0 = 0, or an error, a word, which <IoParam::RESULT> has too
 ;; Keeps: d3-d7, a0-a7
 .proc SetDirectoryAtOnce

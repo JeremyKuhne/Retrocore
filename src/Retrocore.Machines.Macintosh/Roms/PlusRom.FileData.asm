@@ -50,8 +50,9 @@ FORK_BYTES = 10
 ;; Finds where in a file a read or a write starts, and moves the file's mark there, but not past the file's end.
 ;; In: d1 = the open file, a word, a0 = the parameter block, a1 = the open files' table
 ;; Out: d0 = 0, or <ERROR_PARAMETERS> for less than 0 bytes, or <ERROR_POSITION>, zero = set when there is none,
-;;   d7 = how many bytes, d5 = the mark, d4 = the file's end, d2 = how far the start is after the end, or below 0 before
-;;   it. <IoParam::ACTUAL> is 0
+;;   d7 = how many bytes, and without an error d5 = the mark, d4 = the file's end, d2 = how far the start is after the
+;;   end, or below 0 before it. With <ERROR_POSITION> D5 is the place below 0, and with <ERROR_PARAMETERS> it is as it
+;;   was. <IoParam::ACTUAL> is 0
 ;; Keeps: d1, d3, d6, a0-a7
 .proc FindPosition
     clr.l [IoParam::ACTUAL,a0]
@@ -266,7 +267,8 @@ FORK_BYTES = 10
     bsr.w FindPosition
     bne Grown
 
-    ; A start after the file's end is allowed here. What is between stays as it is on the disk.
+    ; A start after the file's end is allowed here. The whole blocks between stay as they are on the disk, and when the
+    ; start is in a block after the file's last one, what is before it there gets what the cache's buffer had.
     tst.l d2
     bmi FindEnd
     add.l d2,d5
@@ -729,7 +731,8 @@ FORK_BYTES = 10
 .endproc
 
 ;; Tells about an open file: the GetFCBInfo call, with an <OpenFileParam>.
-;; In: a0 = the parameter block, d1 = the trap word
+;; In: a0 = the parameter block, d1 = the trap word, a2 = the volume when the index is 0, by a mistake: <HfsDispatch>
+;;   leaves the routine's address there, and then the volume's number is wrong and the result <ERROR_EXTERNAL>
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too
 .proc GetFCBInfo
     bsr.w StartFileCall
@@ -831,7 +834,7 @@ FORK_BYTES = 10
 ;; one piece on a hierarchical volume.
 ;; In: d1 = the open file, a word, d4 = how many bytes, a0 = the parameter block, a1 = the open files' table, a2 = the
 ;;   volume, a6 = the second stack
-;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now
+;; Out: d0 = 0, or an error, zero = set when there is none, d6 = as <AddExtents> or <GrowFlatFile> has it
 ;; Keeps: d1-d3, d5, d7, a0-a7
 .proc GrowFork
     bsr.w IsHierarchical
@@ -847,7 +850,8 @@ FORK_BYTES = 10
 ;; Sets aside more bytes for a file: the Allocate trap, and AllocContig, whose trap word has <HIERARCHICAL_BIT>.
 ;; In: a0 = the parameter block, d1 = the trap word
 ;; Out: d0 = 0, or an error, which <IoParam::RESULT> has too, and <IoParam::ACTUAL> the bytes that were set aside. That
-;;   isn't set when a hierarchical volume fills up, though the file has got what there was
+;;   isn't set when a hierarchical volume has some room but not enough, though Allocate has given the file what there
+;;   was
 .proc AllocateFile
     bsr.w StartFileCall
     bsr.w FindCallFileToWrite
@@ -964,7 +968,8 @@ FORK_BYTES = 10
 
 ;; Makes a flat volume's file shorter, for <SetFileEnd>, into which it goes back: frees the allocation blocks after the
 ;; new end.
-;; In: d1 = the open file, a word, d7 = the new end, a1 = the open files' table, a2 = the volume, a6 = the second stack
+;; In: d1 = the open file, a word, d7 = the new end, a0 = the parameter block, a1 = the open files' table, a2 = the
+;;   volume, a6 = the second stack
 .proc ShortenFlatFile
     moveq #0,d6
     move.w [OpenFileEntry::FIRST_BLOCK,a1,d1.w],d3
@@ -996,7 +1001,7 @@ FORK_BYTES = 10
 ;; Sets aside more bytes for a file, all that are asked for.
 ;; In: d1 = the open file, a word, d4 = how many bytes, a1 = the open files' table, a2 = the volume, a6 = the second
 ;;   stack
-;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now
+;; Out: d0 = 0, or an error, zero = set when there is none, d6 = as <AddExtents> or <GrowFlatFile> has it
 ;; Keeps: d1-d3, d5, d7, a0, a1, a3-a7
 .proc GrowFile
     bsr.w IsFileHierarchical
@@ -1010,7 +1015,7 @@ FORK_BYTES = 10
 ;; Sets aside more bytes for a hierarchical volume's file, in one piece.
 ;; In: d1 = the open file, a word, d4 = how many bytes, a1 = the open files' table, a2 = the volume, a6 = the second
 ;;   stack
-;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now
+;; Out: d0 = 0, or an error, zero = set when there is none, d6 = as <AddExtents> has it
 ;; Keeps: d1-d3, d5, d7, a0-a7
 .proc GrowFileInOne
     move.l [a7]+,-[a6]

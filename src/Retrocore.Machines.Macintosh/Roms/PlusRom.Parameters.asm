@@ -189,7 +189,7 @@ FILE_OPEN_BIT = 7
     ;; As <MountedVolume::CHANGED>.
     ;; Also: ioVLsMod (INSIDEMAC4)
     CHANGED = 34
-    ;; As <MountedVolume::ATTRIBUTES>, with bit 5 set for the default volume.
+    ;; As <MountedVolume::ATTRIBUTES>, with bit 5 set for the default volume, and <FILES_OPEN_BIT>.
     ;; Also: ioVAtrb (INSIDEMAC4)
     ATTRIBUTES = 38
     ;; As <MountedVolume::ROOT_FILES>, or the entries of the working directory that the call named.
@@ -293,7 +293,7 @@ CONTROL_TRACK_CACHE = 9
     ;; When something on the disk last changed.
     ;; Also: vcbLsMod (INSIDEMAC4)
     CHANGED = 14
-    ;; A word of bits: <LOCKED_BY_SOFTWARE_BIT>, <LEFT_WELL_BIT>, <LOCKED_DISK_BIT>, <FILES_OPEN_BIT> and those for
+    ;; A word of bits: <LOCKED_BY_SOFTWARE_BIT>, <LEFT_WELL_BIT>, <LOCKED_DISK_BIT> and those for
     ;; what <MountVolume> put right.
     ;; Also: vcbAtrb (INSIDEMAC4)
     ATTRIBUTES = 18
@@ -435,7 +435,8 @@ LEFT_WELL_BIT = 8
 ;; Of <MountedVolume::ATTRIBUTES>, set for a disk that is protected from writing.
 LOCKED_DISK_BIT = 7
 
-;; Of <MountedVolume::ATTRIBUTES>, set while files are open.
+;; Of <VolumeParam::ATTRIBUTES>, set when files of the volume are open. Only <OldGetVolumeInformation> has it in
+;; <MountedVolume::ATTRIBUTES>.
 FILES_OPEN_BIT = 6
 
 ;; A volume's information on its disk, in block <INFORMATION_BLOCK>, as offsets. The first 64 bytes have what is in

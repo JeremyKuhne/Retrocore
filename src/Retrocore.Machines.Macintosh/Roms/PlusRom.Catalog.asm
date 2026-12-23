@@ -49,7 +49,7 @@ KEY_LENGTH_BYTES = 1
 ;; In: d0 = the number of the directory that it is in, d1 = <DIRECTORY_RECORD> or <FILE_RECORD>, a byte, and a file's
 ;;   version in the high word, a0 = its name, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_IN_CATALOG> or another error, zero = set when there is none, d1 = a new directory's number,
-;;   d2 = where the record is
+;;   d2 = where the record was put. Adding a directory's <ThreadRecord> may have moved it since
 ;; Keeps: d3-d7, a0-a7
 .proc AddToCatalog
     move.l [a7]+,-[a6]
@@ -178,7 +178,7 @@ KEY_LENGTH_BYTES = 1
 ;; In: d0 = the number of the directory that it is in, a0 = its name, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NOT_IN_CATALOG>, <ERROR_NOT_EMPTY>, <ERROR_REMOVES_ROOT> or another error, zero = set when
 ;;   there is none
-;; Keeps: d1, d3-d7, a0-a7
+;; Keeps: d1-d7, a0-a7
 .proc RemoveFromCatalog
     move.l [a7]+,-[a6]
     movem.l d1-d6/a0-a1/a3-a4,-[a6]
@@ -566,7 +566,7 @@ KEY_LENGTH_BYTES = 1
     bne Return
     RenameThread:
     lea [WORK_RECORD,a4],a1
-    cmpi.b #1,[a1]
+    cmpi.b #DIRECTORY_RECORD,[a1]
     bne Done
     move.l [DirectoryRecord::DIRECTORY,a1],d0
     suba.l a0,a0
@@ -591,8 +591,8 @@ KEY_LENGTH_BYTES = 1
     rts
 .endproc
 
-;; Has a record of the catalog written that its caller has changed in the cache's buffer, where <FindInCatalog> found
-;; it.
+;; Notes that a record of the catalog has changed in the cache's buffer, and has <FlushCatalog> write it: where
+;; <FindInCatalog> found it.
 ;; In: d2 = where it is, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a2, a5-a7
@@ -679,7 +679,8 @@ KEY_LENGTH_BYTES = 1
     rts
 .endproc
 
-;; Writes the changed blocks of a volume's catalog, and the volume's information when the catalog has grown.
+;; Has <FlushTree> write the changed blocks of a volume's catalog, and writes the volume's information when the catalog
+;; has grown.
 ;; In: a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a2, a4-a7

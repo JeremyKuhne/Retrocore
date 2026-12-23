@@ -189,12 +189,12 @@ MAP_PLACE = 64
     bra.w MountVolume::FindKnown
 .endproc
 
-;; Compares the length of a file's fork in a flat volume's directory with its allocation blocks in the map, and puts it
-;; right.
+;; Compares the bytes set aside for a file's fork in a flat volume's directory with its allocation blocks in the map,
+;; and puts it right.
 ;; In: a2 = the volume, a3 = the fork in the directory, from its first block on, a5 = the directory's block, d7 = the
 ;;   bits for what was wrong
 ;; Out: zero = set when it is right now, and not when the map goes in a circle or the volume can't be written, d7 = with
-;;   <BLOCKS_FIXED_BIT> set when it was wrong
+;;   <BLOCKS_FIXED_BIT> set when it was put right
 ;; Keeps: d0-d6, a0-a2, a4-a7
 .proc CheckFlatFork
     movem.l d0-d6,-[a7]

@@ -1218,7 +1218,8 @@ LONG_BITS = 32
     rts
 .endproc
 
-;; Writes the changed blocks of a volume's extents' file, and the volume's information when that file has changed.
+;; Has <FlushTree> write the changed blocks of a volume's extents' file, and writes the volume's information when that
+;; file has grown.
 ;; In: a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a2, a4-a7
@@ -1251,7 +1252,7 @@ LONG_BITS = 32
 ;;   a1 = three extents, in <OpenFileEntry::EXTENTS> or <ExtentWork::EXTENTS>, d1 = where the extent is in them, a word,
 ;;   or for <ERROR_NO_EXTENT> the last one, d3 = how many of the file's blocks there are up to the extent's end, a word,
 ;;   a0 = the record's key, or 0 when the extents are the entry's, d2 = where the record is in the extents' file, or 0
-;; Keeps: d4-d7, a2-a5, a7
+;; Keeps: d4-d7, a2-a7
 .proc FindExtent
     move.l [a7]+,-[a6]
     movem.l d4-d6,-[a6]

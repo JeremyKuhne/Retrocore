@@ -138,7 +138,7 @@ TRANSFER_BIT = 7
 
 ;; Writes the changed blocks of a volume or a file in a cache, in their order on the disk. An error of the driver
 ;; doesn't stop it, and it doesn't tell. The catalogs' cache is left as it is when more than a quarter of its buffers
-;; are free or hold unchanged blocks, unless <CacheChecksOff> is set.
+;; are free, or have unchanged blocks and aren't held, unless <CacheChecksOff> is set.
 ;; In: d0 = the file's place in the open files' table, a word, or below 0 for a volume's blocks and its files',
 ;;   d1 = <FLUSH_FORGET> to also forget the blocks that aren't held, or 0, a1 = the cache, a2 = the volume when D0 is no
 ;;   file, a6 = the second stack
@@ -247,13 +247,13 @@ TRANSFER_BIT = 7
 .endproc
 
 ;; Gets a block of a volume or a file, from a cache or the disk, and holds its buffer until <ReleaseCacheBlock>. A block
-;; that isn't in the cache gets a free buffer, or the one that wasn't used for the longest time, after its file's blocks
-;; are written if it has changed.
+;; that isn't in the cache gets a free buffer, or of those that aren't held the one that wasn't used for the longest
+;; time: one that hasn't changed first, and otherwise a changed one, after its file's blocks are written.
 ;; In: d0 = the file's place in the open files' table, a word, or below 0 for a volume's block, d1 = 0, or bits:
 ;;   <CACHE_AGAIN_BIT>, <CACHE_ONLY_BIT>, <CACHE_NEW_BIT> and <CACHE_DONT_HOLD_BIT>, d2 = which of its blocks, a1 = the
 ;;   cache, a2 = the volume when D0 is below 0, a6 = the second stack
 ;; Out: d0 = 0, or <ERROR_NO_BUFFER>, <ERROR_BUFFER_HELD>, <ERROR_NOT_CACHED> or another error, zero = set when there is
-;;   none, a0 = the block
+;;   none, a0 = the block. For <ERROR_NO_DISK> D0 is 0 as well, by a mistake, and the block wasn't read
 ;; Keeps: d1-d7, a1-a7
 .proc GetCacheBlock
     move.l [GetCacheBlockVector].w,-[a7]
@@ -910,8 +910,8 @@ TRANSFER_BIT = 7
 .endproc
 
 ;; Sets the tags that the disk's driver writes with a block, by which a damaged disk's files can be found.
-;; In: d0 = which of the file's or the volume's blocks it is, d1 = the open file, or 0 for a block of the volume, a
-;;   word, a1 = the open files' table, a2 = the volume
+;; In: d0 = which of the file's blocks it is, or -1 for a block of the volume, d1 = the open file, or 0 for a block of
+;;   the volume, a word, a1 = the open files' table, a2 = the volume
 ;; Keeps: d1-d7, a0-a7
 .proc SetTags
     move.l [SetTagsVector].w,-[a7]

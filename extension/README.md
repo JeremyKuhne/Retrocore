@@ -120,9 +120,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Color Computer's
-clones MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` ([the Color Computer
-guide](../docs/Coco.md#the-clones)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` ([its guide](../docs/AtariST.md)), and the Dragons
 MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200`, with `dragon_fdc` or `sdtandy_fdc` for disks ([their
 guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -1416,8 +1414,8 @@ ejected; the direct or CTS-selected slot says **reset to start**. An unselected 
 controller or RS-232 Pak in a slot is launch-only and never replaced by a ROM action. Cartridge images are not saved
 back.
 
-`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which needs MAME's set for
-it and has its own BASIC. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
+`model` is also a clone's, `cp400`, `mx1600`, `color64`, `cd6809`, `microsep1600` or `microsep3`, which has its own BASIC, built
+from the SDK's sources without a dump. It takes the options above but `colorBasic`, `extendedBasic` and `lowercase`, and `gime` and
 `monitor` only on the Micro-SEP Model 3; `artifacts` is `none` by default on the Brazilian ones. The Micro-SEP 1600's BASIC has Spanish words. See
 [the clones](../docs/Coco.md#the-clones).
 

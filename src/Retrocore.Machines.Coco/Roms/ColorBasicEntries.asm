@@ -25,6 +25,13 @@ INCHR = $A171
 ;; Inherit: <ColorBasic:CONIN>
 CONIN = $A176
 
+CONIN_DEVICE = $A17F                ;; CONIN past its hook, for a device but the screen
+
+;; Inherit: <ColorBasic:BLINK>
+BLINK = $A199
+
+BLINK_WAIT = $A1AB                  ;; BLINK where it only waits
+
 ;; Inherit: <ColorBasic:WAITKY>
 WAITKY = $A1B1
 
@@ -33,6 +40,8 @@ KEYIN = $A1CB
 
 ;; Inherit: <ColorBasic:PUTCHR>
 PUTCHR = $A282
+
+PRINTR_COLUMN = $A2E9               ;; PRINTR where it compares the column with the width
 
 ;; Inherit: <ColorBasic:SCRCHR>
 SCRCHR = $A30A
@@ -83,6 +92,8 @@ CLOAD = $A498
 
 CLOADM_OFFSET = $A505               ;; CLOADM once its file is found: reads the offset and loads the file
 
+CLOAD_MOTOR = $A53B                 ;; the end of CLOAD and CLOADM: stops the cassette motor
+
 ;; Inherit: <ColorBasic:CHKBRK>
 CHKBRK = $A549
 
@@ -103,6 +114,9 @@ GETDEV = $A5A5
 
 ;; Inherit: <ColorBasic:SETDEV>
 SETDEV = $A5AE
+
+;; Inherit: <ColorBasic:NAMEND>
+NAMEND = $A5C5
 
 NAMEND_CHECK = $A5C7                ;; NAMEND after the name: ?SN ERROR unless the statement has ended
 EOF_CHECK = $A5DA                   ;; EOF past its hook, with the device saved and set: the cassette's or the screen's answer
@@ -131,6 +145,12 @@ FINDFL = $A648
 
 ;; Inherit: <ColorBasic:WRHDR>
 WRHDR = $A65F
+
+;; Inherit: <ColorBasic:GETBLK>
+GETBLK = $A70B
+
+;; Inherit: <ColorBasic:CASON>
+CASON = $A77C
 
 ;; Inherit: <ColorBasic:DELAY>
 DELAY = $A7D1
@@ -168,6 +188,9 @@ SELMUX = $A9A2
 
 BIRQSV_SOUND = $A9BB                ;; the IRQ handler past its field sync check: SOUND's timer
 
+;; Inherit: <ColorBasic:MSGOK>
+MSGOK = $ABED
+
 ;; Inherit: <ColorBasic:MOVEUP>
 MOVEUP = $AC1E
 
@@ -187,6 +210,9 @@ ERROR_HOOKED = $AC49                ;; ERROR past its first hook
 ERROR_SHOW = $AC60                  ;; the error handler's message: the two letters at X+B, then ERROR and the line
 
 ERROR_MESSAGE = $AC65               ;; ERROR after its code's two letters: shows ERROR and the line, then prompts
+
+;; Inherit: <ColorBasic:REPORT>
+REPORT = $AC68
 
 ;; Inherit: <ColorBasic:OKPRMT>
 OKPRMT = $AC73
@@ -263,6 +289,9 @@ ULERR = $AED2
 
 ;; Inherit: <ColorBasic:DATA>
 DATA = $AEE0
+
+;; Inherit: <ColorBasic:REM>
+REM = $AEE3
 
 ;; Inherit: <ColorBasic:SKPLIN>
 SKPLIN = $AEEB
@@ -422,6 +451,9 @@ LIST = $B764
 
 ;; Inherit: <ColorBasic:DETOK>
 DETOK = $B7C2
+
+;; Inherit: <ColorBasic:CRUNCH>
+CRUNCH = $B821
 
 DETOK_TABLE = $B7F3                 ;; detokenizing a line: the next ROM's table
 DETOK_FIND = $B7F9                  ;; detokenizing a line, in a ROM's table: the token's place in it

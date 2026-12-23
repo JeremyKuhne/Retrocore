@@ -1226,8 +1226,7 @@ export const machines: readonly Machine[] = [
             cocoSound
         ]
     },
-    // The clones have no SDK build yet: each needs MAME's set. The Micro-SEP 1600's BASIC has Spanish words, which the
-    // editor's Color BASIC does not know.
+    // The Micro-SEP 1600's BASIC has Spanish words, which the editor's Color BASIC does not know.
     {
         id: "cp400",
         label: "CP 400",

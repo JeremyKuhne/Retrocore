@@ -303,6 +303,69 @@ public sealed class CocoRomSourceTests
     }
 
     /// <summary>
+    ///  Each clone's Color and Extended BASIC and the Micro-SEP 1600's Spanish BASIC, or the Micro-SEP Model 3's one
+    ///  ROM, build byte-identically, and with the dumps compare byte for byte.
+    /// </summary>
+    /// <param name="model">The clone.</param>
+    /// <param name="colorHash">The SHA-256 of its Color BASIC, or of the Model 3's ROM.</param>
+    /// <param name="extendedHash">The SHA-256 of its Extended BASIC, or null for the Model 3.</param>
+    /// <param name="spanishHash">The SHA-256 of the Micro-SEP 1600's Spanish BASIC, else null.</param>
+    [TestMethod]
+    [DataRow(
+        CocoModel.Cp400,
+        "8FD3FC95F4A495D508147C15A527314EC2379965FFC569F23A790169268649A4",
+        "C086F74E0E4388B3D8BB3DC3BAB0C8EA1497DCD37B0ECD6AD9FA778BAFE78A53")]
+    [DataRow(
+        CocoModel.Mx1600,
+        "05720AA2694B61E9F254F441A487D0B64667D75BB9BF4D6FA2AC8EB3355D3D46",
+        "E9314D9B2F0F39DEEB8EA274FCA84D97DE12D15371BFB40E3A72A6C430BFAB4F")]
+    [DataRow(
+        CocoModel.Color64,
+        "BF62534364E80E93B373E48AE6500F812A00CC16CA2719770F49C1E5959CE4D0",
+        "FCA2EA6B4E0169B236C28DB663FCB01D6BDB0C67801A8D7633BAF5D6319E44C3")]
+    [DataRow(
+        CocoModel.Cd6809,
+        "89CEE7FA68DC5185FDC6239865846F61D5275030B1F0FA66A13F9A4F2766BB21",
+        "48DFA19ACAB2CEA09C36BC141C46AC6ACDE0D704D08FC621DA8348C16C585F7F")]
+    [DataRow(CocoModel.Microsep3, "F36F49742A1CB2C342A789B360FBFB47A5D451A1CB84E7A5C7C1A78BE6E6941D", null)]
+    [DataRow(
+        CocoModel.Microsep1600,
+        "D926E697536AC218722D12B43686437A5F3C44ED3E9D7F075DFB36103001AD10",
+        "D5FE64BCED404F941A8A8C209101CA506E05E1A7B4DE3D80A47A735EBA292660",
+        "4583E45CF774C45F5152489CD03121143B9AAB3468EC422DA63108551D56A71A")]
+    public void ClonesMatchTheirRoms(CocoModel model, string colorHash, string? extendedHash, string? spanishHash = null)
+    {
+        CocoRoms built = CocoSdkModules.BuildClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Coco"), model);
+        ReadOnlyMemory<byte>[] roms = Roms(built);
+        if (CocoTestRoms.CloneDirectory(model) is { } directory)
+        {
+            ReadOnlyMemory<byte>[] dumps = Roms(CocoRoms.Load(model, directory));
+            for (int index = 0; index < roms.Length; index++)
+            {
+                roms[index].Span.CommonPrefixLength(dumps[index].Span).Should().Be(dumps[index].Length, $"ROM {index} differs there");
+            }
+        }
+
+        IEnumerable<string?> expected = ((string?[])[colorHash, extendedHash, spanishHash]).Where(hash => hash is not null);
+        roms.Select(rom => Convert.ToHexString(SHA256.HashData(rom.Span))).Should().Equal(expected);
+
+        static ReadOnlyMemory<byte>[] Roms(CocoRoms roms) =>
+            [.. ((ReadOnlyMemory<byte>[])[roms.ColorBasic, roms.ExtendedBasic, roms.Coco3, roms.HighRom]).Where(rom => !rom.IsEmpty)];
+    }
+
+    /// <summary>
+    ///  The CP 450's Disk BASIC builds byte-identically from <c>DiskBasic.asm</c> and <c>Cp450.asm</c>.
+    /// </summary>
+    [TestMethod]
+    public void Cp450DiskBasicMatchesTheRom()
+    {
+        AssemblyResult result = CocoSdkModules.AssembleDiskBasic(Source("DiskBasic.asm"), 11, CocoModel.Cp400);
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
+            .Should().Be("B4D7F1E07AF8D348BACAB4F9744CC62106517273F390A11935FC9C992A924C9D");
+    }
+
+    /// <summary>
     ///  The Deluxe RS-232 Program Pak's 4 KB terminal ROM builds byte-identically from <c>Rs232Pak.asm</c>.
     /// </summary>
     [TestMethod]

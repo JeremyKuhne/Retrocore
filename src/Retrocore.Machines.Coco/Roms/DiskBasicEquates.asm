@@ -345,6 +345,7 @@ TK_COPY = $DE                       ;; COPY
 TK_DSKI = $DF                       ;; DSKI$
 TK_DSKO = $E0                       ;; DSKO$
 TK_DOS = $E1                        ;; DOS, in 1.1
+TK_SO08 = $E2                       ;; SO08, in the CP 450's
 
 ; Function tokens: $FF, then Disk BASIC's functions follow Extended BASIC's, from $A2.
 TK_CVN = $A2                        ;; CVN

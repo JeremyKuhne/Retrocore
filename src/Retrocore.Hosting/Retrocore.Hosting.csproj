@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Apple2gs\Retrocore.Machines.Apple2gs.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.AtariST\Retrocore.Machines.AtariST.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Macintosh\Retrocore.Machines.Macintosh.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />

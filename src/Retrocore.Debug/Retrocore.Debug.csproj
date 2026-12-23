@@ -47,6 +47,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.AtariST\Retrocore.Machines.AtariST.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Macintosh\Retrocore.Machines.Macintosh.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />

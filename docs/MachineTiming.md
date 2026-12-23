@@ -79,6 +79,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 | BBC Micro | `PressBreak()`: BREAK resets the CPU and the user VIA. |
 | TRS-80 Model 100 | `Reset()` is `PowerOn()`, as its RESET button is. |
 | Apple Lisa | `PressReset()`: the reset switch, which resets the system as a double bus fault does: the boards, the floppy disk controller's 6504 and the 68000, keeping memory. |
+| Atari ST | `PressReset()`: the reset switch, which resets the 68000 and every chip but the 6850s, keeping memory. |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | `PressReset()`: the reset switch, which resets the 68000, the VIA, the serial and disk controllers and the Plus's and SE's SCSI controller, keeping memory. |
 
 `StepInstruction(maximumCycles)` runs to an instruction boundary and returns a `StepStop` saying why it returned:
@@ -91,7 +92,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
   boundary, as an RST instruction's internal cycle looks like a response too. A RESET edge that abandons a Z80's or
   8080's response partway still leaves the step reporting `InterruptEntered`.
 - `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the TMS 9900, the Lisa, the
-  Macintosh and the Apple IIgs report it.
+  Macintosh, the Atari ST and the Apple IIgs report it.
 - `Waiting` or `Stopped`: the processor waits or is stopped, and nothing in its inputs resumes it.
 - `BudgetExhausted`: the budget ran out first.
 
@@ -111,7 +112,8 @@ The loops differ in a few ways, which the stop kinds don't hide:
   trace's or address or bus error's sequence and `ResetCompleted` for a reset's. It reports `Waiting` for the `STOP`
   that made the 68000 wait. A prefetch refill after new registers runs on into the next instruction, and a double
   bus fault on into the reset it causes.
-- **The Macintosh** stops as the Lisa does, but its double bus fault halts the 68000, which it reports as `Stopped`.
+- **The Macintosh and the Atari ST** stop as the Lisa does, but a double bus fault halts their 68000, which they
+  report as `Stopped`.
 - **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro and the Altair return
   `Waiting` at once, without a cycle. The 6502 machines, the 6800 Model 400 and the Model 100 run one cycle, so their
   devices advance, and then return `Waiting` (or `Stopped`). The CoCo runs its cycles to the budget and returns
@@ -119,7 +121,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
   Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
-  more than a line. The Lisa and the Macintosh take 1,024 68000 clocks and the Apple IIgs 256 of its own.
+  more than a line. The Lisa, the Macintosh and the Atari ST take 1,024 68000 clocks and the Apple IIgs 256 of its own.
 
 Each loop is the machine's own, as its order of chips and lines is. They share only the stop policy:
 `ProcessorExecutionResult.StopFor` names a waiting or stopped status, and `ProcessorExecutionResult.SequenceStop`

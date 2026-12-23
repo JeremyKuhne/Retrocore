@@ -725,6 +725,7 @@ internal static class OffMachine
             DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),
+            DebugMachines.AtariSt => StDebugTarget.Launch(args),
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),

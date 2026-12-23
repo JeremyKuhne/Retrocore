@@ -551,6 +551,7 @@ internal sealed class MachineHost : DisposableBase
             text,
             out int skipped,
             _target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            (_target as CocoDebugTarget)?.SpanishLetters,
             tabs: _target is not Ti99DebugTarget);
 
         using (Gate())
@@ -593,15 +594,17 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine's keys are held while they are down, as the Apple IIgs's are, rather than typed.
+    ///  Gets whether the machine has keys that are held while they are down, as the Apple IIgs's are, rather than typed.
     /// </summary>
     internal bool HoldsKeys => KeyRequest() is not null;
 
     /// <summary>
-    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's or the Atari ST's keyboard; nothing on another
-    ///  machine.
+    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's or the Atari ST's keyboard, or of the Alto's
+    ///  keyset; nothing on another machine.
     /// </summary>
-    /// <param name="code">The key's Apple Desktop Bus code, or the ST's scan code.</param>
+    /// <param name="code">
+    ///  The key's Apple Desktop Bus code, the ST's scan code, or the keyset key's place, 0 for the left-most.
+    /// </param>
     /// <param name="down">Whether it is down.</param>
     internal void HoldKey(byte code, bool down)
     {
@@ -1765,9 +1768,12 @@ internal sealed class MachineHost : DisposableBase
     private const string StMouseRequest = "atarist/mouse";
     private const string StKeyRequest = "atarist/key";
 
-    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest, StKeyRequest];
+    // The Alto's keyset, whose keys are held; its keyboard's are typed.
+    private const string AltoKeysetRequest = "alto/keyset";
 
-    // The machine's request that holds a key down, or null for one whose keys are typed.
+    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest, StKeyRequest, AltoKeysetRequest];
+
+    // The machine's request that holds a key down, or null for one without any.
     private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.

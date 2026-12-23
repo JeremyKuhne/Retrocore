@@ -300,6 +300,8 @@ internal sealed partial class DebugSession
 
         string? what = kind switch
         {
+            // Extended BASIC's main program ends at a SUB too, where it does what STOP does.
+            "STOP" when StatementWord() == "SUB" => "the end of the program",
             "STOP" => StatementWord() is "STOP" or "END" ? StatementWord() : "Ctrl-C",
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
             BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
@@ -328,7 +330,7 @@ internal sealed partial class DebugSession
         int depth = BasicDepth();
         if (step == BasicStep.Out && depth == 0)
         {
-            throw new InvalidOperationException("BASIC is not in a GOSUB, PROC or FN.");
+            throw new InvalidOperationException("BASIC is not in a GOSUB, a subprogram, a PROC or an FN.");
         }
 
         _basicGoal = new(step, depth, step == BasicStep.Into && CallsMachine(), ulong.MaxValue);
@@ -461,8 +463,9 @@ internal sealed partial class DebugSession
             return code < AtariBasicSyntax.ImpliedLet ? dialect.Keywords[code] : null;
         }
 
-        int at = statement.Address;
-        while (text.Read(at) == ' ' && at < statement.Address + 8) { at++; }
+        // In Extended BASIC it may be one after THEN or ELSE.
+        int at = dialect is TiExtendedBasicDialect ? Word(TiExtendedBasicDialect.StatementPointer) : statement.Address;
+        for (int count = 0; text.Read(at) == ' ' && count < 8; count++) { at++; }
         ReadOnlySpan<byte> token = [text.Read(at), text.Read(at + 1)];
         return dialect.KeywordAt(token, 0, out _) is { } word ? dialect.EnglishWord(word) : null;
     }
@@ -527,7 +530,9 @@ internal sealed partial class DebugSession
         // SmartBASIC's is CALL's, &'s or USR's, among its statement's tokens.
         if (dialect is SmartBasicDialect) { return SmartBasicDialect.CallsMachine(TextMemory, statement.Address); }
 
-        // TI BASIC has only CALL's subprograms, with one statement on a line.
+        // TI BASIC has only CALL's subprograms, with one statement on a line, and in Extended BASIC it can be after THEN
+        // or ELSE.
+        if (dialect is TiExtendedBasicDialect) { return TiExtendedBasicDialect.Calls(TextMemory, statement.Address); }
         if (dialect is TiBasicDialect) { return TextMemory.Read(statement.Address) == TiBasicDialect.Call; }
 
         // Atari BASIC's machine code is USR's: its token, past the statement's offset and token.

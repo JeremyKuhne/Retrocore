@@ -40,6 +40,9 @@ public sealed class StMachine
     /// </summary>
     public const int DefaultInstructionClocks = 1024;
 
+    // The clocks the chips run at a time, no more than a cycle of the keyboard's processor.
+    private const uint DeviceClocks = 8;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<StMemoryArea>();
 
     private readonly FloppyDrive[] _drives;
@@ -73,7 +76,7 @@ public sealed class StMachine
         Processor = new M68000Processor<StBus>(Bus) { DevicesReset = Bus.Reset };
         Processor.Reset();
         _drives = [Drive(0, "A"), Drive(1, "B")];
-        _otherDevices = [Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
+        _otherDevices = [Bus.CartridgePort, Bus.Ports.Printer, Bus.Ports.Serial, Bus.Ports.Midi];
     }
 
     /// <summary>
@@ -102,11 +105,13 @@ public sealed class StMachine
     public ulong Clock => _clock;
 
     /// <summary>
-    ///  Runs the board to <see cref="Clock"/>, then the 68000 one bus cycle or internal slot.
+    ///  Runs the board to <see cref="Clock"/>, in pieces as <see cref="RunDevices"/> does after a long step, then the
+    ///  68000 one bus cycle or internal slot.
     /// </summary>
     public void Step()
     {
         _steps++;
+        while (RunDevices()) { }
         Bus.ClearLastAccess();
         Bus.RunTo(_clock);
         if (Processor.IsHalted)
@@ -134,6 +139,20 @@ public sealed class StMachine
     }
 
     /// <summary>
+    ///  Runs the rest of the machine through the next clocks of the 68000's last step, if the step took more than the
+    ///  keyboard's processor takes for a cycle: a long multiplication or division, say, or a wait while the blitter had
+    ///  the bus. A step runs what is left itself.
+    /// </summary>
+    /// <returns>Whether it did: false, with nothing run, when only the step's last clocks are left.</returns>
+    public bool RunDevices()
+    {
+        ulong next = Bus.DeviceClock + DeviceClocks;
+        if (next >= _clock) { return false; }
+        Bus.RunTo(next);
+        return true;
+    }
+
+    /// <summary>
     ///  Runs a number of 68000 clocks: steps until the clock has moved on by at least that many.
     /// </summary>
     /// <param name="cycles">The clocks.</param>
@@ -149,6 +168,7 @@ public sealed class StMachine
     public void PressReset()
     {
         Bus.Reset();
+        Bus.CartridgePort.AcknowledgeReset();
         Processor.Reset();
         _start = _clock - Processor.Clocks;
     }

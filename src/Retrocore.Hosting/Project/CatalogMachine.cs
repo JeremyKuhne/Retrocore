@@ -115,6 +115,7 @@ internal sealed record CatalogMachine(
         Of("dragon64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("tano64", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "tano64", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("dragon200", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon200", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
+        Of("dragon200e", "dragon", "dragon", ProjectCpu.M6809, 0x3000, model: "dragon200e", ram: 64, screen: (32, 16), upgrade: ProjectCpu.HD6309),
         Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
@@ -160,8 +161,8 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the Macintosh, the Apple
-    ///  IIgs, the Dragon and the Atari ST.
+    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the Macintosh, the Apple IIgs and
+    ///  the Atari ST always do, and the Dragon does for SuperDOS.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

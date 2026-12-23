@@ -25,61 +25,88 @@ internal sealed partial class DebugSession
     private const int BasicChildren = BasicReferences + 100;
     private const int ChunkSize = 100;
     private const string BasicDataPrefix = "basic:";
+
+    // In a data breakpoint's id before the variable, whose it is, where subprograms have their own: the main program's,
+    // or the subprogram's with the symbol table at an address.
+    private const string MainScope = "MAIN";
+    private const char ScopeEnd = '|';
     private const string NewVariableBetween =
         "BASIC can make a new variable only between statements: step on the BASIC thread first.";
 
     // Array and chunk references handed out since the last stop, and each listed variable's BASIC name.
     private readonly Dictionary<int, Func<List<JsonNode?>>> _basicChildren = [];
     private readonly Dictionary<(int Reference, string Name), string> _basicNames = [];
-    private readonly List<(BreakpointState State, string Expression)> _basicWatches = [];
+    private readonly List<(BreakpointState State, string Expression, string? Scope)> _basicWatches = [];
     private readonly Dictionary<BreakpointState, string> _basicWatchValues = [];
 
-    private BasicVariables BasicVariablesNow => new(Basic, Interpreter.Memory);
+    // The caller each reference is of, where a BASIC's subprograms have variables of their own.
+    private readonly Dictionary<int, BasicScope> _basicScopes = [];
 
-    private BasicEvaluator Evaluator => new(Basic, Interpreter.Memory, DefinedFunction);
+    // The caller whose variables a request is about; null for the running statement's.
+    private BasicScope? _basicScope;
 
-    // A BASIC frame's scopes: the same for every frame, since BASIC's variables are global.
+    private IBasicMemory ScopeMemory => _basicScope?.Memory ?? Interpreter.Memory;
+
+    private BasicVariables BasicVariablesNow => new(Basic, ScopeMemory);
+
+    private BasicEvaluator Evaluator => new(Basic, ScopeMemory, DefinedFunction);
+
+    // Answers a request with the variables of a caller, or with null the running statement's.
+    private T InScope<T>(BasicScope? scope, Func<T> answer)
+    {
+        BasicScope? before = _basicScope;
+        _basicScope = scope;
+        try
+        {
+            return answer();
+        }
+        finally
+        {
+            _basicScope = before;
+        }
+    }
+
+    // The caller a BASIC frame's variables are of; null for the running statement's, and for no frame.
+    private BasicScope? FrameScope(int? frameId)
+    {
+        if (frameId is not >= BasicFrameBase || BasicRuntime?.Scopes is not { } scopes) { return null; }
+        return scopes.LastOrDefault(scope => scope.Frame > 0 && scope.Frame <= frameId - BasicFrameBase);
+    }
+
+    // A reference to what a caller's scope lists, or an array.
+    private int BasicChild(Func<int, List<JsonNode?>> children)
+    {
+        int reference = BasicChildren + _basicChildren.Count;
+        _basicChildren[reference] = () => children(reference);
+        if (_basicScope is { } scope) { _basicScopes[reference] = scope; }
+        return reference;
+    }
+
+    // A BASIC frame's scopes: the same for every frame, since BASIC's variables are global, but for a caller of a
+    // subprogram that has its own.
     private JsonObject BasicScopes()
     {
         if (ActiveBasic is null) { return new JsonObject { ["scopes"] = new JsonArray() }; }
-        List<JsonNode?> scopes =
-        [
-            new JsonObject
-            {
-                ["name"] = "Variables",
-                ["variablesReference"] = BasicVariablesScope,
-                ["expensive"] = false
-            },
-            new JsonObject { ["name"] = "Arrays", ["variablesReference"] = BasicArraysScope, ["expensive"] = false }
-        ];
-
+        List<JsonNode?> scopes = [Scope("Variables", BasicVariablesScope), Scope("Arrays", BasicArraysScope)];
         if (Basic.Name == BasicDialect.AppleSoft.Name
             || Basic == BasicDialect.BusinessBasic
             || Basic is TiBasicDialect)
         {
-            scopes.Add(new JsonObject
-            {
-                ["name"] = "Functions",
-                ["variablesReference"] = BasicFunctionsScope,
-                ["expensive"] = false
-            });
+            scopes.Add(Scope("Functions", BasicFunctionsScope));
         }
 
-        scopes.Add(new JsonObject
-        {
-            ["name"] = "Loops",
-            ["variablesReference"] = BasicLoopsScope,
-            ["expensive"] = false
-        });
-
-        scopes.Add(new JsonObject
-        {
-            ["name"] = "Program",
-            ["variablesReference"] = BasicProgramScope,
-            ["expensive"] = false
-        });
-
+        scopes.Add(Scope("Loops", BasicLoopsScope));
+        scopes.Add(Scope("Program", BasicProgramScope));
         return new JsonObject { ["scopes"] = scopes.ToJsonArray() };
+
+        JsonObject Scope(string name, int scope) => new()
+        {
+            ["name"] = name,
+            ["variablesReference"] = _basicScope is null
+                ? scope
+                : BasicChild(reference => ScopeVariables(scope, reference)),
+            ["expensive"] = false
+        };
     }
 
     // Clears the references a stop's Variables view used.
@@ -87,31 +114,37 @@ internal sealed partial class DebugSession
     {
         _basicChildren.Clear();
         _basicNames.Clear();
+        _basicScopes.Clear();
     }
 
     private JsonObject BasicVariablesOf(int reference)
     {
-        List<JsonNode?> variables = reference switch
-        {
-            BasicVariablesScope => SimpleVariables(),
-            BasicArraysScope => ArrayVariables(),
-            BasicFunctionsScope => FunctionVariables(),
-            BasicLoopsScope => LoopVariables(),
-            BasicProgramScope => ProgramVariables(),
-            _ => _basicChildren.TryGetValue(reference, out Func<List<JsonNode?>>? children) ? children() : []
-        };
+        List<JsonNode?> variables = InScope(
+            _basicScopes.GetValueOrDefault(reference),
+            () => ScopeVariables(reference, reference));
 
         return new JsonObject { ["variables"] = variables.ToJsonArray() };
     }
 
-    private List<JsonNode?> SimpleVariables()
+    // What a scope, an array or a part of one lists, under the reference it was given.
+    private List<JsonNode?> ScopeVariables(int scope, int reference) => scope switch
+    {
+        BasicVariablesScope => SimpleVariables(reference),
+        BasicArraysScope => ArrayVariables(),
+        BasicFunctionsScope => FunctionVariables(),
+        BasicLoopsScope => LoopVariables(),
+        BasicProgramScope => ProgramVariables(),
+        _ => _basicChildren.TryGetValue(scope, out Func<List<JsonNode?>>? children) ? children() : []
+    };
+
+    private List<JsonNode?> SimpleVariables(int reference)
     {
         BasicVariables variables = BasicVariablesNow;
         List<JsonNode?> list = [];
         foreach (BasicVariable variable in variables.Simple().Where(variable => variable.Kind != BasicVariableKind.Function))
         {
             string value = Show(variables, variable.Kind, variable.ValueAddress);
-            list.Add(Item(BasicVariablesScope, variable.Name, variable.Name, value, Type(variable.Kind)));
+            list.Add(Item(reference, variable.Name, variable.Name, value, Type(variable.Kind)));
         }
 
         return list;
@@ -123,8 +156,7 @@ internal sealed partial class DebugSession
         List<JsonNode?> list = [];
         foreach (BasicArray array in variables.Arrays())
         {
-            int reference = BasicChildren + _basicChildren.Count;
-            _basicChildren[reference] = () => Elements(array, 0, array.Count, reference);
+            int reference = BasicChild(own => Elements(array, 0, array.Count, own));
             string bounds = string.Join(",", array.Dimensions.Select(size => size - 1 + array.LowerBound));
             list.Add(new JsonObject
             {
@@ -147,9 +179,8 @@ internal sealed partial class DebugSession
             for (int start = first; start < end; start += ChunkSize)
             {
                 int stop = Math.Min(start + ChunkSize, end);
-                int chunk = BasicChildren + _basicChildren.Count;
                 int from = start;
-                _basicChildren[chunk] = () => Elements(array, from, stop, chunk);
+                int chunk = BasicChild(own => Elements(array, from, stop, own));
                 list.Add(new JsonObject
                 {
                     ["name"] = $"[{start + array.LowerBound}..{stop - 1 + array.LowerBound}]",
@@ -202,7 +233,10 @@ internal sealed partial class DebugSession
         IReadOnlyList<BasicVariable> simple = variables.Simple();
         BasicEvaluator evaluator = Evaluator;
         List<JsonNode?> list = [];
-        foreach (BasicLoop loop in variables.Loops(BasicStackTop, Interpreter.ForSize, Interpreter.GosubSize))
+        foreach (BasicLoop loop in variables.Loops(
+            _basicScope?.Stack ?? BasicStackTop,
+            Interpreter.ForSize,
+            Interpreter.GosubSize))
         {
             BasicVariable? variable = simple.FirstOrDefault(found => found.ValueAddress == loop.VariableAddress);
             string name = variable?.Name ?? $"${loop.VariableAddress:X4}";
@@ -332,11 +366,27 @@ internal sealed partial class DebugSession
         int data = Word(TiBasicDialect.DataPointer);
         string next = data >> 8 == 0xFF ? "none" : $"${data:X4}";
         (int start, int end) = Basic.ProgramBounds(Interpreter.Memory);
+        int symbols = start;
+        List<JsonNode?> expansion = [];
+        if (Basic is TiExtendedBasicDialect && Word(TiExtendedBasicDialect.ExpansionTop) != 0)
+        {
+            // With the 32K memory expansion the symbols are up to the VDP RAM's end, and the numbers below the program.
+            symbols = Word(TiBasicDialect.MemoryTop) + 1;
+            int numbers = Word(TiExtendedBasicDialect.ExpansionFreeEnd) + 1;
+            expansion.Add(new JsonObject
+            {
+                ["name"] = "Numbers",
+                ["value"] = span(numbers, start),
+                ["variablesReference"] = 0
+            });
+        }
+
         return
         [
             new JsonObject { ["name"] = "Free", ["value"] = span(stack, limit), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Strings", ["value"] = span(limit, free), ["variablesReference"] = 0 },
-            new JsonObject { ["name"] = "Variables", ["value"] = span(free, start), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(free, symbols), ["variablesReference"] = 0 },
+            .. expansion,
             new JsonObject { ["name"] = "Program", ["value"] = span(start, end), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Next DATA", ["value"] = next, ["variablesReference"] = 0 }
@@ -460,10 +510,18 @@ internal sealed partial class DebugSession
     {
         if (Basic == BasicDialect.BusinessBasic) { return BasicVariablesNow.BusinessDefinition(name); }
         if (View() is not { } view) { return null; }
+
+        // Extended BASIC's subprograms have functions of their own, whose symbols have their places.
+        (BasicSourceLine Line, int Statement)? defined = Basic is TiExtendedBasicDialect
+            ? DefinitionPlace(view, name)
+            : null;
+
         foreach (BasicSourceLine line in view.Source.NumberedLines)
         {
             for (int statement = 0; statement < line.Statements.Count; statement++)
             {
+                if (defined is { } only && (line.Number, statement) != (only.Line.Number, only.Statement)) { continue; }
+
                 // BBC BASIC's names are case-sensitive, and its DEF FN may have no parameter: FNa is not FNA.
                 bool bbc = Basic is BbcBasicDialect;
                 Regex definition = bbc ? BbcDefinition() : Basic is TiBasicDialect ? TiDefinition() : Definition();
@@ -477,6 +535,15 @@ internal sealed partial class DebugSession
         }
 
         return null;
+    }
+
+    // Where the DEF of the function a name has now is: on the last line that starts before the place its symbol has.
+    private (BasicSourceLine Line, int Statement)? DefinitionPlace(BasicView view, string name)
+    {
+        if (BasicVariablesNow.Find(name) is not { Kind: BasicVariableKind.Function } function) { return null; }
+        int address = Word(function.ValueAddress);
+        KeyValuePair<int, int> line = view.Addresses.Where(line => line.Value <= address).MaxBy(line => line.Value);
+        return Locate(view, line.Key, address);
     }
 
     // A subscript as BASIC takes it: TI BASIC rounds it, a half up, and the others drop its fraction.
@@ -542,21 +609,33 @@ internal sealed partial class DebugSession
     // Sets a value in a BASIC scope.
     private JsonObject SetBasicVariable(int reference, string name, string value) =>
         _basicNames.TryGetValue((reference, name), out string? expression)
-            ? SetBasic(expression, value)
+            ? InScope(_basicScopes.GetValueOrDefault(reference), () => SetBasic(expression, value))
             : throw new ArgumentException($"{name} cannot be set.");
 
     // The data breakpoint id for a BASIC variable or element, from the Variables view or a watch.
-    private JsonObject? BasicDataBreakpointInfo(int reference, string name)
+    private JsonObject? BasicDataBreakpointInfo(int reference, string name, int? frameId)
     {
         string? expression = reference != 0 ? _basicNames.GetValueOrDefault((reference, name)) : name;
         if (expression is null || !Assignable.IsMatch(expression)) { return null; }
+
+        // Where subprograms have variables of their own, the main program's or the subprogram's whose table it is. Only
+        // the first is kept for another session, as an edit to the program moves the tables.
+        string scope = "";
+        if (BasicRuntime?.Scopes is [.., var main] scopes)
+        {
+            BasicScope? caller = reference != 0 ? _basicScopes.GetValueOrDefault(reference) : FrameScope(frameId);
+            int table = (caller ?? scopes[0]).Table;
+            scope = (table == main.Table ? MainScope : table.ToString("X4", CultureInfo.InvariantCulture)) + ScopeEnd;
+        }
+
+        // BBC BASIC's names keep their case: count is not COUNT, a word of its own.
+        string watched = Basic is BbcBasicDialect ? expression.Trim() : expression.ToUpperInvariant();
         return new JsonObject
         {
-            // BBC BASIC's names keep their case: count is not COUNT, a word of its own.
-            ["dataId"] = BasicDataPrefix + (Basic is BbcBasicDialect ? expression.Trim() : expression.ToUpperInvariant()),
+            ["dataId"] = $"{BasicDataPrefix}{scope}{watched}",
             ["description"] = $"{expression} (BASIC)",
             ["accessTypes"] = new JsonArray("write"),
-            ["canPersist"] = true
+            ["canPersist"] = scope.Length == 0 || scope.StartsWith(MainScope, StringComparison.Ordinal)
         };
     }
 
@@ -564,17 +643,35 @@ internal sealed partial class DebugSession
     private void WatchBasic(BreakpointState state, string id)
     {
         string expression = id[BasicDataPrefix.Length..];
+        string? scope = null;
+        if (expression.IndexOf(ScopeEnd) is > 0 and int end)
+        {
+            scope = expression[..end];
+            expression = expression[(end + 1)..];
+        }
+
         state.Location = $"BASIC {expression} changes";
-        _basicWatches.Add((state, expression));
-        _basicWatchValues[state] = WatchValue(expression);
+        _basicWatches.Add((state, expression, scope));
+        if (WatchValue(expression, scope) is { } value) { _basicWatchValues[state] = value; }
     }
 
-    private string WatchValue(string expression)
+    // A watched variable's value; null for one of a subprogram that neither runs nor called the one that does.
+    private string? WatchValue(string expression, string? scope)
     {
-        if (_target is null || BasicRuntime?.Dialect is null) { return ""; }
+        if (_target is null || BasicRuntime is not { Dialect: not null } basic) { return ""; }
+        BasicScope? named = null;
+        if (basic.Scopes is [.., var main] scopes)
+        {
+            named = scope is null or MainScope
+                ? main
+                : scopes.FirstOrDefault(active => active.Table.ToString("X4", CultureInfo.InvariantCulture) == scope);
+
+            if (named is null) { return null; }
+        }
+
         try
         {
-            return Evaluator.Format(Evaluator.Evaluate(expression));
+            return InScope(named, () => Evaluator.Format(Evaluator.Evaluate(expression)));
         }
         catch (FormatException exception)
         {
@@ -587,12 +684,13 @@ internal sealed partial class DebugSession
     {
         List<int> ids = [];
         string? description = null;
-        foreach ((BreakpointState state, string expression) in _basicWatches)
+        foreach ((BreakpointState state, string expression, string? scope) in _basicWatches)
         {
-            string now = WatchValue(expression);
-            string before = _basicWatchValues.GetValueOrDefault(state, "");
+            if (WatchValue(expression, scope) is not { } now) { continue; }
+            bool known = _basicWatchValues.TryGetValue(state, out string? before);
             if (now == before) { continue; }
             _basicWatchValues[state] = now;
+            if (!known) { continue; }
             state.Hits++;
             if (state.HitTest is { } test && !test.Matches(state.Hits)) { continue; }
             ids.Add(state.Id);

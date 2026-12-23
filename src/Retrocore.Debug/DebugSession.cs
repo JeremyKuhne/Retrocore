@@ -56,6 +56,7 @@ internal sealed partial class DebugSession
         "mac/key",
         "mac/mouse",
         "alto/mouse",
+        "alto/keyset",
         "apple2gs/key",
         "apple2gs/mouse",
         "atari/pen"
@@ -299,7 +300,7 @@ internal sealed partial class DebugSession
         transport.On("scopes", args => Reply(() =>
             (args.Int("frameId") ?? 0) switch
             {
-                >= BasicFrameBase => BasicScopes(),
+                >= BasicFrameBase and var frame => InScope(FrameScope(frame), BasicScopes),
                 >= PascalFrameBase and var frame => PascalScopesOf(frame),
                 _ => Scopes(args)
             }));
@@ -313,7 +314,11 @@ internal sealed partial class DebugSession
             {
                 // BASIC names no memory, so an address Retrocore Memory opens while a BASIC frame is focused, such
                 // as a label, is the CPU's.
-                if (args.String("context") != AddressContext) { return EvaluateBasic(expression); }
+                if (args.String("context") != AddressContext)
+                {
+                    return InScope(FrameScope(frameId), () => EvaluateBasic(expression));
+                }
+
                 frameId = 1;
             }
 
@@ -383,7 +388,9 @@ internal sealed partial class DebugSession
         transport.On("setExpression", args => Reply(() =>
         {
             if (!HasBasicThread) { throw new InvalidOperationException(OnlyBasic); }
-            return SetBasic(Required(args, "expression"), Required(args, "value"));
+            return InScope(
+                FrameScope(args.Int("frameId")),
+                () => SetBasic(Required(args, "expression"), Required(args, "value")));
         }));
 
         transport.On("readMemory", args => Reply(() => ReadMemory(args)));

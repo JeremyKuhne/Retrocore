@@ -46,7 +46,7 @@ internal sealed class ScreenView : Control
     private readonly bool[] _held = new bool[2];
     private readonly bool[] _latched = new bool[2];
 
-    // The Apple IIgs's or the Macintosh's keys, held while they are down rather than typed.
+    // The Apple IIgs's, the Macintosh's, the Atari ST's or the Alto's keyset's keys, held while they are down rather than typed.
     private readonly HeldKeys _heldKeys;
 
     // The mouse card's mouse: whether its button is down, and whether the pointer is hidden over the picture while
@@ -818,6 +818,11 @@ internal sealed class ScreenView : Control
             {
                 // The BBC Micro's £ is its own key, SHIFT with _, whose code its character set shows as £.
                 Type(Retrocore.Hosting.BbcDebugTarget.Pound);
+            }
+            else if (character is >= '¡' and <= 'ÿ' && _host.KeyMapName == "dragon")
+            {
+                // The Dragon 200-E's Spanish letters, by their Latin-1 codes. The other Dragons have no key for them.
+                Type(character);
             }
         }
 

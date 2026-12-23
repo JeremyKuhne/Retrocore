@@ -562,6 +562,9 @@ internal static class MachineCatalog
         new("dragon200", "Dragon 200", "Eurohard's Dragon 64, on PAL",
             Options(("machine", "dragon"), ("model", "dragon200")),
             [s_cocoCpu, s_dragonDisk, s_cocoSound]),
+        new("dragon200e", "Dragon 200-E", "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
+            Options(("machine", "dragon"), ("model", "dragon200e")),
+            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -740,6 +743,10 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_stDisks = ["st", "msa", "dmk", "imd"];
+    private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
+    private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
+
     // What the Dragons take.
     private static readonly MachineMedia s_dragonMedia = new(["vdk", "dsk", "jvc", "dmk"], ["cas", "wav"], ["dgn", "rom"], []);
 
@@ -782,6 +789,7 @@ internal static class MachineCatalog
         ["dragon64"] = s_dragonMedia,
         ["tano64"] = s_dragonMedia,
         ["dragon200"] = s_dragonMedia,
+        ["dragon200e"] = s_dragonMedia,
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
@@ -798,9 +806,9 @@ internal static class MachineCatalog
         ["atari800xl"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atarist"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
-        ["megast"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
-        ["atariste"] = new(["st", "msa", "dmk", "imd"], [], [], ["prg", "app", "tos", "ttp"]),
+        ["atarist"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["megast"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
+        ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk"], [], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
@@ -933,6 +941,7 @@ internal static class MachineCatalog
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
+                "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
                 "ti99-4a" => "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000",
                 _ => "Plugs it into the cartridge slot",
             };

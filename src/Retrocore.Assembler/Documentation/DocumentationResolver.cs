@@ -262,10 +262,39 @@ public sealed partial class DocumentationResolver
         // An undocumented symbol with the same value in several modules (an equate such as KBD) is one definition.
         List<DocumentationTarget> distinct = [.. matches.GroupBy(Identity).Select(group => group.First())];
 
+        // Related machines' ROMs share names, so one that several folders' sources define means the nearest.
+        if (distinct.Count > 1) { distinct = Nearest(distinct); }
         if (distinct.Count == 1) { return distinct[0]; }
         if (distinct.Count > 1) { return new(DocumentationTargetKind.Ambiguous, name); }
         if (_isInstruction(name)) { return new(DocumentationTargetKind.Instruction, name.ToUpperInvariant()); }
         return new(DocumentationTargetKind.Unresolved, name);
+    }
+
+    // The definitions in the folder of the source being checked, or in the nearest folder above it that has any. When
+    // none has, those of the folder that holds all the others', and all of them when none does.
+    private List<DocumentationTarget> Nearest(List<DocumentationTarget> targets)
+    {
+        List<(DocumentationTarget Target, string Folder)> placed = [.. targets.Select(target => (target, FolderOf(target)))];
+        if (placed.Any(item => item.Folder.Length == 0)) { return targets; }
+
+        string? folder = Current.Files is [{ } root, ..] ? Path.GetDirectoryName(root.Path) : null;
+        while (!string.IsNullOrEmpty(folder))
+        {
+            if (In(folder) is { Count: > 0 } near) { return near; }
+            folder = Path.GetDirectoryName(folder);
+        }
+
+        string top = placed.MinBy(item => item.Folder.Length).Folder;
+        return placed.All(item => SamePath(top, item.Folder) || IsUnder(top, item.Folder)) ? In(top) : targets;
+
+        List<DocumentationTarget> In(string path) =>
+            [.. placed.Where(item => SamePath(path, item.Folder)).Select(item => item.Target)];
+
+        static bool IsUnder(string above, string path) =>
+            Path.GetFullPath(path).StartsWith(Path.GetFullPath(above) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+        static string FolderOf(DocumentationTarget target) =>
+            Path.GetDirectoryName(target.Topic?.Path ?? (target.Set?.Files is [{ } file, ..] ? file.Path : null)) ?? "";
     }
 
     // A definition is the same one when it is at the same line of a file of the same name with the same value, so

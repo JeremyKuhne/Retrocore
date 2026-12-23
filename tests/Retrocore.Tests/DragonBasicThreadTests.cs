@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Dragons' BASIC, against the ROM dumps: its words are the ROM's tables, a typed program is stored as the
+///  The Dragons' BASIC, against its ROMs: its words are the ROM's tables, a typed program is stored as the
 ///  dialect stores it, and the BASIC thread stops at its statements, errors, STOP and END, in the ROM and in the 64K
 ///  mode's copy in RAM, with DragonDOS and without.
 /// </summary>
@@ -107,6 +107,7 @@ public sealed class DragonBasicThreadTests
     [DataRow(CocoModel.Dragon64, true)]
     [DataRow(CocoModel.Tano64, true)]
     [DataRow(CocoModel.Dragon200, true)]
+    [DataRow(CocoModel.Dragon200E, true)]
     public void StatementsStartWithTheirLines(CocoModel model, bool ram)
     {
         (CocoMachine machine, CocoDebugTarget target) = Boot(model);
@@ -254,6 +255,7 @@ public sealed class DragonBasicThreadTests
     [DataRow("tano64", true)]
     public void LaunchesABasicProgram(string model, bool disk)
     {
+        if (disk && model == "tano64") { _ = CocoTestRoms.DragonDos(superDos: true); }
         string program = Path.Join(Path.GetTempPath(), $"retrocore-{Environment.ProcessId}-{Guid.NewGuid():N}.dragonbasic.bas");
         File.WriteAllText(program, "10 A=1:B$=\"HI\"\n20 FOR I=1 TO 3:GOSUB 100:NEXT\n30 A=A/0\n100 A=A+I\n110 RETURN\n");
         try
@@ -265,7 +267,6 @@ public sealed class DragonBasicThreadTests
                 ["machine"] = "dragon",
                 ["model"] = model,
                 ["diskController"] = disk,
-                ["romDirectory"] = CocoTestRoms.DragonDirectory(),
                 ["basic"] = program,
                 ["stopOnEntry"] = false,
                 ["speed"] = "max",

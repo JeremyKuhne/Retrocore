@@ -304,7 +304,11 @@ internal sealed partial class DebugSession
         for (int index = 0; index < available; index++) { bytes[index] = memory.Peek((uint)(address + index)); }
         if (Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction))
         {
-            return (instruction.Size, instruction.ToString());
+            string? named = memory is BankMemory
+                ? null
+                : Target.Processor.SystemCallAt((uint)address, memory.Peek);
+
+            return (instruction.Size, named is null ? instruction.ToString() : $"{instruction} ; {named}");
         }
 
         if (AlignmentOf(set) != 2 || available < 2) { return (1, $".byte ${bytes[0]:X2}"); }

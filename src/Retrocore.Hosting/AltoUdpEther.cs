@@ -29,8 +29,10 @@ namespace Retrocore.Hosting;
 ///   THIRD-PARTY-NOTICES entry 29), which no document describes.
 ///  </para>
 ///  <para>
-///   Several machines on one computer listen on the same port, so each sends from a port of its own, by which it knows
-///   its own datagrams when they come back.
+///   A datagram is sent from the port that it goes to, as ContrAlto 2's are: LCM+L's IFS server, run beside this, takes
+///   no others. So several machines on one computer have the same address and port, and each knows its own datagrams,
+///   when they come back, by what is in them: a packet has its sender's host address, which no other Alto on the cable
+///   may have.
 ///  </para>
 ///  <para>
 ///   A computer on several networks broadcasts a packet on each, so a station that hears more than one of them gets
@@ -60,14 +62,18 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
 
     private static readonly IPAddress s_computerGroup = IPAddress.Parse("239.255.42.24");
 
-    private readonly Socket _receiver;
-    private readonly Socket _sender;
-    private readonly IPEndPoint[] _destinations;
-    private readonly HashSet<IPAddress> _ownAddresses = [];
-    private readonly int _ownPort;
+    // How many of the last datagrams sent are kept, to know them when they come back.
+    private const int MostSent = 256;
 
-    // Each sending port's last datagram taken, and the address it came from.
-    private readonly Dictionary<int, (IPAddress Address, byte[] Datagram)> _lastTaken = [];
+    private readonly Socket _socket;
+    private readonly IPEndPoint[] _destinations;
+
+    // The last datagrams sent, which the machine adds to and the listener looks in.
+    private readonly Queue<byte[]> _sent = [];
+    private readonly Lock _sentLock = new();
+
+    // Each sender's last datagram taken, by its port and host address, and the address it came from.
+    private readonly Dictionary<(int Port, byte Host), (IPAddress Address, byte[] Datagram)> _lastTaken = [];
     private readonly ConcurrentQueue<ushort[]> _waiting = [];
     private readonly CancellationTokenSource _closing = new();
 
@@ -82,38 +88,30 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     internal AltoUdpEther(bool network)
     {
         int port = network ? NetworkPort : ComputerPort;
-        _receiver = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        _sender = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         try
         {
-            _receiver.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
-            _receiver.Bind(new IPEndPoint(IPAddress.Any, port));
-            _ownAddresses.Add(IPAddress.Loopback);
+            _socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
+            _socket.Bind(new IPEndPoint(IPAddress.Any, port));
             if (network)
             {
-                _sender.EnableBroadcast = true;
-                _sender.Bind(new IPEndPoint(IPAddress.Any, 0));
-                HashSet<IPAddress> broadcasts = Broadcasts(_ownAddresses);
-                _destinations = [.. broadcasts.Select(address => new IPEndPoint(address, port))];
+                _socket.EnableBroadcast = true;
+                _destinations = [.. Broadcasts().Select(address => new IPEndPoint(address, port))];
             }
             else
             {
                 MulticastOption group = new(s_computerGroup, IPAddress.Loopback);
-                _receiver.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, group);
+                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, group);
                 byte[] loopback = IPAddress.Loopback.GetAddressBytes();
-                _sender.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, loopback);
-                _sender.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 0);
-                _sender.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastLoopback, optionValue: true);
-                _sender.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, loopback);
+                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 0);
+                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastLoopback, optionValue: true);
                 _destinations = [new(s_computerGroup, port)];
             }
-
-            _ownPort = ((IPEndPoint?)_sender.LocalEndPoint)?.Port ?? 0;
         }
         catch
         {
-            _receiver.Dispose();
-            _sender.Dispose();
+            _socket.Dispose();
             throw;
         }
 
@@ -129,11 +127,21 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     public void Send(ReadOnlySpan<ushort> packet)
     {
         byte[] datagram = Encode(packet);
+        lock (_sentLock)
+        {
+            if (_sent.Count == MostSent)
+            {
+                _sent.Dequeue();
+            }
+
+            _sent.Enqueue(datagram);
+        }
+
         foreach (IPEndPoint destination in _destinations)
         {
             try
             {
-                _sender.SendTo(datagram, destination);
+                _socket.SendTo(datagram, destination);
             }
             catch (Exception e) when (e is SocketException or ObjectDisposedException)
             {
@@ -150,8 +158,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         if (disposing)
         {
             _closing.Cancel();
-            _receiver.Dispose();
-            _sender.Dispose();
+            _socket.Dispose();
             _closing.Dispose();
         }
     }
@@ -200,7 +207,7 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     ///  Notes a datagram, and gets whether it is another network's copy of its sender's last one.
     /// </summary>
     /// <param name="from">Where it is from.</param>
-    /// <param name="datagram">The datagram.</param>
+    /// <param name="datagram">The datagram, which has a packet.</param>
     /// <returns><see langword="true"/> if it is a copy.</returns>
     /// <remarks>
     ///  <para>
@@ -209,7 +216,9 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     /// </remarks>
     internal bool IsCopy(IPEndPoint from, ReadOnlySpan<byte> datagram)
     {
-        if (_lastTaken.TryGetValue(from.Port, out (IPAddress Address, byte[] Datagram) last)
+        // The packet's first word is its destination and its source.
+        (int Port, byte Host) sender = (from.Port, datagram[3]);
+        if (_lastTaken.TryGetValue(sender, out (IPAddress Address, byte[] Datagram) last)
             && !last.Address.Equals(from.Address)
             && datagram.SequenceEqual(last.Datagram))
         {
@@ -221,12 +230,12 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
             _lastTaken.Clear();
         }
 
-        _lastTaken[from.Port] = (from.Address, datagram.ToArray());
+        _lastTaken[sender] = (from.Address, datagram.ToArray());
         return false;
     }
 
-    // The broadcast address of each network the computer is on, whose own addresses go in the set.
-    private static HashSet<IPAddress> Broadcasts(HashSet<IPAddress> own)
+    // The broadcast address of each network the computer is on.
+    private static HashSet<IPAddress> Broadcasts()
     {
         HashSet<IPAddress> broadcasts = [];
         foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
@@ -241,7 +250,6 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
             {
                 if (address.Address.AddressFamily == AddressFamily.InterNetwork)
                 {
-                    own.Add(address.Address);
                     uint mask = BinaryPrimitives.ReadUInt32BigEndian(address.IPv4Mask.GetAddressBytes());
                     uint host = BinaryPrimitives.ReadUInt32BigEndian(address.Address.GetAddressBytes());
                     byte[] broadcast = new byte[4];
@@ -255,7 +263,21 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     }
 
     // Whether a datagram is this cable's own, come back.
-    private bool IsOwn(IPEndPoint from) => from.Port == _ownPort && _ownAddresses.Contains(from.Address);
+    private bool IsOwn(ReadOnlySpan<byte> datagram)
+    {
+        lock (_sentLock)
+        {
+            foreach (byte[] sent in _sent)
+            {
+                if (datagram.SequenceEqual(sent))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private async Task ListenAsync()
     {
@@ -266,10 +288,10 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         {
             try
             {
-                ValueTask<SocketReceiveFromResult> next = _receiver.ReceiveFromAsync(datagram, any, closing);
+                ValueTask<SocketReceiveFromResult> next = _socket.ReceiveFromAsync(datagram, any, closing);
                 SocketReceiveFromResult result = await next.ConfigureAwait(continueOnCapturedContext: false);
                 if (result.RemoteEndPoint is IPEndPoint from
-                    && !IsOwn(from)
+                    && !IsOwn(datagram.AsSpan(0, result.ReceivedBytes))
                     && Decode(datagram.AsSpan(0, result.ReceivedBytes)) is { } packet
                     && !IsCopy(from, datagram.AsSpan(0, result.ReceivedBytes))
                     && _waiting.Count < MostWaiting)

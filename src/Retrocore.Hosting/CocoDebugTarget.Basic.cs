@@ -81,7 +81,7 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Dragon's BASIC has no source, and is given only while its code is in memory.
+    ///   The Dragon's BASIC is given only while its code is in memory.
     ///  </para>
     /// </remarks>
     public override bool BasicRomInMemory => Dragon;

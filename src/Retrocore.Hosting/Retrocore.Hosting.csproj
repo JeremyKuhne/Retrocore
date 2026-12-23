@@ -58,6 +58,7 @@
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSmartPort\*.asm" Link="Sdk\Roms\System\Apple2gsSmartPort\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSelfTest\*.asm" Link="Sdk\Roms\System\Apple2gsSelfTest\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsMemory\*.asm" Link="Sdk\Roms\System\Apple2gsMemory\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsAppleTalk\*.asm" Link="Sdk\Roms\System\Apple2gsAppleTalk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSound\*.asm" Link="Sdk\Roms\System\Apple2gsSound\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsAdb\*.asm" Link="Sdk\Roms\System\Apple2gsAdb\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsFirmware\*.asm" Link="Sdk\Roms\System\Apple2gsFirmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -114,6 +115,7 @@
     <None Include="..\Retrocore.Machines.Apple1\Roms\*.asm" Link="Sdk\Roms\Apple1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple1\Roms\Basic\*.asm" Link="Sdk\Roms\Apple1\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Coco\Roms\*.asm" Link="Sdk\Roms\Coco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Coco\Roms\Dragon\*.asm" Link="Sdk\Roms\Coco\Dragon\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Acorn\Roms\*.asm" Link="Sdk\Roms\Acorn\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Acorn\Roms\Mos\*.asm" Link="Sdk\Roms\Acorn\Mos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Acorn\Roms\Basic\*.asm" Link="Sdk\Roms\Acorn\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

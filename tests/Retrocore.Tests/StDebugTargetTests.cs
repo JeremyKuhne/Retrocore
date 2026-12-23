@@ -6,6 +6,7 @@ using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Floppy;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -57,10 +58,10 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "ports");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
-            target.Devices.Installed.Should().HaveCount(6, "two drives, a hard disk and three ports");
+            target.Devices.Installed.Should().HaveCount(7, "two drives, a hard disk, a cartridge port and three ports");
             target.Devices.Installed.Select(device => device.Id).Should().OnlyHaveUniqueItems();
             target.MachineState().String("machine").Should().Be("atarist");
             target.Screens[0].Should().Be("color");
@@ -207,6 +208,49 @@ public sealed class StDebugTargetTests
 
         JsonObject Arguments(string option, JsonNode value) =>
             new() { ["romDirectory"] = folder, ["model"] = "megast", [option] = value };
+    }
+
+    /// <summary>
+    ///  A launch's cartridge is in the port as the machine starts. Another goes in or it comes out while the machine
+    ///  runs, which asks for a reset, and a restart has the one that is in.
+    /// </summary>
+    [TestMethod]
+    public void CartridgesGoInThePort()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string first = Path.Join(folder, "first.bin");
+            string second = Path.Join(folder, "second.img");
+            File.WriteAllBytes(first, [0x12, 0x34]);
+            File.WriteAllBytes(second, [0x56, 0x78]);
+            JsonObject args = new() { ["romDirectory"] = folder, ["machine"] = "atarist", ["cartridge"] = first };
+            StDebugTarget target = StDebugTarget.Launch(args);
+            CartridgeSlot<StCartridge> port = target.Machine.Bus.CartridgePort;
+            target.Peek(0xFA_0001).Should().Be(0x34);
+            port.ResetRequired.Should().BeFalse();
+            target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("first.bin");
+
+            target.DeviceAction(port, "insert", new() { ["path"] = second });
+            target.Peek(0xFA_0001).Should().Be(0x78);
+            port.ResetRequired.Should().BeTrue();
+            target.Machine.PressReset();
+            port.ResetRequired.Should().BeFalse();
+            JsonObject media = new() { [port.Id] = new JsonObject { ["path"] = second } };
+            JsonObject saved = new() { ["media"] = media };
+            StDebugTarget restarted = StDebugTarget.Launch(LaunchMedia.WithSaved(args, saved));
+            restarted.Peek(0xFA_0001).Should().Be(0x78);
+
+            target.DeviceAction(port, "eject", []);
+            target.Peek(0xFA_0001).Should().Be(0xFF);
+            File.WriteAllBytes(first, new byte[3]);
+            Action odd = () => StDebugTarget.Launch(args);
+            odd.Should().Throw<ArgumentException>().WithMessage("An Atari ST cartridge has an even number*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

@@ -101,8 +101,8 @@ WRITE_DIRECTORY = 1
 
 .org BIOS_BASE
 
-;; The jump table. CP/M's manual names the entries BOOT, WBOOT, CONST, CONIN, CONOUT, LIST, PUNCH, READER, HOME, SELDSK,
-;; SETTRK, SETSEC, SETDMA, READ, WRITE, LISTST and SECTRAN (CPM22OSM).
+;; The jump table. CP/M's manual names the entries `BOOT`, `WBOOT`, `CONST`, `CONIN`, `CONOUT`, `LIST`, `PUNCH`,
+;; `READER`, `HOME`, `SELDSK`, `SETTRK`, `SETSEC`, `SETDMA`, `READ`, `WRITE`, `LISTST` and `SECTRAN` (CPM22OSM).
 JumpTable:
     jp ColdBoot
 
@@ -406,7 +406,7 @@ DefaultBaudRate:
     jr CallRom
 .endproc
 
-;; WRITE: writes the record.
+;; `WRITE`: writes the record.
 ;; In: C = 0 for a normal write, 1 for the directory's, 2 for the first in a new block
 ;; Out: A = 0 when it was written, else nonzero
 ;; Also: write (DRICPM22)

@@ -10,8 +10,8 @@ using System.Text;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Dragon 64, Tano Dragon 64 and Dragon 200 as machines: their serial port, second ROM and address decoding on
-///  blank ROMs, and their 64K mode and serial commands on the dumps.
+///  The Dragon 64, Tano Dragon 64, Dragon 200 and 200-E as machines: their serial port, second ROM and address decoding on
+///  blank ROMs, and their 64K mode and serial commands in the ROMs.
 /// </summary>
 [TestClass]
 public class Dragon64MachineTests
@@ -25,7 +25,10 @@ public class Dragon64MachineTests
         [.. Enumerable.Range(0, CocoRoms.DragonBasicSize).Select(at => (byte)((at >> 8) ^ at ^ seed))];
 
     private static CocoMachine Blank(CocoModel model = CocoModel.Dragon64) =>
-        new(new() { Model = model }, CocoRoms.ForDragon64(Rom(0x00), Rom(0x5A)));
+        new(new() { Model = model }, CocoRoms.ForDragon64(
+            Rom(0x00),
+            Rom(0x5A),
+            model == CocoModel.Dragon200E ? new byte[CocoRoms.CharacterRomSize] : []));
 
     private static CocoMachine Booted(CocoModel model)
     {
@@ -51,6 +54,7 @@ public class Dragon64MachineTests
     [DataRow(CocoModel.Dragon64, "Dragon 64", 312, 888_625)]
     [DataRow(CocoModel.Tano64, "Tano Dragon 64", 262, 894_886)]
     [DataRow(CocoModel.Dragon200, "Dragon 200", 312, 888_625)]
+    [DataRow(CocoModel.Dragon200E, "Dragon 200-E", 312, 888_625)]
     public void EachModelHasItsBoard(CocoModel model, string name, int lines, int hertz)
     {
         CocoMachine machine = Blank(model);
@@ -177,6 +181,9 @@ public class Dragon64MachineTests
             () => _ = new CocoMachine(dragon64 with { RamKilobytes = 32 }, two),
             () => _ = new CocoMachine(dragon64, CocoRoms.ForDragon32(Rom(0))),
             () => _ = new CocoMachine(new() { Model = CocoModel.Dragon32 }, two),
+            () => _ = new CocoMachine(new() { Model = CocoModel.Dragon200E }, two),
+            () => _ = new CocoMachine(dragon64, CocoRoms.ForDragon64(Rom(0), Rom(1), new byte[CocoRoms.CharacterRomSize])),
+            () => CocoRoms.ForDragon64(Rom(0), Rom(1), characters: new byte[1]),
             () => CocoRoms.ForDragon64(Rom(0), basic64: []),
             () => CocoRoms.ForDragon64(basic: [], Rom(0))
         ]).Should().AllSatisfy(build => build.Should().Throw<ArgumentException>());

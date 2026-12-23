@@ -31,6 +31,7 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.dmk` or `.imd`. A `null` leaves its drive empty. |
 | `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
+| `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
 | `programFiles` | Files to put on the disk beside the `executable`. |
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
@@ -143,10 +144,15 @@ A function breakpoint such as `gemdos Fopen`, `xbios Setscreen` or `aes form_ale
 a log message can trace the calls with their parameters, and the call stack names the call after the routine it reached
 ([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's
 names in expressions, from the SDK's
-[`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm).
+[`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm). The disassembly names the GEMDOS,
+BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function's number on the stack.
+
+The keyboard's HD6301 is a thread beside the 68000's, with its registers, call stack and memory (`keyboard:$0080`), for
+a program that loads code of its own there. Both run at once. A breakpoint in the keyboard stops the machine with the
+68000 where it is, and stepping the keyboard runs the whole machine until its instruction ends. Its firmware has no
+source here yet.
 
 ## What is not modeled
 
-- A cartridge in a launch.
 - The boot ROM of the first 520STs in a launch, which loads TOS from a disk.
 - Game controllers as the joysticks.

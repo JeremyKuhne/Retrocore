@@ -443,8 +443,8 @@ MORE_EDGE_ROOM = $0200
     jsr [ShieldCursorTrap,pc]
     movea.l [LineFrame::PORT,a6],a5
 
-    ; If all that can be seen is one rectangle, a white or black pattern draws all points alike: finds if they become
-    ; black, change or become white, or stay as they are.
+    ; If the clipping region is a rectangle, and what can be seen of the visible one too, a white or black pattern draws
+    ; all points alike: finds if they become black, change or become white, or stay as they are.
     clr.b [LineFrame::ONE_COLOR,a6]
     cmpi.w #RECTANGLE_REGION_BYTES,[a2]
     bne ChooseWay

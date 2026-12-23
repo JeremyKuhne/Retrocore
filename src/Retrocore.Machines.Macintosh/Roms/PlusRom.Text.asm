@@ -974,7 +974,7 @@ Done:
     clr.l -[a7]
     dbf d3,NextLong
     move.l a7,[TextFrame::IMAGE,a6]
-    clr.l -[a7] ; the letters are read and written by longs, which can start before the image
+    clr.l -[a7] ; the image is read by longs, which can start before it
 
     ; The font's tables follow its image.
     FindTables:

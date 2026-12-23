@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -137,14 +138,22 @@ public class StxFormatTests
     {
         byte[] track = new byte[6300];
         Array.Fill(track, (byte)0x4E);
-        track.AsSpan(100, SectorSize).Fill(7);
+
+        // Two sectors with the same data, each after its mark.
+        foreach (int start in (int[])[100, 900])
+        {
+            track[start - 1] = 0xFB;
+            track.AsSpan(start, SectorSize).Fill(7);
+        }
+
         byte[] header = hasSync ? [40, 0, .. Word(track.Length)] : Word(track.Length);
         byte[] record = Record(
             number: 0,
             flags: hasSync ? 0xE1 : 0x61,
-            count: 1,
+            count: 2,
             [
-                .. Descriptor(start: header.Length + 100, position: 800, readTime: 0, sector: 1, status: 0),
+                .. Descriptor(start: header.Length + 100, position: 450, readTime: 0, sector: 1, status: 0),
+                .. Descriptor(start: header.Length + 900, position: 6800, readTime: 0, sector: 2, status: 0),
                 .. header,
                 .. track
             ]);
@@ -154,9 +163,10 @@ public class StxFormatTests
         disk.Track(0, 0)[0].Data.ToArray().Should().OnlyContain(value => value == 7);
 
         // A write changes the sector in the image too, and formatting the track takes the image away.
-        disk.Write(disk.Track(0, 0)[0], Filled(9), 0xFB);
-        disk.TrackImage(0, 0).Slice(99, 3).ToArray().Should().Equal(0x4E, 9, 9);
-        disk.TrackImage(0, 0)[612].Should().Be(0x4E);
+        disk.Write(disk.Track(0, 0)[1], Filled(9), 0xF8);
+        disk.TrackImage(0, 0).Slice(898, 3).ToArray().Should().Equal(0x4E, 0xF8, 9);
+        disk.TrackImage(0, 0)[1412].Should().Be(0x4E);
+        disk.TrackImage(0, 0).Slice(99, 2).ToArray().Should().Equal(0xFB, 7);
         disk.Format(0, 0, []);
         disk.TrackImage(0, 0).IsEmpty.Should().BeTrue();
     }
@@ -164,8 +174,11 @@ public class StxFormatTests
     /// <summary>
     ///  The times of a sector recorded at a speed that varies are after the data, high byte first.
     /// </summary>
+    /// <param name="isPadded">Whether a byte that makes the data's length even is before them.</param>
     [TestMethod]
-    public void TimesFollowTheData()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void TimesFollowTheData(bool isPadded)
     {
         byte[] times = [.. Enumerable.Range(0, 32).SelectMany(block => (byte[])[0, (byte)(110 + block)])];
         byte[] record = Record(
@@ -175,6 +188,7 @@ public class StxFormatTests
             [
                 .. Descriptor(start: 0, position: 800, readTime: 16417, sector: 1, status: VariableSpeed),
                 .. Filled(1),
+                .. isPadded ? (byte[])[0] : [],
                 .. Word(5),
                 .. Word(times.Length + 4),
                 .. times
@@ -261,6 +275,20 @@ public class StxFormatTests
     }
 
     /// <summary>
+    ///  Two snapshots of a protected disk differ by track.
+    /// </summary>
+    [TestMethod]
+    public void SnapshotsDifferByTrack()
+    {
+        FloppyDisk disk = Protected();
+        byte[] older = disk.Snapshot().Image.ToArray();
+        disk.Write(disk.Track(2, 1)[0], Filled(6), 0xFB);
+        HistoryComparison comparison = HistoryDifferences.Compare(StxFormat.SnapshotKind, older, disk.Snapshot().Image.Span);
+        comparison.Unit.Should().Be("track");
+        comparison.Changed.Should().Equal("2 side 1");
+    }
+
+    /// <summary>
     ///  The other formats take a protected disk's sectors and list what they leave out; an STX lists what it can't hold.
     /// </summary>
     [TestMethod]
@@ -277,6 +305,19 @@ public class StxFormatTests
         other.Add(0, 0, new(0, 0, 1, new byte[256], doubleDensity: false));
         other.Add(1, 0, new(1, 0, 1, new byte[2048], doubleDensity: true, 0xFA));
         StxFormat.Encode(other).Losses.Should().HaveCount(3);
+
+        // A high-density track, and an ID field that doesn't read, whose data goes with it.
+        other = new();
+        for (byte sector = 1; sector <= 18; sector++)
+        {
+            other.Add(0, 0, new(0, 0, sector, Filled(sector), doubleDensity: true));
+        }
+
+        other.Add(1, 0, new(1, 0, 1, Filled(1), doubleDensity: true) { IdCrcError = true });
+        encoded = StxFormat.Encode(other);
+        encoded.Losses.Should().HaveCount(2);
+        FloppySector alone = StxFormat.Read(encoded.Bytes).Track(1, 0)[0];
+        (alone.HasData, alone.IdCrcError, alone.CrcError).Should().Be((false, true, false));
     }
 
     /// <summary>

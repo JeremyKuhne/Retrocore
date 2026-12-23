@@ -259,7 +259,7 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
     /// <remarks>
     ///  <para>
     ///   A track is taken as written at the higher rate if its sectors have a quarter more data than a double-density
-    ///   track has room for.
+    ///   track has room for. One whose image gives the sectors' places is always taken as double-density.
     ///  </para>
     /// </remarks>
     public bool IsHighDensity { get; set; }

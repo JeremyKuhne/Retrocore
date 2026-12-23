@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What changed between two snapshots of one medium, by the snapshot's own unit: the tracks of a WOZ2 or DMK, the
+///  What changed between two snapshots of one medium, by the snapshot's own unit: the tracks of a WOZ2, DMK or STX, the
 ///  blocks of a 2MG, and the bytes of any other, such as a tape's.
 /// </summary>
 /// <remarks>
@@ -84,6 +84,18 @@ internal static class HistoryDifferences
                     }
 
                     break;
+                case StxFormat.SnapshotKind when StxFormat.IsStx(older) && StxFormat.IsStx(newer):
+                    IReadOnlyDictionary<(int Cylinder, int Side), Range> was = StxFormat.Records(older);
+                    IReadOnlyDictionary<(int Cylinder, int Side), Range> now = StxFormat.Records(newer);
+                    List<string> places = [];
+                    foreach ((int Cylinder, int Side) place in was.Keys.Union(now.Keys).Order())
+                    {
+                        ReadOnlySpan<byte> oldTrack = was.TryGetValue(place, out Range old) ? older[old] : [];
+                        ReadOnlySpan<byte> newTrack = now.TryGetValue(place, out Range current) ? newer[current] : [];
+                        if (!oldTrack.SequenceEqual(newTrack)) { places.Add($"{place.Cylinder} side {place.Side}"); }
+                    }
+
+                    return new("track", places.Count, places, Lock: false);
             }
         }
         catch (InvalidDataException)

@@ -93,7 +93,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 | Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST | ST, MSA, STX, DMK, IMD; a hard disk's blocks |
+| Atari ST | ST, MSA, DMK, IMD; a hard disk's blocks |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,

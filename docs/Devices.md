@@ -470,8 +470,8 @@ DMK and JV3, and for an image changed since the disk matched it, whose changes c
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
-that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, 2MG or
-DMK; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
+that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, 2MG,
+DMK or STX; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
 each one back where it was, after the launch and its `machineState` have set the machine up, still changed against
 its image (and stale or a conflict as the image is now), so a stop or relaunch loses no changes. A disk saved or let
 go leaves the journal; one that cannot go back, as when its drive is gone, stays in it, and the Debug Console says so.
@@ -632,7 +632,7 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
 - `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
   each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
   missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
-  WOZ and DMK, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
+  WOZ, DMK and STX, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;

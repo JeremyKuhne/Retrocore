@@ -10,14 +10,12 @@ namespace Retrocore.Media.Trs80;
 ///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST or IMSAI floppy disk as an image: JV1,
 ///  JV3, JVC, VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
 ///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST), packed tracks (MSA)
-///  or protected disk (STX), or an 8-inch single-density disk's
-///  sectors (3740, a <c>.dsk</c> file).
+///  or protected disk (STX), or an 8-inch single-density disk's sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A disk's snapshot is a DMK image, which holds all of it, or a protected Atari ST disk's an STX one, so a new image
-///   of that format is the snapshot itself. The others
-///   read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
+///   of that format is the snapshot itself. The other formats read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
 ///   that image says beyond its sectors: a JVC image's header, and so its geometry, and a DMK, IMD or VDK image's
 ///   layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), so the disk saves back to the same tracks,
 ///   gaps, ID offsets, modes and compression.

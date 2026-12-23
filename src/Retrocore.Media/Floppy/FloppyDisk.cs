@@ -36,6 +36,9 @@ public sealed class FloppyDisk : IImageLock
     public const int MaximumCylinders = 255;
 
     // The most sectors with places of their own on a track, which is what an ATX's sector index counts.
+    // The bytes from a sector's place to its data: its ID field, gap 2, the sync and the data mark.
+    private const int IdToData = 44;
+
     private const int MaximumPlacedSectors = 256;
 
     private readonly Dictionary<(int Cylinder, int Side), List<FloppySector>> _tracks = [];
@@ -169,7 +172,7 @@ public sealed class FloppyDisk : IImageLock
     public void Write(FloppySector sector, ReadOnlySpan<byte> data, byte dataAddressMark, bool crcError = false)
     {
         ArgumentNullException.ThrowIfNull(sector);
-        if (_trackImages.Count != 0) { WriteInTrackImage(sector, data); }
+        if (_trackImages.Count != 0) { WriteInTrackImage(sector, data, dataAddressMark); }
         sector.Overwrite(data, dataAddressMark, crcError);
         Changed();
     }
@@ -279,16 +282,27 @@ public sealed class FloppyDisk : IImageLock
         ? DmkFormat.Fits([.. track, sector])
         : track.Count < MaximumPlacedSectors;
 
-    // Has a sector's new data in its track's image too, where its old data is.
-    private void WriteInTrackImage(FloppySector sector, ReadOnlySpan<byte> data)
+    // Has a sector's new data in its track's image too, where its old data follows a data mark. Sectors can have the same
+    // data, so of those places it takes the one nearest to where the sector is on the track. A track that a controller
+    // read out of step with its bytes has none, and stays as it is.
+    private void WriteInTrackImage(FloppySector sector, ReadOnlySpan<byte> data, byte dataAddressMark)
     {
         foreach (((int, int) place, List<FloppySector> sectors) in _tracks)
         {
             if (!sectors.Contains(sector)) { continue; }
             if (!_trackImages.TryGetValue(place, out byte[]? image)) { return; }
-            int found = image.AsSpan().IndexOf(sector.Data);
-            if (found < 0 || data.Length != sector.Data.Length) { return; }
-            data.CopyTo(image.AsSpan(found));
+            if (data.Length != sector.Data.Length) { return; }
+            double expected = ((sector.Angle ?? 0) * image.Length) + IdToData;
+            int nearest = -1;
+            for (int start = 1; start <= image.Length - data.Length; start++)
+            {
+                if (image[start - 1] is < 0xF8 or > 0xFB || !image.AsSpan(start).StartsWith(sector.Data)) { continue; }
+                if (nearest < 0 || Math.Abs(start - expected) < Math.Abs(nearest - expected)) { nearest = start; }
+            }
+
+            if (nearest < 0) { return; }
+            image[nearest - 1] = dataAddressMark;
+            data.CopyTo(image.AsSpan(nearest));
             return;
         }
     }

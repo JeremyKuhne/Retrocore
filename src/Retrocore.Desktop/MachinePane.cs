@@ -1500,9 +1500,11 @@ internal sealed partial class MachinePane : ScrollViewer
     // The formats that hold all of a disk, in the order the extension offers them.
     private static readonly string[] s_lossless = ["woz", "dmk", "2mg"];
 
-    // The format among a drive's that holds all of a disk, as the extension's lossless picks it, or null.
+    // The format among a drive's that holds all of a disk, as the extension's lossless picks it, or null: for one read
+    // from an STX that, as a DMK leaves out what protects it.
     private static string? Lossless(DeviceState? device) =>
-        s_lossless.FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
+        ((string[])[.. device?.Media?.Format == "STX" ? ["stx"] : (string[])[], .. s_lossless])
+            .FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
 
     // Reads the disk's image again in its place, as the extension's Revert to Image does, offering Undo.
     private bool Revert(string id, int? generation, Func<bool>? still)

@@ -165,8 +165,9 @@ public sealed class FloppySector
     }
 
     /// <summary>
-    ///  Gets the time each 16 bytes of the data take to read, in units of 4 microseconds, for a sector recorded at a
-    ///  speed that varies, or an empty list. It goes before <see cref="ReadTime"/>.
+    ///  Gets the time each 16 bytes of the data take to read, for a sector recorded at a speed that varies, or an empty
+    ///  list: one less than its units of 4 microseconds, so that 127 is the usual 512. It goes before
+    ///  <see cref="ReadTime"/>.
     /// </summary>
     /// <exception cref="ArgumentException">There isn't a time for each 16 bytes.</exception>
     public ReadOnlyMemory<ushort> BlockTimes

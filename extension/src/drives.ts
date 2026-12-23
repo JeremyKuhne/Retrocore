@@ -493,10 +493,11 @@ export function contextWords(device: Device, running: boolean): string[] {
     return words;
 }
 
-/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, DMK or 2MG. */
+/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, DMK or 2MG, or STX for an STX's. */
 export function lossless(device: Device | undefined): string | undefined {
     const formats = device?.saveFormats ?? [];
-    return ["woz", "dmk", "2mg"].find(format => formats.includes(format));
+    const own = device?.media?.format === "STX" ? ["stx"] : [];
+    return [...own, "woz", "dmk", "2mg"].find(format => formats.includes(format));
 }
 
 /** A question a save asks: its message, the detail under it, and its buttons, the first the one most asked for. */

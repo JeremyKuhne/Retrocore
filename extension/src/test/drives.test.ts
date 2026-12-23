@@ -389,6 +389,10 @@ test("only Insert Again says the old medium was put back; New Blank Image omits 
 test("the questions a save asks say what is off and offer the way out the plan draws", () => {
     assert.equal(lossless(drive(false)), "woz");
     assert.equal(lossless({ ...drive(false), saveFormats: ["jv3", "dmk", "dsk", "jv1"] }), "dmk");
+    const st = drive(false);
+    assert.equal(lossless({ ...st, saveFormats: ["st", "stx", "dmk"] }), "dmk");
+    assert.ok(st.media);
+    assert.equal(lossless({ ...st, media: { ...st.media, format: "STX" }, saveFormats: ["st", "stx", "dmk"] }), "stx");
     assert.equal(lossless({ ...drive(false), saveFormats: ["po", "2mg"] }), "2mg");
 
     const lossy = lossyQuestion("games.dsk", "Drive 1", "DSK", ["Track 3 does not read as 16 sectors."], "woz");

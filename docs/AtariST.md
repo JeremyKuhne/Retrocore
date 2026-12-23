@@ -172,8 +172,8 @@ a disk saves as `.stx`; saved as another format, it lists what that leaves out. 
 model or country: a European one may stop at a black screen where the American TOS sets 60 Hz, and one of 1988 may need
 TOS 1.00.
 
-Retrocore also lists, copies, changes and deletes the files on such disks and on hard disks' partitions, without the
-machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s are only listed and copied) and
+on hard disks' partitions, without the machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
 
 ```text
 > retrocore media mkdir work.st AUTO

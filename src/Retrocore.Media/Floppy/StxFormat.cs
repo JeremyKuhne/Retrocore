@@ -24,7 +24,7 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   An image of revision 0 marks a sector whose speed varies without its times, which are then those of the one
-///   protection its tool knew, Speedlock's. The images' own revisions differ, so this goes by whether the times are there.
+///   protection its tool knew, Speedlock's. Other revisions than 0 and 2 exist, so this goes by whether the times are there.
 ///  </para>
 ///  <para>
 ///   This writes every sector's data by itself, which the format allows, where Pasti's tools leave out what the track's
@@ -92,8 +92,9 @@ public static class StxFormat
     // A track that is formatted again has its first sector after the index pulse's 4 ms.
     private const int IndexUnits = 1000;
 
-    // The bytes of a track at the nominal speed.
+    // The bytes of a track at the nominal speed, and a quarter more, which only a high-density track's sectors have.
     private const int UsualTrackLength = 6250;
+    private const int MostDoubleDensityData = UsualTrackLength * 5 / 4;
 
     // A track's number has seven bits, and the count of both sides' tracks eight.
     private const int MaximumCylinders = 127;
@@ -133,7 +134,19 @@ public static class StxFormat
         if (version != Version) { throw new InvalidDataException($"The STX is of version {version}, not {Version}."); }
 
         FloppyDisk disk = new() { IsWriteProtected = writeProtected };
-        HashSet<int> tracks = [];
+        foreach (Range record in Records(image).Values) { ReadTrack(disk, image[record]); }
+        return disk;
+    }
+
+    /// <summary>
+    ///  Finds the tracks' records in an image.
+    /// </summary>
+    /// <param name="image">The image, which starts as an STX does.</param>
+    /// <returns>Where each track's record is, by its cylinder and side.</returns>
+    /// <exception cref="InvalidDataException">The image is damaged.</exception>
+    public static IReadOnlyDictionary<(int Cylinder, int Side), Range> Records(ReadOnlySpan<byte> image)
+    {
+        Dictionary<(int, int), Range> records = [];
         int position = HeaderSize;
         for (int index = 0; index < image[TrackCountOffset]; index++)
         {
@@ -144,13 +157,16 @@ public static class StxFormat
                 throw Damaged("a track goes past its end");
             }
 
-            ReadOnlySpan<byte> record = image.Slice(position, (int)length);
-            if (!tracks.Add(record[TrackNumberOffset])) { throw Damaged($"track {Place(record)} is twice in it"); }
-            ReadTrack(disk, record);
+            byte number = image[position + TrackNumberOffset];
+            if (!records.TryAdd((number & 0x7F, number >> 7), position..(position + (int)length)))
+            {
+                throw Damaged($"track {Place(image[position..])} is twice in it");
+            }
+
             position += (int)length;
         }
 
-        return disk;
+        return records;
     }
 
     private static void ReadTrack(FloppyDisk disk, ReadOnlySpan<byte> record)
@@ -264,9 +280,10 @@ public static class StxFormat
         };
     }
 
-    // The times in what follows a track's data, which can be a byte that makes its length even.
+    // The times in what follows a track's data, after a byte that can be there to make its length even.
     private static ReadOnlySpan<byte> Times(ReadOnlySpan<byte> rest)
     {
+        if (rest.Length > TimesHeaderSize && Word(rest, 0) != TimesFlags) { rest = rest[1..]; }
         if (rest.Length < TimesHeaderSize || Word(rest, 0) != TimesFlags) { return []; }
         int length = Word(rest, 2);
         return length >= TimesHeaderSize && length <= rest.Length ? rest[TimesHeaderSize..length] : [];
@@ -303,10 +320,17 @@ public static class StxFormat
         FloppyLosses losses = new();
         foreach ((int cylinder, _, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
         {
+            int length = sectors.Sum(sector => sector.Data.Length);
+            if (length > MostDoubleDensityData) { losses.Add("High-density tracks", cylinder); }
             if (cylinder >= MaximumCylinders) { losses.Add($"Tracks past {MaximumCylinders - 1}", cylinder); }
             foreach (FloppySector sector in sectors)
             {
                 if (!sector.DoubleDensity) { losses.Add("Single-density sectors", cylinder); }
+                if (sector.IdCrcError && sector.HasData)
+                {
+                    losses.Add("The data of sectors whose IDs don't read", cylinder);
+                }
+
                 if (sector.Data.Length > 1024) { losses.Add("Sectors of more than 1024 bytes", cylinder); }
                 if (sector.DataAddressMark is not (NormalMark or DeletedMark))
                 {
@@ -368,7 +392,8 @@ public static class StxFormat
         {
             FloppySector sector = sectors[index];
             if (!plain) { descriptors.AddRange(Descriptor(sector, index, sectors.Count, area.Count)); }
-            if (sector.HasData) { area.AddRange(sector.Data); }
+            if (IsWritten(sector)) { area.AddRange(sector.Data); }
+            if (!IsWritten(sector)) { continue; }
             foreach (byte bits in sector.RandomBits.Span) { masks.Add((byte)~bits); }
             foreach (ushort time in sector.BlockTimes.Span) { times.AddRange([(byte)(time >> 8), (byte)time]); }
         }
@@ -384,6 +409,9 @@ public static class StxFormat
         return record;
     }
 
+    // Whether a sector's data is written: the format has an ID field with a bad CRC as one alone.
+    private static bool IsWritten(FloppySector sector) => sector.HasData && !sector.IdCrcError;
+
     // Whether a sector needs no descriptor, as the next of a track's 512-byte ones with nothing else to say.
     private static bool IsPlain(FloppySector sector, int cylinder, int side, int index) => !IsProtected(sector)
         && !sector.CrcError
@@ -394,7 +422,7 @@ public static class StxFormat
     private static byte[] Descriptor(FloppySector sector, int index, int count, int start)
     {
         byte[] descriptor = new byte[DescriptorSize];
-        BinaryPrimitives.WriteInt32LittleEndian(descriptor, sector.HasData ? start : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(descriptor, IsWritten(sector) ? start : 0);
 
         // A track formatted since the image was read has its sectors spread evenly after the index pulse.
         double place = sector.Angle is { } angle
@@ -407,11 +435,12 @@ public static class StxFormat
         id[1..].CopyTo(descriptor.AsSpan(IdOffset));
         ushort crc = DmkFormat.Crc(DmkFormat.Crc(0xFFFF, [0xA1, 0xA1, 0xA1]), id);
         BinaryPrimitives.WriteUInt16BigEndian(descriptor.AsSpan(IdCrcOffset), sector.IdCrcError ? (ushort)~crc : crc);
-        int status = (sector.HasData ? 0 : StatusMissing)
-            | (sector.CrcError || sector.IdCrcError ? StatusCrcError : 0)
-            | (sector.DataAddressMark == NormalMark ? 0 : StatusDeleted)
-            | (sector.RandomBits.IsEmpty ? 0 : HasRandomBits)
-            | (sector.BlockTimes.IsEmpty ? 0 : VariableSpeed);
+        int status = sector.IdCrcError || (sector.CrcError && sector.HasData) ? StatusCrcError : 0;
+        status |= IsWritten(sector)
+            ? (sector.DataAddressMark == NormalMark ? 0 : StatusDeleted)
+                | (sector.RandomBits.IsEmpty ? 0 : HasRandomBits)
+                | (sector.BlockTimes.IsEmpty ? 0 : VariableSpeed)
+            : StatusMissing;
 
         descriptor[SectorFlagsOffset] = (byte)status;
         return descriptor;

@@ -362,7 +362,7 @@ internal sealed class ScreenView : Control
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
-    // line twice; the Atari ST's picture, which already has each of its dots as a square's, is as it is.
+    // line twice; the Atari ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -446,7 +446,8 @@ internal sealed class ScreenView : Control
         };
 
         // The left button over the picture is the mouse card's, or the Lisa's, Macintosh's or Alto's mouse's; the
-        // middle and right are the Alto's too, and the right the Atari ST's. Avalonia captures the pointer while one is down, so its release
+        // middle and right are the Alto's too, and the right the Atari ST's. Avalonia captures the pointer while one is
+        // down, so its release
         // comes here wherever the pointer is.
         if (button < 0 || (button > 0 && !_host.HasMouseButton(button)) || !OverPicture(e)) { return; }
 
@@ -536,10 +537,10 @@ internal sealed class ScreenView : Control
         return true;
     }
 
-    // The mice of the Lisa, the Macintosh, the Alto, the Apple IIgs and the Atari ST move by steps, not to a place: the pointer's
-    // movement over the picture, or anywhere while the button is down, becomes steps, each about one and a half of the
-    // Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot each way on
-    // the others. The machine draws its own pointer, so the window's is hidden over the picture; the two can drift
+    // The mice of the Lisa, the Macintosh, the Alto, the Apple IIgs and the Atari ST move by steps, not to a place: the
+    // pointer's movement over the picture, or anywhere while the button is down, becomes steps, each about one and a
+    // half of the Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot of
+    // the picture each way on the others, of which the ST's target makes its mouse's steps. The machine draws its own pointer, so the window's is hidden over the picture; the two can drift
     // apart where the machine's stops at the screen's edge.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {

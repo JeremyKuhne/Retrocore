@@ -347,7 +347,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
-// monochrome, is shown square too. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
+// monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
 const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.

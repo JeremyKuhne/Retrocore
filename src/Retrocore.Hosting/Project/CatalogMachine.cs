@@ -46,8 +46,8 @@ namespace Retrocore.Hosting.Project;
 ///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16,
 ///  the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
 ///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
-///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The ColecoVision's is the
-///  video chip's 32 by 24 pattern names.
+///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The Atari ST's is the 40 by
+///  25 of TOS's low resolution. The ColecoVision's is the video chip's 32 by 24 pattern names.
 /// </param>
 /// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
 /// <param name="Environments">

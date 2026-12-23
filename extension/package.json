@@ -2406,7 +2406,7 @@
               },
               "bootSeconds": {
                 "type": "number",
-                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two; 128: 4. Model II and Kaypro II and 4: 0 by default. Macintosh: 5 when loading a program, as the ROM tests memory first, or on the Plus 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, on the SE 10, 15, 17.5 or 25, on the 512K enhanced 9, else 0. Model 400: 0.05 when loading a program, so the monitor has set up the ACIA, else 0. Apple IIgs: 2 when loading a program, else 0, so the firmware has set up its memory. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
+                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two; 128: 4. Model II and Kaypro II and 4: 0 by default. Macintosh: 5 when loading a program, as the ROM tests memory first, or on the Plus 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, on the SE 10, 15, 17.5 or 25, on the 512K enhanced 9, else 0. Atari ST: 5 to 6 when loading a program with a disk in drive A, and 60 with none, as TOS then keeps trying the drive, else 0. Model 400: 0.05 when loading a program, so the monitor has set up the ACIA, else 0. Apple IIgs: 2 when loading a program, else 0, so the firmware has set up its memory. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
               },
               "command": {
                 "type": "string",
@@ -2490,13 +2490,13 @@
                   "amber"
                 ],
                 "enumDescriptions": [
-                  "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari and the Apple IIgs).",
+                  "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor and the Apple IIgs).",
                   "Apple IIe: an RGB card and color monitor, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",
                   "A green-phosphor monochrome monitor.",
                   "An amber-phosphor monochrome monitor."
                 ],
-                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari and the Apple IIgs, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II and 4, which have no color; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
+                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor and the Apple IIgs, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II and 4, which have no color; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
               },
               "mouse": {
                 "type": "integer",

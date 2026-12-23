@@ -102,7 +102,7 @@ public class CocoWaveVolumeTests
         ITapeVolume whole = Open(wave);
         int note = 44 + ((int)(whole.Parts[1].Start.TotalSeconds * CocoTapeCodec.SampleRate) * 2);
 
-        // In the last block of CODE, two seconds or so of data before NOTE's silence.
+        // In the end of CODE, a second before NOTE's leader, half of which is silence.
         wave.AsSpan(note - 88200, 400).Clear();
         ITapeVolume tape = Open(wave);
         Names(tape).Should().Equal("CODE", "NOTE");
@@ -122,8 +122,38 @@ public class CocoWaveVolumeTests
         int first = tape.AsSpan().IndexOf([(byte)0x55, (byte)0x3C, (byte)0x01]) + 1;
         tape[first + 255 + 6].Should().Be(0x3C);
         tape[first + 255 + 6] = 0xFF;
-        ITapeVolume volume = Open(CocoTapeCodec.ToWave(new(tape)));
-        volume.List().Single().Problem.Should().Contain("something that is no block");
+        byte[] wave = CocoTapeCodec.ToWave(new(tape));
+        Open(wave).List().Single().Problem.Should().Contain("something that is no block");
+
+        // Nor does a click in the silence before a quiet tape hide it.
+        int frames = (wave.Length - 44) / 2;
+        byte[] quiet = WaveFile.Create(CocoTapeCodec.SampleRate + frames, CocoTapeCodec.SampleRate);
+        WaveFile source = WaveFile.Read(wave);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            WaveFile.Put(quiet, CocoTapeCodec.SampleRate + frame, (short)(Math.Sign(source.Sample(frame)) * 3000));
+        }
+
+        for (int frame = 0; frame < 30; frame++)
+        {
+            WaveFile.Put(quiet, 1000 + frame, (short)(frame / 10 == 1 ? -30_000 : 30_000));
+        }
+
+        Open(quiet).List().Single().Problem.Should().Contain("something that is no block");
+    }
+
+    /// <summary>
+    ///  A tape on which no block is whole takes another file.
+    /// </summary>
+    [TestMethod]
+    public void ATapeWithoutAGoodBlockChanges()
+    {
+        byte[] tape = CocoTape.Write("CODE", 0x3000, [1, 2, 3], 0x3001);
+        int name = tape.AsSpan().IndexOf((byte)0x3C);
+        tape[name + 18] ^= 1;
+        ITapeVolume volume = Open(CocoTapeCodec.ToWave(new(tape[..(name + 20)])));
+        volume.List().Single().Problem.Should().NotBeNull();
+        Open(volume.Write("MORE", s_text)).Read("MORE").Should().Equal(s_text);
     }
 
     /// <summary>

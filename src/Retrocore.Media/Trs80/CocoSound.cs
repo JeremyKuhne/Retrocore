@@ -28,7 +28,8 @@ internal static class CocoSound
     /// </summary>
     /// <param name="tape">The recording.</param>
     /// <returns>
-    ///  The bytes as a <c>.cas</c> image has them, the frame that each starts at with the end of the last one after them,
+    ///  The bytes as a <c>.cas</c> image has them, but for a block that lost some, which is <c>$FF</c> bytes; the frame that
+    ///  each starts at with the end of the last one after them;
     ///  how far the waves of its blocks go to each side of their middle, and whether they are upside down, as some
     ///  recorders make them.
     /// </returns>
@@ -47,8 +48,8 @@ internal static class CocoSound
         (List<bool> bits, List<int> frames, List<int> sizes) = Bits(tape, levels, isInverted);
         List<byte> bytes = [];
         List<int> starts = [];
-        List<bool> loud = Loud(sizes, frames, tape.SampleRate);
-        List<int> tapes = [];
+        int level = Level(bits, sizes);
+        List<bool> loud = Loud(sizes, frames, tape.SampleRate, level);
         int good = 0;
         int at = 0;
         while (NextBlock(bits, at) is { } block)
@@ -65,7 +66,6 @@ internal static class CocoSound
             {
                 // The wrong way up, a repeated pattern can look like blocks of nothing.
                 if (block.End - block.Start > 32) { good++; }
-                tapes.AddRange(sizes[block.Start..block.End]);
             }
             else if (NextBlock(bits, block.Start + 8, isGood: true, before: end) is { } next)
             {
@@ -93,8 +93,7 @@ internal static class CocoSound
 
         Take(at, bits.Count, isLoose: true);
         starts.Add(starts.Count == 0 ? 0 : frames[Math.Min(at + ((bits.Count - at) / 8 * 8), bits.Count)]);
-        tapes.Sort();
-        return ([.. bytes], [.. starts], tapes.Count == 0 ? 0 : tapes[tapes.Count / 2] / 2, good);
+        return ([.. bytes], [.. starts], level / 2, good);
 
         void Take(int from, int to, bool isLoose = false)
         {
@@ -151,24 +150,39 @@ internal static class CocoSound
         return (bits, frames, sizes);
     }
 
-    // Whether each cycle is at least two fifths as large as the tape's within five seconds of it, and a fifth as large as
-    // the tape's anywhere. A second's is that of its fiftieth largest, so that a few clicks do not count.
-    private static List<bool> Loud(List<int> sizes, List<int> frames, int rate)
+    // How far a cycle of the tape goes from its lowest to its highest: the middle one of those in good blocks, or of all
+    // when no block is good.
+    private static int Level(List<bool> bits, List<int> sizes)
+    {
+        List<int> tapes = [];
+        for (int at = 0; NextBlock(bits, at, isGood: true) is { } block; at = block.End)
+        {
+            tapes.AddRange(sizes[block.Start..block.End]);
+        }
+
+        if (tapes.Count == 0) { tapes.AddRange(sizes); }
+        tapes.Sort();
+        return tapes.Count == 0 ? 0 : tapes[tapes.Count / 2];
+    }
+
+    // Whether each cycle is at least two fifths as large as those within five seconds of it, and a fifth as large as the
+    // tape's. A second's size is that of its fiftieth largest, if it has so many, so that a few clicks do not count.
+    private static List<bool> Loud(List<int> sizes, List<int> frames, int rate, int level)
     {
         const int Near = 5;
         const int Clicks = 50;
         const double Least = 0.4;
-        const double LeastAnywhere = 0.2;
+        const double LeastOfTape = 0.2;
         Dictionary<int, int> seconds = sizes
             .Select((size, index) => (Size: size, Second: frames[index] / rate))
             .GroupBy(cycle => cycle.Second, cycle => cycle.Size)
-            .ToDictionary(second => second.Key, second => second.OrderDescending().Take(Clicks).Last());
+            .ToDictionary(second => second.Key, second => second.OrderDescending().ElementAtOrDefault(Clicks - 1));
 
         Dictionary<int, int> near = seconds.Keys.ToDictionary(
             second => second,
             second => Enumerable.Range(second - Near, (Near * 2) + 1).Max(each => seconds.GetValueOrDefault(each)));
 
-        double least = seconds.Count == 0 ? 0 : seconds.Values.Max() * LeastAnywhere;
+        double least = level * LeastOfTape;
         return [.. sizes.Select((size, index) => size >= least && size >= near[frames[index] / rate] * Least)];
     }
 
@@ -183,7 +197,7 @@ internal static class CocoSound
         return (byte)value;
     }
 
-    // The next block, from its sync byte to after its checksum, or null when no whole one starts before a place.
+    // The next block, from its sync byte to after its checksum, or null when no whole one starts before the place given.
     private static (int Start, int End, bool IsGood)? NextBlock(List<bool> bits, int at, bool isGood = false, int before = int.MaxValue)
     {
         int window = 0;

@@ -22,6 +22,9 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static partial class EmulatedBcplTools
 {
+    // The compiler names a source's files by what is before the first period, and .SYMS is the longest it can have.
+    private const string NameRule = "A name is up to 33 letters, digits and + - ! $, before one period and its type.";
+
     private static readonly string[] s_tools = ["BCPL.RUN", "BLDR.RUN", EmulatedAltoExecutive.StaticsFile];
 
     // Programs whose files would replace the tools' or the system's.
@@ -42,12 +45,12 @@ internal static partial class EmulatedBcplTools
     /// <exception cref="TimeoutException">The compiler or the loader never finished.</exception>
     internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files)
     {
-        if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase) || name.Contains('.', StringComparison.Ordinal))
+        IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
+        if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase) || !IsStem(volume, name))
         {
-            throw new ArgumentException($"A program can't be named {name}.", nameof(name));
+            throw new ArgumentException($"A program can't be named '{name}'. {NameRule}", nameof(name));
         }
 
-        IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
         foreach (string tool in s_tools)
         {
             if (!Has(volume, tool))
@@ -60,6 +63,11 @@ internal static partial class EmulatedBcplTools
         foreach (string file in files)
         {
             string stem = Path.GetFileNameWithoutExtension(file);
+            if (!IsStem(volume, stem))
+            {
+                throw new ArgumentException($"{file} can't go on the Alto. {NameRule}", nameof(files));
+            }
+
             if (!stems.Add(stem)) { throw new ArgumentException($"Two of the files are named {stem}.", nameof(files)); }
         }
 
@@ -90,12 +98,18 @@ internal static partial class EmulatedBcplTools
         if (errors.Count != 0) { return Failed(errors); }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
-        volume = Run(pack, "loader", [$"BLDR/L/V {name}/S {stemsInOrder}"]);
+        volume = EmulatedAltoExecutive.Volume(RunImage(pack, "loader", [$"BLDR/L/V/F {name}/S {stemsInOrder}"]));
         string map = Has(volume, $"{name}.BS") ? Text(volume.Read($"{name}.BS")) : "";
-        errors.AddRange(LoaderErrors(map, sources));
-        if (errors.Count == 0 && !Has(volume, $"{name}.RUN"))
+        errors.AddRange(LoaderErrors(map, compiles.ToDictionary(source => Path.ChangeExtension(source, ".BR"), source => sources[source])));
+
+        // A fatal error, which only the screen shows, leaves the start of a program, but no symbols.
+        bool whole = Has(volume, $"{name}.RUN") && Has(volume, $"{name}.SYMS") && volume.Read($"{name}.SYMS").Length != 0;
+        if (errors.Count == 0 && !whole)
         {
-            errors.Add(new(File: null, Line: null, "The loader made no program."));
+            errors.Add(new(
+                File: null,
+                Line: null,
+                "The loader made no program. It takes 2,560 words of code from a file, and 512 names, at most."));
         }
 
         if (errors.Count != 0) { return Failed(errors); }
@@ -130,7 +144,6 @@ internal static partial class EmulatedBcplTools
         IReadOnlyDictionary<string, string> sources)
     {
         string[] lines = [.. listing.Split('\n').Skip(1)];
-        Dictionary<string, int> reached = [with(StringComparer.OrdinalIgnoreCase)];
         string file = source;
         List<string> read = [];
         for (int index = 0; index < lines.Length; index++)
@@ -145,9 +158,10 @@ internal static partial class EmulatedBcplTools
                     index++;
                 }
 
+                // Without a line of its own, the error says what the source line is.
                 string path = sources.GetValueOrDefault(file, file);
-                int? at = File.Exists(path) ? Find(File.ReadAllLines(path), read, reached.GetValueOrDefault(file)) : null;
-                if (at is { } found) { reached[file] = found; }
+                int? at = sources.ContainsKey(file) ? Find(File.ReadAllLines(path), read) : null;
+                if (at is null && read.Count != 0) { message += $", at: {read[^1].Trim()}"; }
                 yield return new(path, at + 1, message);
                 read.Clear();
             }
@@ -164,66 +178,67 @@ internal static partial class EmulatedBcplTools
     }
 
     /// <summary>
-    ///  Reads the errors in a load map: names that two files define, and names that none does.
+    ///  Reads the errors in a load map: names that two files define, names that none does, and what there was no room
+    ///  for.
     /// </summary>
     /// <param name="map">The map's text.</param>
-    /// <param name="sources">The path of each file put on the pack, by its name there.</param>
+    /// <param name="compiled">The path of each source compiled, by its compiled file's name.</param>
     /// <returns>The errors.</returns>
-    internal static IEnumerable<BcplError> LoaderErrors(string map, IReadOnlyDictionary<string, string> sources)
+    internal static IEnumerable<BcplError> LoaderErrors(string map, IReadOnlyDictionary<string, string> compiled)
     {
+        const string Warning = "WARNING -- ";
+        Dictionary<string, string> paths = new(compiled, StringComparer.OrdinalIgnoreCase);
         string? file = null;
         foreach (string line in map.Split('\n'))
         {
-            string[] words = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            string? compiled = words.Select(word => word.TrimEnd(':')).FirstOrDefault(IsCompiled);
-            if (line.StartsWith("The ", StringComparison.Ordinal))
+            string[] words = line.Split(separator: null as char[], StringSplitOptions.RemoveEmptyEntries);
+            string? named = words.Select(word => word.TrimEnd(':')).FirstOrDefault(IsCompiled);
+            if (line.StartsWith(Warning, StringComparison.Ordinal))
+            {
+                // Each static past the room for them has a line of its own, before the one that says there isn't
+                // enough.
+                if (!line.Contains("outside a static area", StringComparison.Ordinal))
+                {
+                    yield return new(File: null, Line: null, $"{line[Warning.Length..].Trim()}.");
+                }
+            }
+            else if (line.StartsWith("The ", StringComparison.Ordinal))
             {
                 yield return new(file, Line: null, line.Trim());
             }
-            else if (compiled is not null)
+            else if (named is not null)
             {
-                file = PathOf(compiled);
+                file = paths.GetValueOrDefault(named, named);
             }
             else if (words.Contains("UNDEF"))
             {
                 yield return new(file, Line: null, $"{words[0]} is not defined in the files or the operating system.");
             }
         }
-
-        // A compiled file's source, where it was compiled here.
-        string PathOf(string name) =>
-            sources.GetValueOrDefault(Path.ChangeExtension(name, ".bcpl"), name);
     }
 
     /// <summary>
     ///  Finds where the source lines an error gives are.
     /// </summary>
     /// <param name="source">The source's lines.</param>
-    /// <param name="read">The lines the error gives.</param>
-    /// <param name="from">The line of the last error in the file, which this one is likely after.</param>
-    /// <returns>The last of the lines' index, or null when they aren't there.</returns>
-    internal static int? Find(string[] source, IReadOnlyList<string> read, int from)
+    /// <param name="read">The lines the error gives, without the blank ones.</param>
+    /// <returns>The last line's index, or null when they are nowhere or in more than one place.</returns>
+    internal static int? Find(string[] source, IReadOnlyList<string> read)
     {
         if (read.Count == 0) { return null; }
+        List<(string Text, int Index)> lines =
+            [.. source.Select((text, index) => (text.TrimEnd(), index)).Where(line => line.Item1.Length != 0)];
 
-        // The lines together, after the last error and then anywhere; then the last line alone.
-        return Search(read, from) ?? Search(read, 0) ?? Search([read[^1]], from) ?? Search([read[^1]], 0);
+        List<int> places = Places(read);
+        if (places.Count == 0) { places = Places([read[^1]]); }
+        return places.Count == 1 ? places[0] : null;
 
-        int? Search(IReadOnlyList<string> wanted, int first)
-        {
-            for (int last = Math.Max(first, wanted.Count - 1); last < source.Length; last++)
-            {
-                bool same = true;
-                for (int index = 0; index < wanted.Count && same; index++)
-                {
-                    same = source[last - wanted.Count + 1 + index].TrimEnd() == wanted[index];
-                }
-
-                if (same) { return last; }
-            }
-
-            return null;
-        }
+        List<int> Places(IReadOnlyList<string> wanted) =>
+        [
+            .. Enumerable.Range(0, Math.Max(0, lines.Count - wanted.Count + 1))
+                .Where(first => wanted.Index().All(line => lines[first + line.Index].Text == line.Item))
+                .Select(first => lines[first + wanted.Count - 1].Index)
+        ];
     }
 
     // Compiles the sources, adding what is wrong with them to the errors, and gives the pack with the compiled files.
@@ -262,6 +277,7 @@ internal static partial class EmulatedBcplTools
             waiting.Enqueue(file);
         }
 
+        List<(string Path, int Line, string Name, string? Beside)> gets = [];
         while (waiting.TryDequeue(out string? path))
         {
             string[] lines = File.ReadAllLines(path);
@@ -270,26 +286,29 @@ internal static partial class EmulatedBcplTools
                 foreach (Match match in Get().Matches(Comment().Replace(lines[line], "")))
                 {
                     string name = match.Groups["name"].Value;
-                    if (sources.ContainsKey(name)) { continue; }
-                    string beside = Path.Join(Path.GetDirectoryName(path), name);
-                    if (File.Exists(beside))
-                    {
-                        sources.Add(name, beside);
-                        waiting.Enqueue(beside);
-                    }
-                    else if (!Has(volume, name))
-                    {
-                        errors.Add(new(path, line + 1, $"{name} is neither beside the source nor on the pack."));
-                    }
+                    string? beside = Beside(path, name);
+                    gets.Add((path, line + 1, name, beside));
+                    if (beside is not null && sources.TryAdd(name, beside)) { waiting.Enqueue(beside); }
                 }
+            }
+        }
+
+        // The pack has one file of a name, so every source that gets it must mean the same one.
+        foreach ((string path, int line, string name, string? beside) in gets)
+        {
+            string? put = sources.GetValueOrDefault(name);
+            if (put is null && !Has(volume, name))
+            {
+                errors.Add(new(path, line, $"{name} is neither beside the source nor on the pack."));
+            }
+            else if (put is not null && (beside is null || Path.GetFullPath(beside) != Path.GetFullPath(put)))
+            {
+                errors.Add(new(path, line, $"{name} is not beside this source, or is another file than {put}, which the program also has."));
             }
         }
 
         return sources;
     }
-
-    private static IEditableVolume Run(byte[] pack, string tool, IReadOnlyList<string> commands) =>
-        EmulatedAltoExecutive.Volume(RunImage(pack, tool, commands));
 
     private static byte[] RunImage(byte[] pack, string tool, IReadOnlyList<string> commands)
     {
@@ -300,7 +319,7 @@ internal static partial class EmulatedBcplTools
         catch (TimeoutException exception)
         {
             string hint = tool == "compiler"
-                ? " One cause is a source that defines nothing external and no static: declare one of its procedures external."
+                ? " The compiler goes round for good on some very small sources; another procedure or external name can help."
                 : "";
 
             throw new TimeoutException($"The {tool} never finished.{hint}", exception);
@@ -311,6 +330,19 @@ internal static partial class EmulatedBcplTools
 
     private static bool Has(IEditableVolume volume, string name) =>
         volume.List().Any(file => string.Equals(volume.Listed(file.Path), name, StringComparison.OrdinalIgnoreCase));
+
+    // The file a source gets that is beside it, whatever the case of its name, as on the Alto.
+    private static string? Beside(string source, string name)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(source)) ?? "";
+        string[] files = [.. Directory.EnumerateFiles(folder).Where(file => Path.GetFileName(file).Equals(name, StringComparison.OrdinalIgnoreCase))];
+        string? found = files.FirstOrDefault(file => Path.GetFileName(file) == name) ?? files.FirstOrDefault();
+        return found is null ? null : Path.Join(Path.GetDirectoryName(source), Path.GetFileName(found));
+    }
+
+    // Whether a name can go before a period and a type on the pack.
+    private static bool IsStem(IEditableVolume volume, string name) =>
+        name.Length != 0 && !name.Contains('.', StringComparison.Ordinal) && volume.FitName($"{name}.SYMS") == $"{name}.SYMS";
 
     private static byte[] Put(byte[] pack, string name, byte[] contents) =>
         EmulatedAltoExecutive.Volume(pack).Write(name, contents, overwrite: true);
@@ -345,7 +377,7 @@ internal static partial class EmulatedBcplTools
         return Encoding.ASCII.GetBytes(string.Concat(lines.Select(line => $"{line}\r")));
     }
 
-    [GeneratedRegex("""\bget\s+"(?<name>[^"]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""\bget\s*"(?<name>[^"]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Get();
 
     [GeneratedRegex(@"^[-A-Za-z0-9+!$]+\.[-A-Za-z0-9+!$.]+$", RegexOptions.CultureInvariant)]

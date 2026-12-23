@@ -9,8 +9,8 @@ Wrote hello.RUN, 1068 bytes, on hello.dsk.
 ```
 
 The new pack is a copy of the one named first, with the program on it. Boot it on the
-[Xerox Alto](../extension/README.md) and type the program's name at the Executive's prompt; with `--start` it runs when
-the pack boots.
+[Xerox Alto](../extension/README.md) and type the program's name at the Executive's prompt; with `--start` it runs the
+first time the pack boots, as the Executive then empties the file the command is in.
 
 ## The pack with the tools
 
@@ -25,8 +25,12 @@ all, with the compiler of March 10, 1980; unpack the `.Z` file first. Its `bcpl.
   starts at the first procedure of the first one and has its name; `--name` gives it another.
 - A file that a source gets (`get "defs.d"`) comes from beside that source or, if it isn't there, from the pack, which
   has `SYSDEFS.D`, `STREAMS.D` and others.
-- The sources are ASCII, with your computer's line ends.
-- `--output` names the new pack, `<program>.dsk` otherwise, and `--overwrite` lets it replace a file.
+  Two sources can't get different files of the same name.
+- The sources are ASCII, with your computer's line ends. A file's name has letters, digits and `+ - ! $`, one period and
+  its type.
+- The loader takes up to 2,560 words of code from each file, 512 names, and 256 statics, which external names count as.
+- `--output` names the new pack, `<program>.dsk` otherwise. `--overwrite` lets it replace a file, which is kept as a
+  backup. A program on the pack that has the new one's name is replaced in the copy.
 
 A small program, which writes to the screen with the operating system's `Ws`:
 
@@ -46,8 +50,11 @@ hello.bcpl(6): error: UNDEFINED NAME: zork
 ```
 
 The line is where the compiler noticed the error, which can be after the mistake, and mending one can bring up others.
-The compiler goes round for good on a source that defines nothing external and no static; the command gives up after a
-minute of the Alto's time, and says so.
+The compiler gives the source line and not its number, so for a line that a file has more than once, the error has the
+line's text instead.
+The compiler goes round for good on some very small sources, such as one with statics and a single procedure that only
+returns; it does so on ContrAlto 2 too. Another procedure or external name can help. The command gives up when the
+compiler has left the disk alone for a minute of the Alto's time, and says so.
 
 ## Debugging
 

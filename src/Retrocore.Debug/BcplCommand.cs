@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug;
 
 /// <summary>
@@ -13,7 +15,7 @@ namespace Retrocore.Debug;
 ///   <c>retrocore bcpl pack source...</c> writes a copy of the pack with the program, its load map and its symbols on
 ///   it. The pack must have the operating system, <c>BCPL.RUN</c>, <c>BLDR.RUN</c> and <c>Sys.Bk</c>. The program has
 ///   the first file's name, or <c>--name</c>'s, and so does the new pack, in the current folder, unless <c>--output</c>
-///   says another. With <c>--start</c> the new pack starts the program when it boots.
+///   says another. With <c>--start</c> the new pack starts the program the first time it boots.
 ///  </para>
 /// </remarks>
 internal static class BcplCommand
@@ -93,7 +95,7 @@ internal static class BcplCommand
             }
 
             if (start) { image = EmulatedAltoExecutive.WithCommands(image, [name]); }
-            File.WriteAllBytes(to, image);
+            NewImageFile.Save(to, () => image, overwrite);
             output.WriteLine($"Wrote {name}.RUN, {program.Files[$"{name}.RUN"].Length} bytes, on {to}.");
             return 0;
         }

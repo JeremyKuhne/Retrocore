@@ -46,7 +46,8 @@ internal static class EmulatedAltoExecutive
     // The commands are done when this many looks in a row found the last key taken and the disk at rest.
     private const int RestingLooks = 4;
 
-    // A program that has left the disk alone this long, and takes no key, is going round for good: a minute.
+    // A program that has left the disk alone this long, without finishing, is going round for good: a minute. The
+    // compiler and the loader leave it alone for 2 or 3 seconds at most.
     private const int StuckLooks = 120;
 
     // The most the commands take: an hour.

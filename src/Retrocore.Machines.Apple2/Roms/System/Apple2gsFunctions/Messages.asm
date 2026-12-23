@@ -107,17 +107,26 @@
 .endproc
 
 ;; The names of the registers that the "=" command sets: A, X, Y, S, D, P, B, K, M, Q, L, m, x, e and F, then T and a
-;; carriage return.
+;; carriage return. ROM 03 has d before F, and V before T.
 CommandCharacters:
+.if ROM_VERSION = 3
+    .byte "AXYSDPBKMQLmxedFVT", KEY_RETURN
+.else
     .byte "AXYSDPBKMQLmxeFT", KEY_RETURN
+.endif
 CommandCharactersEnd:
 
 ;; The characters of <CommandCharacters>.
 COMMAND_CHARACTERS = CommandCharactersEnd - CommandCharacters
 
+.if ROM_VERSION = 3
+    ; Unused.
+    .res 3, $00
+.else
 ;; The letters for the arrow keys in <ArrowKeys>, in its order: J, K, M and I.
 ArrowLetters:
     .byte "JKMI"
 
     ; Unused.
     .byte $00
+.endif

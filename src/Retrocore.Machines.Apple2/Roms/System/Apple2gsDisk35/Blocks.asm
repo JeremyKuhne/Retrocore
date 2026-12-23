@@ -1,6 +1,119 @@
 ; retrocore: style=strict
-;; Where a block is on the disk ($5FE6-$60C0).
+;; What a disk is, and where a block is on it ($5FE6-$60C0).
 
+.if ROM_VERSION = 3
+;; Forgets a drive's disk: there is none. Falls into <ForgetKind>.
+;; In: X = the drive
+;; Out: DriveStates = <STATE_NO_DISK>, with the bits for protection and a switch as they were, and no kind
+;; Keeps: X, Y
+.proc ForgetDisk
+    lda #STATE_NO_DISK
+    ora a:DriveStates,x
+    sta a:DriveStates,x
+.endproc
+
+;; Forgets what a drive's disk is, since it may be another one: its sides, its kind, and that its motor was on. The
+;; track of the head is not known either.
+;; In: X = the drive
+;; Out: HeadTracks = $FF for the drive
+;; Keeps: X, Y
+.proc ForgetKind
+    lda a:DriveSides,x
+    and #<(~(TWO_SIDES | DISK_STARTED))
+    sta a:DriveSides,x
+    lda #$FF
+    sta a:HeadTracks,x
+    lda a:DriveStates,x
+    and #<(~STATE_KIND)
+    sta a:DriveStates,x
+    rts
+.endproc
+
+;; Makes <DriveSides> say what the disk's kind does: one side for <KIND_ONE_SIDE>, and two for any other. Falls into
+;; <LocateBlock>.
+;; In: Drive = the drive
+;; Out: X = the drive
+.proc SetDiskSides
+    ldx a:Drive
+    lda a:DriveStates,x
+    and #STATE_KIND
+    tay
+    lda a:DriveSides,x
+    cpy #KIND_ONE_SIDE
+    bne TwoSides
+    and #<(~TWO_SIDES)
+    bra Store
+
+    ;; Two sides.
+    TwoSides:
+    ora #TWO_SIDES
+
+    ;; Keeps the sides.
+    Store:
+    sta a:DriveSides,x
+.endproc
+
+;; Finds a block's place on the disk.
+;; In: BlockNumber = the block
+;; In: X = the drive, whose <DriveSides> says how many sides the disk has
+;; Out: Track, Side, Sector = the place
+.proc LocateBlock
+    lda BlockNumber
+    and #63
+    sta a:Sector
+
+    ; Divides the block's number by 64: its high byte and two bits of the low one.
+    lda BlockNumber
+    sta BlockBits
+    lda BlockNumber + 1
+    rol BlockBits
+    rol a
+    rol BlockBits
+    rol a
+    bit a:DriveSides,x
+    bpl Look
+    clc
+    adc #TwoSidedTracks - OneSidedTracks
+
+    ;; Looks up where the 64 blocks start, for the disk's sides.
+    Look:
+    tax
+    lda l:FIRMWARE_BANK + OneSidedSectors,x
+    pha
+    lda l:FIRMWARE_BANK + OneSidedTracks,x
+    tay
+    pla
+    ldx a:Drive
+    clc
+    adc a:Sector
+
+    ;; Goes on by a track while the sector is past its end.
+    NextTrack:
+    pha
+    jsr CountSectors
+    sta SectorsHere
+    pla
+    cmp SectorsHere
+    bcc Found
+    iny
+    sbc SectorsHere
+    bra NextTrack
+
+    ;; The place is known. On a disk with two sides, its bit 0 is the side.
+    Found:
+    sty a:Track
+    sta a:Sector
+    bit a:DriveSides,x
+    bpl StoreSide
+    lsr a:Track
+
+    ;; The carry is the side: clear for a disk with one.
+    StoreSide:
+    ror a:Side
+    lda a:Sector
+    rts
+.endproc
+.else
 ;; Finds a block's place on the disk.
 ;; In: BlockNumber = the block
 ;; In: Drive = the drive, whose <DriveSides> says how many sides the disk has
@@ -63,6 +176,7 @@
     ror a:Side
     rts
 .endproc
+.endif
 
 ;; Gives the sectors on a track.
 ;; In: X = the drive
@@ -81,9 +195,14 @@
     lsr a
     lsr a
     lsr a
+.if ROM_VERSION != 3
     sec
+.endif
     sta a:Zone
     lda #MOST_SECTORS
+.if ROM_VERSION = 3
+    sec
+.endif
     sbc a:Zone
 
     ;; The count is in A.
@@ -110,6 +229,34 @@ TwoSidedSectors:
     .byte $06, $00, $04, $08, $05, $06, $07, $08, $00, $00, $00, $00
 .assert TwoSidedSectors - OneSidedSectors = TwoSidedTracks - OneSidedTracks, "One index does for both tables."
 
+.if ROM_VERSION = 3
+;; Checks a block's number against <KindBlocks> for the disk's kind.
+;; In: BlockNumber = the block
+;; Out: carry = set for an error, with <ERROR_BAD_BLOCK>
+.proc CheckBlock
+    ldx a:Drive
+    lda a:DriveStates,x
+    and #STATE_KIND
+    tax
+    lda BlockNumber + 2
+    ora BlockNumber + 3
+    bne Bad
+    rep #%00100000
+    .a16
+    pha
+    lda BlockNumber
+    cmp l:FIRMWARE_BANK + KindBlocks,x
+    pla
+    sep #%00100000
+    .a8
+    bcc CountSectors::Return
+
+    ;; The disk has no such block.
+    Bad:
+    lda #ERROR_BAD_BLOCK
+    brl SetError
+.endproc
+.else
 ;; Checks a block's number, against a disk with two sides even when it has one.
 ;; In: BlockNumber = the block
 ;; Out: carry = set for an error, with <ERROR_BAD_BLOCK>
@@ -144,3 +291,4 @@ TwoSidedSectors:
 UnusedBlockCounts:
     .lobytes BLOCKS_ONE_SIDE, BLOCKS_TWO_SIDES
     .hibytes BLOCKS_ONE_SIDE, BLOCKS_TWO_SIDES
+.endif

@@ -27,16 +27,28 @@ CLOCK_COMMAND_TEST = $31
 .endproc
 
 ;; Gives the Control Panel's settings their standard values, from <SettingDefaults>, and the rest of the copy $FF; then
-;; writes it all to the chip, with its checksum.
+;; writes it all to the chip, with its checksum. ROM 03 leaves the bytes from `KEPT_SETTINGS` to `KEPT_SETTINGS_END` as
+;; they are when bit 7 of <MegaInterruptFlags> is set.
 .proc ResetSettings
     php
     sei
+.if ROM_VERSION = 3
+    phb
+    jsr SetFirmwareDataBank
+    ldx #0
+
+    ;; Copies a standard value.
+    CopyDefault:
+    lda l:FIRMWARE_BANK + SettingDefaults,x
+    sta a:Settings,x
+.else
     ldx #0
 
     ;; Copies a standard value.
     CopyDefault:
     lda l:FIRMWARE_BANK + SettingDefaults,x
     sta l:Settings,x
+.endif
     inx
     cpx #SETTING_COUNT
     bcc CopyDefault
@@ -44,9 +56,24 @@ CLOCK_COMMAND_TEST = $31
 
     ;; Fills the rest.
     Fill:
+.if ROM_VERSION = 3
+    cpx #KEPT_SETTINGS
+    bne Store
+    ldy MegaInterruptFlags
+    bpl Store
+    ldx #KEPT_SETTINGS_END
+
+    ;; Stores it.
+    Store:
+    sta a:Settings,x
+    inx
+    bne Fill
+    plb
+.else
     sta l:Settings,x
     inx
     bne Fill
+.endif
     plp
     ; Falls into WriteSettings.
 .endproc
@@ -128,8 +155,20 @@ CLOCK_COMMAND_TEST = $31
 
     ;; The numbers of the languages and layouts that the machine has. The memory after them may have any value.
     CheckListEntry:
+.if ROM_VERSION = 3
+    cpx #SETTING_SLOT_1 + 1
+    bcs Good
+    cpx #SETTING_SLOT_1
+    bcc CheckList
+    cmp #SLOT_VALUES
+    bra Test
+
+    ;; A number of a language or a layout, or how many layouts there are.
+    CheckList:
+.else
     cpx #SETTING_COUNT
     bcs Good
+.endif
     cmp #LIST_ENTRY_LIMIT
 
     ;; Carry set: the value is too high.

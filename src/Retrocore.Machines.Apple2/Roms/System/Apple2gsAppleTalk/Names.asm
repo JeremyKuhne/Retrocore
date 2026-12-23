@@ -5,6 +5,22 @@
 ;; In: CallList = the list
 ;; Out: A = 16 bits wide
 .proc RegisterName
+.if ROM_VERSION = 3
+    ldy #NameOwnSocket
+    lda [CallList],y
+    jsr CheckSocket
+    bcc FindIt
+
+    ;; The socket is not open, or no socket has the number.
+    NotOpen:
+    lda #ERROR_OTHER_SOCKET
+    brl Finish
+
+    ;; Looks for the socket.
+    FindIt:
+    jsr FindSocket
+    beq NotOpen
+.endif
     ldy #NameAddress
     lda [CallList],y
     clc
@@ -12,6 +28,13 @@
     sta NamePointer
     ldy #NameAddress + 2
     lda [CallList],y
+.if ROM_VERSION = 3
+    adc #0
+    sta NamePointer + 2
+    jsr CheckName
+    rep #%00110000
+    bcc CheckOwn
+.else
     sta NamePointer + 2
     sep #%00110000
     .a8
@@ -28,6 +51,7 @@
     lda [NamePointer],y
     cmp #EVERY_ZONE
     beq CheckOwn
+.endif
     lda #ERROR_BAD_NAME
     bra Finish
 
@@ -42,14 +66,25 @@
     .a16
     .i16
     beq CheckNetwork
+.if ROM_VERSION = 3
+    jsr FindOwnName
+    bne NameExists
+    jsr AddName
+.else
     jsr AddName
     lda #0
+.endif
     bra Finish
 
     ;; Looks for the name in this node, and then on the network.
     CheckNetwork:
     jsr FindOwnName
     beq LookUpName::StartLookup
+.if ROM_VERSION = 3
+
+    ;; This node has the name.
+    NameExists:
+.endif
     lda #ERROR_NAME_EXISTS
     bra Finish
 
@@ -65,6 +100,84 @@
     jmp TimeLookup::RunNameCompletion
 .endproc
 
+.if ROM_VERSION = 3
+;; Looks whether a string has 1 to 32 letters.
+;; In: NamePointer = the name, Y = the string's offset, A = 8 bits wide, X = 8 bits wide
+;; Out: carry = set when it has not, A = the string's length
+.proc CheckString
+    .a8
+    .i8
+    lda [NamePointer],y
+    beq NotGood
+    cmp #LETTERS_MOST + 1
+    bcs NotGood
+    clc
+    rts
+
+    ;; It has none, or too many.
+    NotGood:
+    sec
+    rts
+.endproc
+
+;; Looks at the lengths of a name's three strings. The zone may be empty.
+;; In: NamePointer = the name
+;; Out: carry = set when one is wrong, A = 8 bits wide, X = 8 bits wide
+.proc CheckStrings
+    sep #%00110000
+    ldy #0
+    jsr CheckString
+    bcs Return
+    ldx #1
+    ldy #0
+    jsr FindTupleEnd::SkipStrings
+    jsr CheckString
+    bcs Return
+    ldx #1
+    jsr FindTupleEnd::SkipStrings
+    lda [NamePointer],y
+    cmp #LETTERS_MOST + 1
+
+    ;; Returns.
+    Return:
+    rts
+.endproc
+
+;; Looks whether a name is one for a socket of this node: its zone has to be "*".
+;; In: NamePointer = the name
+;; Out: carry = set when it is not
+.proc CheckName
+    sep #%00110000
+    ldy #0
+    ldx #2
+    jsr FindTupleEnd::SkipStrings
+    tay
+    rep #%00110000
+    .a16
+    .i16
+    lda [NamePointer],y
+    cmp #EVERY_ZONE
+    bne NotGood
+    jsr CheckStrings
+    bcc Return
+
+    ;; It is not.
+    NotGood:
+    sec
+
+    ;; Returns.
+    Return:
+    rts
+.endproc
+
+;; Ends a lookup of a name whose strings are not good.
+.proc RefuseName
+    rep #%00110000
+    lda #ERROR_BAD_NAME
+    bra RegisterName::Finish
+.endproc
+
+.endif
 ;; LookupName, call $10: finds the sockets with a name, on the network.
 ;; In: CallList = the list
 ;; Out: A = 16 bits wide
@@ -81,6 +194,17 @@
 
     ;; Clears the list's result: the count of names, or the socket.
     ClearResult:
+.if ROM_VERSION = 3
+    phy
+    ldy #NameAddress
+    lda [CallList],y
+    sta NamePointer
+    iny
+    iny
+    lda [CallList],y
+    sta NamePointer + 2
+    ply
+.endif
     sep #%00110000
     .a8
     .i8
@@ -92,8 +216,21 @@
     StartLookup:
     .a16
     .i16
+.if ROM_VERSION = 3
+    sep #%00110000
+    jsr CheckStrings
+    bcs RefuseName
+    rep #%00110000
+    lda LookupList + 1
+    beq HoldWork
+    jmp RegisterName::Busy
+
+    ;; None is on its way.
+    HoldWork:
+.else
     lda LookupList + 1
     bne RegisterName::Busy
+.endif
     jsr HoldNetworkWork
     lda #CALL_IS_LOOKING
     ldy #ListResult
@@ -135,6 +272,23 @@
     .i8
     lda LookupList
     sta CallList
+.if ROM_VERSION = 3
+    rep #%00110000
+    .a16
+    lda LookupTimer + ListResult
+    cmp #ERROR_TIMER_CANCELLED
+    bne CountTry
+
+    ; <CancelLookup> stopped the timer.
+    stz LookupTimer
+    lda #ERROR_LOOKUP_CANCELLED
+    bra EndLookup
+
+    ;; Counts one try less.
+    CountTry:
+    sep #%00110000
+    .a8
+.endif
     ldy #LookupRetriesLeft
     lda [CallList],y
     beq LastTime
@@ -167,6 +321,9 @@
     beq Good
     bcs NotFound
     jsr AddName
+.if ROM_VERSION = 3
+    bra EndLookup
+.endif
 
     ;; No error: the name is free, or the names that came are all.
     Good:
@@ -192,6 +349,13 @@
 
     ;; Runs the program's routine.
     RunNameCompletion:
+.if ROM_VERSION = 3
+    ; Only for a call that goes on alone. The two exchanges look at the low byte.
+    lda [CallList]
+    xba
+    xba
+    bpl NoRoutine
+.endif
     ldy #ListCompletion
     lda [CallList],y
     sta NetworkRoutine
@@ -269,8 +433,18 @@
 
     ; Carry is set for RegisterName, whose name comes after 9 bytes.
     cpx #CALL_REGISTER_NAME
+.if ROM_VERSION = 3
+    bne ClearCarry
+    adc #NameEntityName - 1
+    bra SetName
+
+    ;; The address stays as it is.
+    ClearCarry:
+    clc
+.else
     bne SetName
     adc #NameEntityName - 1
+.endif
 
     ;; Sets the name.
     SetName:
@@ -278,6 +452,9 @@
     sta LookupBuffers + 14
     ldy #NameAddress + 2
     lda [CallList],y
+.if ROM_VERSION = 3
+    adc #0
+.endif
     sta NamePointer + 2
     sta LookupBuffers + 16
     sep #%00110000
@@ -513,6 +690,10 @@
     sta ResultPointer
     bcc NextKept
     inc ResultPointer + 1
+.if ROM_VERSION = 3
+    bne NextKept
+    inc ResultPointer + 2
+.endif
     bra NextKept
 
     ;; Adds the name when there is room.
@@ -609,6 +790,7 @@
 
 ;; Puts a name in <OwnNames>, with a number that no other name of the same socket has.
 ;; In: CallList = the list of <RegisterName>
+;; Out: A = in ROM 03 0 or the error
 .proc AddName
     jsr HoldNetworkWork
     sep #%00110000
@@ -643,7 +825,16 @@
     ldx NameNumber
 
     ; The number is in use when both are the same: tries the next.
+.if ROM_VERSION = 3
+    bne CheckSocketOfEntry
+    lda #ERROR_TOO_MANY_NAMES
+    brl ReleaseWork
+
+    ;; Looks at the socket.
+    CheckSocketOfEntry:
+.else
     beq CheckEntry
+.endif
     cmp NameSocket
     beq NextNumber
 
@@ -689,6 +880,13 @@
     rep #%00110000
     .a16
     .i16
+.if ROM_VERSION = 3
+    lda #0
+
+    ;; Returns with A.
+    ReleaseWork:
+    rep #%00110000
+.endif
     jsr ReleaseNetworkWork
     rts
 .endproc
@@ -719,6 +917,11 @@
     lda NameEntry
     adc #OwnNameText
     sta NameEntry
+.if ROM_VERSION = 3
+    lda NameEntry + 2
+    adc #0
+    sta NameEntry + 2
+.endif
     sep #%00110000
     .a8
     .i8
@@ -759,6 +962,11 @@
     lda NameEntry
     sbc #OwnNameText
     sta NameEntry
+.if ROM_VERSION = 3
+    lda NameEntry + 2
+    sbc #0
+    sta NameEntry + 2
+.endif
     lda #1
     rts
 
@@ -773,6 +981,11 @@
     lda NameEntry
     sbc #OwnNameText
     sta NameEntry
+.if ROM_VERSION = 3
+    lda NameEntry + 2
+    sbc #0
+    sta NameEntry + 2
+.endif
     ldy #2
     lda [NameEntry],y
     tax
@@ -797,6 +1010,16 @@
     ldy #RemoveAddress + 2
     lda [CallList],y
     sta NamePointer + 2
+.if ROM_VERSION = 3
+    jsr CheckName
+    rep #%00110000
+    bcc FindName
+    lda #ERROR_BAD_NAME
+    jmp Finish
+
+    ;; Looks for it.
+    FindName:
+.endif
     jsr FindOwnName
     beq NotFound
     lda OwnNames
@@ -949,6 +1172,9 @@
     inx
     inx
     lda NameEntry + 2
+.if ROM_VERSION = 3
+    adc #0
+.endif
     sta ReplyBuffers,x
     inx
     inx

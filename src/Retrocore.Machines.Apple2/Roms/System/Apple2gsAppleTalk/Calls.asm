@@ -1,78 +1,5 @@
 ; retrocore: style=strict
-;; The calls of the network, and its start ($1C00-$1E32).
-
-;; The entries of the network's code: the jump to <PrepareNetwork>, which the start of the machine calls, and two more.
-;; Entry:
-;;   ResetEntry = the same for <ResetNetwork>, which Control-Reset calls
-;;   FarEntry = <PrepareNetwork> for a jsl
-.proc NetworkEntries
-    jmp PrepareNetwork
-
-    ;; The entry for Control-Reset.
-    ResetEntry:
-    jmp ResetNetwork
-
-    ;; The entry for a jsl. Nothing in the ROM calls it.
-    FarEntry:
-    jsr PrepareNetwork
-    rtl
-.endproc
-
-;; The calls: for each number the address of its routine with its bank, and the bytes of page zero from <PreviousEntry>
-;; on that it uses. <CallNetwork> keeps the 8 bytes before them for each call. The calls that are 0 here are in the code
-;; that AppleShare's software loads.
-CallTable:
-    .dword 0
-    .word StartNetwork
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word GetNetworkInfo
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word GetPacketHeaders
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word StartTimer
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word StopTimer
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word StartFromNetwork
-    .byte .bankbyte(FIRMWARE_BANK), 0
-    .word WriteLink
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word ReadPacketBuffer
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word AttachProtocol
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word DetachProtocol
-    .byte .bankbyte(FIRMWARE_BANK), 16
-    .word OpenSocket
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word CloseSocket
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word SendDatagram
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word RegisterName
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word RemoveName
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word LookUpName
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word LookUpName::ConfirmName
-    .byte .bankbyte(FIRMWARE_BANK), 14
-    .word SendRequest
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word CancelRequest
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word OpenResponder
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word CloseResponder
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word ListenForRequest
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .word SendResponse
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .dword 0
-    .word ReleaseTransaction
-    .byte .bankbyte(FIRMWARE_BANK), 32
-    .assert * = CallTable + CALL_TABLE_SIZE, "The table has CALL_TABLE_SIZE bytes."
+;; The calls of the network, and its start ($1C72-$1E32).
 
 ;; Makes one of the network's calls, as <CallTable> has them. It keeps the part of page zero that the call uses, and
 ;; waits for the end of a call that is not to go on alone.
@@ -94,6 +21,10 @@ CallTable:
     pha
 
     ; Two reads, so that the RAM can be written.
+.if ROM_VERSION = 3
+    and #~(READ_AUXILIARY | WRITE_AUXILIARY) & $FF
+    sta a:StateRegister
+.endif
     lda a:RamBank2
     lda a:RamBank2
     lda a:SpeedRegister
@@ -137,7 +68,16 @@ CallTable:
     pei (CallList + 2)
     pei (CallList)
     phb
+.if ROM_VERSION = 3
+    jsl IncrementBusyVector
+    jsr EnterNetworkStack
     jsl l:FIRMWARE_BANK + RunCall
+    rep #%00110000
+    jsr LeaveNetworkStack
+    jsl DecrementBusyVector
+.else
+    jsl l:FIRMWARE_BANK + RunCall
+.endif
     plb
     rep #%00110001
     pla
@@ -323,7 +263,7 @@ CallTable:
 .endproc
 
 ;; Makes the network's memory ready for its first call: <NetworkStack>, <CallVectors>, <StartList> and the jumps at
-;; $E11000. The network itself starts with call 1.
+;; $E11000. The network itself starts with call 1. It is far in ROM 03 alone, where a jsl gets to it.
 ;; The data bank and the widths of the registers stay as they were.
 .proc PrepareNetwork
     php
@@ -336,6 +276,9 @@ CallTable:
     .i16
     lda #NETWORK_STACK_START
     sta NetworkStack
+.if ROM_VERSION = 3
+    stz ProtocolsStarted
+.endif
     lda #0
     sta CallVectors
     ldx #CallVectors
@@ -345,19 +288,58 @@ CallTable:
     ldx #CallTable
     ldy #CallVectors
     lda #CALL_TABLE_SIZE - 1
+.if ROM_VERSION = 3
+    mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
+    ldx #CancelCalls
+    ldy #CallVectors + 4 * CALL_CANCEL_TIMER
+    lda #CANCEL_CALLS_SIZE - 1
+    mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
+
+    ; The jumps to the page of the slot that has the network.
+    lda l:NetworkPort
+    and #$00FF
+    ora #SLOT_PAGES
+    sta NetworkCallRoutine + 2
+    sta NetworkCallNative + 2
+    sta NetworkPascalVector + 2
+    lda #JML_OPCODE
+    ora #SLOT_CALL_ROUTINE << 8
+    sta NetworkCallRoutine
+    lda #JML_OPCODE
+    ora #SLOT_CALL_NATIVE << 8
+    sta NetworkCallNative
+    lda #JML_OPCODE
+    ora #SLOT_NO_PASCAL << 8
+    sta NetworkPascalVector
+    lda #RTL_OPCODE
+    sta QuarterSecondHook
+    lda #0
+    sta QuarterSecondHook + 2
+    ldx #StartLists
+.else
     mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
     ldx #StartLists
+.endif
     ldy #StartList
     lda #START_LISTS_SIZE - 1
     mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
     ldx #NetworkVectors
     ldy #.loword(NetworkControlVector)
     lda #NETWORK_VECTORS_SIZE - 1
+.if ROM_VERSION = 3
+    mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
+    lda l:FIRMWARE_BANK + PacketJump
+    sta NetworkPacketVector
+    lda l:FIRMWARE_BANK + PacketJump + 2
+    sta NetworkPacketVector + 2
+    jsr EmptyPacketQueue
+.else
     mvn .bankbyte(FIRMWARE_BANK), .bankbyte(NETWORK_BANK)
     lda #JML_OPCODE | <GivePackets << 8
     sta NetworkPacketVector
     lda #>GivePackets | .bankbyte(FIRMWARE_BANK) << 8
     sta NetworkPacketVector + 2
+.endif
     jsr LeaveNetworkMemory
     .a8
     .i8
@@ -365,18 +347,33 @@ CallTable:
     plp
     .a16
     .i16
+.if ROM_VERSION = 3
+    rtl
+.else
     rts
+.endif
 .endproc
 
+.if ROM_VERSION = 3
+;; The jump that <PrepareNetwork> puts at <NetworkPacketVector>.
+PacketJump:
+    jml FIRMWARE_BANK + GivePacketsFar
+
+.endif
 ;; The first of the jumps at $E11000. The first two return until AppleShare's software puts its code there.
 NetworkVectors:
     ; <NetworkControlVector>, and the one for BASIC.
     .byte RTL_OPCODE, 0, 0, 0
     .byte RTL_OPCODE, 0, 0, 0
+.if ROM_VERSION = 3
+    ; <NetworkPascalVector>, which <PrepareNetwork> has set. It returns at once now.
+    .byte RTL_OPCODE, 0, 0, 0
+.else
     ; The one for Pascal, whose bank is 0.
     .byte JML_OPCODE
     .word NetworkNoPascal
     .byte 0
+.endif
     ; Runs a program's routine.
     .byte JML_OPCODE
     .word RunRoutine

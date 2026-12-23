@@ -30,8 +30,13 @@ TIME_COLUMN = 23
 ;; The line of the top of the frame around the time.
 TIME_LINE = 5
 
+.if ROM_VERSION = 3
+;; The line of the first half of the slots' warning.
+WARNING_LINE = 16
+.else
 ;; The line of the first half of the slots' warning.
 WARNING_LINE = 15
+.endif
 
 ;; Moves the cursor to the start of a line of a screen of 40 columns, or of 40 in the middle of 80.
 ;; In: Y = the line
@@ -344,6 +349,29 @@ NextColumn:
 ;; The unit of the RAM disk's settings, 32 KB.
 RAM_DISK_UNIT = $8000
 
+.if ROM_VERSION = 3
+;; The rows of the RAM disk's screen.
+.enum RamDiskRows
+    ;; The size to select.
+    Minimum
+    ;; The largest size that can be selected.
+    Largest
+    ;; An empty row.
+    Blank
+    ;; The heading "RAM Status".
+    Status
+    ;; The RAM disk's size.
+    Size
+    ;; The memory in use.
+    Used
+    ;; The free memory.
+    Free
+    ;; Another empty row.
+    Blank2
+    ;; Whether the next reset makes the RAM disk again.
+    Resize
+.endenum
+.else
 ;; The rows of the RAM disk's screen.
 .enum RamDiskRows
     ;; The smallest size.
@@ -363,6 +391,7 @@ RAM_DISK_UNIT = $8000
     ;; The free memory.
     Free
 .endenum
+.endif
 
 ;; Prints the kilobytes of a row of the RAM disk's screen, unless it has none.
 ;; In: X = the row
@@ -370,6 +399,20 @@ RAM_DISK_UNIT = $8000
 .proc PrintRowKilobytes
     jsr GetRowValue::Row
     tay
+.if ROM_VERSION = 3
+    txa
+    .assert RamDiskRows::Minimum = 0, "The size to select is row 0."
+    beq Multiply
+    rep #%00100000
+    .a16
+    cpx #RamDiskRows::Largest
+    beq GetLargest
+    cpx #RamDiskRows::Size
+    beq GetSize
+    cpx #RamDiskRows::Used
+    beq GetUsed
+    cpx #RamDiskRows::Free
+.else
     rep #%00100000
     .a16
     cpx #RamDiskRows::Largest
@@ -380,6 +423,7 @@ RAM_DISK_UNIT = $8000
     cpx #RamDiskRows::Used
     beq GetUsed
     cpx #RamDiskRows::Free
+.endif
     beq GetFree
     sep #%00110000
     Done:
@@ -533,17 +577,77 @@ DECIMAL_DIGITS = 5
     rts
 .endproc
 
-;; Finds whether slots 1, 2 and 7 all have their built-in firmware, on the slots' screen: the AppleTalk network, slot
-;; 7's, needs one of the ports. It prints a warning for that, or clears its lines.
-;; Out: carry = set when they do
+;; Finds whether the slots' screen may not be left, and prints a warning for that, or clears its lines. The AppleTalk
+;; network, slot 7's, needs one of the ports: in ROM 01 slots 1, 2 and 7 may not all have their built-in firmware. In
+;; ROM 03 slot 7 or the startup slot may not have AppleTalk without slot 1 or 2, nor may both of those. There this also
+;; clears the flag of a port on the port's own screen.
+;; Out: carry = set when it may not be left
 .proc CheckPorts
     lda Panel::Screen
+.if ROM_VERSION = 3
+    ; A port's screen clears the byte for its port, and shows fewer rows with AppleTalk.
+    cmp #Screens::Printer
+    bne CheckModem
+    lda #0
+    sta PrinterPortFlag
+    jsr SetScreenRows
+    lda SettingPrinterDevice
+    cmp #DEVICE_APPLETALK
+    bne Good
+    jsr ClearRows
+
+    ;; Does the same for the modem port.
+    CheckModem:
+    cmp #Screens::Modem
+    bne CheckSlots
+    lda #0
+    sta ModemPortFlag
+    jsr SetScreenRows
+    lda SettingModemDevice
+    cmp #DEVICE_APPLETALK
+    bne Good
+    jsr ClearRows
+
+    ;; Looks at the slots.
+    CheckSlots:
+    lda Panel::Screen
+.endif
     cmp #Screens::Slots
+.if ROM_VERSION = 3
+    bne ClearWarning
+
+    ; Both ports cannot have AppleTalk.
+    lda SettingSlots + 1
+    cmp #SLOT_APPLETALK
+    bne CheckNetworkPort
+    eor SettingSlots + 2
+    bne CheckNetworkPort
+    lda #MESSAGE_NETWORK_WARNING
+    ldy #WARNING_LINE
+    bra PrintWarning
+
+    ;; AppleTalk in slot 7, or as the startup slot, needs it in one of the ports.
+    CheckNetworkPort:
+    lda SettingSlots + 7
+    beq NeedNetwork
+    lda SettingStartup
+    cmp #STARTUP_APPLETALK
+    bne ClearWarning
+
+    ;; Looks for it there.
+    NeedNetwork:
+    lda #SLOT_APPLETALK
+    cmp SettingSlots + 1
+    beq ClearWarning
+    cmp SettingSlots + 2
+    beq ClearWarning
+.else
     bne Good
     lda SettingSlots + 1
     ora SettingSlots + 2
     ora SettingSlots + 7
     bne ClearWarning
+.endif
     lda #MESSAGE_PORT_WARNING_1
     ldy #WARNING_LINE
     jsr PrintWarning
@@ -573,6 +677,17 @@ DECIMAL_DIGITS = 5
     ;; The slots are good.
     Good:
     clc
+.if ROM_VERSION = 3
+    rts
+.endproc
+
+;; Clears the rows below the ones that a port with AppleTalk has, and prints the frame again. It leaves a value in A
+;; that is not one of <Screens>.
+.proc ClearRows
+    ldy #FIRST_ROW_LINE + NETWORK_PORT_ROWS
+    jsr ClearFromLine
+    jsr PrintScreenFrame
+.endif
     rts
 .endproc
 
@@ -703,6 +818,7 @@ RamDisk:
 ;; In: Panel::Row = the row
 ;; Keeps: A, X
 ;; Entry:
+;;   PrintLowMessage = prints message A, which is the row's value. X and A are on the stack
 ;;   Finish = clears the rest of the line, and marks a standard value. X and A are on the stack
 .proc PrintValue
     pha
@@ -730,7 +846,27 @@ RamDisk:
     PrintName:
     clc
     adc [Panel::ValueMessages],y
+.if ROM_VERSION = 3
+    ; The slots' names are in messages $100 and up.
+    ldx Panel::Screen
+    cpx #Screens::Slots
+    bne PrintLowMessage
+    pha
+    lda #1
+    xba
+    pla
+    rep #%00110000
+    jsr PrintMessage::Message16
+    bra CheckStandard
+
+.endif
+
+    ;; Prints message A.
+    PrintLowMessage:
     jsr PrintMessage
+
+    ;; Gets the setting again.
+    CheckStandard:
     ldx Panel::Row
     ldy Panel::RowSettings,x
 
@@ -756,13 +892,27 @@ RamDisk:
     ;; In: zero = set for the check mark, clear for a blank
     Print:
     php
+.if ROM_VERSION != 3
     lda #' '
+.endif
     ldx #CHECK_COLUMN
     ldy CV
     jsr MoveToLine::Column
     plp
+.if ROM_VERSION = 3
+    bne PrintNoMark
+    jsr IsDeviceRow
+    beq PrintNoMark
+    lda #MOUSETEXT_CHECK
+    bra PrintMark
+
+    ;; Prints a blank.
+    PrintNoMark:
+    lda #' '
+.else
     bne PrintMark
     lda #MOUSETEXT_CHECK
+.endif
 
     ;; Prints A.
     PrintMark:
@@ -865,6 +1015,27 @@ RamDisk:
     jmp ApplyDisplay
 .endproc
 
+.if ROM_VERSION = 3
+;; Prints X + 1 of the character $41, MouseText's open apple, then goes on with <MarkStandard::Print>, or returns when
+;; bit 7 of <Panel::Screen> is set, which no screen has. Nothing calls it.
+.proc PrintApples
+    phx
+    lda #MOUSETEXT_OPEN_APPLE
+    jsr CallCharacterOut
+    plx
+    dex
+    bpl PrintApples
+    lda Panel::Screen
+    bmi Done
+    plp
+    jmp MarkStandard::Print
+
+    ;; Returns.
+    Done:
+    rts
+.endproc
+.endif
+
 ;; Prints the RAM disk's rows.
 .proc PrintRamDiskRows
     ldy #FIRST_ROW_LINE
@@ -883,6 +1054,12 @@ RamDisk:
     beq CheckSetting
     cmp #RamDiskRows::Status
     beq CheckSetting
+.if ROM_VERSION = 3
+    cmp #RamDiskRows::Blank2
+    beq CheckSetting
+    cmp #RamDiskRows::Resize
+    beq PrintResize
+.endif
     lda #'K'
     jsr CallCharacterOut
     lda 2,s
@@ -895,8 +1072,10 @@ RamDisk:
     lda 2,s
     tax
     lda 1,s
+.if ROM_VERSION != 3
     cpx #RamDiskRows::Maximum
     beq Mark
+.endif
     cpx #RamDiskRows::Minimum
     bne Next
 
@@ -915,6 +1094,23 @@ RamDisk:
     cpx Panel::RowCount
     bcc NextRow
     rts
+.if ROM_VERSION = 3
+
+    ;; Prints "No" or "Yes" in the last row, which ends the screen: <PrintValue> pulls what this row pushed.
+    PrintResize:
+    lda SettingRamDiskMinimum + 1
+    bne PrintYes
+    lda #MESSAGE_NO
+    bra PrintAnswer
+
+    ;; Prints "Yes".
+    PrintYes:
+    lda #MESSAGE_YES
+
+    ;; Prints A.
+    PrintAnswer:
+    jmp PrintValue::PrintLowMessage
+.endif
 .endproc
 
 ;; The rows of the clock's screen.

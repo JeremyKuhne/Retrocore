@@ -136,13 +136,19 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. For ROM 01, their source, `$86BB`-`$C0FF` of bank `$FF`, is
-[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the Control Panel with
-its messages, the dispatcher, the Monitor's commands with the disassembler and the mini-assembler, the text screen, the
-clock and its battery-powered memory, the interrupt handler, the startup screen, the mouse firmware, the Toolbox's
-Scheduler and the printing of messages. The debugger shows it in bank `$FF`. A few more functions are in the 80-column
-firmware, whose source is there for every ROM. Stepping into any other function of ROM 00 and 03 goes on in the
-disassembly.
+functions. For ROMs 01 and 03, their source is
+[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm), `$86BB`-`$C0FF` of ROM
+01's bank `$FF` and `$7600`-`$C0FF` of ROM 03's: the Control Panel with its messages, the dispatcher, the Monitor's
+commands with the disassembler and the mini-assembler, the text screen, the clock and its battery-powered memory, the
+interrupt handler, the startup screen, the mouse firmware and the printing of messages. ROM 01 also has the Toolbox's
+Scheduler there, and ROM 03 GS/OS's data mover and its calls for the speed and the slots. The debugger shows it in bank
+`$FF`. A few more functions are in the 80-column firmware, whose source is there for every ROM. Stepping into any other
+function of ROM 00 goes on in the disassembly. [Its log](conversions/Apple2gsFunctions.md) lists what the documents do
+not say, and Apple's bugs.
+
+ROM 03 plays a sound with the names of its makers. That is
+[`Apple2gsSamples.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSamples.asm), `$1000`-`$3BFF` of bank
+`$FF`.
 
 ## The 80-column firmware
 
@@ -165,10 +171,11 @@ log](conversions/Apple2gsSerial.md) lists where it differs from the *Firmware Re
 
 ## The 3.5-inch disk firmware
 
-ROM 01's driver of the 3.5-inch drives, which SmartPort calls, is
-[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$5600`-`$653F` of bank `$FF`. It has the
-commands, formatting, the hooks and marks that a program can change, and reading and writing the fields of a track.
-[Its log](conversions/Apple2gsDisk35.md) lists where it differs from the *Firmware Reference*.
+The driver of the 3.5-inch drives, which SmartPort calls, is
+[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$5600`-`$653F` of ROM 01's
+bank `$FF`, and `$3C00`-`$55FF` of ROM 03's. It has the commands, formatting, the hooks and marks that a program can
+change, and reading and writing the fields of a track. [Its log](conversions/Apple2gsDisk35.md) lists where it differs
+from the *Firmware Reference*.
 
 ## The SmartPort firmware
 
@@ -195,11 +202,12 @@ do that the documents do not say.
 
 ## AppleTalk
 
-ROM 01's protocols of the AppleTalk network, which a program calls through `$E11014` and which can start the machine
-from a server, are [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm):
-`$1C00`-`$3DFF` of bank `$FF`. [Its log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do
-not say, and Apple's bugs. The calls run on the emulated machine, but it has no other nodes: the serial chip does not
-receive the network's packets.
+The protocols of the AppleTalk network, which a program calls through `$E11014` and which can start the machine from a
+server, are [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm):
+`$1C00`-`$3DFF` of ROM 01's bank `$FF`, and `$D8F0`-`$FFFF` of ROM 03's bank `$FD`. [Its
+log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do not say, and
+Apple's bugs. The calls run on the emulated machine, but it has no other nodes: the serial chip does not receive the
+network's packets.
 
 ## The sound tools
 
@@ -271,8 +279,7 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- The source of the rest of ROM 03: the 3.5-inch disk firmware, AppleTalk, the Monitor's functions, and the tool sets
-  that ROM 01 has in bank `$FE`. ROM 00 has only AppleSoft, the Monitor and the 80-column firmware. ROM 01's is
-  complete.
+- The source of the rest of ROM 03: the tool sets that ROM 01 has in bank `$FE`, and small parts of banks `$FC` and
+  `$FD`. ROM 00 has only AppleSoft, the Monitor and the 80-column firmware. ROM 01's is complete.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.

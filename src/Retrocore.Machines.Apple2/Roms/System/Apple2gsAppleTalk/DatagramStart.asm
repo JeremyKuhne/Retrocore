@@ -85,6 +85,8 @@ AskBridgesBuffers:
 ;; The datagram with the question: from socket 1 to socket 1, of kind 5, with one byte of 1.
 AskBridges:
     .byte 0, SHORT_HEADER_SIZE + 1, 1, 1, 5, 1
+.if ROM_VERSION != 3
 
     ; Unused, up to the sound tools.
     .res $3E00 - *, 0
+.endif

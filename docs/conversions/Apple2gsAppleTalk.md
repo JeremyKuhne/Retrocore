@@ -1,7 +1,8 @@
 # The Apple IIgs's AppleTalk code: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm` and its folder: the protocols of the network in ROM
-01's bank `$FF`, `$1C00`-`$3DFF`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm` and its folder: the protocols of the network, in ROM
+01's bank `$FF`, `$1C00`-`$3DFF`, and in ROM 03's bank `$FD`, `$D8F0`-`$FFFF`. It is written by the SDK from the ROM's
+bytes; no Apple listing of it is known.
 `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsAppleTalkTests` makes most
 of the calls in the ROMs, reads the packets that go out, and puts other nodes' packets in the firmware's queue.
 
@@ -11,12 +12,16 @@ errors; *Inside AppleTalk* for the protocols and their packets; Apple's *AppleTa
 
 ## Decisions
 
-- N1. ROM 01 only, as `Apple2gsAdb.asm`. The root refuses the other ROMs, which have other revisions of the code.
+- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
+  refuses ROM 00, which has another revision of the code. ROM 03 has the datagrams and the names first.
 - N2. The routines have Retrocore's names. A call's comment starts with Apple's.
 - N3. A list is an entry of the firmware's own linked lists while its call runs, so the offsets in a list are named once
   for the calls that share them: `RequestSocket` is a request's, a listener's, a response's and a transaction's.
+- N4. What ROM 03 has at `$D816`-`$D8EF` before this code finds the ROM's own resources, and is not part of it.
 
 ## Found in the code
+
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
 
 What differs from the guide:
 
@@ -26,15 +31,20 @@ What differs from the guide:
 - `SendATPResp` with data that is too long gives `$0305`, where the guide has `$0501`. ROMs 00 and 03 do so too.
 - `GetInfo` has the version `$10`, and does not give the node's number. ROM 03 gives the number.
 - The calls that the guide gives for AppleShare's sessions, files, printers and zones are not in the ROM, nor is
-  `AddATPResp`. Their entries are 0 until AppleShare's software comes, and give `$0101`.
+  `AddATPResp`. Their entries are 0 until AppleShare's software comes, and give `$0101`. ROM 03 adds `CancelTimer` and
+  `NBPKill` alone.
 
 Bugs:
 
 - `GetGlobal` does not return: it pulls the flags off the stack twice, the second time from its return address. ROM 00
   does so too, and ROM 03 returns. The code would give the length of the packet in the list, at offset 8, and not after
   the 16 bytes in the buffer, where the guide has it.
+- `RemoveProt` pulls its flags twice too, so it cannot return. ROM 03 corrects it.
+- `RunListRoutine` pulls the offset of the list that it walks off the stack, and does not store it. ROM 03 does.
+- A socket that has a name with each of the 255 numbers leaves `AddName` in a loop. ROM 03 gives `$0401`.
+- `SendDataPacket` with a first buffer of 0 bytes sends 65,536. ROM 03 goes on with the next buffer.
 - `SendATPReq` with data that is too long gives `$0501` and leaves the network's work held. After it no packet comes to
-  a program and no timer ends. ROM 00 does so too. ROM 03 gives `$0508` and goes on.
+  a program and no timer ends. ROM 00 does so too. ROM 03 gives `$0508` after its last try, and goes on.
 - A request that is to happen exactly once is kept so that a second copy of it does not reach the program. Until the
   program responds or a second copy comes, the time for that is what the memory had: 0 at first, or what an older
   transaction had left. With 0 the next quarter-second forgets the request, and `SendATPResp` gives `$0503` then. ROM 03
@@ -57,11 +67,32 @@ Other facts:
 - The link finds out whether the line is quiet with the registers of the mouse's movement, `$C044` and `$C045`.
 - The start of the machine from the network looks for a server of the type `Apple //gs`, in the own zone, and asks it
   for blocks of 512 bytes. Each block's request has 1 and the block's number as its user bytes.
-- Nothing calls the entry at `$1C06`, the far entry of `UnlinkEntry`, or uses the table `SpareFields`.
+- Nothing calls the far entry of `PrepareNetwork` at `$1C06` or the one of `UnlinkEntry`, or uses the table
+  `SpareFields`.
+
+ROM 03:
+
+- The network can have either serial port, as the settings of slots 1 and 2 say. `PrepareNetwork` makes jumps at
+  `$E11042` and `$E11046` to the page of that slot, for the programs' routines.
+- It holds the Scheduler's busy flag while it works, and works on a stack from `$01A0` down when the program's own is
+  below that. What the stack had there waits in bank `$E1`.
+- The packets that come in an interrupt go to their protocols with the main memory's stack and page zero, also when the
+  program has the auxiliary ones.
+- `CountTicks` compares the quarter-seconds that it counted with the clock every 10 seconds, and adds those that no
+  interrupt counted. The first time it compares the low byte of the clock's seconds with 0, since `StartNetwork`
+  clears the second that it just kept, so it may add up to 255 seconds.
+- `ReadBuffer` copies to a buffer that goes past the end of its bank.
+- The names are checked: their object and their type have to have 1 to 32 letters, and a zone at most 32.
+- `SendATPReq` gives `$0501` only for more than `$0578` bytes. The protocol has 578, so the number was probably meant to
+  be decimal: what is between the two gives `$0508` after the last try.
+- `LAPWrite` refuses a kind of packet that is 0 or one of the link's own, but leaves the network's work held then.
+- `StartFromNetwork` takes the wrong byte for the slot when no server answers: 0, and not the slot's page.
+- A packet of the link's own that answers another goes out without the pulse and the wait that start a frame.
 
 ## Not checked
 
 The emulator's serial chip has no SDLC frames, so it sends the bytes of a packet, but receives none. What follows a
 packet's first byte has not run: `HandleLinkInterrupt`, `StorePacket` and `ReadLine`. The tests put packets where that
-code would. Nor have the start of the machine from a server, `StartFromNetwork`, and `RemoveProt`, in `DetachProtocol`;
-`LAPWrite`, `ReadBuffer` and `AttachProt` ran only as the firmware's own calls use them.
+code would. Nor have the start of the machine from a server, `StartFromNetwork`, `RemoveProt`, in `DetachProtocol`, and
+ROM 03's `GiveInterruptPackets`; `ReadBuffer` and `AttachProt` ran only as the firmware's own calls use them.
+`LAPWrite` ran that way too, and a test calls it with a wrong kind.

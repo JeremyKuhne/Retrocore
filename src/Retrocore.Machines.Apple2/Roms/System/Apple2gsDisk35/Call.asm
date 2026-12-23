@@ -9,7 +9,8 @@
 ;; In: ParameterCount = its count of parameters, and the parameters from <BlockNumber>
 ;; In: BufferPointer = the buffer or the list
 ;; Out: carry = set for an error, A = the error or 0
-;; Out: X, Y = the count of bytes that a status or a read gives, low byte first
+;; Out: X, Y = the count of bytes that a status or a read gives, low byte first. ROM 03's is wrong for a read: see
+;;     <ReadBlockCommand>.
 ;; Out: DBR = $E1
 .proc CallDrives
     jsr Prepare
@@ -20,17 +21,23 @@
     cmp a:SmartPortValid
     beq RetryEject
     sta a:SmartPortValid
+.if ROM_VERSION != 3
     lda #DRIVE_CLEAR_SWITCHED
     jsr SendCommand
+.endif
     jsr ResetFormat
+.if ROM_VERSION != 3
     sec
     ror a:EjectPending
     lda #FIRST_SPIN_UP_TIME
     sta a:SpinUpTimes
     sta a:SpinUpTimes + 1
+.endif
     jsr ResetHooks
     jsr ResetMarks
+.if ROM_VERSION != 3
     jsr StartDrives
+.endif
     jsr DetectDrives
 
     ;; Tries again to eject a disk that did not come out.
@@ -51,6 +58,9 @@
 
     ; The error that a routine left counts, not its carry.
     lda a:ErrorCode
+.if ROM_VERSION = 3
+    sta a:LastError
+.endif
     beq Return
     sec
 
@@ -59,12 +69,17 @@
     rts
 .endproc
 
-;; Makes <FormatDisk> write two sides with an interleave of 4 again.
+;; Makes <FormatDisk> write two sides with an interleave of 4 again. In ROM 03 it also takes back both drives' format
+;; options.
 .proc ResetFormat
     lda #DEFAULT_INTERLEAVE
     sta a:Interleave
     lda #TWO_SIDES
     sta a:FormatSides
+.if ROM_VERSION = 3
+    stz a:ChosenFormats
+    stz a:ChosenFormats + 1
+.endif
     rts
 .endproc
 
@@ -112,6 +127,7 @@
     rts
 .endproc
 
+.if ROM_VERSION != 3
 ;; SmartPort's `Read`: a block with its 12 tag bytes before its 512.
 ;; In: Parameters = the block's number after the count of bytes
 ;; Its results are <ReadBlockCommand>'s.
@@ -130,3 +146,4 @@
     Return:
     rts
 .endproc
+.endif

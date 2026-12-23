@@ -43,7 +43,8 @@
 ;; Runs the Z command (function $8C): fills memory from A1 to A2 with a byte.
 ;;
 ;; It stores the byte at A1, and has <MoveMemory> copy each byte to the one after it. For a range of one byte the last
-;; address comes out below the first, and <MoveMemory> fills the whole bank.
+;; address comes out below the first: ROM 01's <MoveMemory> fills the whole bank then, and ROM 03's one byte more, but
+;; for the address $0000.
 ;; In: Address1 = the first address, Address2 = the last, TypedBank = the bank, Address4 = the byte
 .proc FillMemory
     lda TypedBank
@@ -71,6 +72,125 @@
     ; Falls into MoveMemory.
 .endproc
 
+;; The bits of <StateRegister> that stay while a command reads or writes memory: the others show RAM in the language
+;; card's area and the slots' ROMs, and leave the language card's bank to L.
+KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTERNAL_ROM)
+
+.if ROM_VERSION = 3
+;; Runs the M command (function $82): copies the bytes from A1 to A2 to A4 on, in any banks, upward, with `MoveInfo`.
+;; The range may end in a higher bank than it starts in.
+;;
+;; For an A2 below A1 in the same bank it copies one byte. The language card's area shows RAM meanwhile, with the bank
+;; that L gives.
+;; In: Address1 = the first address, TypedBank = its bank, Address2 = the last, EndBank = its bank, Address4 = the
+;;     destination, DestinationBank = its bank
+;; Out: Address2 = the count's low word, EndBank = TypedBank when it was below that, and one more when the count's low
+;;   word is 0
+.proc MoveMemory
+    lda StateRegister
+    cmp LanguageCardBank2ReadWrite
+    cmp LanguageCardBank2ReadWrite
+    pha
+    phb
+    and #KEPT_STATE
+    pha
+    lda SavedLanguageBank
+    asl a
+    asl a
+    ora 1,s
+    sta StateRegister
+    pla
+
+    ; The source and the destination.
+    rep #%00100000
+    .a16
+    phb
+    jsr SetFirmwareDataBank
+    ldx #0
+    phx
+    ldy a:TypedBank
+    phy
+    lda Address1
+    pha
+    phx
+    ldy a:DestinationBank
+    phy
+    lda Address4
+    pha
+
+    ; The count's high word: first the source's bank.
+    lda a:TypedBank
+    and #$00FF
+    pha
+    tax
+    cpx a:EndBank
+    beq SameBank
+    bcc GetCount
+    stx a:EndBank
+
+    ;; One byte.
+    OneByte:
+    lda #1
+    sec
+    bra StoreCount
+
+    ;; A2 must not be below A1.
+    SameBank:
+    lda Address2
+    cmp Address1
+    bcc OneByte
+
+    ;; The count is the difference and 1.
+    GetCount:
+    sec
+    lda Address2
+    sbc Address1
+    inc a
+
+    ;; Keeps its low word.
+    StoreCount:
+    sta Address2
+    bne GetHigh
+    inc a:EndBank
+
+    ;; Its high word: the carry is clear when A2 is below A1.
+    GetHigh:
+    lda a:EndBank
+    and #$00FF
+    sbc 1,s
+    and #$00FF
+    sta 1,s
+    lda Address2
+    pha
+    lda #MOVE_UP
+    pha
+    rep #%00110000
+    .i16
+    jsl FIRMWARE_BANK + MoveInfo
+    plb
+    sep #%00110000
+    .a8
+    .i8
+    jmp ReadMemory::Return
+.endproc
+.include "MoveInfo.asm"
+
+;; Starts <VerifyMemory> (function $83) for a range that may end in a higher bank than it starts in: the first part goes
+;; to the end of the first bank. It keeps the high byte of A2 twice, and A2's low byte is lost.
+.proc StartVerify
+    lda EndBank
+    cmp TypedBank
+    beq VerifyMemory
+    bcc VerifyMemory
+    lda Address2High
+    pha
+    pha
+    lda #$FF
+    sta Address2High
+    sta Address2
+    ; Falls into VerifyMemory.
+.endproc
+.else
 ;; Runs the M command (function $82): copies the bytes from A1 to A2 to A4 on, in any banks, upward.
 ;;
 ;; mvn has its banks in the instruction, so the code that copies is built on the stack, in bank $00, and an rtl goes to
@@ -159,10 +279,7 @@
 
 ;; The bytes of the code that <MoveMemory> builds: three loads, mvn and a jmp.
 BUILT_CODE_SIZE = 3 * 3 + 3 + 4
-
-;; The bits of <StateRegister> that stay while a command reads or writes memory: the others show RAM in the language
-;; card's area and the slots' ROMs, and leave the language card's bank to L.
-KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTERNAL_ROM)
+.endif
 
 ;; Runs the V command (function $83): compares the bytes from A1 to A2 with those from A4 on, and prints each one that
 ;; differs, with its address, and the other one in parentheses.
@@ -192,7 +309,53 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     ;; Goes on to the end of the range.
     Below:
     jsr NextInRangeAndTarget
+.if ROM_VERSION = 3
+    php
+
+    ; A4 has come to the next bank when it is 0.
+    lda Address4High
+    ora Address4
+    bne CheckEnd
+    lda DestinationBank
+    inc a
+    sta DestinationBank
+
+    ;; Goes on to A2, and then in the next bank.
+    CheckEnd:
+    plp
     bcc VerifyMemory
+    lda TypedBank
+    inc a
+    pha
+    beq Done
+    cmp EndBank
+    beq LastBank
+    bcs Done
+    pla
+    sta TypedBank
+    stz Address1High
+    stz Address1
+    lda #$FF
+    sta Address2High
+    sta Address2
+    bra VerifyMemory
+
+    ;; The last bank ends at the A2 that <StartVerify> kept. A1 stays where the bank before ended: at 0.
+    LastBank:
+    pla
+    sta TypedBank
+    pla
+    sta Address2
+    pla
+    sta Address2High
+    bra VerifyMemory
+
+    ;; The end.
+    Done:
+    pla
+.else
+    bcc VerifyMemory
+.endif
     rts
 .endproc
 
@@ -305,6 +468,10 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
 .proc StartPattern
     lda InputBuffer
     beq End
+.if ROM_VERSION = 3
+    lda TypedBank
+    sta PatternBank
+.endif
     phb
     pla
     sta TypedBank
@@ -328,8 +495,33 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     lda ProgramCounter
     dec a
     sta InputBuffer
+.if ROM_VERSION = 3
+    lda PatternBank
+    sta TypedBank
+.endif
     rts
 .endproc
+.if ROM_VERSION = 3
+
+;; Starts <FindPattern> (function $81) for a range that may end in a higher bank than it starts in: the first part goes
+;; to the end of the first bank.
+.proc StartFind
+    rep #%00100000
+    .a16
+    lda Address2
+    pha
+    sep #%00100000
+    .a8
+    lda EndBank
+    cmp TypedBank
+    beq FindPattern
+    bcc FindPattern
+    lda #$FF
+    sta Address2
+    sta Address2High
+    ; Falls into FindPattern.
+.endproc
+.endif
 
 ;; Runs the P command (function $81): finds the pattern that <StartPattern> stored in memory from A1 to A2, and prints
 ;; the address of each place that has it.
@@ -375,6 +567,11 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     sta Address1
     pla
     sta Address1High
+.if ROM_VERSION = 3
+
+    ;; Looks from here again.
+    Again:
+.endif
     bra FindPattern
 
     ;; Goes on at the address after the one it tried.
@@ -384,6 +581,52 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     pla
     sta Address1
     jsr NextInRange
+.if ROM_VERSION = 3
+    bcc Again
+    lda Address1
+    pha
+    lda Address1High
+    pha
+
+    ;; The range has ended in this bank, and goes on in the next. It compares the pattern's byte that it was at again,
+    ;; not the one after it, so it does not find a pattern that goes over the end of a bank.
+    Drop:
+    phb
+    jsr SetFirmwareDataBank
+    inc a:TypedBank
+    lda TypedBank
+    beq End
+    cmp EndBank
+    beq LastBank
+    bcs End
+    plb
+    stz Address1
+    stz Address1High
+    lda #$FF
+    sta Address2High
+    sta Address2
+    bra NextByte
+
+    ;; The last bank ends at the A2 that <StartFind> kept, under the address on the stack.
+    LastBank:
+    plb
+    lda 4,s
+    sta Address2High
+    lda 3,s
+    sta Address2
+    bra NextByte
+
+    ;; The end: takes the address and A2 off the stack.
+    End:
+    dec a:TypedBank
+    plb
+    rep #%00100000
+    .a16
+    pla
+    pla
+    sep #%00100000
+    .a8
+.else
     bcc FindPattern
     rts
 
@@ -391,5 +634,6 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     Drop:
     pla
     pla
+.endif
     rts
 .endproc

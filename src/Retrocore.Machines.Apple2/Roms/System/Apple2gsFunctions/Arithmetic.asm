@@ -47,7 +47,11 @@
 
     ;; Ends the line, for <Calculate> too.
     EndLine:
+.if ROM_VERSION = 3
+    jmp EndListLine
+.else
     jmp PrintReturnBlank
+.endif
 .endproc
 
 ;; Prints "-> $".
@@ -142,6 +146,11 @@ RESULT_WORDS = 4
     bra AddNumbers::EndLine
 .endproc
 
+.if ROM_VERSION = 3
+    ; Unused.
+    rts
+
+.endif
 ;; Pushes zeros for a Toolbox function's result, under the return address it leaves.
 ;; It leaves 16-bit registers.
 ;; Keeps: Y, carry, overflow

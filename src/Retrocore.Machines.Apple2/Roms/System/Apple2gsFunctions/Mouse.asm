@@ -12,14 +12,37 @@
     cld
     jmp (Calls,x)
 
-    ;; The calls: INITMOUSE's, CLAMPMOUSE's, READMOUSE's, BASIC's and HOMEMOUSE's.
+    ;; The calls: INITMOUSE's, CLAMPMOUSE's, READMOUSE's, BASIC's and HOMEMOUSE's, and in ROM 03 `SetMouseMode`.
     Calls:
+.if ROM_VERSION = 3
     .word InitializeMouse
     .word ClampMouse
     .word ReadMouse
     .word MouseBasic
     .word HomeMouse
+    .word SetMouseMode
+.else
+    .word InitializeMouse
+    .word ClampMouse
+    .word ReadMouse
+    .word MouseBasic
+    .word HomeMouse
+.endif
 .endproc
+.if ROM_VERSION = 3
+
+;; Turns the mouse on or off, with the Toolbox's `SetMouse`. It leaves 16-bit registers.
+;; In: A = the mode
+.proc SetMouseMode
+    rep #%00110000
+    .i16
+    pha
+    ldx #TOOL_SET_MOUSE
+    jsl ToolDispatcher
+    rtl
+    .i8
+.endproc
+.endif
 
 ;; Takes a character that BASIC prints to slot 4, or makes the line that BASIC reads from it.
 ;;
@@ -124,11 +147,155 @@
     pla
     sta MouseXHigh,x
     txa
+.if ROM_VERSION = 3
+    bmi Home
+.else
     bmi MouseBasic::Return
+.endif
     ldx #MouseY - MouseX
     bra Pull
+.if ROM_VERSION = 3
+
+    ;; Has the Toolbox's <HomeMouse> do it too.
+    Home:
+    rep #%00110000
+    .i16
+    ldx #TOOL_HOME_MOUSE
+    jsl ToolDispatcher
+    sep #%00110000
+    .i8
+    rtl
+.endif
 .endproc
 
+.if ROM_VERSION = 3
+;; Reads the mouse's movement into its positions and status, with the Toolbox's <ReadMouse>: gives it what slot 4's
+;; screen holes have, and puts there what it returns.
+;; Out: carry = clear
+.proc ReadMouse
+    php
+    sei
+    lda MouseLimitsX
+    sta ToolMouseMode
+    lda MouseStatus
+    sta ToolMouseStatus
+    lda MouseY
+    sta ToolMouseY
+    lda MouseYHigh
+    sta ToolMouseYHigh
+    lda MouseX
+    sta ToolMouseX
+    lda MouseXHigh
+    sta ToolMouseXHigh
+    rep #%00110000
+    .a16
+    .i16
+
+    ; Three words come back: the mode and the status, then Y, then X.
+    pha
+    pha
+    pha
+    ldx #TOOL_READ_MOUSE
+    jsl ToolDispatcher
+    sep #%00110000
+    .a8
+    .i8
+    pla
+    sta MouseLimitsX
+    pla
+    sta MouseStatus
+    pla
+    sta MouseY
+    pla
+    sta MouseYHigh
+    pla
+    sta MouseX
+    pla
+    sta MouseXHigh
+    plp
+    clc
+    rtl
+.endproc
+
+;; Starts the mouse, with the Toolbox's <InitMouse>, for slot 4.
+.proc InitializeMouse
+    rep #%00110000
+    .a16
+    .i16
+    lda #MOUSE_SLOT_PAGE & $0F
+    pha
+    ldx #TOOL_INIT_MOUSE
+    jsl ToolDispatcher
+    sep #%00110000
+    .a8
+    .i8
+    rtl
+.endproc
+
+;; Takes new limits for an axis from <ClampLow> and <ClampHigh>, with the Toolbox's <ClampMouse>, which gets the other
+;; axis's limits as they were.
+;; In: A = 0 for X, 1 for Y
+.proc ClampMouse
+    pha
+    lda MouseLimitsX
+    sta ToolMouseMode
+    lda MouseLimitsY
+    sta ToolMouseLimitsY
+    pla
+    and #%00000001
+    tax
+    bne AxisY
+
+    ; X's new limits, then Y's.
+    lda ClampLowHigh
+    pha
+    lda ClampLow
+    pha
+    lda ClampHighHigh
+    pha
+    lda ClampHigh
+    pha
+    rep #%00110000
+    .a16
+    lda l:MouseLowLimits + 2
+    pha
+    lda l:MouseHighLimits + 2
+    pha
+    bra Call
+
+    ;; X's limits, then Y's new ones.
+    AxisY:
+    rep #%00110000
+    lda l:MouseLowLimits
+    pha
+    lda l:MouseHighLimits
+    pha
+    sep #%00110000
+    .a8
+    lda ClampLowHigh
+    pha
+    lda ClampLow
+    pha
+    lda ClampHighHigh
+    pha
+    lda ClampHigh
+    pha
+
+    ;; Calls it, and takes the limits' signs.
+    Call:
+    rep #%00110000
+    .i16
+    ldx #TOOL_CLAMP_MOUSE
+    jsl ToolDispatcher
+    sep #%00110000
+    .i8
+    lda ToolMouseMode
+    sta MouseLimitsX
+    lda ToolMouseLimitsY
+    sta MouseLimitsY
+    rtl
+.endproc
+.else
 ;; Reads the mouse's movement, adds it to the position within the limits, and keeps the buttons' state.
 ;;
 ;; The mouse gives two bytes, X's movement and Y's in 7 bits with a sign. Bit 7 is clear while a button is down: button
@@ -628,6 +795,7 @@
     bcc SetLow
     rts
 .endproc
+.endif
 
 ;; Writes a number with its sign, five digits or two, and a comma after it to the input line, for BASIC.
 ;; In: A = the number's low byte

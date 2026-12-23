@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The Control Panel: the menu, a screen for each group of settings, and the keys that change them, $9283-$9611.
 
-;; The logic board's memory, 256 KB, in banks.
+;; The logic board's memory, 256 KB, in banks. ROM 03 has the same number, though its own machine has 1 MB on the board.
 BOARD_BANKS = 4
 
 ;; The words of the time that <TOOL_READ_TIME> leaves.
@@ -236,6 +236,13 @@ ROW_HERTZ = 8
 ;;   NextKey = prints the rows with <Panel::Row> inverse, and takes a key
 .proc ShowScreen
     sei
+.if ROM_VERSION = 3
+    ; The RAM disk's second setting and slot 1's work on copies: the settings that they are kept in are elsewhere.
+    lda SettingResizeRamDisk
+    sta SettingRamDiskMinimum + 1
+    lda SettingSlot1
+    sta SettingSlots + 1
+.endif
     jsr PrintTitle
     jsr FillLine::Blanks
     ldx #0
@@ -298,6 +305,15 @@ ROW_HERTZ = 8
     sta Panel::DateFormat
     lda SettingTimeFormat
     sta Panel::TimeFormat
+.if ROM_VERSION = 3
+    jsr IsDeviceRow
+    bne PrintAllRows
+    jsr GetPanelKey
+    bra NextKey
+
+    ;; Prints all the rows.
+    PrintAllRows:
+.endif
     stz Panel::InverseRow
     jsr PrintRows
     stz Panel::Row
@@ -325,6 +341,14 @@ ROW_HERTZ = 8
     ;; Return keeps the settings.
     CheckReturn:
     cmp #KEY_RETURN
+.if ROM_VERSION = 3
+    beq Keep
+    jmp ChangeSetting
+
+    ;; Keeps the settings.
+    Keep:
+    lda Panel::Screen
+.else
     bne ChangeSetting
     lda Panel::Screen
     cmp #Screens::Printer
@@ -338,6 +362,7 @@ ROW_HERTZ = 8
     bne CheckClock
     lda #0
     sta ModemPortFlag
+.endif
 
     ;; The clock's screen sets the clock. The Toolbox takes the bytes in the order in which it gave them, but for the
     ;; last two. The years up to 39 are 2000's.
@@ -390,8 +415,98 @@ ROW_HERTZ = 8
     Save:
     jsr CheckPorts
     bcs NextKey
+.if ROM_VERSION = 3
+    ; The next reset starts the tools again, and so makes the RAM disk again, when the RAM disk's row says so.
+    lda SettingRamDiskMinimum + 1
+    sta SettingResizeRamDisk
+    beq KeepSize
+    lda #0
+    sta ToolsLoadedFlag
+
+    ;; The largest size is the smallest one.
+    KeepSize:
+    lda SettingRamDiskMinimum
+    sta SettingRamDiskMinimum + 1
+
+    ; Each port's device follows from what its slot has. For slot 1: 0 is the printer, 1 a card, 2 AppleTalk and 3 the
+    ; modem, and the devices are 0 for a printer, 1 for a modem, 2 for AppleTalk and 3 for a card.
+    lda SettingSlots + 1
+    sta SettingSlot1
+    tax
+    beq StorePrinter
+    dec a
+    beq PrinterCard
+    dec a
+    beq PrinterNetwork
+    dec a
+    beq PrinterModem
+    dec a
+
+    ;; Slot 1 has a card.
+    PrinterCard:
+    inc a
+
+    ;; Slot 1 has AppleTalk.
+    PrinterNetwork:
+    inc a
+
+    ;; Slot 1 has a modem.
+    PrinterModem:
+    inc a
+
+    ;; Stores the printer port's device.
+    StorePrinter:
+    sta SettingPrinterDevice
+
+    ; For slot 2, 0 is the modem and 3 the printer.
+    lda SettingSlots + 2
+    beq ModemModem
+    dec a
+    beq ModemCard
+    dec a
+    beq ModemNetwork
+    dec a
+    beq StoreModem
+    dec a
+
+    ;; Slot 2 has a card.
+    ModemCard:
+    inc a
+
+    ;; Slot 2 has AppleTalk.
+    ModemNetwork:
+    inc a
+
+    ;; Slot 2 has a modem.
+    ModemModem:
+    inc a
+
+    ;; Stores the modem port's device.
+    StoreModem:
+    sta SettingModemDevice
+
+    ; With AppleTalk in slot 7, slot 1's setting says where the network is, as ROM 01 has it: 1, for a card, when it is
+    ; there, and 0 when it is on slot 2.
+    lda SettingSlots + 7
+    bne Write
+    txa
+    cmp #SLOT_APPLETALK
+    beq StoreSlot1
+    lda #1
+
+    ;; Stores slot 1's setting.
+    StoreSlot1:
+    dec a
+    sta SettingSlots + 1
+
+    ;; Writes the settings.
+    Write:
+    jsl WriteSettingsVector
+    jmp Leave
+.else
     jsl WriteSettingsVector
     bra Leave
+.endif
 
     ;; An arrow key to the left or right changes the row's value.
     ;; In: A = the key
@@ -417,6 +532,30 @@ ROW_HERTZ = 8
 .proc StepValue
     cpx #KEY_LEFT_ARROW
     beq Previous
+.if ROM_VERSION = 3
+    ; On a machine with fixed slots, slots 1 and 2 pass "Your Card".
+    tax
+    jsr CheckFixedSlots
+    bcs NextPlain
+    lda Panel::Row
+    beq PassCard
+    cmp #1
+    bne NextPlain
+
+    ;; Goes from 0 to 2.
+    PassCard:
+    txa
+    bne Next
+    inc a
+    bra Next
+
+    ;; Goes to the next value.
+    NextPlain:
+    txa
+
+    ;; Adds 1.
+    Next:
+.endif
     inc a
     cmp Panel::ValueLimit
     bcc Store
@@ -435,8 +574,35 @@ ROW_HERTZ = 8
     ;; Goes back.
     Previous:
     tax
+.if ROM_VERSION = 3
+    bne PreviousValue
+    lda Panel::ValueLimit
+    bra Decrement
+
+    ;; On a machine with fixed slots, slots 1 and 2 pass "Your Card".
+    PreviousValue:
+    jsr CheckFixedSlots
+    bcs PreviousPlain
+    lda Panel::Row
+    beq PassCardBack
+    cmp #1
+    bne PreviousPlain
+
+    ;; Goes from 2 to 0.
+    PassCardBack:
+    txa
+    cmp #2
+    bne Decrement
+    dec a
+    bra Decrement
+
+    ;; Goes to the value before.
+    PreviousPlain:
+    txa
+.else
     bne Decrement
     lda Panel::ValueLimit
+.endif
 
     ;; Goes to the value before.
     Decrement:
@@ -558,9 +724,11 @@ ROW_HERTZ = 8
     bra ChangeRamDisk::NextKey
 .endproc
 
-;; Changes one of the RAM disk's two sizes, and the other one when the smallest would be above the largest.
-;; In: S = the stack, with the key on top, A = the value, Y = the setting: 0 for the smallest, 1 for the largest,
-;;     Panel::ValueLimit = its limit, or 0 for 256
+;; Changes one of the RAM disk's two settings. In ROM 01 they are its smallest and its largest size, and the other one
+;; changes too when the smallest would be above the largest. In ROM 03 they are its size and whether the next reset
+;; makes it again.
+;; In: S = the stack, with the key on top, A = the value, Y = the setting, 0 or 1, Panel::ValueLimit = its limit, or 0
+;;     for 256
 .proc ChangeRamDisk
     plx
     cpx #KEY_LEFT_ARROW
@@ -575,6 +743,7 @@ ROW_HERTZ = 8
     ;; Stores the size.
     Store:
     sta [Panel::Settings],y
+.if ROM_VERSION != 3
     cpy #1
     beq CheckMinimum
     iny
@@ -592,6 +761,7 @@ ROW_HERTZ = 8
     dey
     cmp [Panel::Settings],y
     bcc StoreOther
+.endif
 
     ;; Prints the screen's rows again.
     PrintSizes:

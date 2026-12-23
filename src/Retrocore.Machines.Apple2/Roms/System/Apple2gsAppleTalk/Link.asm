@@ -50,10 +50,27 @@
     sta PacketTo
     ldy #LinkKind
     lda [CallList],y
+.if ROM_VERSION = 3
+    beq BadKind
+    bmi BadKind
+.endif
     sta PacketKind
     jsr SendPacket
     jsr ReleaseNetworkWork
+.if ROM_VERSION = 3
+
+    ;; Ends the call.
+    EndIt:
     jmp EndLinkCall
+
+    ;; The kind is 0 or one of the link's own.
+    BadKind:
+    ; A bug of Apple's: the network's work stays held.
+    lda #LINK_BAD_KIND
+    bra EndIt
+.else
+    jmp EndLinkCall
+.endif
 .endproc
 .a16
 
@@ -63,7 +80,14 @@
 .proc GetNetworkInfo
     php
     ldy #InfoReturn
+.if ROM_VERSION = 3
+    ; The page of the slot that has the network.
+    lda l:NetworkCallRoutine + 1
+    and #$FF00
+    ora #SLOT_EMPTY_ROUTINE
+.else
     lda #NetworkEmptyRoutine
+.endif
     sta [CallList],y
     lda #0
     iny
@@ -78,8 +102,23 @@
     lda BridgeNode
     sta [CallList],y
     iny
+.if ROM_VERSION = 3
+    lda #0
+    sta [CallList],y
+    iny
+    lda #FIRMWARE_VERSION
+    sta [CallList],y
+    lda PacketFrom
+    and #$00FF
+    iny
+    iny
+    sep #%00100000
+    sta [CallList],y
+    rep #%00100000
+.else
     lda #FIRMWARE_VERSION << 8
     sta [CallList],y
+.endif
     lda #0
     jmp EndLinkCall
 .endproc
@@ -87,11 +126,13 @@
 ;; Starts the link with carry clear, when call 1's list asks for it, and gives the list the node's number. With carry
 ;; set it does the same without a list: it sets up the serial port, takes a number that no other node has, and turns the
 ;; interrupts on.
-;; In: A = the number to try first, 0 for the last one or $FF for one from <FIRST_SERVER_NODE> up
+;; In: A = the number to try first, 0 for the last one, in ROM 03 without the bit
+;;   <FIRST_SERVER_NODE>, or $FF for one from <FIRST_SERVER_NODE> up: any in ROM 01, and
+;;   in ROM 03 the last one with that bit
 ;; Entry:
 ;;   StartPort = the part for carry set
-;; Out: A = the node's number, 0 when slot 7 has a card, or $FF when no number was free. With carry clear it is call 1's
-;;   result
+;; Out: A = the node's number, 0 when slot 7 has a card (in ROM 03, when no port has the network), or $FF when no number
+;;   was free. With carry clear it is call 1's result
 .proc StartLink
     php
     sep #%00100000
@@ -125,17 +166,19 @@
     Finish:
     jmp EndLinkCall
 
-    ;; Starts the port, unless slot 7 has a card.
+    ;; Starts the port, if the network has one.
     StartPort:
     pha
+.if ROM_VERSION != 3
     lda a:SettingSlots + 7
     beq ChoosePort
     pla
     lda #0
     plp
     rts
+.endif
 
-    ;; Chooses the modem port, or the printer port when slot 1 has a card.
+    ;; Chooses the modem port, and goes on to the printer port if that is the network's.
     ChoosePort:
     ldx #SccCommandB
     ldy #MouseDeltaY
@@ -143,10 +186,29 @@
     pha
     lda #SCC_RESET_B | SCC_MASTER_ON
     pha
+.if ROM_VERSION = 3
+    lda l:LinkPort
+    cmp #2
+    beq SetPort
+    cmp #1
+    beq SetPrinterPort
 
-    ; Slot 1's setting is 0 for the built-in port.
+    ; The network has no port.
+    pla
+    pla
+    pla
+    lda #0
+    plp
+    rts
+
+    ;; Sets the printer port.
+    SetPrinterPort:
+.else
+
+    ; Slot 1's setting is 0 for the built-in port, and then the network has the modem port.
     lda a:SettingSlots + 1
     beq SetPort
+.endif
     inx
     dey
     lda #PORT_A_INTERRUPT
@@ -244,7 +306,17 @@
     pla
     sta a:NetworkInterrupts
     pla
+.if ROM_VERSION = 3
+    beq ReadSetting
+    cmp #$FF
+    bne NumberIsSet
+
+    ;; Zero or $FF: takes the number that the machine had last.
+    ReadSetting:
+    pha
+.else
     bne ChooseNode
+.endif
 
     ; Reads the number that the machine had last.
     rep #%00110000
@@ -254,11 +326,30 @@
     ldx #TOOL_READ_SETTING
     jsl ToolDispatcher
     pla
+.if ROM_VERSION = 3
+    sep #%00110000
+    .a8
+
+    ; $FF asks for a server's number.
+    plx
+    bmi SetServer
+    and #~FIRST_SERVER_NODE & $FF
+    bra NumberIsSet
+
+    ;; Makes it a server's.
+    SetServer:
+    ora #FIRST_SERVER_NODE
+
+    ;; A is the number to try, or 0 or $FF for none of its own.
+    NumberIsSet:
+    rep #%00010000
+.else
     sep #%00100000
     .a8
     inc a
     beq ChooseNode
     dec a
+.endif
 
     ;; Chooses the first number to try.
     ChooseNode:
@@ -360,6 +451,37 @@ LinkRegisters:
     .byte SCC_INTERRUPTS, %00001000
     .assert * = LinkRegisters + LINK_REGISTERS_SIZE, "The table has LINK_REGISTERS_SIZE bytes."
 
+.if ROM_VERSION = 3
+;; Empties the queue of the packets, and clears the memory of <EnterNetworkStack>.
+;; The data bank is $E1. The widths of the registers stay as they were.
+.proc EmptyPacketQueue
+    php
+    rep #%00010000
+    sep #%00100000
+    .a8
+    ldx #.loword(PACKET_MEMORY + PACKET_ROOM)
+    stx BufferEnd
+    lda #.bankbyte(PACKET_MEMORY - $10000)
+    sta BufferEnd + 2
+    ldx #.loword(PACKET_MEMORY)
+    stx NewPacket
+    stx FirstPacket
+    rep #%00100000
+    .a16
+    stz a:PacketNext,x
+    ldx #-PACKET_DATA_ROOM & $FFFF
+    stx BufferRoom
+    stz StackDepth
+    ldx #StackDepth
+    txy
+    iny
+    lda #STACK_MEMORY_SIZE - 2
+    mvn .bankbyte(NETWORK_BANK), .bankbyte(NETWORK_BANK)
+    plp
+    rts
+.endproc
+
+.endif
 ;; Asks the network whether a node has a number, with 20 calls of <SendPacket>, or 120 for a server's, each with
 ;; <LINK_TRIES> tries.
 ;; In: A = the number
@@ -514,6 +636,50 @@ LinkRegisters:
 
     ;; Copies the bytes with code in page zero, whose banks are those that it needs.
     CopyBytes:
+.if ROM_VERSION = 3
+    txa
+    clc
+    adc 1,s
+    bcc CopyInBank
+
+    ; The buffer goes past the end of its bank, where mvn would go back to its start: copies words from the end.
+    lda 1,s
+    beq Copied
+    stx CopyPointer
+    sty CopyPointer + 2
+    tay
+    clc
+    phy
+    lda ReadPlace
+    adc 1,s
+    plx
+    tax
+    tya
+    lsr a
+    bcc NextWord
+
+    ; An odd count: one byte first.
+    dey
+    dex
+    sep #%00100000
+    lda a:0,x
+    sta [CopyPointer],y
+    rep #%00100000
+
+    ;; Copies a word.
+    NextWord:
+    dey
+    dey
+    bmi Copied
+    dex
+    dex
+    lda a:0,x
+    sta [CopyPointer],y
+    bra NextWord
+
+    ;; The buffer is in one bank.
+    CopyInBank:
+.endif
     lda #MVN_OPCODE
 
     ; mvn from the packet to the program's bank, and rtl.
@@ -559,11 +725,21 @@ LinkRegisters:
     jmp ReleaseNetworkWork
 .endproc
 
-;; GetGlobal, call 3: copies the first 16 bytes of the packet and its length, and leaves the packet as it was. It does
-;; not return: it pulls its flags twice, and the second time takes a byte of the return address.
+;; GetGlobal, call 3: copies the first 16 bytes of the packet and its length, and leaves the packet as it was. In ROM 01
+;; it does not return: it pulls its flags twice, and the second time takes a byte of the return address. ROM 03 copies
+;; <PacketHeader>, with the length after it.
 ;; In: CallList = the list
 .proc GetPacketHeaders
     php
+.if ROM_VERSION = 3
+    lda ReadPlace
+    bne HavePacket
+    lda #LINK_ERRORS | LINK_NO_PACKET
+    jmp EndLinkCall::SetLinkResult
+
+    ;; There is a packet.
+    HavePacket:
+.endif
     ldy #HeadersAddress
     lda [CallList],y
     tax
@@ -572,6 +748,11 @@ LinkRegisters:
     lda [CallList],y
     tay
     jsr HoldNetworkWork
+.if ROM_VERSION = 3
+    stx HeadersPointer
+    sty HeadersPointer + 2
+    ldx FirstPacket
+.else
     lda ReadPlace
     pha
     lda BytesLeft
@@ -584,8 +765,26 @@ LinkRegisters:
     ; Reads from the link's header on, whose 3 bytes the length leaves out.
     adc #PacketLinkHeader
     sta ReadPlace
+.endif
     lda a:PacketLength,x
     adc #3
+.if ROM_VERSION = 3
+    ldy #16
+    sta [HeadersPointer],y
+
+    ;; Copies a word of <PacketHeader>.
+    NextWord:
+    dey
+    dey
+    bmi AllCopied
+    lda PacketHeader,y
+    sta [HeadersPointer],y
+    bra NextWord
+
+    ;; No error.
+    AllCopied:
+    lda #0
+.else
     sta BytesLeft
     phy
     ldy #HeadersLength
@@ -616,6 +815,7 @@ LinkRegisters:
     plp
 
     ; A bug of Apple's: the flags are off the stack, and <EndLinkCall::SetLinkResult> pulls them again.
+.endif
     jsr ReleaseNetworkWork
     jmp EndLinkCall::SetLinkResult
 .endproc
@@ -781,6 +981,11 @@ LinkRegisters:
 
     ;; Finds the kind.
     FindIt:
+.if ROM_VERSION = 3
+    cmp #0
+    beq BadKind
+    bmi BadKind
+.endif
     jsr FindProtocol
     bcs FreePlace
 
@@ -788,6 +993,13 @@ LinkRegisters:
     NotFound:
     lda #LINK_NO_KIND
     bra Finish
+.if ROM_VERSION = 3
+
+    ;; The kind is 0 or one of the link's own.
+    BadKind:
+    lda #LINK_BAD_KIND
+    bra Finish
+.endif
 
     ;; Frees the place.
     FreePlace:
@@ -797,7 +1009,10 @@ LinkRegisters:
 
     ;; Ends the call.
     Finish:
+.if ROM_VERSION != 3
+    ; A bug of Apple's: <EndLinkCall> pulls the flags again.
     plp
+.endif
     .a16
     jsr ReleaseNetworkWork
     jmp EndLinkCall

@@ -1,109 +1,10 @@
 ; retrocore: style=strict
-;; The drives: their motors, heads, lines and commands ($5DAF-$5FE5).
+;; The drives: their motors, heads, lines and commands ($5E22-$5E83 and $5EA6-$5FE5).
 ;;
 ;; A drive has sixteen registers, chosen by the phase lines CA0 to CA2 and the head line. A command is a register
 ;; strobed with LSTRB, phase 3; a sense line is a register read as bit 7 of the IWM's status.
 
-;; Makes the machine and the IWM ready for the drives, and turns the drive line on.
-;; In: X = the unit
-;; In: Command = the command, with <COMMAND_EXTENDED>
-;; Out: Unit = the unit
-;; Out: ExtendedCall = <COMMAND_EXTENDED> or 0, and <Command> without it
-;; Out: DBR = $E1
-.proc Prepare
-    lda #.bankbyte(DriveUnits)
-    pha
-    plb
-    lda SpeedRegister
-    and #<(~SPEED_SLOT_6_MOTOR)
-    ora #SPEED_FAST
-    sta SpeedRegister
-    stx Unit
-    lda #DISK_PORT_35
-    sta DiskPort
-    lda Command
-    and #COMMAND_EXTENDED
-    sta a:ExtendedCall
-    lda Command
-    and #<(~COMMAND_EXTENDED)
-    sta Command
-    lda #IWM_MODE_35
-    tay
-    phb
-    jsr SetIwmMode
-    plb
-    lda Iwm::DataLatch
-    lda Iwm::MotorOn
-    rts
-.endproc
-
-;; Starts the motor of each drive that has a disk, and reads an address field, which says how many sides the disk has. A
-;; disk without one is ejected.
-.proc StartDrives
-    stz a:Drive
-
-    ;; Starts a drive.
-    NextDrive:
-    ldx a:Drive
-    jsr SelectDrive
-    jsr DetectDrive
-    bcs DriveDone
-    lda #SENSE_NO_DISK
-    jsr SenseLine
-    bmi DriveDone
-    jsr StartMotor
-    jsr ReadAddressField
-    bit SearchPages
-    bpl DriveDone
-    jsr Eject
-
-    ;; The next drive.
-    DriveDone:
-    inc a:Drive
-    lda a:Drive
-    cmp #DRIVES
-    bcc NextDrive
-    rts
-.endproc
-
-;; As <SelectDriveInUse>, for <Drive>. Nothing calls this. Falls into it.
-;; Out: X = the drive
-.proc SelectCurrentDrive
-    ldx a:Drive
-.endproc
-
-;; Selects a drive if there is one. Falls into <SelectDrive> when there is.
-;; In: X = the drive
-;; Out: carry = set without a drive
-;; Keeps: X, Y
-.proc SelectDriveInUse
-    sec
-    lda a:DriveUnits,x
-    beq SelectDrive::Return
-.endproc
-
-;; Selects a drive, and turns the drive line on.
-;; In: X = the drive
-;; Out: carry = clear
-;; Keeps: X, Y
-.proc SelectDrive
-    lda Iwm::SelectDrive1,x
-    lda Iwm::MotorOn
-    clc
-
-    ;; The carry says if there is a drive.
-    Return:
-    rts
-.endproc
-
-;; Turns the drive line off. The motors keep turning.
-;; Keeps: X, Y
-.proc DeselectDrives
-    lda Iwm::MotorOff
-    rts
-.endproc
-
-;; Moves the head to a track. Nothing calls this. Falls into <MoveHead>.
+;; Moves the head to a track. In ROM 01 nothing calls this. Falls into <MoveHead>.
 ;; In: A = the track
 .proc SeekTrack
     sta a:Track
@@ -115,7 +16,7 @@
     jml SeekHook
 .endproc
 
-;; Starts the motor and moves the head to <Track>, from track 0 when the drive's track is not known.
+;; Moves the head to <Track>, from track 0 when the drive's track is not known. ROM 01 starts the motor for it.
 ;; Out: TrackSectors = the count of sectors on the track
 ;; Out: carry = set when the head did not get to track 0
 .proc SeekDefault
@@ -127,7 +28,9 @@
 
     ;; Moves the head by the tracks between, in the direction of the difference.
     Move:
+.if ROM_VERSION != 3
     jsr StartMotor
+.endif
     sec
     ldx a:Drive
     lda a:HeadTracks,x
@@ -186,42 +89,44 @@
     rts
 .endproc
 
-;; Waits twice as long as <Wait>: calls it, and falls into it.
-;; In: A = half the milliseconds
-;; Keeps: X, Y
-.proc WaitTwice
-    pha
+.if ROM_VERSION != 3
+.include "Waits.asm"
+.endif
+
+.if ROM_VERSION = 3
+;; Moves the head to track 0: out by 80 tracks unless it is there, then waits until the drive says so.
+;; Out: carry = set when it never does
+;; Out: HeadTracks = 0 for the drive
+.proc FindTrack0
+    lda #DRIVE_STEP_OUTWARD
+    jsr SendCommand
+    lda #SENSE_NOT_AT_TRACK_0
+    jsr SenseLine
+    clc
+    bpl SetTrack
+    ldx #TRACKS
+    jsr StepHead
+    ldx #85
+
+    ;; Looks at the drive's line every 7 ms, up to 85 times.
+    NextLook:
+    lda #7
     jsr Wait
-    pla
-.endproc
+    lda #SENSE_NOT_AT_TRACK_0
+    jsr SenseLine
+    clc
+    bpl SetTrack
+    dex
+    bne NextLook
+    sec
 
-;; Waits, at the slow speed.
-;; In: A = the milliseconds
-;; Keeps: X, Y
-.proc Wait
-    sta Milliseconds
-    lda SpeedRegister
-    pha
-    and #<(~SPEED_FAST)
-    sta SpeedRegister
-
-    ;; The next millisecond.
-    NextMillisecond:
-    lda #100
-    sta DelayCount
-
-    ;; 100 turns of 10 cycles.
-    Delay:
-    dec DelayCount
-    nop
-    bne Delay
-    dec Milliseconds
-    bne NextMillisecond
-    pla
-    sta SpeedRegister
+    ;; The drive's track is 0 either way.
+    SetTrack:
+    ldx a:Drive
+    stz a:HeadTracks,x
     rts
 .endproc
-
+.else
 ;; Moves the head out by 80 tracks, and waits until the drive says it is on track 0.
 ;; Out: carry = set when it never does
 ;; Out: HeadTracks = 0 for the drive
@@ -254,7 +159,93 @@
     stz a:HeadTracks,x
     rts
 .endproc
+.endif
 
+.if ROM_VERSION = 3
+;; Ejects the disk, if there is one: up to 3 times, with about 2 seconds for each. While it does not come out,
+;; <EjectPending> has the drive, and each call tries again. The head goes to track 79 first, and the motor gets 6 ms for
+;; each track from there to where the head was, 204 ms at least, to stop.
+;; Out: carry = set when it did not come out
+;; Out: X = the drive, without an error
+.proc Eject
+    lda #SENSE_NO_DISK
+    jsr SenseLine
+    bmi Forget
+    ldx a:Drive
+    lda a:HeadTracks,x
+    bpl MoveIn
+
+    ; A track that is not known counts as 0.
+    lda #0
+
+    ;; Moves the head to the last track.
+    MoveIn:
+    pha
+    lda #TRACKS - 1
+    jsr SeekTrack
+    lda #DRIVE_MOTOR_OFF
+    jsr SendCommand
+    pla
+    sta a:Track
+
+    ; The command leaves the carry set: bit 3 of its number.
+    lda #TRACKS
+    sbc a:Track
+    cmp #34
+    bcs WaitMotor
+    lda #34
+
+    ;; Three times the count, in <WaitTwice>'s units of 2 ms.
+    WaitMotor:
+    sta a:Track
+    asl a
+    clc
+    adc a:Track
+    jsr WaitTwice
+    lda #3
+    sta a:SeekTries
+    ldx a:Drive
+    stx a:EjectPending
+
+    ;; Sends the command.
+    TryEject:
+    lda #DRIVE_EJECT
+    jsr SendCommand
+    lda #195
+    sta a:FieldTries
+
+    ;; Looks every 10 ms.
+    WaitOut:
+    lda #10
+    jsr Wait
+    lda #SENSE_NO_DISK
+    jsr SenseLine
+    bmi Out
+    dec a:FieldTries
+    bne WaitOut
+    dec a:SeekTries
+    bne TryEject
+    lda #ERROR_IO
+    brl SetError
+
+    ;; The disk is out.
+    Out:
+    lda #1
+    jsr Wait
+    sec
+    ror a:EjectPending
+
+    ;; There is no disk now.
+    Forget:
+    ldx a:Drive
+    jsr ForgetDisk
+
+    ;; No error.
+    Return:
+    clc
+    rts
+.endproc
+.else
 ;; Ejects the disk, if there is one: up to 3 times, with about 2 seconds for each. While it does not come out,
 ;; <EjectPending> has the drive, and each call tries again.
 ;; Out: carry = set when it did not come out
@@ -309,7 +300,47 @@
     clc
     rts
 .endproc
+.endif
 
+.if ROM_VERSION = 3
+;; Waits until the disk turns at its speed, for about 1.2 seconds at most.
+;; Out: carry = set when it does not
+.proc WaitReady
+    lda #SENSE_NOT_READY
+    jsr SenseLine
+
+    ;; Reads the line, which is 0 when the disk is ready.
+    Poll:
+    bit Iwm::ReadMode
+    bmi NotYet
+
+    ;; The disk is ready.
+    Ready:
+    clc
+    rts
+
+    ;; Looks every millisecond, 220 times and then 4 times 256.
+    NotYet:
+    ldx #5
+    ldy #220
+
+    ;; The next look.
+    NextLook:
+    lda #1
+    jsr Wait
+    bit Iwm::ReadMode
+    bpl Ready
+    dey
+    bne NextLook
+    dex
+    bne NextLook
+    sec
+
+    ;; The carry has the answer.
+    Return:
+    rts
+.endproc
+.else
 ;; Waits until the disk turns at its speed.
 ;; Keeps: X, Y
 .proc WaitReady
@@ -396,7 +427,39 @@
 DiskLines:
     .byte SENSE_WRITE_ENABLED, SENSE_NO_DISK, SENSE_SWITCHED
 .assert * - DiskLines = DISK_LINES, "There are three lines."
+.endif
 
+.if ROM_VERSION = 3
+;; Turns the motor on when it is off, and waits for it: 500 ms the first time for a disk, and 100 ms later.
+;; In: Drive = the drive
+;; Out: X = the drive, if the motor was off
+.proc StartMotor
+    lda #SENSE_MOTOR_OFF
+    jsr SenseLine
+    bpl Return
+    jsr SendCommand::Strobe
+    ldx a:Drive
+    lda #DISK_STARTED
+    bit a:DriveSides,x
+    bne Again
+    ora a:DriveSides,x
+    sta a:DriveSides,x
+    lda #FIRST_SPIN_UP_TIME
+    bra WaitMotor
+
+    ;; The disk has turned before.
+    Again:
+    lda #SPIN_UP_TIME
+
+    ;; Waits.
+    WaitMotor:
+    jsr WaitTwice
+
+    ;; The motor turns.
+    Return:
+    rts
+.endproc
+.else
 ;; Turns the motor on when it is off, and waits for it: 550 ms the first time after a disk went in, and 100 ms
 ;; later, since each wait is <WaitTwice>'s.
 ;; In: Drive = the drive
@@ -417,6 +480,7 @@ DiskLines:
     Return:
     rts
 .endproc
+.endif
 
 ;; Puts <Side> on the head line. Nothing calls this.
 ;; Keeps: X, Y

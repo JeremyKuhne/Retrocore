@@ -148,7 +148,8 @@ LETTER_CODE = <(('A' ^ '0') + KEY_CODE_OFFSET)
 .endproc
 
 ;; Reads the number and the character after it for the Monitor (function $94), from <CommandPosition>. A number before a
-;; slash is the bank of the one after it, but the bank of a waiting command's number is dropped.
+;; slash is the bank of the one after it, but the bank of a waiting command's number is dropped. ROM 03
+;; keeps it after a period or a colon, as the bank of the range's end.
 ;; Inherit: <ReadNumber> Out
 ;; Entry:
 ;;   At = reads from Y
@@ -163,9 +164,29 @@ LETTER_CODE = <(('A' ^ '0') + KEY_CODE_OFFSET)
     cmp #SLASH_CODE
     bne ReadNumberCharacter::ReturnCode
     lda CommandMode
+.if ROM_VERSION = 3
+    bne CheckRange
+    lda Address2
+    sta TypedBank
+    sta EndBank
+    bra At
+
+    ;; After a period or a colon, it is the bank of the range's end.
+    CheckRange:
+    cmp #'.'
+    beq SetEndBank
+    cmp #':'
+    bne At
+
+    ;; Sets it.
+    SetEndBank:
+    lda Address2
+    sta EndBank
+.else
     bne At
     lda Address2
     sta TypedBank
+.endif
     bra At
 .endproc
 
@@ -261,10 +282,107 @@ LETTER_CODE = <(('A' ^ '0') + KEY_CODE_OFFSET)
     sta Address3High
     lda NumberHigh + 1
     sta NumberHigh
+.if ROM_VERSION = 3
+
+    ; Bytes that go past the end of the bank take a way of their own.
+    rep #%00100000
+    .a16
+    lda Address3
+    sta Address2
+    lda OperandLength
+    and #$00FF
+    clc
+    adc ProgramCounter
+    bcs StoreAcross
+    sep #%00100000
+    .a8
+.endif
     jsr StoreBytes
+.if ROM_VERSION = 3
+
+    ;; Takes the count back, and goes to the address after them.
+    HaveCount:
+.endif
     pla
     sta OperandLength
+.if ROM_VERSION = 3
+    lda ProgramCounterHigh
+    eor #$FF
+    bne Advance
+
+    ; In the bank's last page: with the next address in page 0, it is the next bank's.
+    lda ProgramCounter
+    pha
+    jsr AdvancePc
+    pla
+    cmp ProgramCounter
+    bcc Done
+    jsr NextTypedBank
+    bra Done
+
+    ;; Goes to the next address.
+    Advance:
+    jsr AdvancePc
+
+    ;; Returns.
+    Done:
+    plp
+    rts
+
+    ;; Stores the bytes over the end of the bank, the last first.
+    StoreAcross:
+    sep #%00100000
+    lda TypedBank
+    pha
+
+    ;; Stores one.
+    NextByte:
+    pla
+    pha
+    sta TypedBank
+    ldy OperandLength
+    cpy #3
+    beq FourthByte
+    lda a:Address1High,y
+    bra StoreByte
+
+    ;; The fourth is in bank $E1.
+    FourthByte:
+    lda NumberHigh
+
+    ;; An address below $10 in its low byte is taken to be in the next bank.
+    StoreByte:
+    pha
+    jsr AddToAddress3
+    lda Address3
+    and #$F0
+    bne WriteByte
+    jsr NextTypedBank
+
+    ;; Writes it.
+    WriteByte:
+    pla
+    jsr ReadMemory::Write
+    dec OperandLength
+    bpl NextByte
+    pla
+    sta TypedBank
+    bra HaveCount
+.else
     jsr AdvancePc
     plp
     rts
+.endif
 .endproc
+.if ROM_VERSION = 3
+
+;; Adds 1 to <TypedBank>.
+;; Out: A = the bank
+;; Keeps: X, Y, carry, overflow
+.proc NextTypedBank
+    lda TypedBank
+    inc a
+    sta TypedBank
+    rts
+.endproc
+.endif

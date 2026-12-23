@@ -142,6 +142,14 @@ SOUND_CHIP_INTERRUPT = $E0
 
 ;; The shadow register: a bit for each part of the video memory, set to stop its copy to the slow banks.
 ShadowRegister = $C035
+.if ROM_VERSION = 3
+
+;; The keys held with the last key that the ADB microcontroller sent.
+KeyModifiers = $C025
+
+;; The bit of <KeyModifiers> for the Shift key.
+KEY_MODIFIER_SHIFT = %00000001
+.endif
 
 ; Bits of <StateRegister> and <SpeedRegister>.
 
@@ -154,9 +162,15 @@ STATE_LANGUAGE_CARD_BANK = %00000100
 ;; The bit of <StateRegister> for PAGE2.
 STATE_PAGE_2 = %01000000
 
+.if ROM_VERSION = 3
+;; The bits of the shadow register that an interrupt keeps: hi-res, Super Hi-Res and text page two. Text page one and
+;; the I/O space are always shadowed then.
+INTERRUPT_SHADOW = %00111110
+.else
 ;; The bits of the shadow register that an interrupt keeps: hi-res and Super Hi-Res. Text page one and the I/O space are
 ;; always shadowed then.
 INTERRUPT_SHADOW = %00011110
+.endif
 
 ;; The bits of the speed register that an interrupt keeps.
 INTERRUPT_SPEED = %10011111
@@ -166,6 +180,23 @@ PROCESSOR_BREAK = %00010000
 
 ;; The processor's flag that keeps interrupts off.
 PROCESSOR_NO_INTERRUPTS = %00000100
+.if ROM_VERSION = 3
+
+;; The processor status's x: index registers of 8 bits.
+PROCESSOR_SHORT_INDEX = %00010000
+
+;; The bit of <SpeedRegister> that is set when the power comes on.
+SPEED_POWER_ON = %01000000
+
+;; The bits of the Q register that <ShadowRegister> takes.
+SHADOW_FROM_QUAGMIRE = %01011111
+
+;; The volume in <SoundControl>.
+SOUND_VOLUME_BITS = %00001111
+
+;; The border's color in <ClockControl>.
+BORDER_COLOR_BITS = %00001111
+.endif
 
 ; The bank.
 
@@ -209,6 +240,23 @@ PER_OPCODE = $62
 
 ;; The opcode of mvn.
 MVN_OPCODE = $54
+.if ROM_VERSION = 3
+
+;; The opcode of mvp.
+MVP_OPCODE = $44
+
+;; The opcode of rep.
+REP_OPCODE = $C2
+
+;; The opcode of sep.
+SEP_OPCODE = $E2
+
+;; The bits of an opcode that <BRANCH_OPCODE> is in.
+BRANCH_OPCODE_MASK = %00011111
+
+;; What the opcodes of bpl to beq have in <BRANCH_OPCODE_MASK>.
+BRANCH_OPCODE = %00010000
+.endif
 
 ;; The opcode of lda with an immediate operand.
 LDA_IMMEDIATE_OPCODE = $A9
@@ -265,15 +313,26 @@ CallUserIrq = $00FD3D
 ;; An rti in bank $00, in the interrupt vectors' code.
 InterruptReturn = $00C072
 
+.if ROM_VERSION = 3
+;; Puts <SlotRomSettings> in <SlotRomSelect>, and sets the speed register: part of
+;; <Apple2gsMonitor:Startup::RestoreSlotsAndSpeed>, after its cli.
+RestoreSlotsAndSpeed = $F9E2
+.else
 ;; Puts <SlotRomSettings> in <SlotRomSelect>, and sets the speed register: part of
 ;; <Apple2gsMonitor:Startup::RestoreSlotsAndSpeed>, after its cli.
 RestoreSlotsAndSpeed = $F9E1
+.endif
 
 ;; The ROM's version, which <Apple2gsMonitor:IdentifyMachine> gives a program in Y.
 VersionByte = $FB59
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsMonitor:Startup::CheckSlot3Rom>
+CheckSlot3Rom = $FA2C
+.else
 ;; Inherit: <Apple2gsMonitor:Startup::CheckSlot3Rom>
 CheckSlot3Rom = $FA2B
+.endif
 
 ;; Inherit: <Apple2gsMonitor:NextInstruction>
 GetNextAddress = $F953
@@ -463,6 +522,11 @@ WaitWithCursor = $CEFC
 
 ;; Inherit: <Apple2gsFirmware:TakeKey>
 TakeKey = $CF74
+.if ROM_VERSION = 3
+
+;; Inherit: <Apple2gsFirmware:TakeKeyboardKey>
+TakeKeyboardKey = $CF6B
+.endif
 
 ;; Inherit: <Apple2gsFirmware:ArrowKeys>
 ArrowKeys = $FFC3FA
@@ -472,26 +536,45 @@ ARROW_KEYS = 4
 
 ; The rest of the firmware in this bank and the Toolbox's start, by address.
 
+.if ROM_VERSION = 3
+;; Adds the Memory Peeker to the classic desk accessories.
+InstallMemoryPeeker = $FE0004
+.else
 ;; Adds the Memory Peeker to the classic desk accessories.
 InstallMemoryPeeker = $FF1800
+.endif
 
-;; Prepares memory in bank $E1 at power-up: the first entry of the code whose second is <ResetToolbox>.
-PrepareToolMemory = $1C00
+.if ROM_VERSION = 3
+;; Makes the AppleTalk network's memory ready at power-up: goes to <Apple2gsAppleTalk:PrepareNetwork>.
+PrepareNetwork = $FE000C
+.else
+;; Makes the AppleTalk network's memory ready at power-up: goes to <Apple2gsAppleTalk:PrepareNetwork>.
+PrepareNetwork = $1C00
+.endif
 
+.if ROM_VERSION = 3
+;; Inherit: <Apple2gsSmartPort:StartDiskPort>
+StartDiskPort = $5600
+.else
 ;; Inherit: <Apple2gsSmartPort:StartDiskPort>
 StartDiskPort = $6540
+.endif
 
 ; The firmware right above the functions, and what they use of the rest.
 
 ;; Inherit: <Apple2gsFirmware:StartBlink>
 StartBlink = $C3EA
 
+.if ROM_VERSION != 3
 ;; Asks the ADB microcontroller for the character sets and keyboard layouts that it has, for the settings' lists, and
 ;; gives it the settings.
 SendAdbSettings = $85CB
+.endif
 
+.if ROM_VERSION != 3
 ;; Synchronizes with the ADB microcontroller and gives it the settings, or shows a fatal error.
 ResetAdb = $84FC
+.endif
 
 ;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
 SOFT_ENTRY_CHECK = $A5
@@ -501,6 +584,20 @@ CallUserCommand = $00FE19
 
 ;; Starts the Toolbox: it returns with the carry set for an error.
 StartTools = $FE0000
+.if ROM_VERSION = 3
+
+;; What <Apple2gsFunctions:HandleInterrupt> calls for Control-Open Apple-Escape with the Shift key down.
+ShiftedDeskManager = $FE0008
+
+;; Sends the ADB microcontroller a command.
+SendMicroCommand = $FE0014
+
+;; Plays a sound for the credits.
+PlayCreditsSound = $FE0018
+
+;; Inherit: <Apple2gsSelfTest:SelfTest>
+SelfTest = $6400
+.endif
 
 ; The messages, by number.
 
@@ -534,17 +631,40 @@ MESSAGE_TOOL_ERROR = $0B
 ;; The message "Fatal system error-> ", after eight blanks.
 MESSAGE_FATAL_ERROR = $0C
 
+.if ROM_VERSION = 3
+;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
+MESSAGE_WELCOME = $F2
+.else
 ;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
 MESSAGE_WELCOME = $FD
+.endif
 
+.if ROM_VERSION = 3
+;; The message with the names of the people who made the machine: <Credits>.
+MESSAGE_CREDITS = $F3
+
+;; The message with the names of the people who made the hardware.
+MESSAGE_HARDWARE_CREDITS = $F4
+.else
 ;; The message with the names of the people who made the machine: <Credits>.
 MESSAGE_CREDITS = $FE
+.endif
 
+.if ROM_VERSION = 3
+;; The first message that <Apple2gsFunctions:ShowCopyright> prints, the machine's name.
+MESSAGE_STARTUP = $F5
+.else
 ;; The first message that <Apple2gsFunctions:ShowCopyright> prints, the machine's name.
 MESSAGE_STARTUP = $FF
+.endif
 
+.if ROM_VERSION = 3
+;; The last message that <Apple2gsFunctions:ShowCopyright> prints, before the ROM's version.
+MESSAGE_ROM_VERSION = $FA
+.else
 ;; The last message that <Apple2gsFunctions:ShowCopyright> prints, before the ROM's version.
 MESSAGE_ROM_VERSION = $0104
+.endif
 
 ; The Toolbox's functions.
 
@@ -593,6 +713,23 @@ TOOL_LONG_TO_DEC = $270B
 
 ;; The Toolbox's <Dec2Long>, in the Integer Math Tool Set: reads a long in decimal.
 TOOL_DEC_TO_LONG = $290B
+.if ROM_VERSION = 3
+
+;; The Miscellaneous Tool Set's `ReadMouse`.
+TOOL_READ_MOUSE = $1703
+
+;; The Miscellaneous Tool Set's `InitMouse`.
+TOOL_INIT_MOUSE = $1803
+
+;; The Miscellaneous Tool Set's `SetMouse`.
+TOOL_SET_MOUSE = $1903
+
+;; The Miscellaneous Tool Set's `HomeMouse`.
+TOOL_HOME_MOUSE = $1A03
+
+;; The Miscellaneous Tool Set's `ClampMouse`.
+TOOL_CLAMP_MOUSE = $1C03
+.endif
 
 ;; The signature of a heartbeat task, in its fourth word.
 HEARTBEAT_SIGNATURE = $A55A
@@ -669,6 +806,11 @@ ExternalVector = $E10058
 
 ;; The vector of any other interrupt. The Firmware Reference calls it IRQ.OTHER.
 OtherVector = $E1005C
+.if ROM_VERSION = 3
+
+;; GS/OS's and ProDOS 16's vector: a program calls it with jsl, with the call's number and an address after that.
+OperatingSystemVector = $E100A8
+.endif
 
 ;; The vector that adds 1 to the busy word, for code that cannot be called again while it runs.
 ;; Also: INCBUSYFLG (IIGSFR87)
@@ -805,15 +947,31 @@ BreakSpeed = $E1011A
 
 ;; The slot whose $C800 ROM was selected, from <ExpansionRomSlot>.
 BreakSlot = $E1011B
+.if ROM_VERSION = 3
 
-;; The Toolbox's text of the time, for <PrintTime>: over the registers above, so that <Resume> no longer has the
-;; program's stack pointer.
+;; The high byte of <EmulationStack>, the stack pointer for the auxiliary stack, from before the interrupt.
+KeptSecondStack = $E1011C
+.endif
+
+;; The Toolbox's text of the time, for <PrintTime>: over the registers above, so that ROM 01's <Resume> no longer
+;; has the program's stack pointer.
 TimeText = BreakAccumulator
 
 ; The Monitor's registers, which its commands show and set.
 
 ;; A, a word, and after it X and Y.
 SavedAccumulator = $E10120
+.if ROM_VERSION = 3
+
+;; The X register.
+SavedIndexX = $E10122
+
+;; The X register's high byte.
+SavedIndexXHigh = $E10123
+
+;; The Y register.
+SavedIndexY = $E10124
+.endif
 
 ;; S.
 SavedStack = $E10126
@@ -830,7 +988,7 @@ SavedDataBank = $E1012B
 ;; K, the program bank.
 SavedProgramBank = $E1012C
 
-;; M: the state register. <Go> and <Resume> take the language card's bank from L instead.
+;; M: the state register. ROM 01's <Go> and <Resume> take the language card's bank from L instead.
 SavedMachine = $E1012D
 
 ;; Q: the shadow register, with the speed's fast bit in bit 7.
@@ -848,12 +1006,27 @@ SavedIndexWidth = $E10131
 ;; e: 1 for emulation mode.
 SavedEmulation = $E10132
 
+.if ROM_VERSION = 3
+;; d: whether <Apple2gsFunctions:ListInstructions> leaves m and x as they are at a rep or a sep. With 0 it sets them
+;; from the operand.
+KeepListWidths = $E10133
+
+;; F: the mask for the characters that commands store as text.
+TextFilter = $E10134
+.else
 ;; F: the mask for the characters that commands store as text.
 TextFilter = $E10133
+.endif
 
+.if ROM_VERSION = 3
+;; Not 0 while <Apple2gsFunctions:ShowBreak> prints the instruction, for <ReadMemory> to take the program's memory as it
+;; was.
+ShowingBreak = $E1018F
+.else
 ;; Not 0 while <Apple2gsFunctions:ShowBreak> prints the instruction, for <ReadMemory> to take the program's memory as it
 ;; was.
 ShowingBreak = $E10139
+.endif
 
 ;; The address that a program starts at, a word.
 SavedProgramCounter = $E1013A
@@ -874,8 +1047,8 @@ NumberHigh = $E10140
 NumberDigits = $E10142
 
 ;; Whether the next `PR#` or `IN#` starts the printer port with the Control Panel's settings: 0 for yes. The serial
-;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it when Return keeps
-;; its settings, and <Apple2gsFunctions:ResetMemory> clears it and the next.
+;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it, in ROM 01 when
+;; Return keeps its settings and in ROM 03 with each change, and <Apple2gsFunctions:ResetMemory> clears it and the next.
 PrinterPortFlag = $E10143
 
 ;; The modem port's, as <PrinterPortFlag>.
@@ -907,6 +1080,127 @@ TextPage2TaskFlag = $E1017C
 
 ;; Whether the Monitor and the Memory Peeker are desk accessories: <ACCESSORIES_WANTED> and <ACCESSORIES_IN_LIST>.
 AccessoryFlags = $E1017D
+.if ROM_VERSION = 3
+
+;; The stack pointer that `StepProgram` keeps, 16 bits: its high byte is <PatternBank>.
+StepStack = $E1018C
+
+;; The bank from before a pattern: `StartPattern` keeps it from the first backslash to the second. It is also the high
+;; byte of <StepStack>.
+PatternBank = $E1018D
+
+;; The ADB microcontroller's version, a byte. It tells the machines apart.
+MicroVersion = $E1018E
+
+;; The first <MicroVersion> of the machine with 1 MB on its board.
+MICRO_VERSION_1_MB = 6
+
+; The mouse, as the Miscellaneous Tool Set keeps it.
+
+;; The mouse's X position.
+ToolMouseX = $E10190
+
+;; The mouse's Y position.
+ToolMouseY = $E10191
+
+;; The high byte of <ToolMouseX>.
+ToolMouseXHigh = $E10192
+
+;; The high byte of <ToolMouseY>.
+ToolMouseYHigh = $E10193
+
+;; Inherit: <MouseLimitsY>
+ToolMouseLimitsY = $E10194
+
+;; Inherit: <MouseStatus>
+ToolMouseStatus = $E10196
+
+;; Inherit: <MouseLimitsX>
+ToolMouseMode = $E10197
+
+;; A jump to <Apple2gsFunctions:DispatchFunction>, which runs the function whose number is in Y.
+FunctionJump = $E10198
+
+;; A jump to <Apple2gsFunctions:CallBank0::Call>.
+Bank0Jump = $E1019C
+
+;; Not 0 once <SlotHoles> have been cleared.
+SlotHolesCleared = $E101A6
+
+;; The bank of the end of a range that the Monitor's commands use.
+EndBank = $E101A7
+
+;; What the screen shows while a program is stopped: bit 7 set for the program's own.
+ShownScreen = $E101A8
+
+;; What the interrupt handler calls for an interrupt that nothing else took: a jump.
+OtherHook = $E101A9
+
+;; What the interrupt handler calls after vertical blanking, the mouse, the quarter-second timer and the ADB
+;; microcontroller's interrupts, and each time that a user's handler returns: a jump. After another interrupt that a
+;; vector's routine served it returns without it.
+InterruptEndHook = $E101AD
+
+;; Bit 6 set when the last reset was the power coming on.
+PowerOnFlag = $E101B1
+
+;; What MIDI programs poll with while interrupts are off for long: a jump.
+MidiPollVector = $E101B2
+
+;; How <Apple2gsFunctions:Trace> and <Apple2gsFunctions:Step> go.
+StepFlags = $E101BA
+
+;; The screen that the stopped program had.
+ProgramScreen = $E101BB
+
+;; Of <ProgramScreen>: Super Hi-Res.
+SCREEN_STATE_SUPER_HI_RES = %10000000
+
+;; Of <ProgramScreen>: text.
+SCREEN_STATE_TEXT = %01000000
+
+;; Of <ProgramScreen>: mixed.
+SCREEN_STATE_MIXED = %00100000
+
+;; Of <ProgramScreen>: Hi-Res.
+SCREEN_STATE_HI_RES = %00010000
+
+;; Of <ProgramScreen>: page 2.
+SCREEN_STATE_PAGE_2 = %00001000
+
+;; The slot with the AppleTalk network, 1 or 2, or 0 without one: three bytes with the same number.
+NetworkSlots = $E101C0
+
+;; The instruction that <Apple2gsFunctions:Step> runs, with what it needs around it.
+StepCode = $E101C3
+
+;; The stopped program's emulation stack pointer.
+KeptEmulationStack = $E101CF
+
+;; The first vector of <Apple2gsFunctions:VectorTable3>, a jump: GS/OS's MOVE_INFO, `MoveInfo`.
+MoveInfoVector = $E10200
+
+;; The vector for GS/OS's SET_SYS_SPEED, `SetSystemSpeed`.
+SetSystemSpeedVector = $E10204
+
+;; The vector for GS/OS's DYN_SLOT_ARBITER, `ArbitrateSlots`.
+SlotArbiterVector = $E10208
+
+;; The interrupt handler calls it before it looks for the interrupt: a jump.
+EarlyInterruptVector = $E1021C
+
+;; The ADB Tool Set's state, a byte.
+AdbState = $E10FD6
+
+;; The ADB Tool Set's events, a byte.
+AdbEvents = $E10FD7
+
+;; The mark register that <Apple2gsFunctions:ResetAdb> read from the ADB microcontroller.
+MicroMarkRead = $E10168
+
+;; Bit 7 is set when the Open Apple key was down at the reset.
+OpenAppleAtReset = $E10140
+.endif
 
 ;; The bit of <AccessoryFlags> set once the "#" command has asked for them.
 ACCESSORIES_WANTED = %10000000
@@ -928,8 +1222,13 @@ ToolVolume = $E11DB0
 ;; The first setting.
 Settings = $E102C0
 
+.if ROM_VERSION = 3
+;; How many settings have standard values.
+SETTING_COUNT = $5A
+.else
 ;; How many settings have standard values.
 SETTING_COUNT = $52
+.endif
 
 ;; The Control Panel's setting for a monochrome screen: 1 for monochrome.
 SettingMonochrome = $E102D8
@@ -952,9 +1251,89 @@ SettingVolume = $E102DE
 ;; The Control Panel's system speed: 1 for fast.
 SettingSpeed = $E102E0
 
-;; The Control Panel's slots, one byte each from slot 1's at 1: 0 for the built-in firmware, and 1 for a card.
+;; The Control Panel's slots, one byte each from slot 1's at 1: 0 for the built-in firmware, and 1 for a card. In ROM 03
+;; slots 1 and 2 also have 2 for AppleTalk and 3 for the other port, but slot 1's own value is at `SettingSlot1`.
 SettingSlots = $E102E0
 
+;; The Control Panel's setting for the printer port's device in ROM 03: 0 is a printer, 1 a modem and 2 AppleTalk.
+SettingPrinterDevice = $E102C0
+
+;; The modem port's, as <SettingPrinterDevice>.
+SettingModemDevice = $E102CC
+
+.if ROM_VERSION = 3
+;; The Control Panel's display language.
+SettingLanguage = $E102E9
+
+;; The Control Panel's keyboard layout.
+SettingLayout = $E102EA
+
+;; The Control Panel's keyboard buffer.
+SettingKeyboardBuffer = $E102EB
+
+;; The Control Panel's speed of a repeating key.
+SettingRepeatSpeed = $E102EC
+
+;; The Control Panel's delay before a key repeats.
+SettingRepeatDelay = $E102ED
+
+;; The Control Panel's shifted letters with Caps Lock down: not 0 for lowercase.
+SettingShiftLowercase = $E102EF
+
+;; The Control Panel's fast space and delete keys.
+SettingFastSpace = $E102F0
+
+;; The Control Panel's dual speed for the arrow keys.
+SettingDualSpeedKeys = $E102F1
+
+;; A byte for the ADB microcontroller. The Control Panel does not show it.
+SettingMicroByte1 = $E102F2
+
+;; A second byte for the ADB microcontroller. The Control Panel does not show it.
+SettingMicroByte2 = $E102F3
+
+;; The Control Panel's format for the date.
+SettingDateFormat = $E102F4
+
+;; The Control Panel's format for the time: 1 for 24 hours.
+SettingTimeFormat = $E102F5
+
+;; The RAM disk's size, in units of 32 KB.
+SettingRamDiskMinimum = $E102F6
+
+;; Whether the RAM disk is resized after a reset.
+SettingResizeRamDisk = $E102F8
+
+;; The Control Panel's mouse tracking.
+SettingMouseTracking = $E102F9
+
+;; The Control Panel's delay before a keyboard mouse's key repeats.
+SettingMouseDelay = $E102FB
+
+;; The Control Panel's acceleration of the keyboard mouse.
+SettingMouseAcceleration = $E102FC
+
+;; The Control Panel's highest speed of the keyboard mouse.
+SettingMouseSpeed = $E102FD
+
+;; How many display languages the machine has.
+SettingLanguageCount = $E102FE
+
+;; The numbers of the display languages that the machine has.
+SettingLanguages = $E102FF
+
+;; How many keyboard layouts the machine has.
+SettingLayoutCount = $E10307
+
+;; The numbers of the keyboard layouts that the machine has.
+SettingLayouts = $E10308
+
+;; What slot 1 has.
+SettingSlot1 = $E10318
+
+;; Not 0 for the firmware's own desk accessories, such as the Monitor.
+SettingAccessories = $E10319
+.else
 ;; The Control Panel's display language.
 SettingLanguage = $E102E9
 
@@ -978,6 +1357,7 @@ SettingLayoutCount = $E10301
 
 ;; The numbers of the keyboard layouts that the machine has.
 SettingLayouts = $E10302
+.endif
 
 ;; The setting for the display language, by number.
 SETTING_LANGUAGE = SettingLanguage - Settings
@@ -997,9 +1377,15 @@ SETTING_RAM_DISK_MINIMUM = $36
 ;; The setting for the RAM disk's largest size, by number.
 SETTING_RAM_DISK_MAXIMUM = $37
 
+.if ROM_VERSION = 3
+;; The setting with the count of the display languages, by number. Their numbers follow, then the count of the keyboard
+;; layouts and their numbers.
+SETTING_LANGUAGE_COUNT = $3E
+.else
 ;; The setting with the count of the display languages, by number. Their numbers follow, then the count of the keyboard
 ;; layouts and their numbers.
 SETTING_LANGUAGE_COUNT = $38
+.endif
 
 ;; How many display languages there can be.
 MAXIMUM_LANGUAGES = 8
@@ -1009,6 +1395,27 @@ MAXIMUM_LAYOUTS = 16
 
 ;; What the lists' numbers and the count of the layouts are below.
 LIST_ENTRY_LIMIT = $20
+.if ROM_VERSION = 3
+
+;; The setting for slot 1, by number: the last one that <Apple2gsFunctions:ReadSettings> checks.
+SETTING_SLOT_1 = SettingSlot1 - Settings
+
+;; What a slot's setting is below.
+SLOT_VALUES = 4
+
+;; Of a slot's setting: the card in the slot.
+SLOT_CARD = 1
+
+;; `ArbitrateSlots`'s error for a slot that it cannot give.
+SLOT_NOT_AVAILABLE = $0010
+
+;; The first byte of the memory that <Apple2gsFunctions:ResetSettings> leaves as it is for the factory's burn-in test,
+;; by number.
+KEPT_SETTINGS = $A1
+
+;; The first byte after that memory, by number.
+KEPT_SETTINGS_END = $C1
+.endif
 
 ;; The checksum of the memory before it, a word.
 SettingsChecksum = $E103BC
@@ -1066,7 +1473,7 @@ SUPER_HI_RES_LINE_SIZE = 160
 ;; The busy word: how many times code that cannot be called again while it runs has said that it runs.
 BusyWord = $E100FF
 
-;; Whether <DecrementBusy> is running the queue's tasks: 0 when it is not.
+;; Whether the routine of <DecrementBusyVector> is running the queue's tasks: 0 when it is not.
 SchedulerRunning = $E01DDE
 
 ;; The queue: the addresses of up to <MAXIMUM_TASKS> tasks, <TASK_SIZE> bytes each, the next to run first.
@@ -1094,6 +1501,11 @@ MessageAddress = $06
 
 ;; The first byte that is a character in a message. A lower one is a count, or 0.
 FIRST_TEXT = $20
+.if ROM_VERSION = 3
+
+;; The bits of a letter that make it uppercase.
+UPPERCASE_MASK = %11011111
+.endif
 
 ; The mouse, in slot 4.
 
@@ -1127,6 +1539,11 @@ MouseStatus = $077C
 ;; Bits 7 and 6 have the signs of the X position's limits, as <MouseLimitsY> does for Y. Bits 0-3 are the mouse's mode,
 ;; <MouseMode> for slot 4.
 MouseLimitsX = $07FC
+.if ROM_VERSION = 3
+
+;; The bytes of the text page that belong to a slot's ROM, with those of the seven rows after: the first is for slot 0.
+SlotHoles = $0478
+.endif
 
 ;; The bit of <MouseStatus> for button 0 down.
 MOUSE_BUTTON_0 = %10000000

@@ -222,10 +222,10 @@ SetFirmwareVectors = $FF7600
 .endif
 .if ROM_VERSION = 3
 
-;; Tells the Toolbox that the machine was reset.
-ResetToolbox = $FE0010
+;; Has the AppleTalk network start again after a reset: goes to <Apple2gsAppleTalk:ResetNetwork>.
+ResetNetwork = $FE0010
 .else
 
-;; Tells the Toolbox that the machine was reset.
-ResetToolbox = $FF1C03
+;; Has the AppleTalk network start again after a reset: goes to <Apple2gsAppleTalk:ResetNetwork>.
+ResetNetwork = $FF1C03
 .endif

@@ -1,9 +1,10 @@
 ; retrocore: style=strict
-;; The Apple IIgs's AppleTalk code, ROM 01 ($1C00-$3DFF of bank $FF)
+;; The Apple IIgs's AppleTalk code ($1C00-$3DFF of ROM 01's bank $FF)
 ;;
-;; The protocols of the AppleTalk network assemble byte-identically from these files, in address order:
+;; The protocols of the AppleTalk network assemble byte-identically from these files, in ROM 01's address order:
 ;;
-;; - Apple2gsAppleTalk/Calls.asm, $1C00-$1E32: <CallNetwork>, <CallTable> and <PrepareNetwork>.
+;; - Apple2gsAppleTalk/CallNumbers.asm, $1C00-$1C71: the jumps to the start, and <CallTable>.
+;; - Apple2gsAppleTalk/Calls.asm, $1C72-$1E32: <CallNetwork> and <PrepareNetwork>.
 ;; - Apple2gsAppleTalk/Lists.asm, $1E33-$1FAD: <WalkList>, and <FindEntry> for its entries.
 ;; - Apple2gsAppleTalk/SendRequests.asm, $1FAE-$229E: <SendRequest>, <EndCall> and <RunRoutine>.
 ;; - Apple2gsAppleTalk/Responses.asm, $229F-$2647: <SendResponse> and <ReceiveRequest>.
@@ -17,6 +18,10 @@
 ;; - Apple2gsAppleTalk/Names.asm, $379F-$3D57: <RegisterName>, <LookUpName> and <AnswerLookup>.
 ;; - Apple2gsAppleTalk/DatagramStart.asm, $3D58-$3DFF: <StartDatagrams>.
 ;;
+;; ROM 03 has them in bank $FD, $D8F0-$FFFF, with the last three first, and one more:
+;;
+;; - Apple2gsAppleTalk/StopLookup.asm, $E31A-$E358: NBPKill, which stops a lookup of names.
+;;
 ;; A program makes a call with the address of a list of parameters, whose second byte is the call's number. The
 ;; *AppleShare Programmer's Guide for the Apple II* has the calls and their lists, and *Inside AppleTalk* the protocols
 ;; and their packets. The names here are Retrocore's; a call's comment starts with Apple's name.
@@ -29,15 +34,15 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;; `ROM_VERSION` is 1 or 3. ROM 00 has another version of this code, which this source does not build.
 ;;
 ;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
-; Only the build the digest test checks.
-.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+; Only the builds the digest test checks.
+.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
 .cpu W65C816
 
 ; The calls run in native mode with 16-bit registers.
@@ -46,8 +51,31 @@ ROM_VERSION = 1
 
 .include "Apple2gsAppleTalk/Equates.asm"
 
+.if ROM_VERSION = 3
+.org $D8F0
+
+.include "Apple2gsAppleTalk/Datagrams.asm"
+.include "Apple2gsAppleTalk/Names.asm"
+.include "Apple2gsAppleTalk/StopLookup.asm"
+.include "Apple2gsAppleTalk/DatagramStart.asm"
+.include "Apple2gsAppleTalk/CallNumbers.asm"
+.include "Apple2gsAppleTalk/Calls.asm"
+.include "Apple2gsAppleTalk/Lists.asm"
+.include "Apple2gsAppleTalk/SendRequests.asm"
+.include "Apple2gsAppleTalk/Responses.asm"
+.include "Apple2gsAppleTalk/TimerCalls.asm"
+.include "Apple2gsAppleTalk/Startup.asm"
+.include "Apple2gsAppleTalk/Link.asm"
+.include "Apple2gsAppleTalk/LinkInterrupts.asm"
+.include "Apple2gsAppleTalk/LinkFrames.asm"
+.include "Apple2gsAppleTalk/PacketQueue.asm"
+
+    ; Unused, up to the end of the bank.
+    .res $10000 - *, 0
+.else
 .org $1C00
 
+.include "Apple2gsAppleTalk/CallNumbers.asm"
 .include "Apple2gsAppleTalk/Calls.asm"
 .include "Apple2gsAppleTalk/Lists.asm"
 .include "Apple2gsAppleTalk/SendRequests.asm"
@@ -61,3 +89,4 @@ ROM_VERSION = 1
 .include "Apple2gsAppleTalk/Datagrams.asm"
 .include "Apple2gsAppleTalk/Names.asm"
 .include "Apple2gsAppleTalk/DatagramStart.asm"
+.endif

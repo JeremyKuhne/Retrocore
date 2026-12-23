@@ -5,8 +5,29 @@
 ;; In: CallList = the list
 ;; Out: A = 16 bits wide
 .proc SendDatagram
+.if ROM_VERSION = 3
+    ldy #DatagramKind
+    lda [CallList],y
+    and #$00FF
+    bne CheckSockets
+
+    ; A datagram has to have a kind.
+    lda #ERROR_BAD_SOCKET
+    bra Finish
+
+    ;; Looks at the two sockets.
+    CheckSockets:
+    ldy #DatagramToSocket
+    lda [CallList],y
+    jsr CheckSocket
+    bcs Finish
+.endif
     ldy #DatagramFromSocket
     lda [CallList],y
+.if ROM_VERSION = 3
+    jsr CheckSocket
+    bcs Finish
+.endif
     jsr FindSocket
     beq NotOpen
     ldx CallList
@@ -25,6 +46,26 @@
     rtl
 .endproc
 
+.if ROM_VERSION = 3
+;; Looks whether a number can be a socket's.
+;; In: A = the number, in the low byte
+;; Out: A = the number, or <ERROR_BAD_SOCKET>, carry = set for 0 and $FF, which are not
+.proc CheckSocket
+    and #$00FF
+    beq NotOne
+    cmp #$00FF
+    beq NotOne
+    clc
+    rts
+
+    ;; It is not one.
+    NotOne:
+    sec
+    lda #ERROR_BAD_SOCKET
+    rts
+.endproc
+
+.endif
 ;; Sends a datagram: with the short header to a node of the own network, and with the long one through the bridge to
 ;; another.
 ;; In: X = the address of a list of <SendDatagram>, Y = its bank
@@ -59,6 +100,10 @@
     sta [DatagramBufferEntry]
     xba
     sta HeaderToSend
+.if ROM_VERSION = 3
+    lda #DATAGRAM_MOST_SHORT + 1
+    sta DatagramMost
+.endif
     sep #%00110000
     .a8
     ldy #DatagramNode
@@ -86,6 +131,10 @@
     sta [DatagramBufferEntry]
     xba
     sta HeaderToSend
+.if ROM_VERSION = 3
+    lda #DATAGRAM_MOST_LONG + 1
+    sta DatagramMost
+.endif
     ldy #DatagramNetwork
     lda [DatagramList],y
     sta HeaderToSend + 4
@@ -163,12 +212,17 @@
     lda [DatagramBufferEntry]
     bmi SetSum
 
-    ; Counts the header too, so the data can have 581 bytes, or 573 with the long header.
+    ; Counts the header too, so in ROM 01 the data can have 581 bytes, or 573 with the long header. ROM 03's two limits
+    ; allow 586 with both.
     clc
     lda HeaderToSend
     xba
     adc [DatagramBufferEntry]
+.if ROM_VERSION = 3
+    cmp DatagramMost
+.else
     cmp #DATAGRAM_MOST + 1
+.endif
     bcc SetLength
     rep #%00110000
     .i16
@@ -356,7 +410,12 @@
 .proc CloseSocket
     ldy #SocketNumber
     lda [CallList],y
+.if ROM_VERSION = 3
+    jsr CheckSocket
+    bcs Finish
+.else
     and #$00FF
+.endif
     asl a
     asl a
     tax
@@ -457,6 +516,10 @@
     ldx PacketHeader + 1
     stx PacketHeader + HeaderFromNode
     stz PacketHeader + HeaderFromNetwork
+.if ROM_VERSION = 3
+    stz PacketHeader + HeaderToNetwork
+    stz PacketHeader + HeaderSum
+.endif
     bra ReceiveLongDatagram::GiveToSocket
 .endproc
 .i16

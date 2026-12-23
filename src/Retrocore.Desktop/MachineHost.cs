@@ -1603,7 +1603,10 @@ internal sealed class MachineHost : DisposableBase
     private void RefreshHardwareCache()
     {
         HardwareRow? model = _target.Devices.Hardware().FirstOrDefault(row => row.Id == "model");
-        string name = model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
+
+        // Some machines' rows, such as the PET's and the Macintosh's, are named Model, and the catalog names those machines.
+        string? named = model?.Name is { } label && label != "Model" ? label : null;
+        string name = named ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
         bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
         bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
         int steppingButtons = oneButton ? 1 : 0;

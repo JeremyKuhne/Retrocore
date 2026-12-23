@@ -50,6 +50,23 @@ public sealed class DesktopKeyShortcutsTests
     }
 
     /// <summary>
+    ///  A machine is called by its name, in the window's title and the keys panel's, when its hardware's row is only
+    ///  Model.
+    /// </summary>
+    /// <param name="id">The catalog machine.</param>
+    /// <param name="name">Its name.</param>
+    [TestMethod]
+    [DataRow("pet4032", "Commodore PET 4032")]
+    [DataRow("ti99-4a", "TI-99/4A")]
+    [DataRow("apple2-iie", "Apple IIe")]
+    public void MachinesAreCalledByTheirNames(string id, string name)
+    {
+        CatalogMachine machine = MachineCatalog.ById(id) ?? throw new AssertFailedException($"No {id}.");
+        using MachineHost host = new(MachineCatalog.Configuration(machine));
+        host.Name.Should().Be(name);
+    }
+
+    /// <summary>
     ///  The machines whose models' keyboards differ list the model's own keys.
     /// </summary>
     /// <param name="machine">The key map.</param>

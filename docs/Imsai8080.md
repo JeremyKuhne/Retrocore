@@ -1,26 +1,32 @@
 # The IMSAI 8080
 
 Retrocore's IMSAI 8080 is [`ImsaiMachine`](../src/Retrocore.Machines.Imsai/ImsaiMachine.cs): a state-exact 8080, RAM,
-the SIO 2 serial board with a terminal, the CP-A front panel, and the FIF floppy system. It boots CP/M and IMDOS from
-disks, and runs IMSAI's Self-Contained System and its 4K and 8K BASICs, all from images you supply. This guide covers
-what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, more boards
-first.
+the SIO 2 serial board with a terminal, the CP-A front panel, the FIF floppy system, and as options the RAM 4A's write
+protection, the PIC-8 interrupt board, the MIO with its cassette, and the LIF printer interface. It boots CP/M and IMDOS
+from disks, and runs IMSAI's Self-Contained System and its 4K, 8K and 9K BASICs, all from images you supply. This guide
+covers what it emulates and how to debug on it. [The backlog](backlog/Imsai8080.md) has what comes next, the VIO-C video
+board first.
 
 ## The machine
 
 | Part | Addresses or ports | Emulated |
 | --- | --- | --- |
-| RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the MPU-A's pull-ups leave the bus, and lose writes. The RAM 4A's write protection is not emulated. |
+| RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the MPU-A's pull-ups leave the bus, and lose writes. |
+| RAM 4A | Port `$FE` | With `memoryProtection`, programs protect 1 KB blocks from writes. |
 | SIO 2 | Ports `$02`-`$05` and `$08` | Two 8251s: channel A's data at `$02` and status at `$03`, with the terminal; channel B's at `$04` and `$05`, with nothing connected; the control port at `$08`. |
 | Front panel | Port `$FF` | `IN` reads the high 8 switches. `OUT` sets the PROGRAMMED OUTPUT lights, where a 0 bit lights its light. |
 | FIF | Port `$FD` | The floppy system, when it is fitted: four 8-inch drives and a controller with an 8080 and firmware of its own. |
+| PIC-8 | Port `$F7` | With `priorityInterrupts`, eight levels of interrupts and an interval clock. |
+| MIO | Ports `$40`-`$43`, or `$00`-`$03` in the SIO 2's place | With `mio`, a cassette interface, two parallel ports and a serial port. |
+| LIF | Port `$F6` | With `linePrinter`, a line printer. |
 
 Every other port that chooses no part of the SIO 2 reads `$FF` and ignores writes.
 
 **CPU.** The 8080 of the MPU-A runs at 2 MHz, with each machine cycle's bus access on the state the chip makes it
 ([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). The IMSAI has no ROM: a program arrives through the front panel,
-the serial port or a disk. Nothing here interrupts the CPU, as the SIO 2's interrupts go to the
-bus's vectored lines, which need a PIC-8.
+the serial port or a disk. Nothing here interrupts the CPU without a [PIC-8](#the-other-boards), as the boards'
+interrupts go to the bus's vectored lines. A RAM 4A's jumper to the CPU's own interrupt line, PINT (pin 73), is not
+emulated.
 
 **SIO 2.** Each channel is an Intel 8251 ([`Usart8251`](../src/Retrocore.Machines.Chips/Usart8251.cs)), which needs a
 mode and then a command written to its status port before it works: `$4E` (16 clocks a bit, 8 bits, 1 stop bit) and
@@ -42,6 +48,48 @@ the launch's `switches` sets how the 16 switches start.
 
 **Terminal.** The terminal is 80 by 24 characters and follows the ADM-3A's controls, as the
 [Altair's](Altair8800.md) does.
+
+## The other boards
+
+**RAM 4A.** Each 1 KB block has a write protection that starts off. The high six bits of a byte written to port `$FE` are
+the block's address, and the low two what to do: 1 lets the block be written, 2 protects it, 3 chooses its 4 KB board for
+the status, and 0 clears the interrupt. A write to a protected block is lost and asks for an interrupt. Reading the port
+gives the chosen board's number in the high four bits, and a 1 in the low four for each of its blocks that can be
+written. RESET and EXTERNAL CLEAR let every block be written. The debugger writes protected blocks too.
+
+**PIC-8.** The board takes the highest of eight levels to the CPU as `RST` 0 to 7. The boards' jumpers give each source
+its level (`interruptLevels`): a write to a protected block 7, the board's clock 6, and the SIO 2's channels 5 and 4. The
+MIO's and the FIF's interrupts are not connected. A byte written to port `$F7` has:
+
+| Bits | |
+| --- | --- |
+| 0-2 | The complement of the level now running. Only higher levels interrupt. |
+| 3 | 0 turns that comparison off, so that every level interrupts. |
+| 4-6 | Start the clock at the first, second or third of `clockIntervals`: 1, 10 and 100 ms unless the launch says otherwise. |
+| 7 | A transistor for the owner's use, which drives nothing here. |
+
+An interrupt is taken once for each write, so a handler writes the port again before its `EI`. The board's manual gives
+bit 3 the opposite sense. The data sheet of its Intel 8214 and IMSAI's own BOOT for CP/M agree on the one above.
+
+**MIO.** Its ports are in the order that the manual's test programs have them:
+
+| Port | |
+| --- | --- |
+| First | The cassette's data. |
+| Second | The parallel port that control bit 7 chooses, 0 for the first. Nothing is connected, so inputs read `$FF`. |
+| Third | The serial port's data: 8 bits and 2 stop bits at `baudRate`, with nothing to set up. |
+| Fourth, read | Bit 0 is set when the serial port can send, bit 1 when it has received, bit 2 when the cassette is ready, bit 3 for a serial error, and bit 4 when the chosen parallel port has been written, or with control bit 6, read. |
+| Fourth, written | Bit 4 turns on the cassette's write circuit and bit 5 its read circuit; with bit 6 the cassette is ready after each bit, to find a sync byte. |
+
+A tape is a `.tap` file of the bytes on it, as the Altair's are, and `cassette` puts one in to play. The recorder has no
+motor control. A program that turns the read circuit on finds the tape playing, and the tape stops when a tenth of a
+second passes with nothing read, as if the operator had stopped it. Writing the control port or reading
+the data starts it again. To record, use **Record** in Retro Devices before the
+program writes.
+
+**LIF.** No manual of this board has been found, so it does what IMSAI's software shows. A byte written with bit 7 clear
+is a character to print, `$80` starts the interface, and `$82` stops the motor and feeds a page. Bit 2 read is set when
+the printer is ready, as it always is here. What it prints is held until **Record** in Retro Devices names a file.
 
 ## The floppy system
 
@@ -104,12 +152,21 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | --- | --- | --- |
 | `ramKilobytes` | 64 | RAM from `$0000`, 1 to 64 KB. |
 | `switches` | 0 | The front panel's 16 switches, whose high 8 `IN $FF` reads. |
-| `baudRate` | 9600 | The SIO 2's baud rate. |
+| `baudRate` | 9600 | The baud rate of the SIO 2 and of the MIO's serial port. |
 | `upperCase` | false | Caps lock: letters type as capitals, as IMSAI's BASICs need. |
 | `disks` | | Images for drives 0 to 3. Any fits the FIF. |
 | `diskController` | true with `disks` or `floppyFirmware` | Fits the FIF without a disk, to insert one later. |
 | `command` | | A command typed at the first CP/M prompt that stays a second with the disks idle, such as a program's name. |
 | `floppyFirmware` | The SDK's | A 2 KB file with the FIF's firmware, to run in place of the SDK's build. |
+| `memoryProtection` | false | The RAM is on RAM 4A boards, for programs to protect. |
+| `priorityInterrupts` | false | Fits the PIC-8. |
+| `interruptLevels` | | The PIC-8's levels: `memoryProtection` (7), `interval` (6), `serialA` (5) and `serialB` (4). |
+| `clockIntervals` | [1, 10, 100] | The PIC-8's three clock intervals in milliseconds, each of 0.1, 0.2, 1, 2, 10, 20, 100, 200 and 1000. |
+| `mio` | `none` | The MIO: `second` at `$40`, or `terminal` at `$00` in the SIO 2's place, with the terminal. |
+| `cassette` | | A `.tap` tape for the MIO to play. |
+| `cassetteBitRate` | 1500 | The cassette's bits a second: 800, 1500, 1689, 2400 or 4800. |
+| `fastCassette` | true | Runs as fast as possible while a program reads or records the tape. |
+| `linePrinter` | false | Fits the LIF and a printer. |
 | `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
 
 A program (`source` or `program`) loads at `$0100` unless the launch says otherwise, and starts there. It must fit in
@@ -166,7 +223,7 @@ The debug adapter's `retro/panel` request, with no arguments, returns the `layou
 level from 0 to 255 for each light in the layout's order, and `switches`, the value of the 16. Each `retro/frame` has
 the same `panel`. With a `switch`'s id and `up`, true or false, the request pushes that switch.
 
-Retro Devices has the drives, to insert, eject, save and protect disks.
+Retro Devices has the drives, to insert, eject, save and protect disks, the MIO's cassette and the LIF's printer.
 
 **The FIF's 8080** is a thread beside the computer's, `FIF 8080`, with its registers, a call stack, its own memory
 (`fif:0x0800` in the memory view) and its firmware's source, `Fifware.asm`. Both run at once: a breakpoint in the
@@ -212,6 +269,11 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
 ```
 
 - **4K and 8K BASIC** need `NEW` before anything else, as their manual says; expressions fail without it.
+- **9K BASIC** is the 8K's source with its `LARGE` switch on, which has to be assembled. It needs `"mio": "terminal"`, as
+  its terminal and its cassette are the MIO's. `CSAVE` and a name records a program and `CLOAD` loads the tape's next
+  one. With `"memoryProtection": true` it protects the 9 KB it is in.
+- **CP/M and IMDOS** print on the LIF after ^P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
+  `"switches": 32768` (`$8000`) too.
 - **SCS-1**, the Self-Contained System, is an editor, assembler and monitor. `DUMP 0 F` shows its first 16 bytes.
 
 ## How it is checked
@@ -223,16 +285,20 @@ HEX file has to be converted first. Each loads and starts at `$0000`:
 - [`MachinePanelTests`](../tests/Retrocore.Tests/MachinePanelTests.cs) check both machines' panels as they are shown:
   the lights and switches against the manuals' counts, the lights' levels as a program runs, a program put in and run
   with the switches, and `retro/panel`. `tools/Test-ImsaiDap.mjs` boots CP/M with the switches, given its disk.
-- [`ImsaiSoftwareTests`](../tests/Retrocore.Tests/ImsaiSoftwareTests.cs) run SCS-1 and both BASICs from their
-  terminals, with `scs1.hex`, `basic4k.hex` and `basic8k.hex` in `RETROCORE_IMSAI_ROMS` or the cache's `imsai-roms`
+- [`ImsaiSoftwareTests`](../tests/Retrocore.Tests/ImsaiSoftwareTests.cs) run SCS-1 and the BASICs from their
+  terminals, and save and load 9K BASIC's programs on the cassette, with `scs1.hex`, `basic4k.hex`, `basic8k.hex` and
+  `basic9k.hex` in `RETROCORE_IMSAI_ROMS` or the cache's `imsai-roms`
   folder.
+- [`ImsaiInterruptTests`](../tests/Retrocore.Tests/ImsaiInterruptTests.cs) and
+  [`ImsaiMioTests`](../tests/Retrocore.Tests/ImsaiMioTests.cs) check the PIC-8, the RAM 4A and the MIO against their
+  manuals, and the LIF against what its software writes.
 - [`ImsaiFirmwareSourceTests`](../tests/Retrocore.Tests/ImsaiFirmwareSourceTests.cs) build the FIF's firmware and
   compare its second half with the EPROM's dump.
 - [`ImsaiFloppyTests`](../tests/Retrocore.Tests/ImsaiFloppyTests.cs) run the firmware's commands, errors, formatting and
   boot, and [`ImsaiDiskSoftwareTests`](../tests/Retrocore.Tests/ImsaiDiskSoftwareTests.cs) boot five CP/M and IMDOS
-  disks, boot one again from its saved image to find a file saved on it, and step a program a launch names, with the
-  images in `RETROCORE_IMSAI_DISKS` or the cache's `imsai-disks` folder. No other simulator has read a disk formatted
-  here yet.
+  disks, boot one again from its saved image to find a file saved on it, and step a program a launch names, and print
+  from three of them, with the images in `RETROCORE_IMSAI_DISKS` or the cache's `imsai-disks` folder. No other simulator
+  has read a disk formatted here yet.
 - [`Usart8251Tests`](../tests/Retrocore.Tests/Usart8251Tests.cs) check the 8251 against its data sheet.
 - [`ImsaiDebugTargetTests`](../tests/Retrocore.Tests/ImsaiDebugTargetTests.cs) check the launch's options, and that the
   machine runs after a launch and a reset.

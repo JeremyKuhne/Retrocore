@@ -3,9 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -111,13 +113,34 @@ public class ImsaiDiskSoftwareTests
     }
 
     /// <summary>
+    ///  Each system prints what the terminal shows after ^P, through its BIOS and the LIF.
+    /// </summary>
+    /// <param name="name">The disk.</param>
+    [TestMethod]
+    [DataRow("imsai-cpm13.dsk")]
+    [DataRow("cpm22.dsk")]
+    [DataRow("imdos205r0-1.dsk")]
+    public void CpmPrintsOnTheLinePrinter(string name)
+    {
+        ImsaiMachine machine = Boot(Ibm3740Format.Read(ImsaiTestFiles.DiskOrSkip(name)), printer: true);
+        OutputDevice device = (machine.Bus.Printer ?? throw new InvalidOperationException("The LIF is missing.")).Device;
+        Type(machine, "\u0010DIR STAT.COM", seconds: 10);
+        string[] lines = Encoding.ASCII.GetString(device.Held).Split(
+            '\n',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        lines.Should().ContainInOrder("DIR STAT.COM", "A: STAT     COM");
+    }
+
+    /// <summary>
     ///  Boots a disk until CP/M's prompt has stayed for ten of the machine's seconds, or a minute has passed.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="printer">Whether the machine has the LIF.</param>
     /// <returns>The machine.</returns>
-    internal static ImsaiMachine Boot(FloppyDisk disk)
+    internal static ImsaiMachine Boot(FloppyDisk disk, bool printer = false)
     {
-        ImsaiMachine machine = ImsaiFloppyTests.BootToRun(disk);
+        ImsaiMachine machine = ImsaiFloppyTests.BootToRun(disk, printer);
         machine.FrontPanel.Run();
         // CP/M 2.2 runs a file of commands first, so the prompt counts once it has stayed.
         for (int second = 0, stays = 0; second < 60 && stays < 10; second++)

@@ -365,8 +365,9 @@ public class ImsaiFloppyTests
     ///  Puts a disk in drive 0 of a stopped machine, resets it and presses EXAMINE until the FIF's loader is in.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="printer">Whether it has the LIF.</param>
     /// <returns>The machine, for RUN to boot.</returns>
-    internal static ImsaiMachine BootToRun(FloppyDisk disk) => BootToRun(disk, out _);
+    internal static ImsaiMachine BootToRun(FloppyDisk disk, bool printer = false) => BootToRun(disk, out _, printer);
 
     private static FloppyDisk BootDisk(byte[] sector)
     {
@@ -376,9 +377,18 @@ public class ImsaiFloppyTests
     }
 
     // A machine just reset, with the disk in drive 0, once the FIF waits to write its first byte.
-    private static ImsaiMachine Insert(FloppyDisk disk)
+    private static ImsaiMachine Insert(FloppyDisk disk, bool printer = false)
     {
-        ImsaiMachine machine = new(new ImsaiConfiguration { FloppyFirmware = ImsaiFloppyRig.Firmware });
+        ImsaiMachine machine = new(
+            new ImsaiConfiguration
+            {
+                FloppyFirmware = ImsaiFloppyRig.Firmware,
+                LinePrinter = printer,
+
+                // CP/M 1.3 takes its IOBYTE from the switches at a cold start: this chooses the printer for LST:.
+                Switches = (ushort)(printer ? 0x8000 : 0)
+            });
+
         ImsaiFloppyController floppy = machine.Bus.Floppy ?? throw new InvalidOperationException("The machine has no FIF.");
         floppy.Interface.Drives[0].Insert(disk, "test", "3740");
         machine.Reset();
@@ -386,9 +396,9 @@ public class ImsaiFloppyTests
         return machine;
     }
 
-    private static ImsaiMachine BootToRun(FloppyDisk disk, out int presses)
+    private static ImsaiMachine BootToRun(FloppyDisk disk, out int presses, bool printer = false)
     {
-        ImsaiMachine machine = Insert(disk);
+        ImsaiMachine machine = Insert(disk, printer);
         for (presses = 0; presses < 40 && machine.Bus.Peek(1) != 0x87; presses++)
         {
             machine.FrontPanel.Examine();

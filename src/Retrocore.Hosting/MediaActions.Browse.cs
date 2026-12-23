@@ -14,12 +14,12 @@ internal static partial class MediaActions
     /// </summary>
     /// <param name="device">The drive. The machine must not run while this is called.</param>
     /// <returns>
-    ///  What makes the image, which can take time and may run beside the machine: its bytes and extension, or null when
-    ///  no format the drive saves holds the disk. Null when the drive is empty or its medium is none.
+    ///  What makes the image, which can take time and may run beside the machine: the image, or null when no format the
+    ///  drive saves holds the disk. Null when the drive is empty or its medium is none.
     /// </returns>
-    internal static Func<(byte[] Bytes, string Extension)?>? ImageOf(IDevice device)
+    internal static Func<DriveImage?>? ImageOf(IDevice device)
     {
-        if (device is not IMediumSlot { Medium: { } medium }) { return null; }
+        if (device is not IMediumSlot { Medium: { } medium } slot) { return null; }
 
         // Its own image's format first, then the drive's others.
         string own = Path.GetExtension(device.Media?.Label ?? "").TrimStart('.');
@@ -29,10 +29,11 @@ internal static partial class MediaActions
             if (CodecFor(device, medium, format) is { } codec) { codecs.Add((format, codec)); }
         }
 
+        DiskStamp stamp = new(slot.MountGeneration, medium.Version);
         MediumSnapshot snapshot = medium.Snapshot();
         return () =>
         {
-            (byte[], string)? lossy = null;
+            DriveImage? lossy = null;
             foreach ((string extension, IImageCodec codec) in codecs)
             {
                 EncodedImage encoded;
@@ -46,8 +47,12 @@ internal static partial class MediaActions
                     continue;
                 }
 
-                if (encoded.IsLossless) { return (encoded.Bytes, extension); }
-                lossy ??= (encoded.Bytes, extension);
+                if (encoded.IsLossless)
+                {
+                    return new(encoded.Bytes, extension, IsWhole: true, stamp);
+                }
+
+                lossy ??= new(encoded.Bytes, extension, IsWhole: false, stamp);
             }
 
             return lossy;

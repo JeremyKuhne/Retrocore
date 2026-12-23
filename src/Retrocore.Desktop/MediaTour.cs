@@ -173,6 +173,7 @@ internal static class MediaTour
             window.OpenDrive(drive);
             await Settle(window);
             Expect(window.Left.Rows.Single().Name == "OTHER", "opening the drive again shows the disk in it now");
+            await ChangeDrive(window, session, drive, disk, Shot);
         }
 
         Press(window, Key.F9);
@@ -435,6 +436,45 @@ internal static class MediaTour
         await Settle(window);
         window.Left.SelectRow("MAZE");
         window.Left.FocusList();
+    }
+
+    // Changes the disk in a drive beside the machine, puts it in the drive, and is asked when the machine has another.
+    private static async Task ChangeDrive(MediaWindow window, MachineSession session, string drive, string disk, Func<string, Task> shot)
+    {
+        DiskStamp? before = session.Host.StampOf(drive);
+        window.Left.SelectRow("OTHER");
+        Press(window, Key.Delete);
+        await Settle(window);
+        Expect(!window.Left.Rows.Any() && window.Left.Location?.IsUnsaved == true, "a file on the machine's disk is deleted, not in the drive yet");
+        Expect(session.Host.StampOf(drive) == before, "the disk in the drive is as it was");
+        await shot("m06a-drive-changed");
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        await shot("m06b-drive-saved");
+        Expect(Files() == 0 && window.Left.Location?.IsUnsaved == false, "Save puts the changed disk in the drive");
+        DeviceState state = session.Host.DeviceStates().First(each => each.Id == drive);
+        Expect(state.Media is { Changed: true } media && media.Label == disk, "where it is still its image's, changed");
+        Expect(MediaImage.Open(disk).Volumes[0].List().Count == 1, "and the image is not written");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Rows.Any(), "Undo has the file back");
+
+        // Another disk goes in the drive meanwhile.
+        session.Device(drive, "eject", new JsonObject { ["discard"] = true });
+        session.Device(drive, "insert", new JsonObject { ["path"] = disk });
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        await shot("m06c-drive-asks");
+        Expect(window.Left.Location?.IsUnsaved == true, "Save asks before it replaces a disk that is another now");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Press(window, Key.Y, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == false, "Redo leaves nothing to save");
+        for (int wait = 0; !window.Left.Rows.Any() && wait < 20; wait++) { await Settle(window); }
+        Expect(window.Left.Rows.Any(), "and the pane follows the drive to the disk in it now");
+
+        int Files() => session.Host.DiskImage(drive, () => throw new InvalidOperationException()).Volumes[0].List().Count;
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.

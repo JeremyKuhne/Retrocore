@@ -1,13 +1,14 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phases 1 to 4 built.** Phase 1's listings are checked against the directory commands of
+Status: **approved 2026-12-21; phases 1 to 5 built.** Phase 1's listings are checked against the directory commands of
 the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS, Color Computer, Commodore
 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; the Portable Disk Drive's is still to check. Of
 phase 3, files change from the command line and, with undo and Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal,
-LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and SOS volumes; GS/OS's extended files still keep a volume
-from more than a rename or a lock, and two-sided LDOS disks do not read. New images of all of these are made, and the
-systems start from them or use them, images are converted between formats, and text and BASIC between systems as they
-are copied. Changes that are not saved outlive a window that stops. What reads, the commands and the window are in [disk
+LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and SOS volumes; GS/OS's extended files still keep a
+volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of all of these are made,
+and the systems start from them or use them, images are converted between formats, and text and BASIC between systems
+as they are copied. Changes that are not saved outlive a window that stops. The disk in a running machine's drive is
+changed beside it, and swapped for the changed one on Save. What reads, the commands and the window are in [disk
 images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape images. It moves
 files between images and the local file system, converts them on the way, and edits text, BASIC and binary files in
 place. It is built on the [media library](Media.md), whose explorers this plan replaces.
@@ -164,7 +165,7 @@ offered separately and is an unsaved change like any other. Recover lists delete
 **Mounted disks**
 
 - Browsing reads a snapshot of the drive and refreshes when the machine writes. Apply confirms that the machine has not
-  written since the copy was taken; if it has, the window shows what differs and asks, rather than merging.
+  written since the copy was taken; if it has, the window asks, rather than merging.
 - An image open in the manager and in a drive is one disk, so the two cannot save over each other.
 
 **Window**

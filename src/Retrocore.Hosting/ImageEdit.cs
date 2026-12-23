@@ -24,6 +24,8 @@ internal sealed class ImageEdit
     private const int BlockSize = 256;
 
     private readonly List<ImageStep> _steps = [];
+    private readonly DriveDisk? _drive;
+    private DiskStamp _stamp;
     private FileRevision _revision;
 
     // How many steps the image has now, and had as its file was last written, or -1 when that can no longer be reached.
@@ -38,6 +40,20 @@ internal sealed class ImageEdit
     /// <exception cref="IOException">Its file cannot be looked at.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
     internal ImageEdit(string path, byte[] bytes) : this(path, bytes, FileRevision.Of(path, bytes)) { }
+
+    /// <summary>
+    ///  Starts from the disk in a machine's drive.
+    /// </summary>
+    /// <param name="drive">The disk.</param>
+    /// <param name="bytes">Its image.</param>
+    internal ImageEdit(DriveDisk drive, byte[] bytes)
+    {
+        _drive = drive;
+        _stamp = drive.Stamp;
+        _revision = new(0, Written: default, "");
+        Path = drive.Key;
+        Bytes = bytes;
+    }
 
     private ImageEdit(string path, byte[] bytes, FileRevision revision)
     {
@@ -70,14 +86,24 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
-    ///  Gets the image's full path.
+    ///  Gets the image's full path, or its drive's key (<see cref="DriveDisk.Key"/>).
     /// </summary>
     internal string Path { get; }
 
     /// <summary>
-    ///  Gets the image's file name.
+    ///  Gets the image's file name, or its drive's.
     /// </summary>
-    internal string Name => System.IO.Path.GetFileName(Path);
+    internal string Name => _drive?.Name ?? System.IO.Path.GetFileName(Path);
+
+    /// <summary>
+    ///  Gets the image's extension, which can start with the dot or not.
+    /// </summary>
+    internal string Extension => _drive?.Extension ?? System.IO.Path.GetExtension(Path);
+
+    /// <summary>
+    ///  Gets the machine's drive that has the disk, or null for an image file.
+    /// </summary>
+    internal DriveDisk? Drive => _drive;
 
     /// <summary>
     ///  Gets the image as it is kept in case the window does not close as it should.
@@ -105,11 +131,18 @@ internal sealed class ImageEdit
     internal ImageStep? NextUndone => _at == _steps.Count ? null : _steps[_at];
 
     /// <summary>
-    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is.
+    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is, or a drive's
+    ///  disk that cannot be replaced.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()
     {
+        if (_drive is { } drive)
+        {
+            if (drive.FixedAs is { } reason) { throw new IOException(reason); }
+            return;
+        }
+
         if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))
         {
             throw new IOException($"{Name} is read-only, or in a library or cache that is.");
@@ -158,13 +191,26 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
-    ///  Writes the image over its file, unless the file changed since, and keeps what it replaces as its backup.
+    ///  Writes the image over its file, unless the file changed since, and keeps what it replaces as its backup. A
+    ///  drive's disk goes in the drive, unless the machine wrote to the one there since.
     /// </summary>
     /// <param name="authorized">Another revision of the file that the user agreed to replace, or null.</param>
     /// <returns>What came of it, and what to say about the library that has the image, or null.</returns>
     /// <exception cref="IOException">It could not be written.</exception>
     internal (ImageWrite Write, string? Note) Save(Overwrite? authorized = null)
     {
+        if (_drive is { } drive)
+        {
+            if (drive.Write(Bytes, authorized is null ? _stamp : null) is not { } mounted)
+            {
+                return (new("conflict", _revision), null);
+            }
+
+            _stamp = mounted;
+            _savedAt = _at;
+            return (new("written", _revision), null);
+        }
+
         ImageWrite written = ImageWriter.Write(Path, Bytes, _revision, authorized);
         if (written is not { Outcome: "written", Revision: { } now }) { return (written, null); }
 
@@ -174,6 +220,13 @@ internal sealed class ImageEdit
         _savedAt = _at;
         return (written, note);
     }
+
+    /// <summary>
+    ///  Gets whether a drive's disk is still as it was last read or replaced here.
+    /// </summary>
+    /// <param name="drive">The disk that is in the drive now.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsOf(DriveDisk drive) => _drive is not null && drive.Stamp == _stamp;
 
     /// <summary>
     ///  Gets whether the file is still as it was last read or written here.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -30,7 +31,7 @@ internal sealed class MediaImage
     ///  Reads an image.
     /// </summary>
     /// <param name="name">What it is called.</param>
-    /// <param name="path">Its local path, or null for a machine's disk.</param>
+    /// <param name="path">Its local path, or null for one that is no file.</param>
     /// <param name="bytes">Its bytes.</param>
     /// <param name="extension">Its extension.</param>
     /// <param name="again">Reads it as it is now.</param>
@@ -44,6 +45,26 @@ internal sealed class MediaImage
         Volumes = [.. Readings.SelectMany(reading => reading.Volumes)];
         _again = again;
     }
+
+    /// <summary>
+    ///  Reads the disk in a machine's drive.
+    /// </summary>
+    /// <param name="name">What it is called.</param>
+    /// <param name="drive">The disk.</param>
+    /// <param name="bytes">Its image.</param>
+    /// <param name="again">Reads it as it is now.</param>
+    internal MediaImage(string name, DriveDisk drive, byte[] bytes, Func<MediaImage> again)
+        : this(name, path: null, Changed(drive)?.Bytes ?? bytes, drive.Extension, again) => Drive = Changed(drive)?.Drive ?? drive;
+
+    /// <summary>
+    ///  Gets the disk when it is one in a machine's drive, or null for a file.
+    /// </summary>
+    internal DriveDisk? Drive { get; }
+
+    /// <summary>
+    ///  Gets what its changes are kept by: its path, or its drive's key; or null for an image that is neither.
+    /// </summary>
+    internal string? Key => Path ?? Drive?.Key;
 
     /// <summary>
     ///  Gets its extension, which its name may not have.
@@ -107,6 +128,10 @@ internal sealed class MediaImage
     /// <param name="name">The name.</param>
     /// <returns>Whether it has.</returns>
     internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(name));
+
+    // A drive's disk with the changes that the window has made to it, which are not in the drive yet.
+    private static ImageEdit? Changed(DriveDisk drive) =>
+        ImageEdits.Find(drive.Key) is { IsChanged: true } edit ? edit : null;
 
     /// <summary>
     ///  Opens an image file, with the changes the window has made to it. It is read whole, and not held open.

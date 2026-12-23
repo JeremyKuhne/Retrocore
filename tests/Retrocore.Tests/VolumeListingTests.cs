@@ -7,11 +7,13 @@ using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -60,6 +62,47 @@ public class VolumeListingTests
         MediaRun.Until(target, () => AppleScreen(machine).Contains(lines[^1], StringComparison.Ordinal), 300UL * 102_048, "CATALOG");
         string screen = AppleScreen(machine);
         foreach (string line in lines) { screen.Should().Contain(line); }
+    }
+
+    /// <summary>
+    ///  A file put on the disk in the drive of a running machine, by swapping the disk for a changed one, is in its next
+    ///  <c>CATALOG</c>, and what the machine then saves is with it.
+    /// </summary>
+    [TestMethod]
+    public void AFileAddedWhileTheMachineRunsIsInItsCatalog()
+    {
+        string inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+        byte[] dos = SdkModules.AssembleDos(SdkModules.DosPath("Dos33.asm", inputs), master: false).Sections[0].Bytes.ToArray();
+        byte[] image = DosDisk.Create(DosDisk.Dos33Tracks(dos), [DosFile.Text("NOTES", "HELLO\n")], 16);
+        Apple2Machine machine = new(Apple2Model.IIPlus, SdkModules.BuildRoms(Apple2Model.IIPlus, inputs, autostart: true));
+        machine.Bus.InstallDiskII(slot: 6, SdkModules.BuildDiskII(16, inputs));
+        machine.Drives[0].Insert(SectorDiskConverter.Convert(image, proDosOrder: false), "built.dsk", "DSK");
+        machine.Bus.ResetSwitches();
+        machine.Processor.Reset();
+        Apple2DebugTarget target = new(machine, machine.Bus.Model);
+        MediaRun.Until(target, () => AppleScreen(machine).Contains("FILE NOT FOUND", StringComparison.Ordinal), 300UL * 102_048, "DOS boot");
+        IDevice drive = target.Devices.Installed.First(device => device.Media is not null);
+        ((IMediumSlot)drive).Medium?.IsWriteProtected = false;
+
+        DriveImage read = Read();
+        IEditableVolume volume = (IEditableVolume)Single(read.Bytes, read.Extension, "DOS order");
+        byte[] added = volume.Write("ADDED", "NEW\r"u8);
+        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, Act).String("outcome").Should().Be("rewritten");
+        Type("CATALOG\r");
+        MediaRun.Until(target, () => AppleScreen(machine).Contains("002 ADDED", StringComparison.Ordinal), 300UL * 102_048, "CATALOG");
+
+        Type("10 PRINT 1\rSAVE PROGRAM\r");
+        MediaRun.Until(target, () => Names().Contains("PROGRAM"), 600UL * 102_048, "SAVE");
+        Names().Should().Equal("NOTES", "ADDED", "PROGRAM");
+        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, Act).String("outcome").Should().Be("conflict");
+
+        DriveImage Read() => MediaActions.ImageOf(drive)?.Invoke() ?? throw new AssertFailedException("The drive has no image.");
+        string[] Names() => [.. Single(Read().Bytes, read.Extension, "DOS order").List().Select(file => file.Name)];
+        void Act(string action, JsonObject args) => target.Devices.DeviceAction(drive, action, args);
+        void Type(string text)
+        {
+            foreach (char key in text) { machine.Bus.QueueKey((byte)key); }
+        }
     }
 
     /// <summary>

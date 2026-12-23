@@ -76,6 +76,52 @@ public sealed class MediaUndoTests
     }
 
     /// <summary>
+    ///  A disk changed outside the machine goes in its drive in place of the one there, still the disk of its own image, and
+    ///  not when the machine wrote to the drive's since.
+    /// </summary>
+    [TestMethod]
+    public void RewriteChangesTheDiskInItsDrive()
+    {
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("rewrite.po");
+        byte[] before = File.ReadAllBytes(image);
+        DriveImage read = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        read.IsWhole.Should().BeTrue();
+        read.Bytes.Should().Equal(before);
+        byte[] changed = [.. before];
+        changed[1000] ^= 0xFF;
+        JsonObject answer = MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, Machine(drive));
+        answer.String("outcome").Should().Be("rewritten");
+        answer.String("undo").Should().BeNull("the disk replaced is its image");
+        drive.Media.Should().Match<MediaState>(media => media.Label == image && media.Changed);
+        MediaActions.Source(drive.Medium ?? throw new InvalidOperationException("The drive is empty."))?.Path.Should().Be(image);
+        MediaActions.ImageOf(drive)?.Invoke()?.Bytes.Should().Equal(changed);
+        File.ReadAllBytes(image).Should().Equal(before, "nothing is saved yet");
+
+        // The machine writes after the copy was made.
+        IMedium written = drive.Medium;
+        DriveImage copy = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
+        Write(drive, block: 7, 0x42);
+        MediaActions.Rewrite(drive, before, copy.Extension, copy.Stamp, Machine(drive)).String("outcome").Should().Be("conflict");
+        drive.Medium.Should().BeSameAs(written);
+        MediaActions.Rewrite(drive, before, copy.Extension, expected: null, Machine(drive)).String("undo").Should().NotBeNull();
+        MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(written);
+
+        // An image the drive does not take leaves the disk where it was, as does a lock.
+        IMedium now = drive.Medium;
+        Action bad = () => MediaActions.Rewrite(drive, [1, 2, 3], copy.Extension, expected: null, Machine(drive));
+        bad.Should().Throw<Exception>().Which.Should().Match(exception => exception is InvalidDataException || exception is ArgumentException);
+        drive.Medium.Should().BeSameAs(now);
+        now.IsWriteProtected = true;
+        Action locked = () => MediaActions.Rewrite(drive, changed, copy.Extension, expected: null, Machine(drive));
+        locked.Should().Throw<InvalidOperationException>().WithMessage("*locked*");
+        now.IsWriteProtected = false;
+
+        // A save writes it to the image it is of.
+        MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(image).Should().Equal(before);
+    }
+
+    /// <summary>
     ///  A changed disk let go of by an eject is kept for Undo, which puts it back in the empty drive.
     /// </summary>
     [TestMethod]

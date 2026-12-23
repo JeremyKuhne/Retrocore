@@ -822,18 +822,88 @@ internal sealed class MachineHost : DisposableBase
     internal MediaImage DiskImage(string id, Func<MediaImage> again)
     {
         string name = id;
-        Func<(byte[] Bytes, string Extension)?>? make;
+        string? fixedAs;
+        Func<DriveImage?>? make;
         using (Gate())
         {
             IDevice? device = _target.Devices.Installed.FirstOrDefault(each => each.Id == id);
             name = device?.Info.Name ?? name;
             make = device is null ? null : MediaActions.ImageOf(device);
+            fixedAs = device is null ? null : MediaActions.WhyNotRewritten(device);
         }
 
         if (make is null) { throw new InvalidDataException($"{name} is empty."); }
-        return make() is { } image
-            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, again)
-            : throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+        if (make() is not { } image)
+        {
+            throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+        }
+
+        if (!image.IsWhole)
+        {
+            fixedAs ??= $"The disk in {name} has parts that no image format holds, so it is not changed here.";
+        }
+
+        string full = $"{Name}: {name}";
+        DriveDisk drive = new(DriveDisk.KeyOf(Name, id), full, image.Extension, image.Stamp, fixedAs, Write);
+        return new(full, drive, image.Bytes, again);
+
+        DiskStamp? Write(byte[] changed, DiskStamp? expected) => WriteDisk(id, changed, image.Extension, expected);
+    }
+
+    /// <summary>
+    ///  Gets which disk a drive has, and how it is, without reading it.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>The disk's stamp, or null for an empty drive or none.</returns>
+    internal DiskStamp? StampOf(string id)
+    {
+        using (Gate()) { return StampOf(_target.Devices.Installed.FirstOrDefault(each => each.Id == id)); }
+    }
+
+    private static DiskStamp? StampOf(IDevice? device) =>
+        device is IMediumSlot { Medium: { } medium } slot ? new(slot.MountGeneration, medium.Version) : null;
+
+    /// <summary>
+    ///  Puts a changed disk in a drive in place of the one there, between two instructions of the machine.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <param name="image">The changed disk as an image.</param>
+    /// <param name="extension">The image's extension, without the dot.</param>
+    /// <param name="expected">The disk that the image was made from, or null to replace any.</param>
+    /// <returns>
+    ///  The disk in the drive now, or null when the drive has another than the one expected, or the machine wrote to it
+    ///  since; nothing is done then.
+    /// </returns>
+    /// <exception cref="ArgumentException">There is no such drive, or it does not take the image.</exception>
+    /// <exception cref="InvalidOperationException">The disk in the drive cannot be changed.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The image does not read as the kind of disk that the drive has.
+    /// </exception>
+    /// <exception cref="IOException">The image could not be written for the drive to read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The image could not be written for the drive to read.</exception>
+    internal DiskStamp? WriteDisk(string id, byte[] image, string extension, DiskStamp? expected)
+    {
+        using (Gate())
+        {
+            IDevice device = _target.Devices.Installed.FirstOrDefault(device => device.Id == id)
+                ?? throw new ArgumentException($"There is no device '{id}'.");
+
+            try
+            {
+                JsonObject answer = MediaActions.Rewrite(device, image, extension, expected, Act);
+                if (answer.String("outcome") != "rewritten") { return null; }
+                _checkpoints?.History.Look(_target.Devices.Installed);
+            }
+            finally
+            {
+                RefreshHardwareCache();
+                CommitOff();
+            }
+
+            return StampOf(device);
+
+            void Act(string action, JsonObject args) => _target.Devices.DeviceAction(device, action, args);
+        }
     }
 
     /// <summary>

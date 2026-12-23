@@ -147,7 +147,7 @@ internal sealed partial class BcplMapModule : IDebugModule
     public DocumentationSet Documentation => field ??= DocumentationSet.Create([], new Dictionary<string, long>());
 
     // A name that no other has: the name itself, else after its file's name, else with a number after it as well. An
-    // expression's name has only letters, digits and _, and doesn't begin with a digit, which an Alto file's name may.
+    // expression's name has no punctuation but _ and @, and doesn't begin with a digit, which an Alto file's name may.
     private string Unused(string name, string file)
     {
         string unused = name;

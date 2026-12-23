@@ -23,15 +23,22 @@ The ROMs are those of MAME's `st` set, unzipped: `tos100.bin`, `tos102.bin` or `
 the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_ATARIST_ROMS`, else the cache's
 `atarist-roms/extract` folder, there or in its `st` folder. The STE's are those of the `ste` set, `tos106.bin` or
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
-`tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder. The
-SDK can't build TOS, so a launch needs its ROM. It builds the keyboard's from
-[its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), byte for byte the same, when there is no
-`keyboard.u1`. With `roms` set to `dumps` the launch needs that too.
+`tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
+
+The SDK can't build TOS, so a launch with TOS needs its ROM. It builds two others, byte for byte the same as the dumps:
+the keyboard's from [its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), when there is no
+`keyboard.u1`, and the boot ROM of the first 520STs, from [its](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
+With `roms` set to `dumps` the launch needs the dumps of both.
+
+**The boot ROM** has no TOS: it shows a picture that asks for a disk, and starts the disk, which brings TOS, as Atari's
+first disks did. `"tos": "boot"` starts an ST with it, and an ST whose `tos` isn't given does when `roms` is `sdk`, or
+when no folder of dumps is named and the cache has none. A click on **OK** or Return tries the disk in drive A again.
+It reads floppies only, and has nothing that could start an `executable`.
 
 | Option | What it does |
 | --- | --- |
 | `model` | `st` (the default), `megast`, `stacy`, `ste` or `megaste`. |
-| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default). The Mega ST takes the last two, the STacy the last, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
+| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default), or `boot`, the boot ROM without it. The Mega ST takes `1.02` and `1.04`, the STacy `1.04`, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
@@ -200,9 +207,9 @@ a program that loads code of its own there. Both run at once. A breakpoint in th
 68000 where it is, and stepping the keyboard runs the whole machine until its instruction ends. The debugger shows the
 source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
-what it keeps where in its RAM, and where it differs from Atari's description of its commands.
+what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
+shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
 
 ## What is not modeled
 
-- The boot ROM of the first 520STs in a launch, which loads TOS from a disk.
 - Game controllers as the joysticks.

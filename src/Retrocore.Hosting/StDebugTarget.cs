@@ -41,7 +41,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="tos">The version of TOS in its ROM, such as <c>1.04</c>.</param>
+    /// <param name="tos">The version of TOS in its ROM, such as <c>1.04</c>, or <c>boot</c> for the boot ROM.</param>
     /// <param name="monitor">The monitor it was given.</param>
     internal StDebugTarget(StMachine machine, string tos, StMonitor monitor)
         : base(machine)
@@ -226,12 +226,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for TOS, but names its system variables. It has the keyboard's program.
+    ///   The SDK has no source for TOS, but names its system variables. It has the keyboard's program, and the boot
+    ///   ROM's, which has those names too.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         StSdkModules.AddKeyboard(debug, directory, Keyboard);
+        if (_tos == BootRom && StSdkModules.AddBootRom(debug, directory, Peek)) { return; }
+
         string source = StSdkModules.SourcePath(directory, VariablesSource);
         if (!File.Exists(source)) { return; }
 
@@ -362,10 +365,11 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
             new(
                 "rom",
                 "ROM",
-                $"TOS {_tos}",
+                _tos == BootRom ? "The first 520STs' boot ROM" : $"TOS {_tos}",
                 $"The launch's tos option: {string.Join(", ", VersionsOf(_machine.Model).Keys)}, from MAME's "
                     + $"{SetOf(_machine.Model)} set in romDirectory, "
-                    + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder."),
+                    + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder"
+                    + (_tos == BootRom ? ". The boot ROM, which loads TOS from a disk, can be the SDK's build." : ".")),
             new(
                 "memory",
                 "Memory",

@@ -364,7 +364,12 @@ internal static class MachineCatalog
 
     // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
     private static readonly MachineChoice s_stTos = new("tos", "TOS",
-        [new("1.04", "1.04", "April 1989"), new("1.02", "1.02", "April 1987"), new("1.00", "1.00", "November 1985")], "1.04");
+    [
+        new("1.04", "1.04", "April 1989"),
+        new("1.02", "1.02", "April 1987"),
+        new("1.00", "1.00", "November 1985"),
+        new("On a disk", "boot", "The first 520STs' boot ROM, which starts a disk"),
+    ], "1.04");
 
     private static readonly MachineChoice s_stRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024, "The 1040ST"), new("512 KB", 512, "The 520ST"), new("2 MB", 2048), new("4 MB", 4096)], 1024);

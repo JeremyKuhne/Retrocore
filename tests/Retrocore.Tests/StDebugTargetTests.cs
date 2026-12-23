@@ -104,13 +104,12 @@ public sealed class StDebugTargetTests
             target.Screens.Should().NotContain("color");
             target.Screen.Should().Be("white");
 
-            Refuses("tos", "1.62", "The Atari ST's tos must be one of 1.00, 1.02, 1.04, not 1.62.");
+            Refuses("tos", "1.62", "The Atari ST's tos must be one of boot, 1.00, 1.02, 1.04, not 1.62.");
             Refuses("ramKilobytes", 256, "The Atari ST's ramKilobytes is 512, 1024, 2048, 4096, not 256.");
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
             Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
             Refuses("model", "falcon", "model must be st, megast, stacy, ste or megaste, not falcon.");
-            Refuses("roms", "sdk", "The Atari ST needs TOS's ROM, which the SDK can't build*");
 
             void Refuses(string option, JsonNode value, string message)
             {
@@ -406,6 +405,11 @@ public sealed class StDebugTargetTests
             StDebugTarget.MissingRoms(args).Should().BeNull();
             args["tos"] = "1.00";
             StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
+            args["tos"] = "boot";
+            StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the boot ROM");
+            args["roms"] = "dumps";
+            StDebugTarget.MissingRoms(args).Should().Contain("tos099.bin is missing");
+            args.Remove("roms");
             args.Remove("tos");
             string keyboard = Path.Join(folder, "keyboard.u1");
             File.WriteAllBytes(keyboard, [0]);

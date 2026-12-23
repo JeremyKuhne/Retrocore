@@ -500,7 +500,8 @@ const stTos: MachineChoice = {
     values: [
         { label: "1.04", detail: "April 1989", value: "1.04" },
         { label: "1.02", detail: "April 1987", value: "1.02" },
-        { label: "1.00", detail: "November 1985", value: "1.00" }
+        { label: "1.00", detail: "November 1985", value: "1.00" },
+        { label: "On a disk", detail: "The first 520STs' boot ROM, which starts a disk", value: "boot" }
     ],
     default: "1.04"
 };
@@ -1751,7 +1752,8 @@ export const machines: readonly Machine[] = [
         choices: atariXeChoices
     },
     // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
-    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract); the SDK can't build them yet.
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds the
+    // keyboard's and the ST's boot ROM, which an ST with no dumps starts with, but not TOS.
     {
         id: "atarist",
         label: "Atari ST",

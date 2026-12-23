@@ -105,10 +105,11 @@ colorptr = $045A
 ;; The address of the screen to show from the next vertical blanking on, or zero to keep the one shown: a long.
 screenpt = $045E
 
-;; How many vertical blanking interrupts there have been: a long.
+;; How many vertical blanking interrupts `vblsem` let through: a long. The guide has this and <_frclock> the other way
+;; round, but every TOS from 1.00 to 2.06, and the boot ROM before them, counts here only those it goes on with.
 _vbclock = $0462
 
-;; How many of them `vblsem` let through: a long.
+;; How many vertical blanking interrupts there have been, let through or not: a long.
 _frclock = $0466
 
 ;; The vector that prepares the disk drives: a long.

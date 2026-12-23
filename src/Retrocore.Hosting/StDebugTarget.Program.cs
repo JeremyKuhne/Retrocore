@@ -103,8 +103,9 @@ internal sealed partial class StDebugTarget
         string commandLine = args.String("commandLine") ?? "";
         if (tos != DefaultTos && !s_steVersions.ContainsKey(tos) && !s_megaSteVersions.ContainsKey(tos))
         {
+            string rom = tos == BootRom ? "The boot ROM" : $"TOS {tos}";
             throw new ArgumentException(
-                $"TOS {tos} can't start a program by itself: executable needs tos {DefaultTos}, or an STE's or Mega STE's.");
+                $"{rom} can't start a program by itself: executable needs tos {DefaultTos}, or an STE's or Mega STE's.");
         }
 
         if ((disks.Length != 0 && disks[0] is not null) || hardDisks.Any(disk => disk is not null))

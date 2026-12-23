@@ -20,6 +20,9 @@ namespace Retrocore.Machines.Ti99;
 ///   readings: it starts as zeros, where a dynamic RAM's contents at power-up are whatever its cells settle to, and
 ///   it keeps them over the console's power cycle, which this model takes not to reach the box.
 ///  </para>
+///  <para>
+///   A console modified to hold the same 32K itself, on the 16-bit bus, is <see cref="Ti99Bus.ExpansionRam"/>.
+///  </para>
 /// </remarks>
 public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
 {

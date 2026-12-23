@@ -173,7 +173,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///   <c>&gt;A000</c> with the memory expansion, else the scratchpad's <c>&gt;8300</c>.
     ///  </para>
     /// </remarks>
-    public override int DefaultLoadAddress => HasMemoryExpansion ? HighExpansionStart : ScratchpadStart;
+    public override int DefaultLoadAddress => _machine.HasMemoryExpansion ? HighExpansionStart : ScratchpadStart;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -181,7 +181,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///   The memory expansion's 24 KB block with the expansion, else the scratchpad.
     ///  </para>
     /// </remarks>
-    public override Enum ProgramArea => HasMemoryExpansion ? Ti99MemoryArea.HighExpansion : Ti99MemoryArea.Scratchpad;
+    public override Enum ProgramArea =>
+        _machine.HasMemoryExpansion ? Ti99MemoryArea.HighExpansion : Ti99MemoryArea.Scratchpad;
 
     /// <inheritdoc/>
     public override string ContractModel => "TI-99/4A";
@@ -249,7 +250,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             }
 
             regions.Add(new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram"));
-            if (HasMemoryExpansion)
+            if (_machine.HasMemoryExpansion)
             {
                 regions.Add(new("Memory expansion (low)", LowExpansionStart, LowExpansionSize, "ram"));
                 regions.Add(new("Memory expansion (high)", HighExpansionStart, HighExpansionSize, "ram"));
@@ -293,7 +294,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        (int start, int size, string where) = HasMemoryExpansion
+        (int start, int size, string where) = _machine.HasMemoryExpansion
             ? (HighExpansionStart, HighExpansionSize, "the memory expansion's >A000->FFFF")
             : (ScratchpadStart, Ti99Bus.RamSize, "the scratchpad, >8300->83FF");
 
@@ -615,9 +616,6 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private static int CartridgeRomLength(Ti99Cartridge? cartridge) =>
         cartridge?.RomBanks.Select(bank => bank.Length).DefaultIfEmpty().Max() ?? 0;
 
-    // Whether the expansion box has the 32K memory expansion.
-    private bool HasMemoryExpansion => _machine.ExpansionBox?.MemoryExpansion is not null;
-
     // The memory row: the scratchpad, a cartridge's RAM, the memory expansion and the video RAM.
     private string MemoryText()
     {
@@ -627,9 +625,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             parts.Add($"{cartridge.Ram.Length / 1024}K of cartridge RAM");
         }
 
-        if (HasMemoryExpansion)
+        if (_machine.HasMemoryExpansion)
         {
-            parts.Add("the 32K memory expansion");
+            parts.Add(_machine.Console.Bus.ExpansionRam.IsEmpty
+                ? "the 32K memory expansion"
+                : "the 32K memory expansion on the 16-bit bus");
         }
 
         parts.Add("16 KB of video RAM");

@@ -113,6 +113,41 @@ public class Ti99BusTests
     }
 
     /// <summary>
+    ///  A console with the 32K modification has the memory expansion's RAM on the 16-bit side, whose cycles don't start
+    ///  the wait-state generator or the data multiplexer [47]: words move in one cycle, and the I/O port sees none.
+    ///  The rest of the port's space is as it was.
+    /// </summary>
+    [TestMethod]
+    public void TheConsolesOwnExpansionRamTakesNoWaitStates()
+    {
+        Ti99Bus bus = Bus();
+        Ti99RecordingPort port = new();
+        bus.IoPort = port;
+        bus.ExpansionRam.IsEmpty.Should().BeTrue();
+        bus.AddExpansionRam();
+
+        foreach (ushort address in (ushort[])[0x2000, 0x3FFE, 0xA000, 0xFFFE])
+        {
+            Write(bus, address, (ushort)(address ^ 0x1234)).Should().Be(0);
+        }
+
+        foreach (ushort address in (ushort[])[0x2000, 0x3FFE, 0xA000, 0xFFFE])
+        {
+            ushort value = (ushort)(address ^ 0x1234);
+            Read(bus, address).Should().Be((value, 0));
+            bus.Peek(address).Should().Be((byte)(value >> 8));
+            bus.Peek((ushort)(address + 1)).Should().Be((byte)value);
+        }
+
+        bus.ExpansionRam[0x2000].Should().Be(0xA0 ^ 0x12, ">A000 follows the 8 KB at >2000, as in the card");
+        port.Cycles.Should().BeEmpty();
+
+        port.Memory[0x4000] = 0x77;
+        Read(bus, 0x4000).Should().Be(((ushort)0x77FF, Ti99Bus.MultiplexedWaitClocks));
+        port.Cycles.Should().Equal("R 4001", "R 4000");
+    }
+
+    /// <summary>
     ///  <c>&gt;6000</c>-<c>&gt;7FFF</c> is the cartridge's, selected on the cartridge port by ROMG [8, sheet 4], and is
     ///  not decoded on the I/O port [3 B.1.2.2]; its words are byte cycles too [3 A.6], and its writes reach the
     ///  cartridge, as Extended BASIC's paging needs [3 B.1.6.1].

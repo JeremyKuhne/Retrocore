@@ -190,6 +190,7 @@ internal static class MachineCatalog
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
         new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
+        new("32K on the 16-bit bus", "16-bit", "The console modified to hold the 32K itself, without wait states"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",

@@ -70,8 +70,8 @@ internal sealed partial class Ti99DebugTarget
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
-    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its
+    ///  when <c>memoryExpansion</c> is true (<c>16-bit</c> puts the 32K in the console instead) and its disk
+    ///  controller when <c>diskController</c> is true, as it is by default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, its
     ///  P-Code card, with the memory expansion it needs, when <c>pcodeCard</c> is true, the Speech
     ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game
     ///  controllers move the joysticks unless <c>controllers</c> is false.
@@ -125,6 +125,10 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
     ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder. The console starts the p-System in them at power-up.
+    ///  </para>
+    ///  <para>
+    ///   <c>memoryExpansion</c> <c>16-bit</c> is a console with the 32K modification, at the card's addresses without
+    ///   its wait states (<see cref="Ti99Bus.ExpansionRam"/>); the box then has no memory card.
     ///  </para>
     ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
@@ -190,10 +194,10 @@ internal sealed partial class Ti99DebugTarget
         string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
         bool pcodeCard = args.Bool("pcodeCard") == true;
-        bool memoryExpansion = args.Bool("memoryExpansion") ?? pcodeCard;
+        bool memoryExpansion = MemoryExpansion(args, out bool consoleMemory) ?? pcodeCard;
         if (pcodeCard && !memoryExpansion)
         {
-            throw new ArgumentException("pcodeCard needs the memory expansion: leave memoryExpansion out or true.");
+            throw new ArgumentException("pcodeCard needs the memory expansion: leave memoryExpansion out, true or 16-bit.");
         }
 
         if (pcodeCard && args.String("basic") is not null)
@@ -201,7 +205,11 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("basic needs the console's title screen, which pcodeCard's p-System replaces.");
         }
 
-        if (memoryExpansion)
+        if (consoleMemory)
+        {
+            machine.Console.Bus.AddExpansionRam();
+        }
+        else if (memoryExpansion)
         {
             cards.Add(new Ti99MemoryExpansion());
         }
@@ -263,6 +271,28 @@ internal sealed partial class Ti99DebugTarget
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
         target.StartControllers(args);
         return target;
+    }
+
+    /// <summary>
+    ///  Reads the <c>memoryExpansion</c> option: a boolean, or <c>16-bit</c> for the 32K in the console.
+    /// </summary>
+    /// <param name="options">A launch's arguments, or a project target's options.</param>
+    /// <param name="inConsole">Whether the 32K is the console's, on its 16-bit bus, rather than the card's.</param>
+    /// <returns>Whether there is a memory expansion, or null when the option is missing or null.</returns>
+    /// <exception cref="ArgumentException">The value is something else.</exception>
+    internal static bool? MemoryExpansion(JsonObject options, out bool inConsole)
+    {
+        const string Name = "memoryExpansion";
+        inConsole = options[Name] is JsonValue value && value.TryGetValue(out string? text) && text == "16-bit";
+        if (inConsole) { return true; }
+        try
+        {
+            return options.Bool(Name);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException($"{Name} must be true, false or 16-bit.");
+        }
     }
 
     private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args, Ti99Model model) => LaunchRoms.Choose(

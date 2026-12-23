@@ -180,7 +180,10 @@ internal static class TargetDefines
         {
             try
             {
-                if (target.Options.Bool("memoryExpansion") ?? target.Options.Bool("pcodeCard") ?? false) { return 32; }
+                if (Ti99DebugTarget.MemoryExpansion(target.Options, out _) ?? target.Options.Bool("pcodeCard") ?? false)
+                {
+                    return 32;
+                }
             }
             catch (ArgumentException)
             {

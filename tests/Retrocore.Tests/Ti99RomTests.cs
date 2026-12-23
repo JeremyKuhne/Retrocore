@@ -351,17 +351,21 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion.
+    ///  Extended BASIC speaks a word of the Speech Synthesizer's vocabulary, and uses the 32K memory expansion, the
+    ///  card's or the console's own.
     /// </summary>
+    /// <param name="expansion">The launch's <c>memoryExpansion</c>.</param>
     [TestMethod]
-    public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion()
+    [DataRow("true")]
+    [DataRow("16-bit")]
+    public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion(string expansion)
     {
         string[] cartridge = ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];
         Ti99Machine machine = Start(
             ["ti99_speech/cd2325a.u2a", "ti99_speech/cd2326a.u2b", .. cartridge],
             new JsonObject
             {
-                ["memoryExpansion"] = true,
+                ["memoryExpansion"] = expansion,
                 ["speech"] = true
             },
             chips => new Ti99Cartridge(chips[2], chips[3], chips[4]));

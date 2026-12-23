@@ -597,6 +597,13 @@ public class Ti99DebugTargetTests
                 card?.Groms.Select(grom => (int)grom.Contents[0]).Should().Equal(0, 1, 2, 3, 4, 5, 6, 7);
             }
 
+            args["memoryExpansion"] = "16-bit";
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
+            {
+                target.Machine.ExpansionBox?.Cards.Should().ContainSingle().Which.Should().BeOfType<Ti99PcodeCard>();
+                target.Machine.HasMemoryExpansion.Should().BeTrue();
+            }
+
             args["memoryExpansion"] = false;
             Action bare = () => Ti99DebugTarget.Launch(args);
             bare.Should().Throw<ArgumentException>().WithMessage("*needs the memory expansion*");
@@ -816,6 +823,64 @@ public class Ti99DebugTargetTests
                 region => region.Name.StartsWith("Memory expansion", StringComparison.Ordinal));
 
             bare.Peek(0xA000).Should().Be(0xFF);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>memoryExpansion</c> <c>16-bit</c> puts the 32K in the console, with no expansion box: programs
+    ///  load and run there as in the card's, without wait states, the debugger can change it, and switching the
+    ///  console off clears it. Any other text is refused.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryExpansionCanBeTheConsoles()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["memoryExpansion"] = true
+            };
+
+            // NOP (JMP to the next instruction): one fetch, whose wait states are all that differ.
+            const ushort Nop = 0x1000;
+            ulong Clocks(Ti99DebugTarget target)
+            {
+                target.Load(0xA000, [Nop >> 8, Nop & 0xFF]);
+                target.ProgramCounter = 0xA000;
+                ulong start = target.Machine.Console.Processor.Clocks;
+                target.StepCycle().Should().BeTrue();
+                return target.Machine.Console.Processor.Clocks - start;
+            }
+
+            using Ti99DebugTarget card = Ti99DebugTarget.Launch(args);
+            args["memoryExpansion"] = "16-bit";
+            using Ti99DebugTarget console = Ti99DebugTarget.Launch(args);
+            console.Machine.ExpansionBox.Should().BeNull();
+            console.DefaultLoadAddress.Should().Be(0xA000);
+            console.Regions.Should().Equal(card.Regions);
+            console.Hardware()[4].Value.Should().Be(
+                "256 bytes of RAM, the 32K memory expansion on the 16-bit bus, 16 KB of video RAM");
+
+            (Clocks(card) - Clocks(console)).Should().Be(Ti99Bus.MultiplexedWaitClocks);
+
+            console.Poke(0x3FFF, 0x5A);
+            console.Peek(0x3FFF).Should().Be(0x5A);
+            console.Machine.Console.Bus.ExpansionRam[0x1FFF].Should().Be(0x5A);
+            console.Machine.PowerOn();
+            console.Peek(0x3FFF).Should().Be(0);
+            console.Peek(0xA000).Should().Be(0);
+
+            args["memoryExpansion"] = "16bit";
+            Action wrong = () => Ti99DebugTarget.Launch(args);
+            wrong.Should().Throw<ArgumentException>().WithMessage("memoryExpansion must be true, false or 16-bit.");
         }
         finally
         {

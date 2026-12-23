@@ -856,6 +856,11 @@ const ti99Expansion: MachineChoice = {
             label: "32K memory expansion",
             detail: "The expansion box's card, at >2000->3FFF and >A000->FFFF",
             value: true
+        },
+        {
+            label: "32K on the 16-bit bus",
+            detail: "The console modified to hold the 32K itself, without wait states",
+            value: "16-bit"
         }
     ],
     default: false

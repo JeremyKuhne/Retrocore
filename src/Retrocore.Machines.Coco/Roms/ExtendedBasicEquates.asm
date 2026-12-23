@@ -238,7 +238,7 @@ TEMPO = $E2
 
 ;; PLAY's timer: the note plays until the IRQ handler counts it down to zero.
 ;;
-;; <PLAYTONE> sets it, <PLAYIRQ> counts it down and ends the note, and <XBWMST> clears it.
+;; <PLAYTONE> sets it, <PLAYIRQ> counts it down and ends the note, and <ExtendedBasic:XBWMST> clears it.
 ;; See: <PLAYTONE>, <PLAYIRQ>
 PLYTMR = $E3
 
@@ -324,9 +324,7 @@ TK_INSTR = $9E                      ;; INSTR
 TK_TIMER = $9F                      ;; TIMER
 TK_PPOINT = $A0                     ;; PPOINT
 TK_STRING = $A1                     ;; STRING$
-.endif
 
-.ifndef DRAGON
 ; Error codes: Extended BASIC's follow Color BASIC's, twice the error's place in <XERRTAB>, plus 50.
 ERR_UF = 50                         ;; UF: undefined function
 ERR_NE = 52                         ;; NE: file not found, which Disk BASIC raises

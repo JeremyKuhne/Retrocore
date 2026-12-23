@@ -1,10 +1,10 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **phases 1 to 6 built, and phase 7 begun, 2026-12-23.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+Status: **phases 1 to 7 built, 2026-12-23.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
 [`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32, 64 and 200 and the Tano](../Dragon.md)
 launch, load tapes, cartridges and disks, print, and debug BASIC programs, and so do [the clones](../Coco.md#the-clones).
-The clones' BASICs build from the SDK's sources; phase 7 goes on with the Dragons'.
+All their BASICs, and DragonDOS, build from the SDK's sources. The Dragon 200-E is left.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -151,7 +151,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 4. DragonDOS | Built: the cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E7T on Tandy's controller, and other DOSes with `dosRom` | Done: a disk DragonDOS formats and saves to is MAME's byte for byte, and changed disks save. MAME's SuperDOS controller fails every command, so SuperDOS is checked by reading back |
 | 5. BASIC | Built: `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Done: typed lines are stored as the library tokenizes them, and a program steps, in the 64K mode too |
 | 6. Brazilian and Mexican machines | Built: CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, the Micro-SEP 1600 with its ROM at `$F000-$FEFF` and Spanish words, and the Model 3 as a CoCo 3 | Done: each types, runs and saves to disk with MAME's screens and bytes, loads a CoCo's tape, and debugs its BASIC |
-| 7. ROM sources | Built: the clones' BASICs, with the Micro-SEP 1600's Spanish one, and the CP 450's Disk BASIC. Left: the Dragon 32's BASIC, the 64's two, DragonDOS, and the 200-E's; and Codimex's disk ROM, which is ADOS 1.02 (A. J. Flexser's) with other messages, not Tandy's | Each builds to its dump's bytes, and launches and tests fall back to the build |
+| 7. ROM sources | Built: the clones' BASICs, with the Micro-SEP 1600's Spanish one, the CP 450's Disk BASIC, the BASIC of every Dragon, the 200-E's too, and DragonDOS 1.0. Left without a source: Codimex's disk ROM, which is ADOS 1.02 (A. J. Flexser's) with other messages, not Tandy's, and SuperDOS | Done: each builds to its dump's bytes, and launches and tests fall back to the build |
 | 8. Dragon 200-E | Its character ROM ([layout](#the-dragon)) and Spanish keyboard | Its lowercase and accents show as in MAME |
 
 After these, if wanted: OS-9 for the Dragon 64 (the disks are in hand [9]) and FLEX (none found), the Dragon

@@ -4,7 +4,7 @@
 ;; one, so ColorBasicEquates.asm and ExtendedBasicEquates.asm give most of its names; where DRAGON is defined they
 ;; leave out the ones whose addresses or values differ, and this file defines those and adds the Dragon's own.
 ;;
-;; The addresses are those of <i>Inside the Dragon</i> (Smeed and Sommerville, 1983) and the Dragon 64's supplement.
+;; The addresses are those of Inside the Dragon (Smeed and Sommerville, 1983) and the Dragon 64's supplement.
 
 ; ----------------------------------------------------------------------------------------------------------------
 ; Hardware
@@ -14,19 +14,19 @@
 ;;
 ;; <SERIN> reads it and <SEROUT> writes it.
 ;; See: <ACIASTAT>, <ACIACMD>, <ACIACTL>
-ACIA = $FF04
+SERACIA = $FF04
 ;; The ACIA's status: bit 3 a byte received, bit 4 the transmitter empty, bit 7 an interrupt.
 ;;
-;; See: <ACIA>, <IRQ64>
+;; See: <SERACIA>, `IRQ64`
 ACIASTAT = $FF05
 ;; The ACIA's command register: bit 0 sets DTR and lets the receiver work.
 ;;
 ;; <SERIN> sets bit 0 while it waits for a byte.
-;; See: <ACIA>, <HWINIT>
+;; See: <SERACIA>, <HWINIT>
 ACIACMD = $FF06
 ;; The ACIA's control register: the speed in bits 0-3, and the length of a byte and its stop bits.
 ;;
-;; See: <ACIA>, <SERSET>
+;; See: <SERACIA>, <SERSET>
 ACIACTL = $FF07
 
 ; ----------------------------------------------------------------------------------------------------------------
@@ -84,7 +84,7 @@ KEYDLY = $97
 ;; The character set the Spanish Dragon 200-E shows text in: 0 its own, or $10 the VDG's.
 ;;
 ;; It is bit 4 of PIA 1's port B, the VDG's mode; CLS with a number past 8 changes it.
-;; See: <SWAPSET>, <TEXTSCREEN>
+;; See: `SWAPSET`, <TEXTSCREEN>
 CHRSET = $77
 
 .if RAM64K
@@ -99,17 +99,17 @@ ACCKEY = $FA
 
 ;; The character under the cursor, on the Spanish Dragon 200-E.
 ;;
-;; See: <CURSWAP>
+;; See: `CURSWAP`
 CURCHR = $FA
 
-;; The cursor's address when <CURSWAP> last kept a character, on the Spanish Dragon 200-E, two bytes.
+;; The cursor's address when `CURSWAP` last kept a character, on the Spanish Dragon 200-E, two bytes.
 ;;
-;; See: <CURSWAP>, <CURCHR>
+;; See: `CURSWAP`, <CURCHR>
 CURLOC = $FB
 
 ;; What the Spanish Dragon 200-E's cursor shows over the character: $20 or $2C, one more for lower case.
 ;;
-;; See: <CURSWAP>, <CLS>
+;; See: `CURSWAP`, <CLS>
 CURBLK = $FD
 
 ; ----------------------------------------------------------------------------------------------------------------
@@ -118,30 +118,30 @@ CURBLK = $FD
 
 ;; Holds $55 once the Dragon 64's 64K mode has started.
 ;;
-;; <COLDST64> sets it, and <GO64K_COPY> looks for it before it goes back to the BASIC in RAM.
-;; See: <GO64K>, <SUM64>
+;; `COLDST64` sets it, and `GO64K_COPY` looks for it before it goes back to the BASIC in RAM.
+;; See: `GO64K`, <SUM64>
 FLAG64 = $011A
 
-;; The sum of the Dragon 64's RAM from $C000 to $FEFF in words, two bytes, as <GO64K_COPY> found it when it copied
+;; The sum of the Dragon 64's RAM from $C000 to $FEFF in words, two bytes, as `GO64K_COPY` found it when it copied
 ;; BASIC there.
 ;;
-;; See: <GO64K>, <FLAG64>
+;; See: `GO64K`, <FLAG64>
 SUM64 = $011B
 
 ;; The last key <KEYIN> found, on a Dragon 64; zero once no key is down.
 ;;
-;; <KEYRPT> tells a key's first press from its repeats with it.
-;; See: <KEYRPT>
+;; `KEYRPT` tells a key's first press from its repeats with it.
+;; See: `KEYRPT`
 LSTKEY = $011D
 
 ;; The interrupts left until the key held down repeats, on a Dragon 64.
 ;;
-;; See: <KEYRPT>, <IRQ64>
+;; See: `KEYRPT`, `IRQ64`
 RPTCNT = $011E
 
 ;; The interrupts between a held key's repeats, on a Dragon 64: 5.
 ;;
-;; See: <KEYRPT>
+;; See: `KEYRPT`
 RPTRATE = $011F
 
 ;; The addresses USR0 to USR9 call, ten of two bytes.
@@ -176,7 +176,7 @@ KEYROW = $0151
 
 ;; How long the Dragon 64 waits after a line on the printer, two bytes: zero, or a number of <BLINK_WAIT>'s waits.
 ;;
-;; See: <LPTNL_NEXT>
+;; See: `LPTNL_NEXT`
 LPTDLY = $03FD
 
 ;; The Dragon 64's printer port: zero for the parallel port, and anything else for the serial port.

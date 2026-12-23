@@ -18,12 +18,12 @@
 ;;
 ;; - DRAGON = 32, the default, builds the Dragon 32's.
 ;; - DRAGON = 64 builds the Dragon 64's, with its serial port (<SERIN>, <SEROUT>), a choice of printer port
-;;   (<LPTSND>), MEM and VARPTR above 32767 (<MEM64>), and EXEC 48000 (<EXEC64K>), which moves BASIC to the top of
+;;   (<LPTSND>), MEM and VARPTR above 32767 (`MEM64`), and EXEC 48000 (`EXEC64K`), which moves BASIC to the top of
 ;;   RAM. DRAGON = 200 builds the Dragon 200's and the Tano Dragon's, the same but for its mark (<ROMMARK>).
 ;; - RAM64K = 1 with either builds the second ROM, which the 64K mode copies to $C000 and runs there. It has no
-;;   hardware start-up, and a key held down repeats (<KEYRPT>).
+;;   hardware start-up, and a key held down repeats (`KEYRPT`).
 ;; - SPANISH = 1 with DRAGON = 200 builds the Dragon 200-E's version 1.4 of both, with a second character set
-;;   (<SWAPSET>), accents (<ACCENTED>) and a letter with a tilde on the keyboard.
+;;   (`SWAPSET`), accents (`ACCENTED`) and a letter with a tilde on the keyboard.
 ;;
 ;; Labels follow the names Microsoft's BASIC and Spectral Associates' Color BASIC and Extended BASIC Unravelled use
 ;; where they have them, as ColorBasic.asm and ExtendedBasic.asm do. The hardware's routines are explained in Smeed
@@ -40,6 +40,9 @@ RAM64K = 0
 .ifndef SPANISH
 SPANISH = 0
 .endif
+.assert (DRAGON = 32) | (DRAGON = 64) | (DRAGON = 200), "DRAGON is 32, 64 or 200."
+.assert (RAM64K = 0) | (RAM64K = 1) & (DRAGON != 32), "RAM64K is 0 or 1, and the Dragon 32 has no 64K mode."
+.assert (SPANISH = 0) | (SPANISH = 1) & (DRAGON = 200), "SPANISH is 0 or 1, and the Spanish Dragon is a 200."
 
 ;; The DAC's middle level as sound sends it: a Dragon 64 leaves bit 1, the printer's strobe, low.
 .if DRAGON = 32
@@ -50,8 +53,8 @@ DACMID = $7C
 
 .cpu M6809
 .include <ascii.inc>
-.include "ColorBasicEquates.asm"
-.include "ExtendedBasicEquates.asm"
+.include "../ColorBasicEquates.asm"
+.include "../ExtendedBasicEquates.asm"
 .include "DragonBasicEquates.asm"
 
 .if RAM64K
@@ -396,7 +399,7 @@ MSGERR:
 MSGIN:
     .byte " IN ", 0
 
-;; The prompt on a line of its own: OK. The 200-E's 64K mode has <OKEY> instead.
+;; The prompt on a line of its own: OK. The 200-E's 64K mode prompts with `OKEY`.
 MSGOK:
 .if SPANISH & RAM64K
     .byte Ascii::CR, "oK", Ascii::CR, 0
@@ -749,6 +752,7 @@ XVEC20_NUMBER:
 GONE:
     JSR GETNCH
     BSR GONE2
+GONE_NEWSTT:
     BRA NEWSTT
 
 ;; Runs the statement at the character in A.
@@ -934,6 +938,7 @@ GOTO:
     LDD BINVAL
     CMPD CURLIN
     BHI GOTO_FIND
+GOTO_START:
     LDX TXTTAB
 GOTO_FIND:
     JSR FINDLN_NEXT
@@ -1395,6 +1400,8 @@ CKTYPE:
     .byte $8C                       ; CMPX #: skips the BMI below
 CKTYPE_STRING:
     BMI INPRD_EXIT
+;; Raises ?TM ERROR: a number where a string should be, or a string where a number should.
+TMERR:
     LDB #ERR_TM
 ;; Jumps to the error handler.
 ;;
@@ -5188,6 +5195,7 @@ LINEINPUT_READ:
     LEAS -2,S                       ; room for what INPLIN drops on BREAK
     JSR INPLIN_READ
     LEAS 2,S
+LINEINPUT_VARIABLE:
     CLR DEVNUM
     JSR PTRGET
     STX VARDES
@@ -9397,6 +9405,7 @@ LINEIN:
     LDB #1                          ; one more than the characters so far
 LINEIN_KEY:
     JSR INCHR
+LINEIN_READ:
     TST CINBFL
     BNE LINEIN_END                  ; the cassette file ended
     TST DEVNUM
@@ -9764,6 +9773,7 @@ SETDEV:
     RORB
     STB DEVNUM
     JSR RVEC1
+SETDEV_HOOKED:
     BEQ SETDEV_DONE
     BPL DNERR
     CMPB #$FE                       ; -2, the printer
@@ -10430,6 +10440,7 @@ AUDIO:
     SUBB #TK_ON
     JSR ENDSTM
     INCB                            ; 1: the cassette
+AUDIO_SELECT:
     BSR SELMUX
     BRA SNDON
 
@@ -10542,7 +10553,7 @@ HWINIT:
 .else
     LDD #$0A98                      ; no parity or interrupts, DTR off; 2 stop bits, 8 data bits and 1200 baud
     STD ACIACMD
-    LDA ACIA                        ; drop anything received
+    LDA SERACIA                        ; drop anything received
 .endif
     LDX #SAMREG
     LDB #16                         ; clear all sixteen of the SAM's bits
@@ -11270,7 +11281,7 @@ SERIN_WAIT:
     BITA ACIASTAT
     BEQ SERIN_WAIT
     STB ACIACMD                     ; DTR off again
-    LDA ACIA
+    LDA SERACIA
     PULS CC,B,PC
 
 ;; Writes a byte to the serial port, waiting until the last one has gone.
@@ -11282,7 +11293,7 @@ SEROUT:
 SEROUT_WAIT:
     BITB ACIASTAT
     BEQ SEROUT_WAIT
-    STA ACIA
+    STA SERACIA
     PULS CC,B,PC
 
 ;; Sets the serial port's speed.
@@ -11522,7 +11533,7 @@ COLDSTE:
 .endif
     .res ROMBASE+$3FF0-*, 0         ; unused
 
-;; The Dragon 64's mark, "64" on its ROMs, which <GO64K_COPY> looks for on the second.
+;; The Dragon 64's mark, "64" on its ROMs, which the copy to the 64K mode looks for on the second.
 ROMMARK:
 .if (DRAGON = 64) | RAM64K
     .byte "64"

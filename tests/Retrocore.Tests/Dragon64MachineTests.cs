@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Dragon 64, Tano Dragon 64 and Dragon 200 as machines: their serial port, second ROM and address decoding on
-///  blank ROMs, and their 64K mode and serial commands on the dumps.
+///  blank ROMs, and their 64K mode and serial commands in the ROMs.
 /// </summary>
 [TestClass]
 public class Dragon64MachineTests

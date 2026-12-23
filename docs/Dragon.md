@@ -20,8 +20,8 @@ each is `"machine": "dragon"`, with a `model`:
 | `dragon200` | Dragon 200 | `dragon200`: `ic18.rom`, `ic17.rom` |
 
 The set comes from `romDirectory`, `RETROCORE_DRAGON_ROMS` or the cache's `dragon-roms/extract`: the files themselves,
-or the set's own folder. The SDK has no source for them yet, so there is no build to run without the dumps, and `roms`
-`sdk` is refused.
+or the set's own folder. Without it the machine runs the [SDK's build](#the-rom-sources) of the same ROMs, and `roms`
+chooses, as on the Color Computer.
 
 | Option | On a Dragon |
 | --- | --- |
@@ -38,7 +38,7 @@ or the set's own folder. The SDK has no source for them yet, so there is no buil
 
 The Color Computer's options for its ROM versions, video chip, RS-232 Pak, Multi-Pak and serial port are refused, as is
 `artifacts` on a PAL Dragon. A program's `source` or `program` loads at `$3000` by
-default, once BASIC has started, and debugs as on the Color Computer; ROM code shows as disassembly.
+default, once BASIC has started, and debugs as on the Color Computer, into the ROMs' sources.
 
 `basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](../extension/README.md#the-basic-thread) debugs it.
 
@@ -97,7 +97,7 @@ their place ([the Color Computer's cassette](Coco.md#the-coco-1-and-2)).
 ## BASIC in the debugger
 
 The Dragon's ROM is Color and Extended Color BASIC assembled as one, with the same variables on the direct page, stack
-frames and statement loop, so the [Color Computer's BASIC thread](Coco.md) serves it. It has no source here, so
+frames and statement loop, so the [Color Computer's BASIC thread](Coco.md) serves it.
 [`CocoDebugTarget.DragonBasic.cs`](../src/Retrocore.Hosting/CocoDebugTarget.DragonBasic.cs) gives its routines' addresses,
 which are the same in every model's ROM. A Dragon 64's 64K mode runs the same code `$4000` higher; the address BASIC
 keeps of its command table, at `$0123`, tells which one runs.
@@ -122,7 +122,8 @@ the rest are BASIC's, and `BOOT` starts a disk with its own system.
 | `dragondos` | Dragon Data's, [`DragonDiskController`](../src/Retrocore.Machines.Coco/DragonDiskController.cs) | DragonDOS 1.0, `ddos10.rom` of MAME's `dragon_fdc` set |
 | `superdos` | Tandy's, [`CocoDiskController`](../src/Retrocore.Machines.Coco/CocoDiskController.cs), as the [Color Computer's](Coco.md) | SuperDOS E7T, `sdtandy.rom` of `sdtandy_fdc`, which TOSEC's set calls the Tano's DOS ROM |
 
-The ROMs come from the machine's ROM folder or the set's own folder in it. DragonDOS 4.0, SuperDOS E6 and other DOSes
+The ROMs come from the machine's ROM folder or the set's own folder in it. Without its dump DragonDOS 1.0 is built from
+its source; SuperDOS has none, so the Tano's disks need its dump or `"dragonDos": "dragondos"`. DragonDOS 4.0, SuperDOS E6 and other DOSes
 for Dragon Data's controller run with `dosRom`, on the Tano with `"dragonDos": "dragondos"` too, since `dosRom` replaces
 only the ROM.
 
@@ -140,6 +141,31 @@ such a write would run over in the next sector is kept, which a real drive would
 **`.vdk` images.** A `dk` header with the tracks, the sides and a name, then the sectors by track, side and number. A
 changed disk saves to its image with the header it had, its tracks and sides grown to the disk's, or as `.dsk`, `.jvc` or
 `.dmk` ([`VdkFormat`](../src/Retrocore.Media/Trs80/VdkFormat.cs)). The Color Computer reads and saves them too.
+
+## The ROM sources
+
+The Dragons' ROMs are SDK sources, maintained by hand and byte-identical to the ROMs, which
+[`DragonRomSourceTests`](../tests/Retrocore.Tests/DragonRomSourceTests.cs) checks:
+
+- [`DragonBasic.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasic.asm) is BASIC. `DRAGON` picks the 32's, the 64's, or the
+  200's, which the Tano has too, `RAM64K` the second ROM that the 64K mode runs at `$C000`, and `SPANISH` the
+  200-E's version 1.4 of both.
+- [`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) is DragonDOS 1.0. It calls BASIC at the addresses in
+  [`DragonBasicEntries.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasicEntries.asm), which every Dragon's ROM shares.
+
+The debugger shows them, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
+Computer's sources, and its labels follow the *Unravelled* books where the code is the Color Computer's. No listing or
+list of names of DragonDOS was found, so most of its labels are our own.
+
+**What DragonDOS does, from its code.** Some of it the manual leaves out, or has otherwise:
+
+- `EOF` of a file's name gives 1 when its read position is at the end and 0 before it, the opposite of the manual.
+- `CLOSE`, with any number, closes every disk file. So do `RUN`, the cassette's commands and each line typed.
+- `DRIVE` skips the character after its number, so in a program it takes a colon more: `DRIVE 2:` at the end of a line,
+  or `DRIVE 2::` before another statement.
+- `CREATE`, `SAVE` and `COPY` delete the old `BAK` file even when there is no file of the name to become a new one.
+- A name's ninth character ends it: the rest, and an extension after it, are ignored.
+- `ERL` of a line past 32767 is negative.
 
 ## Sources and checks
 

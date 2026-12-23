@@ -1162,7 +1162,7 @@ internal sealed class MainWindow : Window
             case "imsai":
                 Code("Esc", 27, "Escape (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
-                Clear();
+                if (host.CanClearScreen) { Clear(); }
                 _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
                 break;
             case "osi400":

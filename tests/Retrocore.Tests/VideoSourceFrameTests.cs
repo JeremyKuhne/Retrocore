@@ -17,6 +17,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Macintosh;
@@ -57,6 +58,7 @@ public class VideoSourceFrameTests
                 .Bus.RequireCoco3Video(),
         [typeof(VicII)] = () => new VicII(new VicIITestMemory(), VicIIModel.Mos6567R8),
         [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
+        [typeof(ImsaiVio)] = () => new ImsaiVio(new byte[ImsaiVio.ScreenSize], new byte[ImsaiVio.CharacterGeneratorSize]),
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
         [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
         [typeof(MacVideo)] = () =>

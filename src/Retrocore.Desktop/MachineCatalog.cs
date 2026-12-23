@@ -755,6 +755,16 @@ internal static class MachineCatalog
                     new("None", Value: false),
                     new("FIF", Value: true, "Four 8-inch drives; a disk in drive 0 boots"),
                 ], Default: false),
+                new("vio", "Screen",
+                [
+                    new("Terminal", Value: false),
+                    new("VIO-C", Value: true, "IMSAI's video board, with the terminal as its keyboard, on channel B for CP/M 2.2"),
+                ], Default: false),
+                new("terminalPort", "Terminal's port",
+                [
+                    new("Channel A", "a"),
+                    new("Channel B", "b", "Where CP/M 2.2 reads its keyboard with a VIO-C"),
+                ], "a"),
             ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),

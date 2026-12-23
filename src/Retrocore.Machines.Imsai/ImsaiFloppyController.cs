@@ -142,7 +142,7 @@ public sealed class ImsaiFloppyController
     internal void WriteComputer(ushort address, byte value)
     {
         _moving = false;
-        _computer.Write(ComputerAddress(address), value);
+        _computer.Deposit(ComputerAddress(address), value);
     }
 
     /// <summary>

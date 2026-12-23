@@ -12,10 +12,11 @@ namespace Retrocore.Hosting;
 internal static class CpmPrompt
 {
     /// <summary>
-    ///  Runs a machine until CP/M shows its prompt, <c>A&gt;</c> alone on the terminal's last line in use, and types a
+    ///  Runs a machine until CP/M shows its prompt, <c>A&gt;</c> alone on the screen's last line in use, and types a
     ///  command and Return at it.
     /// </summary>
     /// <param name="terminal">The machine's terminal.</param>
+    /// <param name="screen">Gets the lines on the machine's screen: the terminal's, or a video board's.</param>
     /// <param name="command">The command, such as a program's name.</param>
     /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
     /// <param name="pace">
@@ -30,6 +31,7 @@ internal static class CpmPrompt
     /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
     internal static void Type(
         SerialTerminal terminal,
+        Func<string[]> screen,
         string command,
         double seconds,
         Action<long>? pace,
@@ -44,7 +46,7 @@ internal static class CpmPrompt
         int idle = 0;
         while (true)
         {
-            if (!IsShown(terminal) || (busy?.Invoke() ?? false)) { idle = 0; }
+            if (!IsShown(screen()) || (busy?.Invoke() ?? false)) { idle = 0; }
             else if (idle >= settle) { break; }
             else { idle += slice; }
 
@@ -63,15 +65,15 @@ internal static class CpmPrompt
         terminal.Type(13);
     }
 
-    // Whether the terminal's last line with text on it is CP/M's prompt, A> and nothing after it.
-    private static bool IsShown(SerialTerminal terminal)
-    {
-        for (int row = SerialTerminal.Rows - 1; row >= 0; row--)
-        {
-            string line = terminal.Line(row).TrimEnd();
-            if (line.Length != 0) { return line == "A>"; }
-        }
+    /// <summary>
+    ///  Gets the lines on a terminal's screen.
+    /// </summary>
+    /// <param name="terminal">The terminal.</param>
+    /// <returns>The lines.</returns>
+    internal static string[] Lines(SerialTerminal terminal) =>
+        [.. Enumerable.Range(0, SerialTerminal.Rows).Select(terminal.Line)];
 
-        return false;
-    }
+    // Whether the last line with text on it is CP/M's prompt, A> and nothing after it.
+    private static bool IsShown(string[] lines) =>
+        lines.LastOrDefault(line => !string.IsNullOrWhiteSpace(line))?.TrimEnd() == "A>";
 }

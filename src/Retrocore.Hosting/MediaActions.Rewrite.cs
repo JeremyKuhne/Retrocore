@@ -24,6 +24,11 @@ internal static partial class MediaActions
             return $"The {Medium(device)} in {name} goes in only as the machine starts, so it cannot be changed now.";
         }
 
+        if (device is ITapeDrive { Transport.Mode: TapeMode.Recording })
+        {
+            return $"The tape in {name} is being recorded. Save it and insert it to change it.";
+        }
+
         return disk.IsWriteProtected
             ? $"The {Medium(device)} in {name} is locked. Unlock it in the Drives section first."
             : null;
@@ -31,7 +36,8 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Puts a changed disk in a drive in place of the one there, as if the machine had written it: it is still the disk
-    ///  of its own image, changed against it. The one it replaces is kept for Undo when it had changes.
+    ///  of its own image, changed against it. The one it replaces is kept for Undo when it had
+    ///  changes. A changed tape is at its start.
     /// </summary>
     /// <param name="device">The drive. The machine must not run while this is called.</param>
     /// <param name="image">The changed disk as an image, in a format that the drive reads.</param>
@@ -48,8 +54,8 @@ internal static partial class MediaActions
     ///  The image does not read as the kind of disk that the drive has.
     /// </exception>
     /// <exception cref="IOException">
-    ///  The disk cannot be changed (<see cref="WhyNotRewritten"/>), or is another image's, or the image could not be
-    ///  written for the drive to read.
+    ///  The disk cannot be changed (<see cref="WhyNotRewritten"/>), or is a tape that the machine is playing, or is
+    ///  another image's, or the image could not be written for the drive to read.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The image could not be written for the drive to read.</exception>
     internal static JsonObject Rewrite(
@@ -64,6 +70,11 @@ internal static partial class MediaActions
         if (device is not IMediumSlot { Medium: { } disk } drive || device.Media is not { } media)
         {
             throw new IOException($"{device.Info.Name} is empty.");
+        }
+
+        if (device is ITapeDrive tape && IsPlaying(tape.Transport))
+        {
+            throw new IOException($"The machine is playing the tape in {device.Info.Name}. Save once it has stopped.");
         }
 
         DiskSource? source = Source(disk);
@@ -124,7 +135,7 @@ internal static partial class MediaActions
             IMedium? read = drive.Medium;
             return read is not null && read != disk && read.GetType() == disk.GetType()
                 ? read
-                : throw new InvalidDataException("The changed image is another kind of disk than the one in the drive.");
+                : throw new InvalidDataException("The changed image is of another kind than what is in the drive.");
         }
         catch
         {
@@ -148,4 +159,9 @@ internal static partial class MediaActions
             }
         }
     }
+
+    // Whether the machine is reading a tape. One that has come to its end has nothing more to give, and one still at its
+    // start is where the changed one goes in: a Color Computer's motor relay is closed until its ROM opens it.
+    private static bool IsPlaying(TapeTransport tape) =>
+        tape.Motor && tape.Mode == TapeMode.Playing && tape.Position > 0 && tape.Position < tape.Length;
 }

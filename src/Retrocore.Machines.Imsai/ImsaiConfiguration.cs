@@ -26,6 +26,12 @@ public sealed class ImsaiConfiguration
     public int BaudRate { get; set; } = 9600;
 
     /// <summary>
+    ///  Gets or sets whether the terminal is on the SIO 2's channel B, at ports 4 and 5, rather than its channel A, at 2
+    ///  and 3. With a VIO-C, the CP/M 2.2 for the IMSAI reads its keyboard there, and IMDOS at channel A.
+    /// </summary>
+    public bool TerminalOnChannelB { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the terminal types lowercase letters as capitals, as IMSAI's BASICs need.
     /// </summary>
     public bool UpperCase { get; set; }
@@ -79,6 +85,21 @@ public sealed class ImsaiConfiguration
     public bool LinePrinter { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the VIO-C video board is there, at $F000, over any RAM.
+    /// </summary>
+    public bool Vio { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the VIO-C's 2 KB VIOROM firmware, or empty for a board without it.
+    /// </summary>
+    public ReadOnlyMemory<byte> VioFirmware { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the VIO-C's 3 KB character generator: its chips U49, U48 and U47, one after the other.
+    /// </summary>
+    public ReadOnlyMemory<byte> VioCharacters { get; set; }
+
+    /// <summary>
     ///  Checks the settings.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is out of range.</exception>
@@ -90,6 +111,23 @@ public sealed class ImsaiConfiguration
         {
             throw new ArgumentException(
                 $"The FIF's firmware is {ImsaiFloppyController.FirmwareSize} bytes, not {FloppyFirmware.Length}.");
+        }
+
+        if (TerminalOnChannelB && Mio == ImsaiMioPlacement.Terminal)
+        {
+            throw new ArgumentException("The terminal is on the MIO, so it can't be on the SIO 2's channel B.");
+        }
+
+        if (VioFirmware.Length is not (0 or ImsaiVio.FirmwareSize))
+        {
+            throw new ArgumentException(
+                $"The VIO-C's firmware is {ImsaiVio.FirmwareSize} bytes, not {VioFirmware.Length}.");
+        }
+
+        if (Vio && VioCharacters.Length != ImsaiVio.CharacterGeneratorSize)
+        {
+            throw new ArgumentException(
+                $"The VIO-C's character generator is {ImsaiVio.CharacterGeneratorSize} bytes, not {VioCharacters.Length}.");
         }
 
         int[] levels =

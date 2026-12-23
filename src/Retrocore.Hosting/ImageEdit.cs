@@ -25,7 +25,12 @@ internal sealed class ImageEdit
 
     private readonly List<ImageStep> _steps = [];
     private readonly DriveDisk? _drive;
-    private DiskStamp _stamp;
+
+    // The drive's disk as it was read, and as each save left it. The last is the one that the image is of.
+    private readonly List<DiskStamp> _stamps = [];
+
+    // The disk that a save found instead of that one.
+    private DiskStamp _other;
     private FileRevision _revision;
 
     // How many steps the image has now, and had as its file was last written, or -1 when that can no longer be reached.
@@ -49,7 +54,7 @@ internal sealed class ImageEdit
     internal ImageEdit(DriveDisk drive, byte[] bytes)
     {
         _drive = drive;
-        _stamp = drive.Stamp;
+        _stamps.Add(drive.Stamp);
         _revision = new(0, Written: default, "");
         Path = drive.Key;
         Bytes = bytes;
@@ -111,6 +116,12 @@ internal sealed class ImageEdit
     internal UnsavedImage Unsaved => new(Path, _revision, Bytes);
 
     /// <summary>
+    ///  Gets the changed disk that the last save took out of the drive, for the drive's Undo, or null when it was
+    ///  unchanged.
+    /// </summary>
+    internal string? Replaced { get; private set; }
+
+    /// <summary>
     ///  Gets the image with its changes.
     /// </summary>
     internal byte[] Bytes { get; private set; }
@@ -139,7 +150,7 @@ internal sealed class ImageEdit
     {
         if (_drive is { } drive)
         {
-            if (drive.FixedAs is { } reason) { throw new IOException(reason); }
+            if (drive.WhyFixed() is { } reason) { throw new IOException(reason); }
             return;
         }
 
@@ -147,6 +158,30 @@ internal sealed class ImageEdit
         {
             throw new IOException($"{Name} is read-only, or in a library or cache that is.");
         }
+    }
+
+    /// <summary>
+    ///  Gets the image as it is kept in case Retrocore stops: without the changes that were made as one with those to a
+    ///  drive's disk that are not in the drive yet, and those after them. A drive's are not kept, so a file moved there
+    ///  could else be left on neither.
+    /// </summary>
+    /// <returns>The image, or null when none of its changes are kept.</returns>
+    internal UnsavedImage? ToKeep()
+    {
+        if (_drive is not null || !IsChanged) { return null; }
+        int first = _steps.FindIndex(Math.Clamp(_savedAt, 0, _at), WaitsForDrive);
+        if (first < 0 || first >= _at) { return Unsaved; }
+        if (first == _savedAt) { return null; }
+        byte[] image = Bytes;
+        for (int at = _at; at > first; at--)
+        {
+            ImageStep step = _steps[at - 1];
+            image = Patched(image, step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
+        }
+
+        return new(Path, _revision, image);
+
+        static bool WaitsForDrive(ImageStep step) => step.Images?.Any(image => image._drive is not null && image.IsChanged) == true;
     }
 
     /// <summary>
@@ -175,7 +210,7 @@ internal sealed class ImageEdit
     internal void Undo()
     {
         ImageStep step = LastDone ?? throw new InvalidOperationException("There is nothing to undo.");
-        Bytes = Patched(step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
+        Bytes = Patched(Bytes, step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
         _at--;
     }
 
@@ -186,7 +221,7 @@ internal sealed class ImageEdit
     internal void Redo()
     {
         ImageStep step = NextUndone ?? throw new InvalidOperationException("There is nothing to redo.");
-        Bytes = Patched(step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
+        Bytes = Patched(Bytes, step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
         _at++;
     }
 
@@ -201,12 +236,15 @@ internal sealed class ImageEdit
     {
         if (_drive is { } drive)
         {
-            if (drive.Write(Bytes, authorized is null ? _stamp : null) is not { } mounted)
+            DriveWrite put = drive.Write(Bytes, authorized is null ? _stamps[^1] : _other);
+            if (!put.Written)
             {
+                _other = put.Stamp;
                 return (new("conflict", _revision), null);
             }
 
-            _stamp = mounted;
+            Replaced = put.Undo;
+            _stamps.Add(put.Stamp);
             _savedAt = _at;
             return (new("written", _revision), null);
         }
@@ -222,11 +260,11 @@ internal sealed class ImageEdit
     }
 
     /// <summary>
-    ///  Gets whether a drive's disk is still as it was last read or replaced here.
+    ///  Gets whether a drive's disk is the one that was read here, or that a save left in the drive.
     /// </summary>
-    /// <param name="drive">The disk that is in the drive now.</param>
+    /// <param name="drive">The disk.</param>
     /// <returns>Whether it is.</returns>
-    internal bool IsOf(DriveDisk drive) => _drive is not null && drive.Stamp == _stamp;
+    internal bool IsOf(DriveDisk drive) => _stamps.Contains(drive.Stamp);
 
     /// <summary>
     ///  Gets whether the file is still as it was last read or written here.
@@ -261,10 +299,10 @@ internal sealed class ImageEdit
             image.AsSpan()[Math.Min(from, image.Length)..Math.Min(to, image.Length)];
     }
 
-    private byte[] Patched(int length, IEnumerable<(int Offset, byte[] Data)> parts)
+    private static byte[] Patched(byte[] from, int length, IEnumerable<(int Offset, byte[] Data)> parts)
     {
         byte[] image = new byte[length];
-        Bytes.AsSpan(0, Math.Min(length, Bytes.Length)).CopyTo(image);
+        from.AsSpan(0, Math.Min(length, from.Length)).CopyTo(image);
         foreach ((int offset, byte[] data) in parts) { data.CopyTo(image, offset); }
         return image;
     }

@@ -1327,8 +1327,9 @@ confirmations' simplification, then judging whether capped copies can replace th
    - **Taking versions (built).** `JournalCheckpoints` has a `HistoryKeeper`, so the debug host and Retrocore Desktop
      both keep the history from the looks they take for the journal: a medium as it first goes in (`inserted`, or
      `built`), each checkpoint that changed it, reusing the journal's snapshot (`checkpoint`), the session's last
-     (`stopped`), what a revert, restore or discard drops (`reverted`, `restored`, `discarded`), a disk the machine
-     ejected (`ejected`) and what each save wrote (`saved`). Snapshots are taken under the machine's lock and written on
+     (`stopped`), what a revert, restore, discard or change in the media window drops (`reverted`, `restored`,
+     `discarded`, `rewritten`), a disk the machine ejected (`ejected`) and what each save wrote (`saved`). Snapshots are
+     taken under the machine's lock and written on
      the keeper's own thread; the stop waits up to ten seconds for them and thins. Only a session that claims its
      journal has a keeper, so the off machine never adds a version. A disk's history follows its image's path
      (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's

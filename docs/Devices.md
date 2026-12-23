@@ -568,12 +568,12 @@ disk's load or last save found, or `library` once a save is refused for one, unt
 Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
-restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), after
-each save (`saved`), and as a launch rebuilds a disk the last run changed (`rebuilt`, below); a disk put back from the
-journal is first kept as `recovered`. A version is a manifest of 4 KB
-chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
-media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
-a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the media window replaces it with its own
+(`rewritten`), as the machine ejects it (`ejected`), after each save (`saved`), and as a launch rebuilds a disk the last
+run changed (`rebuilt`, below); a disk put back from the journal is first kept as `recovered`. A version is a manifest
+of 4 KB chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions
+and media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too,
+and a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.

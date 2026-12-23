@@ -89,7 +89,7 @@ public sealed class MediaUndoTests
         read.Bytes.Should().Equal(before);
         byte[] changed = [.. before];
         changed[1000] ^= 0xFF;
-        JsonObject answer = MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, Machine(drive));
+        JsonObject answer = MediaActions.Rewrite(drive, changed, read.Extension, read.Stamp, image, Machine(drive));
         answer.String("outcome").Should().Be("rewritten");
         answer.String("undo").Should().BeNull("the disk replaced is its image");
         drive.Media.Should().Match<MediaState>(media => media.Label == image && media.Changed);
@@ -101,24 +101,42 @@ public sealed class MediaUndoTests
         IMedium written = drive.Medium;
         DriveImage copy = MediaActions.ImageOf(drive)?.Invoke() ?? throw new InvalidOperationException("No image.");
         Write(drive, block: 7, 0x42);
-        MediaActions.Rewrite(drive, before, copy.Extension, copy.Stamp, Machine(drive)).String("outcome").Should().Be("conflict");
+        MediaActions.Rewrite(drive, before, copy.Extension, copy.Stamp, image, Machine(drive)).String("outcome").Should().Be("conflict");
         drive.Medium.Should().BeSameAs(written);
-        MediaActions.Rewrite(drive, before, copy.Extension, expected: null, Machine(drive)).String("undo").Should().NotBeNull();
+        MediaActions.Rewrite(drive, before, copy.Extension, DiskStamp.Of(written), image, Machine(drive)).String("undo").Should().NotBeNull();
         MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(written);
 
         // An image the drive does not take leaves the disk where it was, as does a lock.
         IMedium now = drive.Medium;
-        Action bad = () => MediaActions.Rewrite(drive, [1, 2, 3], copy.Extension, expected: null, Machine(drive));
+        Action bad = () => MediaActions.Rewrite(drive, [1, 2, 3], copy.Extension, DiskStamp.Of(now), image, Machine(drive));
         bad.Should().Throw<Exception>().Which.Should().Match(exception => exception is InvalidDataException || exception is ArgumentException);
         drive.Medium.Should().BeSameAs(now);
         now.IsWriteProtected = true;
-        Action locked = () => MediaActions.Rewrite(drive, changed, copy.Extension, expected: null, Machine(drive));
-        locked.Should().Throw<InvalidOperationException>().WithMessage("*locked*");
+        Action locked = () => MediaActions.Rewrite(drive, changed, copy.Extension, DiskStamp.Of(now), image, Machine(drive));
+        locked.Should().Throw<IOException>().WithMessage("*locked*");
         now.IsWriteProtected = false;
+
+        // A failure once the machine has the changed disk puts the one it had back too.
+        Action<string, JsonObject> insert = Machine(drive);
+        Action failed = () => MediaActions.Rewrite(drive, changed, copy.Extension, DiskStamp.Of(now), image, InsertAndFail);
+        failed.Should().Throw<IOException>().WithMessage("Failed.");
+        drive.Medium.Should().BeSameAs(now);
+        drive.Media?.Label.Should().Be(image);
+
+        // Another image's disk is never replaced.
+        Action other = () => MediaActions.Rewrite(drive, changed, copy.Extension, copy.Stamp, "/other/first.po", insert);
+        other.Should().Throw<IOException>().WithMessage("*has rewrite-*.po now. Put first.po back*");
+        drive.Medium.Should().BeSameAs(now);
 
         // A save writes it to the image it is of.
         MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(image).Should().Equal(before);
+
+        void InsertAndFail(string action, JsonObject args)
+        {
+            insert(action, args);
+            throw new IOException("Failed.");
+        }
     }
 
     /// <summary>

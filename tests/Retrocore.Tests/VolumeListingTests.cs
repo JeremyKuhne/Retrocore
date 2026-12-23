@@ -87,14 +87,14 @@ public class VolumeListingTests
         DriveImage read = Read();
         IEditableVolume volume = (IEditableVolume)Single(read.Bytes, read.Extension, "DOS order");
         byte[] added = volume.Write("ADDED", "NEW\r"u8);
-        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, Act).String("outcome").Should().Be("rewritten");
+        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, "built.dsk", Act).String("outcome").Should().Be("rewritten");
         Type("CATALOG\r");
         MediaRun.Until(target, () => AppleScreen(machine).Contains("002 ADDED", StringComparison.Ordinal), 300UL * 102_048, "CATALOG");
 
         Type("10 PRINT 1\rSAVE PROGRAM\r");
         MediaRun.Until(target, () => Names().Contains("PROGRAM"), 600UL * 102_048, "SAVE");
         Names().Should().Equal("NOTES", "ADDED", "PROGRAM");
-        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, Act).String("outcome").Should().Be("conflict");
+        MediaActions.Rewrite(drive, added, read.Extension, read.Stamp, "built.dsk", Act).String("outcome").Should().Be("conflict");
 
         DriveImage Read() => MediaActions.ImageOf(drive)?.Invoke() ?? throw new AssertFailedException("The drive has no image.");
         string[] Names() => [.. Single(Read().Bytes, read.Extension, "DOS order").List().Select(file => file.Name)];

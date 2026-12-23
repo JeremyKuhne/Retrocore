@@ -3,12 +3,15 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media;
@@ -459,7 +462,16 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Left.Rows.Any(), "Undo has the file back");
 
-        // Another disk goes in the drive meanwhile.
+        // Another image's disk goes in the drive meanwhile, and then the first again.
+        string another = Path.Join(Path.GetDirectoryName(disk), "another.dsk");
+        File.Copy(disk, another, overwrite: true);
+        session.Device(drive, "eject", new JsonObject { ["discard"] = true });
+        session.Device(drive, "insert", new JsonObject { ["path"] = another });
+        DiskStamp? swapped = session.Host.StampOf(drive);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        await shot("m06d-drive-other");
+        Expect(window.Left.Location?.IsUnsaved == true && session.Host.StampOf(drive) == swapped, "Save leaves another image's disk alone");
         session.Device(drive, "eject", new JsonObject { ["discard"] = true });
         session.Device(drive, "insert", new JsonObject { ["path"] = disk });
         Press(window, Key.S, KeyModifiers.Control);
@@ -474,7 +486,29 @@ internal static class MediaTour
         for (int wait = 0; !window.Left.Rows.Any() && wait < 20; wait++) { await Settle(window); }
         Expect(window.Left.Rows.Any(), "and the pane follows the drive to the disk in it now");
 
-        int Files() => session.Host.DiskImage(drive, () => throw new InvalidOperationException()).Volumes[0].List().Count;
+        // The machine writes to the disk before a change is saved.
+        window.Left.SelectRow("OTHER");
+        Press(window, Key.Delete);
+        await Settle(window);
+        MediaImage now = Read();
+        byte[] machines = [.. now.Bytes];
+        machines[^1] ^= 0xFF;
+        now.Drive?.Write(machines, now.Drive.Stamp);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.Enter);
+        await Settle(window);
+        await shot("m06e-drive-replaced");
+        Expect(Files() == 0 && window.Left.Location?.IsUnsaved == false, "Replace puts the changed disk in the drive");
+        FlatButton back = window.GetVisualDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Put the Machine's Back");
+        back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Settle(window);
+        Expect(Read().Bytes.SequenceEqual(machines), "and the machine's can be put back");
+        for (int wait = 0; !window.Left.Rows.Any() && wait < 20; wait++) { await Settle(window); }
+        Expect(window.Left.Rows.Any(), "which the pane then shows");
+
+        MediaImage Read() => session.Host.DiskImage(drive, () => session.Host, () => throw new InvalidOperationException());
+        int Files() => Read().Volumes[0].List().Count;
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.

@@ -248,14 +248,16 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   not in the image yet is lost if Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk in it, with what the machine has written, and reads it again shortly after the
-  machine writes. It is changed like an image, beside the machine: Save puts the changed disk in the drive, between two
-  instructions. It is still the disk of its own image, changed, and is saved to that image in the Drives section. If the
-  machine wrote to the disk meanwhile, or has another, Save asks before it replaces that; when that disk had changes,
-  Undo in the drive's menu puts it back.
+  machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside the
+  machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
+  changed, and is saved to that image in the Drives section. If the machine wrote to the disk meanwhile, Save asks
+  before it replaces that, and then offers to put the machine's back. When the drive has another image's disk by then,
+  Save asks for the first to be put back; its changes stay under **Unsaved**.
   - A program that has a file open, or a system that keeps the directory in memory, can write old data over the change,
     so leave it to a moment when the machine does nothing with the disk.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
-  - Changes that are not in the drive yet are not offered again when Retrocore stops.
+  - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
+    move to or from the drive's disk, and what was changed on it after that.
 
 A pane too narrow for every column, as when zoomed in, leaves out the address or date, then the type, then the size.
 

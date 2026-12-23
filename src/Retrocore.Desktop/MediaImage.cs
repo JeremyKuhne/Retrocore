@@ -162,7 +162,8 @@ internal sealed class MediaImage
     /// <exception cref="IOException">It cannot be read.</exception>
     /// <exception cref="InvalidDataException">It is no longer there, or not an image.</exception>
     /// <exception cref="UnauthorizedAccessException">It cannot be read.</exception>
-    internal MediaImage Again() => _again();
+    internal MediaImage Again() =>
+        Drive is { } drive && Changed(drive) is { } edit ? new(Name, drive, edit.Bytes, _again) : _again();
 
     /// <summary>
     ///  Gets the reading a volume is in.

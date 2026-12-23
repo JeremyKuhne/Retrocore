@@ -29,7 +29,7 @@ internal static partial class MediaActions
             if (CodecFor(device, medium, format) is { } codec) { codecs.Add((format, codec)); }
         }
 
-        DiskStamp stamp = new(slot.MountGeneration, medium.Version);
+        DiskStamp stamp = DiskStamp.Of(medium);
         MediumSnapshot snapshot = medium.Snapshot();
         return () =>
         {

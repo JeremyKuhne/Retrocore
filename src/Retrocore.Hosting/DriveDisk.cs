@@ -8,22 +8,23 @@ namespace Retrocore.Hosting;
 ///  The disk in a drive of the machine that is on, as an image that can be changed beside it: the changes go in the drive
 ///  when they are saved.
 /// </summary>
-/// <param name="key">What names the drive, as an image file's path names it.</param>
+/// <param name="machine">The machine's name.</param>
+/// <param name="id">The drive's id.</param>
+/// <param name="label">The disk's label, its image's path when it has one.</param>
 /// <param name="name">The drive's name, with its machine's.</param>
 /// <param name="extension">The image's extension, without the dot.</param>
 /// <param name="stamp">Which disk the image was made from, and how it was.</param>
-/// <param name="fixedAs">Why the disk cannot be changed, a sentence, or null when it can.</param>
-/// <param name="write">
-///  Puts a changed image in the drive, unless the disk is not the one given: gives the disk's stamp then, or null when
-///  nothing was done. A stamp of null replaces any disk.
-/// </param>
+/// <param name="fixedAs">Gives why the disk cannot be changed now, a sentence, or null when it can.</param>
+/// <param name="write">Puts a changed image in the drive in place of the disk given (<see cref="Write"/>).</param>
 internal sealed class DriveDisk(
-    string key,
+    string machine,
+    string id,
+    string label,
     string name,
     string extension,
     DiskStamp stamp,
-    string? fixedAs,
-    Func<byte[], DiskStamp?, DiskStamp?> write)
+    Func<string?> fixedAs,
+    Func<byte[], DiskStamp, DriveWrite> write)
 {
     // What starts a drive's key. No file's full path starts so.
     private const string Start = "drive:";
@@ -36,32 +37,25 @@ internal sealed class DriveDisk(
     internal static bool IsKey(string path) => path.StartsWith(Start, StringComparison.Ordinal);
 
     /// <summary>
-    ///  Makes a drive's key.
+    ///  Gets what names the disk, as an image file's path names it: its drive and its label, so changes made to one are
+    ///  not taken for changes to the next disk in the drive.
     /// </summary>
-    /// <param name="machine">The machine's name.</param>
-    /// <param name="id">The drive's id.</param>
-    /// <returns>The key.</returns>
-    internal static string KeyOf(string machine, string id) => $"{Start}{machine}/{id}";
+    internal string Key { get; } = $"{Start}{machine}/{id}/{label}";
 
     /// <summary>
-    ///  Gets the drive's id from its key.
+    ///  Gets the machine's name.
     /// </summary>
-    /// <param name="key">The key.</param>
-    /// <returns>The id.</returns>
-    internal static string IdOf(string key) => key[(key.LastIndexOf('/') + 1)..];
+    internal string Machine => machine;
 
     /// <summary>
-    ///  Gets whether a drive is one of a machine's.
+    ///  Gets the drive's id.
     /// </summary>
-    /// <param name="key">The drive's key.</param>
-    /// <param name="machine">The machine's name.</param>
-    /// <returns>Whether it is.</returns>
-    internal static bool IsOf(string key, string machine) => key == KeyOf(machine, IdOf(key));
+    internal string Id => id;
 
     /// <summary>
-    ///  Gets what names the drive, as an image file's path names it.
+    ///  Gets the disk's label, its image's path when it has one.
     /// </summary>
-    internal string Key => key;
+    internal string Label => label;
 
     /// <summary>
     ///  Gets the drive's name, with its machine's.
@@ -79,18 +73,20 @@ internal sealed class DriveDisk(
     internal DiskStamp Stamp => stamp;
 
     /// <summary>
-    ///  Gets why the disk cannot be changed, a sentence, or null when it can.
+    ///  Finds why the disk cannot be changed.
     /// </summary>
-    internal string? FixedAs => fixedAs;
+    /// <returns>The reason, a sentence, or null when it can.</returns>
+    /// <exception cref="IOException">Its machine is not the one that is on.</exception>
+    internal string? WhyFixed() => fixedAs();
 
     /// <summary>
     ///  Puts a changed image in the drive.
     /// </summary>
     /// <param name="image">The image.</param>
-    /// <param name="expected">The disk to replace, or null for any.</param>
-    /// <returns>
-    ///  The disk that is in the drive now, or null when it has another than the one expected, or the machine wrote to it
-    ///  since; nothing is done then.
-    /// </returns>
-    internal DiskStamp? Write(byte[] image, DiskStamp? expected) => write(image, expected);
+    /// <param name="expected">The disk to replace, as it was then.</param>
+    /// <returns>What came of it.</returns>
+    /// <exception cref="IOException">
+    ///  The drive has no disk of this label that can be changed, or its machine is not the one that is on.
+    /// </exception>
+    internal DriveWrite Write(byte[] image, DiskStamp expected) => write(image, expected);
 }

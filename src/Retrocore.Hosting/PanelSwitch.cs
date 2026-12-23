@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 /// <param name="Id">Its id, such as <c>a15</c> or <c>examine</c>.</param>
 /// <param name="X">Its center from the panel's left edge, in the layout's units.</param>
 /// <param name="Y">Its center from the panel's top.</param>
-/// <param name="Up">The lettering above it, such as <c>EXAMINE</c>, or the name of one of the 16; empty when none.</param>
+/// <param name="Up">The lettering above it, such as <c>EXAMINE</c>, or for one of the 16 its name; else empty.</param>
 /// <param name="Down">The lettering below it, such as <c>EXAMINE NEXT</c>; empty when none.</param>
 /// <param name="Color">Its color, <c>blue</c>, <c>red</c> or <c>metal</c>.</param>
 /// <param name="Bit">The bit of the 16 switches that it sets, or null for a spring-return switch.</param>

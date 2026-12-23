@@ -93,7 +93,7 @@ CRC_PRESET = $FFFF
     dcr d
     jnz WaitDelay
 
-    ;; Synchronizes for 14 us.
+    ;; Synchronizes for 15.5 us.
     ;; Also: RAL2 (FDS77)
     Synchronize:
     mvi a,SYNCHRONIZE

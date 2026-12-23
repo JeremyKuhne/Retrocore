@@ -77,7 +77,7 @@ The FIF writes the status when it is done, and a program waits for it to change:
 | Status | Meaning |
 | --- | --- |
 | `$01` | Done. |
-| `$91`-`$97` | An error of the disk: the drive failed, the wrong track, no such sector, a bad CRC in the ID field, a bad ID field, a bad data field, or a deleted sector. The FIF tries 11 times first. |
+| `$91`-`$97` | An error of the disk: the drive failed, the wrong track, no such sector, a bad CRC in the ID field, a bad ID field, a bad data field, or a deleted sector. The FIF tries `$92`-`$96` 11 times first, and gives the last try's. |
 | `$A1`-`$A3` | The drive is not ready, its disk is protected, or `$3d` has protected it. |
 | `$C1`-`$C6`, `$C8` | A bad string: a status that isn't 0, no drive, more than one, or a bad command, track, sector or ID track. |
 
@@ -85,10 +85,10 @@ The computer's CPU stops from an `OUT $FD` until the firmware has read the byte.
 FIF busy with a command reads the next byte only when that command is done.
 
 **Booting.** At power-on and RESET, with a disk in drive 0, the firmware puts a jump at `$0000` and a loader at `$0080`
-in the computer's memory, with nothing typed. The computer is stopped, and lets one byte through for each cycle that the
-panel gives it, so on the machine an operator presses EXAMINE and then RUN. The debugger does it at each launch and
-RESET. The loader reads track 0, sector 1 to `$0000` and jumps to it, and shows an error's code in the PROGRAMMED OUTPUT
-lights.
+in the computer's memory, with nothing typed. The computer is stopped, and lets at most one byte through for each cycle
+that the panel gives it, so on the machine an operator presses EXAMINE and then RUN. The debugger does it at each launch
+and RESET. The loader reads track 0, sector 1 to `$0000` and jumps to it, and shows an error's code in the PROGRAMMED
+OUTPUT lights.
 
 **Disks.** The drives take 8-inch single-density disks in IBM's 3740 format: 77 tracks of 26 sectors of 128 bytes. An
 image of the sectors alone (`.dsk` or `.img`) is 256,256 bytes; `.imd`, `.dmk` and `.td0` images work too. A changed

@@ -27,8 +27,8 @@
 ;; Starts at power-on and at the computer's RESET.
 ;;
 ;; When drive 0 is ready, puts <BootCode> in the computer's memory and a jump to it at 0, where the computer starts. The
-;; jump goes first to 0, so a computer that is running stays there while the code is copied. A stopped computer lets a
-;; byte through in each machine cycle the front panel gives it.
+;; jump goes first to 0, so a computer that is running stays there while the code is copied. A stopped computer lets
+;; through at most a byte in each machine cycle the front panel gives it.
 .proc Start
     lxi sp,StackTop
     sub a
@@ -62,7 +62,8 @@
 
 ;; Runs when the selected drive isn't ready: the FIB interrupts, and the bus with nothing on it reads as RST 7.
 ;;
-;; While <Drives::Test> looks for that, returns with A not 0 to say so. In the middle of a command, it is an error.
+;; While <Drives::Test> looks for that, returns with A not 0 to say so. In the middle of a command, it is an error,
+;; but not once another track's number has had <FindSector> test the drive: the command then goes on.
 ;; Also: INTR (FDS77)
 .proc Interrupt
     lda TestingDrive

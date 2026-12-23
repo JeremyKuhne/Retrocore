@@ -158,13 +158,13 @@ OTHER_TRACK = $60
 ;; The command is done.
 SUCCESS = $01
 
-;; The drive became not ready during the command, or its head can't find track 0.
+;; The drive became not ready during the command, or its head doesn't leave track 0.
 DRIVE_FAILED = $91
 
-;; Every try found an ID field with another track's number.
+;; The last try found an ID field with another track's number.
 WRONG_TRACK = $92
 
-;; Every try counted three index pulses without finding the sector. The first may have come before the try.
+;; The last try counted three index pulses without finding the sector. The first may have come before the try.
 NO_SECTOR = $93
 
 ;; The sector's ID field has a bad CRC.
@@ -186,7 +186,7 @@ NOT_READY = $A1
 ;; track or sector, and, two more on, with a bad track for the ID fields.
 BAD_STRING = $C1
 
-;; How many times a command is tried.
+;; How many times a command is tried when it fails with <WRONG_TRACK> to <DATA_CRC>, one count for them all.
 MOST_TRIES = 11
 
 ; The RAM.
@@ -222,7 +222,8 @@ Function = Buffer + 2
 ;; Also: INTE (FDS77)
 ControlLatch = Function + 1
 
-;; Not 0 while a drive that isn't ready is only news, and 0 while it is an error.
+;; Not 0 while a drive that isn't ready is only news, and 0 while it is an error. <Drives::Test> sets it, and only
+;; <RunString> clears it.
 ;; Also: INTF (FDS77)
 TestingDrive = ControlLatch + 1
 

@@ -26,13 +26,17 @@ The manual is copyright 1976 and 1977 by IMSAI Manufacturing Corporation, and no
   the code doesn't use. The root's comment names it.
 - D3. The entries before the error routine, which the listing reaches as `AERX-1` to `AERX-7`, are labels of a routine
   of their own, `FailAdding`, named for what they add to the error's code.
-- D4. Unreached bytes to the end of each EPROM's 2 KB are `$FF`, as in the dump.
+- D4. Unreached bytes to the end of the EPROMs' 2 KB are `$FF`, as in the dump.
 - D5. Faults and oddities are documented, not fixed:
   - the manual has command 11 delete a sector as 5 does, but the check of the string stops at 10 (`RunString`);
   - the manual says READ ALL gives each byte and then its clocks, but the clocks come first (`READ_RAW`);
-  - the jump for stepping in lands two bytes into a store, whose operand runs as two harmless instructions (`Seek`);
+  - the jump for stepping in lands a byte into a store, whose operand runs as two harmless instructions (`Seek`);
   - a head that never finds track 0 is stepped out forever, as the wait clears the count of steps
-    (`Drives::StepOut`).
+    (`Drives::StepOut`);
+  - after an ID field that fails its check, every later try of the command fails too, as the call that counts the try
+    overwrites the CRC on the stack (`FindSector`);
+  - once an ID field with another track's number has made it test the drive again, a drive that stops being ready no
+    longer ends the command (`Interrupt`).
 
 ## Checks
 

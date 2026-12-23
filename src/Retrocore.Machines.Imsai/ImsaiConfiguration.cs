@@ -38,7 +38,7 @@ public sealed class ImsaiConfiguration
     /// <summary>
     ///  Gets or sets the drives on the FIF: 1 to 4.
     /// </summary>
-    public int FloppyDrives { get; set; } = 2;
+    public int FloppyDrives { get; set; } = 4;
 
     /// <summary>
     ///  Checks the settings.

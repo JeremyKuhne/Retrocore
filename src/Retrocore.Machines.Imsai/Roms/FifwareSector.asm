@@ -5,7 +5,10 @@
 ;;
 ;; An ID field that doesn't check, or no field in three index pulses, is tried again until <CountTry> gives up. One with
 ;; another track's number has the head find track 0 and come back. The interrupt is left on, so a drive that stops being
-;; ready ends the command.
+;; ready ends the command, unless a field with another track's number came first, as <Interrupt> says.
+;;
+;; A try after an ID field that didn't check can't succeed: the CRC it is compared with is gone, as the call of
+;; <CountTry> put its return address there.
 ;; Also: SYNC (FDS77)
 .proc FindSector
     call IdCrc
@@ -17,8 +20,8 @@
     sub a
     sta ControlLatch
 
-    ; Waits for another mark, with all it must be compared with in registers and the CRC next on the stack. The return
-    ; address is still under it, from the first call, even where a retry's was pushed in the buffer.
+    ; Waits for another mark, with all it must be compared with in registers and the CRC next on the stack, unless a
+    ; failed ID field lost it. The routine's return address is still under it.
     NextMark:
     lxi d,DiskData
     lda IdTrack
@@ -187,7 +190,7 @@
     jmp Succeed
 .endproc
 
-;; Runs <DELETE_SECTOR>: writes 5 zeros, a deleted mark and a zero where the data field starts.
+;; Runs <DELETE_SECTOR>: writes 5 zeros, a deleted mark and the start of a zero where the data field starts.
 ;; Also: WDSC (FDS77)
 .proc DeleteSector
     call FindSector

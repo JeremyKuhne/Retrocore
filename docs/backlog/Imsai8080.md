@@ -104,7 +104,7 @@ switches of two DIO controllers. The trial ignored those writes, and both versio
 ## Proposed decisions
 
 1. **The base machine** is the one most of the software wants: MPU-A, CP-A, 64 KB of RAM, an SIO 2 with a terminal on
-   channel A, and a FIF with two drives. `"machine": "imsai"` launches it; the other boards are options.
+   channel A, and a FIF with four drives. `"machine": "imsai"` launches it; the other boards are options.
 2. **A machine of its own, with shared S-100 parts.** `Retrocore.Machines.Imsai` has its own bus, as the boards and
    ports differ. What it shares with the Altair, such as the panel's bus cycles and the terminal, moves out of
    `Retrocore.Machines.Altair` rather than being copied. The Sol-20 needs S-100 parts too, so whichever of the two is
@@ -195,9 +195,9 @@ RESET clears both latches. A selected drive that is not ready interrupts the IFM
   the state after T3 otherwise, and finishes T4 and T5 meanwhile. After HOLD it resumes with the next machine cycle [11
   p. 2-13]. A halted 8080 acknowledges too.
 - **A stopped computer** has READY low, so it acknowledges nothing, and each machine cycle the panel lets through frees
-  at most one DMA byte. Measured on the emulator, an EXAMINE lets one through, so the 34 bytes take 34 presses; one
-  before RUN is enough, too. After RUN the computer loops on that jump while the
-  loader is written behind it, until the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
+  at most one DMA byte. On the emulator the 35 bytes take 34 presses of EXAMINE (`ImsaiFloppyTests.BootsADisk`), and
+  one before RUN is enough, too. After RUN the computer loops on that jump while the loader is written behind it, until
+  the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
 
 ### The front panel's controls
 

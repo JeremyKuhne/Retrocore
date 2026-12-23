@@ -745,7 +745,7 @@ internal static class MachineCatalog
         ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
-        ["imsai"] = new(["dsk", "imd"], [], [], []),
+        ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),

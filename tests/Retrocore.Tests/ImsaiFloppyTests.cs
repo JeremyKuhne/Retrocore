@@ -315,9 +315,9 @@ public class ImsaiFloppyTests
     }
 
     /// <summary>
-    ///  With a disk in drive 0, a reset puts a jump and a loader in the computer's memory. A stopped computer takes a byte
-    ///  each time the front panel gives it a cycle, so 34 bytes take as many presses of EXAMINE. RUN then loads track 0,
-    ///  sector 1 and starts it.
+    ///  With a disk in drive 0, a reset puts a jump and a loader in the computer's memory. A stopped computer takes at
+    ///  most a byte each time the front panel gives it a cycle, and the 35 bytes take 34 presses of EXAMINE. RUN then
+    ///  loads track 0, sector 1 and starts it.
     /// </summary>
     [TestMethod]
     public void BootsADisk()

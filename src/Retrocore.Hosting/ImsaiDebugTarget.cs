@@ -360,9 +360,9 @@ internal sealed partial class ImsaiDebugTarget
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 
     // Presses RUN on a machine just reset. With a disk in drive 0, it first presses EXAMINE until the FIF's firmware has
-    // written its loader and pointed the jump at 0 to it: the FIF gets one byte in for each cycle that the panel gives
-    // the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would then be
-    // running before the launch has put its own program in.
+    // written its loader and pointed the jump at 0 to it: the FIF gets at most a byte in for each cycle that the panel
+    // gives the stopped CPU. An operator can press it once, and then RUN, which lets in the rest, but the loader would
+    // then be running before the launch has put its own program in.
     private void Start()
     {
         if (Drives is [{ Disk: not null }, ..])
@@ -377,6 +377,10 @@ internal sealed partial class ImsaiDebugTarget
             }
 
             _machine.FrontPanel.Switches = switches;
+
+            // The panel stopped the CPU in the fetch at 0. It starts again there at an instruction's start, where the
+            // debugger can set its registers and see the reset.
+            _machine.Processor.Reset();
         }
 
         _machine.FrontPanel.Run();

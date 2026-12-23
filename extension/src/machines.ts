@@ -1582,7 +1582,7 @@ export const machines: readonly Machine[] = [
         detail: "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
         configuration: { machine: "imsai" },
         // The FIF, which a launch with disks fits, puts a loader for drive 0 in the RAM.
-        diskFormats: ["dsk", "imd"],
+        diskFormats: ["dsk", "img", "imd", "dmk", "td0"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,

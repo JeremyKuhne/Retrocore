@@ -112,6 +112,52 @@ public sealed class ImsaiDebugTargetTests
     }
 
     /// <summary>
+    ///  A program launched with a disk in drive 0 runs in place of the loader, and a reset stops at 0 before the loader's
+    ///  jump.
+    /// </summary>
+    [TestMethod]
+    public void AProgramRunsWithADiskInDrive0()
+    {
+        string path = Path.Join(_folder, "boot.dsk");
+        File.WriteAllBytes(path, BootImage());
+        string program = Path.Join(_folder, "loop.bin");
+
+        // MVI A,$3C / STA $5000 / JMP to itself.
+        File.WriteAllBytes(program, [0x3E, 0x3C, 0x32, 0x00, 0x50, 0xC3, 0x05, 0x01]);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "imsai",
+            ["program"] = program,
+            ["disks"] = new JsonArray(path),
+            ["speed"] = "max",
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0105" })
+        });
+
+        client.Request("setExceptionBreakpoints", new JsonObject { ["filters"] = new JsonArray("machineReset") });
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Address(client).Should().Be("0x0100");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x5000", ["count"] = 1 })
+            .String("data").Should().Be(Convert.ToBase64String([0x3C]));
+
+        client.Request("retro/reset", []);
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("description").Should().Be("The machine reset.");
+        Address(client).Should().Be("0x0000");
+        client.Request("readMemory", new JsonObject { ["memoryReference"] = "0x0000", ["count"] = 3 })
+            .String("data").Should().Be(Convert.ToBase64String([0xC3, 0x87, 0x00]));
+    }
+
+    /// <summary>
     ///  A disk that the machine changed saves back to its file, and to a new one with another format's extension.
     /// </summary>
     [TestMethod]

@@ -21,7 +21,7 @@ public sealed class ImsaiConfiguration
 
     /// <summary>
     ///  Gets or sets the baud rate the SIO 2's jumpers give both channels, for software that sets its 8251s to 16
-    ///  clocks a bit.
+    ///  clocks a bit, and the MIO's its serial port.
     /// </summary>
     public int BaudRate { get; set; } = 9600;
 
@@ -62,6 +62,22 @@ public sealed class ImsaiConfiguration
     public IReadOnlyList<int> ClockIntervals { get; set; } = [10, 100, 1000];
 
     /// <summary>
+    ///  Gets or sets where the MIO board is, if there is one.
+    /// </summary>
+    public ImsaiMioPlacement Mio { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the bits a second that the MIO's jumpers give the cassette: one of
+    ///  <see cref="ImsaiMio.CassetteBitRates"/>.
+    /// </summary>
+    public int CassetteBitRate { get; set; } = 1500;
+
+    /// <summary>
+    ///  Gets or sets whether the LIF line printer interface is there.
+    /// </summary>
+    public bool LinePrinter { get; set; }
+
+    /// <summary>
     ///  Checks the settings.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is out of range.</exception>
@@ -88,6 +104,12 @@ public sealed class ImsaiConfiguration
         {
             string offered = string.Join(", ", ImsaiPic8.Intervals.Select(tenths => tenths / 10.0));
             throw new ArgumentException($"The PIC-8's clock has three intervals, each one of {offered} milliseconds.");
+        }
+
+        if (!ImsaiMio.CassetteBitRates.Contains(CassetteBitRate))
+        {
+            throw new ArgumentException(
+                $"The cassette's bit rate must be one of {string.Join(", ", ImsaiMio.CassetteBitRates)}.");
         }
 
         if (!ImsaiSio2.BaudRates.Contains(BaudRate))

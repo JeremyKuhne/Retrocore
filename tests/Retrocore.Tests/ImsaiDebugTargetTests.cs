@@ -44,8 +44,34 @@ public sealed class ImsaiDebugTargetTests
 
         ImsaiConfiguration set = target.Machine.Configuration;
         (set.RamKilobytes, set.BaudRate, set.Switches, set.UpperCase).Should().Be((4, 75, 0x5A00, true));
-        target.Hardware().Select(row => row.Id).Should().Equal("model", "memory", "serial", "disk", "terminal", "panel");
+        target.Hardware().Select(row => row.Id).Should()
+            .Equal("model", "memory", "serial", "mio", "printer", "interrupts", "disk", "terminal", "panel");
 
+        (defaults.Mio, defaults.CassetteBitRate, defaults.LinePrinter).Should().Be((ImsaiMioPlacement.None, 1500, false));
+        (defaults.MemoryProtection, defaults.PriorityInterrupts).Should().Be((false, false));
+        defaults.InterruptLevels.Should().Be(new ImsaiInterruptLevels(7, 6, 5, 4));
+        defaults.ClockIntervals.Should().Equal(10, 100, 1000);
+
+        using ImsaiDebugTarget boards = ImsaiDebugTarget.Launch(new JsonObject
+        {
+            ["mio"] = "second",
+            ["cassetteBitRate"] = 2400,
+            ["linePrinter"] = true,
+            ["memoryProtection"] = true,
+            ["priorityInterrupts"] = true,
+            ["interruptLevels"] = new JsonObject { ["interval"] = 1 },
+            ["clockIntervals"] = new JsonArray(0.1, 0.2, 1000)
+        });
+
+        set = boards.Machine.Configuration;
+        (set.Mio, set.CassetteBitRate, set.LinePrinter).Should().Be((ImsaiMioPlacement.Second, 2400, true));
+        (set.MemoryProtection, set.PriorityInterrupts).Should().Be((true, true));
+        set.InterruptLevels.Should().Be(new ImsaiInterruptLevels(7, 1, 5, 4));
+        set.ClockIntervals.Should().Equal(1, 2, 10000);
+        boards.InstalledDevices.Select(device => device.Id).Should().Equal("cassette", "printer");
+
+        Action noBoard = () => ImsaiDebugTarget.Launch(new JsonObject { ["cassette"] = "program.tap" });
+        noBoard.Should().Throw<ArgumentException>().WithMessage("A cassette needs the MIO (mio).");
         Action tooMuch = () => ImsaiDebugTarget.Launch(new JsonObject { ["ramKilobytes"] = 65 });
         tooMuch.Should().Throw<ArgumentException>().WithMessage("RAM must be 1 to 64 KB.");
     }

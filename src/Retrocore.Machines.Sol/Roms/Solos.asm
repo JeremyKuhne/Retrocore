@@ -44,7 +44,7 @@
     ; Falls into Restart.
 .endproc
 
-;; Starts SOLOS again: clears its memory and the screen and waits for a command.
+;; Starts SOLOS again: clears its variables and the screen and waits for a command.
 ;; Also: INIT (SOLSM78, SOLOSUM77)
 .proc Restart
     .assert * = $C001, "Restart is a documented entry."
@@ -116,7 +116,7 @@
 ;; Prints a character on the pseudo port in use, <OutputPort>.
 ;;
 ;; B and C are kept too, but for the display's escape sequences 3 and 4, which return a value in them, as in
-;; <Display::Print>.
+;; <Display::Print>. A user's routine must keep the registers itself.
 ;; In: B = the character
 ;; Keeps: D, E, H, L
 ;; Also: SOUT (SOLSM78, SOLOSUM77)
@@ -137,7 +137,8 @@
     jmp SelectOutput
 .endproc
 
-;; Takes a character from the pseudo port in use, <InputPort>, if one is waiting.
+;; Takes a character from the pseudo port in use, <InputPort>, if one is waiting. A user's routine must keep
+;; the registers itself.
 ;; Out: A = the character, zero = set when there is none
 ;; Keeps: B, C, D, E, H, L
 ;; Also: SINP (SOLSM78, SOLOSUM77)

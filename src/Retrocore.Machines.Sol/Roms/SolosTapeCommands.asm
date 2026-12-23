@@ -199,8 +199,8 @@ ErrorText:
 ;; The length of <ErrorText>.
 ERROR_TEXT_LENGTH = * - ErrorText
 
-;; CATALOG (/unit): prints the header of each block on a tape, until MODE is pressed or a byte
-;; can't be read.
+;; CATALOG (/unit): prints the header of each block on a tape, until MODE is pressed. Once ten
+;; zeros are read, an error in the rest of them, in the 1 after them or in the header's 16 bytes ends it too.
 ;; Also: TLIST (SOLSM78)
 .proc Catalog
     call ReadFileName

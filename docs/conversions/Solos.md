@@ -13,8 +13,8 @@ that it gives none. The owner decided on 2026-12-22 that the source may be carri
 ## Sources
 
 - The manual prints the whole assembly listing with its symbol table, as a scan. The names come from it, and the bytes
-  from the dump, since the scan's text is not good enough to take digits from. The comments are the SDK's own, worked out
-  from the code.
+  from the dump, since the scan's text is not good enough to take digits from. The comments are the SDK's own, worked
+  out from the code.
 - The User's Manual documents the entry points, the pseudo ports, the commands, the escape sequences and the tape
   header, by names that are mostly the listing's.
 - Other people's rewrites of SOLOS exist, without a license that was found. They were not read.
@@ -25,8 +25,9 @@ that it gives none. The owner decided on 2026-12-22 that the source may be carri
   the equates, the display, the start and the command loop with its tables, the commands for memory, for the tape and
   for settings, the files read by the byte, and the tape's blocks. All but the equates are in address order.
 - D2. The documented entry points stay at the top level, each with an assertion of its address, and named for what a
-  program gets (`CharacterOut`, `ReadTapeBlock`). The rest is in four scopes: `Display`, `Commands`, `Files` and `Tape`.
-  Where the ROM puts a scope's code or table among another's, the scope is continued there.
+  program gets (`CharacterOut`, `ReadTapeBlock`). The drivers but the display's, their two tables and the equates
+  are there too, and the rest is in four scopes: `Display`, `Commands`, `Files` and `Tape`. Where the ROM puts a scope's
+  code or table among another's, the scope is continued there.
 - D3. All 277 names in the listing's symbol table that name something of SOLOS's own are kept with `Also:`, on locals
   too. The other seven are not: BLANK, CR, ESC, LF and SPACE are `ascii.inc`'s, and CX and SOK are never used. The
   root's comment names them.
@@ -38,7 +39,9 @@ that it gives none. The owner decided on 2026-12-22 that the source may be carri
 - D7. Faults and oddities are documented, not fixed:
   - opening a tape file that is open already loses the return address (`Files::Open`);
   - a custom command's removal takes those after it, as the manual says, and nothing stops a seventh, or ends the table
-    after a sixth (`CustomCommands`);
+    after a sixth (`Commands::Custom`, `CustomCommands`);
+  - a custom command of one letter isn't found again by CUST, which then writes over it a byte in, and can't
+    be run (`Commands::Find`);
   - the characters from `;` to `@` count as hexadecimal digits (`Commands::ParseNumber`);
   - MODE while CATALOG prints a header leaves the recorder running (`Commands::PrintByte`);
   - an error in a checksum's own byte, or MODE pressed while waiting for it, is lost (`Tape::ReadChecked`);

@@ -205,7 +205,7 @@ CHARACTER_MASK = $7F
     ;; The size of the data in bytes.
     ;; Also: SIZE (SOLOSUM77), BLKOF (SOLSM78)
     SIZE .word
-    ;; Where the data came from, and where it is loaded.
+    ;; Where the data is loaded, unless the caller says otherwise, and where <Tape::WriteBlock> takes it from.
     ;; Also: ADDR (SOLOSUM77)
     ADDRESS .word
     ;; Where XEQ starts the program.

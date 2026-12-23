@@ -151,6 +151,9 @@
 .endproc
 
 ;; Finds two letters in a table of commands, which a 0 ends.
+;;
+;; A user's command of one letter has a 0 for its second, which is then in A when it matches: so zero is set, as if it
+;; weren't there, but DE is the entry's second byte.
 ;; In: HL = the letters, DE = the table
 ;; Out: zero = set when they aren't there, DE = the second letter of the entry, or the table's end
 ;; Keeps: B, C, H, L
@@ -170,7 +173,7 @@
     jnz NextEntry
 
     pop h
-    ora a                           ; a letter, so zero is clear
+    ora a                           ; the second letter: zero is clear, but for a 0
     ret
 
     ;; Goes on to the next entry.
@@ -221,7 +224,8 @@ Table:
     .word routine
 .endmacro
 
-;; The control characters the display acts on, and what each does. The others are put on the screen.
+;; The control characters the display acts on, and what each does. The others are put on the screen,
+;; but for a null and a delete, which do nothing.
 ;; Also: TBL (SOLSM78)
 Controls:
     ControlCharacter KEY_CLEAR & CHARACTER_MASK, Clear

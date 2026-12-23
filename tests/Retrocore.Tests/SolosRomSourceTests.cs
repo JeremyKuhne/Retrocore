@@ -374,6 +374,18 @@ public sealed class SolosRomSourceTests
         sol.Type("CUST BA\r");
         sol.RunCommands(restart: false);
         sol.Memory[table].Should().Be(0, "the table ends at the entry removed");
+
+        // A command of one letter isn't found, and its new entry goes a byte into the old one.
+        sol.Type("CUST A 1000\r");
+        sol.RunCommands();
+
+        // Nor can it be run, since on the screen a blank follows it, not a 0.
+        sol.Type("A\r");
+        sol.RunCommands(restart: false);
+        Enumerable.Range(0, 16).Select(sol.Row).Should().Contain(">?");
+        sol.Type("CUST A 2000\r");
+        sol.RunCommands(restart: false);
+        sol.Memory.AsSpan(table, 5).ToArray().Should().Equal((byte)'A', (byte)'A', 0x00, 0x00, 0x20);
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; SOLOS's commands that don't use the tape, for Solos.asm: TERM, DUMP, ENTR and EXEC.
+;; SOLOS's commands for the terminal and memory, for Solos.asm: TERM, DUMP, ENTR and EXEC.
 
 .scope Commands continued ; TERM, DUMP, ENTR and EXEC
 
@@ -45,7 +45,7 @@ LETTER_OFFSET = 'A' - '9' - 1
 
     ; Control characters below ESC would move the cursor or clear the screen, so all but Return and line feed are shown
     ; as the characters the display has for them, by its escape sequence 7. Within an escape sequence they are its
-    ; values.
+    ; codes and values.
     cpi Ascii::ESC
     jnc Show
     cpi Ascii::CR

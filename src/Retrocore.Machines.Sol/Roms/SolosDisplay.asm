@@ -58,8 +58,8 @@
     ori CURSOR
     mov m,a
 
-    ; Waits as long as DisplaySpeed says: about 256 passes of 19 cycles, and 5 wait states, for each step. H is the
-    ; speed and L the top row plus 1, so that the wait ends at once when the speed is 0.
+    ; Waits as long as DisplaySpeed says: 256 passes of 19 cycles, and 5 wait states, for each step after the first.
+    ; H is the speed and L the top row plus 1, so the wait ends at once when the speed is 0, and nearly so when it is 1.
     .assert DisplaySpeed = TopRow + 1, "One load takes both."
     lhld TopRow
     inr l
@@ -229,7 +229,7 @@
     ret
 .endproc
 
-;; Clears from the cursor to the end of its row. The cursor stays.
+;; Clears from the cursor to the end of its row. The cursor's place stays, but not its bit.
 ;; Out: A = 64, carry = clear
 ;; Also: CLINE (SOLSM78)
 .proc ClearToEnd

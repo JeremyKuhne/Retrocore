@@ -5,7 +5,7 @@
 ;; In: carry = set to start from the disk
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error, or what <StartFromDisk> gives for a start
-;; Out: X, Y = the count of bytes given, low byte first
+;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
 ;; Out: DBR = $E1, or 0 after a start's message
 .proc SmartPortCall
     phk
@@ -22,7 +22,7 @@
 ;; call has changed <ListPointer>'s 4 bytes before it is saved.
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error
-;; Out: X, Y = the count of bytes given, low byte first
+;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
 ;; Out: DBR = $E1
 .proc RunCall
     cld
@@ -503,11 +503,11 @@
     jsr UseBankE1
 .endproc
 
-;; Ends a call: gives ProDOS a status in its own terms, and one of its own errors for every other; gives the disk port,
-;; page zero and the interrupts back to the caller.
-;; In: PacketStatus = the error or 0
+;; Ends a call: gives ProDOS a status in its own terms, and one of its own errors for every other, or none for those
+;; from <ERROR_SOFT> on; gives the disk port, page zero and the interrupts back to the caller.
+;; In: PacketStatus = the error or 0, DBR = $E1
 ;; Out: A = the error or 0, carry = set for an error
-;; Out: X, Y = the count of bytes given, low byte first
+;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
 ;; Out: DBR = $E1
 ;; Entry:
 ;;   SetError = with the error in A

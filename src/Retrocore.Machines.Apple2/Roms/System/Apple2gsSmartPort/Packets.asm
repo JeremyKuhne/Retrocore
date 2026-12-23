@@ -280,7 +280,7 @@
     ldx #IWM_SWITCHES
     bra WaitDevice
 
-    ;; Raises REQ, and reads the latch up to 255 times for the packet's start.
+    ;; Raises REQ, and looks at up to 255 reads of the latch for the packet's start.
     DeviceReady:
     lda Phase0On,x
     ldy #0
@@ -294,7 +294,7 @@
     bne FindStart
     ldy #HEADER_SIZE - 1
 
-    ;; The header, last byte first: the counts, the status, the types, and the units.
+    ;; The header, which goes to memory last byte first: the units, the types, the status, and the counts.
     NextHeader:
     jsr ReadByte
     and #%01111111

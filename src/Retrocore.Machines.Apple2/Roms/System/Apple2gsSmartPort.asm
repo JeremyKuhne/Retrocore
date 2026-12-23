@@ -23,8 +23,8 @@
 ;;
 ;; It runs in bank $FF, in native mode with 8-bit registers but where a routine says otherwise, with interrupts off and
 ;; at the fast speed: <SPEED_SLOT_6_MOTOR> is clear, so slot 6's motor does not slow it. The source assembles in bank
-;; $00, and <FIRMWARE_BANK> is in the addresses that need the bank. A routine leaves the data bank $FF unless its
-;; "Out:" or "Keeps:" line says otherwise.
+;; $00, and <FIRMWARE_BANK> is in the addresses that need the bank. A routine that changes the data bank leaves it
+;; $FF unless its lines say otherwise.
 ;;
 ;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
 ;;

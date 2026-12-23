@@ -1,17 +1,20 @@
 ; retrocore: style=strict
 ;; SmartPort's entries for the rest of the firmware, and the start of a 5.25-inch disk ($6540-$65B9).
 
-;; The start of the machine comes here: <InitializeSmartPort>.
+;; Inherit: <InitializeSmartPort>
+;; The power-up code comes here.
 .proc StartDiskPort
     jmp InitializeSmartPort
 .endproc
 
-;; The 3.5-inch disk firmware comes here after each side of a track that it formats: <ServeInterrupts>.
+;; Inherit: <ServeInterrupts>
+;; The 3.5-inch disk firmware comes here after each side of a track that it formats.
 .proc SmartPortService
     jmp ServeInterrupts
 .endproc
 
-;; The 3.5-inch disk firmware comes here: <WriteIwmMode>.
+;; Inherit: <WriteIwmMode>
+;; The 3.5-inch disk firmware comes here.
 .proc SetIwmMode
     jmp WriteIwmMode
 .endproc

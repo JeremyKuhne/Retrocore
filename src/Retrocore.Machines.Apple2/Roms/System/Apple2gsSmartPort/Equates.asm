@@ -191,7 +191,7 @@ ERROR_WRITE_PROTECTED = $2B
 ;; Also: OFFLINE (IIGSFR87)
 ERROR_OFFLINE = $2F
 
-;; The first of the errors that are not fatal: ProDOS gets none.
+;; Errors from here on count as not fatal: ProDOS gets none.
 ERROR_SOFT = $40
 
 ; The bus's packets.
@@ -344,8 +344,8 @@ ReceiveTries = DiskError
 ;; The error that the caller gets.
 ReturnedError = $E10FB2
 
-;; What the caller gets in X and Y, the count of bytes. It starts as a SmartPort call's return address, which a call
-;; that ends before it gets to a device leaves there.
+;; What the caller gets in X and Y, the count of bytes, or of blocks for ProDOS's status. It starts as a SmartPort
+;; call's return address, which a call that ends before it gets to a device leaves there.
 ReturnedCounts = $E10FB4
 
 ;; <SMARTPORT_VALID> while the devices have their units. The 3.5-inch drives' code looks for its drives again when it is
@@ -403,7 +403,7 @@ SavedZeroPage = $E114E2
 ;; SmartPort's own page zero, while the interrupts have the caller's.
 OwnZeroPage = $E11512
 
-; The boot of the 5.25-inch disk. Its names are those of the 16-sector Disk II's ROM, Boot16.asm.
+; The boot of the 5.25-inch disk. The memory is Boot16.asm's, with `Boot` before most names.
 
 ;; The pointer to the page the sector goes to, low byte first.
 BootPointer = LowResBase

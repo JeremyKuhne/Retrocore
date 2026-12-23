@@ -5,6 +5,7 @@
 ;; page zero.
 ;; In: Command = the command, and the parameters from <BufferPointer> on
 ;; Out: PacketStatus = the error or 0, carry = set for an error
+;; Keeps: DBR
 .proc CallRamDisk
     phb
     jsr UseBankE1

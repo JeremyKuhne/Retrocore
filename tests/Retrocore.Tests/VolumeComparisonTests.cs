@@ -51,7 +51,7 @@ public sealed class VolumeComparisonTests
     }
 
     /// <summary>
-    ///  A sector that no file has shows as whose it is, and one of a file that differs does not show again.
+    ///  A sector that no file has shows as whose it is, and so does one of a file that reads the same.
     /// </summary>
     [TestMethod]
     public void SectorsBesidesTheFilesShow()
@@ -65,7 +65,7 @@ public sealed class VolumeComparisonTests
         VolumeComparison comparison = VolumeComparison.Compare(made, Open(sectors.WriteSector(free, Contents(256, seed: 3)), ".dsk"));
         comparison.Files.Should().BeEmpty();
         comparison.Rest.Should().Equal($"1 sector with no file, free on both, differs: {map.NameOf(free)}.");
-        (comparison.Same, comparison.Limit, comparison.IsSame).Should().Be((1, null, false));
+        (comparison.Same, comparison.NotCompared.Count, comparison.IsSame).Should().Be((1, 0, false));
 
         // The end of a file's last sector is not the file's.
         int last = map.Sectors.Index().Last(use => use.Item.Files.Count == 1 && sectors.ReadSector(use.Index)[255] == 0 && sectors.ReadSector(use.Index)[0] != 0).Index;
@@ -74,6 +74,47 @@ public sealed class VolumeComparisonTests
         comparison = VolumeComparison.Compare(made, Open(sectors.WriteSector(last, contents), ".dsk"));
         comparison.Files.Should().BeEmpty();
         comparison.Rest.Should().ContainSingle().Which.Should().Contain("of files that read the same");
+    }
+
+    /// <summary>
+    ///  The files of a subdirectory are compared, and its own blocks are the directory's.
+    /// </summary>
+    [TestMethod]
+    public void SubdirectoriesAreCompared()
+    {
+        IEditableVolume made = Made("prodos");
+        made = Open(((IDirectoryVolume)made).MakeDirectory("SUB"), ".po");
+        IEditableVolume more = Open(made.Write("SUB/ONE", Contents(600, seed: 1)), ".po");
+        VolumeComparison comparison = VolumeComparison.Compare(made, more);
+        comparison.Files.Should().ContainSingle().Which.Path.Should().Be("SUB/ONE");
+        comparison.Rest.Should().ContainSingle().Which.Should().Contain("of the directory");
+        comparison.NotCompared.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  What is wrong with a file that still reads differs too, and a file that reads on neither disk is not compared.
+    /// </summary>
+    [TestMethod]
+    public void ProblemsAreCompared()
+    {
+        byte[] image = MediaExplorerFixtures.D64(errors: false);
+        IMediaVolume whole = MediaRecognizer.Read(image, ".d64")[0].Volumes[0];
+        Span<byte> type = MediaExplorerFixtures.D64Sector(image, 18, 1).Slice(2, 1);
+        type[0] &= 0x7F;
+        IMediaVolume unclosed = MediaRecognizer.Read(image, ".d64")[0].Volumes[0];
+        VolumeComparison comparison = VolumeComparison.Compare(whole, unclosed);
+        FileDifference difference = comparison.Files.Should().ContainSingle().Subject;
+        (difference.Path, difference.Kind).Should().Be(("OLD", FileDifferenceKind.Changed));
+        difference.Text.Should().StartWith("On the second: It was never closed");
+
+        // A chain that goes off the disk does not read.
+        MediaExplorerFixtures.D64Sector(image, 17, 0)[0] = 99;
+        IMediaVolume damaged = MediaRecognizer.Read(image, ".d64")[0].Volumes[0];
+        VolumeComparison.Compare(whole, damaged).Files.Should().ContainSingle().Which.Text.Should().StartWith("It does not read on the second.");
+        comparison = VolumeComparison.Compare(damaged, damaged);
+        (comparison.IsSame, comparison.Same).Should().Be((true, 1));
+        comparison.NotCompared.Should().Contain("OLD reads on neither.");
+        comparison.Summary.Should().StartWith("1 file is the same. OLD reads on neither.");
     }
 
     /// <summary>
@@ -91,7 +132,7 @@ public sealed class VolumeComparisonTests
         {
             comparison.Files.Select(file => file.Path).Should().Equal("BOOT/SYS");
             comparison.Same.Should().Be(1);
-            comparison.Limit.Should().Contain("laid out differently");
+            comparison.NotCompared.Should().ContainSingle().Which.Should().Contain("laid out differently");
         }
     }
 

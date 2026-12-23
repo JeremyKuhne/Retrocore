@@ -496,25 +496,27 @@ Recovered: SOS.KERNEL.
 ### Comparing two images
 
 `media compare`, or **Compare the Two Panes…** in a row's menu in the media window, lists what differs between two
-volumes: the files that only one has, that are not the same on both, or that only have another name. Picking a file in
-the window shows it in both panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the
-number of the volume in both images.
+volumes: the files that only one has, that are not the same on both, or that only have another name. A file or
+directory that does not read on either is named, and is no difference. Picking a file in the window shows it in both
+panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in
+both images.
 
-Files are compared as they read, so their places on the disk do not matter, and disks of two systems can be compared.
-A name is the same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and
-locks are compared only between disks of one system. Dates are not compared, nor are the directories that LDOS and the
-Alto list as files, and of a Macintosh file's resource fork only the length is. Between two disks of one system and
-size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the directory's, free
-ones, and those of files that read the same, such as what is after a file's end.
+Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
+same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and locks are compared
+only between disks of one system. Dates are not compared, nor are the directories and tables of free pages that LDOS
+and the Alto list as files, and of a Macintosh file's resource fork only the length is. Between two disks of one
+system and size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the
+directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
+in another place.
 
 ```text
 > retrocore media compare work.dsk old.dsk
-First:  work.dsk, DOS 3.3 volume 254, 459 of 560 sectors free
-Second: old.dsk, DOS 3.3 volume 254, 462 of 560 sectors free
+First:  work.dsk, DOS 3.3 "254", 480 of 560 sectors free
+Second: old.dsk, DOS 3.3 "254", 484 of 560 sectors free
 changed      LETTER  3 of its 600 bytes differ, the first at $0021.
-only first   NOTES  T, 5 sectors.
+only first   NOTES  T, 600 bytes.
 2 sectors of the directory differ: the first is track 17, sector 0.
-4 files are the same.
+2 files are the same.
 ```
 
 ## What reads

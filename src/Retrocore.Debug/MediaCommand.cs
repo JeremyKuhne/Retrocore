@@ -754,7 +754,7 @@ internal static class MediaCommand
         }
 
         foreach (string text in comparison.Rest) { output.WriteLine(Printable(text)); }
-        output.WriteLine($"{comparison.Same:N0} {(comparison.Same == 1 ? "file is" : "files are")} the same.{(comparison.Limit is null ? "" : $" {comparison.Limit}")}");
+        output.WriteLine(Printable(comparison.Summary));
         return comparison.IsSame ? 0 : 1;
     }
 

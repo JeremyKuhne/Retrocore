@@ -40,6 +40,14 @@ internal sealed class FlatVolume : IMediaVolume
     /// </summary>
     internal Func<string, string>? Listing { get; init; }
 
+    /// <summary>
+    ///  Gets the paths of the files that are the volume's own directory, or its table of what is free.
+    /// </summary>
+    internal IReadOnlyList<string> Own { get; init; } = [];
+
+    /// <inheritdoc/>
+    public bool IsOwnDirectory(string path) => Own.Any(own => MediaFileRules.Same(own, path));
+
     /// <inheritdoc/>
     public IReadOnlyList<string> Problems => _problems;
 

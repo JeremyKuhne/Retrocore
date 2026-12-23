@@ -1448,10 +1448,9 @@ internal sealed class MediaWindow : Window
         }));
 
         if (comparison is null) { return; }
-        string same = $"{comparison.Same:N0} {(comparison.Same == 1 ? "file is" : "files are")} the same.{(comparison.Limit is null ? "" : $" {comparison.Limit}")}";
         if (comparison.IsSame)
         {
-            Notify($"Nothing differs between {left.Title} and {right.Title}. {same}", "info");
+            Notify($"Nothing differs between {left.Title} and {right.Title}. {comparison.Summary}", "info");
             return;
         }
 
@@ -1473,7 +1472,7 @@ internal sealed class MediaWindow : Window
         ];
 
         string title = $"First {left.Title}, Second {right.Title}: {items.Count:N0} {(items.Count == 1 ? "Difference" : "Differences")}";
-        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {same}");
+        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {comparison.Summary}");
         if (picked?.Value is { } chosen)
         {
             await Reveal(_left, left, chosen.First);
@@ -1496,17 +1495,32 @@ internal sealed class MediaWindow : Window
     private static async Task Reveal(MediaPane pane, ImageLocation on, MediaFile? file)
     {
         if (file is null) { return; }
-
-        // A slash can be part of a name too, as in LDOS's.
-        int slash = file.Path.LastIndexOf($"/{file.Name}", StringComparison.Ordinal);
-        string directory = slash < 0 ? "" : file.Path[..slash];
-        if ((pane.Location as ImageLocation)?.Directory != directory)
+        string directory = await Task.Run(() => DirectoryOf(on.Volume, file.Path));
+        if ((pane.Location as ImageLocation)?.Directory == directory)
         {
-            pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
-            await pane.Settled;
+            pane.SelectFile(file.Path);
+            if (pane.Selected.Any(item => item.File?.Path == file.Path)) { return; }
         }
 
+        // The pane's filter can hide the file, and does not stay when it goes somewhere.
+        pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
+        await pane.Settled;
         pane.SelectFile(file.Path);
+    }
+
+    // The directory that lists a file. A slash can be part of a name too, as in LDOS's.
+    private static string DirectoryOf(IMediaVolume? volume, string path)
+    {
+        int slash = path.LastIndexOf('/');
+        if (volume is null || slash <= 0) { return ""; }
+        try
+        {
+            return volume.List(path[..slash]).Any(file => file.Path == path) ? path[..slash] : "";
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException)
+        {
+            return "";
+        }
     }
 
     private static string Losses(IReadOnlyList<string> losses) => losses switch

@@ -40,7 +40,8 @@ internal sealed class AltoVolume : FlatFiles
         if (AltoFileSystem.Open(image, clock) is not { } files) { return null; }
         FlatVolume volume = new("Alto", "", new(files.FreePages, files.PageCount, AltoPages.PageBytes, "pages"))
         {
-            Listing = path => path.EndsWith('.') ? path[..^1] : path
+            Listing = path => path.EndsWith('.') ? path[..^1] : path,
+            Own = [AltoFileSystem.DirectoryName, AltoFileSystem.DescriptorName]
         };
 
         if (files.Problem is { } problem) { volume.Report(problem); }
@@ -65,9 +66,6 @@ internal sealed class AltoVolume : FlatFiles
     ///  Gets the pack's kind, by its size.
     /// </summary>
     internal string Pack => _files.IsModel44 ? "Diablo 44" : "Diablo 31";
-
-    /// <inheritdoc/>
-    public override bool IsOwnDirectory(string path) => path is AltoFileSystem.DirectoryName or AltoFileSystem.DescriptorName;
 
     /// <inheritdoc/>
     protected override NameRule Names => s_names;

@@ -8,25 +8,38 @@ using System.Security.Cryptography;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  What differs between two volumes: their files, by name, and the sectors that hold no file's contents.
+///  What differs between two volumes: their files, by name, and the sectors of all but the files that differ.
 /// </summary>
 /// <param name="Files">The files that differ, in the first volume's order, and then those only the second has.</param>
 /// <param name="Rest">What else differs, for a person to read.</param>
 /// <param name="Same">How many files are the same on both.</param>
-/// <param name="Limit">Why sectors were not compared, or null when they were.</param>
+/// <param name="NotCompared">What was not compared, and why, for a person to read.</param>
 /// <remarks>
 ///  <para>
-///   Files are compared as they read, so where their sectors are does not matter, and two file systems can be compared.
+///   Files are compared as they read, wherever their sectors are, so two file systems can be compared.
 ///   Types, locks and what is hidden are compared only between volumes of one file system, as each has its own. The dates
-///   of files are not compared, nor is a directory that is a file itself, as LDOS's and the Alto's are.
+///   of files are not compared, nor is a directory or a table of what is free that is a file itself, as LDOS's and the Alto's are.
 ///  </para>
 /// </remarks>
-public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IReadOnlyList<string> Rest, int Same, string? Limit)
+public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IReadOnlyList<string> Rest, int Same, IReadOnlyList<string> NotCompared)
 {
     /// <summary>
     ///  Gets whether nothing differs in what was compared.
     /// </summary>
     public bool IsSame => Files.Count == 0 && Rest.Count == 0;
+
+    /// <summary>
+    ///  Gets how many files are the same, and what was not compared, for a person to read.
+    /// </summary>
+    public string Summary
+    {
+        get
+        {
+            const int Most = 3;
+            string more = NotCompared.Count > Most ? $" And {NotCompared.Count - Most:N0} more are not compared." : "";
+            return $"{Same:N0} {(Same == 1 ? "file is" : "files are")} the same.{string.Concat(NotCompared.Take(Most).Select(text => $" {text}"))}{more}";
+        }
+    }
 
     /// <summary>
     ///  Compares two volumes.
@@ -39,43 +52,52 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         List<string> rest = [];
+        List<string> notCompared = [];
         if (first.Name != second.Name)
         {
             rest.Add($"The volumes' names are {Quoted(first.Name)} and {Quoted(second.Name)}.");
         }
 
-        IReadOnlyList<MediaFile> ours = All(first, "first", rest);
-        IReadOnlyList<MediaFile> theirs = All(second, "second", rest);
+        IReadOnlyList<MediaFile> ours = All(first, "first", notCompared);
+        IReadOnlyList<MediaFile> theirs = All(second, "second", notCompared);
         Dictionary<string, MediaFile> pairs = Pairs(first, ours, second, theirs);
         HashSet<string> paired = [.. pairs.Values.Select(file => file.Path)];
         MediaFile[] added = [.. theirs.Where(file => !paired.Contains(file.Path))];
         Dictionary<string, MediaFile> renamed = Renamed(first, ours.Where(file => !pairs.ContainsKey(file.Path)), second, added);
         List<FileDifference> files = [];
+        HashSet<string> unread = [];
         int same = 0;
         foreach (MediaFile file in ours)
         {
             if (renamed.TryGetValue(file.Path, out MediaFile? other))
             {
-                files.Add(new(FileDifferenceKind.Renamed, file, other, $"It is {other.Path} on the second. {Changes(first, file, second, other)}".TrimEnd()));
+                files.Add(new(FileDifferenceKind.Renamed, file, other, $"It is {other.Path} on the second. {Changes(first, file, second, other, unread)}".TrimEnd()));
             }
             else if (!pairs.TryGetValue(file.Path, out other))
             {
                 files.Add(new(FileDifferenceKind.OnlyFirst, file, Second: null, Described(file)));
             }
-            else if (Changes(first, file, second, other) is { Length: > 0 } text)
+            else if (Changes(first, file, second, other, unread) is { Length: > 0 } text)
             {
                 files.Add(new(FileDifferenceKind.Changed, file, other, text));
             }
-            else if (!file.IsDirectory)
+            else if (!file.IsDirectory && !unread.Contains(file.Path))
             {
                 same++;
             }
         }
 
+        notCompared.AddRange(unread.Select(path => $"{path} reads on neither."));
         HashSet<string> moved = [.. renamed.Values.Select(file => file.Path)];
         files.AddRange(added.Where(file => !moved.Contains(file.Path)).Select(file => new FileDifference(FileDifferenceKind.OnlySecond, First: null, file, Described(file))));
-        string? limit = Sectors(first, second, files, rest);
-        return new(files, rest, same, limit);
+        HashSet<string> directories = [.. ours.Where(file => file.IsDirectory).Select(file => file.Path)];
+        HashSet<string> others = [.. theirs.Where(file => file.IsDirectory).Select(file => file.Path)];
+        if (Sectors(first, directories, second, others, files, rest) is { } limit)
+        {
+            notCompared.Add(limit);
+        }
+
+        return new(files, rest, same, notCompared);
     }
 
     private static string Quoted(string name) => name.Length == 0 ? "none" : $"\"{name}\"";
@@ -88,7 +110,7 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
     }
 
     // A volume's files and directories, each directory before what is in it.
-    private static List<MediaFile> All(IMediaVolume volume, string which, List<string> rest)
+    private static List<MediaFile> All(IMediaVolume volume, string which, List<string> notCompared)
     {
         List<MediaFile> files = [];
         Add("");
@@ -103,7 +125,7 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException)
             {
-                rest.Add($"{(directory.Length == 0 ? "The directory" : directory)} does not read on the {which}. {exception.Message}");
+                notCompared.Add($"{(directory.Length == 0 ? "The directory" : directory)} does not read on the {which}. {exception.Message}");
                 return;
             }
 
@@ -111,7 +133,15 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             {
                 if (volume.IsOwnDirectory(file.Path)) { continue; }
                 files.Add(file);
-                if (file.IsDirectory && file.Problem is null) { Add(file.Path); }
+                if (!file.IsDirectory) { continue; }
+                if (file.Problem is null)
+                {
+                    Add(file.Path);
+                }
+                else
+                {
+                    notCompared.Add($"What is in {file.Path} on the {which} is not compared. {file.Problem}");
+                }
             }
         }
     }
@@ -184,31 +214,15 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
     }
 
     // What differs between two files of one name, or nothing.
-    private static string Changes(IMediaVolume first, MediaFile file, IMediaVolume second, MediaFile other)
+    private static string Changes(IMediaVolume first, MediaFile file, IMediaVolume second, MediaFile other, HashSet<string> unread)
     {
-        if (file.IsDirectory || other.IsDirectory)
+        if (file.IsDirectory != other.IsDirectory)
         {
-            return file.IsDirectory == other.IsDirectory
-                ? ""
-                : $"It is a {(file.IsDirectory ? "directory on the first and a file on the second" : "file on the first and a directory on the second")}.";
+            return $"It is a {(file.IsDirectory ? "directory on the first and a file on the second" : "file on the first and a directory on the second")}.";
         }
 
         List<string> changes = [];
-        byte[]? contents = Read(first, file, out string? problem);
-        byte[]? others = Read(second, other, out string? otherProblem);
-        if (contents is not null && others is not null)
-        {
-            if (Bytes(contents, others) is { } bytes) { changes.Add(bytes); }
-        }
-        else if (contents is not null || others is not null)
-        {
-            changes.Add($"It does not read on the {(contents is null ? "first" : "second")}. {problem ?? otherProblem}");
-        }
-        else
-        {
-            changes.Add($"It reads on neither. {problem}");
-        }
-
+        if (!file.IsDirectory) { Contents(); }
         if (first.FileSystem == second.FileSystem)
         {
             if (file.Type != other.Type || file.TypeCode != other.TypeCode)
@@ -235,6 +249,29 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         }
 
         return string.Join(' ', changes);
+
+        void Contents()
+        {
+            byte[]? contents = Read(first, file, out string? problem);
+            byte[]? others = Read(second, other, out string? otherProblem);
+            if (contents is not null && others is not null)
+            {
+                if (Bytes(contents, others) is { } bytes) { changes.Add(bytes); }
+
+                // One that reads can have something wrong with it too.
+                if (file.Problem == other.Problem) { return; }
+                if (file.Problem is { } ours) { changes.Add($"On the first: {ours}"); }
+                if (other.Problem is { } theirs) { changes.Add($"On the second: {theirs}"); }
+            }
+            else if (contents is not null || others is not null)
+            {
+                changes.Add($"It does not read on the {(contents is null ? "first" : "second")}. {problem ?? otherProblem}");
+            }
+            else
+            {
+                unread.Add(file.Path);
+            }
+        }
 
         void Numbers(string what, long? ours, long? theirs)
         {
@@ -274,7 +311,13 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
     }
 
     // Adds how many sectors differ that are none of the files that do, or gives why they are not compared.
-    private static string? Sectors(IMediaVolume first, IMediaVolume second, IReadOnlyList<FileDifference> files, List<string> rest)
+    private static string? Sectors(
+        IMediaVolume first,
+        HashSet<string> directories,
+        IMediaVolume second,
+        HashSet<string> othersDirectories,
+        IReadOnlyList<FileDifference> files,
+        List<string> rest)
     {
         if (first is not ISectorVolume ours || second is not ISectorVolume theirs)
         {
@@ -302,7 +345,7 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         IEnumerable<IGrouping<string, int>> differing = Enumerable.Range(0, map.Sectors.Count)
             .Where(index => !map.Sectors[index].Files.Any(changed.Contains) && !other.Sectors[index].Files.Any(othersChanged.Contains))
             .Where(index => !Sector(ours, index).AsSpan().SequenceEqual(Sector(theirs, index)))
-            .GroupBy(index => Whose(Outside(first, map.Sectors[index]), Outside(second, other.Sectors[index])));
+            .GroupBy(index => Whose(Outside(first, directories, map.Sectors[index]), Outside(second, othersDirectories, other.Sectors[index])));
 
         foreach (IGrouping<string, int> each in differing)
         {
@@ -312,8 +355,9 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
 
         return null;
 
-        // A sector's use, with the volume's own directory as no file.
-        static SectorUse Outside(IMediaVolume volume, SectorUse use) => use.Files.Any(volume.IsOwnDirectory) ? new(SectorKind.Directory, []) : use;
+        // A sector's use, with a directory as no file.
+        static SectorUse Outside(IMediaVolume volume, HashSet<string> directories, SectorUse use) =>
+            use.Files.Any(path => directories.Contains(path) || volume.IsOwnDirectory(path)) ? new(SectorKind.Directory, []) : use;
 
         static string Whose(SectorUse use, SectorUse other) => (use.Files.Count + other.Files.Count, use.Kind, other.Kind) switch
         {

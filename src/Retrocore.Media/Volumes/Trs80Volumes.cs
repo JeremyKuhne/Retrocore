@@ -65,7 +65,8 @@ internal static class Trs80Volumes
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
             system == OtherSystem ? null : space)
         {
-            Listing = LdosFiles.Listing
+            Listing = LdosFiles.Listing,
+            Own = ["DIR/SYS"]
         };
 
         foreach (LdosFile file in files)

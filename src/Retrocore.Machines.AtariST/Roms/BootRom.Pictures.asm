@@ -224,7 +224,7 @@ MonochromeBackground:
     Text 24, 3, 0, 1, MenuText
     EndPicture
 
-;; The monochrome message for a drive that isn't there or can't read its disk.
+;; The monochrome message for when there is no drive.
 MonochromeConnect:
     Part MonochromeBox
     Part MonochromePaper
@@ -233,7 +233,7 @@ MonochromeConnect:
     Part MonochromeRest
     EndPicture
 
-;; The monochrome message for a disk that has no program to start.
+;; The monochrome message for a disk that can't be read or has no program to start.
 MonochromeInsert:
     Part MonochromeBox
     Part MonochromePaper
@@ -319,7 +319,8 @@ TallOk:
     .byte %01111000, %01100011
 
 ;; The color screen without a message: rows of Atari's sign, each sign in another color, under the menu bar. The first
-;; row is drawn, and each of the others is the row above moved to the left, with a new sign at its end.
+;; row is drawn. The second, and then every other one, is the row above moved half a sign to the left, and the rest are
+;; the row two above moved a whole one. A sign in the next color, or half of it, fills each at its end.
 ColorBackground:
     Bitmap 0, 0, 23, 40, 4, 3, 6, AtariSign
     Bitmap 40, 0, 23, 40, 5, 3, 6, AtariSign
@@ -350,7 +351,7 @@ ColorBackground:
     Text 24, 3, 2, 1, MenuText
     EndPicture
 
-;; The color message for a drive that isn't there or can't read its disk. <HiddenText> is covered again at once.
+;; The color message for when there is no drive. <HiddenText> is covered again at once.
 ColorConnect:
     Part ColorBox
     Part ColorPaper
@@ -360,7 +361,7 @@ ColorConnect:
     Part ColorRest
     EndPicture
 
-;; The color message for a disk that has no program to start.
+;; The color message for a disk that can't be read or has no program to start.
 ColorInsert:
     Part ColorBox
     Part ColorPaper

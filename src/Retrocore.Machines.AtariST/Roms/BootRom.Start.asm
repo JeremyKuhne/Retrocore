@@ -254,7 +254,7 @@
 .endproc
 
 ;; Tries to start from a floppy disk. The boot sector's program may return, and then this does.
-;; Out: D0 = 0 if the boot sector's program ran and left it so, and otherwise <LoadBootSector>'s answer
+;; Out: D0 = what the boot sector's program left there, or <LoadBootSector>'s answer if none ran
 .proc StartFromDisk
     moveq #CARTRIDGE_BEFORE_BOOT,d0
     bsr RunApplications
@@ -385,6 +385,7 @@ StartColors:
     movem.l [a7]+,d0-d7/a0-a6
     Skip:
     addq.w #1,[vblsem]
+    ; Falls into IgnoreInterrupt.
 .endproc
 
 ;; What an interrupt or a trap that has no routine leads to.
@@ -406,7 +407,7 @@ StartColors:
 
 ;; Has <etv_critic>'s routine handle a disk's error. The routine returns to this one's caller.
 ;; In: A7 = the stack, which after the return address has the error and the drive, words
-;; Out: D0 = the error, or <RETRY> to try again
+;; Out: D0 = that routine's answer: an error's code, or <RETRY> to try again
 .proc ReportDiskError
     move.l [etv_critic],-[a7]
     ; Falls into IgnoreDiskError.

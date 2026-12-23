@@ -37,12 +37,16 @@ known, so most names are the SDK's own.
   - a bank of 2 MB counts as 1,920 KB (`SizeMemory`);
   - the first bytes sent to the keyboard come from the wrong address, and do nothing (`StartKeyboard`);
   - the error handler's answer that asks for another try is cut to a word, and so never understood
-    (`GetParameters`, `ReadFirstSector`);
+    (`GetParameters`, `TransferSectors`);
   - writing to a disk always fails (`WriteFloppy`);
+  - data that is wrong by its check bytes gives the general code for a read, and a byte that was lost the code for the
+    check bytes (`SetFloppyError`);
+  - `Floprd` needs its second argument, which HITCHHIKER90 calls unused: with 0 the machine restarts
+    (`FloprdFrame::STATE`);
   - two lines of small print are drawn and covered at once (`HiddenText`).
-- BOOT-5. `_vbclock` (`$462`) and `_frclock` (`$466`) are the other way round than in HITCHHIKER90, here and in every
-  TOS from 1.00 to 2.06: `$466` counts every vertical blanking interrupt, and `$462` those that `vblsem` lets through.
-  `SystemVariables.asm` says so.
+- BOOT-5. `_vbclock` (`$462`) and `_frclock` (`$466`) are the other way round than in HITCHHIKER90's list of variables,
+  though not in its chapter on the interrupt, here and in every TOS from 1.00 to 2.06: `$466` counts every vertical
+  blanking interrupt, and `$462` those that `vblsem` lets through. `SystemVariables.asm` says so.
 
 ## Checks
 

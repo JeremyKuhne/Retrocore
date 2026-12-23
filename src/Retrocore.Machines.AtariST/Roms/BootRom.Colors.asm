@@ -22,12 +22,10 @@
     rts
 .endproc
 
-;; How far to shift a column for the bytes to its word, by the planes: 1 or 2. The first byte is for none.
+;; How far to shift a column for the bytes to its word, by the planes from 0 to 4: 0 where no screen has that many. The
+;; last byte is not used.
 PlaneShifts:
-    .byte 0, $03, $02, 0
-
-    ; Not used.
-    .byte $01, 0
+    .byte 0, $03, $02, 0, $01, 0
 
 ;; Sets the color picture's colors: three that stay, the one behind the signs, and then 12 of the <RainbowColors>.
 .proc SetColors

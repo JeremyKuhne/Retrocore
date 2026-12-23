@@ -39,7 +39,7 @@
     adda.l a1,a0
     clr.b [a0]
 
-    ; The arguments that a call of `Floprd` would have.
+    ; The arguments that a call of `Floprd` would have, but for the last, the number of sectors.
     clr.w [a7]
     clr.w -[a7]
     clr.w -[a7]

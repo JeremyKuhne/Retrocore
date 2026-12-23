@@ -87,6 +87,7 @@
     moveq #7 - 1,d2
     bsr.w SendCommands
     movem.l [a7]+,d0-d3/a0-a3
+    ; Falls into NoReportRoutine.
 .endproc
 
 ;; What the routines for the reports lead to that the program doesn't use.
@@ -115,7 +116,7 @@ KeyboardCommands:
     beq NoByte
     bsr ReadKeyboard
 
-    ; After an error, the byte is thrown away.
+    ; After an error, the chip is read once more, which clears it. A byte that came with it has been taken all the same.
     NoByte:
     andi.b #SERIAL_ERRORS,d7
     tst.b d7

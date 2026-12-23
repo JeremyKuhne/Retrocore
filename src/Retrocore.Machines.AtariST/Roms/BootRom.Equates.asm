@@ -221,7 +221,7 @@ NO_INTERRUPTS = $2700
 ;; The status register's interrupt level: all of its bits.
 INTERRUPT_BITS = $0700
 
-;; The status register's interrupt level: only the 68901's interrupts and those above it are let through.
+;; The status register's interrupt level: the 68901's interrupts and those below it are kept out.
 SERIAL_LEVEL = $0600
 
 ;; The number of the status register's bit for the supervisor mode.
@@ -403,15 +403,15 @@ DRIVES_A_AND_B = $03
     ;; The number of clusters: a word.
     ;; Also: numcl (HITCHHIKER90)
     CLUSTERS = $0E
-    ;; Flags, which the program only clears: eight words from here on are cleared as the drives are looked for, the
-    ;; first of them this block's <Bpb::STATE>.
+    ;; Flags, which the program doesn't use: a word.
     ;; Also: bflags (HITCHHIKER90)
     FLAGS = $10
     ;; The number of tracks: a word.
     TRACKS = $12
     ;; The number of sides: a word.
     SIDES = $14
-    ;; The sectors of a track on all sides: a word. 0 until `Getbpb` has read a disk.
+    ;; The sectors of a track on all sides: a word. 0 until `Getbpb` has read a disk, or <TransferSectors> has taken
+    ;; the usual number.
     CYLINDER_SECTORS = $16
     ;; The sectors of a track on one side: a word.
     TRACK_SECTORS = $18
@@ -579,8 +579,8 @@ USUAL_TRACK_SECTORS = 9
 .enum FloprdFrame
     ;; Where the sectors go: a long.
     BUFFER = $04
-    ;; The drive's <DriveState>: a long. A program gives 0, as Atari's documents say, and gets the exceptions' vectors
-    ;; written over.
+    ;; The drive's <DriveState>: a long. The guide calls it unused, but a program that gives 0 has the track written
+    ;; to address 2, which is the ROM's: a bus error, and the machine starts again.
     STATE = $08
     ;; The drive: a word.
     DRIVE = $0C
@@ -646,7 +646,7 @@ READ_ERRORS = $1C
 ;; The status after <FDC_SEEK_VERIFY>: the bits that mean an error.
 SEEK_ERRORS = $18
 
-;; How many times a read is tried again: one more than this.
+;; How many times a read is tried again.
 FLOPPY_RETRIES = 2
 
 ;; How often <RunFdcCommand> and <ReadFloppy> look for a command's end before they give up.
@@ -661,10 +661,10 @@ RESEEK_TRACK = 5
 ;; The track that <ResetDrive> moves the head to before it tries track 0 again.
 RESET_TRACK = 10
 
-;; The turns of the wait after the floppy controller is used.
+;; The turns of the wait after the floppy controller is used, less one.
 FDC_WAIT = $20
 
-;; The turns of the wait after <FDC_STOP>.
+;; The turns of the wait after <FDC_STOP>, less one.
 FDC_STOP_WAIT = 15
 
 ;; The vertical blanking interrupts between two looks at a drive's write protection, less one: a mask.
@@ -689,9 +689,9 @@ SecondScreen = $018000
     OK_UP = $04
     ;; The background.
     BACKGROUND = $08
-    ;; What to do when there is no drive or its disk can't be read.
+    ;; What to do when there is no drive.
     CONNECT_DRIVE = $0C
-    ;; What to do when the disk can't be started.
+    ;; What to do when the disk can't be read or started.
     INSERT_DISK = $10
 .endenum
 
@@ -704,7 +704,7 @@ IN_OUTER_BOX_BIT = 1
 ;; <FlipRequest>: the two screens are to change places at the next vertical blanking.
 FLIP_BIT = 0
 
-;; A sound list's command: the next byte is the first value of a sweep.
+;; A sound list's command: the next byte is the value that a sweep takes its first step from.
 SOUND_SET = $80
 
 ;; A sound list's command: a register is swept, with the step and the last value next.
@@ -918,7 +918,7 @@ BUTTONS = $03
 ;; <MouseButtons>: the mouse moved with the last report.
 MOUSE_MOVED_BIT = 5
 
-;; <MouseButtons>: the buttons that changed since the last look, bits 6 and 7.
+;; <MouseButtons>: the buttons that changed with the last report, bits 6 and 7.
 BUTTONS_CHANGED = $C0
 
 ; The keyboard's reports, which start with a byte from <STATUS_REPORT> on.

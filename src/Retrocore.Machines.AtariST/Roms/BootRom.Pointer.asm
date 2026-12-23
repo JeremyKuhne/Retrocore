@@ -18,6 +18,7 @@
     move.b d0,[MouseButtons]
     move.b d0,[PointerBusy]
     move.b d0,[PointerMoved]
+    ; Falls into NoButtonRoutine.
 .endproc
 
 ;; What <ButtonRoutine> leads to: nothing is done with the buttons.
@@ -225,13 +226,13 @@ PointerWriters:
 ;; In: D0 = the plane; D2 = the planes left
 .proc DrawPlane
     btst d0,[ShapeColor + 1]
-    beq MaskColor0
+    beq ShapeColor0
     lea [MixClearSet],a4
     btst d0,[MaskColor + 1]
     beq HasColors
     lea [MixSetSet],a4
     bra HasColors
-    MaskColor0:
+    ShapeColor0:
     lea [MixClearClear],a4
     btst d0,[MaskColor + 1]
     beq HasColors

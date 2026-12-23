@@ -2,7 +2,8 @@
 ;; THE FIRST ATARI ST'S BOOT ROM: THE BIOS'S AND THE XBIOS'S CALLS
 ;;
 ;; The two traps, with the few calls that a disk's boot sector needs to read more of its disk. The calls that have no
-;; routine return without a change to D0. BootRom.asm describes the program as a whole.
+;; routine have no answer either: D0 comes back with what <RunCall> left there. BootRom.asm describes the program as a
+;; whole.
 
 ;; The XBIOS's calls, `trap #14`.
 ;; In: A7 = the trap's frame, after the call's number and arguments, which are on the caller's own stack

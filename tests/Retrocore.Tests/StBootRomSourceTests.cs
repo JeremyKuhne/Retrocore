@@ -20,7 +20,7 @@ public sealed class StBootRomSourceTests
     // MAME's tos099.bin of the st set.
     private const string BootRomHash = "09BE1E26EF8B62A12680947FE3EA442A5EFDBFC202ADD60C7839277EF385AA73";
 
-    // Where the ROM puts its picture, whatever memory the machine has.
+    // The second of the picture's two screens, which is shown once the background is drawn.
     private const int Screen = 0x1_8000;
 
     /// <summary>

@@ -98,7 +98,8 @@
     bra.w EndWithError
 .endproc
 
-;; Makes an error's code of the floppy controller's status.
+;; Makes an error's code of the floppy controller's status. The last test is the wrong way round: data that is wrong by
+;; its check bytes gives <UsualError>, and a byte that was lost gives <ERROR_CHECK>.
 ;; In: D0 = the status
 ;; Out: FloppyError = the code
 ;; Out: D1 = the code
@@ -244,6 +245,7 @@
 ;; Moves the head to the read's track. Nothing calls this.
 .proc SeekWithoutCheck
     move.w [FloppyTrack],d7
+    ; Falls into SeekTrack.
 .endproc
 
 ;; Moves the head, without looking whether it is the right track.
@@ -483,6 +485,7 @@ LeftOver:
 ;; Out: D0 = the routine's answer, or <ERROR_NO_DEVICE> if the vector is 0
 .proc CallOrFail
     moveq #ERROR_NO_DEVICE,d0
+    ; Falls into CallVector.
 .endproc
 
 ;; Goes to a vector's routine, or returns if the vector is 0.

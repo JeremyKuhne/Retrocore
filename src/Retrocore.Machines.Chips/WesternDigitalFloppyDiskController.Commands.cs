@@ -170,7 +170,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private int StepCycles()
     {
-        if (_wd1772) { return s_stepRates1772[_command & 3] * _cyclesPerMillisecond; }
+        if (_wd1772) { return s_stepRates1772[_command & 3] * _cyclesPerMillisecond / Speed; }
         int rate = Is179x ? s_stepRates1791[_command & 3] : s_stepRates1771[_command & 3] * (_fd1771At1Megahertz ? 2 : 1);
         return rate * _cyclesPerMillisecond / (_eightInch ? 2 : 1);
     }
@@ -280,10 +280,20 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
     }
 
+    // The head's track, but none of it to a WD1772 whose clock isn't the one it was written with.
+    private IReadOnlyList<FloppySector> SectorsUnderHead(FloppyDisk disk)
+    {
+        IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
+        if (!_wd1772 || sectors.Count == 0) { return sectors; }
+        int length = 0;
+        foreach (FloppySector sector in sectors) { length += sector.Data.Length; }
+        return length > MostDoubleDensityData == IsHighDensity ? sectors : [];
+    }
+
     // Whether the head's track has an ID field for the track register in the selected density.
     private bool HasTrack(FloppyDisk disk)
     {
-        foreach (FloppySector sector in disk.Track(_cylinders[_selected], Side))
+        foreach (FloppySector sector in SectorsUnderHead(disk))
         {
             if (sector.Track == Track && sector.DoubleDensity == _doubleDensity && !sector.IdCrcError) { return true; }
         }
@@ -312,7 +322,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         // Only a controller whose sensors are not wired gets here with no disk; it searches until it times out.
         if (Current is not { } disk) { return; }
 
-        IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
+        IReadOnlyList<FloppySector> sectors = SectorsUnderHead(disk);
         if (Passing(sectors) is not { } sector) { return; }
         if (sector.DoubleDensity != _doubleDensity) { return; }
         bool address = (_command & 0xF0) == 0xC0;

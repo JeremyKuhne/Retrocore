@@ -13,7 +13,8 @@ namespace Retrocore.Media.Floppy;
 ///   The file doesn't say how many sides the disk has, or sectors to a track. The disk's boot sector does, at
 ///   <c>$13</c> to <c>$1B</c> (<em>A Hitchhiker's Guide to the BIOS</em>, Atari, 1985, "Boot Sector"), and is believed
 ///   when the length agrees. Copy-protected and self-starting disks often have something else there, so otherwise the
-///   length decides, among one or two sides of 80 to 86 cylinders with 8 to 11 sectors to a track.
+///   length decides, among one or two sides of 80 to 86 cylinders with 8 to 11 sectors to a track, or two with a
+///   high-density disk's 18.
 ///  </para>
 ///  <para>
 ///   A save lists what isn't such sectors as lost, in double density with the <c>$FB</c> mark, no CRC errors and IDs
@@ -44,7 +45,8 @@ public static class StDiskFormat
     public static FloppyDisk Read(ReadOnlySpan<byte> image)
     {
         StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException(
-            $"An Atari ST image holds whole tracks of 8 to 11 sectors, and {image.Length:N0} bytes are no such disk.");
+            $"An Atari ST image holds whole tracks of 8 to 11 sectors, or 18, and {image.Length:N0} bytes are no such "
+                + "disk.");
 
         return geometry.Read(image);
     }

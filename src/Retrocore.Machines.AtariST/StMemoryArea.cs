@@ -75,7 +75,22 @@ public enum StMemoryArea
     SampledSound,
 
     /// <summary>
-    ///  The STE's controller ports at <c>$FF9200</c>.
+    ///  The STE's controller ports at <c>$FF9200</c>, or the Mega STE's configuration switches.
     /// </summary>
-    Controllers
+    Controllers,
+
+    /// <summary>
+    ///  The Mega STE's serial controller at <c>$FF8C80</c>.
+    /// </summary>
+    SerialController,
+
+    /// <summary>
+    ///  The Mega STE's system control unit at <c>$FF8E00</c>.
+    /// </summary>
+    ControlUnit,
+
+    /// <summary>
+    ///  The Mega STE's clock switch at <c>$FF8E20</c>.
+    /// </summary>
+    Accelerator
 }

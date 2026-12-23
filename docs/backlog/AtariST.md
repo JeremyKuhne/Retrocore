@@ -1,8 +1,9 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
 Status: **planned and started 2026-12-22.** Phase 1's chips are built, and phase 2's ST runs TOS to the desktop in the
-debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST, with hard disks, and phase 5's
-STE do. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+debugger, the extension and the Desktop ([guide](../AtariST.md)), as phase 3's Mega ST, with hard disks, phase 5's STE
+and phase 6's Mega STE do. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends
+in a review.
 
 The Atari 520ST (1985) is an 8 MHz 68000 with 512 KB of memory, a 192 KB ROM holding TOS (the GEM desktop on a GEMDOS,
 BIOS and XBIOS), a bitmap of 320 × 200 in 16 colors, 640 × 200 in 4 or 640 × 400 in black and white read from main
@@ -284,8 +285,6 @@ run.
 - When the memory controller loads and steps the video address, and what `$FF8209` reads in the middle of a line.
 - How the memory controller maps a bank set to a size it isn't, for the sizing test.
 - How the blitter and the DMA chip take the bus, and how long the exchange lasts.
-- The Mega STE's cache: its line, what it holds, and when it is flushed, from sheet 1 of its schematic [31] and the
-  PALs' equations if they can be found.
 - The LMC1992's commands beyond what the STE's addendum gives [22].
 - The STacy's differences from a Mega ST, and the ST Book's keyboard and pointing device, from their schematics [33]
   [36]; whether the ST Book has sampled sound, which its specification leaves to a configuration switch [34].
@@ -358,7 +357,13 @@ used.
 ### 6. The Mega STE and the portables
 
 - The Mega STE's 16 MHz mode and cache, the SCC's ports, the control unit, the high-density drive, and the VME slot and
-  the 68881 socket as empty; TOS 2.05 and 2.06.
+  the 68881 socket as empty: done. TOS 2.05 and 2.06 reach the same desktop, read disks of both densities, start
+  Atari's hard disk driver and start programs with their symbols. TOS always waits 80 seconds for a hard disk unless a
+  key is pressed; its code has no test for one that answers.
+- Readings without a document there: the cache takes memory and the ROM, and is emptied when another master has the
+  bus, since the PALs' equations aren't known and TOS never empties it; its register's other bits read as 1s; a
+  drive sees a disk's density by its tracks' length; and the switches read as a machine with a high-density drive.
+- Left: LocalTalk and synchronous modes on the SCC's ports.
 - The STacy's LCD and trackball; the ST Book's LCD, power control and IDE disk.
 
 ### 7. Media and ROM sources

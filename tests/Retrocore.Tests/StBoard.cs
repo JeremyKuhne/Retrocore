@@ -57,6 +57,17 @@ internal static class StBoard
     }
 
     /// <summary>
+    ///  Makes a Mega STE's board, as <see cref="CreateSte"/> does, with 2 MB.
+    /// </summary>
+    /// <returns>The board.</returns>
+    public static StBus CreateMegaSte()
+    {
+        StBus bus = new(StModel.MegaSte, Rom(StModel.SteRomSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(0xFF_8001, 0xA);
+        return bus;
+    }
+
+    /// <summary>
     ///  Makes a ROM: each word is its number.
     /// </summary>
     /// <param name="size">Its size, in bytes.</param>

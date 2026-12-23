@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an Atari ST, Mega ST or STE: its 68000 and memory, the screen, the keyboard, the mouse and joysticks, the
-///  floppy and hard disks, and the printer, serial and MIDI ports.
+///  Debugs an Atari ST, Mega ST, STE or Mega STE: its 68000 and memory, the screen, the keyboard, the mouse and
+///  joysticks, the floppy and hard disks, and the printer, serial and MIDI ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -341,15 +341,24 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     {
         StPorts ports = _machine.Bus.Ports;
         int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
+        string[] portIds =
+        [
+            ports.Printer.Id,
+            ports.Serial.Id,
+            ports.Midi.Id,
+            .. _machine.Bus.Modem2 is { } modem ? (string[])[modem.Device.Id] : [],
+            .. _machine.Bus.Serial2 is { } serial ? (string[])[serial.Device.Id] : []
+        ];
+
         return
         [
             new(
                 "model",
                 "Model",
                 _machine.Model.Name,
-                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, or ste, the 520STE or "
-                    + "1040STE. A 68000 at 8 MHz, with the GLUE, the memory controller, the Shifter and the DMA chip, "
-                    + "and the Mega ST's and STE's blitter."),
+                "The launch's model option: st, Atari's 520ST or 1040ST, megast, the Mega ST, ste, the 520STE or "
+                    + "1040STE, or megaste, the Mega STE. A 68000 at 8 MHz, or on the Mega STE at 16 too, with the "
+                    + "GLUE, the memory controller, the Shifter and the DMA chip, and on all but the ST the blitter."),
             new(
                 "rom",
                 "ROM",
@@ -362,7 +371,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "Memory",
                 $"{_machine.Bus.MemoryController.Ram.Length / 1024} KB",
                 "RAM, which the screen is read from too. The launch's ramKilobytes option: 512 (the 520ST or 520STE), "
-                    + "1024 (the 1040ST or 1040STE), 2048 or 4096, and on the Mega ST the last two."),
+                    + "1024 (the 1040ST or 1040STE), 2048 or 4096, on the Mega ST the last two and on the "
+                    + "Mega STE all but the first."),
             new(
                 "monitor",
                 "Monitor",
@@ -373,7 +383,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "chips",
                 "Peripherals",
                 "An MK68901, a YM2149, a WD1772, two 6850s"
-                    + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")} and the keyboard's HD6301",
+                    + $"{(_machine.Bus.Clock is null ? "" : ", an RP5C15 clock")}"
+                    + $"{(_machine.Bus.SerialController is null ? "" : ", a Z8530")} and the keyboard's HD6301",
                 "The 68901 gathers the interrupts and has the timers and the serial port; the YM2149 has the sound, "
                     + "the drive selects and the printer port; the 6850s talk to the keyboard and the MIDI ports."),
             new(
@@ -387,8 +398,9 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
             new(
                 "disk",
                 "Floppy drives",
-                "Two, double-sided",
-                "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option.",
+                _machine.Model.IsAccelerated ? "Two, double- and high-density" : "Two, double-sided",
+                "Each takes an .st, .msa, .dmk or .imd image of a 3½-inch disk, with the disks option. Only the Mega "
+                    + "STE reads high-density ones.",
                 [.. _machine.Drives.Select(drive => drive.Id)]),
             new(
                 "hardDisk",
@@ -407,9 +419,9 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
             new(
                 "ports",
                 "Printer, serial and MIDI ports",
-                "Centronics, RS-232 and MIDI",
+                _machine.Model.IsAccelerated ? "Centronics, three RS-232 and MIDI" : "Centronics, RS-232 and MIDI",
                 "Each sends to a file named with Record, holding what it sends until there is one.",
-                [ports.Printer.Id, ports.Serial.Id, ports.Midi.Id])
+                portIds)
         ];
     }
 

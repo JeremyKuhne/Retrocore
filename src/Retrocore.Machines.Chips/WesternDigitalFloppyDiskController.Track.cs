@@ -41,7 +41,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         byte gap = _doubleDensity ? (byte)0x4E : (byte)0xFF;
         if (_selected >= 0 && Current is { } disk)
         {
-            foreach (FloppySector sector in disk.Track(_cylinders[_selected], Side))
+            foreach (FloppySector sector in SectorsUnderHead(disk))
             {
                 if (sector.DoubleDensity != _doubleDensity) { continue; }
                 track.AddRange(Enumerable.Repeat(gap, 16));

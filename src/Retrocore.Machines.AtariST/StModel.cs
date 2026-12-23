@@ -55,9 +55,22 @@ public sealed record StModel(string Id, string Name, int RamSize)
     };
 
     /// <summary>
+    ///  Gets the Mega STE of 1991, with 1, 2 or 4 MB of memory: the STE without its controller ports, with a clock, a
+    ///  68000 of 8 or 16 MHz, a cache, two more serial ports, a high-density floppy drive and a VME slot.
+    /// </summary>
+    public static StModel MegaSte { get; } = new("megaste", "Atari Mega STE", 2 * Megabyte)
+    {
+        HasBlitter = true,
+        HasClock = true,
+        IsEnhanced = true,
+        IsAccelerated = true,
+        RamSizes = [Megabyte, 2 * Megabyte, 4 * Megabyte]
+    };
+
+    /// <summary>
     ///  Gets the models.
     /// </summary>
-    public static IReadOnlyList<StModel> All { get; } = [St, MegaSt, Ste];
+    public static IReadOnlyList<StModel> All { get; } = [St, MegaSt, Ste, MegaSte];
 
     /// <summary>
     ///  Gets the sizes of memory the model takes, in bytes: one or two banks of 512 KB or 2 MB.
@@ -75,9 +88,14 @@ public sealed record StModel(string Id, string Name, int RamSize)
     public bool HasClock { get; init; }
 
     /// <summary>
-    ///  Gets whether it has the STE's chips, with their video, sampled sound and controller ports, and its ROM.
+    ///  Gets whether it has the STE's chips, with their video and sampled sound, and its ROM.
     /// </summary>
     public bool IsEnhanced { get; init; }
+
+    /// <summary>
+    ///  Gets whether it has what the Mega STE adds to the STE, and not the STE's controller ports.
+    /// </summary>
+    public bool IsAccelerated { get; init; }
 
     /// <summary>
     ///  Gets the size of the ROM that holds TOS.

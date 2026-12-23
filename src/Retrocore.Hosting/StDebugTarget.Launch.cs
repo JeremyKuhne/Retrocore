@@ -23,11 +23,18 @@ internal sealed partial class StDebugTarget
     private const string FirstTos = "1.00";
     private const string DefaultTos = "1.04";
     private const string DefaultSteTos = "1.62";
+    private const string TosInChips = "2.05";
+    private const string DefaultMegaSteTos = "2.06";
+
+    // When a key ends TOS 2's wait for a hard disk: later than it clears 4 MB of memory, which is before
+    // it looks at the keyboard.
+    private const int KeySeconds = 4;
 
     // TOS counts the clock's years from GEMDOS's first.
     private const int ClockBaseYear = 1980;
 
-    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's.
+    // The versions of TOS whose ROMs are 192 KB, and MAME's names of the United States ones, then the STE's
+    // and the Mega STE's.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
         [FirstTos] = "tos100.bin",
@@ -41,12 +48,24 @@ internal sealed partial class StDebugTarget
         [DefaultSteTos] = "tos162.bin"
     };
 
+    private static readonly OrderedDictionary<string, string> s_megaSteVersions = new()
+    {
+        [TosInChips] = "tos205.bin",
+        [DefaultMegaSteTos] = "tos206.bin"
+    };
+
+    // The two chips MAME has TOS 2.05 in, the even bytes' and the odd bytes'.
+    private static readonly string[] s_tosChips =
+        ["atari mega ste 205 018 tms27c010.bin", "atari mega ste 205 019 tms27c010.bin"];
+
     /// <summary>
     ///  Gets how long to run TOS before a program loads. With a disk in drive A, it has cleared memory and drawn the
     ///  desktop by 3.6 seconds with 1 MB and 4.9 with 4 MB. With none, it tries the drive first and draws the desktop
     ///  at 58 seconds (59 in MAME 0.289's <c>st</c>). The STE's first waits until ten seconds after power-up for a hard
     ///  disk to answer, and draws the desktop at 13.5 seconds with 1 MB, 15.3 with 4 MB, and 40.5 without a disk. The
-    ///  times here leave a little more.
+    ///  Mega STE's, once a key has ended its wait for one (<see cref="EndHardDiskWait"/>), draws it by 10 seconds,
+    ///  and without a disk by 26.5 seconds on TOS 2.06 and 127 on 2.05, which tries each drive for as long as the ST's.
+    ///  The times here leave a little more.
     /// </summary>
     internal double StartupSeconds
     {
@@ -54,6 +73,11 @@ internal sealed partial class StDebugTarget
         {
             bool hasDisk = _machine.Drives[0].Disk is not null;
             double megabytes = _machine.Bus.MemoryController.Ram.Length / (double)0x10_0000;
+            if (_machine.Model.IsAccelerated)
+            {
+                return hasDisk ? 12 : _tos == TosInChips ? 130 : 29;
+            }
+
             return _machine.Model.IsEnhanced
                 ? (hasDisk ? 14 : 42) + (megabytes * 0.6)
                 : hasDisk ? 5 + (megabytes * 0.25) : 60;
@@ -61,19 +85,31 @@ internal sealed partial class StDebugTarget
     }
 
     /// <summary>
-    ///  Builds an Atari ST, Mega ST or STE from a launch's arguments: the <c>model</c>, <c>st</c> (the default),
-    ///  <c>megast</c> or <c>ste</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (only on the ST), <c>1.02</c> or
-    ///  <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), the memory in
-    ///  <c>ramKilobytes</c>, <c>512</c>, <c>1024</c> (the ST's and STE's default), <c>2048</c> (the Mega ST's default
-    ///  and least) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the floppy
-    ///  disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by their controllers' numbers,
-    ///  the Mega ST's clock's <c>time</c>, the host's by default, and the <c>sound</c>, <c>speaker</c> (the default) or
-    ///  <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a disk built for it (<see
-    ///  cref="StartProgram"/>), with the <c>programFiles</c> beside it and the <c>commandLine</c>.
+    ///  Presses the key that ends the wait of the Mega STE's TOS, which after power-on leaves a hard disk 80 seconds to
+    ///  start turning, whether there is one or not. The other machines' have none.
+    /// </summary>
+    private void EndHardDiskWait()
+    {
+        if (_machine.Model.IsAccelerated) { _machine.Bus.Keyboard.Type(' '); }
+    }
+
+    /// <summary>
+    ///  Builds an Atari ST, Mega ST, STE or Mega STE from a launch's arguments: the <c>model</c>, <c>st</c> (the
+    ///  default), <c>megast</c>, <c>ste</c> or <c>megaste</c>, the version of TOS in <c>tos</c>, <c>1.00</c> (only on
+    ///  the ST), <c>1.02</c> or <c>1.04</c> (the default), and on the STE <c>1.06</c> or <c>1.62</c> (its default), on
+    ///  the Mega STE <c>2.05</c> or <c>2.06</c> (its default), the memory in <c>ramKilobytes</c>, <c>512</c>,
+    ///  <c>1024</c> (the ST's and STE's default and the Mega STE's least), <c>2048</c> (the Mega ST's default and
+    ///  least, and the Mega STE's default) or <c>4096</c>, the <c>monitor</c>, <c>color</c> (the default) or
+    ///  <c>monochrome</c>, the floppy disks in <c>disks</c>, for drives A and B, the hard disks in <c>hardDisks</c>, by
+    ///  their controllers' numbers, the Mega ST's and Mega STE's clock's <c>time</c>, the host's by default, and the
+    ///  <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>. An <c>executable</c>, a GEMDOS program, starts from a
+    ///  disk built for it (<see cref="StartProgram"/>), with the <c>programFiles</c> beside it and the
+    ///  <c>commandLine</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, or <c>ste</c> for the STE, in
+    ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or
+    ///   <c>megaste</c> for the Mega STE, in
     ///   <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c> folder, in the
     ///   folder or its set's. The SDK has no source for them, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
@@ -170,7 +206,8 @@ internal sealed partial class StDebugTarget
         null or "" or "st" => StModel.St,
         "megast" => StModel.MegaSt,
         "ste" => StModel.Ste,
-        string other => throw new ArgumentException($"model must be st, megast or ste, not {other}.")
+        "megaste" => StModel.MegaSte,
+        string other => throw new ArgumentException($"model must be st, megast, ste or megaste, not {other}.")
     };
 
     private static string VersionOf(JsonObject args, StModel model)
@@ -178,7 +215,7 @@ internal sealed partial class StDebugTarget
         OrderedDictionary<string, string> versions = VersionsOf(model);
         string tos = args.String("tos") is { Length: > 0 } given
             ? given
-            : model.IsEnhanced ? DefaultSteTos : DefaultTos;
+            : model.IsAccelerated ? DefaultMegaSteTos : model.IsEnhanced ? DefaultSteTos : DefaultTos;
 
         if (model.HasBlitter && tos == FirstTos)
         {
@@ -193,10 +230,11 @@ internal sealed partial class StDebugTarget
     }
 
     private static OrderedDictionary<string, string> VersionsOf(StModel model) =>
-        model.IsEnhanced ? s_steVersions : s_versions;
+        model.IsAccelerated ? s_megaSteVersions : model.IsEnhanced ? s_steVersions : s_versions;
 
     // MAME's set for the model.
-    private static string SetOf(StModel model) => model.IsEnhanced ? "ste" : "st";
+    private static string SetOf(StModel model) =>
+        model.IsAccelerated ? "megaste" : model.IsEnhanced ? "ste" : "st";
 
     private static string Needed(StModel model) => $"MAME's {SetOf(model)} set unzipped, in its folder or alone";
 
@@ -209,12 +247,32 @@ internal sealed partial class StDebugTarget
         RomFolder,
         directory => LaunchRoms.Load(
             () => (
-                Chip(directory, SetOf(model), VersionsOf(model)[tos], model.TosSize),
+                Tos(directory, model, tos),
                 Chip(directory, SetOf(model), KeyboardRom, StKeyboard.RomSize)),
             Needed(model)),
         () => throw new MissingRomsException(
             $"The {model.Name} needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
                 + $"{Needed(model)}.")).Roms;
+
+    // TOS 2.05 is in two chips, unless they have been joined under the name the others have.
+    private static byte[] Tos(string directory, StModel model, string tos)
+    {
+        string set = SetOf(model);
+        string name = VersionsOf(model)[tos];
+        if (tos != TosInChips || Trs80Model3DebugTarget.Find(directory, [set], name) is not null)
+        {
+            return Chip(directory, set, name, model.TosSize);
+        }
+
+        byte[] rom = new byte[model.TosSize];
+        for (int i = 0; i < s_tosChips.Length; i++)
+        {
+            byte[] chip = Chip(directory, set, s_tosChips[i], rom.Length / 2);
+            for (int j = 0; j < chip.Length; j++) { rom[(j * 2) + i] = chip[j]; }
+        }
+
+        return rom;
+    }
 
     private static byte[] Chip(string directory, string set, string name, int size)
     {
@@ -233,11 +291,20 @@ internal sealed partial class StDebugTarget
     /// <param name="seconds">The machine time to run.</param>
     /// <param name="forProgram">
     ///  Whether a program loads next: the machine then runs on, for up to a second, out of any interrupt it is
-    ///  in, which would hold the timers' and the keyboard's from the program.
+    ///  in, which would hold the timers' and the keyboard's from the program. A key ends TOS 2's wait for a hard disk
+    ///  on the way.
     /// </param>
     internal void Boot(double seconds, bool forProgram)
     {
-        _machine.Run((ulong)(seconds * StMachine.ClocksPerSecond));
+        ulong start = _machine.Clock;
+        ulong clocks = (ulong)(seconds * StMachine.ClocksPerSecond);
+        if (forProgram && seconds > KeySeconds)
+        {
+            _machine.Run(KeySeconds * (ulong)StMachine.ClocksPerSecond);
+            EndHardDiskWait();
+        }
+
+        _machine.Run(clocks - (_machine.Clock - start));
         ToBoundary();
         ulong end = _machine.Clock + StMachine.ClocksPerSecond;
         while (forProgram && InterruptMask > UsualMask && _machine.Clock < end)

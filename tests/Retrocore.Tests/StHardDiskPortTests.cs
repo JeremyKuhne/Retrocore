@@ -253,13 +253,22 @@ public sealed class StHardDiskPortTests
     [DataRow("tos100.bin")]
     [DataRow("tos102.bin")]
     [DataRow("tos104.bin")]
+    [DataRow("tos206.bin")]
     public void TosStartsAtarisDriver(string rom)
     {
         const int DriveBits = 0x4C2;
-        StMachine machine = StRoms.LoadMachineOrSkip(rom, StMonitor.Color);
+        StModel model = rom == "tos206.bin" ? StModel.MegaSte : StModel.St;
+        StMachine machine = StRoms.LoadMachineOrSkip(rom, StMonitor.Color, model: model);
         MemoryBlockDevice disk = new(StRoms.LoadHardDiskOrSkip(), isReadOnly: false);
         machine.Bus.HardDisks[0].Insert(disk);
         machine.Drives[0].Insert(StBoard.Disk(StBoard.FormattedImage()), "", "");
+        if (model.IsAccelerated)
+        {
+            // TOS 2 waits 80 seconds for the disk, however soon it answers, unless a key is pressed.
+            Run(3);
+            machine.Bus.Keyboard.Type(' ');
+        }
+
         Run(9);
         machine.Bus.MemoryController.Ram[DriveBits + 3].Should().Be(0x3F, "drives C to F are there");
         if (rom != "tos104.bin") { return; }

@@ -205,7 +205,7 @@ public sealed partial class Tms9900Processor<TBus>
     }
 
     // Table 3 gives DIV 92 to 124 clocks, "dependent upon the partial quotient after each clock cycle", without the
-    // rule; this takes the middle of the range until the rule is settled.
+    // rule; this takes the middle of the range. MAME's BSD-3 core has a heuristic of its own, which doesn't settle it.
     private const int DivideClocks = 108;
 
     // §3.5.3: XOP's source address goes to the new R11, ST6 is set, and interrupts are not tested after it.

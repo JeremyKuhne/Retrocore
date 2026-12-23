@@ -33,6 +33,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     private string _screen;
     private bool _leftButton;
     private bool _rightButton;
+    private int _mouseAcross;
+    private int _mouseDown;
 
     /// <summary>
     ///  Creates the target.
@@ -383,15 +385,37 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         return [];
     }
 
-    // atarist/mouse: moves the mouse by dx steps right and dy steps down, and sets the buttons that left and right
-    // give.
+    // atarist/mouse: moves the mouse by dx dots right and dy lines down of the picture, and with pressed sets its left
+    // button, or with button 2 its right. TOS moves its pointer a dot of the screen for a step of the mouse, and the
+    // picture has two for each dot across in low resolution and for each line in color; what is left of a step waits
+    // for the next move.
     private JsonObject Mouse(JsonObject args)
     {
         StKeyboard keyboard = _machine.Bus.Keyboard;
-        keyboard.MoveMouse(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
-        _leftButton = args.Bool("left") ?? _leftButton;
-        _rightButton = args.Bool("right") ?? _rightButton;
-        keyboard.SetMouseButtons(_leftButton, _rightButton);
+        int across = _machine.Bus.Shifter.Resolution == 0 ? 2 : 1;
+        int down = _monitor == StMonitor.Color ? 2 : 1;
+        _mouseAcross += args.Int("dx") ?? 0;
+        _mouseDown += args.Int("dy") ?? 0;
+        keyboard.MoveMouse(_mouseAcross / across, _mouseDown / down);
+        _mouseAcross %= across;
+        _mouseDown %= down;
+        if (args.Bool("pressed") is { } pressed)
+        {
+            switch (args.Int("button") ?? 0)
+            {
+                case 0:
+                    _leftButton = pressed;
+                    break;
+                case 2:
+                    _rightButton = pressed;
+                    break;
+                default:
+                    throw new ArgumentException("button must be 0, the left, or 2, the right.");
+            }
+
+            keyboard.SetMouseButtons(_leftButton, _rightButton);
+        }
+
         return [];
     }
 

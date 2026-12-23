@@ -20,7 +20,7 @@ export function panelKeyCode(input: unknown): number | undefined {
 
 /**
  * A key the screen holds down or lets go: the Model II's by its name, for trs80m2/key, or the Apple IIgs's or the
- * Macintosh's by its Apple Desktop Bus code in decimal, for apple2gs/key or mac/key; and whether it is down.
+ * Macintosh's by its Apple Desktop Bus code in decimal, for apple2gs/key or mac/key, or the ST's scan code, for atarist/key; and whether it is down.
  */
 export interface PanelMatrixKey { key: string; pressed: boolean }
 
@@ -179,6 +179,22 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <span class="keys" data-machine="colecovision">
 <button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="atarist">
+<button data-tap="98" title="Help (Page Up)">Help</button>
+<button data-tap="97" title="Undo (Page Down)">Undo</button>
+<button data-tap="59" title="F1">F1</button>
+<button data-tap="60" title="F2">F2</button>
+<button data-tap="61" title="F3">F3</button>
+<button data-tap="62" title="F4">F4</button>
+<button data-tap="63" title="F5">F5</button>
+<button data-tap="64" title="F6">F6</button>
+<button data-tap="65" title="F7">F7</button>
+<button data-tap="66" title="F8">F8</button>
+<button data-tap="67" title="F9">F9</button>
+<button data-tap="68" title="F10">F10</button>
+<button id="atarist-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 0 (the mouse's). Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="atarist-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys" data-machine="ti99-4a">
 <button data-code="130" title="CLEAR, FCTN 4 (Esc)">Clear</button>
 <button data-code="135" title="ERASE, FCTN 3">Erase</button>
@@ -303,7 +319,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -335,7 +351,8 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
-// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
+// are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
+// monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
 const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
@@ -434,6 +451,7 @@ function draw(frame){
     // The 128's VDC picture, 640 dots by 200 lines, fills a 4:3 monitor.
     document.getElementById('display').style.aspectRatio=shown.other?'4/3'
         :frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
+        :frame.machine==='atarist'?video.width+'/'+video.height
         :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=shown.rows.join('\\n');
     const ctx=screen.getContext('2d');
@@ -663,7 +681,7 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's, the Atari's or the TI's joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// The 64's, the Ataris' or the TI's joystick on the numeric keypad, by key code, while the Joystick button names a port:
 // the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
@@ -673,7 +691,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='ti99-4a'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -710,9 +728,20 @@ const macPlusKeys={...macSEKeys,ControlRight:'55'};
 delete macPlusKeys.Escape;
 const macKeys=Object.fromEntries(Object.entries(macPlusKeys).filter(([,code])=>Number(code)<59));
 let iigsCaps=false;
+// The Atari ST's keys by their place on a United States keyboard, as the scan codes its own sends. Either Alt is
+// Alternate, Page Up Help and Page Down Undo, and Caps Lock a key like the others, which TOS turns over; F1-F10 are the
+// buttons, as VS Code keeps them.
+const stKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLeft:'26',BracketRight:'27',Enter:'28',ControlLeft:'29',
+    ControlRight:'29',Semicolon:'39',Quote:'40',Backquote:'41',ShiftLeft:'42',Backslash:'43',Comma:'51',Period:'52',Slash:'53',
+    ShiftRight:'54',AltLeft:'56',AltRight:'56',Space:'57',CapsLock:'58',Home:'71',ArrowUp:'72',NumpadSubtract:'74',ArrowLeft:'75',
+    ArrowRight:'77',NumpadAdd:'78',ArrowDown:'80',Insert:'82',Delete:'83',IntlBackslash:'96',PageDown:'97',PageUp:'98',
+    NumpadParenLeft:'99',NumpadParenRight:'100',NumpadDivide:'101',NumpadMultiply:'102',NumpadDecimal:'113',NumpadEnter:'114'};
+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,i)=>{[...row].forEach((letter,j)=>{stKeys['Key'+letter]=String([16,30,44][i]+j);});});
+[11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{stKeys['Digit'+i]=String(code);});
+[112,109,110,111,106,107,108,103,104,105].forEach((code,i)=>{stKeys['Numpad'+i]=String(code);});
 // The machines whose keys are held while they are down, rather than typed.
 const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys,'mac128k':macKeys,'mac512k':macKeys,'macplus':macPlusKeys,
-    'macse':macSEKeys};
+    'macse':macSEKeys,'atarist':stKeys};
 // The machines whose Caps Lock is a switch at that code.
 const locksCaps=()=>machine()==='apple2gs'||isMac(machine());
 // The names of the keys held down now, by key code, and of those the buttons latch.
@@ -775,6 +804,8 @@ const keys={
     'mac512k':{Enter:13,Backspace:8,Tab:9},
     'macplus':{Enter:13,Backspace:8,Tab:9,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
     'macse':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
+    // The Atari ST's are typed only when a key comes without its place.
+    'atarist':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
@@ -838,6 +869,7 @@ const hints={
     'c128':'Esc: RUN/STOP · Tab: TAB · Home: HOME · Backspace: DEL · Insert: INST · Buttons: ESC, ALT, HELP, 40/80 · Ctrl+F12: Reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
+    'atarist':'Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · Buttons: F1–F10 · Numpad: keypad or joystick · Ctrl+F12: Reset',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
     'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
@@ -864,7 +896,8 @@ function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
     // The 128's VDC picture, 640 dots by 200 lines, shows each line twice.
-    const [w,h]=machine==='c128'&&drawnDisplay!=='main'?[640,400]
+    const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
+        :machine==='c128'&&drawnDisplay!=='main'?[640,400]
         :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
@@ -927,6 +960,7 @@ function showKeys(){
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
+        :machine()==='atarist'?'Audio output (YM2149 sound)'
         :'Audio output';
     for(const button of [0,1]){
         const element=document.querySelector('[data-button="'+button+'"]');
@@ -982,7 +1016,7 @@ screen.addEventListener('keydown',event=>{
     // CONTROL-V, like any other Ctrl letter.
     if(event.shiftKey&&event.key==='Insert'){
         // The Shift held for it is not part of the text that the machine's keyboard types.
-        if(locksCaps())releaseAllHeld();
+        if(locksCaps()||machine()==='atarist')releaseAllHeld();
         api.postMessage({command:'paste'});event.preventDefault();return;
     }
     followCapsLock(event);
@@ -1047,23 +1081,26 @@ for(const button of document.querySelectorAll('[data-latch]')){
         screen.focus();
     });
 }
-// Open Apple-Control-Esc, which the host's own shortcuts can take first: held long enough for the keyboard to be read.
-document.getElementById('iigs-panel').addEventListener('click',()=>{
-    const chord=['55','54','53'].filter(name=>!isHeld(name));
+// Keys a button presses together, held long enough for the keyboard to be read.
+function tap(names){
+    const chord=names.filter(name=>!isHeld(name));
     for(const name of chord)hold(name,true);
     setTimeout(()=>{for(const name of chord.reverse())if(!isHeld(name))hold(name,false);},100);
     screen.focus();
-});
-// The 64's, the Atari's and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari
-// and the TI, then the other. Changing port lets go of the old one's switches.
-const joystickButtons=[['joystick',2],['atari-joystick',1],['ti99-joystick',1]].map(([id,first])=>({button:document.getElementById(id),first}));
+}
+// Open Apple-Control-Esc, which the host's own shortcuts can take first.
+document.getElementById('iigs-panel').addEventListener('click',()=>tap(['55','54','53']));
+for(const button of document.querySelectorAll('[data-tap]'))button.addEventListener('click',()=>tap([button.dataset.tap]));
+// The 64's, the Ataris' and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
+// others, then the other, which the ST names 0. Changing port lets go of the old one's switches.
+const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
 for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
     joystickPort=old===0?first:old===first?3-first:0;
-    for(const {button:each} of joystickButtons){
-        each.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
+    for(const {id,button:each} of joystickButtons){
+        each.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
         each.setAttribute('aria-pressed',String(joystickPort!==0));
     }
     screen.focus();
@@ -1075,7 +1112,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){
@@ -1100,15 +1137,17 @@ document.getElementById('basic').addEventListener('click',()=>api.postMessage({c
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
 // across and one of its 364 lines down, as the Office System moves its pointer, or in the Macintosh's or the Alto's display's points,
-// the Alto's three buttons being the left, middle and right, or in the dots of the Apple IIgs's frame.
+// the Alto's three buttons being the left, middle and right, or in the dots of the Apple IIgs's or the Atari ST's frame,
+// the ST's two buttons being the left and right.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
 const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
 // The Alto's mouse has three buttons: the left, middle and right are its red, yellow and blue.
 const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
+const stMouse=()=>off.hidden&&lastFrame?.machine==='atarist';
 const iigsMouse=()=>off.hidden&&lastFrame?.machine==='apple2gs';
 const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
-const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||iigsMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||iigsMouse()||stMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -1116,27 +1155,31 @@ function sendMouse(){
     mouseX-=dx;mouseY-=dy;
     if(dx||dy)api.postMessage({mouse:{dx,dy}});
 }
-const mouseButton=event=>altoMouse()&&event.button<=2?event.button:event.button===0?0:-1;
+// The buttons of the machine's mouse, as the pointer's events number them.
+const mouseButtons=()=>altoMouse()?[0,1,2]:stMouse()?[0,2]:[0];
+const hasButtons=()=>mouseButtons().length>1;
+const mouseButton=event=>mouseButtons().includes(event.button)?event.button:-1;
 screen.addEventListener('mousedown',event=>{
     if(!mouseCard()||mouseButton(event)<0)return;
     if(!mouseLocked()){if(event.button===0)Promise.resolve(screen.requestPointerLock()).catch(()=>{});return;}
-    if(altoMouse())event.preventDefault();
-    api.postMessage({mouse:altoMouse()?{pressed:true,button:mouseButton(event)}:{pressed:true}});
+    if(hasButtons())event.preventDefault();
+    api.postMessage({mouse:hasButtons()?{pressed:true,button:mouseButton(event)}:{pressed:true}});
 });
 screen.addEventListener('mouseup',event=>{
     if(!mouseLocked()||mouseButton(event)<0)return;
-    api.postMessage({mouse:altoMouse()?{pressed:false,button:mouseButton(event)}:{pressed:false}});
+    api.postMessage({mouse:hasButtons()?{pressed:false,button:mouseButton(event)}:{pressed:false}});
 });
-screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&altoMouse())event.preventDefault();});
+screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&hasButtons())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]:[280,192];
+    const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]
+        :stMouse()?[lastFrame.video.width,lastFrame.video.height]:[280,192];
     mouseX+=event.movementX*across/screen.clientWidth;
     mouseY+=event.movementY*down/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
-    if(!mouseLocked()&&altoMouse())for(const button of [0,1,2])api.postMessage({mouse:{pressed:false,button}});
+    if(!mouseLocked()&&hasButtons())for(const button of mouseButtons())api.postMessage({mouse:{pressed:false,button}});
     else if(!mouseLocked()&&mouseCard())api.postMessage({mouse:{pressed:false}});
     showMouse();
 });
@@ -1190,10 +1233,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':stMouse()?'the Atari ST':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':stMouse()?'Atari ST mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

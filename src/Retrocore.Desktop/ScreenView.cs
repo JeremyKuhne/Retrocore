@@ -11,7 +11,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Desktop;
@@ -89,8 +88,8 @@ internal sealed class ScreenView : Control
             InvalidateVisual();
         };
 
-        // A right click over a running Alto's picture is its blue button, not the screen's menu.
-        AddHandler(ContextRequestedEvent, KeepBlueButton, RoutingStrategies.Tunnel);
+        // A right click over a running Alto's or Atari ST's picture is its mouse's, not the screen's menu.
+        AddHandler(ContextRequestedEvent, KeepRightButton, RoutingStrategies.Tunnel);
         session.Changed += (_, _) =>
         {
             if (_session.Host == _host) { return; }
@@ -187,9 +186,9 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets whether one of the Apple IIgs's keys is down, held or latched.
+    ///  Gets whether one of the machine's held keys is down, held or latched.
     /// </summary>
-    /// <param name="code">The key's Apple Desktop Bus code.</param>
+    /// <param name="code">The key's code on its machine, as <see cref="HeldKeys"/> has them.</param>
     /// <returns>True while it is down.</returns>
     internal bool IsKeyHeld(byte code) => _heldKeys.IsDown(code);
 
@@ -200,13 +199,13 @@ internal sealed class ScreenView : Control
     internal void ToggleHeldKey(byte code) => _heldKeys.ToggleLatch(code);
 
     /// <summary>
-    ///  Presses Open Apple-Control-Esc, which opens the Apple IIgs's Control Panel and which the host's own shortcuts
-    ///  can take first, long enough for the keyboard to be read.
+    ///  Presses keys together, long enough for the keyboard to be read, such as the Apple IIgs's Open Apple-Control-Esc,
+    ///  which the host's own shortcuts can take first, or the Atari ST's Help.
     /// </summary>
-    internal void OpenControlPanel()
+    /// <param name="chord">The keys' codes, in the order they go down.</param>
+    internal void TapHeldKeys(params byte[] chord)
     {
         MachineHost host = _host;
-        byte[] chord = [AdbKeyboard.Command, AdbKeyboard.Control, AdbKeyboard.Escape];
         byte[] pressed = [.. chord.Where(code => !_heldKeys.IsDown(code))];
         foreach (byte code in pressed) { host.HoldKey(code, down: true); }
         DispatcherTimer.RunOnce(
@@ -363,7 +362,7 @@ internal sealed class ScreenView : Control
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
-    // line twice.
+    // line twice; the Atari ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -379,6 +378,7 @@ internal sealed class ScreenView : Control
         "c64" => (width * 2, height * 2),
         "c128" => other ? (640, 400) : (width * 2, height * 2),
         "atari800" => (752, 480),
+        "atarist" => (width, height),
         "lisa" => (1440, 1092),
         "apple2gs" => (704, 480),
         "mac128k" or "mac512k" or "macplus" or "macse" => (512, 342),
@@ -389,7 +389,7 @@ internal sealed class ScreenView : Control
 
     // The width to height of each machine's picture, as the display panel's aspect map has them; the 64's dots are
     // square, so its picture is as wide and tall as its frame, as the 128's 40-column one is, while the VDC's 640 by
-    // 200 fills a 4:3 monitor.
+    // 200 fills a 4:3 monitor. The Atari ST's is its frame's, a monochrome one 640 by 400 and a color one 832 by 552.
     private static double Aspect(string machine, bool other, double height) => machine switch
     {
         "c64" => 384.0 / height,
@@ -412,24 +412,26 @@ internal sealed class ScreenView : Control
             or "apple2gs"
             or "ti99-4a" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
+        "atarist" => height == 400 ? 640.0 / 400.0 : 832.0 / 552.0,
         "lisa" => 1440.0 / 1092.0,
         "mac128k" or "mac512k" or "macplus" or "macse" => 512.0 / 342.0,
         "alto" => 606.0 / 808.0,
         _ => 280.0 / 192.0,
     };
 
-    // Keeps the screen's menu from opening on a right click the Alto's mouse took as its blue button.
-    private void KeepBlueButton(object? sender, ContextRequestedEventArgs e)
+    // Keeps the screen's menu from opening on a right click the Alto's mouse took as its blue button, or the Atari ST's
+    // as its right.
+    private void KeepRightButton(object? sender, ContextRequestedEventArgs e)
     {
-        // The blue button still down, where the request comes in the release before this view lets the button go, or
-        // a right click over the picture of a running Alto, whose press is the blue button.
-        if ((_buttonsDown & BlueButton) != 0) { e.Handled = true; }
-        if (_host.SteppingMouseButtons < 3 || !_host.Running || _bitmap is null) { return; }
+        // The button still down, where the request comes in the release before this view lets the button go, or
+        // a right click over the picture of a running machine whose mouse has it.
+        if ((_buttonsDown & RightButton) != 0) { e.Handled = true; }
+        if (!_host.HasMouseButton(2) || !_host.Running || _bitmap is null) { return; }
         if (e.TryGetPosition(this, out Point at) && PictureBounds.Contains(at)) { e.Handled = true; }
     }
 
-    // The Alto's blue button, the right, in _buttonsDown.
-    private const int BlueButton = 1 << 2;
+    // The right button in _buttonsDown, the Alto's blue.
+    private const int RightButton = 1 << 2;
 
     /// <inheritdoc/>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -445,9 +447,9 @@ internal sealed class ScreenView : Control
         };
 
         // The left button over the picture is the mouse card's, or the Lisa's, Macintosh's or Alto's mouse's; the
-        // middle and right are the Alto's too. Avalonia captures the pointer while one is down, so its release
-        // comes here wherever the pointer is.
-        if (button < 0 || (button > 0 && button >= _host.SteppingMouseButtons) || !OverPicture(e)) { return; }
+        // middle and right are the Alto's too, and the right the Atari ST's. Avalonia captures the pointer while one is
+        // down, so its release comes here wherever the pointer is.
+        if (button < 0 || (button > 0 && !_host.HasMouseButton(button)) || !OverPicture(e)) { return; }
 
         if (PlaceMouse(e, pressed: true, button))
         {
@@ -535,11 +537,12 @@ internal sealed class ScreenView : Control
         return true;
     }
 
-    // The mice of the Lisa, the Macintosh, the Alto and the Apple IIgs move by steps, not to a place: the pointer's
-    // movement over the picture, or anywhere while the button is down, becomes steps, each about one and a half of the
-    // Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot each way on
-    // the others. The machine draws its own pointer, so the window's is hidden over the picture; the two can drift
-    // apart where the machine's stops at the screen's edge.
+    // The mice of the Lisa, the Macintosh, the Alto, the Apple IIgs and the Atari ST move by steps, not to a place: the
+    // pointer's movement over the picture, or anywhere while the button is down, becomes steps, each about one and a
+    // half of the Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot of
+    // the picture each way on the others. The ST's target counts its mouse's steps from those dots itself. The machine
+    // draws its own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's
+    // stops at the screen's edge.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
         double dotsPerStepAcross = _host.KeyMapName == "lisa" ? LisaDotsPerStepAcross : 1;
@@ -635,7 +638,7 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's, the Atari's or the TI's port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
+    ///  Gets or sets the 64's, an Atari's or the TI's port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
     ///  or 0 for none, which leaves the arrows to the cursor. Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort

@@ -124,7 +124,7 @@ the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.
 such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
 [`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
 
-The Plus's and the 512K enhanced's ROM, revision 3, is there as a native source,
+The Plus's and the 512K enhanced's ROM, revision 3 (and with a switch the Plus's 1 and 2), is there as a native source,
 [`PlusRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/PlusRom.asm), all of it ([its
 log](conversions/MacPlusRom.md)). The debugger shows it wherever the ROM runs, with its names, lines and breakpoints:
 the startup, the ROM's own debuggers, the Operating System's and the Toolbox's managers, QuickDraw, the drivers for the

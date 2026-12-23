@@ -105,10 +105,19 @@ SCSI_WAIT_TICKS = 60
 ;; Keeps: d0-d7, a0-a7
 .proc StartScsiDisks
     tst.b [HardwareFlags].w
+    .if REVISION = 1
+    beq Done
+    .else
     bpl Done
+    .endif
     movem.l d0-d7/a0-a6,-[a7]
+    .if REVISION < 3
+    clr.w -[a7] ; <ScsiCall::RESET>.
+    Trap SCSIDispatch
+    .else
     nop
     nop
+    .endif
     moveq #LAST_SCSI_DISK,d5
     Next:
     btst d5,[StartedDisks].w

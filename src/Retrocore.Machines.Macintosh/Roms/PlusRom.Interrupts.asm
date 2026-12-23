@@ -100,8 +100,8 @@ MOUSE_DOWN = 1
 ;; Also: mouseUp (INSIDEMAC3)
 MOUSE_UP = 2
 
-;; The Macintosh Plus's SCSI chip, where it is read (<ScsiRead>). <ViaInterrupt> has code for its interrupt, which never
-;; runs.
+;; The Macintosh Plus's SCSI chip, where it is read (<ScsiRead>). <ViaInterrupt> has code for its interrupt, which only
+;; the first revision runs.
 ScsiBase = $580000
 
 ;; Of the SCSI chip's status, that it asks for an interrupt.
@@ -188,13 +188,19 @@ SCSI_INTERRUPT_BIT = 4
 .endproc
 
 ;; The level 1 interrupt's handler: the VIA's. Calls the routine in <Lvl1DT> for the lowest of the VIA's flags that is
-;; set and enabled, or the last one, bit 7's, for none.
+;; set and enabled, or the last one, bit 7's, for none. In the first revision it returns at once when the SCSI chip
+;; asks for an interrupt.
 .proc ViaInterrupt
     movem.l d0-d3/a0-a3,-[a7]
 
-    ; A branch that is always taken goes over a look at the SCSI chip's interrupt.
+    ; The first revision looks at the SCSI chip's interrupt here. In the others a branch that is always taken goes over
+    ; it.
     tst.b [HardwareFlags].w
+    .if REVISION = 1
+    beq NoScsi
+    .else
     bra NoScsi
+    .endif
     movea.l #ScsiBase,a0
     btst #SCSI_INTERRUPT_BIT,[ScsiRead::STATE,a0]
     beq NoScsi

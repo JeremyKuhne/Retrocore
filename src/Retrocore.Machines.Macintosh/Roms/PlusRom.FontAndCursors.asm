@@ -173,7 +173,7 @@ WatchCursor:
 ;; The resource 'FONT' 0, which has nothing: its name is that of the family, Chicago. Its place is that of the next
 ;; block's start.
 ChicagoFamily:
-    RomBlock 16, Chicago12, InitScsi + HEAP_HEADER_BYTES
+    RomBlock 16, Chicago12, ResourcesEnd + HEAP_HEADER_BYTES
 
 ;; The resource 'FONT' 12: Chicago in 12 points, the system's font. It is a <FontRecord>, with the letters side by side
 ;; in one image.

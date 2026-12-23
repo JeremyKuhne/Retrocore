@@ -87,8 +87,14 @@ internal static class MacRoms
     /// <summary>
     ///  Loads the dump of the Macintosh Plus's ROM, or ends the test inconclusive without it.
     /// </summary>
+    /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The 128K.</returns>
-    public static byte[] LoadPlusDumpOrSkip() => LoadOrSkip($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}");
+    public static byte[] LoadPlusDumpOrSkip(int revision = 3) => revision switch
+    {
+        1 => LoadOrSkip("macplus/342-0341-a.u6d", "macplus/342-0342-a.u8d"),
+        2 => LoadOrSkip("macplus/342-0341-b.u6d", "macplus/342-0342-a.u8d"),
+        _ => LoadOrSkip($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}")
+    };
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from

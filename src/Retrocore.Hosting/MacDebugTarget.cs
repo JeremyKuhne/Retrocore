@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Macintosh;
+using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -234,7 +235,7 @@ internal sealed partial class MacDebugTarget
     ///  </para>
     ///  <para>
     ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
-    ///   the same bytes: revision 3, which the 512K enhanced can have too.
+    ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -269,7 +270,7 @@ internal sealed partial class MacDebugTarget
         if (!File.Exists(source)) { return; }
 
         // The launch may have built it already, from the same folder.
-        AssemblyResult result = BuiltRom ?? AssemblePlusRom(source);
+        AssemblyResult result = BuiltRom ?? AssemblePlusRom(source, PlusRomRevision(_machine.Bus.Rom));
         if (result.Success && _machine.Bus.Rom.SequenceEqual(PlusRomBytes(result).Span))
         {
             debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
@@ -292,9 +293,27 @@ internal sealed partial class MacDebugTarget
     ///  Assembles the SDK's source of the Macintosh Plus's ROM where the ROM runs, at <c>$400000</c>.
     /// </summary>
     /// <param name="path">The <c>PlusRom.asm</c> source.</param>
+    /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssemblePlusRom(string path) =>
-        LisaDebugTarget.AssembleChip(path, PlusRomOrigin, MacModel.MacPlus.RomSize);
+    internal static AssemblyResult AssemblePlusRom(string path, int revision = 3)
+    {
+        string full = Path.GetFullPath(path);
+        return SourceBuild.AssembleForMachine(
+            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblyOptions(M68000Isa.Name, PlusRomOrigin, MacModel.MacPlus.RomSize)
+            {
+                SourceResolver = new FileAssemblySourceResolver(),
+                PredefinedSymbols = new Dictionary<string, long> { ["REVISION"] = revision }
+            });
+    }
+
+    // The revision of a Macintosh Plus's ROM, by the checksum that it starts with; another ROM counts as the third.
+    private static int PlusRomRevision(ReadOnlySpan<byte> rom) => BinaryPrimitives.ReadUInt32BigEndian(rom) switch
+    {
+        0x4D1E_EEE1 => 1,
+        0x4D1E_EAE1 => 2,
+        _ => 3
+    };
 
     /// <summary>
     ///  Gets the Macintosh Plus's ROM as its source has it.

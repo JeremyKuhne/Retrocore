@@ -135,6 +135,7 @@ internal sealed partial class DebugSession
 
             if (rom is not null
                 && Target.Processor.IsInstructionBoundary
+                && Target.Processor.ProgramCounter <= ushort.MaxValue
                 && Interpreter.Place((ushort)Target.Processor.ProgramCounter) == rom.Prompt
                 && Interpreter.PagedIn)
             {

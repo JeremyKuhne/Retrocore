@@ -25,6 +25,9 @@ internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
     /// <inheritdoc/>
     public virtual bool HasAppleTypes => false;
 
+    /// <inheritdoc/>
+    public bool KeepsCase => Names.KeepsCase;
+
     /// <summary>
     ///  Gets the files.
     /// </summary>

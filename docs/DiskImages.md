@@ -275,8 +275,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   marks fill its last record, and a warning says when whole records after that one are left out.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Not edited as text: files of records, which have zeros among their text; programs whose lines are out of order; the
-  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems that
-  Retrocore does not write.
+  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems whose
+  text `put --text` does not convert.
 
 ## What reads
 
@@ -329,9 +329,9 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are copied as they are,
-but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it does take is used,
-such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
+capitals, except on an Alto pack, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes are
+copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one it
+does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a change of extension that
 a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
@@ -352,7 +352,8 @@ stays as it is, in a `.bas` file if it has that name. A byte that is no characte
 `\x8F`, with a warning. Other files, and damaged ones, are copied as above, and so is a text file with zeros in it,
 which holds records. **Copy as Text To…** in the window's menu does the same.
 
-`put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to an image:
+`put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to one of these
+systems:
 
 | System | Text | A `.bas` file |
 | --- | --- | --- |
@@ -364,13 +365,14 @@ which holds records. **Copy as Text To…** in the window's menu does the same.
 | LDOS 5 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
+| Xerox Alto | ASCII | Text |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS or SOS loses the `.bas` from its name.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS and for CP/M, where CBASIC's source files are such.
-- TRSDOS 6, LS-DOS and Pascal have no BASIC that Retrocore checks other listings against.
+  dialect, for TRSDOS 6, LS-DOS, the Alto and for CP/M, where CBASIC's source files are such.
+- TRSDOS 6, LS-DOS, Pascal and the Alto have no BASIC that Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

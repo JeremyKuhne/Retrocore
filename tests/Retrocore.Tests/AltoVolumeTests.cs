@@ -159,6 +159,8 @@ public class AltoVolumeTests
     {
         IEditableVolume volume = Open(New(".dsk"));
         volume.FitName("my file (1).txt").Should().Be("my-file--1-.txt");
+        foreach (string odd in new string[] { "x..", "x...", "x. .", "x." }) { volume.FitName(odd).Should().Be("x"); }
+        volume.FitName("..").Should().Be("A");
         volume.FitName("Fine.Name+1").Should().Be("Fine.Name+1");
         volume.FitName($"{new string('q', 60)}.run", 2).Should().Be($"{new string('q', 33)}2.run");
         string tooLong = new('x', AltoFileSystem.LongestName + 1);
@@ -170,6 +172,10 @@ public class AltoVolumeTests
 
         Action type = () => volume.Write("x", [1], new("TXT"));
         type.Should().Throw<ArgumentException>();
+
+        // A copy from a system with locks catches this, and copies the file without one.
+        Action locked = () => volume.Write("x", [1], new(Locked: true));
+        locked.Should().Throw<NotSupportedException>();
         foreach (string own in new string[] { "SysDir", "diskdescriptor" })
         {
             Action replace = () => volume.Write(own, [1], overwrite: true);

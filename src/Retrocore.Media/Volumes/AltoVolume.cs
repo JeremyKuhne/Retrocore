@@ -70,6 +70,15 @@ internal sealed class AltoVolume : FlatFiles
     protected override NameRule Names => s_names;
 
     /// <inheritdoc/>
+    public override string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        // A period at the end is the pack's mark for it, not a part of the name.
+        return base.FitName(name.TrimEnd(' ', '.'), number);
+    }
+
+    /// <inheritdoc/>
     protected override void CheckName(string name)
     {
         if (name.Length is 0 or > AltoFileSystem.LongestName || name.EndsWith('.') || !name.All(AltoFileSystem.IsNameCharacter))
@@ -85,10 +94,8 @@ internal sealed class AltoVolume : FlatFiles
     {
         ArgumentNullException.ThrowIfNull(path);
         bool typed = !string.IsNullOrEmpty(options?.Type) || (options?.Address ?? options?.ExecutionAddress) is not null;
-        if (typed || options is { Locked: true })
-        {
-            throw new ArgumentException("An Alto file has no type, address or lock.", nameof(options));
-        }
+        if (typed) { throw new ArgumentException("An Alto file has no type or address.", nameof(options)); }
+        if (options is { Locked: true }) { throw NoLocks(); }
 
         int index = Files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
@@ -134,7 +141,9 @@ internal sealed class AltoVolume : FlatFiles
 
     /// <inheritdoc/>
     public override byte[] SetLocked(string path, bool locked) =>
-        throw new NotSupportedException("The Alto's file system has no locked files.");
+        throw NoLocks();
+
+    private static NotSupportedException NoLocks() => new("The Alto's file system has no locked files.");
 
     // A file to change: one that reads, and is not the file system's own.
     private AltoFile Changeable(int index)

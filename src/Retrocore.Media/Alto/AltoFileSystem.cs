@@ -21,7 +21,7 @@ namespace Retrocore.Media.Alto;
 ///   The bits are hints too, so what is free here is what the pages' labels say is, as the manual asks of a program
 ///   that takes a page. The places of the fields, which the manual leaves to a file of declarations, are the ones that
 ///   Xerox's own packs have. A leader page has the creation, write and read dates in words 0-5, the name in 6-25,
-///   properties from 26, and from word 246 where those are, the directory and the last page.
+///   properties from 26, where those are in word 246, the directory in 248-252 and the last page in 253-255.
 ///  </para>
 ///  <para>
 ///   Files are changed in place, as the Alto's own programs do it, so that a program or a boot sector that keeps a
@@ -202,10 +202,10 @@ internal sealed class AltoFileSystem
     internal byte[] Read(AltoFile file) => Contents(_pages, file.Pages, file.Length);
 
     /// <summary>
-    ///  Gets whether a name can be a file's.
+    ///  Gets whether a file's name can have a character.
     /// </summary>
-    /// <param name="character">A character of the name.</param>
-    /// <returns>Whether a name can have it.</returns>
+    /// <param name="character">The character.</param>
+    /// <returns>Whether it can.</returns>
     internal static bool IsNameCharacter(char character) =>
         char.IsAsciiLetterOrDigit(character) || "+-.!$".Contains(character, StringComparison.Ordinal);
 
@@ -495,10 +495,15 @@ internal sealed class AltoFileSystem
             Pages = pages,
             Length = size,
             Problem = problem,
-            Written = pages.Count == 0
-                ? null
-                : s_epoch.AddSeconds((uint)((_pages.Word(file.Leader, WrittenWord) << 16) | _pages.Word(file.Leader, WrittenWord + 1)))
+            Written = pages.Count == 0 ? null : WrittenDate(file.Leader)
         };
+    }
+
+    // The date on a leader page, or null for zero, which some files on Xerox's packs have.
+    private DateTime? WrittenDate(int leader)
+    {
+        uint seconds = (uint)((_pages.Word(leader, WrittenWord) << 16) | _pages.Word(leader, WrittenWord + 1));
+        return seconds == 0 ? null : s_epoch.AddSeconds(seconds);
     }
 
     // Checks the descriptor, and takes the pack's shape from it.

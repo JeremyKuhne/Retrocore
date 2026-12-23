@@ -5,12 +5,12 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The systems that keep text and BASIC programs in one way, where Retrocore writes their files.
+///  The systems that keep text and BASIC programs in one way, where Retrocore converts it.
 /// </summary>
 internal enum TextFamily
 {
     /// <summary>
-    ///  A system whose files Retrocore does not write.
+    ///  A system whose text Retrocore does not convert.
     /// </summary>
     None,
 
@@ -47,5 +47,10 @@ internal enum TextFamily
     /// <summary>
     ///  CP/M: a carriage return and a line feed after each line, and $1A to the end of the last record.
     /// </summary>
-    Cpm
+    Cpm,
+
+    /// <summary>
+    ///  The Xerox Alto: a carriage return after each line, and names in small letters too. It has no BASIC.
+    /// </summary>
+    Alto
 }

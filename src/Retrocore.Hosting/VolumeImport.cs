@@ -112,7 +112,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         if (System.IO.Directory.Exists(path))
         {
-            if (Directory(path, name.ToUpperInvariant(), directory) is not { } inside) { return false; }
+            if (Directory(path, Cased(name), directory) is not { } inside) { return false; }
 
             // A link to a folder may lead back over this one.
             bool all = true;
@@ -138,7 +138,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if ((text || name.EndsWith(".bas", StringComparison.OrdinalIgnoreCase))
             && TextConversion.FromLocal(editor.Volume.FileSystem, name, contents) is { } converted)
         {
-            converted = converted with { Name = converted.Name.ToUpperInvariant() };
+            converted = converted with { Name = Cased(converted.Name) };
             return Converted(path, converted, contents, locked: false, directory);
         }
 
@@ -148,11 +148,14 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         // A type in the name says that the file came from an Apple, with its name in the case it had there.
         return File(
             path,
-            own == name ? name.ToUpperInvariant() : apple ? own : name,
+            own == name ? Cased(name) : apple ? own : name,
             contents,
             apple ? new(type, address) : new(),
             directory);
     }
+
+    // A local file's name as the volume's own names are: in capitals on most.
+    private string Cased(string name) => editor.Volume.KeepsCase ? name : name.ToUpperInvariant();
 
     private bool On(IMediaVolume from, MediaFile file, string directory)
     {

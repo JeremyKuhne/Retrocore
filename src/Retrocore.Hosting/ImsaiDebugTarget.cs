@@ -151,7 +151,8 @@ internal sealed partial class ImsaiDebugTarget
         _ => throw new ArgumentException("clockIntervals must be an array of three intervals in milliseconds.")
     };
 
-    // The launch gives milliseconds, and the board counts tenths. 0, which is no interval, stands for anything between.
+    // The launch gives milliseconds, and the board counts tenths. Anything else becomes 0, which the
+    // configuration refuses.
     private static int Tenths(JsonNode? interval)
     {
         if (!double.TryParse(interval?.ToString(), CultureInfo.InvariantCulture, out double milliseconds)) { return 0; }

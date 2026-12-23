@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Imsai;
 ///   interrupts, and 7 is the highest. Bit 3 at 0 turns that comparison off, so a request of any level does, 0 included.
 ///   Bits 4 to 6 each start one of three interval rates, and bit 7 drives a transistor for the user's circuit. Level
 ///   <c>n</c> restarts at <c>n * 8</c>. A request that ends before it interrupts is lost. One that interrupts is
-///   held until the CPU acknowledges it, and no other follows until the port is written again.
+///   held until the CPU acknowledges it, and no other follows or replaces it until the port is written again.
 ///  </para>
 ///  <para>
 ///   The user manual says the opposite of bit 3: that a 1 overrides the comparison. The 8214's input is active low, and
@@ -122,8 +122,8 @@ public sealed class ImsaiPic8
         if (asks != _requests) { processor.Signals ^= I8080Signals.InterruptRequest; }
     }
 
-    // The 8214's comparator, whose output latches the request and its level until the acknowledge. Only the port's
-    // next write lets it latch another.
+    // The 8214's comparator, whose output latches the request and its level until the acknowledge. Only a write
+    // to the port lets it latch another, in its place if it still waits.
     private void Compare(int level)
     {
         int current = ~_control & 0x07;

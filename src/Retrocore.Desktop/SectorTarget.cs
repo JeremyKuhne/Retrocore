@@ -16,7 +16,8 @@ namespace Retrocore.Desktop;
 /// <param name="name">Its name there.</param>
 internal sealed class SectorTarget(ImageLocation on, int index, string name) : EditTarget(on, index.ToString(CultureInfo.InvariantCulture))
 {
-    // The volume that this last wrote to and what, by which it writes again when the volume does not read any more.
+    // The volume that this last wrote to and what, by which it writes again while nothing else has changed the image, as the
+    // volume may not read any more.
     private (byte[] Image, ISectorVolume Volume, byte[] Contents)? _stored;
 
     /// <inheritdoc/>

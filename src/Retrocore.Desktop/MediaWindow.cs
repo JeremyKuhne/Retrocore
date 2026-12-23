@@ -1505,7 +1505,7 @@ internal sealed class MediaWindow : Window
         {
             try
             {
-                // The place in an image that no longer reads after a change is still the one from before.
+                // The pane still has the volume from before a change after which the image has none.
                 ImageLocation? now = null;
                 SectorMap? map = await Task.Run(() =>
                 {

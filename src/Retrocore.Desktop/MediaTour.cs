@@ -422,6 +422,15 @@ internal static class MediaTour
         await window.Undo();
         await Settle(window);
         Expect(window.PreviewText.Contains("DOS 3.3", StringComparison.Ordinal), "and that it reads again once that is undone");
+
+        // Past what the window shows of so long a text.
+        MediaItem row = window.Left.Selected[0];
+        string? whole = row.Preview(FilePreviewKind.Bytes)?.Text;
+        await window.Undo(redo: true);
+        Expect(row.Preview(FilePreviewKind.Bytes)?.Text != whole, "its bytes follow what is made again too");
+        await window.Undo();
+        Expect(row.Preview(FilePreviewKind.Bytes)?.Text == whole, "and what is undone");
+        await Settle(window);
         window.Left.Go(place);
         await Settle(window);
         window.Left.SelectRow("MAZE");

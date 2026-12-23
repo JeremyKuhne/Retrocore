@@ -144,6 +144,12 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
             return whole.Length <= LongestPreview ? whole : whole[..LongestPreview];
         }
 
+        // An image as the window has changed it, though that is not saved.
+        if (LocalPath is { } path && ImageEdits.Find(path) is { IsChanged: true } edit)
+        {
+            return edit.Bytes[..Math.Min(edit.Bytes.Length, LongestPreview)];
+        }
+
         using FileStream local = new(
             LocalPath ?? throw new InvalidOperationException($"{Name} is nowhere."),
             FileMode.Open,

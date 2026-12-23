@@ -143,8 +143,7 @@ processor's RAM. What differs from Apple Pascal:
   SEG name the memory code runs from, such as `P-Code card GROM $6308`.
 - A p-code's operands show as they are in the code, but a jump shows the offset it goes to. `LCO`, `LDC`, `LDCRL` and
   `XJP` have only an offset into the segment's constants, in words.
-- The debugger doesn't read IV.0's compiler listings or code files, so there are no source breakpoints or names of
-  variables.
+- The debugger doesn't read IV.0's compiler listings, so there are no source breakpoints or names of variables.
 
 At a prompt the interpreter waits for a key in the card's ROM, and runs no p-code until one comes.
 
@@ -180,7 +179,29 @@ At a prompt the interpreter waits for a key in the card's ROM, and runs no p-cod
 
 A code file is a file's path, or a disk and the file's name: `--pascal disassemble APPLE3.dsk HILBERT.CODE HILBERT.2`.
 
-The libraries behind them are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
+### The p-System's
+
+`catalog`, `extract`, `segments` and `disassemble` (to the console, not to a source) also read the p-System IV.0's
+volumes, from a `.dsk` sector dump of a TI-99/4A disk, and its code files:
+
+```
+Retrocore.Debug --pascal disassemble EDT-FIL.DSK SYSTEM.FILER FILERPRO.1
+```
+
+`segments` adds the units a program or unit uses and the numbers its code calls them by; `***` is how a unit's
+initialization goes on to the next unit's, and at last to the program. `disassemble` shows the names of the segments
+that calls go to, the characters that `LCO` points at, as a packed array when the next p-code takes one and else as a
+string, and where an `XJP` goes for each case. It shows the TMS 9900's assembled procedures as its code, and only the
+size of another processor's. The commands that read an Apple Pascal code file, such as `decompile` and `compare`,
+refuse one of IV.0. A file on a TI disk whose dictionary or segments don't make sense, as in a damaged dump, is
+refused too.
+
+The libraries behind them are `PSystemVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
+`Retrocore.Pascal`, from the p-System's Internal Architecture guide.
+
+### The libraries
+
+The libraries behind Apple's are `PascalVolume`, `PascalCodeFile`, `PascalTextFile` and `SosVolumeBuilder` in
 `Retrocore.Media`, and the
 p-code and its disassembler in `Retrocore.Pascal`.
 
@@ -624,7 +645,7 @@ They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple 
 
 ## What is not done yet
 
-- **The p-System's listings and code files.** Version IV.0's differ from II.1's, and nothing reads them yet.
+- **The p-System's listings.** Version IV.0's differ from II.1's, and nothing reads them yet.
 - **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
   command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
 - **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is

@@ -166,7 +166,7 @@ internal static class CocoSound
     }
 
     // Whether each cycle is at least two fifths as large as those within five seconds of it, and a fifth as large as the
-    // tape's. A second's size is that of its fiftieth largest, if it has so many, so that a few clicks do not count.
+    // tape's. A second's size is that of its fiftieth largest, or 0 with fewer, so that a few clicks do not count.
     private static List<bool> Loud(List<int> sizes, List<int> frames, int rate, int level)
     {
         const int Near = 5;

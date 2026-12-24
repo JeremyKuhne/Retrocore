@@ -504,8 +504,8 @@ not read yet.
 | KryoFlux streams (`track00.0.raw`, `track00.1.raw` and so on) | KryoFlux, and other programs that write its format |
 
 A KryoFlux disk is a file for each track, named for its cylinder and side. Give any one of them, and the others of its
-name in the folder are read with it; or a ZIP file with one disk's. In the media window's folders, the first track's
-file opens the disk. `media find` looks in it once.
+name in the folder are read with it; or a ZIP file with one disk's. In a folder, the media window and `media find` take
+the first of its files for the disk.
 
 These images are only read. A disk from one saves or [converts](#another-format) to another format, such as DMK or IMD.
 [Trs80Model3And2.md](Trs80Model3And2.md#disk-images) tells how the flux is decoded.

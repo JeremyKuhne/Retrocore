@@ -13,7 +13,7 @@ namespace Retrocore.Media.Floppy;
 /// <remarks>
 ///  <para>
 ///   The files are named for their cylinder and side: <c>track00.0.raw</c>, <c>track00.1.raw</c>, <c>track01.0.raw</c>,
-///   with any words before the number. An image here is one file, so <see cref="ReadFile"/> puts a disk's files together
+///   with any words before the number. An image here is one file, so <see cref="ReadFile(string)"/> puts a disk's files together
 ///   as a ZIP file, which is also how disks of them are kept and exchanged.
 ///  </para>
 /// </remarks>
@@ -43,18 +43,43 @@ public sealed class KryoFluxImage
         [.. _tracks.Where(track => track.Stream.HasFailed).Select(track => (track.Cylinder, track.Side))];
 
     /// <summary>
-    ///  Gets whether a file is, by its name, a disk's first track: the one that stands for the disk where files are listed.
+    ///  Gets whether a file is, by its name, a track of a disk.
     /// </summary>
     /// <param name="name">The file's name or path.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsFirstTrack(string name) => Track(name) is { Cylinder: 0, Side: 0 };
+    public static bool IsTrack(string name) => Track(name) is not null;
 
     /// <summary>
-    ///  Gets whether a file is, by its name, another of a disk's tracks than <see cref="IsFirstTrack"/> finds.
+    ///  Leaves one file for each disk in a list of files: the first that is listed of a disk's tracks.
     /// </summary>
-    /// <param name="name">The file's name or path.</param>
-    /// <returns>Whether it is.</returns>
-    public static bool IsLaterTrack(string name) => Track(name) is not null && !IsFirstTrack(name);
+    /// <param name="files">The files' names or paths, whatever they are.</param>
+    /// <returns>The others, and one track of each disk.</returns>
+    public static IEnumerable<string> OnePerDisk(IEnumerable<string> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        HashSet<string> disks = [with(StringComparer.OrdinalIgnoreCase)];
+        return files.Where(file => Track(file) is not { } track || disks.Add(track.Disk));
+    }
+
+    /// <summary>
+    ///  Gets the files that opening one reads: itself, or for a disk's track all of its tracks.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The files, in order of their names.</returns>
+    /// <exception cref="IOException">The folder cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    public static IReadOnlyList<FileInfo> Files(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        FileInfo file = new(path);
+        if (Track(file.Name) is not { } track || file.Directory is not { } folder) { return [file]; }
+        return
+        [
+            .. folder.EnumerateFiles()
+                .Where(file => Track(file.Name) is { } other && other.Disk.Equals(track.Disk, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
+        ];
+    }
 
     /// <summary>
     ///  Reads an image file whole, whatever its format. One that is a track's stream is read with the rest of its disk's,
@@ -65,21 +90,24 @@ public sealed class KryoFluxImage
     /// <exception cref="IOException">A file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     /// <exception cref="InvalidDataException">The streams are too large to be a disk's.</exception>
-    public static byte[] ReadFile(string path)
+    public static byte[] ReadFile(string path) => ReadFile(path, out _);
+
+    /// <summary>
+    ///  Reads an image file whole, as <see cref="ReadFile(string)"/> does, and gives the file's own bytes too.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="own">The file's own bytes, which differ from the image's for a stream alone.</param>
+    /// <returns>Its bytes, or for a stream a ZIP file of the disk's.</returns>
+    /// <exception cref="IOException">A file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    /// <exception cref="InvalidDataException">The streams are too large to be a disk's.</exception>
+    public static byte[] ReadFile(string path, out byte[] own)
     {
         ArgumentNullException.ThrowIfNull(path);
-        byte[] bytes = File.ReadAllBytes(path);
-        if (Track(path) is not { } track || !KryoFluxStream.IsStream(bytes)) { return bytes; }
+        own = File.ReadAllBytes(path);
+        if (!IsTrack(path) || !KryoFluxStream.IsNamedStream(own)) { return own; }
 
-        string full = Path.GetFullPath(path);
-        string disk = Path.GetFileName(track.Disk);
-        FileInfo[] files =
-        [
-            .. new DirectoryInfo(Path.GetDirectoryName(full) ?? full).EnumerateFiles()
-                .Where(file => Track(file.Name) is { } other && other.Disk.Equals(disk, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
-        ];
-
+        IReadOnlyList<FileInfo> files = Files(path);
         if (files.Sum(file => file.Length) > int.MaxValue / 2) { throw TooLarge(); }
         using MemoryStream image = new();
         using (ZipArchive archive = new(image, ZipArchiveMode.Create, leaveOpen: true))
@@ -110,9 +138,7 @@ public sealed class KryoFluxImage
         {
             using ZipArchive archive = new(new MemoryStream(image.ToArray()));
             if (archive.Entries.FirstOrDefault(IsTrack) is not { } entry) { return false; }
-            byte[] start = new byte[1024];
-            using Stream from = entry.Open();
-            return KryoFluxStream.IsStream(start.AsSpan(0, from.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)));
+            return entry.Length <= LongestTrack && KryoFluxStream.IsNamedStream(Contents(entry));
         }
         catch (InvalidDataException)
         {
@@ -158,16 +184,9 @@ public sealed class KryoFluxImage
             total += entry.Length;
             if (entry.Length > LongestTrack || total > Longest) { throw TooLarge(); }
 
-            // An entry never gives more than the length it says.
-            byte[] stream = new byte[entry.Length];
-            using (Stream from = entry.Open())
-            {
-                stream = stream[..from.ReadAtLeast(stream, stream.Length, throwOnEndOfStream: false)];
-            }
-
             try
             {
-                read._tracks.Add((track.Cylinder, track.Side, KryoFluxStream.Read(stream)));
+                read._tracks.Add((track.Cylinder, track.Side, KryoFluxStream.Read(Contents(entry))));
             }
             catch (InvalidDataException exception)
             {
@@ -191,6 +210,14 @@ public sealed class KryoFluxImage
                 IndexTicks = stream.IndexTicks,
             };
         }
+    }
+
+    // An entry never gives more than the length it says.
+    private static byte[] Contents(ZipArchiveEntry entry)
+    {
+        byte[] contents = new byte[entry.Length];
+        using Stream from = entry.Open();
+        return contents[..from.ReadAtLeast(contents, contents.Length, throwOnEndOfStream: false)];
     }
 
     // A Macintosh's archives have a second, hidden file for each, which only holds its Finder information.

@@ -313,8 +313,8 @@ one of the Atari ST's and the FLEX disk agree with their sector images
 (`ScpImageTests.RealCapturesMatchTheirSectorImages`, when the captures are in the cache). Version 3 A2R images are
 tested only on flux built from the documents, and 8-inch images of any format too. KryoFlux streams of two Atari ST
 disks hold the same as the sector images that its own software made
-(`KryoFluxImageTests.RealCapturesMatchTheirSectorImages`), and those of a 40-track PC disk list its files. An SCP image
-of a hard disk or a tape is refused.
+(`KryoFluxImageTests.RealCapturesMatchTheirSectorImages`, when they are in the cache), and those of a 40-track PC disk
+have been seen to list its files. An SCP image of a hard disk or a tape is refused.
 
 ## DOSes
 

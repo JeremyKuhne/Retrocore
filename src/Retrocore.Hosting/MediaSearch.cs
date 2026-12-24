@@ -80,7 +80,7 @@ public static class MediaSearch
         };
 
         // A KryoFlux disk's tracks are a file each, and any of them opens the disk.
-        return files.Where(file => !KryoFluxImage.IsLaterTrack(file)).Order(StringComparer.OrdinalIgnoreCase);
+        return KryoFluxImage.OnePerDisk(files.Order(StringComparer.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<MediaMatch> InImage(

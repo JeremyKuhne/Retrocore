@@ -141,6 +141,9 @@ public class KryoFluxImageTests
             }
 
             MediaActions.Save(drive, []).String("reason").Should().Be("format");
+            MediaActions.Recheck(path);
+            MediaActions.Source(drive.Disk ?? throw new InvalidOperationException()).Should().NotBeNull()
+                .And.Subject.As<DiskSource>().IsStale.Should().BeFalse();
         }
         finally
         {
@@ -149,23 +152,22 @@ public class KryoFluxImageTests
     }
 
     /// <summary>
-    ///  In a folder, a disk's first file stands for it.
+    ///  In a list of files, the first of a disk's stands for it, even when that is not track 0's.
     /// </summary>
-    /// <param name="name">A file's name.</param>
-    /// <param name="first">Whether it is the first.</param>
-    /// <param name="later">Whether it is another.</param>
     [TestMethod]
-    [DataRow("track00.0.raw", true, false)]
-    [DataRow("a disk/Side A 00.0.RAW", true, false)]
-    [DataRow("track00.1.raw", false, true)]
-    [DataRow("track41.0.raw", false, true)]
-    [DataRow("track00.2.raw", false, false)]
-    [DataRow("disk.raw", false, false)]
-    [DataRow("track00.0.scp", false, false)]
-    public void KnowsItsNames(string name, bool first, bool later)
+    public void ListsADiskOnce() => KryoFluxImage.OnePerDisk(
+        ["a.dsk", "b/track00.0.raw", "b/track00.1.raw", "b/TRACK01.0.RAW", "c/track00.1.raw", "c/track01.1.raw", "disk.raw", "track00.2.raw"])
+        .Should().Equal("a.dsk", "b/track00.0.raw", "c/track00.1.raw", "disk.raw", "track00.2.raw");
+
+    /// <summary>
+    ///  A stream may start with flux, which its name and its end tell from another file.
+    /// </summary>
+    [TestMethod]
+    public void ReadsAStreamThatStartsWithFlux()
     {
-        KryoFluxImage.IsFirstTrack(name).Should().Be(first);
-        KryoFluxImage.IsLaterTrack(name).Should().Be(later);
+        KryoFluxStream.IsNamedStream([100, 100, .. Block(2, 1, 5, 0), 100, .. Block(3, 3, 0)]).Should().BeTrue();
+        KryoFluxStream.IsNamedStream([100, 100, .. Block(2, 1, 5, 0), 100]).Should().BeFalse();
+        KryoFluxStream.IsNamedStream([100, 0x0D, 0x0D, 0x0D, 0x0D]).Should().BeFalse();
     }
 
     /// <summary>
@@ -211,7 +213,7 @@ public class KryoFluxImageTests
         string folder = Path.Join(ExternalTestData.Root, "flux-disks");
         string[] images = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.zip") : [];
         if (images.Length == 0) { Assert.Inconclusive($"There are no .zip images in {folder}."); }
-        foreach (string image in images)
+        foreach (string image in images.Where(image => File.Exists(Path.ChangeExtension(image, ".img"))))
         {
             FloppyDisk disk = FluxImage.Decode(File.ReadAllBytes(image), "KryoFlux").Disk;
             foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in

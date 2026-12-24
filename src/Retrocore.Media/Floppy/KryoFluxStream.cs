@@ -15,8 +15,8 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   The format is as the "KryoFlux Stream File Documentation" gives it (Jean Louis-Guérin, revision 1.1, 2013). A
 ///   stream is blocks, each named by its first byte. Most are of the <i>stream buffer</i>, and hold the time from one
-///   flux transition to the next in ticks of the sample clock. Those that start with <c>$0D</c> are not: they tell where
-///   in the buffer the index passed, by its position, and may come well before or after it.
+///   flux transition to the next in ticks of the sample clock. Those that start with <c>$0D</c> are not. Some of
+///   them tell where in the buffer the index passed, by its position, and may come well before or after it.
 ///  </para>
 /// </remarks>
 internal sealed class KryoFluxStream
@@ -72,6 +72,31 @@ internal sealed class KryoFluxStream
         };
 
     /// <summary>
+    ///  Gets whether a file that is named as a stream is one: it starts as one does, or with flux, which the documentation
+    ///  allows too, and has a stream's end.
+    /// </summary>
+    /// <param name="stream">The file's bytes.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsNamedStream(ReadOnlySpan<byte> stream)
+    {
+        if (IsStream(stream)) { return true; }
+        for (int at = 0; at + 4 <= stream.Length;)
+        {
+            if (stream[at] != OutOfBuffer)
+            {
+                at += Length(stream[at]);
+                continue;
+            }
+
+            if (stream[at + 1] == StreamEnd) { return IsStream(stream[at..]); }
+            if (stream[at + 1] == EndOfFile) { return false; }
+            at += 4 + BinaryPrimitives.ReadUInt16LittleEndian(stream[(at + 2)..]);
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///  Reads a stream.
     /// </summary>
     /// <param name="stream">The file's bytes, which the stream keeps.</param>
@@ -79,7 +104,7 @@ internal sealed class KryoFluxStream
     /// <exception cref="InvalidDataException">It is not a stream, or is cut short.</exception>
     internal static KryoFluxStream Read(byte[] stream)
     {
-        if (!IsStream(stream)) { throw new InvalidDataException("It is not a KryoFlux stream."); }
+        if (!IsNamedStream(stream)) { throw new InvalidDataException("It is not a KryoFlux stream."); }
         KryoFluxStream read = new(stream);
         List<(uint Position, uint Counter)> indexes = [];
         bool ended = false;

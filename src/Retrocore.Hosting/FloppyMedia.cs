@@ -29,11 +29,11 @@ internal static class FloppyMedia
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = KryoFluxImage.ReadFile(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         string extension = Path.GetExtension(full);
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Sectors();
         drive.Eject();
-        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), own);
         drive.Insert(disk, full, format);
 
         (FloppyDisk, string) Sectors() => family switch
@@ -56,11 +56,11 @@ internal static class FloppyMedia
     internal static void Insert(ImsaiFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = KryoFluxImage.ReadFile(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         string extension = Path.GetExtension(full);
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Trs80DiskImage.ReadIbm3740(bytes, extension);
         drive.Eject();
-        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), own);
         drive.Insert(disk, full, format);
     }
 }

@@ -143,8 +143,7 @@ internal sealed class MediaImage
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Whether it has.</returns>
-    internal static bool IsImageName(string name) =>
-        s_extensions.Contains(System.IO.Path.GetExtension(name)) || KryoFluxImage.IsFirstTrack(name);
+    internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(name));
 
     // A drive's disk with the changes that the window has made to it, which are not in the drive yet.
     private static ImageEdit? Changed(DriveDisk drive) =>

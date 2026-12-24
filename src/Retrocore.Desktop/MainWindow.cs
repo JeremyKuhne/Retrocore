@@ -1160,8 +1160,8 @@ internal sealed class MainWindow : Window
             note.Text = "Retrocore comes with ROMs for every machine. " + folders.Count switch
             {
                 0 => "To use original ROM files instead, add a folder that has them.",
-                1 => "A machine whose original ROM files are all in this folder uses them instead, from its next start.",
-                _ => "A machine uses original ROM files instead, from the first of these folders that has all of its own, from its next start.",
+                1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",
+                _ => "A machine uses original ROM files instead, from the first of these folders that has its own, from its next start.",
             };
 
             list.Show([.. folders.Select(folder => Directory.Exists(folder)

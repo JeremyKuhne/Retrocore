@@ -51,15 +51,14 @@ internal sealed partial class C64DebugTarget
     /// </exception>
     internal void LaunchDisks(JsonObject args, List<string> folders)
     {
-        string?[] searched =
-        [
-            args.String("driveRomDirectory"),
-            .. folders.SelectMany(folder => (string[])[folder, DumpFolder(folder)]),
-        ];
-
-        DiskRoms = searched
-            .Select(directory => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(DiskModel))
+        DiskRoms = Load(args.String("driveRomDirectory")) ?? folders
+            .Select(folder => LaunchRoms.LoadFrom(
+                folder,
+                LaunchRoms.IsNamed(args, "RETROCORE_C64_ROMS", folder),
+                from => Load(from) ?? Load(DumpFolder(from))))
             .FirstOrDefault(roms => roms is not null);
+
+        static Cbm1541Roms? Load(string? directory) => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(DiskModel);
 
         if ((args.String("diskModel") ?? DiskModel) != DiskModel)
         {

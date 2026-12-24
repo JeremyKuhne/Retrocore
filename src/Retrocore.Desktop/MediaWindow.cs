@@ -2026,17 +2026,17 @@ internal sealed partial class MediaWindow : Window
             List<TreeAction> steps = [];
             if (edit.LastDone is { } done)
             {
-                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo()));
+                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo(), new(Key.Z, KeyModifiers.Control)));
             }
 
             if (edit.NextUndone is { } undone)
             {
-                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true)));
+                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true), new(Key.Y, KeyModifiers.Control)));
             }
 
             if (edit.IsChanged)
             {
-                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save()));
+                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save(), new(Key.S, KeyModifiers.Control)));
             }
 
             if (steps.Count != 0) { menu.Add(steps); }
@@ -2044,8 +2044,8 @@ internal sealed partial class MediaWindow : Window
 
         menu.Add(
         [
-            new(Icon: null, "New Tab", _active.Duplicate),
-            new(Icon: null, "Read Again", () => _ = _active.ReadAgain()),
+            new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control)),
+            new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
             new(Icon: null, "Select All", _active.SelectAll)
         ]);
 

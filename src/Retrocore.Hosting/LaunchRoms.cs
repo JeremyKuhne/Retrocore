@@ -23,8 +23,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   The folders the user keeps for every machine (<see cref="WithFolders"/>) come after <c>romDirectory</c> and before
-///   the variable: the first that a machine's dumps load from has them, and one that holds none, or only some, is passed
-///   over.
+///   the variable: the first that a machine's dumps load from has them, and one that lacks a chip the
+///   machine must have, or whose chips can't be read, is passed over.
 ///  </para>
 ///  <para>
 ///   A machine's drives and cards, whose ROMs are not the machine's, look for theirs in <see cref="Folders"/>, the same
@@ -56,9 +56,11 @@ internal static class LaunchRoms
     /// <returns>Whether it holds them: false for a machine that has no ROMs.</returns>
     internal static bool Holds(JsonObject args, string folder, Action<JsonObject> launch)
     {
+        // As one of the user's folders, so the answer is what a launch with it would do.
         JsonObject asking = (JsonObject)args.DeepClone();
-        asking["roms"] = "dumps";
-        asking["romDirectory"] = folder;
+        asking.Remove("roms");
+        asking.Remove("romDirectory");
+        WithFolders(asking, [folder]);
         asking[AsksKey] = true;
         try
         {
@@ -69,7 +71,7 @@ internal static class LaunchRoms
         {
             return true;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsUnreadable(exception))
         {
             return false;
         }
@@ -99,8 +101,8 @@ internal static class LaunchRoms
     /// <param name="build">Builds the chips from the SDK's sources.</param>
     /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
     /// <param name="holds">
-    ///  Whether one of the user's folders has the machine's dumps, for a machine whose <paramref name="load"/> does without
-    ///  them; or null when it throws.
+    ///  Whether what loaded from one of the user's folders can take the place of the SDK's build, for a machine whose
+    ///  <paramref name="load"/> does without some dumps; or null when all that loads can.
     /// </param>
     /// <returns>The ROMs, and the dumps' folder, or null for the SDK's build.</returns>
     /// <exception cref="ArgumentException">
@@ -113,7 +115,7 @@ internal static class LaunchRoms
         Func<string, TRoms> load,
         Func<TRoms> build,
         string? cache = null,
-        Func<string, bool>? holds = null)
+        Func<TRoms, bool>? holds = null)
     {
         string mode = args.String("roms") ?? "auto";
         if (mode is not ("auto" or "sdk" or "dumps"))
@@ -129,15 +131,25 @@ internal static class LaunchRoms
         {
             foreach (string kept in UserFolders(args))
             {
-                if (holds?.Invoke(kept) == false) { continue; }
+                TRoms loaded;
                 try
                 {
-                    return (load(kept), kept);
+                    loaded = load(kept);
                 }
                 catch (ArgumentException)
                 {
                     // It has another machine's, or not all of this one's.
+                    continue;
                 }
+
+                if (holds?.Invoke(loaded) == false) { continue; }
+                Found(args);
+                return (loaded, kept);
+            }
+
+            if (args.Bool(AsksKey) == true)
+            {
+                throw new MissingRomsException("The folder doesn't hold the machine's ROMs.");
             }
 
             named = NonBlank(Environment.GetEnvironmentVariable(variable));
@@ -146,9 +158,7 @@ internal static class LaunchRoms
         if (named is not null)
         {
             string full = Path.GetFullPath(named);
-            TRoms loaded = load(full);
-            Found(args);
-            return (loaded, full);
+            return (load(full), full);
         }
 
         string cached = Cached(folder, cache);
@@ -184,12 +194,13 @@ internal static class LaunchRoms
     /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
     /// <returns>
     ///  A non-blank <c>romDirectory</c> alone; else the user's folders that are there, then the variable's, or without it
-    ///  the cache's when it is there. Each is a full path.
+    ///  the cache's when it is there. Each is a full path, and is there once.
     /// </returns>
     internal static List<string> Folders(JsonObject args, string variable, string? folder, string? first = null, string? cache = null)
     {
         if (NonBlank(args.String("romDirectory")) is { } only) { return [Path.GetFullPath(only)]; }
         List<string> folders = [.. UserFolders(args)];
+        if (args.Bool(AsksKey) == true) { return folders; }
         if (NonBlank(Environment.GetEnvironmentVariable(variable)) is { } named)
         {
             folders.Add(Path.GetFullPath(named));
@@ -199,14 +210,38 @@ internal static class LaunchRoms
             folders.Add(cached);
         }
 
-        if (first is not null)
-        {
-            folders.Remove(first);
-            folders.Insert(0, first);
-        }
-
-        return folders;
+        if (first is not null) { folders.Insert(0, first); }
+        return [.. folders.Distinct(PathComparer)];
     }
+
+    /// <summary>
+    ///  Loads a drive's or a card's dumps from one of the folders they are looked for in, passing over chips that can't be
+    ///  read unless the launch names the folder.
+    /// </summary>
+    /// <typeparam name="TRoms">The dumps.</typeparam>
+    /// <param name="folder">The folder.</param>
+    /// <param name="named">Whether the launch names it (<see cref="IsNamed"/>).</param>
+    /// <param name="load">Loads the dumps, or gives null when the folder has none.</param>
+    /// <returns>The dumps, or null to look in the next folder.</returns>
+    internal static TRoms? LoadFrom<TRoms>(string folder, bool named, Func<string, TRoms?> load) where TRoms : class
+    {
+        try
+        {
+            return load(folder);
+        }
+        catch (Exception exception) when (!named && IsUnreadable(exception))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether an exception says that a folder's dumps are missing, the wrong size or can't be read.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsUnreadable(Exception exception) =>
+        exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException;
 
     /// <summary>
     ///  Gets whether a launch names a folder of dumps, in <c>romDirectory</c> or the machine's variable, so that a chip in
@@ -220,7 +255,7 @@ internal static class LaunchRoms
         NonBlank(args.String("romDirectory")) is not null
             || (NonBlank(Environment.GetEnvironmentVariable(variable)) is { } named
                 && string.Equals(Path.GetFullPath(named), folder, LaunchMedia.PathComparison)
-                && !UserFolders(args).Contains(folder));
+                && !UserFolders(args).Contains(folder, PathComparer));
 
     /// <summary>
     ///  Loads dumps, turning a chip that is missing or cannot be read into the <see cref="ArgumentException"/> that
@@ -258,10 +293,16 @@ internal static class LaunchRoms
         }
     }
 
-    // The user's folders that are there, as full paths.
-    private static IEnumerable<string> UserFolders(JsonObject args) => (args.Array(UserFoldersKey) ?? [])
+    /// <summary>
+    ///  Gets the user's folders that are there, as full paths.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The folders, in the order they are looked in.</returns>
+    internal static IEnumerable<string> UserFolders(JsonObject args) => (args.Array(UserFoldersKey) ?? [])
         .Select(folder => Path.GetFullPath((string?)folder ?? ""))
         .Where(Directory.Exists);
+
+    private static StringComparer PathComparer => StringComparer.FromComparison(LaunchMedia.PathComparison);
 
     // A path under the cache, such as c64-roms/extract, with the platform's separators.
     private static string Cached(string folder, string? cache) =>

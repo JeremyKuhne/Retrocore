@@ -305,7 +305,7 @@ internal sealed partial class MachinePane
         _window.Notify($"Added {folder}. It has the ROM files of {Named(found)}.", "info");
         return true;
 
-        // Up to four by name, as a folder of every machine's would fill the window.
+        // All by name up to four, else three, as a folder of every machine's would fill the window.
         static string Named(IReadOnlyList<CatalogMachine> machines) => machines.Count > 4
             ? $"{string.Join(", ", machines.Take(3).Select(machine => machine.Label))} and {machines.Count - 3} other machines"
             : string.Join(", ", machines.Select(machine => machine.Label));

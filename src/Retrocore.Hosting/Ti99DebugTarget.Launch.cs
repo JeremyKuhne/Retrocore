@@ -266,14 +266,16 @@ internal sealed partial class Ti99DebugTarget
             Ti99DiskCard card = controllerName switch
             {
                 CorCompController => new Ti99CorCompController(
-                    FromFirst(deviceRoms, folder => LoadControllerDsr(folder, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize))),
+                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize))),
                 MyarcController => new Ti99MyarcController(
-                    FromFirst(deviceRoms, folder => LoadControllerDsr(folder, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize))),
+                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize))),
                 HfdcController => new Ti99HfdcController(
-                    FromFirst(deviceRoms, folder => LoadControllerDsr(folder, "Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize))),
+                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize))),
                 _ => new Ti99DiskController(FromFirst(
+                    args,
                     deviceRoms,
-                    folder => LoadDiskDsr(folder, buildCards && folder == deviceRoms.LastOrDefault(), args.FullPath("sdkRoms"))))
+                    buildCards,
+                    (folder, build) => LoadDiskDsr(folder, build, args.FullPath("sdkRoms"))))
             };
 
             if (disks.Length > card.Drives.Count)
@@ -292,8 +294,10 @@ internal sealed partial class Ti99DebugTarget
         if (args.Bool("rs232Card") ?? LaunchPrinter.IsWanted(args))
         {
             byte[] dsr = FromFirst(
+                args,
                 deviceRoms,
-                folder => LoadRs232Dsr(folder, buildCards && folder == deviceRoms.LastOrDefault(), args.FullPath("sdkRoms")));
+                buildCards,
+                (folder, build) => LoadRs232Dsr(folder, build, args.FullPath("sdkRoms")));
 
             Ti99Rs232Card rs232 = new(dsr);
             LaunchPrinter.ConnectSerial(
@@ -311,7 +315,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (pcodeCard)
         {
-            cards.Add(FromFirst(deviceRoms, LoadPcodeCard));
+            cards.Add(FromFirst(args, deviceRoms, build: false, (folder, _) => LoadPcodeCard(folder)));
         }
 
         if (cards.Count > 0)
@@ -321,7 +325,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            machine.AttachSpeech(new Ti99SpeechSynthesizer(FromFirst(deviceRoms, LoadSpeechRoms)));
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(FromFirst(args, deviceRoms, build: false, (folder, _) => LoadSpeechRoms(folder))));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -409,22 +413,25 @@ internal sealed partial class Ti99DebugTarget
         }
     }
 
-    // A card's ROMs from the first folder that has them, or what the last, or no folder, makes of it.
-    private static T FromFirst<T>(List<string> folders, Func<string?, T> load)
+    // A card's ROMs from the first folder that has them; else the SDK's build where it may take their place, or what is
+    // wrong with the last folder. Chips that can't be read refuse the launch only in a last folder that it names.
+    private static T FromFirst<T>(JsonObject args, List<string> folders, bool build, Func<string?, bool, T> load)
     {
-        foreach (string folder in folders.SkipLast(1))
+        for (int index = 0; index < folders.Count; index++)
         {
+            bool last = index == folders.Count - 1;
             try
             {
-                return load(folder);
+                return load(folders[index], last && build);
             }
-            catch (ArgumentException)
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception)
+                && (!last || (build && !LaunchRoms.IsNamed(args, RomVariable, folders[index]))))
             {
-                // The next may have them.
+                // The next may have them, or the build does.
             }
         }
 
-        return load(folders.LastOrDefault());
+        return load(arg1: null, build);
     }
 
     private static Ti99Model ModelOf(JsonObject args) => (args.String("model") ?? "99-4a") switch

@@ -961,8 +961,12 @@ internal sealed class MachineSession : DisposableBase
     {
         if (Host.Running) { return; }
 
-        // The ROM folders may have changed since it was built.
-        if (!Host.RomFolders.SequenceEqual(RomFolders)) { Replace(MachineFile, Configuration, Host.Capture()); }
+        // The ROM folders may have changed since it was built. It keeps the ROMs it has while a disk's changes would be lost.
+        if (!Host.RomFolders.SequenceEqual(RomFolders) && !Host.HasUnsavedToLose)
+        {
+            Replace(MachineFile, Configuration, Host.Capture());
+        }
+
         Host.Start();
 
         // The machine's session has the journal now; what the last one kept is its own unsaved state.
@@ -1464,7 +1468,7 @@ internal sealed class MachineSession : DisposableBase
 
     /// <summary>
     ///  Gets the folders kept for ROM files to use in place of the SDK's, in the order they are looked in: a machine
-    ///  takes its ROMs from the first that has them all.
+    ///  takes its ROMs from the first that has them.
     /// </summary>
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 

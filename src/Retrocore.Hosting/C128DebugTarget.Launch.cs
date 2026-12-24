@@ -70,8 +70,10 @@ internal sealed partial class C128DebugTarget
         List<string> folders = LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract", directory);
         target.DriveRomDirectories =
         [
-            args.String("driveRomDirectory"),
-            .. folders.SelectMany(folder => (string[])[folder, DumpFolder(folder)]),
+            .. args.String("driveRomDirectory") is { } drives && !string.IsNullOrWhiteSpace(drives)
+                ? new[] { (drives, true) }
+                : [],
+            .. folders.Select(folder => (folder, LaunchRoms.IsNamed(args, "RETROCORE_C128_ROMS", folder))),
         ];
 
         try

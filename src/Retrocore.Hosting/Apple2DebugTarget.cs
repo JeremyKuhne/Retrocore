@@ -237,7 +237,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             Autostart = autostart,
             ProgrammersAid = programmersAid,
             RomDumps = dumps,
-            FirmwareRoms = model.IsIIe() ? null : FirmwareRomDirectory(model, dumps, args.String("firmwareCardRoms"))
+            FirmwareRoms = model.IsIIe() ? null : FirmwareRomDirectory(args, model, dumps)
         };
 
         // Slot 0 of a II or II Plus: the II Plus's language card unless the launch says otherwise, or the firmware
@@ -360,15 +360,22 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _ => "IIe"
     };
 
-    // Where a firmware card's ROMs are: the other model's dumps, given, or named by its variable, or in its folder
+    // Where a firmware card's ROMs are: the other model's dumps, given, in one of the user's folders when the launch names
+    // none for the board, or named by its variable, or in its folder
     // beside this model's (APPLE II+ beside APPLE II, as the dumps and the cache lay them out), when the board's ROMs
     // are dumps. The card is the other model's board ROMs, so it follows the board: on the SDK's build, the card is
     // the SDK's build too, and a folder beside that does not hold the other model's chips is passed over for it.
-    private static string? FirmwareRomDirectory(Apple2Model model, string? dumps, string? given)
+    private static string? FirmwareRomDirectory(JsonObject args, Apple2Model model, string? dumps)
     {
+        string? given = args.String("firmwareCardRoms");
         Apple2Model other = model == Apple2Model.II ? Apple2Model.IIPlus : Apple2Model.II;
         if (!string.IsNullOrWhiteSpace(given)) { return given; }
         if (dumps is null) { return null; }
+        if (string.IsNullOrWhiteSpace(args.String("romDirectory")) && LaunchRoms.UserFolders(args).FirstOrDefault(Holds) is { } kept)
+        {
+            return kept;
+        }
+
         if (Environment.GetEnvironmentVariable(RomVariable(other)) is { } named && !string.IsNullOrWhiteSpace(named))
         {
             return named;
@@ -378,15 +385,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (Path.GetDirectoryName(folder) is not { } parent) { return null; }
 
         string beside = Path.Join(parent, other == Apple2Model.IIPlus ? "APPLE II+" : "APPLE II");
-        try
-        {
-            Apple2Roms.LoadFirmwareCard(other, beside);
-            return beside;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            return null;
-        }
+        return Holds(beside) ? beside : null;
+
+        bool Holds(string candidate) =>
+            LaunchRoms.LoadFrom(candidate, named: false, from => Apple2Roms.LoadFirmwareCard(other, from)) is not null;
     }
 
     /// <summary>

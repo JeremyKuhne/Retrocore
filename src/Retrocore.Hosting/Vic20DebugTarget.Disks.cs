@@ -103,7 +103,15 @@ internal sealed partial class Vic20DebugTarget
     internal void LaunchDisks(JsonObject args, List<string> folders)
     {
         DiskRoms = LoadDiskRoms(args.String("driveRomDirectory"));
-        foreach ((string found, Cbm1541Roms roms) in folders.SelectMany(LoadDiskRoms)) { DiskRoms.TryAdd(found, roms); }
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, "RETROCORE_VIC20_ROMS", folder);
+            foreach ((string found, Cbm1541Roms roms) in LaunchRoms.LoadFrom(folder, named, LoadDiskRoms) ?? [])
+            {
+                DiskRoms.TryAdd(found, roms);
+            }
+        }
+
         string model = args.String("diskModel") ?? "1541";
         if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 1541 or 1540."); }
 

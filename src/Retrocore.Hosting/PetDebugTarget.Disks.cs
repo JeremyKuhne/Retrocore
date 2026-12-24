@@ -97,7 +97,15 @@ internal sealed partial class PetDebugTarget
     internal void LaunchDisks(JsonObject args, List<string> folders)
     {
         DiskRoms = LoadDiskRoms(args.String("driveRomDirectory"));
-        foreach ((string found, Cbm4040Roms roms) in folders.SelectMany(LoadDiskRoms)) { DiskRoms.TryAdd(found, roms); }
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, "RETROCORE_PET_ROMS", folder);
+            foreach ((string found, Cbm4040Roms roms) in LaunchRoms.LoadFrom(folder, named, LoadDiskRoms) ?? [])
+            {
+                DiskRoms.TryAdd(found, roms);
+            }
+        }
+
         string model = args.String("diskModel") ?? "4040";
         if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 4040 or 2040."); }
 

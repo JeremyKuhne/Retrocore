@@ -284,7 +284,7 @@ internal sealed partial class StDebugTarget
                 () => (TosChip(args, directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
                 Needed(model)),
             () => (null, null),
-            holds: directory => HasTosDump(directory, model, tos)).Roms;
+            holds: roms => roms.Item1 is not null).Roms;
 
         // Built out here, so that an error in a source isn't taken for one in the dumps.
         string? sources = args.FullPath("sdkRoms");

@@ -395,7 +395,7 @@ public sealed class DesktopOpenFileTests
 
     /// <summary>
     ///  A folder of ROM files is kept once it has a machine's, and serves each machine whose ROMs it has, from the
-    ///  machine's next start, unless its configuration chooses its own.
+    ///  machine's next start.
     /// </summary>
     [TestMethod]
     public void RomFoldersServeEveryMachine()
@@ -418,9 +418,11 @@ public sealed class DesktopOpenFileTests
 
             // The machine on show was built before, so it takes them as it starts.
             session.Host.RomFolders.Should().BeEmpty();
+            session.Host.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("The SDK's build");
             session.Host.SoundOn = false;
             session.Start();
             session.Host.RomFolders.Should().Equal(ti, mac);
+            session.Host.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("MAME's", "it runs the dumps");
             session.Stop();
             session.RemoveRomFolder(ti);
             session.RomFolders.Should().Equal(mac);

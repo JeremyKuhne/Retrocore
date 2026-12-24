@@ -1102,6 +1102,25 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets the devices whose media have changes that can be saved and are not.
+    /// </summary>
+    internal IReadOnlyList<DeviceState> Unsaved =>
+        [.. DeviceStates().Where(device => device.Media?.Changed == true && device.Can(MediaOperations.Save))];
+
+    /// <summary>
+    ///  Gets whether any disk has changes not saved to its image, in a drive or ejected from one by the machine.
+    /// </summary>
+    internal bool HasUnsaved => Unsaved.Count != 0 || UnsavedEjected().Count != 0;
+
+    /// <summary>
+    ///  Gets whether setting the machine up again would lose a disk's or tape's changes: one the recovery journal cannot
+    ///  keep, or any when it keeps none.
+    /// </summary>
+    internal bool HasUnsavedToLose => KeepsChanges
+        ? Unsaved.Any(device => !Keeps(device.Id)) || UnsavedEjected(unkept: true).Count != 0
+        : HasUnsaved;
+
+    /// <summary>
     ///  Gets whether the recovery journal keeps the changed medium in a drive: one read from an image, in a drive the
     ///  machine can put it back in. A disk the machine ejected is kept when it was read from an image
     ///  (<see cref="UnsavedEjected"/>).

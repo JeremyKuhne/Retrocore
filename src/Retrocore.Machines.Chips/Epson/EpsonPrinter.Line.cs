@@ -38,7 +38,7 @@ public abstract partial class EpsonPrinter
     private protected readonly List<LineItem> _line = [];
 
     // The pins that strike in each column of the paper's grid, by how many of the paper's steps below the line the head
-    // passes and by the inks that it strikes through, the lightest first. Pictures are apart.
+    // passes and by the inks that it strikes through, with yellow before what it mixes with. Pictures are apart.
     private readonly SortedDictionary<(int Steps, PrinterInk Ink, bool IsPicture), ushort[]> _passes = [];
     private readonly Stack<ushort[]> _blankPasses = [];
 
@@ -219,8 +219,13 @@ public abstract partial class EpsonPrinter
     private void PassOver(ReadOnlySpan<LineItem> line)
     {
         long work = 0;
+        bool isOnLine = false;
+        bool isDouble = false;
         foreach (LineItem item in line)
         {
+            // Of tall characters alone there are no dots in the pass between their two.
+            isOnLine |= (item.Styles & LineStyles.Tall) == 0;
+            isDouble |= (item.Styles & LineStyles.DoubleStrike) != 0;
             work += item.Work;
             if (item.Character is { } character)
             {
@@ -235,6 +240,10 @@ public abstract partial class EpsonPrinter
                     item.Ink);
             }
         }
+
+        // The head passes over blanks too, in the ink of what else is there.
+        if (isOnLine) { PassOnce(0); }
+        if (isDouble) { PassOnce(1); }
 
         // With one way to print, the head first goes back.
         if (IsOneWay) { work += Math.Max(0, line[^1].Place + line[^1].Width - line[0].Place); }
@@ -261,6 +270,11 @@ public abstract partial class EpsonPrinter
         if (GoesBackAfterPasses && place != 0) { Feed(-place); }
         else { _sag += place; }
         _paper.TearOff();
+
+        void PassOnce(int steps)
+        {
+            if (!_passes.Keys.Any(pass => pass.Steps == steps)) { Passes(steps, PrinterInk.Black); }
+        }
     }
 
     private void Pass(ushort[] pins, PrinterInk ink, bool isPicture)

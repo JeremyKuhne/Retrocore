@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   <b>The JX-80</b> is an FX-80 with a ribbon of four colors. Epson's <i>JX-80 Color Printer Quick Reference</i> card
-///   and the ESC/P manual (T-23 to T-35 and F-112) give it the FX-80's commands, speed and switches, and beyond them
+///   and the ESC/P manual (T-24 to T-36 and F-112) give it the FX-80's commands, speed and switches, and beyond them
 ///   <c>ESC r</c> for the color and two more languages for <c>ESC R</c>; its User's Manual wasn't found. The printer
 ///   moves the ribbon up and down, and prints a mixed color twice, the lighter ink first (<i>Creative Computing</i>,
 ///   September 1985). Here the head passes over a line once for each ink that is in it. None of these says how long

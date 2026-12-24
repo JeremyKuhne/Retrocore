@@ -544,6 +544,7 @@ public class FxPrinterTests
         Time(Fx80, $"\eE{line}\r").Should().BeInRange(1.01, 1.03);
         Time(Fx80, $"\eG{line}\r").Should().BeInRange(1.01, 1.04);
         Time(Fx80, $"\es1{line}\r").Should().BeInRange(1.01, 1.03);
+        Time(Fx80, $"\e-1{new string(' ', 80)}\r").Should().BeInRange(1.01, 1.05, "the underline has its own pass");
         Time(Jx80, line + "\r").Should().BeInRange(0.51, 0.53);
         Time(Jx80, $"\er\u0004{line}\r").Should().BeInRange(0.51, 0.53);
         Time(Jx80, $"\er\u0006{line}\r").Should().BeInRange(1.01, 1.03, "green is yellow and cyan");
@@ -599,7 +600,7 @@ public class FxPrinterTests
         sheet.Text.Select(text => text.Ink).Should().Equal([.. inks, inks[6], inks[0]]);
 
         // Each kind of dots is in its color, and the lightest ink is on the paper first.
-        sheet = Sheet(Jx80, "\er\u0005\eK\u0001\0\u0001\er\0\eK\u0001\0\u0001\n");
+        sheet = Sheet(Jx80, "\eK\u0001\0\u0001\er\u0005\eK\u0001\0\u0001\n");
         sheet.Strikes.Select(strike => (strike.Ink, strike.IsPicture)).Should().Equal((inks[5], true), (inks[0], true));
         foreach (string styles in (string[])["\e-1", "\eS0", "\eG", "\eE\eW1"])
         {

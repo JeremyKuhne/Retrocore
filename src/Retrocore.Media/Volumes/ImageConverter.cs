@@ -113,6 +113,7 @@ public static class ImageConverter
         IReadOnlyList<ConversionTarget> targets = reading.Format switch
         {
             "WOZ" => DiskII(WozDisk.Load(image, writable: true), HasMeta(image) ? MetaNote : null),
+            NibImage.Name => DiskII(NibImage.Read(image)),
             "DOS order" => DiskII(Sectors(image, "DO")),
             "ProDOS order" => DiskII(Sectors(image, "PO")),
             "D13" => DiskII(Sectors(image, "D13")),

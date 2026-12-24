@@ -237,7 +237,7 @@ internal static class StartFile
             _ => (extension, image.Length) switch
             {
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
-                ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) => "apple2-iie-enhanced",
+                ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) or ("nib", NibImage.Length) => "apple2-iie-enhanced",
                 ("dsk", 337_568 or 337_664) => "altair",
                 ("dsk", 256_256) => "imsai",
                 _ => null,

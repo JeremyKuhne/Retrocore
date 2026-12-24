@@ -40,7 +40,9 @@ internal static class RawDisks
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
             case "WOZ":
-                return Woz(image);
+                return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
+            case NibImage.Name:
+                return Woz(format, NibImage.Read(image), save: null);
             case "2MG":
                 return TwoMg(image);
             case "DiskCopy 4.2":
@@ -238,10 +240,9 @@ internal static class RawDisks
     private static int DataLength(byte[] image) =>
         (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(0x40)), (uint)(image.Length - DiskCopyImage.HeaderSize));
 
-    // A WOZ's sectors are read from its tracks. A track with none is not formatted, or a protected disk's own.
-    private static RawDisk Woz(byte[] image)
+    // A WOZ's or NIB's sectors are read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Woz(string format, WozDisk disk, Func<byte[], byte[], int, byte[]>? save)
     {
-        WozDisk disk = WozDisk.Load(image);
         SectorImage sixteen = SectorDiskReader.Decode(disk, proDosOrder: false);
         SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
         bool isThirteen = thirteen.SectorsRead > sixteen.SectorsRead;
@@ -252,12 +253,12 @@ internal static class RawDisks
         int tracks = Math.Max(DosDisk.TrackCount, read.Found.Index().LastOrDefault(track => track.Item != 0).Index + 1);
         int perTrack = isThirteen ? 13 : AppleSectors;
         return Flat(
-            "WOZ",
+            format,
             read.Bytes,
             Tracks(read.Tracks, perTrack, DosDisk.SectorSize)
                 .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
-            isThirteen ? null : (before, changed, _) => WozSectors.Replace(image, before, changed),
+            isThirteen ? null : save,
             full: tracks * AppleSectors * DosDisk.SectorSize);
     }
 

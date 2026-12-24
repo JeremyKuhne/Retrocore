@@ -62,7 +62,7 @@ internal sealed class Drive8050Layout(int sides) : CommodoreLayout
     internal override int MapBytes => 4;
 
     /// <inheritdoc/>
-    internal override bool HasSideGroups => true;
+    internal override bool HasSideGroups => sides == 2;
 
     /// <inheritdoc/>
     internal override int SectorsOn(int track) => SectorsOnTrack(track);
@@ -73,7 +73,7 @@ internal sealed class Drive8050Layout(int sides) : CommodoreLayout
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The second sector of an 8050's table says that it ends at track 77, and an 8250 keeps to that.
+    ///   The second sector of an 8050's table says that it ends before track 78, and an 8250 keeps to that.
     ///  </para>
     /// </remarks>
     internal override int LastTrack(ReadOnlySpan<byte> sectors) =>

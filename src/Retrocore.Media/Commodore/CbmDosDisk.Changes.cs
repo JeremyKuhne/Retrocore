@@ -34,7 +34,7 @@ public sealed partial class CbmDosDisk
         character is (>= ' ' and <= '_' and not ('"' or ',' or ':' or '*' or '?' or '=')) or (> (char)Padding and <= (char)0xFF);
 
     /// <summary>
-    ///  Gets the sectors of the disk's header, which has its table of what is free, and of its directory.
+    ///  Gets the sectors of the disk's header, its table of what is free and its directory.
     /// </summary>
     internal IReadOnlySet<int> DirectorySectors =>
         new HashSet<int>(

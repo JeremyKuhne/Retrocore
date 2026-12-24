@@ -18,7 +18,9 @@ internal static class CommodoreVolumes
     /// <param name="image">The disk's sectors in order, and after them any error codes.</param>
     /// <param name="layout">How the sectors are numbered.</param>
     /// <param name="isBad">Whether a sector did not read, or is marked damaged.</param>
-    /// <param name="save">Makes the image of the disk from its new sectors.</param>
+    /// <param name="save">
+    ///  Makes the image of the disk from its new sectors, or null for a format that is only read.
+    /// </param>
     /// <returns>
     ///  The disk's volume, and one for each partition that has a directory, or none when the disk has no header of the
     ///  layout's DOS.
@@ -26,22 +28,26 @@ internal static class CommodoreVolumes
     internal static IReadOnlyList<IMediaVolume> Read(ReadOnlySpan<byte> image, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
     {
         if (!layout.HasHeader(image)) { return []; }
-        CbmDosDisk disk = CbmDosDisk.From(image, layout);
-        List<IMediaVolume> volumes = [Read(disk, layout, isBad, save)];
+        byte[] sectors = image.ToArray();
+        List<IMediaVolume> volumes = [];
+        HashSet<int> seen = [];
+        Add(layout);
+        return volumes;
 
-        // A partition can have partitions. Each is smaller than what it is in, so there is an end to them.
-        foreach (CbmDosFile file in disk.Files)
+        // A partition can have partitions. Each is read once, however many entries of a damaged disk lead to it.
+        void Add(CommodoreLayout part)
         {
-            if ((layout as Drive1581Layout)?.Partition(file) is { } inner)
+            if (!seen.Add(part.DirectoryTrack) || !part.HasHeader(sectors)) { return; }
+            CbmDosDisk disk = CbmDosDisk.From(sectors, part);
+            volumes.Add(Read(disk, part, isBad, save));
+            foreach (CbmDosFile file in disk.Files)
             {
-                volumes.AddRange(Read(image, inner, isBad, save));
+                if ((part as Drive1581Layout)?.Partition(file) is { } inner) { Add(inner); }
             }
         }
-
-        return volumes;
     }
 
-    private static CommodoreFiles Read(CbmDosDisk disk, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
+    private static IMediaVolume Read(CbmDosDisk disk, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
     {
         FlatVolume volume = new(layout.System, disk.Name, new(disk.BlocksFree, disk.Blocks, CbmDosDisk.BlockData, "blocks"));
         if (disk.DirectoryProblem is { } broken) { volume.Report(broken); }
@@ -69,7 +75,7 @@ internal static class CommodoreVolumes
                 problem = exception.Message;
             }
 
-            string type = CommodoreFiles.TypeName(file.Type);
+            string type = file.IsPartition ? "CBM" : CommodoreFiles.TypeName(file.Type);
             volume.Add(
                 new(
                     file.Name,
@@ -85,6 +91,6 @@ internal static class CommodoreVolumes
                 $"{file.Name}.{type.TrimStart('$').ToLowerInvariant()}");
         }
 
-        return new CommodoreFiles(volume, entries, disk.ToD64(), layout, isBad, save);
+        return save is null ? volume : new CommodoreFiles(volume, entries, disk.ToD64(), layout, isBad, save);
     }
 }

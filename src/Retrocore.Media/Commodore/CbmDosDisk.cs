@@ -32,15 +32,16 @@ namespace Retrocore.Media.Commodore;
 ///   A file is a chain of blocks, each its next track and sector and 254 bytes; the last block's track is 0 and its
 ///   sector byte is the index of its last byte. A program file's first two bytes are its load address, as in a
 ///   <c>.prg</c> file. Blocks are taken from the track nearest the directory with a free sector, 17, then 19, 16, 20
-///   and outwards, ten sectors apart within a track, or six on a 1571's disk, and directory sectors three apart, the 1541's intervals, though
-///   not its exact order. Any order reads; it changes only how long a read waits for the next block to come round. A
-///   file holds at least a byte: how the DOS writes and reads back an empty one is not checked here.
+///   and outwards, ten sectors apart within a track, or six on a 1571's disk, and directory sectors three apart, the
+///   1541's intervals, or on the larger drives' disks one after another, though not in the DOS's exact order. Any order
+///   reads; it changes only how long a read waits for the next block to come round. A file holds at least a byte: how
+///   the DOS writes and reads back an empty one is not checked here.
 ///  </para>
 /// </remarks>
 public sealed partial class CbmDosDisk
 {
     /// <summary>
-    ///  The directory's track.
+    ///  The directory's track on a disk of 35 tracks, or a 1571's of two sides.
     /// </summary>
     public const int DirectoryTrack = 18;
 
@@ -149,7 +150,7 @@ public sealed partial class CbmDosDisk
     internal static CbmDosDisk From(ReadOnlySpan<byte> sectors, CommodoreLayout layout) => new(sectors[..layout.Size].ToArray(), layout);
 
     /// <summary>
-    ///  Gets the last track that the file system has: of a disk of two sides, the first side's when its header has one.
+    ///  Gets the last track that the file system has. A disk of two sides can have one that is on the first alone.
     /// </summary>
     internal int Tracks => _layout.LastTrack(_sectors);
 

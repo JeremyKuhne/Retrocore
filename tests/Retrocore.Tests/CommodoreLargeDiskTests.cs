@@ -145,6 +145,21 @@ public sealed class CommodoreLargeDiskTests
     }
 
     /// <summary>
+    ///  A partition that several entries lead to is one volume, and a format that is only read has volumes that are.
+    /// </summary>
+    [TestMethod]
+    public void APartitionIsReadOnce()
+    {
+        byte[] image = Partitioned();
+        Span<byte> directory = image.AsSpan(Offset(40, 3), SectorSize);
+        directory[2..32].CopyTo(directory[34..]);
+        Volumes(image, 2);
+
+        IReadOnlyList<IMediaVolume> read = CommodoreVolumes.Read(image, Drive1581Layout.Disk, _ => false, save: null);
+        read.Should().HaveCount(2).And.NotContain(volume => volume is IEditableVolume);
+    }
+
+    /// <summary>
     ///  A partition that has no directory is only its sectors, and one that says it leaves the disk has a problem.
     /// </summary>
     [TestMethod]

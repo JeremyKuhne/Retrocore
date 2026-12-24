@@ -13,8 +13,8 @@ namespace Retrocore.Media.Commodore;
 /// <remarks>
 ///  <para>
 ///   On the disk they are in double density (MFM), two in each of a track's ten 512-byte sectors, 1 to 10 on each side.
-///   Sectors 0 to 19 are where the ID field says side 0, and 20 to 39 where it says side 1 (the 1581 User's Guide's
-///   appendix C). The drive's head for side 0 is the one that other computers call side 1: its processor's side line goes to
+///   Sectors 0 to 19 are where the ID field says side 0, and 20 to 39 where it says side 1 (the DOS Reference
+///   Guide in The 1581 Toolkit, chapter 2). The drive's head for side 0 is the one that other computers call side 1: its processor's side line goes to
 ///   the mechanism's pin 32 through a buffer that does not invert it (the service manual, 314982-01, schematic 252380), and
 ///   the line is low for side 0, where the pin is high for the lower head. So an image that has the sides of the
 ///   mechanism, as a DMK or IMD does, has the two exchanged. A disk is read by its ID fields, on whichever side they are.

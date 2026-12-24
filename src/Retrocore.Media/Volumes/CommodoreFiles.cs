@@ -28,7 +28,7 @@ internal sealed class CommodoreFiles(
     byte[] sectors,
     CommodoreLayout layout,
     Func<int, bool> isBad,
-    Func<byte[], byte[]>? image) : SectorFiles(files), IRecoverableVolume
+    Func<byte[], byte[]> image) : SectorFiles(files), IRecoverableVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(CbmDosDisk.MaximumNameLength, CbmDosDisk.IsNameCharacter, fromLetter: false);
 
@@ -119,7 +119,7 @@ internal sealed class CommodoreFiles(
     protected override byte[] Sector(int index) => sectors.AsSpan(index * GcrLayout.SectorSize, GcrLayout.SectorSize).ToArray();
 
     /// <inheritdoc/>
-    protected override byte[] WithSector(int index, byte[] contents) => Image(With(sectors, index * GcrLayout.SectorSize, contents));
+    protected override byte[] WithSector(int index, byte[] contents) => image(With(sectors, index * GcrLayout.SectorSize, contents));
 
     /// <inheritdoc/>
     public override SectorMap Map()
@@ -227,7 +227,6 @@ internal sealed class CommodoreFiles(
         CbmDosFileType.Program => "PRG",
         CbmDosFileType.User => "USR",
         CbmDosFileType.Relative => "REL",
-        CbmDosFileType.Partition => "CBM",
         _ => $"${(int)type:X2}"
     };
 
@@ -283,7 +282,7 @@ internal sealed class CommodoreFiles(
 
     private static void CheckOwn(CbmDosFile file, string what)
     {
-        if (file.HasMore || (what == "replaced" && file.Type is CbmDosFileType.Relative or CbmDosFileType.Partition))
+        if (file.HasMore || (what == "replaced" && (file.IsPartition || file.Type == CbmDosFileType.Relative)))
         {
             string why = file.HasMore
                 ? "has more than Commodore's DOS gives a file, as one of GEOS does"
@@ -311,10 +310,6 @@ internal sealed class CommodoreFiles(
         CheckWhole();
         CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
         change(disk);
-        return Image(disk.ToD64());
+        return image(disk.ToD64());
     }
-
-    private byte[] Image(byte[] changed) => image is null
-        ? throw new NotSupportedException("Retrocore only reads this image's format. Convert it to another to change it.")
-        : image(changed);
 }

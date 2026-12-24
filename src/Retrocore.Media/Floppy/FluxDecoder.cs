@@ -52,7 +52,9 @@ public static class FluxDecoder
     ///  and 2000 for MFM, 250; half those on an 8-inch or high-density disk.
     /// </param>
     /// <param name="doubleDensity">Whether to look for MFM, rather than FM.</param>
-    /// <returns>The sectors in the order they pass the head, every ID field included.</returns>
+    /// <returns>
+    ///  The sectors in the order they pass the head: every whole ID field, but an FM one with a bad CRC and no zeros before it.
+    /// </returns>
     public static IReadOnlyList<FluxSector> Decode(ReadOnlySpan<int> intervals, double tickNanoseconds, double cellNanoseconds, bool doubleDensity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickNanoseconds);

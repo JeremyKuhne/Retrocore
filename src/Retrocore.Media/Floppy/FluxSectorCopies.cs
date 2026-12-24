@@ -10,7 +10,7 @@ namespace Retrocore.Media.Floppy;
 ///  The copies of one sector that a flux image's revolutions read, at one place on the track.
 /// </summary>
 /// <param name="place">
-///  Where on the track the sector is, as a fraction of a revolution from the first capture's start.
+///  Where on the track the sector is, as a fraction of a revolution from the index, or from the first capture's start when it has none.
 /// </param>
 internal sealed class FluxSectorCopies(double place) : List<FluxSector>
 {

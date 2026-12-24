@@ -17,7 +17,8 @@ namespace Retrocore.Media.Floppy;
 ///   its revolutions' together: a sector is one copy a revolution read, matched to the others by its ID and its place
 ///   on the track; the first copy whose data CRC matched is taken, and when none did, the copy most revolutions agree
 ///   on, the first read on a tie, which reads with a CRC error. An ID field that never read with a good CRC, or that
-///   no data field followed, is left out and counted (<see cref="FluxTrack"/>).
+///   no data field followed, is left out and counted (<see cref="FluxTrack"/>), but for one in a density that no
+///   sector of the track reads in when others read in the other: that is the other's data looking like a mark.
 ///  </para>
 ///  <para>
 ///   A drive of 80 tracks steps twice for each track of a 40-track disk, so the disk's track 1 is where it reads its

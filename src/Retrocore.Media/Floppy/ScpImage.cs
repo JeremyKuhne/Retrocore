@@ -110,7 +110,7 @@ public sealed class ScpImage
     }
 
     /// <summary>
-    ///  Gets whether an image is of a floppy disk in SCP: its signature, and a first track that the table gives.
+    ///  Gets whether an image is of a floppy disk in SCP: its signature, and the first track, if any, that the table gives.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <returns>Whether it is SCP.</returns>

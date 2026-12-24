@@ -226,6 +226,69 @@ public class CommodoreTapeVolumeTests
     }
 
     /// <summary>
+    ///  A tape whose first copies start badly, or are cut, is read and changed as the machine reads it.
+    /// </summary>
+    [TestMethod]
+    public void ABadStartOrASilenceIsRead()
+    {
+        // The leader's last pulse ran into the first marker, on a header.
+        int[] other = [.. CommodoreTapeBuilder.FromPrg("OTHER", s_basic).Pulses];
+        int[] pulses = [.. CommodoreTapeBuilder.FromPrg("BORDER", s_code).Pulses];
+        int joint = CommodoreTapeBuilder.HeaderLeader;
+        int[] merged = [.. pulses[..(joint - 1)], pulses[joint - 1] + pulses[joint], .. pulses[(joint + 1)..]];
+
+        // And one whose first copy does not read at all.
+        int[] unread = [.. pulses];
+        unread.AsSpan(joint, (9 + 192) * 20).Fill(CommodoreTapeBuilder.Medium);
+        foreach (int[] each in (int[][])[merged, unread])
+        {
+            byte[] image = TapFormat.Write([.. other, .. each]);
+            ITapeVolume volume = Open(image);
+            Names(volume).Should().Equal("OTHER", "BORDER");
+            volume.List().Where(file => file.Problem is not null).Should().BeEmpty();
+            volume.Delete("OTHER")[TapFormat.HeaderLength..].Should().Equal(TapFormat.Write(each)[TapFormat.HeaderLength..]);
+            byte[] renamed = Open(volume.Delete("OTHER")).Rename("BORDER", "NEW");
+            renamed.Length.Should().BeInRange(TapFormat.HeaderLength + pulses.Length - 2, TapFormat.HeaderLength + pulses.Length);
+        }
+
+        // A copy that is cut after bytes that add up to nothing is not the block.
+        byte[] zeros = [0x00, 0xC0, .. new byte[40], .. Enumerable.Range(1, 60).Select(index => (byte)index)];
+        pulses = [.. CommodoreTapeBuilder.FromPrg("ZEROS", zeros).Pulses];
+        const int Copy = (9 + 100 + 1) * 20;
+        int second = pulses.Length - 80 - Copy;
+        int first = second - 79 - 2 - Copy;
+        Range(Cut(pulses, first, 30)).Should().Equal(zeros);
+
+        // One more pulse of noise is no byte.
+        int noise = first + (20 * 20);
+        int[] noisy = [.. pulses];
+        noisy.AsSpan(second + (30 * 20) + 4, 8).Fill(CommodoreTapeBuilder.Short);
+        Range([.. noisy[..noise], 100, .. noisy[noise..]]).Should().Equal(zeros);
+
+        // Two that are cut give the longer one's bytes.
+        MediaFile cut = Open(TapFormat.Write(Cut(Cut(pulses, second, 60), first, 10))).List().Should().ContainSingle().Subject;
+        cut.Problem.Should().Be("It is cut short.");
+        cut.Length.Should().Be(2 + 60);
+
+        // A byte of a data file that did not read is not its end.
+        ITapeVolume data = Open(Open(Blank("tape-c64", ".tap")).Write("NOTES", "HELLO"u8, Typed("SEQ")));
+        byte[] bytes = data.Write("NOTES", "HELLO"u8, Typed("SEQ"), overwrite: true);
+        const int Block = (9 + 192 + 1) * 20;
+        int end = bytes.Length - 80 - Block;
+        bytes.AsSpan(end + (11 * 20) + 4, 8).Fill(0x2B);
+        bytes.AsSpan(end - 79 - 2 - Block + (11 * 20) + 4, 8).Fill(0x2B);
+        data = Open(bytes);
+        data.List()[0].Problem.Should().Contain("did not read");
+        data.Read("NOTES").Should().Equal((byte)'H', 0, (byte)'L', (byte)'L', (byte)'O');
+
+        static byte[] Range(int[] pulses) => Open(TapFormat.Write(pulses)).Read("ZEROS");
+
+        // Silence from a byte of a copy's data to its end.
+        static int[] Cut(int[] pulses, int copy, int length) =>
+            [.. pulses[..(copy + ((9 + length) * 20))], 90_000, .. pulses[(copy + Copy)..]];
+    }
+
+    /// <summary>
     ///  Sound that is fast, slow, noisy, upside down or of few samples reads, and takes a new file.
     /// </summary>
     /// <param name="speed">How long its pulses are, in hundredths.</param>

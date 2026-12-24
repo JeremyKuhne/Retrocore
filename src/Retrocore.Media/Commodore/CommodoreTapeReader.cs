@@ -56,6 +56,9 @@ internal static class CommodoreTapeReader
     private const int Trailer = 80;
     private const int BytePulses = 20;
 
+    // How many short pulses in a row are taken for a trailer.
+    private const int TrailerRun = 12;
+
     // The shortest run of like pulses taken for a leader. The kernal needs 16, and the one between two copies has 79.
     private const int LeaderRun = 24;
 
@@ -180,13 +183,13 @@ internal static class CommodoreTapeReader
             index++;
             end = block.End;
             problem ??= Damage(block);
-            ReadOnlySpan<byte> bytes = block.Data.AsSpan(1);
+            byte[] bytes = block.Data[1..];
             bool isLast = index + 1 == blocks.Count
                 || blocks[index + 1].Data.Length != CommodoreTapeBuilder.HeaderLength
                 || blocks[index + 1].Data[0] != DataBlock;
 
-            // The buffer keeps what it had after the zero.
-            int zero = isLast ? bytes.IndexOf((byte)0) : -1;
+            // The buffer keeps what it had after the zero. A byte that did not read is none.
+            int zero = isLast ? Array.FindIndex([.. bytes.Index()], each => each.Item == 0 && !block.Lost.Contains(each.Index + 1)) : -1;
             isClosed = zero >= 0;
             contents.AddRange(isClosed ? bytes[..zero] : bytes);
         }
@@ -204,9 +207,10 @@ internal static class CommodoreTapeReader
     private static string? Damage(CommodoreTapeBlock block) => block switch
     {
         { IsWhole: true } => null,
-        { Lost: 0 } => "It has a bad checksum.",
-        { Lost: 1 } => "A byte of it did not read, and is zero here.",
-        _ => $"{block.Lost:N0} bytes of it did not read, and are zeros here."
+        { IsCut: true } => "It is cut short.",
+        { Lost: [] } => "It has a bad checksum.",
+        { Lost: [_] } => "A byte of it did not read, and is zero here.",
+        _ => $"{block.Lost.Length:N0} bytes of it did not read, and are zeros here."
     };
 
     /// <summary>
@@ -217,7 +221,7 @@ internal static class CommodoreTapeReader
     internal static List<CommodoreTapeBlock> Blocks(int[] pulses)
     {
         List<CommodoreTapeBlock> blocks = [];
-        (int Start, int End, int[] Bytes)? first = null;
+        (int Start, int End, CommodoreTapeCopy Copy)? first = null;
         int floor = 0;
         int at = 0;
         while (Leader(pulses, at) is { } leader)
@@ -225,9 +229,11 @@ internal static class CommodoreTapeReader
             at = leader.End;
             if (Copy(pulses, at, leader.Short) is not { } copy) { continue; }
 
-            // Before a second copy is the trailer of the first, and what did not read of that one's end.
-            int longest = (copy.Bytes.Length * BytePulses) + (2 * Trailer);
-            (int Start, int End, int[] Bytes)? pair = !copy.IsFirst && at - first?.End <= longest ? first : null;
+            // Before a second copy is the trailer of the first, and what did not read of that one's end, but no other
+            // block's leader.
+            (int Start, int End, CommodoreTapeCopy Copy)? pair =
+                !copy.IsFirst && first is { } other && !HasLeader(pulses, other.End, leader.Start, leader.Short) ? first : null;
+
             if (first is { } alone && pair is null) { AddFirst(alone, leader.Start); }
             first = null;
             int end = copy.End;
@@ -240,42 +246,82 @@ internal static class CommodoreTapeReader
             at = copy.IsFirst ? copy.End : end;
             if (pair is { } before)
             {
-                if (copy.Bytes.Length < before.Bytes.Length)
+                if (copy.IsCut || copy.Bytes.Length < before.Copy.Bytes.Length)
                 {
                     // The rest of a copy that did not read to its end is this block's too.
-                    int whole = leader.End + ((Countdown + before.Bytes.Length) * BytePulses) + Trailer;
+                    int whole = leader.End + ((Countdown + Math.Max(copy.Bytes.Length, before.Copy.Bytes.Length)) * BytePulses) + Trailer;
                     end = Math.Max(end, Math.Min(whole, Leader(pulses, end)?.Start ?? pulses.Length));
                     at = end;
                 }
 
-                Add(before.Start, end, before.Bytes, copy.Bytes);
+                Add(before.Start, end, before.Copy, copy);
                 continue;
             }
 
-            int start = Back(pulses, leader.Start, floor, leader.Short);
-            if (copy.IsFirst) { first = (start, end, copy.Bytes); }
-            else { Add(start, end, copy.Bytes, second: null); }
+            // Before a second copy alone is a first one that did not read, and then the block's leader.
+            int back = copy.IsFirst
+                ? leader.Start
+                : BeforeFirst(pulses, leader.Start, floor, copy.Bytes.Length, leader.Short);
+
+            int start = Back(pulses, back, floor, leader.Short);
+            if (copy.IsFirst) { first = (start, end, copy); }
+            else { Add(start, end, copy, second: null); }
         }
 
         if (first is { } last) { AddFirst(last, pulses.Length); }
         return blocks;
 
         // A second copy that did not read at all is the block's too.
-        void AddFirst((int Start, int End, int[] Bytes) copy, int limit)
+        void AddFirst((int Start, int End, CommodoreTapeCopy Copy) found, int limit)
         {
-            int whole = copy.End + ((Countdown + copy.Bytes.Length) * BytePulses) + Trailer;
-            Add(copy.Start, Math.Max(copy.End, Math.Min(whole, limit)), copy.Bytes, second: null);
+            int whole = found.End + ((Countdown + found.Copy.Bytes.Length) * BytePulses) + Trailer;
+            Add(found.Start, Math.Max(found.End, Math.Min(whole, limit)), found.Copy, second: null);
         }
 
-        void Add(int start, int end, int[] one, int[]? second)
+        void Add(int start, int end, CommodoreTapeCopy one, CommodoreTapeCopy? second)
         {
-            (byte[] data, int lost, bool isWhole) = Merge(one, second);
-            blocks.Add(new(start, end, data, lost, isWhole));
+            CommodoreTapeCopy best = Merge(one, second);
+
+            // The last byte of one that is cut is no checksum.
+            bool isCut = best is { IsCut: true, IsWhole: false };
+            int[] bytes = isCut ? best.Bytes : best.Bytes[..^1];
+            int[] lost = [.. bytes.Index().Where(each => each.Item < 0).Select(each => each.Index)];
+            blocks.Add(new(start, end, [.. bytes.Select(value => (byte)Math.Max(value, 0))], lost, best.IsWhole, isCut));
             floor = end;
         }
     }
 
-    // The next run of like pulses, with the length of its last ones, that a longer one ends.
+    // Whether a stretch has more short pulses in long runs than follow a first copy.
+    private static bool HasLeader(int[] pulses, int start, int end, double unit)
+    {
+        int run = 0;
+        int total = 0;
+        for (int at = start; at < end; at++)
+        {
+            run = Math.Abs(pulses[at] - unit) <= unit * Alike ? run + 1 : 0;
+            if (run >= LeaderRun) { total += run == LeaderRun ? LeaderRun : 1; }
+        }
+
+        return total > Trailer;
+    }
+
+    // Where the leader ends before a first copy that did not read, or where that is looked from when there is none.
+    private static int BeforeFirst(int[] pulses, int from, int floor, int length, double unit)
+    {
+        // A pulse or two more end the copy.
+        int limit = Math.Max(floor, from - ((Countdown + length) * BytePulses) - Trailer);
+        int run = 0;
+        for (int at = from; at > limit; at--)
+        {
+            run = Math.Abs(pulses[at - 1] - unit) <= unit * Alike ? run + 1 : 0;
+            if (run == LeaderRun) { return at - 1 + LeaderRun; }
+        }
+
+        return from;
+    }
+
+    // The next run of like pulses, with the length of its last ones, that a longer one ends. A copy is also looked for
+    // some pulses on, as noise can be where it starts.
     private static (int Start, int End, double Short)? Leader(int[] pulses, int at)
     {
         const int Shortest = 150;
@@ -305,6 +351,17 @@ internal static class CommodoreTapeReader
                 return (at, end, mean);
             }
 
+            for (int start = end; start < Math.Min(end + (2 * BytePulses), pulses.Length - 1); start++)
+            {
+                if (pulses[start] >= mean * MediumLimit
+                    && pulses[start] < mean * MarkerLimit
+                    && pulses[start + 1] >= mean * ShortLimit
+                    && pulses[start + 1] < mean * MediumLimit)
+                {
+                    return (at, start, mean);
+                }
+            }
+
             at = end;
         }
 
@@ -332,21 +389,27 @@ internal static class CommodoreTapeReader
         bool IsLike(int pulse) => Math.Abs(pulse - unit) <= unit * Alike;
     }
 
-    // One copy of a block from its first marker on: its bytes, the last its checksum, or -1 for one that did not read.
-    // Null when no countdown starts it.
-    private static (bool IsFirst, int[] Bytes, int End)? Copy(int[] pulses, int at, double unit)
+    // One copy of a block from its first marker on, or null when no countdown starts it.
+    private static CommodoreTapeCopy? Copy(int[] pulses, int at, double unit)
     {
         List<int> bytes = [];
+        bool isCut = true;
         while (at + 1 < pulses.Length)
         {
             // A marker and a short pulse end the first copy, before more short ones.
             if (IsMarker(at) && IsTrailer(at + 1))
             {
                 at += 2;
+                isCut = false;
                 break;
             }
 
-            if (IsOver(at)) { break; }
+            if (IsOver(at))
+            {
+                isCut = at + TrailerRun > pulses.Length || !IsTrailer(at);
+                break;
+            }
+
             if (Byte(at) is { } value)
             {
                 bytes.Add(value);
@@ -358,7 +421,9 @@ internal static class CommodoreTapeReader
             int next = at + 1;
             while (!IsOver(next) && !(IsMarker(next) && IsTrailer(next + 1)) && Byte(next) is null) { next++; }
             int lost = (next - at + (BytePulses / 2)) / BytePulses;
-            if (lost == 0 && !IsOver(next)) { lost = 1; }
+
+            // A pulse of noise between two bytes is passed.
+            if (lost == 0 && next - at > 1 && IsMarker(at) && !IsOver(next)) { lost = 1; }
             bytes.AddRange(Enumerable.Repeat(-1, lost));
             at = next;
         }
@@ -369,7 +434,7 @@ internal static class CommodoreTapeReader
             int count = bytes[index] & 0x7F;
             if (bytes[index] < 0 || count is < 2 or > Countdown || bytes[index + 1] != bytes[index] - 1) { continue; }
             int[] data = [.. bytes.Skip(index + count)];
-            return data.Length < 2 ? null : ((bytes[index] & 0x80) != 0, data, at);
+            return data.Length < 2 ? null : new((bytes[index] & 0x80) != 0, data, at, isCut);
         }
 
         return null;
@@ -404,9 +469,8 @@ internal static class CommodoreTapeReader
 
         bool IsTrailer(int index)
         {
-            const int Run = 12;
-            if (index + Run > pulses.Length) { return true; }
-            for (int each = index; each < index + Run; each++)
+            if (index + TrailerRun > pulses.Length) { return true; }
+            for (int each = index; each < index + TrailerRun; each++)
             {
                 if (pulses[each] >= unit * ShortLimit) { return false; }
             }
@@ -415,34 +479,20 @@ internal static class CommodoreTapeReader
         }
     }
 
-    // The bytes of a block's two copies, without the checksum.
-    private static (byte[] Data, int Lost, bool IsWhole) Merge(int[] first, int[]? second)
+    // What a block's two copies give together.
+    private static CommodoreTapeCopy Merge(CommodoreTapeCopy first, CommodoreTapeCopy? second)
     {
-        if (IsWhole(first)) { return Bytes(first); }
-        if (second is null) { return Bytes(first); }
-        if (IsWhole(second)) { return Bytes(second); }
+        if (first is { IsCut: false, IsWhole: true } || second is null) { return first; }
+        if (second is { IsCut: false, IsWhole: true }) { return second; }
 
-        // One that ends early lacks the bytes from there on.
-        int length = Math.Max(first.Length, second.Length);
-        int[] both = [.. Enumerable.Range(0, length).Select(index => At(first, index) is >= 0 and int value ? value : At(second, index))];
-        if (first.Length == second.Length || IsWhole(both)) { return Bytes(both); }
-        return Bytes(second.Count(value => value < 0) < first.Count(value => value < 0) ? second : first);
+        // One that is cut short lacks the bytes from there on.
+        CommodoreTapeCopy longer = second.Bytes.Length > first.Bytes.Length ? second : first;
+        int[] both = [.. longer.Bytes.Select((_, index) => At(first, index) is >= 0 and int value ? value : At(second, index))];
+        CommodoreTapeCopy merged = longer with { Bytes = both };
+        return first.Bytes.Length == second.Bytes.Length || first.IsCut || second.IsCut || merged.IsWhole
+            ? merged
+            : second.Lost < first.Lost ? second : first;
 
-        static int At(int[] bytes, int index) => index < bytes.Length ? bytes[index] : -1;
-
-        static (byte[] Data, int Lost, bool IsWhole) Bytes(int[] bytes) =>
-            ([.. bytes[..^1].Select(value => (byte)Math.Max(value, 0))], bytes[..^1].Count(value => value < 0), IsWhole(bytes));
-
-        static bool IsWhole(int[] bytes)
-        {
-            int sum = 0;
-            foreach (int value in bytes)
-            {
-                if (value < 0) { return false; }
-                sum ^= value;
-            }
-
-            return sum == 0;
-        }
+        static int At(CommodoreTapeCopy copy, int index) => index < copy.Bytes.Length ? copy.Bytes[index] : -1;
     }
 }

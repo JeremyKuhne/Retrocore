@@ -296,7 +296,7 @@ file copied from a tape gets the extension that a disk needs:
   before it, and a warning says so. A header that ends the tape stays at its end.
 - A Commodore tape takes no `USR` or `REL` file, and no data file with a zero in it, which would end it. A new program
   loads where `LOAD` puts it if its address is that of a machine's BASIC, and otherwise always at its own address, but
-  for one on a PET's tape or a recording, which has no such programs. One that is replaced at the
+  for one on a PET's tape, which has no such programs, or on a recording, which does not say its machine. One that is replaced at the
   same address keeps which it was. A file whose header did not read whole is not renamed.
 - A TAP image of a C16 or Plus/4, version 2, is not read.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
@@ -533,6 +533,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
     that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
     it: a recording is changed once it is saved to its file and inserted.
   - A Commodore's tape that came from a T64 image or a `.prg` file opens as a TAP, and is saved as a TAP or a WAV.
+    One from a recording is not changed there when a pause on it has a length that a TAP only comes near to. Change the
+    recording itself.
   - A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file. That file holds one
     of the tape's: saving to it from the drive's row keeps the last of its kind. It asks first, and the tape stays
     changed, as the rest of it is in no file until it is saved as a `.wav`.

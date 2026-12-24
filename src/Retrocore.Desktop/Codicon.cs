@@ -110,12 +110,12 @@ internal static class Codicon
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
             + "M10.5,8.5 V10.5 H13.5 V8.5 M10.5,15.5 V13.5 H13.5 V15.5",
 
-        // A library of machines: two books that touch and one that leans on them, cut away around a computer over their corner.
+        // A library of machines: two books that touch and one that leans on them, cut away around a computer whose side goes on from the second's.
         ["library-computer"] = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
-            + "M7,13.5 H5.5 A1,1 0 0 1 4.5,12.5 V3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V7.75 "
-            + "M9.04,6.5 L8.37,3.82 A0.8,0.8 0 0 1 8.96,2.85 L10.31,2.51 A0.8,0.8 0 0 1 11.28,3.09 L12.13,6.5 "
-            + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V12.5 A1,1 0 0 1 14.5,13.5 H9.5 A1,1 0 0 1 8.5,12.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
-            + "M12,13.5 V15.5 M10.5,15.5 H13.5",
+            + "M5.75,13.5 H5.5 A1,1 0 0 1 4.5,12.5 V3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V5.9 "
+            + "M8.815,5.6 L8.37,3.82 A0.8,0.8 0 0 1 8.96,2.85 L10.31,2.51 A0.8,0.8 0 0 1 11.28,3.09 L11.9075,5.6 "
+            + "M8.5,7.5 H14.5 A1,1 0 0 1 15.5,8.5 V12.5 A1,1 0 0 1 14.5,13.5 H8.5 A1,1 0 0 1 7.5,12.5 V8.5 A1,1 0 0 1 8.5,7.5 Z "
+            + "M9.75,15.5 H13.25",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

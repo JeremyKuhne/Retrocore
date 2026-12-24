@@ -283,6 +283,47 @@ public sealed class AdfsVolumeTests
         volume.List().Select(file => file.Problem is null).Should().Equal(false, false, true);
         volume.Read("SIDE1").Should().Equal(1, 2, 3);
         volume.Invoking(each => each.Write("B", [4])).Should().Throw<InvalidDataException>();
+        volume.Invoking(each => each.WriteSector(2500, new byte[SectorSize])).Should().Throw<InvalidDataException>();
+        byte[] cut = inTurn[..(40 * SectorSize)];
+        RawDisk.Open(cut, ".adl").WriteSector(10, new byte[SectorSize]).Should().HaveCount(cut.Length);
+        ImageConverter.Convert(cut, ".adl", MediaRecognizer.Read(cut, ".adl")[0], "IMD").Image.Losses.Should().ContainMatch("*ends before*");
+    }
+
+    /// <summary>
+    ///  A disk whose order of sides only its extension says is not changed as an ADF, and one that a change would make so
+    ///  keeps the directory that says it.
+    /// </summary>
+    [TestMethod]
+    public void AnUnknownOrderIsNotChanged()
+    {
+        AdfsVolume volume = Sequential(AdfsVolume.Format("", 2560));
+        byte[] plain = volume.Write("FILL", new byte[2000 * SectorSize]);
+        volume = Open(plain, ".adf");
+        volume.Problems.Should().ContainSingle().Which.Should().Contain(".adl");
+        volume.Invoking(each => each.Write("X", [1])).Should().Throw<InvalidDataException>();
+        Open(plain, ".adl").Problems.Should().BeEmpty();
+
+        byte[] told = Sequential(Sequential(plain).MakeDirectory("DIR")).SetLocked("DIR", locked: false);
+        volume = Open(told, ".adl");
+        volume.Invoking(each => each.Delete("DIR")).Should().Throw<IOException>().WithMessage("*order*");
+        Open(volume.Delete("FILL"), ".adl").List().Single().Name.Should().Be("DIR");
+    }
+
+    /// <summary>
+    ///  An image that ends within a directory's own directories is read in its own order.
+    /// </summary>
+    [TestMethod]
+    public void ACutDiskKeepsItsOrder()
+    {
+        AdfsVolume volume = Sequential(AdfsVolume.Format("", 2560));
+        volume = Sequential(volume.Write("FILL", new byte[20 * SectorSize]));
+        volume = Sequential(volume.MakeDirectory("A"));
+        volume = Sequential(volume.Write("MORE", new byte[100 * SectorSize]));
+        volume = Sequential(volume.MakeDirectory("A/X"));
+        byte[] image = AdfsDiskFormat.Reorder(volume.MakeDirectory("A/Y"), toImage: true)[..(80 * SectorSize)];
+        MediaReading reading = MediaRecognizer.Read(image, ".adf")[0];
+        reading.Format.Should().Be("ADL");
+        reading.Volumes[0].Problems.Should().NotBeEmpty();
     }
 
     /// <summary>
@@ -416,6 +457,7 @@ public sealed class AdfsVolumeTests
         AdfsVolume volume = Open(image, ".imd");
         volume.List().Single().Problem.Should().Contain("damaged");
         volume.Read("ONE").Should().Equal(1);
+        volume.CanSeparate("ONE").Should().BeFalse();
         volume = Open(volume.Write("ONE", [2], overwrite: true), ".imd");
         volume.Read("ONE").Should().Equal(2);
         volume.Map().Sectors[8].Files.Should().Equal("ONE");

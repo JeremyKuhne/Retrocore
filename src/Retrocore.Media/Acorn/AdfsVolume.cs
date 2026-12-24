@@ -103,6 +103,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
     private readonly Func<byte[], byte[]>? _save;
     private readonly Func<int, bool> _isLost;
     private readonly Func<int, bool> _isCut;
+    private readonly string? _doubt;
 
     // The entry that holds each directory, by its first sector; null until something asks.
     private Dictionary<int, int>? _holders;
@@ -112,7 +113,8 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         bool isFloppy,
         Func<byte[], byte[]>? save,
         Func<int, bool> isLost,
-        Func<int, bool> isCut)
+        Func<int, bool> isCut,
+        string? doubt)
     {
         _disk = disk;
         _sectors = AdfsDiskFormat.Sectors(disk);
@@ -120,6 +122,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         _save = save;
         _isLost = isLost;
         _isCut = isCut;
+        _doubt = doubt;
         string title = Text(disk.AsSpan((Root * SectorSize) + TitleAt, TitleLength), slash: '/');
         Name = title == "$" ? "" : title;
         Space = new(AdfsMap.Runs(disk).Sum(run => run.Length), _sectors, SectorSize, "sectors");
@@ -151,13 +154,15 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
     /// <param name="isCut">
     ///  Whether the image ends before a sector does, or null when it does so where <paramref name="sectors"/> do.
     /// </param>
+    /// <param name="doubt">Why the disk may not be as it reads, which keeps it from being changed, or null.</param>
     /// <returns>The volume.</returns>
     internal static AdfsVolume Read(
         byte[] sectors,
         bool isFloppy,
         Func<byte[], byte[]>? save,
         Func<int, bool>? isLost = null,
-        Func<int, bool>? isCut = null)
+        Func<int, bool>? isCut = null,
+        string? doubt = null)
     {
         byte[] disk = new byte[(long)AdfsDiskFormat.Sectors(sectors) * SectorSize];
         sectors.AsSpan(0, Math.Min(sectors.Length, disk.Length)).CopyTo(disk);
@@ -166,7 +171,8 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
             isFloppy,
             save,
             isLost ?? (_ => false),
-            isCut ?? (index => ((long)index + 1) * SectorSize > sectors.Length));
+            isCut ?? (index => ((long)index + 1) * SectorSize > sectors.Length),
+            doubt);
     }
 
     /// <summary>
@@ -272,7 +278,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         AdfsEntry entry = Require(PathOf(path));
         byte[] contents = Read(path);
         string name = entry.Name.Replace(Slash, '/');
-        string inf = $"{name} {entry.LoadAddress:X8} {entry.ExecutionAddress:X8} {contents.Length:X8}{(entry.Locked ? " L" : "")}\n";
+        string inf = $"{(name.Contains(' ', StringComparison.Ordinal) ? $"\"{name}\"" : name)} {entry.LoadAddress:X8} {entry.ExecutionAddress:X8} {contents.Length:X8}{(entry.Locked ? " L" : "")}\n";
         return new(HostFile.SafeName(name), contents, inf, Info(entry, path).Problem);
     }
 
@@ -309,10 +315,22 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         return _disk.AsSpan(index * SectorSize, SectorSize).ToArray();
     }
 
+    /// <summary>
+    ///  Gets the name of a file that the image cuts short, or null.
+    /// </summary>
+    internal string? CutFile => Tree().Select(item => item.Entry).FirstOrDefault(IsCut)?.Name;
+
+    /// <summary>
+    ///  Tells whether any file or directory has a sector from one on.
+    /// </summary>
+    /// <param name="sector">The sector.</param>
+    /// <returns>Whether one has.</returns>
+    internal bool HasFilesPast(int sector) => Tree().Any(item => Extent(item.Entry).Any(own => own >= sector));
+
     // What is wrong with the disk itself. A file that the image cuts short would seem whole once the image is written.
     private List<string> FindProblems()
     {
-        List<string> problems = [];
+        List<string> problems = _doubt is null ? [] : [_doubt];
         if (AdfsMap.Problem(_disk) is { } map) { problems.Add(map); }
         if (Enumerable.Range(0, FirstFree).Any(_isLost))
         {
@@ -320,10 +338,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         }
 
         if (DirectoryProblem(Root) is { } root) { problems.Add($"The root directory does not read. {root}"); }
-        if (Tree().Select(item => item.Entry).FirstOrDefault(IsCut) is { } cut)
-        {
-            problems.Add($"The image ends before {cut.Name} does, so it is not changed.");
-        }
+        if (CutFile is { } cut) { problems.Add($"The image ends before {cut} does, so it is not changed."); }
 
         return problems;
     }

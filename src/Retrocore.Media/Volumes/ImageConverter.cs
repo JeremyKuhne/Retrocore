@@ -131,7 +131,10 @@ public static class ImageConverter
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
             AdfsDiskFormat.Name or AdfsDiskFormat.InterleavedName when reading.Volumes.Count != 0 =>
-                Floppy(AdfsDiskFormat.Read(image, reading.Format), [], RestNote(image, AdfsDiskFormat.Sectors(image) * AdfsDiskFormat.SectorSize)),
+                Floppy(
+                    AdfsDiskFormat.Read(image, reading.Format),
+                    AdfsVolumes.Losses(reading),
+                    RestNote(image, AdfsDiskFormat.Sectors(image) * AdfsDiskFormat.SectorSize)),
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),

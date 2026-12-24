@@ -133,9 +133,9 @@ not given to a new file.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
 - On ProDOS, SOS, an Acorn ADFS's, an Atari ST's and a Macintosh's HFS disk a name after the file can be a directory, or
-  end in `/`, to copy into it. A new file or directory has the computer's date and time, but for an ADFS's, which has
-  none. A ProDOS volume with a file of
-  GS/OS's extended kind, with a resource fork, takes renames and locks, but no other change yet.
+  end in `/`, to copy into it. A new file or directory has the computer's date and time, but an ADFS disk has
+  none. A ProDOS volume with a file of GS/OS's extended kind, with a resource fork, takes renames and locks, but no
+  other change yet.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks.
@@ -178,7 +178,7 @@ not given to a new file.
 - On an Acorn ADFS disk a name is up to 10 characters, but none of `# * . $ & @ ^ "` and no space, and keeps its case.
   `/` divides directories, and the ADFS's own form, as in `$.LETTERS.Memo`, is taken too. A slash in a name, which many
   have, shows as `:`. A local file's period becomes one, so `NOTES.TXT` is `NOTES:TXT` here and `NOTES/TXT` on the BBC.
-  Addresses are up to `$FFFFFFFF`, and `.inf` files are as on a DFS disk. There are no types or dates. A new directory
+  Addresses are up to `$FFFFFFFF`, where `$FF1900` is taken for `$FFFF1900`, the I/O processor's memory, and `.inf` files are as on a DFS disk. There are no types or dates. A new directory
   is locked, as `*CDIR` makes one, so unlock it before you delete it. A directory has up to 47 files. A file goes in the
   first gap that holds it, and `*COMPACT` joins the gaps, of which the disk's map has room for 80. A disk whose map has
   a bad checksum is not changed.
@@ -769,8 +769,8 @@ its own catalog, as many of the PLATO lessons have, do not list, and the [check]
 sectors in use by no file.
 
 An ADL image has the two sides of each track in turn. One with all of a side before the other reads too, as an ADF: the
-order is the one in which the disk's directories read, and when they do in both, as on a disk with no directory past its
-first track, it is taken for an ADL. The Archimedes' own disks, of 800K and more, do not read, nor
+order is the one in which the disk's directories read, and when that does not tell, as on a disk without
+directories, the extension does. Such a disk is changed only as `.adl`, in case the extension is wrong. The Archimedes' own disks, of 800K and more, do not read, nor
 does Retrocore's BBC Micro have a drive for ADFS disks yet.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but

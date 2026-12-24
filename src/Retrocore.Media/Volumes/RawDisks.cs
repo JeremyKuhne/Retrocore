@@ -64,7 +64,12 @@ internal static class RawDisks
             case "SSD" or "DSD":
                 return Acorn(format, image);
             case AdfsDiskFormat.Name or AdfsDiskFormat.InterleavedName:
-                return Floppy(format, image, () => AdfsDiskFormat.Read(image, format), disk => AdfsDiskFormat.Encode(disk, format).Bytes);
+                return Floppy(
+                    format,
+                    image,
+                    () => AdfsDiskFormat.Read(image, format),
+                    disk => Cut(AdfsDiskFormat.Encode(disk, format).Bytes, image.Length));
+
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
             case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
@@ -378,6 +383,10 @@ internal static class RawDisks
             return changed.Image;
         }
     }
+
+    // An image that ends before its disk does still ends there, unless something was written past it.
+    private static byte[] Cut(byte[] disk, int length) =>
+        disk.Length > length && !disk.AsSpan(length).ContainsAnyExcept((byte)0) ? disk[..length] : disk;
 
     // A floppy disk whose image has nothing but sectors, so it is made again with one of them changed.
     private static RawDisk Floppy(string format, byte[] image, Func<FloppyDisk> read, Func<FloppyDisk, byte[]> encode)

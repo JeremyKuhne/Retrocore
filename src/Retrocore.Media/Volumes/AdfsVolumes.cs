@@ -24,8 +24,9 @@ internal static class AdfsVolumes
     ///  Reads an image of sectors, with no header.
     /// </summary>
     /// <param name="image">The image.</param>
+    /// <param name="kind">Its extension in capitals, without the period, or an empty string.</param>
     /// <returns>The reading, or null when it holds no such volume.</returns>
-    internal static MediaReading? Read(byte[] image)
+    internal static MediaReading? Read(byte[] image, string kind)
     {
         if (!AdfsVolume.IsVolume(image)) { return null; }
         int sectors = AdfsDiskFormat.Sectors(image);
@@ -35,20 +36,45 @@ internal static class AdfsVolumes
             return sectors > MostSectors ? null : new(HardDisk, [AdfsVolume.Read(image, isFloppy: false, InOrder)], []);
         }
 
-        AdfsVolume ordered = AdfsVolume.Read(image, isFloppy: true, InOrder);
-        if (shape.Sides == 1) { return new(AdfsDiskFormat.Name, [ordered], []); }
+        if (shape.Sides == 1)
+        {
+            return new(AdfsDiskFormat.Name, [AdfsVolume.Read(image, isFloppy: true, InOrder)], []);
+        }
 
         // The map and the root directory are on the first track, which both orders start with: the right one is that in which
-        // the other directories read. An image with none has the sides in turn, as nearly all do.
-        AdfsVolume inTurn = AdfsVolume.Read(
-            AdfsDiskFormat.Reorder(Whole(image), toImage: false),
-            isFloppy: true,
-            changed => With(AdfsDiskFormat.Reorder(changed, toImage: true)),
-            isCut: IsCut);
+        // more of the other directories read. When that does not tell, the extension does. A disk that may have been read in
+        // the wrong order is not changed, as what is free in one order is another file's in the other.
+        AdfsVolume ordered = Ordered(doubt: null);
+        AdfsVolume inTurn = InTurn(doubt: null);
+        int more = Directories(ordered) - Directories(inTurn);
+        bool isOrdered = more > 0 || (more == 0 && kind == AdfsDiskFormat.Name);
+        if (more == 0 && kind is not ("" or AdfsDiskFormat.InterleavedName) && ordered.HasFilesPast(AdfsDiskFormat.SectorsPerTrack))
+        {
+            const string Doubt = "Nothing on the disk says in which order its image has the two sides, so it is not changed. "
+                + "If the image has the two sides of each track in turn, give it the extension .adl.";
 
-        return Damaged(ordered) < Damaged(inTurn)
+            ordered = Ordered(Doubt);
+            inTurn = InTurn(Doubt);
+        }
+
+        return isOrdered
             ? new(AdfsDiskFormat.Name, [ordered], [])
             : new(AdfsDiskFormat.InterleavedName, [inTurn], []);
+
+        AdfsVolume Ordered(string? doubt) =>
+            AdfsVolume.Read(image, isFloppy: true, changed => Same(With(changed), AdfsDiskFormat.Name), doubt: doubt);
+
+        AdfsVolume InTurn(string? doubt) => AdfsVolume.Read(
+            AdfsDiskFormat.Reorder(Whole(image), toImage: false),
+            isFloppy: true,
+            changed => Same(With(AdfsDiskFormat.Reorder(changed, toImage: true)), AdfsDiskFormat.InterleavedName),
+            isCut: IsCut,
+            doubt: doubt);
+
+        // A change can take away the directory that told the order.
+        byte[] Same(byte[] changed, string format) => Read(changed, kind)?.Format is { } now && now != format
+            ? throw new IOException("Without this directory nothing on the disk would say which order its image has the sides in. Convert it to another format to make this change.")
+            : changed;
 
         // Whether the image, with the sides in turn, ends before a sector does.
         bool IsCut(int index)
@@ -64,6 +90,16 @@ internal static class AdfsVolumes
         byte[] With(byte[] changed) => image.Length <= length ? changed : [.. changed, .. image.AsSpan(length)];
         byte[] Whole(byte[] part) => part.Length >= length ? part[..length] : [.. part, .. new byte[length - part.Length]];
     }
+
+    /// <summary>
+    ///  Says what an image lacks that another format would have as zeros.
+    /// </summary>
+    /// <param name="reading">The image's reading.</param>
+    /// <returns>What it lacks.</returns>
+    internal static IReadOnlyList<string> Losses(MediaReading reading) =>
+        reading.Volumes[0] is AdfsVolume volume && volume.CutFile is { } cut
+            ? [$"The image ends before {cut} does: what it lacks is written as zeros."]
+            : [];
 
     /// <summary>
     ///  Reads a floppy disk.
@@ -110,20 +146,21 @@ internal static class AdfsVolumes
         }
     }
 
-    // How many directories do not read, or none when the root does not, which is the same in both orders.
-    private static int Damaged(AdfsVolume volume)
+    // How many directories read besides the root, or none when it does not, which is the same in both orders.
+    private static int Directories(AdfsVolume volume)
     {
         if (!volume.HasRoot) { return 0; }
-        int damaged = 0;
+        int count = 0;
         Queue<string> directories = new([""]);
         while (directories.TryDequeue(out string? directory))
         {
-            foreach (MediaFile file in volume.List(directory).Where(file => file.IsDirectory))
+            foreach (MediaFile file in volume.List(directory).Where(file => file.IsDirectory && file.Problem is null))
             {
-                if (file.Problem is null) { directories.Enqueue(file.Path); } else { damaged++; }
+                directories.Enqueue(file.Path);
+                count++;
             }
         }
 
-        return damaged;
+        return count;
     }
 }

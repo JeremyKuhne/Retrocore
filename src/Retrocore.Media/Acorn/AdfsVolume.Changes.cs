@@ -159,6 +159,11 @@ internal sealed partial class AdfsVolume
     {
         SectorFiles.CheckSector(index, _sectors);
         SectorFiles.CheckSize(contents.Length, SectorSize);
+        if (CutFile is { } cut)
+        {
+            throw new InvalidDataException($"The image ends before {cut} does, and would seem whole once it is written.");
+        }
+
         byte[] changed = [.. _disk];
         contents.CopyTo(changed.AsSpan(index * SectorSize));
         return Image(changed);
@@ -184,7 +189,7 @@ internal sealed partial class AdfsVolume
     public bool CanSeparate(string path)
     {
         AdfsEntry entry = Require(PathOf(path));
-        return !entry.IsDirectory && !entry.Locked && Damage(entry) is null;
+        return !entry.IsDirectory && !entry.Locked && Damage(entry) is null && Doubt(entry) is null;
     }
 
     /// <inheritdoc/>
@@ -203,7 +208,7 @@ internal sealed partial class AdfsVolume
     // The volume to make a change in, unless this one is damaged.
     private AdfsVolume Copy() => Problems is [string problem, ..]
         ? throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}")
-        : new([.. _disk], _isFloppy, _save, _isLost, _isCut);
+        : new([.. _disk], _isFloppy, _save, _isLost, _isCut, _doubt);
 
     private byte[] Image(byte[] disk) => _save is null
         ? throw new InvalidDataException("The image's format is only read. Convert it to another to change it.")

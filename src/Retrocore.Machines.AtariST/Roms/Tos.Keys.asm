@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
+;; TOS: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
 ;;
 ;; What the keys' numbers from the keyboard become: the shift keys' state, characters, and mouse movements with Alt; the
 ;; calls that set the mouse, the keys and the sound; and the system timer, with the keys' repeat and the sound lists.
@@ -96,8 +96,15 @@
 .proc MakeKey
     btst #CLICK_BIT,[conterm,a5]
     beq Clicked
+    .if TOS_VERSION >= $106
+    movem.l d0-d2/a0-a2,-[a7]
+    movea.l [kcl_hook,a5],a1
+    jsr [a1]
+    movem.l [a7]+,d0-d2/a0-a2
+    .else
     move.l #KeySound,[SoundPlace,a5]
     move.b #0,[SoundDelay,a5]
+    .endif
 
     ; The table, by Caps Lock and Shift. Shift makes other numbers of the function keys.
     Clicked:
@@ -297,6 +304,17 @@
 .proc KeyDone
     rts
 .endproc
+
+.if TOS_VERSION >= $106
+;; <kcl_hook>'s routine: plays the sound of a key.
+;; In: a5 = 0
+;; Keeps: d0-d7, a0-a6
+.proc ClickKey
+    move.l #KeySound,[SoundPlace,a5]
+    move.b #0,[SoundDelay,a5]
+    rts
+.endproc
+.endif
 
 ;; Goes to <MidiRoutine>'s routine with a byte from the MIDI port.
 ;; In: d0 = the byte, a0 = <Midi>'s address, a5 = 0
@@ -817,3 +835,24 @@ TimerInterrupts:
     movem.l [a7]+,d0-d1/a0
     rts
 .endproc
+
+.if TOS_VERSION >= $106
+;; Rings the bell through <bell_hook>, unless <conterm> says no.
+.proc RingBell
+    btst #BELL_BIT,[conterm,a5]
+    beq PlayBell::Done
+    movea.l [bell_hook],a0
+    jsr [a0]
+    rts
+.endproc
+
+;; <bell_hook>'s routine: plays the bell's sound.
+;; In: a5 = 0
+;; Keeps: d0-d7, a0-a6
+.proc PlayBell
+    move.l #BellSound,[SoundPlace,a5]
+    move.b #0,[SoundDelay,a5]
+    Done:
+    rts
+.endproc
+.endif

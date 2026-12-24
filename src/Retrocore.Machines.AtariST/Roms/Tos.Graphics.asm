@@ -1,12 +1,13 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S DRAWING
+;; TOS: THE AES'S DRAWING
 ;;
 ;; What the AES draws objects, windows and icons with, by calls of the VDI. The routines remember what was set last, in
 ;; <LineColorNow> and the variables like it, and leave out the calls that would change nothing. All of them draw within
 ;; the rectangle of <SetDrawingArea>. Tos.asm describes the system as a whole.
 
-;; Takes the memory for what is under a menu or an alert, a quarter of the screen's bytes but at least <SMALLEST_SAVE>,
-;; and describes it in <MenuSave>.
+;; Takes the memory for what is under a menu or an alert, and describes it in <MenuSave>. Up to TOS 1.04 it is a quarter
+;; of the screen's bytes, but at least <SMALLEST_SAVE>. From TOS 1.06 on it is always <SMALLEST_SAVE>, though the
+;; quarter is still worked out.
 .proc MakeMenuSave
     link a6,#-4
     clr.l [a7]
@@ -32,8 +33,10 @@
     jsr [DivideNumbers]
     addq.l #8,a7
     move.l d0,[MenuSaveBytes]
+    .if TOS_VERSION < $106
     cmpi.l #SMALLEST_SAVE,[MenuSaveBytes]
     bge TakeIt
+    .endif
     move.l #SMALLEST_SAVE,[MenuSaveBytes]
     TakeIt:
     move.l [MenuSaveBytes],[a7]
@@ -158,7 +161,7 @@
     move.l [$1C,a7],-[a7]
     move.w [$1E,a7],-[a7]
     move.w [$1E,a7],-[a7]
-    CallGem PlaceText
+    CallNear PlaceText
     lea [$10,a7],a7
     tst.w d0
     ble Return
@@ -343,7 +346,7 @@
     move.l [Rectangle::WIDTH,a3],[Rectangle::WIDTH,a4]
     move.w d3,-[a7]
     move.l a4,-[a7]
-    CallGem ShrinkRectangle
+    CallNear ShrinkRectangle
     CallGem DrawEdge
     addq.l #6,a7
     tst.w d3
@@ -679,7 +682,7 @@
     clr.w -[a7]
     move.l -[a0],-[a7]
     clr.l -[a7]
-    CallGem CopyPixels
+    CallNear CopyPixels
     lea [$1E,a7],a7
     rts
 .endproc
@@ -798,6 +801,18 @@
     muls d6,d5
     divs d0,d5
     move.w d5,[BoxWidth]
+    .if TOS_VERSION >= $162
+
+    ; But they are at least as wide as a character and 2 pixels.
+    move.w d5,d0
+    subq.w #2,d0
+    cmp.w [LetterWidth],d0
+    bge HasBoxWidth
+    move.w [LetterWidth],d5
+    addq.w #2,d5
+    move.w d5,[BoxWidth]
+    HasBoxWidth:
+    .endif
 
     ; Lines have the program's own pattern, and the width 1.
     pea [VDI_LINE_STYLE << 16 | 7]
@@ -853,7 +868,7 @@
     move.w [TextColorNow],-[a7]
     move.w [a3]+,-[a7]
     move.w #1,-[a7]
-    CallGem SetColors
+    CallNear SetColors
     lea [FillKindNow],a0
     move.w [a3]+,d0
     cmp.w [a0],d0

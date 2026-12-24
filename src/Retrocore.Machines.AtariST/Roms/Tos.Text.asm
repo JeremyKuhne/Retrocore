@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S TEXT
+;; TOS: THE VDI'S TEXT
 ;;
 ;; The VDI's functions for text, its fonts and their sizes. A size that no font has is made from another one:
 ;; <ScaleStep> says how, and the workstation then has a header of its own, <Workstation::SCALED_FONT>, with the larger
@@ -85,11 +85,13 @@
     clr.w [Frame::OUTLINE,a6]
 
     ; The underline starts as many lines below the base line as it has lines itself, and `Frame::GAP` more. That is 1,
-    ; or in the VDI's own typeface, when the underline would leave the cell, 0, and -1 when the text has twice its size,
-    ; so that it follows the base line at once.
+    ; or when the underline would leave the cell, 0, and -1 when the text has twice its size, so that it follows the
+    ; base line at once. Up to TOS 1.04, that is only for the VDI's own typeface, and other fonts always have 1.
     GetGap:
+    .if TOS_VERSION < $106
     cmpi.w #1,[a5]
     bne OneLine
+    .endif
     move.w [FontHeader::BOTTOM,a5],d0
     cmp.w [FontHeader::UNDERLINE_LINES,a5],d0
     bhi OneLine

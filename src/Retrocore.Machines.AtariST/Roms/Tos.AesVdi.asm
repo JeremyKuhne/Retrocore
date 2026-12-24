@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CALLS OF THE VDI
+;; TOS: THE AES'S CALLS OF THE VDI
 ;;
 ;; How the AES calls the VDI, and what it does with the screen and the mouse pointer through it.
 
@@ -147,15 +147,57 @@
     move.w #1,[a1]+
     dbf d0,SetNextWord
 
-    ; The words are 1 but for the last, which says that the coordinates are pixels, and the first, the resolution.
+    ; The words are 1 but for the last, which says that the coordinates are pixels, and the first, the device's number,
+    ; which stands for the resolution.
     move.w #2,[a1]
+    .if TOS_VERSION >= $162
+    lea [DeviceNumbers],a0
+    lea [DeviceResolutions],a1
+    FindDevice:
+    move.w [a1]+,d0
+    tst.w [a0]+
+    cmp.w [NextResolution],d0
+    bne FindDevice
+    move.w -[a0],[a2]
+    .else
     move.w [NextResolution],[a2]
+    .endif
     pea [GemLastColumn]
     pea [VdiHandle]
     pea [a2]
     bsr.w OpenStation
     lea [$C,a7],a7
 
+    ; The resolution from the size: what the VDI's device has, whatever was asked for.
+    .if TOS_VERSION >= $162
+    lea [GemLastColumn],a1
+    lea [NextResolution],a2
+    move.w #GemResolution::TT_HIGH,[a2]
+    cmpi.w #639,[a1]
+    bne TestNarrow
+    tst.w [a1]+
+    cmpi.w #199,[a1]
+    bne TestHigh
+    move.w #GemResolution::MEDIUM,[a2]
+    bra Done
+    TestHigh:
+    cmpi.w #399,[a1]
+    bne IsTtMedium
+    move.w #GemResolution::HIGH,[a2]
+    bra Done
+    IsTtMedium:
+    move.w #GemResolution::TT_MEDIUM,[a2]
+    bra Done
+    TestNarrow:
+    cmpi.w #319,[a1]+
+    bne Done
+    cmpi.w #199,[a1]
+    bne IsTtLow
+    move.w #GemResolution::LOW,[a2]
+    bra Done
+    IsTtLow:
+    move.w #GemResolution::TT_LOW,[a2]
+    .else
     ; 640 by 200 is what is neither 320 pixels wide nor 400 lines high.
     lea [GemLastColumn],a1
     lea [NextResolution],a2
@@ -168,6 +210,7 @@
     cmpi.w #399,[a1]
     bne Done
     move.w #4,[a2]
+    .endif
     Done:
     clr.w [ChangesResolution]
     move.w #1,[ShowsGraphics]
@@ -582,7 +625,7 @@
     PushFunction:
     move.w d0,-[a7]
     CallIt:
-    CallGem CallVdi
+    CallNear CallVdi
     addq.l #6,a7
 
     ; The next call takes the points from <VdiPoints> again.
@@ -600,3 +643,15 @@ VdiFunctions:
     .byte 1, 4, 109 ; `vro_cpyfm`
     .byte 3, 4, 121 ; `vrt_cpyfm`
     .byte 0, 1, 16 ; `vsl_width`
+
+.if TOS_VERSION >= $162
+;; The numbers of the VDI's devices, for the resolution at the same place in <DeviceResolutions>. 5 and 7 stand
+;; beside the low resolution too, but the search always ends at the 2 before them.
+DeviceNumbers:
+    .dbyt 0, 2, 5, 7, 3, 4, 6, 8, 9
+
+;; The resolutions of <NextResolution> as <OpenScreenStation> looks for them.
+DeviceResolutions:
+    .dbyt 0, GemResolution::LOW, GemResolution::LOW, GemResolution::LOW, GemResolution::MEDIUM, GemResolution::HIGH
+    .dbyt GemResolution::TT_MEDIUM, GemResolution::TT_HIGH, GemResolution::TT_LOW
+.endif

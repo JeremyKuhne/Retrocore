@@ -21,10 +21,11 @@ public sealed partial class Mx80Printer
     private const int SubscriptPin = 4;
 
     // The characters, tabs and pictures of the line that is gathered, and the pins that strike in each column of the
-    // paper's grid in the head's two passes over them.
+    // paper's grid in the head's two passes over them. Pictures are in the first.
     private readonly List<LineItem> _line = [];
     private readonly ushort[] _firstPass = new ushort[EpsonPaper.LineColumns];
     private readonly ushort[] _secondPass = new ushort[EpsonPaper.LineColumns];
+    private readonly ushort[] _pictures = new ushort[EpsonPaper.LineColumns];
 
     private int _place;
     private int _marginPlace;
@@ -181,7 +182,7 @@ public sealed partial class Mx80Printer
         {
             LineItem item = line[index];
             isBlank &= item.IsBlank;
-            if (item.Dots != 0) { Strike(item.Place, item.Dots, isDouble: false); }
+            if (item.Dots != 0) { AddPins(_pictures, item.Place, item.Dots); }
             if (item.Character is { } character) { StrikeCharacter(item, Mx80Font.Columns(character)); }
             if ((item.Styles & LineStyles.Underlined) != 0 && !isBlank && index <= last)
             {
@@ -299,9 +300,11 @@ public sealed partial class Mx80Printer
     {
         for (int column = 0; column < pins.Length; column++)
         {
+            if (_pictures[column] != 0) { _paper.Strike(column, _pictures[column], isPicture: true); }
             if (pins[column] != 0) { _paper.Strike(column, pins[column]); }
         }
 
+        Array.Clear(_pictures);
         Array.Clear(pins);
         Work(work, PlacesPerSecond);
     }

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S MEMORY
+;; TOS: GEMDOS'S MEMORY
 ;;
 ;; The memory for programs, in blocks that <Memory>'s two lists describe, and GEMDOS's own memory for its records:
 ;; pieces of 70 bytes (<RecordGroup>), of which each has a record of 64 bytes or four descriptions of blocks. When all
@@ -136,6 +136,88 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $162
+;; The GEMDOS call `Mshrink`: makes a program's block smaller, or frees it with the size 0. A fault: the block then
+;; stays in the list of the used ones as well, which goes on into the free ones.
+;; Out: d0 = 0, or an error
+.proc ShrinkBlock
+    .enum Frame
+        LOCALS = -4
+        POOL = -4
+        UNUSED = 8
+        ADDRESS = $A
+        BYTES = $E
+    .endenum
+    ; D7: the size.
+    link a6,#Frame::LOCALS
+    movem.l d6-d7/a4-a5,-[a7]
+    move.l [Frame::BYTES,a6],d7
+    movea.l #Memory,a0
+    move.l a0,[Frame::POOL,a6]
+    movea.l [MemoryPool::USED,a0],a4
+    bra TestBlock
+    NextBlock:
+    move.l [MemoryBlock::START,a4],d0
+    cmp.l [Frame::ADDRESS,a6],d0
+    beq TestFound
+    movea.l [a4],a4
+    TestBlock:
+    move.l a4,d0
+    bne NextBlock
+    moveq #ERROR_BAD_BLOCK,d0
+    bra.w Return
+
+    ; The size becomes even.
+    TestFound:
+    addq.l #1,d7
+    and.l #-2,d7
+    cmp.l [MemoryBlock::BYTES,a4],d7
+    ble IsSmaller
+    moveq #ERROR_CANT_GROW,d0
+    bra Return
+    IsSmaller:
+    cmp.l [MemoryBlock::BYTES,a4],d7
+    bne TestFree
+    clr.l d0
+    bra Return
+    TestFree:
+    tst.l d7
+    bne Split
+    move.l [Frame::POOL,a6],[a7]
+    move.l a4,-[a7]
+    bsr FreeBlock
+    addq.l #4,a7
+    clr.l d0
+    bra Return
+
+    ; The end becomes a free block.
+    Split:
+    jsr [TakeBlockRecord]
+    movea.l d0,a5
+    move.l a5,d0
+    bne HasRecord
+    moveq #-1,d0
+    bra Return
+    HasRecord:
+    move.l d7,d0
+    add.l [MemoryBlock::START,a4],d0
+    move.l d0,[MemoryBlock::START,a5]
+    move.l [MemoryBlock::BYTES,a4],d0
+    sub.l d7,d0
+    move.l d0,[MemoryBlock::BYTES,a5]
+    move.l d7,[MemoryBlock::BYTES,a4]
+    move.l [Frame::POOL,a6],[a7]
+    move.l a5,-[a7]
+    bsr FreeBlock
+    addq.l #4,a7
+    clr.l d0
+    Return:
+    tst.l [a7]+
+    movem.l [a7]+,d7/a4-a5
+    unlk a6
+    rts
+.endproc
+.else
 ;; The GEMDOS call `Mshrink`: makes a program's block smaller, or frees it with the size 0. A fault: the block then
 ;; stays in the list of the used ones as well, which goes on into the free ones.
 ;; Out: d0 = 0, or an error
@@ -217,6 +299,7 @@
     unlk a6
     rts
 .endproc
+.endif
 
 ;; Puts a block into a pool's list of the free ones, in the order of the addresses, and joins it with the free ones next
 ;; to it.
@@ -310,6 +393,106 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $162
+;; Gives the program memory of a kind, or with -1 tells the size of the largest free block. The call `Mxalloc` of the
+;; TT has these kinds, but this machine has only one kind of memory, which all four stand for.
+;; Out: d0 = the block's address, or 0; or the size
+.proc AllocateKind
+    .enum Frame
+        BYTES = 8
+        KIND = $C
+    .endenum
+    link a6,#0
+    movem.l d7/a4-a5,-[a7]
+    suba.l a4,a4
+    movea.l a4,a5
+    cmpi.l #-1,[Frame::BYTES,a6]
+    beq IsEven
+
+    ; The size becomes even.
+    btst #0,[Frame::BYTES + 3,a6]
+    beq IsEven
+    addq.l #1,[Frame::BYTES,a6]
+
+    ; For the kinds 2 and 3, the size is the larger one of two kinds of memory, of which the second is always 0 here.
+    IsEven:
+    cmpi.l #-1,[Frame::BYTES,a6]
+    bne IsOneKind
+    cmpi.w #1,[Frame::KIND,a6]
+    ble IsOneKind
+    suba.l a5,a5
+    move.l #Memory,[a7]
+    move.l #-1,-[a7]
+    bsr.w TakeBlock
+    addq.l #4,a7
+    movea.l d0,a4
+    cmpa.l a4,a5
+    bls TellFirst
+    move.l a5,d0
+    bra Return
+    bra IsOneKind
+    TellFirst:
+    move.l a4,d0
+    bra Return
+    IsOneKind:
+    move.w [Frame::KIND,a6],d0
+    bra ChooseKind
+    Take:
+    move.l #Memory,[a7]
+    move.l [Frame::BYTES,a6],-[a7]
+    bsr.w TakeBlock
+    addq.l #4,a7
+    movea.l d0,a4
+    bra HasBlock
+    IsNoKind:
+    clr.l d0
+    bra Return
+    bra HasBlock
+    ChooseKind:
+    tst.w d0
+    beq Take
+    cmp.w #1,d0
+    beq Take
+    cmp.w #2,d0
+    beq Take
+    cmp.w #3,d0
+    beq Take
+    bra IsNoKind
+
+    ; The block's address, or the size.
+    HasBlock:
+    cmpi.l #-1,[Frame::BYTES,a6]
+    beq IsAnswer
+    move.l a4,d0
+    beq IsAnswer
+    move.l [MemoryBlock::START,a4],d0
+    bra Return
+    bra Return
+    IsAnswer:
+    move.l a4,d0
+    Return:
+    tst.l [a7]+
+    movem.l [a7]+,a4-a5
+    unlk a6
+    rts
+.endproc
+
+;; The GEMDOS call `Malloc`: gives the program memory, or with -1 tells the size of the largest free block.
+;; Out: d0 = the block's address, or 0; or the size
+.proc Allocate
+    .enum Frame
+        LOCALS = -4
+        BYTES = 8
+    .endenum
+    link a6,#Frame::LOCALS
+    clr.w [a7]
+    move.l [Frame::BYTES,a6],-[a7]
+    bsr.w AllocateKind
+    addq.l #4,a7
+    unlk a6
+    rts
+.endproc
+.else
 ;; The GEMDOS call `Malloc`: gives the program memory, or with -1 tells the size of the largest free block.
 ;; Out: d0 = the block's address, or 0; or the size
 .proc Allocate
@@ -348,6 +531,7 @@
     unlk a6
     rts
 .endproc
+.endif
 
 ;; The GEMDOS call `Mfree`: frees memory that `Malloc` has given.
 ;; Out: d0 = 0, or <ERROR_BAD_BLOCK>
@@ -356,34 +540,53 @@
         ADDRESS = 8
     .endenum
     link a6,#0
+    .if TOS_VERSION >= $162
+    movem.l d7/a3-a5,-[a7]
+    movea.l #Memory,a3
+    .else
     movem.l d7/a4-a5,-[a7]
+    .endif
     movea.l #Memory + MemoryPool::USED,a4
     movea.l [a4],a5
     bra TestBlock
     NextBlock:
     move.l [MemoryBlock::START,a5],d0
     cmp.l [Frame::ADDRESS,a6],d0
+    .if TOS_VERSION >= $162
+    beq IsFound
+    .else
     beq TestFound
+    .endif
     movea.l a5,a4
     movea.l [a4],a5
     TestBlock:
     move.l a5,d0
     bne NextBlock
+    .if TOS_VERSION < $162
     TestFound:
     move.l a5,d0
     bne IsFound
+    .endif
     moveq #ERROR_BAD_BLOCK,d0
     bra Return
     IsFound:
     move.l [a5],[a4]
+    .if TOS_VERSION >= $162
+    move.l a3,[a7]
+    .else
     move.l #Memory,[a7]
+    .endif
     move.l a5,-[a7]
     bsr.w FreeBlock
     addq.l #4,a7
     clr.l d0
     Return:
     tst.l [a7]+
+    .if TOS_VERSION >= $162
+    movem.l [a7]+,a3-a5
+    .else
     movem.l [a7]+,a4-a5
+    .endif
     unlk a6
     rts
 .endproc
@@ -755,8 +958,8 @@
 .endproc
 
 ;; Brings the descriptions of blocks together, to free a piece: those of the piece with the fewest go to free places in
-;; others. A fault: a description that moves loses its <MemoryBlock::OWNER>, so that its block isn't freed at the
-;; program's end.
+;; others. A fault up to TOS 1.06: a description that moves loses its <MemoryBlock::OWNER>, so that its block isn't
+;; freed at the program's end.
 ;; Out: d0 = the piece, or 0
 .proc GatherBlockRecords
     .enum Frame
@@ -843,8 +1046,12 @@
     move.l a3,-[a7]
     bsr MoveBlockRecord
     addq.l #4,a7
+    .if TOS_VERSION >= $162
+    move.l #1,[MemoryBlock::OWNER,a3]
+    .else
     movea.l [Frame::PLACE,a6],a0
     move.l #0,[MemoryBlock::OWNER,a0]
+    .endif
     adda.l #MemoryBlock::SIZE,a3
     addq.w #1,d6
     bra TestUsed
@@ -867,8 +1074,8 @@
     rts
 .endproc
 
-;; Moves the description of a block, and has the list that it is in point to its new place. A fault:
-;; <MemoryPool::NEXT_LOOK> can still have the old one.
+;; Moves the description of a block, and has the list that it is in point to its new place. A fault up to
+;; TOS 1.06: <MemoryPool::NEXT_LOOK> can still have the old one.
 ;; Out: d0 = 0, or 1 when it isn't in a list
 .proc MoveBlockRecord
     .enum Frame
@@ -879,12 +1086,27 @@
         TO = $C
     .endenum
     link a6,#Frame::LOCALS
+    .if TOS_VERSION >= $162
+    movem.l d6-d7/a3-a5,-[a7]
+    movea.l [Frame::FROM,a6],a5
+    movea.l [Frame::TO,a6],a4
+    ; D7: the list's index.
+    clr.w d7
+    bra TestList
+    NextList:
+    movea.w d7,a0
+    adda.l a0,a0
+    adda.l a0,a0
+    adda.l #BlockLists,a0
+    move.l [a0],[Frame::LIST,a6]
+    .else
     movem.l d7/a3-a5,-[a7]
     movea.l [Frame::FROM,a6],a5
     movea.l [Frame::TO,a6],a4
     move.l #Memory,[Frame::LIST,a6]
     bra TestList
     NextList:
+    .endif
     movea.l [Frame::LIST,a6],a0
     move.l a0,[Frame::PREVIOUS,a6]
     movea.l [a0],a3
@@ -898,14 +1120,27 @@
     TestBlock:
     move.l a3,d0
     bne NextBlock
+    .if TOS_VERSION >= $162
+    addq.w #1,d7
+    TestList:
+    cmp.w #2,d7
+    blt NextList
+    .else
     addq.l #4,[Frame::LIST,a6]
     TestList:
     move.l #Memory + MemoryPool::NEXT_LOOK,d0
     cmp.l [Frame::LIST,a6],d0
     bhi NextList
+    .endif
     moveq #1,d0
     bra Return
     IsFound:
+    .if TOS_VERSION >= $162
+    cmpa.l [Memory + MemoryPool::NEXT_LOOK],a5
+    bne Copy
+    move.l a4,[Memory + MemoryPool::NEXT_LOOK]
+    Copy:
+    .endif
     movea.l a5,a1
     movea.l a4,a0
     moveq #7,d0
@@ -917,13 +1152,17 @@
     clr.w d0
     Return:
     tst.l [a7]+
+    .if TOS_VERSION >= $162
+    movem.l [a7]+,d7/a3-a5
+    .else
     movem.l [a7]+,a3-a5
+    .endif
     unlk a6
     rts
 .endproc
 
-;; Finds the next free description, in another piece than the one to be freed. A fault: it doesn't look at
-;; <RecordGroup::USE>, so that a record of another kind with a 1 in an owner's place, as that of an open file of one
+;; Finds the next free description, in another piece than the one to be freed. A fault up to TOS 1.06: it doesn't look
+;; at <RecordGroup::USE>, so that a record of another kind with a 1 in an owner's place, as that of an open file of one
 ;; byte, counts too.
 ;; Out: d0 = its address, or 0
 .proc FindFreeBlockRecord
@@ -941,6 +1180,10 @@
     move.w [a0],d7
     bra TestGroup
     LookInGroup:
+    .if TOS_VERSION >= $162
+    tst.b [RecordGroup::USE,a5]
+    ble StepGroup
+    .endif
     movea.l a5,a4
     move.w d7,d0
     asl.w #4,d0
@@ -963,6 +1206,7 @@
     TestBlock:
     cmp.w #BLOCKS_IN_GROUP,d7
     blt NextBlock
+    StepGroup:
     movea.l [a5],a5
     cmpa.l [Frame::NOT_THIS,a6],a5
     bne HasGroup

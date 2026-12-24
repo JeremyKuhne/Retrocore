@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE LAYOUTS
+;; TOS: THE LAYOUTS
 ;;
 ;; The records that TOS keeps in memory or is given by programs, as the distances of their fields from their start.
 ;; Tos.asm describes the system as a whole.
@@ -245,6 +245,27 @@
     SIZE = $200
 .endenum
 
+;; The start of a program's file.
+.enum ProgramHeader
+    ;; <PROGRAM_MAGIC>: a word.
+    MAGIC = 0
+    ;; The size of the code: a long.
+    CODE_BYTES = 2
+    ;; The size of the data: a long.
+    DATA_BYTES = 6
+    ;; The size of the memory to clear after them: a long.
+    CLEARED_BYTES = $A
+    ;; The size of the symbols, which come after the data in the file: a long.
+    SYMBOL_BYTES = $E
+    ;; The program's flags: a long. With bit 0 set, only the memory of <ProgramHeader::CLEARED_BYTES> is cleared, and
+    ;; not all that is free.
+    FLAGS = $16
+    ;; Not 0 when no list of addresses follows: a word.
+    HAS_NO_LIST = $1A
+    ;; The size.
+    SIZE = $1C
+.endenum
+
 ;; What starts a program's memory: where its parts are, and its command line.
 .enum BasePage
     ;; The start of the program's memory, which is this record: a long.
@@ -277,6 +298,8 @@
     ;; The base page of the program that started this one: a long.
     ;; Also: p_parent (GEMDOS90)
     PARENT = $24
+    ;; The flags from its file's header (<ProgramHeader::FLAGS>), from TOS 1.62 on: a long.
+    FLAGS = $28
     ;; The address of its environment: a long.
     ;; Also: p_env (GEMDOS90)
     ENVIRONMENT = $2C
@@ -289,6 +312,8 @@
     SERIAL_HANDLE = $32
     ;; The one for the printer.
     PRINTER_HANDLE = $33
+    ;; A byte that <Execute> gives a program with the drive from TOS 1.62 on. Nothing else uses it.
+    BEFORE_DRIVE = $36
     ;; Its current drive: a byte.
     DRIVE = $37
     ;; Its current directory on each of the 16 drives, as a number in <Directories>, or 0: a byte each.
@@ -2480,86 +2505,94 @@
     USES_BLITTER = $35A4
     ;; Not 0 to write over a file of the same name without asking: a word.
     OVERWRITES = $35A6
+    .if TOS_VERSION >= $162
+    ;; A word that is kept in <DesktopData::SAVED_UNUSED_SETTING> with the settings, but which nothing else uses.
+    UNUSED_SETTING = $35A8
+    .endif
     ;; The address of the title of the cartridge's window: a long.
-    CARTRIDGE_NAME = $35A8
+    CARTRIDGE_NAME = $35A8 + NEW_SETTING_BYTES
     ;; The distance between the desktop's icons: a word.
-    GRID_WIDTH = $35AC
+    GRID_WIDTH = $35AC + NEW_SETTING_BYTES
     ;; The distance between their rows: a word.
-    GRID_HEIGHT = $35AE
+    GRID_HEIGHT = $35AE + NEW_SETTING_BYTES
     ;; The number of points of <DesktopData::ICON_OUTLINE>, 9: a word.
-    ICON_OUTLINE_POINTS = $35B0
+    ICON_OUTLINE_POINTS = $35B0 + NEW_SETTING_BYTES
     ;; The number of points of <DesktopData::TEXT_OUTLINE>, 5: a word.
-    TEXT_OUTLINE_POINTS = $35B2
+    TEXT_OUTLINE_POINTS = $35B2 + NEW_SETTING_BYTES
     ;; The outline of an icon that is dragged, 9 points of two words each.
-    ICON_OUTLINE = $35B4
+    ICON_OUTLINE = $35B4 + NEW_SETTING_BYTES
     ;; The outline of a line of text that is dragged, 5 points.
-    TEXT_OUTLINE = $35D8
+    TEXT_OUTLINE = $35D8 + NEW_SETTING_BYTES
     ;; The width of an icon with its name: a word.
-    ICON_WIDTH = $35FC
+    ICON_WIDTH = $35FC + NEW_SETTING_BYTES
     ;; The height of an icon with its name: a word.
-    ICON_HEIGHT = $35FE
+    ICON_HEIGHT = $35FE + NEW_SETTING_BYTES
     ;; The text of DESKTOP.INF, 4,192 bytes. When it is written, it starts with 128 bytes for other programs.
-    SETTINGS = $3600
+    SETTINGS = $3600 + NEW_SETTING_BYTES
     ;; Its length: a word.
-    SETTINGS_BYTES = $4660
+    SETTINGS_BYTES = $4660 + NEW_SETTING_BYTES
     ;; The names and patterns of the <DesktopData::INSTALLED>: 121 characters and 6 for each.
-    NAMES = $4662
+    NAMES = $4662 + NEW_SETTING_BYTES
     ;; The address of <DesktopData::NAMES>, set and not used: a long.
-    NAMES_ADDRESS = $56C2
+    NAMES_ADDRESS = $56C2 + NEW_SETTING_BYTES
     ;; The records for icons and programs.
-    INSTALLED = $56C6
+    INSTALLED = $56C6 + NEW_SETTING_BYTES
     ;; The first of those that aren't used: a long.
-    FREE_INSTALLED = $5A46
+    FREE_INSTALLED = $5A46 + NEW_SETTING_BYTES
     ;; The first of those that are used: a long.
-    FIRST_INSTALLED = $5A4A
+    FIRST_INSTALLED = $5A4A + NEW_SETTING_BYTES
     ;; The icons, by <IconNumber>, with which a click is compared.
-    PICTURES = $5A4E
+    PICTURES = $5A4E + NEW_SETTING_BYTES
     ;; The icons, of which each item gets a copy.
-    FILE_PICTURES = $5B1A
+    FILE_PICTURES = $5B1A + NEW_SETTING_BYTES
     ;; The settings that go into DESKTOP.INF: the order, <SortOrder>, a word.
-    SAVED_SORT = $5BFE
+    SAVED_SORT = $5BFE + NEW_SETTING_BYTES
     ;; <DesktopData::SHOWS_TEXT>: a word.
-    SAVED_VIEW = $5C00
+    SAVED_VIEW = $5C00 + NEW_SETTING_BYTES
     ;; <DesktopData::ASKS_TO_COPY>: a word.
-    SAVED_ASKS_TO_COPY = $5C02
+    SAVED_ASKS_TO_COPY = $5C02 + NEW_SETTING_BYTES
     ;; <DesktopData::ASKS_TO_DELETE>: a word.
-    SAVED_ASKS_TO_DELETE = $5C04
+    SAVED_ASKS_TO_DELETE = $5C04 + NEW_SETTING_BYTES
     ;; <DesktopData::USES_BLITTER>: a word.
-    SAVED_BLITTER = $5C06
-    ;; <NextResolution> less 1: a word.
-    SAVED_RESOLUTION = $5C08
+    SAVED_BLITTER = $5C06 + NEW_SETTING_BYTES
+    ;; <NextResolution>, up to TOS 1.06 less 1: a word.
+    SAVED_RESOLUTION = $5C08 + NEW_SETTING_BYTES
     ;; <DesktopData::OVERWRITES>: a word.
-    SAVED_OVERWRITES = $5C0A
+    SAVED_OVERWRITES = $5C0A + NEW_SETTING_BYTES
+    .if TOS_VERSION >= $162
+    ;; <DesktopData::UNUSED_SETTING>: a word.
+    SAVED_UNUSED_SETTING = $5C0E
+    .endif
     ;; The windows, from the lowest to the top.
-    SAVED_WINDOWS = $5C0C
+    SAVED_WINDOWS = $5C0C + 2 * NEW_SETTING_BYTES
     ;; The address of <DesktopData::ITEMS>: a long.
-    ITEMS_ADDRESS = $5E2C
+    ITEMS_ADDRESS = $5E2C + 2 * NEW_SETTING_BYTES
     ;; The number of files as text: room for 3 digits and a 0.
-    FILES_TEXT = $5E30
+    FILES_TEXT = $5E30 + 2 * NEW_SETTING_BYTES
     ;; The number of folders as text, 12 bytes.
-    FOLDERS_TEXT = $5E34
+    FOLDERS_TEXT = $5E34 + 2 * NEW_SETTING_BYTES
     ;; Not 0 when the dialog about two files of the same name has been shown: a word.
-    SHOWED_CONFLICT = $5E40
+    SHOWED_CONFLICT = $5E40 + 2 * NEW_SETTING_BYTES
     ;; Not 0 when a dialog shows what is being done: a word.
-    SHOWS_PROGRESS = $5E42
+    SHOWS_PROGRESS = $5E42 + 2 * NEW_SETTING_BYTES
     ;; The name of a file that is printed, 26 bytes.
-    PRINTED_NAME = $5E44
+    PRINTED_NAME = $5E44 + 2 * NEW_SETTING_BYTES
     ;; The name that was typed in for a copy, 13 bytes.
-    NEW_NAME = $5E5E
+    NEW_NAME = $5E5E + 2 * NEW_SETTING_BYTES
     ;; A name with its point, 29 bytes.
-    PLAIN_NAME = $5E6B
+    PLAIN_NAME = $5E6B + 2 * NEW_SETTING_BYTES
     ;; What is on the desktop and in the windows, as a tree: the root, the desktop, four windows, and 254 icons or lines
     ;; of text.
-    ITEMS = $5E88
+    ITEMS = $5E88 + 2 * NEW_SETTING_BYTES
     ;; The program that is started with the system: `0`, `0` or `1` for one that uses GEM, a space, and its path. The
     ;; first byte is 0 for none.
-    AUTO_START = $76E8
+    AUTO_START = $76E8 + 2 * NEW_SETTING_BYTES
     ;; How many of the files' records are used: a word.
-    LISTED = $7768
+    LISTED = $7768 + 2 * NEW_SETTING_BYTES
     ;; How many there is memory for: a word.
-    MOST_LISTED = $776A
+    MOST_LISTED = $776A + 2 * NEW_SETTING_BYTES
     ;; The size.
-    SIZE = $776C
+    SIZE = $776C + 2 * NEW_SETTING_BYTES
 .endenum
 
 ;; What <DesktopData::SORT_ORDER> says.

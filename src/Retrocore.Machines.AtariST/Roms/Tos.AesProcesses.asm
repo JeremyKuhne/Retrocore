@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S PROCESSES, THE KEYBOARD AND THE MOUSE
+;; TOS: THE AES'S PROCESSES, THE KEYBOARD AND THE MOUSE
 ;;
 ;; The AES's processes, and how the keyboard and the mouse get to them. The routines for interrupts only put a call into
 ;; <GemMemory::CALLS>. The dispatcher <SwitchProcess> makes these calls, each time that a process gives way, and then
@@ -151,7 +151,7 @@
     movem.l d5-d7/a5,-[a7]
     clr.l [a7]
     move.w #VDI_SHIFT_KEYS,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w [VdiAnswerWords],d6
     clr.w d7
@@ -167,14 +167,14 @@
     move.w #2,[2,a5]
     move.l #2,[a7]
     move.w #VDI_INPUT_MODE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w #-1,[a5]
     clr.w [2,a5]
     move.w #2,[a7]
     clr.w -[a7]
     move.w #VDI_KEY,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #4,a7
     tst.w [VdiControl + ControlArray::OUTPUT_WORDS]
     beq TestKey
@@ -188,29 +188,33 @@
     move.w d6,[a7]
     move.w d7,-[a7]
     move.l #HandleTypedKey,-[a7]
-    CallGem AddPendingCall
+    CallNear AddPendingCall
     addq.l #6,a7
     Return:
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
 
-;; The dispatcher: leaves the process that runs, and goes on with the next one that can. <GiveWay> comes here with the
-;; process's status, A0 and return address on the stack, and <RestoreContext> goes back to the process that is chosen.
+;; The dispatcher: leaves the process that runs, and chooses the next one that can, which becomes <CurrentProcess>.
+;;
+;; Up to TOS 1.04, <GiveWay> comes here with the process's status, A0 and return address on the stack, and this keeps
+;; the registers and goes to the process that is chosen. From TOS 1.06 on, <GiveWay> calls this and does the rest.
 ;;
 ;; A process that waits goes into <WaitingList>, unless one of its events has happened. When no process can run, the
 ;; calls and the keyboard are looked at until one can.
 .proc SwitchProcess
     link a6,#0
     movem.l d7/a5,-[a7]
+    .if TOS_VERSION < $106
     movea.l [CurrentProcess],a0
     move.l [ProcessRecord::CONTEXT,a0],[a7]
     CallGem SaveContext
+    .endif
     movea.l [CurrentProcess],a5
     move.l [a5],[CurrentProcess]
     tst.w [ProcessRecord::STATE,a5]
     bne TestIfWaiting
     move.l a5,[a7]
-    CallGem AppendProcess
+    CallNear AppendProcess
     bra MakeCalls
     TestIfWaiting:
     cmpi.w #1,[ProcessRecord::STATE,a5]
@@ -219,21 +223,21 @@
     and.w [ProcessRecord::HAPPENED_EVENTS,a5],d0
     beq LetItWait
     move.l a5,[a7]
-    CallGem AppendProcess
+    CallNear AppendProcess
     bra MakeCalls
     LetItWait:
     move.l [WaitingList],[a5]
     move.l a5,[WaitingList]
     MakeCalls:
-    CallGem RunPendingCalls
+    CallNear RunPendingCalls
     LookAtKeyboard:
-    CallGem ReadKeyboard
+    CallNear ReadKeyboard
     bra TestReady
     AppendReady:
     movea.l [ReadyList],a5
     move.l [a5],[ReadyList]
     move.l a5,[a7]
-    CallGem AppendProcess
+    CallNear AppendProcess
     TestReady:
     tst.l [ReadyList]
     bne AppendReady
@@ -246,9 +250,11 @@
     bne MakeCalls
     movea.l [CurrentProcess],a0
     move.l [ProcessRecord::INPUT,a0],[CurrentInput]
+    .if TOS_VERSION < $106
     movea.l [CurrentProcess],a0
     move.l [ProcessRecord::CONTEXT,a0],[a7]
     CallGem RestoreContext
+    .endif
     ReturnGem SAVED_A5
 .endproc
 
@@ -335,7 +341,7 @@
     movem.l d7/a5,-[a7]
     movea.l [Frame::EVENT,a6],a5
     move.l [Frame::LOCK,a6],[a7]
-    CallGem TryLock
+    CallNearest TryLock
     tst.w d0
     beq LetItWait
     move.l a5,[a7]
@@ -416,7 +422,7 @@
     DropNext:
     move.l [CurrentInput],[a7]
     addi.l #ProcessInput::KEYS,[a7]
-    CallGem TakeTypedKey
+    CallNearest TakeTypedKey
     TestIfMore:
     movea.l [CurrentInput],a0
     tst.w [ProcessInput::KEY_COUNT,a0]
@@ -464,7 +470,7 @@
     beq Return
     move.w [Frame::KEY,a6],[a7]
     move.l [KeyboardOwner],-[a7]
-    CallGem GiveKey
+    CallNearest GiveKey
     addq.l #4,a7
     Return:
     ReturnGem 0
@@ -488,7 +494,7 @@
     beq QueueKey
     move.w [Frame::KEY,a6],[a7]
     move.l a4,-[a7]
-    CallGem AnswerEvent
+    CallNear AnswerEvent
     addq.l #4,a7
     bra Return
     QueueKey:
@@ -585,7 +591,7 @@
     move.w [Frame::CLICKS,a6],[a7]
     move.w [GemButtons],-[a7]
     move.l [MouseOwner],-[a7]
-    CallGem TellButtons
+    CallNearest TellButtons
     addq.l #6,a7
     ReturnGem SAVED_D6 | SAVED_D7
 .endproc
@@ -659,7 +665,7 @@
     movea.l [EventBlock::NEXT,a3],a4
     move.l [EventBlock::WAITS_FOR,a3],[a7]
     move.w [Frame::BUTTONS,a6],-[a7]
-    CallGem MatchButtons
+    CallNearest MatchButtons
     addq.l #2,a7
     tst.w d0
     beq TryNext
@@ -688,7 +694,7 @@
     move.w d7,[a7]
     Answer:
     move.l a3,-[a7]
-    CallGem AnswerEvent
+    CallNear AnswerEvent
     addq.l #4,a7
     TryNext:
     movea.l a4,a3
@@ -720,7 +726,7 @@
     move.w [Frame::Y,a6],d6
     clr.l [a7]
     move.w #VDI_READ_MOUSE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w [VdiAnsweredPoints],[Frame::NOW_X,a6]
     move.w [VdiAnsweredPoints + 2],[Frame::NOW_Y,a6]
@@ -756,7 +762,7 @@
     move.w #2,[VdiWords + 2]
     move.l #2,[a7]
     move.w #VDI_INPUT_MODE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w d6,[a7]
     move.w d7,-[a7]
@@ -766,7 +772,7 @@
     move.w d6,[VdiPoints + 2]
     move.l #1 << 16,[a7]
     move.w #VDI_MOUSE_PLACE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w d7,[GemMouseX]
     move.w d6,[GemMouseY]
@@ -787,7 +793,7 @@
     move.w [GemMouseY],[a7]
     move.w [GemMouseX],-[a7]
     move.l [MouseOwner],-[a7]
-    CallGem TellMousePlace
+    CallNearest TellMousePlace
     addq.l #6,a7
     ReturnGem SAVED_D6 | SAVED_D7
 .endproc
@@ -812,13 +818,13 @@
     movea.l [EventBlock::NEXT,a4],a3
     move.l [Frame::X,a6],-[a7]
     move.l a4,-[a7]
-    CallGem MatchPlace
+    CallNearest MatchPlace
     addq.l #8,a7
     tst.w d0
     beq TryNext
     clr.w [a7]
     move.l a4,-[a7]
-    CallGem AnswerEvent
+    CallNear AnswerEvent
     addq.l #4,a7
     TryNext:
     movea.l a3,a4
@@ -955,7 +961,7 @@
     addi.l #GemMemory::PROCESSES,[a7]
     move.w [Frame::ID,a6],-[a7]
     move.l [Frame::NAME,a6],-[a7]
-    CallGem IsProcess
+    CallNear IsProcess
     addq.l #6,a7
     tst.w d0
     beq TryNextRecord
@@ -979,7 +985,7 @@
     move.l [0,a0,a1.l],[a7]
     move.w [Frame::ID,a6],-[a7]
     move.l [Frame::NAME,a6],-[a7]
-    CallGem IsProcess
+    CallNear IsProcess
     addq.l #6,a7
     tst.w d0
     beq TryNextAccessory
@@ -1075,12 +1081,12 @@
     .endenum
     link a6,#0
     movem.l d7/a5,-[a7]
-    CallGem TakeProcessRecord
+    CallNear TakeProcessRecord
     movea.l d0,a5
     move.l [Frame::START,a6],[ProcessRecord::START,a5]
     move.l [Frame::NAME,a6],[a7]
     move.l a5,-[a7]
-    CallGem SetProcessName
+    CallNearest SetProcessName
     addq.l #4,a7
     move.l [Frame::ROUTINE,a6],[a7]
     move.l a5,-[a7]
@@ -1247,7 +1253,7 @@
     move.l a3,[a7]
     move.l a4,-[a7]
     move.w [Frame::WRITES,a6],-[a7]
-    CallGem MoveQueueBytes
+    CallNear MoveQueueBytes
     addq.l #6,a7
     move.l a5,[a7]
     CallGem FinishEvent
@@ -1272,7 +1278,7 @@
     OtherWrites:
     move.w #1,-[a7]
     FinishOther:
-    CallGem MoveQueueBytes
+    CallNear MoveQueueBytes
     addq.l #6,a7
     move.l a5,[a7]
     CallGem FinishEvent

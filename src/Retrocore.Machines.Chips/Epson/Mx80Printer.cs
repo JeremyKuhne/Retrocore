@@ -3,12 +3,13 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  Epson's MX-80 with Graftrax Plus, the ROMs that its last ones came with: a parallel dot matrix printer with a head
-///  of nine pins. Its pages go into a PDF file.
+///  of nine pins. Its pages go into a file of a form that <see cref="PrinterJob"/> has.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -53,7 +54,7 @@ namespace Retrocore.Machines.Chips;
 ///   time.
 ///  </para>
 /// </remarks>
-public sealed partial class Mx80Printer : IParallelPrinter
+public sealed partial class Mx80Printer : IParallelPrinter, IPagePrinter
 {
     // The specifications' 4,000 characters a second, and the 5 us that the acknowledge pulse lasts.
     private const int CharactersPerSecond = 4_000;
@@ -65,6 +66,7 @@ public sealed partial class Mx80Printer : IParallelPrinter
 
     private readonly long _ticksPerSecond;
     private readonly PrinterPaper _paper;
+    private readonly PrinterJob? _job;
 
     private PrinterLines _lines = PrinterLines.Selected;
     private long _now;
@@ -78,6 +80,11 @@ public sealed partial class Mx80Printer : IParallelPrinter
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public Mx80Printer(long ticksPerSecond, string controller, string id = "printer")
+        : this(ticksPerSecond, controller, id, takeSheet: null)
+    {
+    }
+
+    private Mx80Printer(long ticksPerSecond, string controller, string id, Action<PrintedSheet>? takeSheet)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerSecond, 1);
         _ticksPerSecond = ticksPerSecond;
@@ -89,12 +96,18 @@ public sealed partial class Mx80Printer : IParallelPrinter
                 Name = "Epson MX-80",
                 Description = "Epson MX-80 dot matrix printer with Graftrax Plus",
                 Controller = controller,
-                SaveFormats = ["pdf"],
+                SaveFormats = PrinterJob.Formats,
                 Operations = MediaOperations.Record | MediaOperations.Eject
             });
 
-        PdfPageOutput pages = new(Device);
-        _paper = new(EpsonPaper.Format, EpsonPaper.Start, EpsonPaper.Pins, pages.AddSheet);
+        if (takeSheet is null)
+        {
+            _job = new(Device, Mx80Font.Font, this, take => Create(FeedsAfterReturn, take));
+            Device.Job = _job;
+            takeSheet = _job.Add;
+        }
+
+        _paper = new(EpsonPaper.Format, EpsonPaper.Start, EpsonPaper.Pins, takeSheet);
         Reset();
     }
 
@@ -111,6 +124,38 @@ public sealed partial class Mx80Printer : IParallelPrinter
     ///  Gets whether it prints as fast as characters come, and not at its own speed.
     /// </summary>
     public bool IsInstant { get; init; }
+
+    /// <summary>
+    ///  Gets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
+    /// </summary>
+    public bool KeepsLines
+    {
+        get => _job is { KeepsLines: true };
+        init => _job?.KeepsLines = value;
+    }
+
+    /// <summary>
+    ///  Gets the printer's characters.
+    /// </summary>
+    public static PrinterFont Font => Mx80Font.Font;
+
+    /// <inheritdoc/>
+    public PaperFormat Paper => _paper.Format;
+
+    /// <summary>
+    ///  Creates a printer whose sheets go somewhere else than into its device's file.
+    /// </summary>
+    /// <param name="feedsAfterReturn">Its <see cref="FeedsAfterReturn"/>.</param>
+    /// <param name="takeSheet">What takes each sheet.</param>
+    /// <returns>The printer, which no computer drives.</returns>
+    public static IPagePrinter Create(bool feedsAfterReturn, Action<PrintedSheet> takeSheet)
+    {
+        ArgumentNullException.ThrowIfNull(takeSheet);
+        return new Mx80Printer(ticksPerSecond: 1, controller: "none", "printer", takeSheet)
+        {
+            FeedsAfterReturn = feedsAfterReturn
+        };
+    }
 
     /// <inheritdoc/>
     public PrinterLines Lines
@@ -138,6 +183,7 @@ public sealed partial class Mx80Printer : IParallelPrinter
         }
 
         _busyUntil = _now;
+        _job?.Add(value);
         Take(value);
         _acknowledgedUntil = 0;
         if (IsInstant) { _busyUntil = _now; }
@@ -165,6 +211,21 @@ public sealed partial class Mx80Printer : IParallelPrinter
         {
             _paper.TearOff();
         }
+    }
+
+    /// <inheritdoc/>
+    public void Print(ReadOnlySpan<byte> characters)
+    {
+        foreach (byte character in characters) { Take(character); }
+    }
+
+    /// <inheritdoc/>
+    public void TakePaper()
+    {
+        EndLine();
+        _paper.Reload();
+        _pagePlace = 0;
+        _sag = 0;
     }
 
     // Has the printer busy for a time, after what it is busy with.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S START AND ITS LINES
+;; TOS: THE VDI'S START AND ITS LINES
 ;;
 ;; How a program gets to the VDI and to the line-A routines, and the first of these: lines with and without the blitter,
 ;; the lines of filled polygons, and horizontal lines. Coordinates are words that count pixels from the screen's left

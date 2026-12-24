@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S ICONS AND THE MOUSE
+;; TOS: THE DESKTOP'S ICONS AND THE MOUSE
 ;;
 ;; Which icon the mouse is on, what is selected, and how icons are dragged. The desktop and its windows are one tree of
 ;; objects, <DesktopData::ITEMS>: the object 1 contains the icons on the desktop, and the objects 2 to 5 those of the
@@ -38,7 +38,7 @@
     move.w d4,-[a7]
     move.w d7,-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem IsOnIcon
+    CallNear IsOnIcon
     adda.w #12,a7
     move.w d0,d4
     Return:
@@ -348,7 +348,7 @@
     move.l a4,-[a7]
     move.w [Frame::POINTS,a6],-[a7]
     move.l [a5],-[a7]
-    CallGem DrawOutlines
+    CallNear DrawOutlines
     adda.w #12,a7
     pea [Frame::CLICKS,a6]
     pea [Frame::KEY,a6]
@@ -382,7 +382,7 @@
     move.l a4,-[a7]
     move.w [Frame::POINTS,a6],-[a7]
     move.l [a5],-[a7]
-    CallGem DrawOutlines
+    CallNear DrawOutlines
     adda.w #12,a7
     move.w [Frame::IS_DOWN,a6],d0
     ReturnGem SAVED_A3 | SAVED_A4 | SAVED_A5
@@ -438,12 +438,12 @@
     pea [Frame::OUTLINE_AREA,a6]
     move.l [Frame::OUTLINE,a6],-[a7]
     move.w d7,-[a7]
-    CallGem FindAreaOfPoints
+    CallNear FindAreaOfPoints
     adda.w #10,a7
     pea [Frame::DRAGGED,a6]
     move.l [Frame::PLACES,a6],-[a7]
     move.w d6,-[a7]
-    CallGem FindAreaOfPoints
+    CallNear FindAreaOfPoints
     adda.w #10,a7
     move.w [Frame::OUTLINE_AREA + Rectangle::WIDTH,a6],d0
     add.w d0,[Frame::DRAGGED + Rectangle::WIDTH,a6]
@@ -488,7 +488,7 @@
     move.w #1,[a7]
     move.w #3,-[a7]
     clr.w -[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
     pea [Frame::KEYS,a6]
     pea [Frame::BUTTONS,a6]
@@ -504,7 +504,7 @@
     move.w d0,[Frame::DRAGGED + Rectangle::Y,a6]
     pea [Frame::DRAGGED,a6]
     move.l [Frame::AREA,a6],-[a7]
-    CallGem KeepInRectangle2
+    CallGem KeepInRectangle, KeepInRectangle2
     addq.l #8,a7
     move.l [Frame::PLACES,a6],[a7]
     move.w d6,-[a7]
@@ -512,7 +512,7 @@
     move.w d7,-[a7]
     move.l [Frame::X,a6],-[a7]
     pea [Frame::DRAGGED,a6]
-    CallGem HoldOutlines
+    CallNear HoldOutlines
     adda.w #16,a7
     move.w d0,[Frame::IS_DOWN,a6]
 
@@ -542,7 +542,7 @@
     move.l [Frame::X,a6],-[a7]
     move.w [Frame::PARENT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem FindIconAt
+    CallNear FindIconAt
     adda.w #10,a7
 
     ; Over nothing, what was shown as selected becomes normal again.
@@ -564,7 +564,7 @@
     move.w [Frame::SHOWN_PARENT,a6],-[a7]
     move.l [Frame::SHOWN_TREE,a6],-[a7]
     move.w [Frame::SHOWN_WINDOW,a6],-[a7]
-    CallGem SetIconState
+    CallNear SetIconState
     adda.w #20,a7
     clr.w [Frame::SHOWN_WINDOW,a6]
     clr.l [Frame::SHOWN_TREE,a6]
@@ -589,7 +589,7 @@
     move.w [Frame::SHOWN_PARENT,a6],-[a7]
     move.l [Frame::SHOWN_TREE,a6],-[a7]
     move.w [Frame::SHOWN_WINDOW,a6],-[a7]
-    CallGem SetIconState
+    CallNear SetIconState
     adda.w #20,a7
     clr.w [Frame::SHOWN_WINDOW,a6]
     clr.l [Frame::SHOWN_TREE,a6]
@@ -603,7 +603,7 @@
     movea.l d0,a0
     move.w [a0],[Frame::STATE,a6]
     btst #0,[Frame::STATE + 1,a6]
-    bne TestButton
+    BranchOver bne, TestButton
     pea [Frame::IS_PROGRAM,a6]
     pea [Frame::IGNORED_FILE,a6]
     move.w [a4],-[a7]
@@ -632,7 +632,7 @@
     move.w [Frame::SHOWN_PARENT,a6],-[a7]
     move.l [Frame::SHOWN_TREE,a6],-[a7]
     move.w [Frame::SHOWN_WINDOW,a6],-[a7]
-    CallGem SetIconState
+    CallNear SetIconState
     adda.w #20,a7
     TestButton:
     tst.w [Frame::IS_DOWN,a6]
@@ -648,7 +648,7 @@
     move.w [Frame::SHOWN_PARENT,a6],-[a7]
     move.l [Frame::SHOWN_TREE,a6],-[a7]
     move.w [Frame::SHOWN_WINDOW,a6],-[a7]
-    CallGem SetIconState
+    CallNear SetIconState
     adda.w #20,a7
     Answer:
     movea.l [Frame::MOVED_X,a6],a0
@@ -963,7 +963,7 @@
     move.w d7,-[a7]
     move.w [Frame::PARENT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem IsOnIcon
+    CallNear IsOnIcon
     adda.w #16,a7
     cmp.w [Frame::PARENT,a6],d0
     beq.w SetItem
@@ -1072,7 +1072,7 @@
     move.l [Frame::PLACE,a6],-[a7]
     move.w d5,-[a7]
     move.l d6,-[a7]
-    CallGem FindIconAt
+    CallNear FindIconAt
     adda.w #10,a7
     move.w d0,d4
 
@@ -1097,7 +1097,7 @@
     move.w d5,-[a7]
     move.l d6,-[a7]
     move.w d7,-[a7]
-    CallGem SetIconsInArea
+    CallNear SetIconsInArea
     adda.w #24,a7
     Skip:
     bra.w Return
@@ -1127,7 +1127,7 @@
     move.w d5,-[a7]
     move.l d6,-[a7]
     move.w d7,-[a7]
-    CallGem SetIconsInArea
+    CallNear SetIconsInArea
     adda.w #24,a7
     ori.w #1,[Frame::STATE,a6]
     Skip2:
@@ -1150,7 +1150,7 @@
     move.w d5,-[a7]
     move.l d6,-[a7]
     move.w d7,-[a7]
-    CallGem SetIconState
+    CallNear SetIconState
     adda.w #20,a7
     Return:
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
@@ -1198,7 +1198,7 @@
     move.l [Frame::PLACE,a6],-[a7]
     move.w d5,-[a7]
     move.l d6,-[a7]
-    CallGem FindIconAt
+    CallNear FindIconAt
     adda.w #10,a7
     move.w d0,[Frame::OBJECT,a6]
     cmp.w [Frame::OBJECT,a6],d5
@@ -1228,7 +1228,7 @@
     move.w d5,-[a7]
     move.l d6,-[a7]
     move.w d7,-[a7]
-    CallGem SetIconsInArea
+    CallNear SetIconsInArea
     adda.w #24,a7
     bra.w DoWaitForButtonAndYield
 
@@ -1337,7 +1337,7 @@
     move.w [Frame::POINTS,a6],-[a7]
     move.l #DesktopArea,-[a7]
     move.l [Frame::PLACE,a6],-[a7]
-    CallGem DragOutlines
+    CallNear DragOutlines
     adda.w #32,a7
 
     ; A window's icon that is dropped on itself needs nothing more. The desktop's that are dropped on nothing there are
@@ -1364,7 +1364,7 @@
     move.w [Frame::MOVED_X,a6],-[a7]
     move.w d5,-[a7]
     move.l d6,-[a7]
-    CallGem MoveDesktopIcons
+    CallNear MoveDesktopIcons
     adda.w #14,a7
     move.w #-1,[Frame::TARGET_WINDOW,a6]
     DoWaitForButtonAndYield:

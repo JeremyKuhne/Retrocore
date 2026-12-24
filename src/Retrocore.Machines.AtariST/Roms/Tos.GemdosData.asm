@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S DATA
+;; TOS: GEMDOS'S DATA
 ;;
 ;; The tables and texts of GEMDOS.
 
@@ -53,6 +53,13 @@ OutOfMemoryText:
     .byte ESCAPE, "H*** OUT OF INTERNAL MEMORY:", ESCAPE, "K", RETURN, LINE_FEED, "*** USE FOLDR100.PRG TO GET MORE."
     .byte ESCAPE, "K", RETURN, LINE_FEED, ESCAPE, "K", LINE_FEED, ESCAPE, "K", LINE_FEED, "*** SYSTEM HALTED ***"
     .byte ESCAPE, "K", 0
+
+.if TOS_VERSION >= $162
+;; The two lists of <Memory> for <MoveBlockRecord>: the free blocks' and the used ones'.
+BlockLists:
+    Long Memory + MemoryPool::FREE
+    Long Memory + MemoryPool::USED
+.endif
 
 ;; The address <GemdosStackEnd>, a long.
 GemdosStack:

@@ -86,6 +86,12 @@ if (args.Length > 0 && args[0] == "--cpm")
     return;
 }
 
+if (args.Length > 0 && args[0] == "--print")
+{
+    Environment.ExitCode = PrintCommand.Run(args[1..]);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--pascal")
 {
     Environment.ExitCode = PascalCommand.Run(args[1..]);

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S SETTINGS
+;; TOS: THE VDI'S SETTINGS
 ;;
 ;; The VDI's functions by their numbers, and those that open the screen for a program, set how it draws, answer what is
 ;; set, and ask the keyboard and the mouse. A function finds its arguments through <CallControl>, <IntegerInput> and

@@ -20,6 +20,7 @@ public sealed class PrinterPaper
     private readonly Dictionary<long, PrintedSheet> _sheets = [];
     private readonly int _rowsPerStep;
     private readonly int _strikeRows;
+    private readonly int _start;
     private long _tornOff;
 
     /// <summary>
@@ -38,9 +39,15 @@ public sealed class PrinterPaper
         _format = format;
         _takeSheet = takeSheet;
         _rowsPerStep = format.RowsPerInch / format.StepsPerInch;
+        _start = position;
         _strikeRows = ((pins - 1) * format.PinRows) + format.Dot.Count;
         Position = position;
     }
+
+    /// <summary>
+    ///  Gets what the sheets are.
+    /// </summary>
+    public PaperFormat Format => _format;
 
     /// <summary>
     ///  Gets how far down the paper the head's top pin is, in the paper's steps from the first sheet's top edge.
@@ -65,7 +72,8 @@ public sealed class PrinterPaper
     ///  The dots' left edge, in the format's columns from its <see cref="PaperFormat.LeftEdge"/>.
     /// </param>
     /// <param name="pins">The pins, bit 0 the top one.</param>
-    public void Strike(int column, uint pins)
+    /// <param name="isPicture">Whether the dots are a picture's and not a character's.</param>
+    public void Strike(int column, uint pins, bool isPicture = false)
     {
         // The head can reach over the edge between two sheets, and then marks both. Above the paper's top edge, or on a
         // sheet that is gone, there is nothing to print on.
@@ -74,7 +82,7 @@ public sealed class PrinterPaper
         for (long number = Math.Max(_tornOff, row / _format.Height); number <= last; number++)
         {
             Sheet(number).Add(
-                new PrinterStrike(_format.LeftEdge + column, (int)(row - (number * _format.Height)), pins));
+                new PrinterStrike(_format.LeftEdge + column, (int)(row - (number * _format.Height)), pins, isPicture));
         }
     }
 
@@ -109,6 +117,22 @@ public sealed class PrinterPaper
             // A sheet that nothing was printed on is blank.
             _takeSheet(_sheets.Remove(_tornOff++, out PrintedSheet? sheet) ? sheet : new(_format));
         }
+    }
+
+    /// <summary>
+    ///  Takes the paper out, up to the last sheet that is printed on or has passed the head, and loads new paper.
+    /// </summary>
+    public void Reload()
+    {
+        long end = Math.Max(_sheets.Keys.Append(-1).Max() + 1, Position / _format.SheetSteps);
+        for (long number = _tornOff; number < end; number++)
+        {
+            _takeSheet(_sheets.GetValueOrDefault(number) ?? new(_format));
+        }
+
+        _sheets.Clear();
+        _tornOff = 0;
+        Position = _start;
     }
 
     private PrintedSheet Sheet(long number)

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S PROGRAMS
+;; TOS: GEMDOS'S PROGRAMS
 ;;
 ;; The calls that start and end programs. A program's memory starts with its <BasePage>. Tos.asm describes the system as
 ;; a whole.
@@ -55,7 +55,11 @@
     clr.l d0
     move.w [Frame::RESULT,a6],d0
     move.l d0,[BasePage::SAVED_D0,a0]
+    .if TOS_VERSION >= $106
+    jsr [ResumeWithSavedD0]
+    .else
     jsr [ResumeProgram]
+    .endif
     tst.l [a7]+
     movem.l [a7]+,a5
     unlk a6
@@ -175,8 +179,18 @@
 ;; Out: d0 = with modes 0, 4 and 6 what the program returns, and with 3 and 5 the base page's address; or an error
 .proc Execute
     .enum Frame
+        .if TOS_VERSION >= $162
+        LOCALS = -$64
+        UNUSED = -$64
+        POOL = -$54
+        HEADER = -$50
+        FLAGS = HEADER + ProgramHeader::FLAGS
+        FILE = -$34
+        FILE_ANSWER = -$32
+        .else
         LOCALS = -$2E
         UNUSED = -$2E
+        .endif
         STACK2 = -$2A
         STACK = -$26
         ENVIRONMENT_BLOCK = -$22
@@ -199,11 +213,14 @@
     ; An error on the way is meant to free what there is of the program. Two faults: a disk's error, or too little
     ; memory, frees the blocks but leaves them in the list of the used ones as well, as <ShrinkBlock> does; and with
     ; mode 3, what a file that can't be loaded has got stays with the caller, as <ReleaseProgram> frees only what the
-    ; new program owns.
+    ; new program owns. From TOS 1.62 on, a file that isn't a program is refused before anything is taken for it.
     clr.w d0
     ext.l d0
     move.l d0,[Frame::ENVIRONMENT_BLOCK,a6]
     move.l d0,[Frame::PROGRAM_BLOCK,a6]
+    .if TOS_VERSION >= $162
+    clr.w [Frame::FILE,a6]
+    .endif
     tst.w [Frame::MODE,a6]
     beq IsMode
     cmpi.w #PEXEC_LOAD,[Frame::MODE,a6]
@@ -214,6 +231,7 @@
     moveq #ERROR_NOT_A_CALL,d0
     bra.w Return
     IsMode:
+    .if TOS_VERSION < $162
     tst.w [Frame::MODE,a6]
     beq FindProgram
     cmpi.w #PEXEC_LOAD,[Frame::MODE,a6]
@@ -230,6 +248,7 @@
     beq HasProgram
     moveq #ERROR_NO_FILE,d0
     bra.w Return
+    .endif
 
     ; If a disk's error comes while the program is loaded, <RunGemdosCall>'s place is the way out, after the memory is
     ; freed.
@@ -243,9 +262,20 @@
     jsr [SetReturnPoint]
     move.l d0,[Frame::ANSWER,a6]
     beq Start
+    .if TOS_VERSION >= $162
+    tst.w [Frame::FILE,a6]
+    beq HasNoFile
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    HasNoFile:
+    .endif
     tst.l [Frame::PROGRAM_BLOCK,a6]
     beq HasNoProgram
+    .if TOS_VERSION >= $162
+    move.l [Frame::POOL,a6],[a7]
+    .else
     move.l #Memory,[a7]
+    .endif
     move.l [Frame::PROGRAM_BLOCK,a6],-[a7]
     jsr [FreeBlock]
     addq.l #4,a7
@@ -262,6 +292,50 @@
     jsr [GoToReturnPoint]
     addq.l #4,a7
     Start:
+    .if TOS_VERSION >= $162
+    ; The file is opened first, and its header read.
+    tst.w [Frame::MODE,a6]
+    beq OpenProgram
+    cmpi.w #PEXEC_LOAD,[Frame::MODE,a6]
+    bne HasNoHeader
+    OpenProgram:
+    clr.w [a7]
+    move.l [Frame::NAME,a6],-[a7]
+    jsr [Open]
+    addq.l #4,a7
+    move.l d0,[Frame::FILE_ANSWER,a6]
+    move.w d0,[Frame::FILE,a6]
+    bge IsOpen
+    move.l [Frame::FILE_ANSWER,a6],d0
+    bra.w Return
+    IsOpen:
+    pea [Frame::HEADER,a6]
+    move.l #ProgramHeader::SIZE,-[a7]
+    move.w [Frame::FILE,a6],-[a7]
+    jsr [Read]
+    adda.w #$A,a7
+    move.l d0,[Frame::FILE_ANSWER,a6]
+    cmpi.l #ProgramHeader::SIZE,[Frame::FILE_ANSWER,a6]
+    bne IsBad
+    cmpi.w #PROGRAM_MAGIC,[Frame::HEADER,a6]
+    beq IsProgram
+    IsBad:
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    tst.l [Frame::FILE_ANSWER,a6]
+    bge IsNoProgram
+    move.l [Frame::FILE_ANSWER,a6],d0
+    bra.w Return
+    bra IsProgram
+    IsNoProgram:
+    moveq #ERROR_BAD_PROGRAM,d0
+    bra.w Return
+    IsProgram:
+    bra HasHeader
+    HasNoHeader:
+    clr.l [Frame::FLAGS,a6]
+    HasHeader:
+    .endif
     cmpi.w #PEXEC_RUN,[Frame::MODE,a6]
     beq.w TestLoad
     cmpi.w #PEXEC_RUN_AND_FREE,[Frame::MODE,a6]
@@ -330,12 +404,21 @@
     bne CopyCharacter
 
     ; The largest free block is for the program, if there is room for a base page.
+    .if TOS_VERSION >= $162
+    move.l #Memory,[Frame::POOL,a6]
+    move.l [Frame::POOL,a6],[a7]
+    .else
     move.l #Memory,[a7]
+    .endif
     move.l #-1,-[a7]
     jsr [TakeBlock]
     addq.l #4,a7
     move.l d0,[Frame::SIZE,a6]
+    .if TOS_VERSION >= $162
+    cmpi.l #SMALLEST_PROGRAM_MEMORY,[Frame::SIZE,a6]
+    .else
     cmp.l #SMALLEST_PROGRAM_MEMORY,d0
+    .endif
     bge IsEnough
     move.l #Memory,[a7]
     move.l [Frame::ENVIRONMENT_BLOCK,a6],-[a7]
@@ -344,7 +427,11 @@
     moveq #ERROR_NO_MEMORY,d0
     bra.w Return
     IsEnough:
+    .if TOS_VERSION >= $162
+    move.l [Frame::POOL,a6],[a7]
+    .else
     move.l #Memory,[a7]
+    .endif
     move.l [Frame::SIZE,a6],-[a7]
     jsr [TakeBlock]
     addq.l #4,a7
@@ -391,6 +478,10 @@
     add.l #BasePage::COMMAND_LINE,d0
     movea.l [Frame::BASE_PAGE,a6],a1
     move.l d0,[BasePage::MATCH,a1]
+    .if TOS_VERSION >= $162
+    movea.l [Frame::BASE_PAGE,a6],a0
+    move.l [Frame::FLAGS,a6],[BasePage::FLAGS,a0]
+    .endif
     movea.l [Frame::BASE_PAGE,a6],a0
     movea.l [Frame::ENVIRONMENT_BLOCK,a6],a1
     move.l [MemoryBlock::START,a1],[BasePage::ENVIRONMENT,a0]
@@ -447,6 +538,11 @@
     movea.l [Frame::BASE_PAGE,a6],a0
     movea.l [CurrentProgram],a1
     move.b [BasePage::DRIVE,a1],[BasePage::DRIVE,a0]
+    .if TOS_VERSION >= $162
+    movea.l [Frame::BASE_PAGE,a6],a0
+    movea.l [CurrentProgram],a1
+    move.b [BasePage::BEFORE_DRIVE,a1],[BasePage::BEFORE_DRIVE,a0]
+    .endif
 
     ; The command line.
     move.l [Frame::BASE_PAGE,a6],d0
@@ -481,9 +577,16 @@
     bne TestRun
     Load:
     move.l [Frame::COMMAND,a6],[a7]
+    .if TOS_VERSION >= $162
+    move.w [Frame::FILE,a6],-[a7]
+    pea [Frame::HEADER,a6]
+    bsr.w LoadProgram
+    addq.l #6,a7
+    .else
     move.l [Frame::NAME,a6],-[a7]
     bsr.w LoadProgram
     addq.l #4,a7
+    .endif
     move.l d0,[Frame::ANSWER,a6]
     beq TestRun
     move.l [Frame::COMMAND,a6],[a7]
@@ -570,7 +673,11 @@
     jsr [SetOwner]
     addq.l #4,a7
     Go:
+    .if TOS_VERSION >= $106
+    jsr [ResumeWithSavedD0]
+    .else
     jsr [ResumeProgram]
+    .endif
     GetBasePage:
     move.l [Frame::COMMAND,a6],d0
     Return:
@@ -578,6 +685,220 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $162
+;; Loads the rest of a program's file after a base page, changes the addresses in it to where it is, and closes the
+;; file.
+;; Out: d0 = 0, or an error
+.proc LoadProgram
+    .enum Frame
+        LOCALS = -$28
+        MEMORY_BYTES = -$28
+        FREE_BYTES = -$24
+        READ_BYTES = -$20
+        FIRST_ADDRESS = -$1C
+        START = -$18
+        UNUSED = -$14
+        CODE_AND_DATA = -$10
+        PART_START = -$C
+        CODE = -8
+        PART = -4
+        HEADER = 8
+        FILE = $C
+        BASE_PAGE = $E
+    .endenum
+    ; D5: the bytes left of a piece of the list. D6: the address. D7: the step.
+    link a6,#Frame::LOCALS
+    movem.l d4-d7/a3-a5,-[a7]
+    movea.l [Frame::BASE_PAGE,a6],a5
+
+    ; The code comes after the base page.
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::CODE_BYTES,a0],d0
+    movea.l [Frame::HEADER,a6],a1
+    move.l [ProgramHeader::DATA_BYTES,a1],d1
+    add.l d1,d0
+    move.l d0,[Frame::CODE_AND_DATA,a6]
+    lea [BasePage::CODE,a5],a0
+    move.l a0,[Frame::PART,a6]
+    move.l [BasePage::END,a5],d0
+    sub.l [a5],d0
+    add.l #-BasePage::SIZE,d0
+    move.l d0,[Frame::MEMORY_BYTES,a6]
+    adda.l #BasePage::SIZE,a5
+    move.l a5,d0
+    move.l d0,[Frame::PART_START,a6]
+    move.l d0,[Frame::CODE,a6]
+    move.l [Frame::CODE,a6],[Frame::START,a6]
+    movea.l [Frame::CODE,a6],a3
+    adda.l [Frame::CODE_AND_DATA,a6],a3
+    move.l [Frame::MEMORY_BYTES,a6],d0
+    sub.l [Frame::CODE_AND_DATA,a6],d0
+    move.l d0,[Frame::FREE_BYTES,a6]
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::CLEARED_BYTES,a0],d0
+    cmp.l [Frame::FREE_BYTES,a6],d0
+    ble HasRoom
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    moveq #ERROR_NO_MEMORY,d0
+    bra.w Return
+
+    ; The addresses and sizes of the three parts, in the base page.
+    HasRoom:
+    movea.l [Frame::PART,a6],a0
+    move.l [Frame::PART_START,a6],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::PART,a6],a0
+    movea.l [Frame::HEADER,a6],a1
+    move.l [ProgramHeader::CODE_BYTES,a1],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::CODE_BYTES,a0],d0
+    add.l d0,[Frame::PART_START,a6]
+    movea.l [Frame::PART,a6],a0
+    move.l [Frame::PART_START,a6],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::PART,a6],a0
+    movea.l [Frame::HEADER,a6],a1
+    move.l [ProgramHeader::DATA_BYTES,a1],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::DATA_BYTES,a0],d0
+    add.l d0,[Frame::PART_START,a6]
+    movea.l [Frame::PART,a6],a0
+    move.l [Frame::PART_START,a6],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::PART,a6],a0
+    movea.l [Frame::HEADER,a6],a1
+    move.l [ProgramHeader::CLEARED_BYTES,a1],[a0]
+    addq.l #4,[Frame::PART,a6]
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::CLEARED_BYTES,a0],d0
+    add.l d0,[Frame::PART_START,a6]
+
+    ; The code and the data.
+    move.l [Frame::CODE,a6],[a7]
+    move.l [Frame::CODE_AND_DATA,a6],-[a7]
+    move.w [Frame::FILE,a6],-[a7]
+    jsr [Read]
+    addq.l #6,a7
+    movea.l [Frame::HEADER,a6],a0
+    tst.w [ProgramHeader::HAS_NO_LIST,a0]
+    bne.w Clear
+
+    ; The list of addresses comes after the symbols. It starts with the place of the first one, a long.
+    clr.w [a7]
+    move.w [Frame::FILE,a6],-[a7]
+    movea.l [Frame::HEADER,a6],a0
+    move.l [ProgramHeader::SYMBOL_BYTES,a0],d0
+    add.l [Frame::CODE_AND_DATA,a6],d0
+    move.l d0,-[a7]
+    addi.l #ProgramHeader::SIZE,[a7]
+    jsr [Seek]
+    addq.l #6,a7
+    pea [Frame::FIRST_ADDRESS,a6]
+    move.l #4,-[a7]
+    move.w [Frame::FILE,a6],-[a7]
+    jsr [Read]
+    adda.w #$A,a7
+    tst.l [Frame::FIRST_ADDRESS,a6]
+    beq.w Clear
+    move.l [Frame::START,a6],d6
+    add.l [Frame::FIRST_ADDRESS,a6],d6
+    cmp.l [Frame::START,a6],d6
+    blt IsBad
+    cmp.l a3,d6
+    bcs IsInside
+    IsBad:
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    moveq #ERROR_BAD_PROGRAM,d0
+    bra.w Return
+    IsInside:
+    move.l [Frame::START,a6],d0
+    movea.l d6,a1
+    add.l d0,[a1]
+
+    ; The rest of the list is read piece by piece to the free memory: a byte for each step to the next address, and a 0
+    ; at its end.
+    NextPiece:
+    cmp.l [Frame::START,a6],d6
+    blt IsBad2
+    cmp.l a3,d6
+    bcs IsInside2
+    IsBad2:
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    moveq #ERROR_BAD_PROGRAM,d0
+    bra.w Return
+    IsInside2:
+    move.l a3,[a7]
+    move.l [Frame::FREE_BYTES,a6],-[a7]
+    move.w [Frame::FILE,a6],-[a7]
+    jsr [Read]
+    addq.l #6,a7
+    move.l d0,[Frame::READ_BYTES,a6]
+    move.l [Frame::READ_BYTES,a6],d5
+    movea.l a3,a4
+    bra TestStep
+    NextStep:
+    move.b [a4]+,d7
+    ext.w d7
+    beq Clear
+    and.w #$FF,d7
+    cmp.w #NEXT_RELOCATION_FAR,d7
+    bne ChangeAddress
+    add.l #RELOCATION_STEP,d6
+    bra CountStep
+    ChangeAddress:
+    move.w d7,d0
+    ext.l d0
+    add.l d0,d6
+    move.l [Frame::START,a6],d0
+    movea.l d6,a1
+    add.l d0,[a1]
+    CountStep:
+    subq.l #1,d5
+    TestStep:
+    tst.l d5
+    bne NextStep
+    move.l [Frame::READ_BYTES,a6],d0
+    cmp.l [Frame::FREE_BYTES,a6],d0
+    beq NextPiece
+
+    ; Clears the memory after the code and the data: all of it, or with bit 0 of the flags only the part that the header
+    ; asks for.
+    Clear:
+    movea.l [Frame::HEADER,a6],a0
+    btst #0,[ProgramHeader::FLAGS + 3,a0]
+    beq ClearAll
+    move.l a3,d0
+    movea.l [Frame::HEADER,a6],a1
+    move.l [ProgramHeader::CLEARED_BYTES,a1],d1
+    add.l d1,d0
+    move.l d0,[a7]
+    move.l a3,-[a7]
+    jsr [ClearMemory]
+    addq.l #4,a7
+    bra Close
+    ClearAll:
+    move.l a3,d0
+    add.l [Frame::FREE_BYTES,a6],d0
+    move.l d0,[a7]
+    move.l a3,-[a7]
+    jsr [ClearMemory]
+    addq.l #4,a7
+    Close:
+    move.w [Frame::FILE,a6],[a7]
+    jsr [CloseHandle]
+    clr.l d0
+    Return:
+    tst.l [a7]+
+    movem.l [a7]+,d5-d7/a3-a5
+    unlk a6
+    rts
+.endproc
+.else
 ;; Loads a program's file after a base page, and changes the addresses in it to where it is.
 ;; Out: d0 = 0, or an error
 .proc LoadProgram
@@ -827,3 +1148,4 @@
     unlk a6
     rts
 .endproc
+.endif

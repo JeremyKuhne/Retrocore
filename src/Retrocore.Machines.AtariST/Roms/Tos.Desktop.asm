@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP
+;; TOS: THE DESKTOP
 ;;
 ;; The Desktop itself: what it does with menus, clicks, keys and messages, how it starts, and how it ends. Tos.asm
 ;; describes the system as a whole.
@@ -207,7 +207,7 @@
     clr.w [a7]
     move.l #MenuLines,-[a7]
     move.l d7,-[a7]
-    CallGem EnableItems
+    CallNearest EnableItems
     addq.l #8,a7
     clr.w d5
     clr.w d6
@@ -220,7 +220,7 @@
     move.w d6,-[a7]
     movea.l [DesktopState],a0
     move.w [DesktopData::WINDOW,a0],-[a7]
-    CallGem FindItemOfObject
+    CallNear FindItemOfObject
     adda.w #12,a7
     movea.l d0,a5
     move.w [InstalledItem::KIND,a5],d0
@@ -268,7 +268,7 @@
     clr.w [a7]
     move.l [Frame::LIST,a6],-[a7]
     move.l d7,-[a7]
-    CallGem EnableItems
+    CallNear EnableItems
     addq.l #8,a7
     addq.w #1,d5
     DoFindNextSelected:
@@ -302,7 +302,7 @@
     DoEnableItems3:
     move.l [Frame::LIST,a6],-[a7]
     move.l d7,-[a7]
-    CallGem EnableItems
+    CallNear EnableItems
     addq.l #8,a7
 
     ; In the cartridge there can't be a new folder.
@@ -326,7 +326,7 @@
     move.w [Frame::ENABLES,a6],[a7]
     move.l #NewFolderItem,-[a7]
     move.l d7,-[a7]
-    CallGem EnableItems
+    CallNear EnableItems
     addq.l #8,a7
 
     ; Some lines need one single icon.
@@ -344,7 +344,7 @@
     clr.w [a7]
     move.l [Frame::LIST,a6],-[a7]
     move.l d7,-[a7]
-    CallGem EnableItems
+    CallNear EnableItems
     addq.l #8,a7
     Return:
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
@@ -372,7 +372,7 @@
     addq.l #6,a7
     move.w d0,d6
     move.w [Frame::ITEM,a6],d0
-    bra ByItem
+    BranchOver bra, ByItem
     OpenChosen:
     tst.w d6
     beq Skip
@@ -388,7 +388,7 @@
     CallGem ShowInfo
     move.w d0,d7
     Skip2:
-    bra Answer
+    BranchOver bra, Answer
     MakeFolder:
     move.l a5,d0
     beq Skip3
@@ -574,7 +574,7 @@
     pea [Frame::FILE,a6]
     move.w d6,-[a7]
     move.w [DesktopData::WINDOW,a4],-[a7]
-    CallGem FindItemOfObject
+    CallNear FindItemOfObject
     adda.w #12,a7
     movea.l d0,a5
     UseItem:
@@ -620,7 +620,7 @@
     tst.w d0
     beq Skip2
     move.w #KEY_ESCAPE,[a7]
-    CallGem HandleKey
+    CallNear HandleKey
     Skip2:
     bra.w Answer
     Choose:
@@ -635,12 +635,12 @@
     cmp.w #1,d0
     bne Skip3
     move.w #1,[a7]
-    CallGem ShowBusy
-    CallGem KeepSettings
+    CallNear ShowBusy
+    CallNear KeepSettings
     move.w #1,[a7]
     CallGem WriteDesktopFile
     clr.w [a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     Skip3:
     bra.w Answer
     Print:
@@ -651,10 +651,10 @@
     cmp.w #1,d0
     bne Skip4
     move.w #1,[a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     CallGem PrintGemScreen
     clr.w [a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     Skip4:
     bra Answer
 
@@ -804,11 +804,11 @@
     CallGem ClickIcon
     adda.w #18,a7
     move.w #MenuItem::OPEN,[a7]
-    CallGem ChooseFromFile
+    CallNear ChooseFromFile
     move.w d0,[Frame::ENDS,a6]
     DoUpdateMenu:
     move.l [DesktopData::MENU_TREE,a4],[a7]
-    CallGem UpdateMenu
+    CallNear UpdateMenu
     move.w [Frame::ENDS,a6],d0
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
@@ -825,10 +825,10 @@
     .endenum
     link a6,#Frame::LOCALS
     cmpi.w #KEY_ESCAPE,[Frame::KEY,a6]
-    bne Answer
+    BranchOver bne, Answer
     CallGem FindTopWindow
     move.l d0,[Frame::WINDOW,a6]
-    beq Answer
+    BranchOver beq, Answer
     move.l [Frame::WINDOW,a6],[a7]
     addi.l #DesktopWindow::TITLE,[a7]
     movea.l [DesktopState],a0
@@ -848,7 +848,7 @@
     tst.w d0
     beq Skip
     move.w #1,[a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     movea.l [Frame::WINDOW,a6],a0
     movea.l [DesktopWindow::FOLDER,a0],a0
     move.b [8,a0],d0
@@ -858,7 +858,7 @@
     CallGem RenewDisk
     move.w d0,[Frame::RESULT,a6]
     clr.w [a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     tst.w [Frame::RESULT,a6]
     bne Answer
     bra DoRefreshSameFolder
@@ -904,7 +904,7 @@
     bra.w DoSetMenuTitleAndYield
     RepeatDoChooseFromFile:
     move.w d6,[a7]
-    CallGem ChooseFromFile
+    CallNear ChooseFromFile
     move.w d0,d5
     bra.w DoSetMenuTitleAndYield
 
@@ -912,10 +912,10 @@
     ; drawn.
     RepeatDoChooseFromView:
     move.w d6,[a7]
-    CallGem ChooseFromView
+    CallNear ChooseFromView
     move.w d0,d5
     move.w #1,[a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     clr.w d4
     bra TestIndex
     RepeatTestDesktopWindows:
@@ -946,11 +946,11 @@
     blt RepeatTestDesktopWindows
     CallGem RefreshAllWindows
     clr.w [a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     bra DoSetMenuTitleAndYield
     RepeatDoChooseFromOptions:
     move.w d6,[a7]
-    CallGem ChooseFromOptions
+    CallNear ChooseFromOptions
     move.w d0,d5
     bra DoSetMenuTitleAndYield
     TestIt:
@@ -1014,7 +1014,7 @@
     CallGem SelectWindow
     addq.l #2,a7
     move.l [DesktopData::MESSAGE + GemMessage::WINDOW,a4],-[a7]
-    CallGem HandleMenu
+    CallNear HandleMenu
     addq.l #4,a7
     move.w d0,d7
     bra.w TestNewArea
@@ -1056,7 +1056,7 @@
     bra.w TestNewArea
     CloseIt:
     move.w #MenuItem::CLOSE,[a7]
-    CallGem ChooseFromFile
+    CallNear ChooseFromFile
     bra.w TestNewArea
     FullSize:
     move.w [DesktopData::MESSAGE + GemMessage::WINDOW,a4],[a7]
@@ -1173,7 +1173,7 @@
     ClearMessage:
     clr.w [DesktopData::MESSAGE,a4]
     move.l [DesktopData::MENU_TREE,a4],[a7]
-    CallGem UpdateMenu
+    CallNear UpdateMenu
     move.w d7,d0
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
 .endproc
@@ -1194,9 +1194,14 @@
     move.w [DesktopData::ASKS_TO_DELETE,a3],[DesktopData::SAVED_ASKS_TO_DELETE,a3]
     move.w [DesktopData::USES_BLITTER,a3],[DesktopData::SAVED_BLITTER,a3]
     move.w [DesktopData::OVERWRITES,a3],[DesktopData::SAVED_OVERWRITES,a3]
+    .if TOS_VERSION >= $162
+    move.w [DesktopData::UNUSED_SETTING,a3],[DesktopData::SAVED_UNUSED_SETTING,a3]
+    move.w [NextResolution],[DesktopData::SAVED_RESOLUTION,a3]
+    .else
     move.w [NextResolution],d0
     subq.w #1,d0
     move.w d0,[DesktopData::SAVED_RESOLUTION,a3]
+    .endif
 
     ; The places of windows that aren't open.
     clr.w d7
@@ -1297,14 +1302,17 @@
     ; Choosing from the menus sets the order and the kind of the windows.
     move.w [DesktopData::SAVED_VIEW,a3],[a7]
     addi.w #MenuItem::ICONS,[a7]
-    CallGem ChooseFromView
+    CallNear ChooseFromView
     move.w [DesktopData::SAVED_SORT,a3],[a7]
     addi.w #MenuItem::BY_NAME,[a7]
-    CallGem ChooseFromView
+    CallNear ChooseFromView
     move.w [DesktopData::SAVED_ASKS_TO_COPY,a3],[DesktopData::ASKS_TO_COPY,a3]
     move.w [DesktopData::SAVED_ASKS_TO_DELETE,a3],[DesktopData::ASKS_TO_DELETE,a3]
     move.w [DesktopData::SAVED_BLITTER,a3],[DesktopData::USES_BLITTER,a3]
     move.w [DesktopData::SAVED_OVERWRITES,a3],[DesktopData::OVERWRITES,a3]
+    .if TOS_VERSION >= $162
+    move.w [DesktopData::SAVED_UNUSED_SETTING,a3],[DesktopData::UNUSED_SETTING,a3]
+    .endif
     move.w #1,[a7]
     move.w #3,-[a7]
     CallGem SetClickSpeedAndYield
@@ -1325,7 +1333,7 @@
     CallGem TakeWindow
     movea.l d0,a4
     move.l a4,d0
-    beq StepIndex
+    BranchOver beq, StepIndex
     move.w [SavedWindow::COLUMN,a5],[DesktopWindow::COLUMN,a4]
     move.w [SavedWindow::ROW,a5],[DesktopWindow::ROW,a4]
     pea [Frame::KIND,a6]
@@ -1368,7 +1376,7 @@
     TestIndex:
     cmp.w #MOST_WINDOWS,d7
     blt.w RepeatTestPath
-    CallGem KeepSettings
+    CallNear KeepSettings
     ReturnGem SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
 
@@ -1442,7 +1450,7 @@
 
     ; The resource, and the addresses of its trees.
     move.w #1,[a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     move.l #DesktopGlobals,[a7]
     move.w #1,-[a7]
     CallGem ChooseResource
@@ -1491,7 +1499,7 @@
     CallGem ShowMenuBarAndYield
     addq.l #4,a7
     move.l [DesktopData::MENU_TREE,a5],[a7]
-    CallGem UpdateMenu
+    CallNear UpdateMenu
     clr.w d6
     bra TestIndex2
     RepeatDoChangeObject:
@@ -1552,7 +1560,7 @@
     CallGem SelectWindow
     addq.l #4,a7
     clr.w [DesktopData::CLICKED_WINDOW,a5]
-    CallGem UseSettings
+    CallNear UseSettings
 
     ; `Blitmode` tells whether there is a blitter. With one, the menu `Options` has two lines more, and else its links
     ; and its height leave them out.
@@ -1652,7 +1660,7 @@
     moveq #GemEvent::KEY | GemEvent::BUTTON | GemEvent::MESSAGE,d4
     clr.w d5
     clr.w [a7]
-    CallGem ShowBusy
+    CallNear ShowBusy
     bra.w TestEnds
     NextEvent:
     pea [Frame::CLICKS,a6]
@@ -1680,13 +1688,13 @@
     ; The messages come first, then the keys, then the clicks.
     btst #4,[Frame::HAPPENED + 1,a6]
     beq TestHappened
-    CallGem HandleMessage
+    CallNear HandleMessage
     move.w d0,d5
     TestHappened:
     btst #0,[Frame::HAPPENED + 1,a6]
     beq TestHappened2
     move.w [Frame::KEY,a6],[a7]
-    CallGem HandleKey
+    CallNear HandleKey
     move.w d0,d5
     TestHappened2:
     btst #1,[Frame::HAPPENED + 1,a6]
@@ -1696,7 +1704,7 @@
     move.w [Frame::MOUSE_Y,a6],-[a7]
     move.w [Frame::MOUSE_X,a6],-[a7]
     move.w [Frame::CLICKS,a6],-[a7]
-    CallGem HandleClick
+    CallNear HandleClick
     addq.l #8,a7
     move.w d0,d5
     DoLockScreenAndYield2:
@@ -1707,7 +1715,7 @@
     beq.w NextEvent
 
     ; The end: DESKTOP.INF goes to the AES, and the memory is given back.
-    CallGem KeepSettings
+    CallNear KeepSettings
     clr.w [a7]
     CallGem WriteDesktopFile
     clr.w [a7]
@@ -1728,7 +1736,7 @@
     muls #FolderRecord::SIZE,d1
     adda.l d1,a0
     move.l [DesktopData::FOLDERS + FolderRecord::FILES,a0],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     SetFiles:
     movea.l a5,a0
     move.w d6,d1
@@ -1759,11 +1767,11 @@
     clr.w d7
     DoCallMfree:
     move.l [DesktopBuffer],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [DesktopState],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [DesktopWindows],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.w d7,d0
     Return:
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5

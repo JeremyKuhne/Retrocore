@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S SECTORS AND CLUSTERS
+;; TOS: GEMDOS'S SECTORS AND CLUSTERS
 ;;
 ;; What GEMDOS keeps of a disk, its four buffers for sectors, the file allocation table, and the transfers between a
 ;; file and the memory. The table and the root directory count as files whose clusters come before those of the files,

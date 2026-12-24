@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE START
+;; TOS: THE START
 ;;
 ;; What runs after power-on and after a reset: the hardware, the memory's size, the system's variables, the exceptions'
 ;; vectors and the screen; then a disk's own program, the programs of its AUTO folder, and the desktop. Tos.asm
@@ -14,15 +14,17 @@
 
 ;; The header after its first instruction: the version, and where things are.
 Header:
-    .dbyt $0104 ; the version
+    .dbyt TOS_VERSION
     Long Restart
     Long RomStart
     Long SystemEnd
     Long Restart
     Long GemBlock
-    Long $04061989 ; the date, as its digits: the month, the day and the year
-    .dbyt 0 ; twice the number of the country, and in bit 0 whether its television has 50 pictures a second
-    .dbyt $1286 ; the date as GEMDOS keeps it
+    ; The date, as its digits: the month, the day and the year.
+    Long VERSION_DATE
+    .dbyt VERSION_COUNTRY ; twice the country's number, and in bit 0 whether its television has 50 pictures a second
+    ; The date as GEMDOS keeps it.
+    .dbyt VERSION_DAY
     Long OwnMemoryRoot
     Long ShiftKeys
     Long CurrentProgram
@@ -95,6 +97,9 @@ Header:
     ; The screen is at $10000 until the memory's size is known.
     move.b #TemporaryScreen >> 16,[ScreenHigh - ADDRESSES,a5]
     clr.b [ScreenMiddle - ADDRESSES,a5]
+    .if TOS_VERSION >= $106
+    clr.b [ScreenLow - ADDRESSES,a5]
+    .endif
 
     ; The memory's size stands if all marks are there.
     move.b [memcntlr,a5],d6
@@ -107,7 +112,8 @@ Header:
 
 ;; Finds the size of the two banks of memory. With the memory controller set for two banks of 2 MB, a smaller bank
 ;; appears again and again in its 2 MB: a pattern at the bank's start shows again 512 bytes on in a bank of 128 KB, and
-;; 1 KB on in a bank of 512 KB. A second test then finds the end of the memory.
+;; 1 KB on in a bank of 512 KB. An STE's memory controller repeats a bank after its own size instead, so TOS
+;; looks 256 KB on and 512 KB on from 1.06 on. A second test then finds the end of the memory.
 ;; Out: d5 = the end of the memory, d6 = the memory controller's configuration
 .proc SizeMemory
     clr.w d6
@@ -129,13 +135,21 @@ Header:
     NextBank:
     lsr.w #2,d6
     ; 128 KB?
+    .if TOS_VERSION >= $106
+    movea.l #STE_SMALLEST_REPEAT + PATTERN_START,a0
+    .else
     movea.w #SMALLEST_REPEAT + PATTERN_START,a0
+    .endif
     lea [After128K,pc],a5
     bra.w TestBank
     After128K:
     beq BankDone
     ; 512 KB?
+    .if TOS_VERSION >= $106
+    movea.l #2 * STE_SMALLEST_REPEAT + PATTERN_START,a0
+    .else
     movea.w #2 * SMALLEST_REPEAT + PATTERN_START,a0
+    .endif
     lea [After512K,pc],a5
     bra.w TestBank
     After512K:
@@ -152,12 +166,17 @@ Header:
     BankDone:
     sub.l #BANK_BYTES,d1
     beq NextBank
+    .if TOS_VERSION >= $106
+    suba.l a5,a5
+    move.b d6,[MemoryConfiguration - ADDRESSES,a5]
+    .else
     move.b d6,[MemoryConfiguration]
+    .endif
 .endproc
 
 ;; Finds the end of the memory, in steps of 128 KB: a pattern is written below each end and read back, until it differs
 ;; or a bus error comes.
-;; In: d0 = the pattern's first word, d6 = the memory controller's configuration
+;; In: d0 = the pattern's first word, d6 = the memory controller's configuration, a5 = 0, needed from TOS 1.06 on
 ;; Out: d5 = the end of the memory
 .proc FindMemoryEnd
     lea [TemporaryStack],a7
@@ -192,6 +211,7 @@ Header:
     move.l a0,d5
     move.l a4,[BusErrorVector]
 
+    .if TOS_VERSION < $106
     ; The screen goes to the top of the memory.
     suba.l a5,a5
     move.l d5,d0
@@ -215,18 +235,37 @@ Header:
     movem.l d0-d3,-[a0]
     cmpa.l d4,a0
     bne NextLongs
+    suba.l a5,a5
+    .else
+    ; Clears the memory from the system's variables up.
+    movea.l #FirstCleared,a0
+    move.l d5,d4
+    moveq #0,d0
+    NextLongs:
+    move.l d0,[a0]+
+    move.l d0,[a0]+
+    move.l d0,[a0]+
+    move.l d0,[a0]+
+    cmpa.l d4,a0
+    bne NextLongs
+    .endif
 
     ; Marks the size as known.
-    suba.l a5,a5
     move.b d6,[memcntlr,a5]
     move.l d5,[phystop,a5]
     move.l #MEMORY_VALID,[memvalid,a5]
     move.l #MEMORY_VALID_2,[memval2,a5]
     move.l #$5555AAAA,[memval3,a5]
+    .if TOS_VERSION >= $106
+
+    ; There is no more memory than the memory controller's.
+    clr.l [ramtop]
+    move.l #RAM_VALID,[ramvalid,a5]
+    .endif
 .endproc
 
-;; Sets the system's variables and the exceptions' vectors, starts the ports, the disks, the screen, the VDI's lowest
-;; part and GEMDOS, and starts the first program.
+;; Sets the system's variables and the exceptions' vectors, and starts the ports, the disks, the screen and the VDI's
+;; lowest part. <StartPrograms> follows.
 .proc SetUpSystem
     suba.l a5,a5
 
@@ -246,6 +285,9 @@ Header:
     move.l a0,[_v_bas_ad,a5]
     move.b [_v_bas_ad + 1,a5],[ScreenHigh - ADDRESSES,a5]
     move.b [_v_bas_ad + 2,a5],[ScreenMiddle - ADDRESSES,a5]
+    .if TOS_VERSION >= $106
+    move.b [_v_bas_ad + 3,a5],[ScreenLow - ADDRESSES,a5]
+    .endif
     NextLines:
     move.l d0,[a0]+
     move.l d0,[a0]+
@@ -290,8 +332,94 @@ Header:
     move.l #CallSavesEnd,[savptr,a5]
     move.l #DoNothing,[swv_vec,a5]
     clr.l [_drvbits,a5]
+    .if TOS_VERSION >= $106
+    move.l #PlayBell,[bell_hook,a5]
+    move.l #ClickKey,[kcl_hook,a5]
+
+    ; The STE's sound: none is played from the memory, and the volumes and the tone go to the chip on the Microwire
+    ; bus. The data register is 0 again once a word is through.
+    clr.w [SoundDmaControl - ADDRESSES,a5]
+    lea [VolumeCommands,pc],a0
+    move.w [a0]+,[MicrowireMask - ADDRESSES,a5]
+    bra NextCommand
+    ; The mask, which has the 11 bits that are sent, then the commands with bit 0 below them, and the end.
+    VolumeCommands:
+    .dbyt VOLUME_CHIP_MASK
+    .dbyt (VOLUME_CHIP | 3 << 6 | 40) << 1 | 1 ; the master volume: 0 dB
+    .dbyt (VOLUME_CHIP | 5 << 6 | 20) << 1 | 1 ; the left channel: 0 dB
+    .dbyt (VOLUME_CHIP | 4 << 6 | 20) << 1 | 1 ; the right channel: 0 dB
+    .dbyt (VOLUME_CHIP | 2 << 6 | 6) << 1 | 1 ; the treble: flat
+    .dbyt (VOLUME_CHIP | 1 << 6 | 6) << 1 | 1 ; the bass: flat
+    .dbyt (VOLUME_CHIP | 1) << 1 | 1 ; the sound chip is mixed in
+    .dbyt 0
+    SendCommand:
+    move.w d0,[MicrowireData - ADDRESSES,a5]
+    WaitForCommand:
+    tst.w [MicrowireData - ADDRESSES,a5]
+    bne WaitForCommand
+    NextCommand:
+    move.w [a0]+,d0
+    bne SendCommand
+    .else
     clr.w [longframe,a5]
+    .endif
     bsr.w CopyHeader
+    .if TOS_VERSION >= $106
+
+    ; The cookie jar. The first cookie is the processor, which is found by instructions that the older ones don't have:
+    ; each illegal one leads to <ProcessorKnown>.
+    lea [CookieJar],a0
+    move.l a0,[p_cookies,a5]
+    move.l #COOKIE_PROCESSOR,[a0]+
+    moveq #0,d1
+    movea.w #IllegalVector,a2
+    movea.l [a2],a3
+    movea.l a7,a1
+    move.l #ProcessorKnown,[a2]
+    .dbyt $42C0 ; move ccr,d0
+    moveq #10,d1
+    .dbyt $49C0 ; extb.l d0
+    moveq #20,d1
+    ; Only a 68030 keeps the bit that freezes the data cache.
+    .dbyt $4E7A, $0002 ; movec cacr,d0
+    bset #FREEZE_DATA_BIT,d0
+    .dbyt $4E7B, $0002 ; movec d0,cacr
+    .dbyt $4E7A, $0002 ; movec cacr,d0
+    bclr #FREEZE_DATA_BIT,d0
+    beq ProcessorKnown
+    moveq #30,d1
+    .dbyt $4E7B, $0002 ; movec d0,cacr
+    ProcessorKnown:
+    movea.l a1,a7
+    move.l a3,[a2]
+    move.l d1,[a0]+
+    sne [longframe + 1]
+
+    ; The Shifter and the machine: an STE's.
+    move.l #COOKIE_SHIFTER,[a0]+
+    move.l #STE_COOKIE,[a0]+
+    move.l #COOKIE_MACHINE,[a0]+
+    move.l #STE_COOKIE,[a0]+
+
+    ; The sound: the sound chip, and the sound from the memory if the board's switch 7 says so. The switches, in the
+    ; high byte of their word, are a cookie of their own.
+    move.l #COOKIE_SOUND,[a0]+
+    moveq #SOUND_CHIP,d1
+    moveq #0,d0
+    move.w [Switches - ADDRESSES,a5],d0
+    lsr.w #8,d0
+    btst #SOUND_SWITCH_BIT,d0
+    sne d2
+    and.b #SOUND_DMA,d2
+    or.b d2,d1
+    move.l d1,[a0]+
+    move.l #COOKIE_SWITCHES,[a0]+
+    move.l d0,[a0]+
+
+    ; The end, with the jar's size in cookies.
+    clr.l [a0]+
+    move.l #COOKIES,[a0]+
+    .endif
 
     ; The vectors. A diagnostic cartridge keeps those that it has set, but for the ones that the system uses itself.
     lea [Ignore,pc],a3
@@ -401,6 +529,55 @@ Header:
     move #INTERRUPTS_ON,sr
     moveq #CARTRIDGE_AFTER_START,d0
     bsr.w RunCartridges
+
+    .if TOS_VERSION >= $106
+    move.l #ReplaceStatusMove,[PrivilegeVector,a5]
+    bra StartPrograms
+    .endif
+    ; Falls into StartPrograms in TOS 1.04.
+.endproc
+
+.if TOS_VERSION >= $106
+;; Empties the caches of a 68030's data and instructions. Nothing calls it.
+;; Out: d0 = the caches' control register
+;; Keeps: d1-d7, a0-a6
+.proc EmptyCaches
+    move sr,-[a7]
+    ori #INTERRUPT_BITS,sr
+    .dbyt $4E7A, $0002 ; movec cacr,d0
+    or.l #EMPTY_CACHES,d0
+    .dbyt $4E7B, $0002 ; movec d0,cacr
+    move [a7]+,sr
+    rts
+.endproc
+
+;; The exception for a privileged instruction in user mode. `move sr,ea` is one from the 68010 on, where the 68000
+;; allows it: the program's instruction is changed for good to `move ccr,ea`, which the 68000 doesn't have, and runs
+;; again. Any other goes to <ReportCrash>.
+;; In: a7 = the exception's frame
+;; Keeps: d0-d7, a0-a6
+.proc ReplaceStatusMove
+    movem.l d0/a0,-[a7]
+    ; The instruction's address, after the two registers and the status register.
+    movea.l [2 * 4 + 2,a7],a0
+    move.w [a0],d0
+    and.w #EFFECTIVE_ADDRESS_MASK,d0
+    cmp.w #MOVE_FROM_STATUS,d0
+    bne IsOther
+    move.b #MOVE_FROM_FLAGS >> 8,[a0]
+    movem.l [a7]+,d0/a0
+    rte
+    IsOther:
+    movem.l [a7]+,d0/a0
+    jmp [ReportCrash + PRIVILEGE_ERROR * VECTOR_NUMBER]
+.endproc
+.endif
+
+;; Starts GEMDOS, and then the programs: the start disk's own, those of its AUTO folder, and the first program.
+.proc StartPrograms
+    .if TOS_VERSION >= $106
+    nop
+    .endif
 
     ; GEMDOS, whose date and time come from the clock chip, or else from the ROM's header. The keyboard is never asked,
     ; though it was meant to be without a clock chip: <ReadClockAtStart> always leaves the carry flag clear.
@@ -522,6 +699,10 @@ KeyboardReset:
 .proc StartFromHardDisk
     ; The device's number, in the high three bits of the commands' first byte.
     moveq #0,d7
+    .if TOS_VERSION >= $106
+    ; The time, which nothing uses.
+    move.l [_hz_200],-[a7]
+    .endif
     NextDevice:
     suba.l a4,a4
     bsr ReadHardDiskSector
@@ -541,6 +722,9 @@ KeyboardReset:
     NotStartable:
     add.b #1 << 5,d7
     bne NextDevice
+    .if TOS_VERSION >= $106
+    addq.l #4,a7
+    .endif
     rts
 .endproc
 
@@ -576,6 +760,19 @@ KeyboardReset:
     or.b #HARD_DISK_READ,d0
     swap d0
     move.w #DMA_DISK | DMA_NOT_FIRST,d0
+    .if TOS_VERSION >= $106
+
+    ; The disk may still be starting: a first byte has until ten seconds after the power came on to be answered, and
+    ; at least <HARD_DISK_BYTE_PATIENCE> ticks. The other bytes get as long.
+    move.l #HARD_DISK_START,d1
+    sub.l [_hz_200],d1
+    moveq #HARD_DISK_BYTE_PATIENCE,d2
+    cmp.l d2,d1
+    bgt HasBytePatience
+    move.l d2,d1
+    HasBytePatience:
+    move.l d1,d2
+    .endif
     bsr SendHardDiskByte
     bne Failed
 
@@ -584,13 +781,27 @@ KeyboardReset:
     lea [HardDiskCommand,pc],a0
     NextByte:
     move.l [a0]+,d0
+    .if TOS_VERSION >= $106
+    move.l d2,d1
+    .endif
     bsr SendHardDiskByte
     bne Failed
     dbf d6,NextByte
 
     ; The last, which lets the DMA chip go, and the status.
     move.l #DMA_HARD_DISK_GO,[a5]
+    .if TOS_VERSION >= $106
+    ; The sector has until forty seconds after the power came on.
+    move.l #HARD_DISK_DATA_START,d1
+    sub.l [_hz_200],d1
+    move.l #HARD_DISK_PATIENCE,d2
+    cmp.l d2,d1
+    bgt HasPatience
+    move.l d2,d1
+    HasPatience:
+    .else
     move.w #HARD_DISK_PATIENCE,d1
+    .endif
     bsr WaitForHardDisk
     bne Failed
     move.w #DMA_DISK | DMA_NOT_FIRST,[a6]
@@ -618,11 +829,14 @@ HardDiskCommand:
     Long 1 << 16 | DMA_DISK | DMA_NOT_FIRST
 
 ;; Sends a byte of a command to the hard disk's port, and waits a moment for the answer.
-;; In: d0 = the byte in the high word, and the DMA chip's next mode in the low one, a4 = 0, a5 = <DmaData>'s address
+;; In: d0 = the byte in the high word, and the DMA chip's next mode in the low one, a4 = 0, a5 = <DmaData>'s address;
+;;   from TOS 1.06 on, d1 = how long to wait, in <_hz_200>'s ticks
 ;; Out: zero = set when the device has answered
 .proc SendHardDiskByte
     move.l d0,[a5]
+    .if TOS_VERSION < $106
     moveq #HARD_DISK_BYTE_PATIENCE,d1
+    .endif
 .endproc
 
 ;; Waits for the hard disk's answer.
@@ -636,7 +850,11 @@ HardDiskCommand:
 
     ; Too late when the two are the same. The -1 clears the zero flag.
     cmp.l [_hz_200,a4],d1
+    .if TOS_VERSION >= $106
+    bhi Wait
+    .else
     bne Wait
+    .endif
     moveq #-1,d1
     Done:
     rts

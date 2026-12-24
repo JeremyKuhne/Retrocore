@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S SCREEN MANAGER
+;; TOS: THE AES'S SCREEN MANAGER
 ;;
 ;; The accessories' start, and the AES's screen manager: a process of its own that looks after the menus and the
 ;; windows' borders, and tells the programs by messages what the user has done there.
@@ -37,7 +37,7 @@
     bne.w AnswerNo
     tst.w [Frame::COUNT,a6]
     beq KeepFirst
-    CallGem MakeProcessMemory
+    CallNear MakeProcessMemory
     bra LoadIt
     KeepFirst:
     moveq #1,d0
@@ -146,7 +146,7 @@
     LoadNext:
     move.w [Frame::COUNT,a6],[a7]
     move.l [Frame::NAME,a6],-[a7]
-    CallGem LoadAccessory
+    CallNear LoadAccessory
     addq.l #4,a7
     tst.w d0
     beq FindNext
@@ -176,9 +176,9 @@
     beq FreeOthers
     movea.l [FirstAccessory],a0
     move.l [BasePage::ENVIRONMENT,a0],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [FirstAccessory],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     FreeOthers:
     clr.w d7
     bra TestNext
@@ -189,15 +189,15 @@
     adda.l #AccessoryPages,a0
     movea.l [a0],a5
     move.l [BasePage::ENVIRONMENT,a5],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l a5,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     movea.w d7,a0
     adda.l a0,a0
     adda.l a0,a0
     movea.l #AccessoryRecords,a1
     move.l [0,a0,a1.l],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     addq.w #1,d7
     TestNext:
     cmp.w [AccessoryCount],d7
@@ -527,7 +527,7 @@
     ; after the first one is that for a double click. The programs can draw meanwhile.
     SendStep:
     cmp.w #GemMessageKind::STEP,d4
-    bne SendOther
+    BranchOver bne, SendOther
     movea.w d3,a0
     adda.w #-WindowObject::UP_ARROW & $FFFF,a0
     adda.l a0,a0
@@ -578,7 +578,7 @@
     movea.l [WindowRecord::PROCESS,a5],a0
     move.w [ProcessRecord::ID,a0],-[a7]
     move.w d4,-[a7]
-    CallGem SendWhenReleased
+    CallNear SendWhenReleased
     adda.w #12,a7
     Return:
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
@@ -612,7 +612,7 @@
     move.w d6,[a7]
     move.w d7,-[a7]
     move.w d5,-[a7]
-    CallGem HandleWindowClick
+    CallNear HandleWindowClick
     addq.l #4,a7
     Return:
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7
@@ -686,7 +686,7 @@
     move.w [Frame::TITLE,a6],-[a7]
     move.w d7,-[a7]
     move.w d6,-[a7]
-    CallGem SendWhenReleased
+    CallNear SendWhenReleased
     adda.w #12,a7
     Return:
     ReturnGem SAVED_D6 | SAVED_D7
@@ -755,20 +755,20 @@
     btst #1,d7
     beq TestMenu
     move.l [Frame::ANSWERS,a6],-[a7]
-    CallGem HandleBorderClick
+    CallNear HandleBorderClick
     addq.l #4,a7
     TestMenu:
     btst #2,d7
     beq Unlock
     move.l [Frame::ANSWERS,a6],-[a7]
-    CallGem HandleMenuBar
+    CallNear HandleMenuBar
     addq.l #4,a7
     Unlock:
     clr.w [a7]
     CallGem LockScreen
     Repeat:
     bra WaitAgain
-    .dbyt $F021
+    ReturnGem SAVED_D7
 .endproc
 
 ;; Makes the process of the screen manager.
@@ -808,7 +808,7 @@
     bne ClearHides
     clr.w [a7]
     move.w #VDI_SHOW_POINTER,-[a7]
-    CallGem CallVdiWithWord2
+    CallGem CallVdiWithWord, CallVdiWithWord2
     addq.l #2,a7
     move.w #1,[MouseIsShown]
     ClearHides:
@@ -817,7 +817,7 @@
     GiveBack:
     clr.l [a7]
     move.w #VDI_HIDE_POINTER,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     CallGem RestoreMouseShape
     clr.w [MouseIsShown]
@@ -825,7 +825,7 @@
     beq RestoreHides
     clr.l [a7]
     move.w #VDI_SHOW_POINTER,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.w #1,[MouseIsShown]
     RestoreHides:
@@ -861,7 +861,7 @@
     move.l [KeyboardOwner],[KeyboardOwnerBefore]
     move.l #ScreenArea,[a7]
     move.l [CurrentProcess],-[a7]
-    CallGem GiveMouse
+    CallNear GiveMouse
     addq.l #4,a7
     CountIt:
     addq.w #1,[DialogDepth]
@@ -872,7 +872,7 @@
     bne Unlock
     move.l #OwnedAreaBefore,[a7]
     move.l [KeyboardOwnerBefore],-[a7]
-    CallGem GiveMouse
+    CallNear GiveMouse
     addq.l #4,a7
     move.l [MenuBefore],[MenuTree]
     Unlock:

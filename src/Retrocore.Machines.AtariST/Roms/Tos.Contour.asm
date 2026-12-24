@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE CONTOUR FILL
+;; TOS: THE CONTOUR FILL
 ;;
 ;; Fills an area of the screen whose border is known by its color. The fill goes from line to line by pieces: a run of
 ;; pixels that can be reached. The pieces whose neighbors are still to be looked at wait in <FillQueue>. Tos.asm

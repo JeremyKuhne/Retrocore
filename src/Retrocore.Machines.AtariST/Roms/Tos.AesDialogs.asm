@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: DIALOGS AND ALERTS
+;; TOS: DIALOGS AND ALERTS
 ;;
 ;; Dialogs and alerts. A dialog is a tree of objects, <ScreenObject>, that <RunDialog> has the user fill in. An alert is
 ;; a text with an icon and buttons, such as `[1][A text.][ OK ]`, that <ShowAlert> makes a dialog of. The dialog for it
@@ -168,7 +168,7 @@
     move.w #2,-[a7]
     move.l d7,-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem ParseAlertPart
+    CallNear ParseAlertPart
     adda.w #18,a7
     addq.w #1,[Frame::PLACE,a6]
     move.l [Frame::BUTTON_WIDTH,a6],[a7]
@@ -177,7 +177,7 @@
     move.w #7,-[a7]
     move.l d7,-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem ParseAlertPart
+    CallNear ParseAlertPart
     adda.w #18,a7
     movea.l [Frame::BUTTON_WIDTH,a6],a0
     addq.w #1,[a0]
@@ -453,7 +453,7 @@
     pea [Frame::ICON,a6]
     move.l [Frame::TEXT,a6],-[a7]
     move.l d6,-[a7]
-    CallGem ParseAlert
+    CallNear ParseAlert
     adda.w #28,a7
     move.w [Frame::BUTTON_WIDTH,a6],[a7]
     move.w [Frame::BUTTONS,a6],-[a7]
@@ -467,7 +467,7 @@
     move.w #1,-[a7]
     LayOut:
     move.l d6,-[a7]
-    CallGem LayOutAlert
+    CallNear LayOutAlert
     adda.w #12,a7
     tst.w [Frame::DEFAULT,a6]
     beq TestIcon
@@ -523,7 +523,7 @@
     CallGem LockScreen
     move.l a6,[a7]
     addi.l #Frame::OLD_CLIP,[a7]
-    CallGem GetDrawingArea2
+    CallGem GetDrawingArea, GetDrawingArea2
     move.l a6,[a7]
     addi.l #Frame::AREA,[a7]
     CallGem SaveUnderDialog
@@ -693,7 +693,7 @@
     move.w d7,[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem FindField
+    CallNear FindField
     addq.l #6,a7
     move.w d0,-[a7]
     movea.l [Frame::NEXT,a6],a0
@@ -915,7 +915,7 @@
     bne UseGiven
     clr.l -[a7]
     move.l d7,-[a7]
-    CallGem FindField
+    CallNear FindField
     addq.l #8,a7
     move.w d0,[Frame::NEXT,a6]
     bra Begin
@@ -958,7 +958,7 @@
     pea [Frame::KEY,a6]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem HandleDialogKey
+    CallNear HandleDialogKey
     adda.w #14,a7
     move.w d0,d5
     tst.w [Frame::KEY,a6]
@@ -995,7 +995,7 @@
     move.w [Frame::CLICKS,a6],-[a7]
     move.w [Frame::NEXT,a6],-[a7]
     move.l d7,-[a7]
-    CallGem HandleDialogButton
+    CallNear HandleDialogButton
     adda.w #12,a7
     move.w d0,d5
     TestIfFieldChanges:
@@ -1151,7 +1151,7 @@
     adda.l a0,a0
     movea.l #ErrorTexts,a1
     move.w [0,a0,a1.l],-[a7]
-    CallGem ShowSystemAlert
+    CallNear ShowSystemAlert
     addq.l #6,a7
     cmp.w #1,d0
     bne TryAgain
@@ -1223,7 +1223,7 @@
     clr.l -[a7]
     Show:
     move.w d7,-[a7]
-    CallGem ShowSystemAlert
+    CallNear ShowSystemAlert
     addq.l #6,a7
     cmp.w #1,d0
     bne IsSecond

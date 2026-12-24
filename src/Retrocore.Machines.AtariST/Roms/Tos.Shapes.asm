@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S SHAPES
+;; TOS: THE VDI'S SHAPES
 ;;
 ;; Lines from point to point, cut to the rectangle to draw in, and what is made of them: polygons, rectangles with round
 ;; corners, arcs, circles, wide lines and arrows. The routines take their points where <PointInput> says and their
@@ -1521,7 +1521,9 @@
     movea.l [Frame::Y_ANSWER,a6],a1
     move.w d0,[a1]
     bra Return
+    .if TOS_VERSION < $106
     bra Return
+    .endif
     TestY:
     cmp.w #1,d0
     beq KeepY

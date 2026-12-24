@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE BIOS'S DISK CALLS
+;; TOS: THE BIOS'S DISK CALLS
 ;;
 ;; The routines behind the disks' vectors for drives A and B: finding the drives, a disk's parameters, whether it was
 ;; changed, reading and writing by sector numbers, and the boot sector. They are compiled C: the arguments are on the

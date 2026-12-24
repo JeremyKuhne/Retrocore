@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Devices;
 
 /// <summary>
 ///  Writes a page printer's pages as a PDF document that is whole after each page: each one is added at the end, as an
-///  incremental update (ISO 32000-1, section 7.5.6), so the printer never goes back in its file.
+///  incremental update (ISO 32000-1, section 7.5.6), so the pages before it stay as they are in the file.
 /// </summary>
 public sealed class PdfPageWriter
 {
@@ -17,11 +17,31 @@ public sealed class PdfPageWriter
     private const int PagesObject = 2;
     private const int FirstPageObject = 3;
 
-    private readonly List<string> _pages = [];
+    private readonly List<string> _pages;
     private long _length;
     private long _lastTable;
     private int _nextObject = FirstPageObject;
     private int _textFont;
+
+    /// <summary>
+    ///  Creates the writer of a new document.
+    /// </summary>
+    public PdfPageWriter() => _pages = [];
+
+    private PdfPageWriter(PdfPageWriter other)
+    {
+        _pages = [.. other._pages];
+        _length = other._length;
+        _lastTable = other._lastTable;
+        _nextObject = other._nextObject;
+        _textFont = other._textFont;
+    }
+
+    /// <summary>
+    ///  Gets another writer that goes on with the same document, for pages that may not stay in it.
+    /// </summary>
+    /// <returns>The writer.</returns>
+    internal PdfPageWriter Copy() => new(this);
 
     /// <summary>
     ///  Starts a new document: the next page is its first.

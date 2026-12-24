@@ -1,12 +1,13 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE START OF THE AES
+;; TOS: THE START OF THE AES
 ;;
-;; The BIOS starts the AES as a program, at <StartGem>, as it would any other. It prepares the instructions $F000 to
-;; $FFFF, which call its routines, and then runs <RunGem> again and again: each time GEM starts, runs the Desktop and
-;; the programs, and ends when the screen's resolution is to change. Tos.asm describes the system as a whole.
+;; The BIOS starts the AES as a program, at <StartGem>, as it would any other. Up to TOS 1.04 it prepares the
+;; instructions $F000 to $FFFF, which call its routines. Then it runs <RunGem> again and again: each time GEM starts,
+;; runs the Desktop and the programs, and ends when the screen's resolution is to change. Tos.asm describes the system
+;; as a whole.
 
-;; The start of the program: gives back the memory behind it, goes to supervisor mode, and prepares the calls through
-;; <GemCalls>. It never ends.
+;; The start of the program: gives back the memory behind it, goes to supervisor mode, and up to TOS 1.04 prepares the
+;; calls through <GemCalls>. It never ends.
 ;;
 ;; When there is a hard disk's drive C, the environment's path is changed from the drive A to the drive C.
 ;; In: a7 = the stack of a program's start, with the address of its <BasePage>
@@ -44,7 +45,8 @@
     bne PrepareStart
     move.b #'C',[-2,a0]
 
-    ; At the first start the resolution is taken as the BIOS has set it.
+    ; At the first start the number is 1. Up to TOS 1.06 that keeps the resolution that the BIOS has set
+    ; (<SetScreenMode>). Later it stands for the low one, which a monochrome monitor doesn't take.
     PrepareStart:
     clr.w [ChangesResolution]
     move.w #1,d0
@@ -55,6 +57,7 @@
     clr.w [RunsProgram]
     clr.w [FromCartridge]
 
+    .if TOS_VERSION < $106
     ; The vector's high byte is 0 once it was set. Until then it has the number that the BIOS gives each vector. The
     ; routine goes into memory because the calls through it are quicker there.
     move.b [LineFVector],d0
@@ -72,6 +75,7 @@
     move.l d0,[LineFVector]
     ReadTheDisk:
     nop
+    .endif
     move.w #1,[ReadsDesktopFile]
     clr.w [StepIsSent]
 
@@ -225,7 +229,7 @@
     add.l d1,d0
     move.l d0,-[a7]
     addi.l #GemMemory::PROCESSES,[a7]
-    CallGem PrepareProcess
+    CallNear PrepareProcess
     addq.l #4,a7
     addq.w #1,d7
     TestIndex2:
@@ -271,7 +275,7 @@
     ; The resources, the accessories, the settings and the screen.
     CallGem CopyResources
     CallGem LoadAccessories
-    CallGem ReadStartSettings
+    CallNear ReadStartSettings
     CallGem SetStartDrive
     CallGem OpenGemScreen
     move.l [GemGlobals],[a7]
@@ -346,6 +350,21 @@
     CallGem FindResource
     addq.l #8,a7
     move.l [TitleTree],[Frame::TREE,a6]
+    .if TOS_VERSION >= $106
+    ; The background, which a program that starts by itself keeps, is green, except on a monochrome screen, and in
+    ; the resolution 4, which an ST or STE doesn't have.
+    move.w #XBIOS_GET_RESOLUTION,[a7]
+    CallGem AskXbios
+    move.w d0,d7
+    cmp.w #HIGH_RESOLUTION,d7
+    beq HasBackground
+    cmp.w #TT_MEDIUM_RESOLUTION,d7
+    beq HasBackground
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #GREEN_AREA,[a0]
+    HasBackground:
+    .endif
     CallGem StartWindows
 
     ; All three objects of the title's tree get the screen's width. The first gets the height of all lines of text, the
@@ -390,13 +409,13 @@
     ; the current one, and the shell gets its path.
     clr.b [KeepsProcess]
     CallGem GiveWay
-    CallGem LetOthersRun
+    CallNear LetOthersRun
     tst.b [AutoStartProgram]
     beq DoRunShell
     clr.w d7
     bra TestIndex5
     RepeatDoLetOthersRun:
-    CallGem LetOthersRun
+    CallNear LetOthersRun
     addq.w #1,d7
     TestIndex5:
     cmp.w #6,d7
@@ -431,7 +450,7 @@
     CallGem FreeResources
     subi.l #CALL_STACK_BYTES,[CallStack]
     move.l [CallStack],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     CallGem FreeMenuSave
     CallGem LockInterrupts
     CallGem GiveBackErrorRoutine
@@ -587,12 +606,14 @@
     CallGem ReadName
     addq.l #4,a7
     movea.l d0,a5
-    bra TestEnd
+    BranchOver bra, TestEnd
     TestSettings:
     cmpi.b #'E',[a5]
     bne TestEnd
 
-    ; The second byte of the line `#E`: the blitter in the high digit, and the resolution, from 1 on, in the low one.
+    ; The second byte of the line `#E`: the blitter in the high digit, and the resolution in the low one, 1 to 3 as the
+    ; Desktop saves it. A fault of TOS 1.06: the digit is taken here as the number in <NextResolution>, without the 1
+    ; that <KeepSettings> took off, so a saved medium resolution starts as the low one.
     addq.l #5,a5
     pea [Frame::SETTING,a6]
     move.l a5,-[a7]
@@ -613,7 +634,9 @@
     move.w [Frame::SETTING,a6],[a7]
     andi.w #$F0,[a7]
     move.w [NextResolution],d0
+    .if TOS_VERSION < $106
     subq.w #1,d0
+    .endif
     or.w d0,[a7]
     move.l a5,-[a7]
     CallGem WriteHexNumber
@@ -621,7 +644,9 @@
     bra TestEnd
     TakeResolution:
     andi.w #$F,[Frame::SETTING,a6]
+    .if TOS_VERSION < $106
     addq.w #1,[Frame::SETTING,a6]
+    .endif
     clr.w [ChangesResolution]
     move.w [Frame::SETTING,a6],[a7]
     CallGem SetNextResolution
@@ -640,7 +665,7 @@
     CallGem PutDesktopText
     addq.l #4,a7
     move.l [Frame::TEXT,a6],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.w d5,d0
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc

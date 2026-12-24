@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: SMALL ROUTINES OF THE AES AND THE DESKTOP
+;; TOS: SMALL ROUTINES OF THE AES AND THE DESKTOP
 ;;
 ;; Small routines that the AES and the Desktop share: rectangles, texts, memory, and the objects of a tree. Many of them
 ;; have their end in another one.
@@ -784,7 +784,7 @@
     move.l [Frame::TEXT,a6],-[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem SetFieldText
+    CallNearest SetFieldText
     adda.l #$12,a7
     unlk a6
     rts
@@ -877,7 +877,7 @@
     move.w #2,-[a7]
     move.w [Frame::OBJECT + 2,a7],-[a7]
     move.l [Frame::TREE + 4,a7],-[a7]
-    CallGem FindSelected
+    CallNearest FindSelected
     addq.l #8,a7
     cmp.w #-1,d0
     beq Answer

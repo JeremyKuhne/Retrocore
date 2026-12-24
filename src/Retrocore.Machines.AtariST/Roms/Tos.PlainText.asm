@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S CHARACTERS WITHOUT THE BLITTER
+;; TOS: THE VDI'S CHARACTERS WITHOUT THE BLITTER
 ;;
 ;; <BlitText>'s work with the processor. Scaled, outlined and turned text, and slanted text that is cut off, is made in
 ;; the two halves of <EffectBuffer>. Thick, light and slanted text is otherwise made on the way to the screen. Thick and

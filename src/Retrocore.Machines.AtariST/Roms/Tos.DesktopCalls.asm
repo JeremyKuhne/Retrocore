@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S CALLS OF THE AES
+;; TOS: THE DESKTOP'S CALLS OF THE AES
 ;;
 ;; The Desktop runs as a program for the AES, but as a part of the same ROM it calls the AES's routines directly, by way
 ;; of these. Nearly each passes its arguments on and then lets the other processes run, as a program's call through the
@@ -197,7 +197,7 @@
     CallGem CenterDialog
     lea [Frame::ANSWERS,a6],a2
     lea [Frame::CENTER,a6],a1
-    bra WaitForButtonAndYield::GiveFour
+    BranchOver bra, WaitForButtonAndYield::GiveFour
 .endproc
 
 ;; Sets the mouse pointer's shape, or hides or shows it: `graf_mouse`.
@@ -216,7 +216,7 @@
     ble TestShape2
     cmp.w #HIDE_POINTER,d7
     bne TestShape
-    CallGem HideMouse2
+    CallGem HideMouse, HideMouse2
     TestShape:
     cmp.w #SHOW_POINTER,d7
     bne GiveOthersTurn

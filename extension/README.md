@@ -121,7 +121,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus, SE,
 SE FDHD and Classic run their ROMs from their sources in the same way, the Classic without the disk in its ROM
-([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST, Mega ST or STacy starts with the SDK's build of TOS 1.04), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS, or `ste` for the STE (without them an ST, Mega ST or STacy starts with the SDK's build of TOS 1.04, and an STE with that of 1.06 or 1.62), and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -1532,7 +1532,8 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware, or without them runs an ST, Mega ST or STacy on the SDK's build of TOS 1.04.
+dumps of TOS and the keyboard's firmware, or without them runs an ST, Mega ST, STacy or STE on the SDK's build of its TOS
+(1.04, 1.06 or 1.62).
 `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for the first
 520STs' boot ROM, which starts a disk, `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the
 images in drives A and B, and
@@ -2201,8 +2202,8 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer: "mx80"`, the file is a PDF of the Epson MX-80's pages instead
-([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
+the file meanwhile. With the launch's `printer: "mx80"`, the file has the Epson MX-80's pages instead, as a PDF, a Word document
+or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.

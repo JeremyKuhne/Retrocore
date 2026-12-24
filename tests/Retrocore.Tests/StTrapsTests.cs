@@ -246,9 +246,9 @@ public sealed class StTrapsTests
         AssemblyResult result = StDebugTarget.AssembleVariables(source);
         result.Success.Should().BeTrue();
         AssemblySymbol[] symbols = [.. result.SymbolDefinitions];
-        symbols.Should().HaveCount(69);
+        symbols.Should().HaveCount(73);
         symbols.Select(symbol => symbol.Value).Should().OnlyHaveUniqueItems().And.BeInAscendingOrder();
-        symbols.Should().OnlyContain(symbol => symbol.IsConstant && symbol.Value >= 0x380 && symbol.Value < 0x5A4);
+        symbols.Should().OnlyContain(symbol => symbol.IsConstant && symbol.Value >= 0x380 && symbol.Value < 0x5B4);
         SourceMapModule module = new(result, area: null, equates: M68000Isa.Description);
         module.AddressConstants.Should().HaveCount(symbols.Length);
         symbols.Where(symbol => string.IsNullOrEmpty(module.Documentation.Find(symbol.Name)?.Summary))

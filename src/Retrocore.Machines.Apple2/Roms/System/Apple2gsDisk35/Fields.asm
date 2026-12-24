@@ -37,7 +37,7 @@ GcrHighBits3:
 
 ;; Reads the next address field on <Side>. It looks at about 1,950 nibbles for its mark.
 ;; Out: FieldTrack, FieldSector, FieldSide, FieldFormat, FieldChecksum = the field
-;; Out: DriveSides = bit 7 set for the drive when the field says that the disk has two sides, in ROM 01
+;; Out: DriveSides = bit 7 set for the drive when the field says that the disk has two sides, in ROM 00 and ROM 01
 ;; Out: SidesRead = the same bit, in ROM 03
 ;; Out: SearchPages = negative when there was no mark: $FF, or $80 in ROM 03 when the disk does not turn
 ;; Out: ErrorCode = <ERROR_OFFLINE> for a disk that does not turn, in ROM 03
@@ -640,7 +640,8 @@ GcrHighBits3:
     rts
 .endproc
 .else
-;; Puts the block in the nibble lanes into the buffer, without its tags when <TaggedBlocks> is 0.
+;; Puts the block in the nibble lanes into the buffer, without its tags when `TaggedBlocks` is 0, or in ROM 00 when
+;; <Command> is below 8.
 ;; Out: X, Y = the count of its bytes, low byte first
 .proc StoreBlock
     php
@@ -653,8 +654,14 @@ GcrHighBits3:
     sep #%00100000
     ldy #0
     ldx #LAST_DATA_GROUP
+.if ROM_VERSION = 0
+    lda Command
+    cmp #COMMAND_READ
+    bcc NextGroup
+.else
     lda a:TaggedBlocks
     beq NextGroup
+.endif
     ldx #LAST_GROUP
 
     ;; The next group's three bytes.
@@ -697,8 +704,14 @@ GcrHighBits3:
 ;; Out: carry = set at the block's end
 .proc IsBlockDone
     .i16
+.if ROM_VERSION = 0
+    lda Command
+    cmp #COMMAND_READ
+    bcs WithTags
+.else
     lda a:TaggedBlocks
     bne WithTags
+.endif
     cpy #BLOCK_SIZE
     bra Return
 

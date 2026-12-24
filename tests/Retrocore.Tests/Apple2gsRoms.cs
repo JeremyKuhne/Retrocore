@@ -9,12 +9,13 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Apple IIgs's ROMs for the tests: the dumps, or the SDK's build of ROMs 01 and 03 without them. The dumps are
+///  The Apple IIgs's ROMs for the tests: the dumps, or the SDK's build without them. The dumps are
 ///  MAME's sets unzipped, each in its folder (the plans repository's <c>RetroCore/assets/apple2gs-roms/extract</c>), in
 ///  <c>RETROCORE_IIGS_ROMS</c> or the test cache's <c>apple2gs-roms\extract</c>.
 /// </summary>
 internal static class Apple2gsRoms
 {
+    private static readonly Lazy<Apple2gsRomSet> s_rom00 = new(() => Apple2gsRomSet.Build(Apple2gsRomVersion.Rom00));
     private static readonly Lazy<Apple2gsRomSet> s_rom01 = new(() => Apple2gsRomSet.Build(Apple2gsRomVersion.Rom01));
     private static readonly Lazy<Apple2gsRomSet> s_rom03 = new(() => Apple2gsRomSet.Build(Apple2gsRomVersion.Rom03));
 
@@ -34,13 +35,12 @@ internal static class Apple2gsRoms
         ?? Path.Join(ExternalTestData.Root, "apple2gs-roms", "extract");
 
     /// <summary>
-    ///  Loads a machine's ROM: the dump, or else the SDK's build, which is the same. Ends the test inconclusive for ROM 00
-    ///  without its dump, because the SDK has only part of it.
+    ///  Loads a machine's ROM: the dump, or else the SDK's build, which is the same.
     /// </summary>
     /// <param name="version">The ROM.</param>
     /// <returns>The image, its lowest bank first.</returns>
     public static byte[] LoadOrSkip(Apple2gsRomVersion version) =>
-        HasDump(version) || !Apple2gsRomSet.Has(version) ? LoadDumpOrSkip(version) : [.. Built(version).Rom];
+        HasDump(version) ? LoadDumpOrSkip(version) : [.. Built(version).Rom];
 
     /// <summary>
     ///  Loads a machine's ROM from its dump, or ends the test inconclusive without it.
@@ -61,13 +61,13 @@ internal static class Apple2gsRoms
     }
 
     /// <summary>
-    ///  Gives a launch the dumps, or the SDK's build without them. Ends the test inconclusive for ROM 00 without its dump.
+    ///  Gives a launch the dumps, or the SDK's build without them.
     /// </summary>
     /// <param name="launch">The launch's options.</param>
     /// <param name="version">The ROM.</param>
     public static void GiveOrSkip(JsonObject launch, Apple2gsRomVersion version)
     {
-        if (HasDump(version) || !Apple2gsRomSet.Has(version))
+        if (HasDump(version))
         {
             _ = LoadDumpOrSkip(version);
             launch["romDirectory"] = Directory;
@@ -136,5 +136,10 @@ internal static class Apple2gsRoms
     }));
 
     private static Apple2gsRomSet Built(Apple2gsRomVersion version) =>
-        version == Apple2gsRomVersion.Rom03 ? s_rom03.Value : s_rom01.Value;
+        version switch
+        {
+            Apple2gsRomVersion.Rom00 => s_rom00.Value,
+            Apple2gsRomVersion.Rom03 => s_rom03.Value,
+            _ => s_rom01.Value
+        };
 }

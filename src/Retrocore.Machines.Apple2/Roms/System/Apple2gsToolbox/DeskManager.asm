@@ -60,8 +60,10 @@
     ldx #TOOL_SET_DA_STR_PTR
     jsl ToolDispatcher
 
+.if ROM_VERSION != 0
     ; Adds the Monitor's and the memory peeker, if the program has asked for them.
     jsl ReinstallAccessories
+.endif
     plp
     jmp Return0
 
@@ -199,7 +201,7 @@
     jmp Return0
 .endproc
 
-;; DeskVersion: puts the version in the caller's result: 2.0.
+;; DeskVersion: puts the version in the caller's result: 1.0 in ROM 00, and 2.0 in ROM 01.
 ;; Out: A = 0, carry = clear
 .proc DeskVersion
     lda #DESK_VERSION
@@ -265,7 +267,8 @@ DeskFunctionsEnd:
 
 .endif
 
-;; SaveScrn: keeps the four text pages: text page one of banks $00, $01, $E0 and $E1. Only the Desk Manager calls it.
+;; SaveScrn: keeps the four text pages: text page one of banks $00, $01, $E0 and $E1. After ROM 00 the firmware's
+;; <Apple2gsFunctions:ShowBreak> calls it. In ROM 00 the return goes wrong.
 ;; Out: A = 0, carry = clear
 .proc SaveScrn
     phb
@@ -273,6 +276,10 @@ DeskFunctionsEnd:
     plb
 .if ROM_VERSION = 3
     jml FIRMWARE_BANK + Return0
+.elseif ROM_VERSION = 0
+
+    ; A bug of Apple's: this takes D off the stack, where only the return address is.
+    jmp Return0::PullPage
 .else
     jmp Return0
 .endif
@@ -301,8 +308,8 @@ DeskFunctionsEnd:
     rts
 .endproc
 
-;; RestScrn: puts the text pages back that <SaveScrn> kept. The mouse's slot is a word in bank $E0, so the caller has
-;; to have that data bank; the function does not set it.
+;; RestScrn: puts the text pages back that <SaveScrn> kept. The mouse's slot is a word in bank $E0, so the caller has to
+;; have that data bank; the function does not set it. In ROM 00 the return goes wrong.
 ;; Out: A = 0, carry = clear
 .proc RestScrn
     phb
@@ -310,6 +317,10 @@ DeskFunctionsEnd:
     plb
 .if ROM_VERSION = 3
     jml FIRMWARE_BANK + Return0
+.elseif ROM_VERSION = 0
+
+    ; A bug of Apple's: this takes D off the stack, where only the return address is.
+    jmp Return0::PullPage
 .else
     jmp Return0
 .endif

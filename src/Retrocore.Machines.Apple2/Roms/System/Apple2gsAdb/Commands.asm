@@ -28,6 +28,16 @@
     Succeed:
     jsr EndCommand
     ldx #8
+.if ROM_VERSION = 0
+    jmp ReturnGood
+
+    ;; Ends the command that failed.
+    Fail:
+    jsr EndCommand
+    ldy #<ADB_ERROR_INCOMPLETE
+    ldx #8
+    jmp ReturnGood::ReturnError
+.else
     bra ReadMicroMemory::Return
 
     ;; Ends the command that failed.
@@ -35,6 +45,7 @@
     jsr EndCommand
     ldx #8
     bra ReadMicroMemory::ReturnIncomplete
+.endif
 .endproc
 .i8
 
@@ -73,8 +84,8 @@
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0 or the error, carry = set for an error
 ;; Entry:
-;;   Return = returns without an error, for a function with X bytes of arguments
-;;   ReturnIncomplete = returns with <ADB_ERROR_INCOMPLETE>, for a function with X bytes of arguments
+;;   Return = returns without an error, for a function with X bytes of arguments; ROM 01 and ROM 03 have
+;;     `ReturnIncomplete` too, which returns with <ADB_ERROR_INCOMPLETE>
 .proc ReadMicroMemory
     .a16
     .i16
@@ -111,12 +122,17 @@
     ;; The microcontroller does not answer.
     Busy:
     jsr EndCommand
+.if ROM_VERSION = 0
+    ldy #<ADB_ERROR_INCOMPLETE
+.endif
     ldx #10
 
+.if ROM_VERSION != 0
     ;; Returns with the error.
     ;; In: X = the count of bytes of the arguments
     ReturnIncomplete:
     ldy #<ADB_ERROR_INCOMPLETE
+.endif
     jmp ReturnGood::ReturnError
 .endproc
 .i8
@@ -140,7 +156,13 @@
     ; The completion routine's address has 24 bits.
     lda 14,s
     beq CheckWaiting
+.if ROM_VERSION = 0
+
+    ; The errors come without <ADB_ERRORS>.
+    ldy #<ADB_ERROR_INCOMPLETE
+.else
     ldy #ADB_ERROR_INCOMPLETE
+.endif
     bra Return
 
     ;; Only one command can wait.
@@ -148,7 +170,11 @@
     lda #ADB_WAITS
     tsb a:AdbState
     beq Send
+.if ROM_VERSION = 0
+    ldy #<ADB_ERROR_BUSY
+.else
     ldy #ADB_ERROR_BUSY
+.endif
     bra Return
 
     ;; Keeps the completion routine, and sends the command.

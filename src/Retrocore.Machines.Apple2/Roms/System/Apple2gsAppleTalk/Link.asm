@@ -127,8 +127,8 @@
 ;; set it does the same without a list: it sets up the serial port, takes a number that no other node has, and turns the
 ;; interrupts on.
 ;; In: A = the number to try first, 0 for the last one, in ROM 03 without the bit
-;;   <FIRST_SERVER_NODE>, or $FF for one from <FIRST_SERVER_NODE> up: any in ROM 01, and
-;;   in ROM 03 the last one with that bit
+;;   <FIRST_SERVER_NODE>, or $FF for one from <FIRST_SERVER_NODE> up: any in ROM 00 and ROM 01, and in ROM 03 the last
+;;   one with that bit
 ;; Entry:
 ;;   StartPort = the part for carry set
 ;; Out: A = the node's number, 0 when slot 7 has a card (in ROM 03, when no port has the network), or $FF when no number
@@ -725,9 +725,9 @@ LinkRegisters:
     jmp ReleaseNetworkWork
 .endproc
 
-;; GetGlobal, call 3: copies the first 16 bytes of the packet and its length, and leaves the packet as it was. In ROM 01
-;; it does not return: it pulls its flags twice, and the second time takes a byte of the return address. ROM 03 copies
-;; <PacketHeader>, with the length after it.
+;; GetGlobal, call 3: copies the first 16 bytes of the packet and its length, and leaves the packet as it was. In ROM 00
+;; and ROM 01 it does not return: it pulls its flags twice, and the second time takes a byte of the return address. ROM
+;; 03 copies <PacketHeader>, with the length after it.
 ;; In: CallList = the list
 .proc GetPacketHeaders
     php

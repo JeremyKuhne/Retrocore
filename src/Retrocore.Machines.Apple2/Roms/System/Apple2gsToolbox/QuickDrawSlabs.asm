@@ -643,6 +643,7 @@ FirstEdges:
 LastEdges:
     .byte $C0, $00, $F0, $00, $FC, $00, $FF, $00, $FF, $C0, $FF, $F0, $FF, $FC, $FF, $FF
 
+.if ROM_VERSION != 0
 ;; Draws a shape with the verb: finds the clip and the pattern, and fills it.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc DrawShape
@@ -780,3 +781,4 @@ VerbRoutines:
     IsRound:
     jml FillArcShapeVector
 .endproc
+.endif

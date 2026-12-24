@@ -389,9 +389,9 @@
 
 ;; Tests the first 1 KB of a bank, one byte at a time and with its contents kept: a 0 that moves through eight ones, and
 ;; a 1 that moves through zeros. In ROM 03 that can be bank 0, which has the stack and page zero there, so
-;; <CellPointer> is in page $10 meanwhile. ROM 01 has the first byte in X, and gets 1 from <TestBank>.
+;; <CellPointer> is in page $10 meanwhile. ROM 00 and ROM 01 have the first byte in X, and get 1 from <TestBank>.
 ;;
-;; Bad RAM does not come back to the caller in ROM 01: see `LowMemoryFailed`.
+;; Bad RAM does not come back to the caller in ROM 00 and ROM 01: see `LowMemoryFailed`.
 ;; In: TestedBank = the bank
 ;; Out: carry = clear, or set for bad RAM in ROM 03 with TestCode = the bank and TestDetail = 0
 ;; Out: X, Y = 8 bits wide

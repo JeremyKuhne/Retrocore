@@ -58,9 +58,11 @@
     sta a:AdbEvents
     sta a:AdbState
 
+.if ROM_VERSION != 0
     ; Time for the keyboard's keys to come.
     lda #$FF
     jsr Delay
+.endif
     lda Button0
     sta a:OpenAppleAtReset
     rol a
@@ -73,7 +75,7 @@
     StartSelfTest:
     sep #%00110000
     .i8
-    jsr ResetMemory
+    jsr InitVectors
     jml FIRMWARE_BANK + SelfTest
 
     ;; Looks at the burn-in's bit.
@@ -127,12 +129,19 @@
 
     ; The machine just came on: no tools are loaded, and the desk accessories are not either.
     stz a:ToolsLoadedFlag
+.if ROM_VERSION = 0
+
+    ; The start is a cold one.
+    lda #0
+    sta l:SoftEntryCheck
+.else
     stz a:AccessoryFlags
 
     ; The start is a cold one.
     rep #%00110000
     .a16
     lda #0
+.endif
     sta l:SoftEntryVector + 1
 
     ; Writes the mark.
@@ -142,6 +151,10 @@
     pea ADB_COMMAND_WRITE_MEMORY
     phk
     per MarkReturn
+.if ROM_VERSION = 0
+    rep #%00110000
+    .a16
+.endif
     jsl FIRMWARE_BANK + SendMicroCommand
 
     ;; The function returns here, and this to the next procedure.
@@ -260,7 +273,7 @@
     .i16
     sep #%00110000
     .i8
-    jsr ResetMemory
+    jsr InitVectors
     pea ADB_ERROR_NO_SYNC
     jsr PushZeros
     .a16
@@ -289,7 +302,15 @@
     ora a:SettingFastSpace
     asl a
     asl a
+.if ROM_VERSION = 0
+    jsr SendByte
+
+    ;; The carry is <SendByte>'s.
+    Return:
+    rts
+.else
     jmp SendByte
+.endif
 .endproc
 .i8
 
@@ -301,7 +322,11 @@
     .i16
     lda #(MOUSE_ADDRESS << 4) | KEYBOARD_ADDRESS
     jsr SendByte
+.if ROM_VERSION = 0
+    bcs SendModes::Return
+.else
     bcs SendAdbSettings::Return
+.endif
 
     ; The language and the layout.
     lda a:SettingLanguage
@@ -311,7 +336,11 @@
     asl a
     ora a:SettingLayout
     jsr SendByte
+.if ROM_VERSION = 0
+    bcs SendModes::Return
+.else
     bcs SendAdbSettings::Return
+.endif
 
     ; The delay and the speed. The settings have the speeds in the other order.
     lda a:SettingRepeatDelay
@@ -334,5 +363,11 @@ MicroMarkPlace:
     .word MICRO_MARK_ADDRESS
 
     ; The tools' date, in characters with bit 7 set. Nothing in the ROM uses it.
+.if ROM_VERSION = 0
+    .byte ' ' | $80, '1' | $80, '8' | $80, ':' | $80, '0' | $80, '0' | $80, ':' | $80, '0' | $80, '0' | $80
+    .byte ' ' | $80, 'J' | $80, 'u' | $80, 'n' | $80, 'e' | $80, ' ' | $80, '1' | $80, '8' | $80, ',' | $80
+    .byte ' ' | $80, '1' | $80, '9' | $80, '8' | $80, '6' | $80
+.else
     .byte ' ' | $80, ' ' | $80, ' ' | $80, 'M' | $80, 'a' | $80, 'r' | $80, 'c' | $80, 'h' | $80, ' ' | $80
     .byte '1' | $80, '7' | $80, ',' | $80, ' ' | $80, '1' | $80, '9' | $80, '8' | $80, '7' | $80
+.endif

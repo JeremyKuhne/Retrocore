@@ -140,9 +140,11 @@
     plx
     brl NextGenerator
 .else
-    ; The low byte of the first oscillator's pitch gets 0, twice.
     pha
     clc
+.if ROM_VERSION != 0
+
+    ; The low byte of the first oscillator's pitch gets 0, twice.
     adc #SOUND_CHIP_PITCHES
     sta l:SLOW_BANK + SoundAddress
     lda #0
@@ -165,10 +167,12 @@
     dec a
     bne Wait
 
-    ; Stops both oscillators, without an interrupt. Both get the first one's mode. In swap mode, stopping the second
-    ; starts the first again.
     lda 1,s
     clc
+.endif
+
+    ; Stops both oscillators, without an interrupt. Both get the first one's mode. In swap mode, stopping the second
+    ; starts the first again.
     adc #SOUND_CHIP_CONTROLS
     sta l:SLOW_BANK + SoundAddress
     lda l:SLOW_BANK + SoundData
@@ -192,14 +196,22 @@
     ; is not 0, the zeros go to another place.
     lda ToolsStarted
     beq NextGenerator
+.if ROM_VERSION != 0
     phx
+.endif
     lda l:FIRMWARE_BANK + GeneratorBlocks,x
     tax
     lda #0
     sta GeneratorMode,x
     sta GeneratorChannel,x
+.if ROM_VERSION = 0
+
+    ; X stays the block's offset, so when another generator is to stop, <NextGenerator> goes on with a wrong number.
+    bra NextGenerator
+.else
     plx
     brl NextGenerator
+.endif
 .endif
 
     ;; No generator is left.

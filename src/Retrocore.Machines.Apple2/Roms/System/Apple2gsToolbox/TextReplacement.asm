@@ -10,7 +10,7 @@
 ;;
 ;; Bugs of Apple's: after a replacement the result stays as the caller pushed it. With 0 for the address of the new
 ;; bytes the call only moves the pointer, but by the size of the new bytes and not of the ones found.
-;; Out: A = 0, carry = clear
+;; Out: A = 0, or in ROM 00 the stack pointer, carry = clear
 .proc Munger
     ;; The place in the text.
     Place = $01
@@ -97,6 +97,11 @@
     bne CheckSizes
     cpx #0
     bne CheckSizes
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: <Left> becomes 0 here, though the text has bytes left.
+    sta Left
+.endif
     bra Found
 
     ;; Is the text longer?
@@ -148,6 +153,10 @@
     bne Replace
     lda New + 2
     bne Replace
+.if ROM_VERSION = 0
+    lda [SizeAddress]
+    sta Left
+.endif
     lda TargetSize
     bne OnlyMove
     sta Left
@@ -286,8 +295,10 @@
 
     ;; Copies the new bytes.
     CopyNew:
+.if ROM_VERSION != 0
     lda NewSize
     beq SetPointer
+.endif
     lda New + 2
     pha
     lda New
@@ -296,8 +307,16 @@
     pha
     lda Place
     pha
-    pea 0
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: with no new bytes, the two addresses stay on the stack, and the return goes wrong.
     lda NewSize
+    beq SetPointer
+.endif
+    pea 0
+.if ROM_VERSION != 0
+    lda NewSize
+.endif
     pha
     ldx #TOOL_BLOCK_MOVE
     jsl ToolDispatcher
@@ -329,8 +348,12 @@
     clc
     adc #Result - 7
     tcs
+.if ROM_VERSION != 0
+
+    ; ROM 00 returns with the stack pointer in A.
     lda #0
     clc
+.endif
     rtl
 .endproc
 
@@ -401,7 +424,11 @@
     pla
     pla
     dec a
+.if ROM_VERSION != 0
+
+    ; A bug of Apple's in ROM 00: it goes on with a count of 0, and compares what comes after the bytes.
     beq Equal
+.endif
     pha
     ldy #1
 
@@ -484,7 +511,11 @@
     sta AbsoluteHighLimits
     lda 7,s
     sta AbsoluteHighLimits + 2
+.if ROM_VERSION = 0
+    jmp Return8
+.else
     jml FIRMWARE_BANK + Return8
+.endif
 .endproc
 
 ;; GetAbsClamp: gives the limits for the position of an absolute device.
@@ -498,10 +529,17 @@
     sta 11,s
     lda AbsoluteHighLimits + 2
     sta 7,s
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the call has no parameters, so this drops its results.
+    jmp Return8
+.else
     jml FIRMWARE_BANK + Return0
+.endif
 .endproc
 .endif
 
+.if ROM_VERSION != 0
 ;; SysBeep: rings the bell, with <FWEntry> and the Monitor's routine for it.
 ;; Out: A = 0, carry = clear
 .proc SysBeep
@@ -521,3 +559,4 @@
     pla
     jmp Return0
 .endproc
+.endif

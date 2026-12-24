@@ -24,6 +24,7 @@ public sealed class Apple2gsMicrocontrollerSourceTests
     /// <param name="size">The size of the chip's ROM.</param>
     /// <param name="expectedHash">The SHA-256 of the chip's ROM: the 341S0345's or the 341S0632-2's.</param>
     [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00, 0xC00, "3AFBE899E4B4DE8013BAC5AF45CF5EE7ED7E3513F3D303FE4AD798E318964B7C")]
     [DataRow(Apple2gsRomVersion.Rom01, 0xC00, "3AFBE899E4B4DE8013BAC5AF45CF5EE7ED7E3513F3D303FE4AD798E318964B7C")]
     [DataRow(Apple2gsRomVersion.Rom03, 0x1000, "D7D2B0BBF3724B50AFCEBA9434CAB24E5F6CD3F9896DB3AF16A3A4D097A49F35")]
     public void SourceMatchesTheRom(Apple2gsRomVersion version, int size, string expectedHash)
@@ -58,7 +59,12 @@ public sealed class Apple2gsMicrocontrollerSourceTests
     [TestMethod]
     public void UncheckedBuildIsRefused()
     {
-        Action assemble = () => Assemble(Apple2gsRomVersion.Rom00);
+        Action assemble = () => SdkModules.AssembleApple2gsRom(
+            Path.GetFullPath(SdkModules.Apple2gsMicrocontrollerPath(s_inputs)),
+            Apple2gsRomVersion.Rom00,
+            origin: 0x1400,
+            size: 0xC00);
+
         assemble.Should().Throw<InvalidDataException>().WithMessage("*ROM_VERSION is 1 or 3.*");
     }
 

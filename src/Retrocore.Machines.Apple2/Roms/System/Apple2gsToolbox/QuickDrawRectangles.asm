@@ -56,6 +56,11 @@
     phd
     tcd
     ldy #6
+.if ROM_VERSION = 0
+
+    ; Nothing uses X.
+    ldx #2
+.endif
 
     ;; Moves a corner.
     NextCorner:
@@ -407,13 +412,16 @@
     ;; The product of the seed's high word, and the high part of the low word's, on the stack.
     HighProduct = $01
 
+.if ROM_VERSION = 0
+    StartCursorCall 0
+.else
     jsr StartCall
     tdc
     clc
     adc #QUICKDRAW_PAGE_1
     tcd
-    pha
-    pha
+.endif
+    PushRoom
     lda Seed
 
     ; The seed's low word and then its high word, times 16807.
@@ -421,8 +429,7 @@
     pea 16807
     ldx #TOOL_MULTIPLY
     jsl ToolDispatcher
-    pha
-    pha
+    PushRoom
     lda Seed + 2
     pha
     pea 16807
@@ -494,7 +501,7 @@
     ;; The seed.
     NewSeed = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     ldx #QUICKDRAW_PAGE_1
     lda NewSeed,s
     sta <RandomSeed,x
@@ -622,7 +629,7 @@
     ;; The address of the point.
     Point = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Point,s
     tax
     lda Point + 1,s
@@ -651,7 +658,7 @@
     ;; The address of the point.
     Point = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Point,s
     tax
     lda Point + 1,s
@@ -686,10 +693,9 @@
     ;; The color.
     Result = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl CopyPortHeadVector
-    pha
-    pha
+    PushRoom
     lda PixelLine + 4,s
     sec
     sbc BoundsTop

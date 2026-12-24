@@ -128,9 +128,9 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 00, 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
-`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its

@@ -43,6 +43,97 @@
     ; Falls into CallSmartPort.
 .endproc
 
+.if ROM_VERSION = 0
+;; Runs a call in native mode at the fast speed, and returns to the caller, or starts what was read. The caller can be
+;; in native mode with 8-bit registers, too: it gets its mode, D and DBR back.
+;;
+;; The speed register's copy in <SmartPortSpeed> is what it puts back, so the SmartPort code can change it.
+;; In: carry = clear for a call, set to start from the disk
+.proc CallSmartPort
+    bcc Enter
+    lda SmartPortCallKind
+    ora #CALL_PRODOS | CALL_START
+    sta SmartPortCallKind
+
+    ;; Keeps the caller's status, then goes to native mode and keeps its E, in the carry of a second status.
+    Enter:
+    lda #SMARTPORT_SLOT_PAGE
+    sta l:ExpansionRomSlot
+    ldx #SMARTPORT_SLOT_PAGE & 7
+    xba
+    php
+    phb
+    phd
+    clc
+    xce
+    php
+    sep #%00110000
+    lda l:SpeedRegister
+    pha
+    sta SmartPortSpeed
+    and #<~SPEED_SLOT_6_MOTOR
+    ora #SPEED_FAST
+    sta l:SpeedRegister
+    ; The carry of the caller's status, over the speed, the second status, D and DBR.
+    lda 6,s
+    lsr a
+    xba
+    jsl SmartPortCall
+    xba
+    pla
+    lda SmartPortSpeed
+    sta l:SpeedRegister
+
+    ; The result's carry goes through A while the caller's E comes back.
+    rol a
+    plp
+    php
+    xce
+    plp
+    lsr a
+    pld
+    plb
+    pla
+    xba
+    php
+    pha
+    lda SmartPortCallKind
+    and #CALL_START
+    bne StartProgram
+    pla
+    plp
+    rts
+
+    ;; Runs the boot block in emulation mode, unless there was an error.
+    StartProgram:
+    lda #0
+    pha
+    plb
+    pea $0000
+    pld
+    sec
+    xce
+    stz ShadowRegister
+    pla
+    plp
+    bcs NoDisk
+    jmp BootSector + 1
+
+    ;; Goes on to the next slot when the start of the machine looks at one after another: it has page zero's pointer at
+    ;; this page then. Otherwise goes to `BASIC`.
+    NoDisk:
+    ldx SlotPointer
+    bne ToBasic
+    lda LOC1
+    cmp l:ExpansionRomSlot
+    bne ToBasic
+    jmp StartNextSlot
+
+    ;; It was `PR#5`.
+    ToBasic:
+    jmp BasicColdStart
+.endproc
+.else
 ;; Runs a call in native mode at the fast speed, and returns to the caller, or starts what was read.
 ;;
 ;; The speed register's copy in <SmartPortSpeed> is what it puts back, so the SmartPort code can change it.
@@ -133,6 +224,7 @@
     ToBasic:
     jmp BasicColdStart
 .endproc
+.endif
 
 ;; Clears the text screen and moves the cursor to its row 10, for the message that no disk starts. The SmartPort code
 ;; calls it far, in emulation mode in bank $00.

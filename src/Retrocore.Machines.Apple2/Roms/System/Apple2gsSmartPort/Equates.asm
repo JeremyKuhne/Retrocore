@@ -15,6 +15,11 @@ IWM_SWITCHES = $60
 ;; The bit of <SpeedRegister> that makes the machine slow while slot 6's motor is on.
 SPEED_SLOT_6_MOTOR = %00000100
 
+.if ROM_VERSION = 0
+;; The bits of <SpeedRegister> that make the machine slow while a disk drive's motor is on, for slots 4-7.
+SPEED_MOTORS = %00001111
+.endif
+
 ;; The bits of <SlotRomSelect> that show cards' ROMs in slots 5 and 6.
 SLOTS_5_6_ROMS = %01100000
 .if ROM_VERSION = 3
@@ -81,6 +86,9 @@ IWM_WRITING = %01000000
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsDisk35:CallDrives>
 CallDrives = $3C00
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsDisk35:CallDrives>
+CallDrives = $6500
 .else
 ;; Inherit: <Apple2gsDisk35:CallDrives>
 CallDrives = $5600
@@ -92,6 +100,9 @@ PrintMessage = $C080
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::ClearForMessage>
 ClearForMessage = $C585
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::ClearForMessage>
+ClearForMessage = $C593
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::ClearForMessage>
 ClearForMessage = $C587
@@ -100,6 +111,9 @@ ClearForMessage = $C587
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::CommandCounts>
 CommandCounts = $C59B
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::CommandCounts>
+CommandCounts = $C5A9
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::CommandCounts>
 CommandCounts = $C59D
@@ -108,6 +122,9 @@ CommandCounts = $C59D
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit1>
 TopBit1 = $C5A8
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit1>
+TopBit1 = $C5B3
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit1>
 TopBit1 = $C5A7
@@ -116,6 +133,9 @@ TopBit1 = $C5A7
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit2>
 TopBit2 = $C5B8
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit2>
+TopBit2 = $C5C3
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit2>
 TopBit2 = $C5B7
@@ -124,6 +144,9 @@ TopBit2 = $C5B7
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit3>
 TopBit3 = $C5C8
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit3>
+TopBit3 = $C5D3
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit3>
 TopBit3 = $C5C7
@@ -132,6 +155,9 @@ TopBit3 = $C5C7
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit4>
 TopBit4 = $C5D8
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit4>
+TopBit4 = $C5E3
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::TopBit4>
 TopBit4 = $C5D7
@@ -140,6 +166,9 @@ TopBit4 = $C5D7
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::PacketStart>
 PacketStart = $C5E8
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SmartPortSlot::PacketStart>
+PacketStart = $C5F3
 .else
 ;; Inherit: <Apple2gsSlots:SmartPortSlot::PacketStart>
 PacketStart = $C5E7
@@ -502,11 +531,17 @@ StartupUsed = $E10FCA
 StartupUsed = $E10FC6
 .endif
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsSlots:SMARTPORT_TRIES>
+SMARTPORT_TRIES = 4
+.endif
+
 .if ROM_VERSION = 3
 ;; The tries that are left for a call to a device on the bus. Slot 5's ROM page sets it.
 SmartPortTries = $E10FCB
 .else
-;; The tries that are left for a call to a device on the bus. Slot 5's ROM page sets it.
+;; The tries that are left for a call to a device on the bus. <SmartPortCall> sets it in ROM 00, and slot 5's ROM page
+;; in ROM 01.
 SmartPortTries = $E10FC7
 .endif
 
@@ -549,3 +584,11 @@ ReadTranslate = $02D6
 
 ;; Where the boot sector and a boot block go.
 BootSector = $0800
+
+.if ROM_VERSION = 0
+;; Where <RunCall> finds the caller's return address on the stack.
+CALLER_RETURN = 10
+.elseif ROM_VERSION = 1
+;; Where <RunCall> finds the caller's return address on the stack.
+CALLER_RETURN = 7
+.endif

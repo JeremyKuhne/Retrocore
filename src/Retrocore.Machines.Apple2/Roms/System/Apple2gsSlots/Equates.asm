@@ -50,6 +50,9 @@ MOUSE_VERTICAL_BLANK = %00001000
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsFunctions:MouseCall>
 MouseCall = $7708
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsFunctions:MouseCall>
+MouseCall = $9C33
 .else
 ;; Inherit: <Apple2gsFunctions:MouseCall>
 MouseCall = $9C51
@@ -139,6 +142,9 @@ SHADOW_NO_SUPER_HI_RES = %00001000
 ;; The jump to <Apple2gsSmartPort:SmartPortCall>.
 ;; See: <Apple2gsSmartPort:CallSmartPort>
 SmartPortCall = $FF5606
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSmartPort:SmartPortCall>
+SmartPortCall = $FF5E75
 .else
 ;; Inherit: <Apple2gsSmartPort:SmartPortCall>
 SmartPortCall = $FF6AB5
@@ -161,6 +167,9 @@ COMMAND_SENDS = %10000000
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSmartPort:StartDisk525>
 StartDisk525 = $FF5609
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSmartPort:StartDisk525>
+StartDisk525 = $FF5909
 .else
 ;; Inherit: <Apple2gsSmartPort:StartDisk525>
 StartDisk525 = $FF6549
@@ -169,6 +178,9 @@ StartDisk525 = $FF6549
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
 ShowNoDisk = $FF5671
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
+ShowNoDisk = $FF5971
 .else
 ;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
 ShowNoDisk = $FF65B1

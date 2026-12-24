@@ -145,13 +145,11 @@ public sealed class Apple2gsDebugTargetTests
         Action wrong = () => Apple2gsDebugTarget.MissingRoms(args);
         wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
 
-        // The SDK has the whole of ROMs 01 and 03.
+        // The SDK has them all.
         args["roms"] = "sdk";
         Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
         args["model"] = "rom00";
-        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has the source of only part of ROM 00");
-        Action launch = () => Apple2gsDebugTarget.Launch(args);
-        launch.Should().Throw<ArgumentException>().WithMessage("The SDK has the source of only part of ROM 00*");
+        Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
     });
 
     /// <summary>
@@ -160,6 +158,7 @@ public sealed class Apple2gsDebugTargetTests
     /// </summary>
     /// <param name="model">The model.</param>
     [TestMethod]
+    [DataRow("rom00")]
     [DataRow("rom01")]
     [DataRow("rom03")]
     public void TheSdksRomsStart(string model)

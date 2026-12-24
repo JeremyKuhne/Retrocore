@@ -16,6 +16,11 @@ KindBlocks:
     .res 15
 .else
     .byte $96, $19, $19, $19, $19
+.if ROM_VERSION = 0
+
+    ; Not used.
+    .res 7
+.endif
 .endif
 
 ;; The six bits of each nibble from $96 to $FF, read as `GcrDecode - FIRST_DISK_BYTE,x` with the nibble in X. A byte

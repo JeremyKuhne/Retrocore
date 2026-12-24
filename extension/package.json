@@ -2482,7 +2482,7 @@
                   "The dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A (the 99/4QI and the 99/4 too), the Apple IIgs (but for ROM 00), the Macintosh (the Classic's without the startup disk in it), the Atari ST and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
+                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A (the 99/4QI and the 99/4 too), the Apple IIgs, the Macintosh (the Classic's without the startup disk in it), the Atari ST and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
               },
               "romDirectory": {
                 "type": "string",

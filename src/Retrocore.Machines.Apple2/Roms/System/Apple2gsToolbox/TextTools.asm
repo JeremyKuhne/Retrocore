@@ -79,7 +79,7 @@ TextFunctionsEnd:
     jmp Return0
 .endproc
 
-;; TextVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
+;; TextVersion: puts the version in the caller's result: 1.0 in ROM 00, 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc TextVersion
     lda #TEXT_VERSION
@@ -345,18 +345,25 @@ TextFunctionsEnd:
 ;; InitTextDev: starts a device.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc InitTextDev
+.if ROM_VERSION = 0
+    ;; The device's number, 0 to 2.
+    Device = $0A
+.else
     ;; What <BasicOutput> had, while the error output has it.
     OutputHook = $01
 
     ;; The device's number, 0 to 2.
     Device = $0C
+.endif
 
 .if ROM_VERSION = 3
     jsl CheckPatches
 .endif
     phd
     phb
+.if ROM_VERSION != 0
     pea 0
+.endif
     tsc
     tcd
 .if ROM_VERSION != 3
@@ -370,6 +377,13 @@ TextFunctionsEnd:
     bcc CheckType
     ldx #ERROR_BAD_TEXT_DEVICE
     pla
+.elseif ROM_VERSION = 0
+    bcc CheckType
+
+    ; A bug of Apple's: the registers still have 8 bits, so the return runs into a brk.
+    ldx #1
+    .a16
+    .i16
 .else
     bcc CheckType
     rep #%00110000
@@ -382,8 +396,8 @@ TextFunctionsEnd:
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is, in ROM 01, the driver's A, or the call's parameter
-    ;; without firmware. ROM 03 comes here only without such a device.
+    ;; Ends with the error in X. After the device's call that is, in ROM 00 and ROM 01, the driver's A, or the call's
+    ;; parameter without firmware. ROM 03 comes here only without such a device.
     Fail:
     jmp Return2::WithError
 
@@ -415,10 +429,15 @@ TextFunctionsEnd:
     xba
     ora #SLOT_ROM_START
     cpy #TEXT_INPUT
+.if ROM_VERSION = 0
+    bne SetOutput
+.else
     bne CheckError
+.endif
     sta l:BasicInput
     bra SetNarrow
 
+.if ROM_VERSION != 0
     ;; The error output's start may not change the output, so its hook is kept.
     CheckError:
     cpy #TEXT_ERROR_OUTPUT
@@ -427,8 +446,10 @@ TextFunctionsEnd:
     lda l:BasicOutput
     sta OutputHook
     pla
+.endif
 
-    ;; Sets the output's hook.
+    ;; Sets the output's hook. In ROM 00 the error output's start does this too, and the Monitor's output then goes
+    ;; there.
     SetOutput:
     sta l:BasicOutput
 
@@ -441,9 +462,11 @@ TextFunctionsEnd:
     .a8
     lda #COMMAND_START
     jsr GetDriverFlags
+.if ROM_VERSION != 0
     pha
     pha
     and #$7F
+.endif
     rep #%00110000
     .a16
     .i16
@@ -455,6 +478,7 @@ TextFunctionsEnd:
 .else
     plx
 .endif
+.if ROM_VERSION != 0
     pla
     php
     and #DRIVER_ERROR_OUTPUT | DRIVER_PASCAL
@@ -472,6 +496,7 @@ TextFunctionsEnd:
     Finish:
     plp
     pla
+.endif
     plb
     pld
 .if ROM_VERSION != 3
@@ -502,8 +527,8 @@ TextFunctionsEnd:
     cmp #TEXT_DEVICES
     bcc CheckType
 
-    ;; There is no such device, or it has no control codes. A bug of Apple's in ROM 01: the index registers are 8
-    ;; bits wide here, which <Return2> is not made for, so the processor runs into a brk.
+    ;; There is no such device, or it has no control codes. A bug of Apple's in ROM 00 and ROM 01: the index registers
+    ;; are 8 bits wide here, which <Return2> is not made for, so the processor runs into a brk.
     BadDevice:
 .if ROM_VERSION = 3
     rep #%00110000
@@ -516,8 +541,8 @@ TextFunctionsEnd:
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 01
-    ;; the driver's A.
+    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 00 and
+    ;; ROM 01 the driver's A.
     Fail:
     jmp Return2::WithError
 
@@ -565,7 +590,7 @@ TextFunctionsEnd:
     cmp #TEXT_DEVICES
     bcc CallIt
 
-    ; There is no such device. ROM 01's bug of <CtlTextDev::BadDevice> is here too.
+    ; There is no such device. ROM 00's and ROM 01's bug of <CtlTextDev::BadDevice> is here too.
 .if ROM_VERSION = 3
     rep #%00110000
     .a16
@@ -577,8 +602,8 @@ TextFunctionsEnd:
     plb
     pld
 
-    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 01
-    ;; the driver's A.
+    ;; Ends with the error in X. After the device's call that is the call's parameter without firmware, or in ROM 00 and
+    ;; ROM 01 the driver's A.
     Fail:
     jmp Return4::WithError
 

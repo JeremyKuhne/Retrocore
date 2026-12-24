@@ -125,7 +125,14 @@
     beq Transmit
     jsr ReceiveCharacter::FromPort
     bcc CheckStopped
+.if ROM_VERSION = 0
+    sta l:KeptCharacter,x
+    lda FlowModes,x
+    ora #FLOW_KEPT
+    sta FlowModes,x
+.else
     jsr LookAtReceived::Keep
+.endif
 
     ;; Waits while an XOFF stops the output.
     CheckStopped:
@@ -223,6 +230,26 @@
     rts
 .endproc
 
+.if ROM_VERSION = 0
+;; Reads the serial chip's register 0 for a port, or has the network give the same bits.
+;; In: X = the port's page
+;; Out: A = the bits
+;; Out: Y = the port's chip
+.proc ReadStatus
+    lda l:FIRMWARE_BANK + PortChips - PORT_BASE,x
+    tay
+    lda l:NetworkFlag,x
+    bpl FromChip
+    jsl NetworkStatusVector
+    rts
+
+    ;; The chip's.
+    FromChip:
+    lda SccControl,y
+    rts
+.endproc
+.endif
+
 ;; Takes a character that has come: from the input queue, the one that was kept, or the port.
 ;; In: X = the port's page
 ;; Out: carry = set when there was one, A = the character
@@ -255,7 +282,13 @@
     beq FromPort
     and #<~FLOW_KEPT
     sta FlowModes,x
+.if ROM_VERSION = 0
+
+    ; The address has no bank, so this gets the character only when the data bank is $E1.
+    lda KeptCharacter & $FFFF,x
+.else
     lda l:KeptCharacter,x
+.endif
     sec
     bra Return
 
@@ -289,9 +322,31 @@
 
     ;; Leaves a character with an error out.
     FromChip:
+.if ROM_VERSION != 0
     jsr CheckErrors
     bcc Return
+.endif
     lda SccData,y
+.if ROM_VERSION = 0
+
+    ; One with an error is left out, and the error kept in <PortState>.
+    pha
+    lda #SCC_INTERRUPTS
+    jsr ReadRegister
+    and #SCC_ERRORS
+    beq WithoutError
+    ora PortState,x
+    sta PortState,x
+    lda #$30
+    sta SccControl,y
+    clc
+    pla
+    rts
+
+    ;; There is no error.
+    WithoutError:
+    pla
+.endif
 
     ;; Looks at the character without bit 7.
     Look:
@@ -335,6 +390,7 @@
     rts
 .endproc
 
+.if ROM_VERSION != 0
 ;; Checks the character that the chip has for a framing or a parity error. One with an error is read and left out, and
 ;; the error kept in <PortState>.
 ;; In: X = the port's page
@@ -359,3 +415,4 @@
     Return:
     rts
 .endproc
+.endif

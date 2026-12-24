@@ -71,7 +71,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     {
         get
         {
-            PrinterGlyph blank = Upright.FirstOrDefault(glyph => glyph.Character == ' ');
+            PrinterGlyph blank = Upright.FirstOrDefault(glyph => glyph.Character.Value == ' ');
             return (double)(blank.Width > 0 ? blank.Width : 12) / WidthsPerInch;
         }
     }

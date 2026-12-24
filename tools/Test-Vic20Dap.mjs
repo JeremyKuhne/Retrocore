@@ -115,7 +115,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "VIC-20 6502");
     const hardware = await rows();
     assert.deepEqual(Object.keys(hardware), [
-        "video", "cpu", "rom", "memory", "sound", "cassette", "cartridge", "serial8", "serial9", "serial10", "serial11"
+        "video", "cpu", "rom", "memory", "sound", "cassette", "cartridge", "printer", "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.video.value, "NTSC, the 6560");
     // The SDK's builds, or the dumps the host found in RETROCORE_VIC20_ROMS or the cache.

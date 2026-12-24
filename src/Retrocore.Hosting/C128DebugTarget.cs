@@ -509,6 +509,7 @@ internal sealed partial class C128DebugTarget
             "C2N Datasette",
             "The Datasette on the cassette port.",
             [_machine.Cassette.Id]),
+        LaunchPrinter.Row(_machine.Printer),
         .. DiskRows()
     ];
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using System.Text;
 using Touki.Text;
 
 namespace Retrocore.Machines.Devices;
@@ -122,14 +123,15 @@ internal static class PdfText
     }
 
     // The font's code for a character, or null for one that it doesn't have.
-    private static int? Code(char character)
+    private static int? Code(Rune character)
     {
-        int line = LineCharacters.IndexOf(character);
+        int value = character.Value;
+        int line = character.IsBmp ? LineCharacters.IndexOf((char)value) : -1;
         if (line >= 0)
         {
             return FirstLineCode + line;
         }
 
-        return character is (>= ' ' and <= '~') or (>= '\u00A0' and <= '\u00FF') ? character : null;
+        return value is (>= ' ' and <= '~') or (>= '\u00A0' and <= '\u00FF') ? value : null;
     }
 }

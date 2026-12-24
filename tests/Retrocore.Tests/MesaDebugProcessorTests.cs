@@ -13,7 +13,7 @@ using static Retrocore.Tests.MesaPrograms;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Mesa's thread in the debugger: the byte codes that ROM1 runs as its instructions, its frames and its memory.
+///  Mesa's thread in the debugger: the byte codes as its instructions, its frames and its memory.
 /// </summary>
 [TestClass]
 public class MesaDebugProcessorTests
@@ -371,7 +371,8 @@ public class MesaDebugProcessorTests
     }
 
     /// <summary>
-    ///  Mesa is followed the same way when its microcode is in the control RAM, where a program put it.
+    ///  Mesa is followed the same way when its microcode is in the control RAM, where a program put it. The microcode
+    ///  for the 1K RAM reads the code from the primary bank, whatever the other bank is.
     /// </summary>
     [TestMethod]
     public void FollowsTheControlRam()
@@ -388,6 +389,9 @@ public class MesaDebugProcessorTests
         {
             StepCode(target.Mesa);
             places.Add(target.Mesa.ProgramCounter);
+
+            // ROM1's microcode sets the register as it starts, which the 1K RAM's doesn't.
+            alto.Memory.Write(AltoTasks.Emulator, AltoMemory.BankRegisters + AltoTasks.Emulator, extended: false, value: 3);
         }
 
         alto.Engine.InstructionBank.Should().Be(AltoMicrocodeBank.Ram0);

@@ -946,4 +946,4 @@ there.
   Laurel and the Mesa Chess bring for the 1K RAM and the 3K one starts byte codes with the same four microinstructions
   as ROM1, two of them at the same addresses, so `AltoMesaStarts` tells a start by the microinstruction itself. The one
   for the 1K RAM never uses the second memory bank (it has no `XMAR_`), so there Mesa's code is in the primary bank,
-  whatever the bank register says. `MesaSoftwareTests` follows 400,000 of Laurel's byte codes with each control store.
+  whatever the bank register's other bank is. `MesaSoftwareTests` follows 400,000 of Laurel's byte codes with each control store.

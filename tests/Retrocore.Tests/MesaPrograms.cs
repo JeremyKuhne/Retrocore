@@ -152,8 +152,8 @@ internal static class MesaPrograms
     }
 
     /// <summary>
-    ///  Puts ROM1's microcode in an Alto's control RAM, a word at a time with <c>WRTRAM</c>, as the program that starts
-    ///  Mesa on an Alto without ROM1 does with its own.
+    ///  Puts ROM1's microcode, with <c>MAR_</c> for each <c>XMAR_</c>, in an Alto's control RAM, a word at a time with
+    ///  <c>WRTRAM</c>, as the program that starts Mesa on an Alto with the 1K RAM does with its own.
     /// </summary>
     /// <param name="alto">The Alto.</param>
     internal static void PutInControlRam(AltoMachine alto)
@@ -164,7 +164,11 @@ internal static class MesaPrograms
         ICpuDebugView view = alto.Engine;
         foreach ((int address, uint word) in words.Index())
         {
-            uint stored = word ^ AltoMicroinstruction.ControlRamComplementedBits;
+            // XMAR_ is MAR_ with this for F2.
+            const uint ExtendedF2 = 6u << 12;
+            const uint F2 = 0xFu << 12;
+            bool extended = new AltoMicroinstruction(word).Function1 == AltoFunction1.LoadMar && (word & F2) == ExtendedF2;
+            uint stored = new AltoMicroinstruction(extended ? word & ~F2 : word).ToControlRamForm();
             alto.Engine.R[0] = (ushort)stored;
             alto.Engine.R[2] = (ushort)address;
             alto.Engine.R[3] = (ushort)(stored >> 16);

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 # See LICENSE file in the project root for full license information
 #
-# Mesa's virtual processor on the Alto, whose byte codes the microcode in ROM1 runs, as a debugger sees it: its
-# registers. The byte codes have no encodings here; MesaByteCodes decodes them. Reference: Mesa Processor Principles of
-# Operation (Xerox), for the registers' names and what they hold.
+# Mesa's virtual processor on the Alto, whose byte codes the microcode in ROM1 or the control RAM runs, as a debugger
+# sees it: its registers. The byte codes have no encodings here; MesaByteCodes decodes them. Reference: Mesa Processor
+# Principles of Operation (Xerox), for the registers' names and what they hold.
 #
 # PC is the byte code's place in memory, not in its code segment. L and G are the local and global frames' addresses,
 # C the code segment's and MDS the primary bank, which the frames are in. SP counts the words on the evaluation stack,

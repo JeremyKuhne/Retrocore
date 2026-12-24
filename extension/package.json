@@ -3195,7 +3195,7 @@
                 "minimum": 10,
                 "maximum": 16.5,
                 "default": 10,
-                "description": "With printer centronics779, or one on one of grapplerCards: how many characters it prints to the inch, by the knob at its rear. Lines are 8 inches long, 80 characters at 10 to the inch and 132 at 16.5; what goes past the end of one is lost."
+                "description": "With printer centronics779, here or on one of grapplerCards: how many characters it prints to the inch, by the knob at its rear. Lines are 8 inches long, 80 characters at 10 to the inch and 132 at 16.5; what goes past the end of one is lost."
               },
               "localTalk": {
                 "type": "string",

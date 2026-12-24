@@ -90,7 +90,7 @@ SmartBASIC file. A launch configuration has `"machine": "adam"` and:
 
 - `cartridge`: a cartridge's image, or MAME's split files in order; the machine starts as Cartridge Reset does;
 - `dataPack1`, `dataPack2`: `.ddp` images for the two Data Pack drives;
-- `disks`: up to two `.dsk`, IMD or DMK images. A `.dsk` is an Adam image, in 1 KB blocks of two sectors each,
+- `disks`: up to two `.dsk`, IMD, DMK, A2R or SCP images. A `.dsk` is an Adam image, in 1 KB blocks of two sectors each,
   interleaved 1, 6, 3, 8, 5, 2, 7, 4;
 - `memoryExpander`: `false` leaves the 64 KB expander out;
 - `roms`, `romDirectory`, `sdkRoms`: the ROMs, as above;

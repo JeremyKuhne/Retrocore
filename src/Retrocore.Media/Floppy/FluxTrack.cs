@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
-///  What decoding an A2R image found on one track.
+///  What decoding a flux image found on one track.
 /// </summary>
 /// <param name="Cylinder">The physical cylinder.</param>
 /// <param name="Side">The side.</param>
@@ -13,4 +13,4 @@ namespace Retrocore.Media.Floppy;
 /// <param name="CrcErrors">The sectors whose data no revolution read with a good CRC.</param>
 /// <param name="IdCrcErrors">The ID fields no revolution read with a good CRC, which the disk leaves out.</param>
 /// <param name="MissingData">The ID fields no data field followed in any revolution, which the disk leaves out.</param>
-public sealed record A2rTrack(int Cylinder, int Side, int Sectors, int CrcErrors, int IdCrcErrors, int MissingData);
+public sealed record FluxTrack(int Cylinder, int Side, int Sectors, int CrcErrors, int IdCrcErrors, int MissingData);

@@ -99,8 +99,8 @@ internal static class Program
                     fastDrives = value == "on";
                     index++;
                     break;
-                case "--zoom" when value is not null && int.TryParse(value, out int level):
-                    zoom = level;
+                case "--zoom" when value is not null && int.TryParse(value, out int percent):
+                    zoom = percent;
                     index++;
                     break;
                 case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
@@ -126,9 +126,9 @@ internal static class Program
             settings.TapeSpeed = settings.DiskSpeed = fast ? MediaSpeed.Fast : MediaSpeed.Normal;
         }
 
-        if (zoom is { } steps)
+        if (zoom is { } zoomPercent)
         {
-            settings.Zoom = Math.Clamp(steps, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
+            settings.Zoom = Math.Clamp(zoomPercent, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
         }
 
         if (!trial) { FileAssociation.RegisterPublished(); }

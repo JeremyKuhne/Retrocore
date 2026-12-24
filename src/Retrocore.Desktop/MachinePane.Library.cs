@@ -139,7 +139,7 @@ internal sealed partial class MachinePane
                         folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
                     }.OfType<string>()) is { Length: > 0 } description ? description : null,
                     Icon = missing ? "warning" : "folder",
-                    Tooltip = missing ? $"{path} (unavailable)" : path,
+                    Tooltip = missing ? $"{Tip.Escape(path)} (unavailable)" : Tip.Escape(path),
                     State = TreeState.Expanded,
                     Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
                 });
@@ -274,6 +274,36 @@ internal sealed partial class MachinePane
         if (ReferenceEquals(host, _session.Host)) { return true; }
         _window.Notify("The machine changed while you were asked, so nothing was switched.", "info");
         return false;
+    }
+
+    /// <summary>
+    ///  Asks for a folder of ROM files, and keeps it when it has those of a machine that takes them.
+    /// </summary>
+    /// <returns>Whether it was kept.</returns>
+    internal async Task<bool> AddRomFolder()
+    {
+        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose a Folder with ROM Files",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
+        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
+        {
+            _window.Notify($"{folder} is already one of the ROM folders.", "info");
+            return false;
+        }
+
+        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
+        if (found.Count == 0)
+        {
+            _window.Notify($"{folder} doesn't have all the ROM files of a machine that can use them.", "warning");
+            return false;
+        }
+
+        _window.Notify($"Added {folder}. It has the ROM files of the {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        return true;
     }
 
     // Open Machine File...: a machine file chosen from the system's file picker, shown.

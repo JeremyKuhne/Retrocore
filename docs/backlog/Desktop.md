@@ -81,8 +81,8 @@ closing or dragging it never moves or resizes the machine's picture.
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch floppy (for
   8-inch drives as well), a 3½-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert a Disk...** does; an image dropped on one goes in
-  that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click on an
+  empty one offers what its row's **+** does, and on another inserts; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
   there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
@@ -102,8 +102,11 @@ closing or dragging it never moves or resizes the machine's picture.
 - **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
   and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
   - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, and the same
-    insert, eject, lock and save actions as the extension's Drives view. An empty drive's menu offers what it held last
-    (**Insert game.dsk Again**), remembered by machine and drive in local data's `desktop.json`;
+    insert, eject, lock and save actions as the extension's Drives view. An empty drive's
+    **+** lists the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk Again**), remembered by
+    machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a formatted disk of a system
+    the machine runs, as the media window's New Image does, or one of the drive's own blanks. None is offered where no
+    disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place;
   - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.
@@ -116,7 +119,7 @@ closing or dragging it never moves or resizes the machine's picture.
   sets a width of the user's own, and double-clicking the edge fits it to its contents again.
 - **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and
   on the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
-  and what shows a setting or opens a window: the zoom, the keyboard joystick, the 128's display and
+  and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and
   locking keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what
   the person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
   Restore, and for reset. A click elsewhere or Esc closes it.
@@ -125,14 +128,14 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Light and dark.** The window follows the system's light or dark mode by default, and changes with it while open.
   **Settings → Appearance → Theme** picks Follow System, Light or Dark. The colours are VS Code's Light Modern and
   Dark Modern, so the window reads as the editor beside it does; Avalonia's own controls follow the same variant.
-- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom as VS Code's do, in steps of
-  20%, from about 58% to 300%:
+- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom to
+  50, 75, 100, 125, 150, 175, 200, 250 or 300%:
   - Ctrl+= (or Ctrl++) zooms in, Ctrl+- zooms out and Ctrl+0 goes back to 100%, whenever the screen does not have the
     keyboard: while it does, those keys go to the machine;
   - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard, as no
     machine takes the wheel;
-  - **Settings → Appearance → Zoom** has the same, with the level shown, and the status bar shows the level while it
-    is not 100%, clicking it going back to 100%.
+  - **Settings → Appearance → Zoom** is a drop-down of those sizes, which also takes any other from 50 to 300%
+    typed in it. The keys and the wheel go from a typed one to the next of the list.
   - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
     their corners, as the low-latency swap chain has no transparency for them to draw their own.
   - The media window has the same zoom, with its dialogs and notifications; the keys and the wheel in either window change
@@ -184,7 +187,7 @@ The spike is in [src/Retrocore.Desktop](../../src/Retrocore.Desktop), and passes
 | Theme | Light Modern and Dark Modern, from `Palette` resources that follow the application's theme variant; the Fluent controls follow it too. Settings → Appearance → Theme switches it while running. |
 | Speed | `--benchmark 3` measures without the window. With no debugger attached the host runs the machine through the debug target's `RunCycles`, which skips the per-cycle tracking only a debugger shows (the call stack, BASIC and fetch tracking) and clears the call stack after; the benchmark checks that it ends where stepping does, in cycle count, program counter, memory and picture, for all eight machines. At Max the host runs whole 4 ms slices and never sleeps, and keeps 99% of `RunCycles`' speed: the Apple IIe 36× (24× when stepped as a debugger steps), the Apple-1 64×, the Apple III 27×, the TRS-80 Models I, II and III 41×, 4.7× and 27×, the CoCo 25× and the Altair 49×. In the window the Apple IIe runs 35.6× at Max with frames still at the display's rate. Before, Max ran 4 ms of the machine's time and then slept for a millisecond, which lasts as long as 15.6 ms at Windows' default timer resolution: 0.25× without the window and about 2× with it. The window's calls into the machine step in between slices, so they wait no more than one. |
 | Fast disk | A DOS 3.3 disk built by `tools/DosDisk` boots on the Apple IIe with its drive done 0.3 s after start with Fast disk on, against 5.2 s with it off (`--fast-drives on\|off`), and the machine is back at 1.000× after, with no sound underruns. |
-| Zoom | With the screen holding the keyboard, Ctrl and one wheel notch over the screen zoom the chrome to 120%, and Ctrl+= then goes to the machine, leaving the zoom alone. The picture measures 560 by 384 at 100%, at 173%, and after zooming with the wheel while running. |
+| Zoom | With the screen holding the keyboard, Ctrl and one wheel notch over the screen zoom the chrome to 120% (125% since 2026-12-24), and Ctrl+= then goes to the machine, leaving the zoom alone. The picture measures 560 by 384 at 100%, at 173%, and after zooming with the wheel while running. |
 
 Not yet tried: following the system's theme as it changes while the app is open, and the settings file being
 written (smoke runs neither read nor write it, so they measure the same each time).
@@ -401,7 +404,8 @@ starting with one, whose ROM would wait for a disk.
 saved machine's name, and that screen no longer keeps another machine's picture. The same notice said again takes the
 last one's place, and one that says what went wrong closes after 30 seconds with the window in front, unless it asks
 something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
-read, and the machines' folder.
+read, the folders of saved machines, with the one new machines go in, and the folders of original
+ROM files, which the TI-99/4 can use in place of the SDK's, in the order they are looked in.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

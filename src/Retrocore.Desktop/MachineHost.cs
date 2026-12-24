@@ -125,13 +125,21 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null)
+    /// <param name="romFolder">A folder to take the machine's ROM files from, or null for where a launch looks.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, string? romFolder = null)
     {
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+
+        // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
+        if (romFolder is not null)
+        {
+            launch = (JsonObject)launch.DeepClone();
+            launch["romDirectory"] = romFolder;
+        }
 
         if (recoveryId is not null)
         {
@@ -842,15 +850,15 @@ internal sealed class MachineHost : DisposableBase
     internal PanelLayout? FrontPanel => _target.Devices.Panel?.Layout;
 
     /// <summary>
-    ///  Gets the printer whose paper can be looked at, or null for a machine without one.
+    ///  Gets the printers whose paper can be looked at.
     /// </summary>
-    internal OutputDevice? PagePrinter
+    internal IReadOnlyList<OutputDevice> PagePrinters
     {
         get
         {
             using (Gate())
             {
-                return _target.Devices.Installed.OfType<OutputDevice>().FirstOrDefault(device => device.Job is PrinterJob);
+                return [.. _target.Devices.Installed.OfType<OutputDevice>().Where(device => device.Job is PrinterJob)];
             }
         }
     }

@@ -403,6 +403,25 @@ internal sealed partial class Ti99DebugTarget
         }
     }
 
+    /// <summary>
+    ///  Says why a launch would find no console ROMs. Another fault, such as a ROM of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args, ModelOf(args));
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
     private static Ti99Model ModelOf(JsonObject args) => (args.String("model") ?? "99-4a") switch
     {
         "99-4a" => Ti99Model.Ti994A,

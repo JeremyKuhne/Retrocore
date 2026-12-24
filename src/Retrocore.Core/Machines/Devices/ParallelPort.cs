@@ -71,7 +71,7 @@ public sealed class ParallelPort
     public Action? LinesChanged { get; set; }
 
     /// <summary>
-    ///  Connects a printer, before the machine starts.
+    ///  Connects a printer, before the computer uses the port.
     /// </summary>
     /// <param name="printer">The printer, made for <see cref="TicksPerSecond"/>.</param>
     /// <exception cref="InvalidOperationException">There is one already.</exception>

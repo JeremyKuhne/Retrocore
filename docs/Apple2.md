@@ -211,17 +211,24 @@ only by code that uses `Apple2SuperSerialCard`. Removing the card closes the fil
 ImageWriter hasn't finished.
 
 **The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
-commands print the hi-res and text screens. What it prints goes to a file that **Record** names, held until then: the
-characters, the printer's own commands and the columns of dots, as a printer would get them.
+commands print the hi-res and text screens. With one of [Epson's printers](Printers.md) on it, `mx80`, `fx80` or
+`fx850`, the pages go to a file that **Record** names, as PDF, Word or text:
 
 ```json
-"grapplerCards": [{ "slot": 1, "printer": "epson" }]
+"grapplerCards": [{ "slot": 1, "printer": "fx80" }]
 ```
 
-`printer` is the kind the card's switches 2 to 4 choose, whose graphics commands it sends: `epson` (the default), `cItoh`
-(and the NEC 8023), `star`, `anadex`, `okidata`, `appleDotMatrix`, `okidata84`, or `transparent`, which passes everything
-on, for a letter quality printer. `sevenBits` is switch 1, which holds bit 7 of the data low. The card's row in the
-hardware list has the four switches as checkboxes.
+`"printer": "fx80"` in the launch itself does the same: it brings a Grappler+ in slot 1, or, with `grapplerCards`, goes on
+the first card that names no `printer`. `printerSpeed` and `printerLayout` count for the printers on every card the
+launch puts in. Add Card has the card with each printer too. The card's row has two checkboxes for its
+printer, for full speed and for Word documents as printed.
+
+A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the
+printer's own commands and the columns of dots, as a printer would get them. The card's switches 2 to 4 choose the kind,
+whose graphics commands it sends: `epson` (the default, and what a connected printer has), `cItoh` (and the NEC 8023),
+`star`, `anadex`, `okidata`, `appleDotMatrix`, `okidata84`, or `transparent`, which passes everything on, for a letter
+quality printer. `sevenBits` is switch 1, which holds bit 7 of the data low. The card's row in the hardware list has the
+four switches as checkboxes.
 
 `PR#1` prints, and a command is Control-I, a number if it takes one, and a letter: `PRINT CHR$(9);"80N"` sets lines of 80
 characters, and `PRINT CHR$(9);"GD"` prints the hi-res screen at double size. The firmware is the SDK's own, in
@@ -469,7 +476,8 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
-| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "epson", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
+| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [Epson's](Printers.md) or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
+| `printer`, `printerSpeed`, `printerLayout` | all | [One of Epson's printers](Printers.md), `mx80`, `fx80` or `fx850`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, and `flowing` (the default) or `printed` Word documents |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
@@ -539,7 +547,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2MouseTests`, `MouseInterfaceSourceTests` | The mouse card's firmware run on each CPU: its identification, routines, screen holes, clamping, interrupts and BASIC's `IN#`/`PR#`; Apple's mouse firmware's source against the EPROM (from `mouse-roms` under `RETROCORE_CACHE`, or `RETROCORE_MOUSE_ROMS`) and its identification against the emulator's |
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2SuperSerialTests`, `SuperSerialSourceTests`, `SuperSerialLaunchTests` | The Super Serial Card's ports and switches, and Apple's firmware printing, reading and taking commands for BASIC and Pascal, with an ImageWriter's handshake; its source against its digest and the ROM (from `apple2-card-roms` under `RETROCORE_CACHE`, or `RETROCORE_APPLE2_CARD_ROMS`); and the launch, saved cards and breakpoints in the firmware |
-| `Apple2GrapplerTests`, `GrapplerLaunchTests` | The Grappler+'s ports, banks and interrupt; the SDK's firmware taking the text commands, printing the screens for each kind of printer, read back dot by dot, and answering Pascal and CP/M, against Orange Micro's ROMs where they are found (from `apple2-card-roms`, as above); and the launch, saved cards and breakpoints in both banks |
+| `Apple2GrapplerTests`, `GrapplerLaunchTests` | The Grappler+'s ports, banks and interrupt; the SDK's firmware taking the text commands, printing the screens for each kind of printer, read back dot by dot, printing on the pages of each of Epson's printers, and answering Pascal and CP/M, against Orange Micro's ROMs where they are found (from `apple2-card-roms`, as above); and the launch, its printers, saved cards and breakpoints in both banks |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |
 | `Apple2SoftCardTests`, `Apple2CpmTests`, `Apple2SoftCardOracleTests`, `tools/Test-SoftCardDap.mjs` | The SoftCard's switch, translation, clock, refresh read, reset and IIe switches; each SoftCard CP/M disk booting to `A>` and listing its files on the II Plus and the IIe; the Z80's instructions from the first switch to CP/M's prompt against MAME (`tools/SoftCardOracle.lua`); and the Z80 thread through the debug adapter |
 | `SoftCardExerciserTests` | ZEXALL and ZEXDOC, the Z80 instruction exercisers, as commands of the SoftCard's CP/M on a II Plus: ZEXALL's short tests, and with `RETROCORE_SOFTCARD_ZEX` set every test of both |

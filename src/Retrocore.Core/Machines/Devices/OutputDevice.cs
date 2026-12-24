@@ -13,15 +13,16 @@ namespace Retrocore.Machines.Devices;
 /// <remarks>
 ///  <para>
 ///   The machine calls <see cref="Send"/>, on the thread that runs it. With a file, bytes wait until
-///   <see cref="FlushThreshold"/> of them have come or the host calls <see cref="Flush"/>, so what is held stays
-///   small; with none, they are held until one is named, as <see cref="Attach(Stream, string, string)"/> writes them first. A machine's reset
-///   leaves them, as it leaves what a real printer printed.
+///   <see cref="FlushThreshold"/> of them have come or the host calls <see cref="Flush()"/>, so what is held stays
+///   small; with none, they are held until one is named, as <see cref="Attach(Stream, string, string)"/> writes them
+///   first. A machine's reset leaves them, as it leaves what a real printer printed.
 ///  </para>
 ///  <para>
 ///   A file that cannot be written keeps its place, with the failure as its media's
 ///   <see cref="MediaState.Warning"/>, and from the write that failed on the bytes are held again until another file
-///   takes them; the file may already have some of them. Nothing here is thread-safe: the host calls it only while
-///   the machine is not running a step.
+///   takes them; the file may already have some of them. A printer with a <see cref="Job"/> has that keep what it was
+///   sent, and the file gets its pages; one that is written again as a whole can take them after a failure too. Nothing
+///   here is thread-safe: the host calls it only while the machine is not running a step.
 ///  </para>
 /// </remarks>
 public sealed class OutputDevice : IOutputDevice
@@ -43,6 +44,12 @@ public sealed class OutputDevice : IOutputDevice
     private string? _warning;
     private string? _notice;
     private List<byte>? _watched;
+    private bool _isRewritten;
+
+    // Where the sheets start that were still in the printer when the file was last finished: what comes next replaces
+    // them.
+    private long? _last;
+    private bool _isLastReplaced;
 
     /// <summary>
     ///  Creates the device with no file.
@@ -126,7 +133,13 @@ public sealed class OutputDevice : IOutputDevice
     public DeviceActivity Activity => DeviceActivity.Idle;
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> Held => CollectionsMarshal.AsSpan(_held);
+    public ReadOnlySpan<byte> Held =>
+        _file is null && Job is { } job ? job.Unsaved : CollectionsMarshal.AsSpan(_held);
+
+    /// <summary>
+    ///  Gets or sets what the device has printed, for a printer whose file has its pages and not what it is sent.
+    /// </summary>
+    public IPrintJob? Job { get; set; }
 
     /// <inheritdoc/>
     public long Written { get; private set; }
@@ -172,7 +185,36 @@ public sealed class OutputDevice : IOutputDevice
     }
 
     /// <summary>
-    ///  Holds these bytes in place of what is held, for output that can't go on in another file from where a write failed.
+    ///  Takes what a <see cref="Job"/> has for the file, if there is one that can be written.
+    /// </summary>
+    /// <param name="bytes">What comes next in the file, or all of it for one that is written again as a whole.</param>
+    internal void Write(ReadOnlySpan<byte> bytes)
+    {
+        if (_file is null)
+        {
+            return;
+        }
+
+        if (_isRewritten) { _held.Clear(); }
+        _held.AddRange(bytes);
+        _isLastReplaced = _last is not null;
+        Flush(isRetry: true);
+    }
+
+    /// <summary>
+    ///  Writes the end of the file for now, in case it is closed: the next <see cref="Write"/> replaces it.
+    /// </summary>
+    /// <param name="bytes">What comes last, or all of a file that is written again as a whole.</param>
+    internal void WriteLast(ReadOnlySpan<byte> bytes)
+    {
+        long start = _last ?? _file?.Position ?? 0;
+        Write(bytes);
+        if (_file is not null && !_isRewritten) { _last = start; }
+    }
+
+    /// <summary>
+    ///  Holds these bytes in place of what is held, for output that can't go on in another file from where a write
+    ///  failed.
     /// </summary>
     /// <param name="bytes">The bytes.</param>
     /// <exception cref="InvalidOperationException">The device has a file that can be written.</exception>
@@ -193,36 +235,51 @@ public sealed class OutputDevice : IOutputDevice
     /// <exception cref="IOException">
     ///  What is held could not be written. The device is as it was, and the caller still owns the file.
     /// </exception>
-    public void Attach(Stream file, string label, string format) =>
-        Attach(file, label, format, heldAlreadyWritten: false);
+    public void Attach(Stream file, string label, string format)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(format);
+        if (_label is not null) { throw new InvalidOperationException($"{Info.Name} already sends to {_label}."); }
+        byte[] contents = TakeContents(format);
+        if (contents.Length != 0)
+        {
+            file.Write(contents);
+            file.Flush();
+        }
+
+        AttachStaged(file, label, format, contents.Length);
+    }
 
     /// <summary>
-    ///  Attaches a staged file that already contains everything the device held.
+    ///  Gets what a file starts with: what is held, or what the <see cref="Job"/> has printed.
+    /// </summary>
+    /// <param name="format">What the file holds, such as <c>TXT</c>.</param>
+    /// <returns>The bytes, for <see cref="AttachStaged"/> to attach the file with.</returns>
+    internal byte[] TakeContents(string format) => Job?.Save(format) ?? Held.ToArray();
+
+    /// <summary>
+    ///  Attaches a staged file that already has what <see cref="TakeContents"/> gave last.
     /// </summary>
     /// <param name="file">The staged file, which the device owns from now on.</param>
     /// <param name="label">What the host calls it, such as its path.</param>
     /// <param name="format">What it holds, such as <c>TXT</c>.</param>
-    internal void AttachStaged(Stream file, string label, string format) =>
-        Attach(file, label, format, heldAlreadyWritten: true);
-
-    private void Attach(Stream file, string label, string format, bool heldAlreadyWritten)
+    /// <param name="written">How many bytes it has.</param>
+    internal void AttachStaged(Stream file, string label, string format, int written)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentException.ThrowIfNullOrEmpty(label);
         ArgumentNullException.ThrowIfNull(format);
         if (_label is not null) { throw new InvalidOperationException($"{Info.Name} already sends to {_label}."); }
-        if (!heldAlreadyWritten && _held.Count != 0)
-        {
-            file.Write(Held);
-            file.Flush();
-        }
-
         _file = file;
         _label = label;
         _format = format;
         _warning = null;
-        Written = _held.Count;
+        _isRewritten = Job?.IsRewritten(format) == true;
+        _last = null;
+        _isLastReplaced = false;
+        Written = written;
         Release();
+        Job?.Attach();
     }
 
     /// <summary>
@@ -230,16 +287,41 @@ public sealed class OutputDevice : IOutputDevice
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A failure does not throw: it closes the file, becomes the media's warning, and leaves the bytes held.
+    ///   A failure does not throw: it closes the file, becomes the media's warning, and leaves the bytes held. A file
+    ///   that is written again as a whole stays, and can take what comes next.
     ///  </para>
     /// </remarks>
-    public void Flush()
+    public void Flush() => Flush(isRetry: false);
+
+    /// <summary>
+    ///  Writes what is held to the file, if there is one that can be written.
+    /// </summary>
+    /// <param name="isRetry">Whether to try again with a file that couldn't be written the last time.</param>
+    internal void Flush(bool isRetry)
     {
-        if (_file is not { } file || _held.Count == 0) { return; }
+        if (_file is not { } file || (_held.Count == 0 && !_isLastReplaced) || (_warning is not null && !isRetry))
+        {
+            return;
+        }
+
         try
         {
-            file.Write(Held);
+            if (_isLastReplaced && _last is { } last)
+            {
+                Written -= file.Position - last;
+                file.SetLength(last);
+                file.Position = last;
+                _last = null;
+                _isLastReplaced = false;
+            }
+
+            file.Write(CollectionsMarshal.AsSpan(_held));
             file.Flush();
+        }
+        catch (IOException exception) when (_isRewritten)
+        {
+            _warning = $"The file could not be written ({exception.Message.TrimEnd('.')}). The next page tries again.";
+            return;
         }
         catch (IOException exception)
         {
@@ -249,8 +331,18 @@ public sealed class OutputDevice : IOutputDevice
             return;
         }
 
-        Written += _held.Count;
+        _warning = null;
+        Written = _isRewritten ? _held.Count : Written + _held.Count;
         Release();
+    }
+
+    /// <summary>
+    ///  Writes everything that a file that is about to be closed should have: what is held, and what a printer still has.
+    /// </summary>
+    internal void Finish()
+    {
+        Job?.Complete();
+        Flush(isRetry: true);
     }
 
     /// <summary>
@@ -260,7 +352,7 @@ public sealed class OutputDevice : IOutputDevice
     internal void Notice(string warning)
     {
         ArgumentException.ThrowIfNullOrEmpty(warning);
-        _notice = warning;
+        _notice = _notice is null ? warning : $"{_notice} {warning}";
     }
 
     /// <summary>
@@ -280,25 +372,32 @@ public sealed class OutputDevice : IOutputDevice
     /// <remarks>
     ///  <para>
     ///   A file that could not be written before, whose failure is already the media's warning, is let go without
-    ///   another try.
+    ///   another try, but for one that is written again as a whole.
     ///  </para>
     /// </remarks>
+    /// <returns>Whether there was a file, and it has everything.</returns>
     /// <exception cref="IOException">
     ///  The file could not take what is held. It is closed, but stays the media, with the failure as its warning, so
-    ///  the failure shows; the bytes stay held, and another <see cref="Detach"/> lets the file go.
+    ///  the failure shows; the bytes stay held, and another <see cref="Detach"/> lets the file go. One that is written
+    ///  again as a whole isn't closed, and the other <see cref="Detach"/> tries it once more.
     /// </exception>
-    public void Detach()
+    public bool Detach()
     {
-        if (_label is null) { return; }
+        if (_label is null) { return false; }
         bool failedBefore = _warning is not null;
-        Flush();
+        Finish();
         if (!failedBefore && _warning is { } failure) { throw new IOException(failure); }
         if (_file is { } file) { Close(file); }
         _file = null;
         _label = null;
         _format = "";
+        bool isWhole = _warning is null;
+        Job?.Close(isWhole);
+        if (Job is not null) { Release(); }
         _warning = null;
+        _isRewritten = false;
         Written = 0;
+        return isWhole;
     }
 
     // Drops what a file took; a large store, as from a long time with no file, is let go.

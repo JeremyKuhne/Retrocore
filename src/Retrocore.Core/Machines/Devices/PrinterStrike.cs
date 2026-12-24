@@ -12,4 +12,5 @@ namespace Retrocore.Machines.Devices;
 ///  The row where the top pin's dot has its top edge, below 0 when that pin is on the sheet above.
 /// </param>
 /// <param name="Pins">The pins, bit 0 the top one.</param>
-public readonly record struct PrinterStrike(int Column, int Row, uint Pins);
+/// <param name="IsPicture">Whether the dots are a picture's, sent as dots, and not a character's.</param>
+public readonly record struct PrinterStrike(int Column, int Row, uint Pins, bool IsPicture = false);

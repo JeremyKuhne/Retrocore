@@ -1,0 +1,13 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  How a launch sets a printer up.
+/// </summary>
+/// <param name="FeedsAfterReturn">Whether it feeds the paper after each carriage return.</param>
+/// <param name="IsInstant">Whether it prints as fast as characters come.</param>
+/// <param name="KeepsLines">Whether its Word documents have every line where it was printed.</param>
+internal readonly record struct PrinterSwitches(bool FeedsAfterReturn, bool IsInstant, bool KeepsLines);

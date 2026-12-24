@@ -493,8 +493,8 @@ public class Mx80PrinterTests
     {
         Mx80Printer printer = new(TicksPerSecond, "a test");
         Send(printer, [.. "\f\eEHI\eF THERE\n\eS"u8, 1, .. "\u000FLOW\eH\u0012\n"u8, 134, .. "\fMORE"u8]);
-        string document = Encoding.Latin1.GetString(printer.Device.Held);
-        PdfPages.Read(printer.Device.Held).Should().HaveCount(3);
+        string document = Encoding.Latin1.GetString(Pdf(printer));
+        PdfPages.Read(Pdf(printer)).Should().HaveCount(3);
         document.Should().Contain("/Text 12 Tf 100 Tz 1 0 0 1 18 749 Tm <4849> Tj")
             .And.Contain("Tm <205448455245> Tj")
             .And.Contain("/Text 6 Tf 116.67 Tz 1 0 0 1 18 737 Tm <4C4F57> Tj")
@@ -508,9 +508,11 @@ public class Mx80PrinterTests
             new(TicksPerSecond, "a test"),
             [.. "\eJ\u001A"u8, .. Enumerable.Repeat((byte)'\n', 62), .. "OVER\n"u8]);
 
-        Encoding.Latin1.GetString(printer.Device.Held).Should().Contain("1 0 0 1 18 788.33 Tm <4F564552> Tj");
+        Encoding.Latin1.GetString(Pdf(printer)).Should().Contain("1 0 0 1 18 788.33 Tm <4F564552> Tj");
         document.Split("/Subtype /Type3").Should().HaveCount(2, "the pages share the font");
     }
+
+    private static byte[] Pdf(Mx80Printer printer) => printer.Device.TakeContents("PDF");
 
     // Prints, and reads the first page.
     private static EpsonPage Print(string text) => Page(text, 0);
@@ -518,7 +520,7 @@ public class Mx80PrinterTests
     private static EpsonPage Page(string text, int number) =>
         Read(Send(new(TicksPerSecond, "a test"), Encoding.Latin1.GetBytes(text)), number);
 
-    private static EpsonPage Read(Mx80Printer printer, int number) => new(PdfPages.Read(printer.Device.Held)[number]);
+    private static EpsonPage Read(Mx80Printer printer, int number) => new(PdfPages.Read(Pdf(printer))[number]);
 
     // Sends characters as a computer does, and then feeds the paper until the sheets are torn off.
     private static Mx80Printer Send(Mx80Printer printer, ReadOnlySpan<byte> bytes)

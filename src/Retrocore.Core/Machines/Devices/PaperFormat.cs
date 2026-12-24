@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Devices;
 /// <remarks>
 ///  <para>
 ///   The grid's columns and rows are fine enough for every place that the head and the paper stop at. They are where a
-///   <see cref="PrinterStrike"/> is, and the pixels of <see cref="PrintedSheet.Draw"/>.
+///   <see cref="PrinterStrike"/> is, and the pixels of <see cref="PrintedSheet.Draw()"/>.
 ///  </para>
 /// </remarks>
 public sealed class PaperFormat

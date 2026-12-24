@@ -325,7 +325,7 @@ const printer: MachineChoice = {
     label: "Printer",
     values: [
         { label: "None", detail: "What is printed goes to a file as it is", value: "none" },
-        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF file", value: "mx80" }
+        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF, Word or text file", value: "mx80" }
     ],
     default: "none"
 };

@@ -1,0 +1,83 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+
+namespace Retrocore.Machines.Devices.Documents;
+
+/// <summary>
+///  Letters that a program prints an accent over, with a backspace or a second pass.
+/// </summary>
+internal static class PrintedAccents
+{
+    // The signs of ASCII that stand for one.
+    private const string Signs = "`'^~\",";
+
+    /// <summary>
+    ///  Gets the letter that two characters in one place make.
+    /// </summary>
+    /// <param name="letter">The letter.</param>
+    /// <param name="sign">What is printed over it.</param>
+    /// <returns>The letter with its accent, or null when they don't make one.</returns>
+    internal static char? Compose(char letter, char sign)
+    {
+        char accent = sign switch
+        {
+            '`' => '\u0300',
+            '\'' or '\u00B4' => '\u0301',
+            '^' => '\u0302',
+            '~' => '\u0303',
+            '"' or '\u00A8' => '\u0308',
+            ',' => '\u0327',
+            _ => '\0'
+        };
+
+        return accent != '\0' && char.IsLetter(letter) && $"{letter}{accent}".Normalize() is [char composed]
+            ? composed
+            : null;
+    }
+
+    /// <summary>
+    ///  Gets whether a character is printed again over a letter with an accent: the letter or the sign.
+    /// </summary>
+    /// <param name="composed">The letter with its accent.</param>
+    /// <param name="character">The character.</param>
+    /// <returns>Whether it is one that made it.</returns>
+    internal static bool IsPartOf(char composed, char character)
+    {
+        string parts = composed.ToString().Normalize(NormalizationForm.FormD);
+        return parts.Length == 2 && (character == parts[0] || Compose(parts[0], character) == composed);
+    }
+
+    /// <summary>
+    ///  Adds the letters with accents that a printer's characters make.
+    /// </summary>
+    /// <param name="glyphs">The characters.</param>
+    /// <returns>Those and the letters with accents that aren't among them, by their Unicode.</returns>
+    internal static PrinterGlyph[] Add(IReadOnlyList<PrinterGlyph> glyphs)
+    {
+        SortedDictionary<char, PrinterGlyph> all = [];
+        foreach (PrinterGlyph glyph in glyphs) { all.TryAdd(glyph.Character, glyph); }
+        foreach (char sign in Signs)
+        {
+            foreach (PrinterGlyph letter in glyphs)
+            {
+                if (Compose(letter.Character, sign) is { } composed && all.TryGetValue(sign, out PrinterGlyph over))
+                {
+                    int count = Math.Max(letter.Columns.Count, over.Columns.Count);
+                    ushort[] columns = new ushort[count];
+                    for (int column = 0; column < count; column++)
+                    {
+                        columns[column] = (ushort)(
+                            letter.Columns.ElementAtOrDefault(column) | over.Columns.ElementAtOrDefault(column));
+                    }
+
+                    all.TryAdd(composed, new(composed, columns));
+                }
+            }
+        }
+
+        return [.. all.Values];
+    }
+}

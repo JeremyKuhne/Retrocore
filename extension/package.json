@@ -3153,7 +3153,7 @@
                 ],
                 "enumDescriptions": [
                   "Nothing but a file, which takes what is printed as it is.",
-                  "Epson's MX-80 with Graftrax Plus. Its pages are held until Retro Devices' Record names a PDF file."
+                  "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent."
                 ],
                 "default": "none",
                 "description": "TRS-80 Model I with the Expansion Interface, Kaypro and Atari ST: the printer on the parallel port."
@@ -3170,6 +3170,19 @@
                 ],
                 "default": "real",
                 "description": "With printer: how fast it prints."
+              },
+              "printerLayout": {
+                "type": "string",
+                "enum": [
+                  "flowing",
+                  "printed"
+                ],
+                "enumDescriptions": [
+                  "Lines that a program wrapped are paragraphs again, to edit.",
+                  "Every line stays where it was printed."
+                ],
+                "default": "flowing",
+                "description": "With printer: how the Word documents of its pages are laid out."
               },
               "localTalk": {
                 "type": "string",

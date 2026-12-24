@@ -220,7 +220,7 @@ The other options are:
   that phosphor's color. The display panel's **Screen** changes it while debugging;
 - `cassette`, `fastCassette` (on by default) and `disks`;
 - `printer`: `mx80` puts an Epson MX-80 on the Expansion Interface's printer port, and `printerSpeed` is `real` (the
-  default) or `full` ([Printers.md](Printers.md));
+  default) or `full`; `printerLayout` is for its Word documents ([Printers.md](Printers.md));
 - `speed`: `1` (the default) runs at 1.774 MHz, `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible. The display panel's **Speed** changes it while debugging.
 

@@ -2201,8 +2201,8 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer: "mx80"`, the file is a PDF of the Epson MX-80's pages instead
-([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
+the file meanwhile. With the launch's `printer: "mx80"`, the file has the Epson MX-80's pages instead, as a PDF, a Word document
+or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.

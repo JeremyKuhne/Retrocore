@@ -43,9 +43,13 @@ public partial class LaunchPrinterTests
 
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerSpeed"] = "full" });
         port.Printer.Should().BeOfType<Mx80Printer>().Which.IsInstant.Should().BeTrue();
+        port.Printer.Should().BeOfType<Mx80Printer>().Which.KeepsLines.Should().BeFalse();
 
         Refuses(new() { ["printer"] = "daisy" }, "printer must be none or mx80.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
+        Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
+        (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });
+        port.Printer.Should().BeOfType<Mx80Printer>().Which.KeepsLines.Should().BeTrue();
 
         void Refuses(JsonObject args, string message) =>
             ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
@@ -112,7 +116,7 @@ public partial class LaunchPrinterTests
         machine.Run(3 * Trs80Timing.ClockHertz);
         Type("10 LPRINT \"MX\"\rLLIST\rRUN\rLPRINT CHR$(12)\r");
         machine.Run(2 * Trs80Timing.ClockHertz);
-        string document = Encoding.Latin1.GetString(machine.Bus.Printer.Held);
+        string document = Encoding.Latin1.GetString(machine.Bus.Printer.TakeContents("PDF"));
         IEnumerable<string> lines = Text().Matches(document).GroupBy(match => match.Groups["row"].Value).Select(
             line => string.Concat(line.Select(
                 match => Encoding.Latin1.GetString(Convert.FromHexString(match.Groups["codes"].Value)))));
@@ -165,7 +169,7 @@ public partial class LaunchPrinterTests
 
         printer.Advance(port.TicksPerSecond);
         // A ninth of an inch for each 8 rows, and three dots for every two of the screen's: the second is there twice.
-        EpsonPage page = new(PdfPages.Read(printer.Device.Held)[0]);
+        EpsonPage page = new(PdfPages.Read(printer.Device.TakeContents("PDF"))[0]);
         for (int row = 0; row < Rows; row++)
         {
             string dots = page.Row(row / 8 * 24, row % 8).PadRight(960, '.');

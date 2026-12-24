@@ -61,8 +61,9 @@ internal static partial class MediaActions
 
                     if (current.Warning is null)
                     {
-                        // Report a new write failure before touching the destination, without detaching on an open failure.
-                        device.Flush();
+                        // Report a new write failure before touching the destination, without detaching on an open
+                        // failure.
+                        device.Finish();
                         if (device.Media?.Warning is { } failure) { throw new IOException(failure); }
                     }
                 }
@@ -82,7 +83,8 @@ internal static partial class MediaActions
 
                     file = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
                     if (originalMode is { } mode) { File.SetUnixFileMode(temporary, mode); }
-                    file.Write(device.Held);
+                    byte[] contents = device.TakeContents(OutputFormat(path));
+                    file.Write(contents);
                     file.Flush(flushToDisk: true);
                     OutputReplacementStaged?.Invoke(temporary);
                     FileRevision? currentRevision = FileRevision.Read(target);
@@ -137,12 +139,22 @@ internal static partial class MediaActions
                         File.Move(temporary, target);
                     }
 
+                    Stream output;
                     try
                     {
                         OutputReplacementPublished?.Invoke(target);
                         file?.Dispose();
                         file = null;
-                        file = new(target, FileMode.Open, FileAccess.Write, FileShare.Read);
+                        if (device.Job?.IsRewritten(OutputFormat(path)) == true)
+                        {
+                            output = new RewrittenFile(target, FileRevision.Of(target, contents));
+                        }
+                        else
+                        {
+                            file = new(target, FileMode.Open, FileAccess.Write, FileShare.Read);
+                            file.Seek(0, SeekOrigin.End);
+                            output = file;
+                        }
                     }
                     catch (Exception publication)
                     {
@@ -181,9 +193,18 @@ internal static partial class MediaActions
                         throw;
                     }
 
-                    file.Seek(0, SeekOrigin.End);
-                    device.Detach();
-                    device.AttachStaged(file, path, OutputFormat(path));
+                    try
+                    {
+                        device.Detach();
+                    }
+                    catch (IOException exception)
+                    {
+                        // The new file has all of a printer's pages, or gets them. The old one lacks its last sheet.
+                        device.Notice($"{Path.GetFileName(device.Media?.Label)}: {exception.Message}");
+                        device.Detach();
+                    }
+
+                    device.AttachStaged(output, path, OutputFormat(path), contents.Length);
                     file = null;
                     if (backup is not null)
                     {
@@ -208,7 +229,7 @@ internal static partial class MediaActions
 
                 break;
             case "eject":
-                device.Detach();
+                if (device.Detach()) { device.Job?.End(); }
                 break;
             case "send" when device.Input is { } input:
                 return Send(device, input, args);
@@ -275,8 +296,8 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  The most a file sent to a serial port may hold: 1 MiB, at ten bits a character (8N1) about nine minutes of a line at
-    ///  19200 baud and nearly five hours at 600.
+    ///  The most a file sent to a serial port may hold: 1 MiB, at ten bits a character (8N1) about nine minutes of a
+    ///  line at 19200 baud and nearly five hours at 600.
     /// </summary>
     internal const int MaximumSendFile = 1 << 20;
 
@@ -387,7 +408,7 @@ internal static partial class MediaActions
     internal static List<string> PrepareCloseOutput(IEnumerable<IDevice> devices)
     {
         List<OutputDevice> outputs = [.. devices.OfType<OutputDevice>()];
-        foreach (OutputDevice output in outputs) { output.Flush(); }
+        foreach (OutputDevice output in outputs) { output.Finish(); }
 
         List<string> notes = [];
         foreach (OutputDevice output in outputs)
@@ -452,16 +473,18 @@ internal static partial class MediaActions
         {
             string? label = device.Media?.Label;
 
-            // A failure a frame's flush already met is the media's warning, and Detach lets that file go quietly.
-            string? failed = device.Media?.Warning;
+            // A failure a frame's flush already met is the media's warning, and Detach lets that file go quietly, unless
+            // its last try writes everything.
+            string? warning = device.Media?.Warning;
+            string? failed = null;
             try
             {
-                device.Detach();
+                if (!device.Detach()) { failed = warning; }
             }
             catch (IOException exception)
             {
-                failed = exception.Message;
-                device.Detach();
+                // One that is written again as a whole gets another try.
+                failed = device.Detach() ? null : exception.Message;
             }
 
             if (failed is not null) { said.Add($"{device.Info.Name}: {Path.GetFileName(label)}: {failed}"); }

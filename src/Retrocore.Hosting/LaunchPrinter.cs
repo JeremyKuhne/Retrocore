@@ -3,17 +3,35 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The printer that a launch connects to a machine's Centronics port: its <c>printer</c> option, and
-///  <c>printerSpeed</c>.
+///  The printer that a launch connects to a machine's Centronics port: its <c>printer</c> option, with
+///  <c>printerSpeed</c> and <c>printerLayout</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
+    /// <summary>
+    ///  Gets the printers' names, for a message.
+    /// </summary>
+    internal static string Ids => string.Join(" or ", PrinterModel.All.Select(model => model.Id));
+
+    /// <summary>
+    ///  Reads the name of a Word document's layout.
+    /// </summary>
+    /// <param name="layout">
+    ///  <c>flowing</c>, for paragraphs, <c>printed</c>, for every line where it was printed, or null for the usual one.
+    /// </param>
+    /// <returns>Whether the lines are kept, or null for another name.</returns>
+    internal static bool? KeepsLines(string? layout) => layout switch
+    {
+        null or "flowing" => false,
+        "printed" => true,
+        _ => null
+    };
+
     /// <summary>
     ///  Connects the printer that a launch asks for.
     /// </summary>
@@ -32,21 +50,19 @@ internal static class LaunchPrinter
             _ => throw new ArgumentException("printerSpeed must be real or full.")
         };
 
-        switch (args.String("printer") ?? "none")
-        {
-            case "none":
-                break;
-            case "mx80":
-                port.Connect(new Mx80Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
-                {
-                    FeedsAfterReturn = feedsAfterReturn,
-                    IsInstant = isInstant
-                });
+        bool keepsLines = KeepsLines(args.String("printerLayout"))
+            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
 
-                break;
-            default:
-                throw new ArgumentException("printer must be none or mx80.");
+        string printer = args.String("printer") ?? "none";
+        if (printer == "none")
+        {
+            return;
         }
+
+        PrinterModel model = PrinterModel.Find(printer)
+            ?? throw new ArgumentException($"printer must be none or {Ids}.");
+
+        port.Connect(model.Connect(port, new(feedsAfterReturn, isInstant, keepsLines)));
     }
 
     /// <summary>
@@ -65,6 +81,6 @@ internal static class LaunchPrinter
             "printer",
             "Printer",
             port.Device.Info.Name,
-            "On the parallel port. Its pages are held until Record names a PDF file.",
+            "On the parallel port. Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.",
             [port.Device.Id]);
 }

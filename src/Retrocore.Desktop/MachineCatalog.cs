@@ -123,7 +123,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_printer = new("printer", "Printer",
     [
         new("None", "none", "What is printed goes to a file as it is"),
-        new("Epson MX-80", "mx80", "On the parallel port; its pages go into a PDF file"),
+        new("Epson MX-80", "mx80", "On the parallel port; its pages go into a PDF, Word or text file"),
     ], "none");
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.
@@ -217,8 +217,8 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory expansion,
-    // its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+    // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory
+    // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
     private static readonly MachineChoice s_ti99Video = new("video", "Video",
         [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
 
@@ -1142,8 +1142,8 @@ internal static class MachineCatalog
             choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
         }
 
-        // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in the
-        // hard disk's row.
+        // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in
+        // the hard disk's row.
         if (kind is "macplus" or "macse" or "atarist")
         {
             choices.Add(new(StartKind.HardDisk, "A hard disk image", "Boots it from its hard disk port", s_hardDisks));
@@ -1179,8 +1179,8 @@ internal static class MachineCatalog
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
     ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
-    ///  in the expansion port beside BASIC, a CoCo's or Dragon's in its cartridge port, a ColecoVision's or Adam's in its slot,
-    ///  and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
+    ///  in the expansion port beside BASIC, a CoCo's or Dragon's in its cartridge port, a ColecoVision's or Adam's in
+    ///  its slot, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="kind">What it starts with.</param>
@@ -1242,9 +1242,10 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
-    ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a Dragon
-    ///  with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its memory
-    ///  expansion, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
+    ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a
+    ///  Dragon with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its
+    ///  memory expansion, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that
+    ///  reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
@@ -1435,8 +1436,8 @@ internal static class MachineCatalog
         configuration[choice.Option] is JsonValue value && Plain(value) is { } plain ? plain : Implied(choice, configuration);
 
     /// <summary>
-    ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without it.
-    ///  A TI-99/4A given the P-Code card gets the memory expansion it needs.
+    ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without
+    ///  it. A TI-99/4A given the P-Code card gets the memory expansion it needs.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <param name="choice">The setting.</param>
@@ -1526,8 +1527,8 @@ internal static class MachineCatalog
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
     ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
-    ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps
-    ///  lock on.
+    ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
+    ///  caps lock on.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {

@@ -48,32 +48,43 @@ public sealed class PrintedSheet(PaperFormat format)
     /// <returns>
     ///  The rows from the top, each starting on a byte, a pixel a bit, the leftmost the highest, 1 for ink.
     /// </returns>
-    public byte[] Draw()
+    public byte[] Draw() => Draw(_strikes, left: 0, top: 0, Format.Width, Format.Height);
+
+    /// <summary>
+    ///  Draws some of the dots, on a part of the sheet.
+    /// </summary>
+    /// <param name="strikes">The strikes to draw.</param>
+    /// <param name="left">The part's first column.</param>
+    /// <param name="top">Its first row.</param>
+    /// <param name="width">How many columns it has.</param>
+    /// <param name="height">How many rows it has.</param>
+    /// <returns>Its rows from the top, as <see cref="Draw()"/> gives the sheet's.</returns>
+    internal byte[] Draw(IEnumerable<PrinterStrike> strikes, int left, int top, int width, int height)
     {
-        int height = Format.Height;
-        int stride = (Format.Width + 7) / 8;
+        int stride = (width + 7) / 8;
         byte[] pixels = new byte[stride * height];
-        foreach (PrinterStrike strike in _strikes)
+        foreach (PrinterStrike strike in strikes)
         {
+            int column = strike.Column - left;
             for (uint pins = strike.Pins; pins != 0; pins &= pins - 1)
             {
-                int top = strike.Row + (BitOperations.TrailingZeroCount(pins) * Format.PinRows);
+                int first = strike.Row - top + (BitOperations.TrailingZeroCount(pins) * Format.PinRows);
                 for (int row = 0; row < Format.Dot.Count; row++)
                 {
-                    int y = top + row;
+                    int y = first + row;
                     if (y < 0 || y >= height)
                     {
                         continue;
                     }
 
                     // The dot's row, moved to its place in three bytes.
-                    int ink = Format.Dot[row] << (24 - PaperFormat.MaximumDotWidth) >> (strike.Column & 7);
-                    int left = strike.Column >> 3;
+                    int ink = Format.Dot[row] << (24 - PaperFormat.MaximumDotWidth) >> (column & 7);
+                    int start = column >> 3;
                     for (int index = 0; index < 3; index++)
                     {
-                        if (left + index >= 0 && left + index < stride)
+                        if (start + index >= 0 && start + index < stride)
                         {
-                            pixels[(y * stride) + left + index] |= (byte)(ink >> (16 - (8 * index)));
+                            pixels[(y * stride) + start + index] |= (byte)(ink >> (16 - (8 * index)));
                         }
                     }
                 }

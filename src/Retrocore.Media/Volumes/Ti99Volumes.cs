@@ -112,9 +112,12 @@ internal static class Ti99Volumes
         return Ti99Directory.Format(sides, name).ToSectors();
     }
 
-    // Where a program in machine code loads, as the Editor/Assembler's RUN PROGRAM FILE reads its header, or null for
-    // another. Some programs' lengths count the header, and others' do not.
-    private static int? AddressOf(ReadOnlySpan<byte> contents)
+    /// <summary>
+    ///  Gets where a program in machine code loads, as the Editor/Assembler's RUN PROGRAM FILE reads its header.
+    /// </summary>
+    /// <param name="contents">The program. Some programs' lengths count the header, and others' do not.</param>
+    /// <returns>The address, or null for another program.</returns>
+    internal static int? AddressOf(ReadOnlySpan<byte> contents)
     {
         if (contents.Length <= ProgramHeader) { return null; }
         int more = BinaryPrimitives.ReadUInt16BigEndian(contents);

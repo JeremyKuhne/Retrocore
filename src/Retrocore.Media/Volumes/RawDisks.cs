@@ -77,6 +77,8 @@ internal static class RawDisks
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
             case Ti99DiskFormat.Name:
                 return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
+            case Ti99HardVolume.FileSystemName:
+                return Blocks(format, image, changed => changed, Ti99HardDisk.SectorSize, "sector");
             case "Altair 8-inch":
                 return Flat(format, image, Tracks(AltairDisk.Tracks, AltairDisk.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
             case MediaRecognizer.Ibm3740Sectors:
@@ -200,12 +202,12 @@ internal static class RawDisks
         }
     }
 
-    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize) => Flat(
+    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize, string unit = "block") => Flat(
         format,
         data,
         Enumerable.Range(0, data.Length / size).Select(block => (new RawSector(Track: null, Side: null, block, size), block * size)),
         save,
-        "block");
+        unit);
 
     // Sixteen sectors a track, by DOS's numbers in either order.
     private static RawDisk Apple(string format, byte[] data, bool proDosOrder, Func<byte[], byte[]> save) => Flat(

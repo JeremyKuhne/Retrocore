@@ -42,7 +42,8 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
    Adapter, and the Dover Printer* (April 14, 1978); no schematics of these are known.
 9. In `docs/mesa`: *Mesa 6.0 Bytecodes*, *Mesa Processor Principles of Operation* and the *Mesa 4.0 Microcode Update*.
 10. The PROM dumps: Bitsavers' `Alto_II_XM_Firmware.zip` and `Alto_I_Firmware.zip`, and the Salto simulator's PROM
-    folder. The first also has a second ROM1 (`XM652.41` to `XM675.41`), Mesa 6.0's version 41, which isn't built here.
+    folder. The first also has a second ROM1 (`XM652.41`, `XM654.41` and `XM670.41` to `XM675.41`), Mesa 6.0's version
+    41, which isn't built here.
 
 ## The processor
 

@@ -31,14 +31,14 @@ public sealed class AltoKeyboard
     /// <summary>
     ///  How long a typed character's key is held, and then let go, in processor cycles: 34 ms, a little over two of
     ///  the operating system's keyboard polls, which come every 16 ms (the <i>Alto Operating System Reference
-    ///  Manual</i>, October 1979, "Low-level keyboard functions"). SHIFT is down for as long before its key.
+    ///  Manual</i>, October 1979, "Low-level keyboard functions"). SHIFT or CTRL is down for as long before its key.
     /// </summary>
     public const int TypingCycles = 200_000;
 
     private readonly ushort[] _words = [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF];
-    private readonly Queue<(AltoKey Key, bool Shift)> _typed = new();
-    private (AltoKey Key, bool Shift)? _typing;
-    private bool _shifting;
+    private readonly Queue<(AltoKey Key, AltoKey? Modifier)> _typed = new();
+    private (AltoKey Key, AltoKey? Modifier)? _typing;
+    private bool _modifying;
     private int _typingCycles;
 
     // The keys held at the boot, the word whose reading ends that, and the cycles left once it is read.
@@ -130,22 +130,22 @@ public sealed class AltoKeyboard
     }
 
     /// <summary>
-    ///  Finds the key that types a character without SHIFT.
+    ///  Finds the key that types a character without SHIFT or CTRL.
     /// </summary>
-    /// <param name="character">The character: a letter of either case, or one that <see cref="Type"/> takes.</param>
+    /// <param name="character">The character: a letter of either case, or another.</param>
     /// <param name="key">The key.</param>
     /// <returns><see langword="false"/> if none does.</returns>
     public static bool TryGetKey(char character, out AltoKey key) =>
-        TryMap(char.ToLowerInvariant(character), out key, out bool shift) && !shift;
+        TryMap(char.ToLowerInvariant(character), out key, out AltoKey? modifier) && modifier is null;
 
     /// <summary>
-    ///  Queues an ASCII character to be typed: its key (with SHIFT for the shifted characters) is pressed for
-    ///  <see cref="TypingCycles"/> and then let go for as long, one character after another, as <see cref="Tick"/>
-    ///  runs. SHIFT goes down that long before its key.
+    ///  Queues an ASCII character to be typed: its key (with SHIFT for the shifted characters, and CTRL for the control
+    ///  ones) is pressed for <see cref="TypingCycles"/> and then let go for as long, one character after another, as
+    ///  <see cref="Tick"/> runs. SHIFT or CTRL goes down that long before its key.
     /// </summary>
     /// <param name="code">
-    ///  The character: printable ASCII but ~ and `, or Return (13), Line Feed (10), Backspace (8), Tab (9), Escape
-    ///  (27) or Delete (127).
+    ///  The character: printable ASCII but ~ and `, Return (13), Line Feed (10), Backspace (8), Tab (9), Escape (27) or
+    ///  Delete (127), which have keys of their own, or another from 1 to 26, which is CTRL with a letter.
     /// </param>
     /// <returns><see langword="false"/> if no key types it.</returns>
     /// <remarks>
@@ -157,12 +157,12 @@ public sealed class AltoKeyboard
     /// </remarks>
     public bool Type(int code)
     {
-        if (!TryMap(code, out AltoKey key, out bool shift))
+        if (!TryMap(code, out AltoKey key, out AltoKey? modifier))
         {
             return false;
         }
 
-        _typed.Enqueue((key, shift));
+        _typed.Enqueue((key, modifier));
         return true;
     }
 
@@ -187,12 +187,12 @@ public sealed class AltoKeyboard
             return;
         }
 
-        if (_typing is (AltoKey key, bool shift))
+        if (_typing is (AltoKey key, var modifier))
         {
             Release(key);
-            if (shift)
+            if (modifier is AltoKey held)
             {
-                Release(AltoKey.LeftShift);
+                Release(held);
             }
 
             _typing = null;
@@ -200,21 +200,21 @@ public sealed class AltoKeyboard
             return;
         }
 
-        if (!_typed.TryPeek(out (AltoKey Key, bool Shift) next))
+        if (!_typed.TryPeek(out (AltoKey Key, AltoKey? Modifier) next))
         {
             return;
         }
 
         _typingCycles = TypingCycles;
-        if (next.Shift && !_shifting)
+        if (next.Modifier is AltoKey first && !_modifying)
         {
             // A program that sees both keys in one poll can take the character before the SHIFT, as Bravo does.
-            _shifting = true;
-            Press(AltoKey.LeftShift);
+            _modifying = true;
+            Press(first);
             return;
         }
 
-        _shifting = false;
+        _modifying = false;
         Press(next.Key);
         _typing = _typed.Dequeue();
     }
@@ -226,16 +226,16 @@ public sealed class AltoKeyboard
     {
         _typed.Clear();
         _typing = null;
-        _shifting = false;
+        _modifying = false;
         _typingCycles = 0;
         _bootKeys = [];
         _bootKeyCycles = 0;
         ReleaseAll();
     }
 
-    private static bool TryMap(int code, out AltoKey key, out bool shift)
+    private static bool TryMap(int code, out AltoKey key, out AltoKey? modifier)
     {
-        shift = false;
+        modifier = null;
         key = default;
         if (code is < 0 or > 0x7F)
         {
@@ -249,7 +249,11 @@ public sealed class AltoKeyboard
                 return true;
             case >= 'A' and <= 'Z':
                 key = s_letterKeys[code - 'A'];
-                shift = true;
+                modifier = AltoKey.LeftShift;
+                return true;
+            case >= 1 and <= 26 and not ('\b' or '\t' or '\n' or '\r'):
+                key = s_letterKeys[code - 1];
+                modifier = AltoKey.Control;
                 return true;
         }
 
@@ -264,7 +268,7 @@ public sealed class AltoKeyboard
         if (index >= 0)
         {
             key = s_unshiftedKeys[index];
-            shift = true;
+            modifier = AltoKey.LeftShift;
             return true;
         }
 

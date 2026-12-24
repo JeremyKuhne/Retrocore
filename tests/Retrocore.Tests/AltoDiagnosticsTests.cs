@@ -238,9 +238,7 @@ public class AltoDiagnosticsTests
         AltoDisplayTests.RunFor(alto, 80_000_000);
 
         // CopyDisk finds no Ethernet and calls Swat, where <ctrl>P goes on without it.
-        alto.Keyboard.Press(AltoKey.Control);
-        Type(alto, "p");
-        alto.Keyboard.Release(AltoKey.Control);
+        alto.Keyboard.Type('P' - '@').Should().BeTrue();
         AltoDisplayTests.RunFor(alto, 40_000_000);
         foreach (char answer in answers)
         {

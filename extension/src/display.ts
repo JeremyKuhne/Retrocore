@@ -866,7 +866,7 @@ const hints={
     'mac512k':'Ctrl: Command · Alt: Option · Ctrl+F12: Reset',
     'macplus':'Ctrl: Command · Alt: Option · Ctrl+F12: Reset',
     'macse':'Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset',
-    'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Home and the arrows: the keyset · Ctrl+F12: Boot',
+    'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Home and the arrows: the keyset · Ctrl+Letter: control char (Ctrl+J: Line Feed) · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
     'apple1':'Backspace: _ · Esc: ESC · Ctrl+F12: Reset · Uppercase only',

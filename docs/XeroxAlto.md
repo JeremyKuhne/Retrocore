@@ -70,7 +70,8 @@ Xerox's own Scavenger finds nothing wrong with a pack they changed.
 **The Executive.** An Alto that has booted shows the Executive's prompt. Type a program's name and Return. `?` lists the
 pack's files after part of a name.
 
-**Keys.** Typed characters go to the keys that make them. The mouse's left, middle and right buttons are the Alto's red,
+**Keys.** Typed characters go to the keys that make them, and Ctrl with a letter to CTRL and the letter, but for Ctrl+H,
+I, J and M, which are BS, TAB, Line Feed and Return. The mouse's left, middle and right buttons are the Alto's red,
 yellow and blue. Home and the arrow keys are the keyset, from left to right. Ctrl+F12 is the boot button at the back of
 the keyboard.
 
@@ -80,7 +81,7 @@ the keyboard.
 | --- | --- |
 | Othello, on `allgames.dsk` | `controlStore` `1kRom`: it jumps to an address of its RAM microcode that the 2K ROM's board takes to ROM1. |
 | BravoX | The Ethernet board, and `controlStore` `2kRom` or `3kRam`. |
-| Chat | The Ethernet board, and a server to talk to. |
+| Chat | The Ethernet board, and a server to talk to. On a pack without Chat, such as `allgames.dsk`, the Executive asks a boot server for it. |
 | `FTP`, Maze War, BattleShip, Invaders, the Mesa Chess | The Ethernet board. |
 | `TRIEX` and `TFU`, for the Trident disks; `OrbitTest` and `Orbit`, for the printer | The Ethernet board, as well as what they are for. |
 | Smalltalk-72's music | `model` `alto1`, `musicHardware` and the Ethernet board. |
@@ -101,9 +102,10 @@ address: `0#2#` is host 2 on net 0, with the numbers in octal.
   **Opponent** box takes no typing, here or on ContrAlto 2, so two can't be connected.
 
 With `ethernet` `network` the cable carries ContrAlto 2's datagrams, on UDP port 42424, so that its Altos can share a
-network with these, which hasn't been tried. LCM+L's IFS, the file server, has: with `bootKeys` `BS` an Alto boots from
-IFS, with `BS '` it starts the server's Executive, and `FTP` lists and retrieves IFS's files. IFS and ContrAlto drop the
-datagrams from their own computer's address, so they run on another computer or in a network namespace.
+network with these, which hasn't been tried. LCM+L's IFS, the file server, does work with them: with `bootKeys` `BS` an
+Alto boots from IFS, with `BS '` it starts the server's Executive, and `FTP` lists and retrieves IFS's files. IFS and
+ContrAlto drop the datagrams from their own computer's address, so they run on another computer or in a network
+namespace.
 
 ### Printing on the Dover
 
@@ -116,7 +118,7 @@ align.press` prints a title page and the page.
 ### Smalltalk-72's music
 
 With ContrAlto's `music.dsk`, give the Executive a date, such as `12/22 1200`, then `@hh@`. When the Executive is back
-type `resume hh.sv2`, and to Smalltalk `hh p` and Line Feed.
+type `resume hh.sv2`, and to Smalltalk `hh p` and Line Feed (Ctrl+J).
 
 ## The SDK's sources
 

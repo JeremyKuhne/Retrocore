@@ -118,6 +118,11 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
         ?? DataFolder;
 
     /// <summary>
+    ///  Gets whether <c>RETROCORE_DATA_FOLDER</c> names the default data folder, whatever <c>locations.json</c> marks.
+    /// </summary>
+    internal bool DefaultDataFolderIsSet => Variable(DataFolderVariable) is not null;
+
+    /// <summary>
     ///  Answers the language server's <c>retrocore/places</c>: each place, and the data folders and libraries
     ///  <c>locations.json</c> names.
     /// </summary>

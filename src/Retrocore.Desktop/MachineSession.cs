@@ -1485,34 +1485,27 @@ internal sealed class MachineSession : DisposableBase
     {
         if (MachineRoms.Missing(configuration, folder) is { } missing) { return missing; }
         List<string> folders = _machines?.RomFolders ?? _romFolders;
-        folders.RemoveAll(path => DesktopMachines.PathComparer.Equals(path, folder));
-        folders.Insert(0, folder);
+        if (folders.Exists(path => DesktopMachines.PathComparer.Equals(path, folder))) { return null; }
+        folders.Add(folder);
         SaveMachines();
         return null;
     }
 
     /// <summary>
-    ///  Gets the folders kept for the ROM files the SDK can't build, the latest first.
+    ///  Gets the folders kept for the ROM files the SDK can't build, in the order they are looked in: a machine takes its
+    ///  ROMs from the first that has them.
     /// </summary>
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
     /// <summary>
-    ///  Gets the folder new machines are kept in, by its <c>Machines</c>.
+    ///  Gets the person's machines, and the folders they are in, or null for a configuration kept nowhere.
     /// </summary>
-    internal string DataFolder
-    {
-        get
-        {
-            try
-            {
-                return Path.GetFullPath(Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
-            }
-            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                return Path.GetFullPath(Places.DataFolder);
-            }
-        }
-    }
+    internal MachineLibrary? Library => _machines?.Library;
+
+    /// <summary>
+    ///  Gets whether the folder new machines go in can be chosen, as it can unless <c>RETROCORE_DATA_FOLDER</c> names it.
+    /// </summary>
+    internal bool PicksDefaultFolder => !Places.DefaultDataFolderIsSet;
 
     /// <summary>
     ///  Keeps a folder for the ROM files the SDK can't build, once it has those of a machine that needs them.
@@ -1538,7 +1531,22 @@ internal sealed class MachineSession : DisposableBase
         SaveMachines();
     }
 
-    // The folder kept that has a machine's ROMs, or null when it finds its own or none has them.
+    /// <summary>
+    ///  Moves a folder kept for ROM files up or down the order they are looked in.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="by">How many places, up when negative; it stops at either end.</param>
+    internal void MoveRomFolder(string folder, int by)
+    {
+        List<string> folders = _machines?.RomFolders ?? _romFolders;
+        int from = folders.IndexOf(folder);
+        if (from < 0) { return; }
+        folders.RemoveAt(from);
+        folders.Insert(Math.Clamp(from + by, 0, folders.Count), folder);
+        SaveMachines();
+    }
+
+    // The first folder kept that has a machine's ROMs, or null when it finds its own or none has them.
     private string? RomFolder(JsonObject configuration) => MachineRoms.Missing(configuration) is null
         ? null
         : (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null);

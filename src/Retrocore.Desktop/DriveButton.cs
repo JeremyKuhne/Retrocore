@@ -9,6 +9,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
+using Retrocore.Machines.Devices;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -55,13 +57,32 @@ internal sealed class DriveButton : Button
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
 
-        Click += (_, _) => _ = pane.InsertInDrive(host, Drive.Id);
+        Click += (_, _) =>
+        {
+            // An empty drive can take a new disk or its last one too, so its click offers them when there are any.
+            if (Drive.Media is null && pane.DriveMenu(host, Drive.Id) is { ItemCount: > 1 } menu)
+            {
+                OpenMenu(menu);
+            }
+            else
+            {
+                _ = pane.InsertInDrive(host, Drive.Id);
+            }
+        };
+
         ContextRequested += (_, e) =>
         {
             // Made as it opens, as what a drive offers changes with its disk.
-            pane.DriveMenu(host, Drive.Id)?.Open(this);
+            if (pane.DriveMenu(host, Drive.Id) is { } menu) { OpenMenu(menu); }
             e.Handled = true;
         };
+
+        // The keyboard goes back to where it was as a menu closes, so to a running machine, not to this.
+        void OpenMenu(ContextMenu menu)
+        {
+            pane.BackToScreen();
+            menu.Open(this);
+        }
 
         // The window takes any drop, and asks what to do with it; one here is for this drive, so the window never sees it.
         DragDrop.SetAllowDrop(this, value: true);
@@ -106,6 +127,6 @@ internal sealed class DriveButton : Button
         if (_said == said) { return; }
         _said = said;
         AutomationProperties.SetName(this, said);
-        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick to choose an image, or drop one here.");
+        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick to insert {(Drive.Kind == DeviceKind.TapeDrive ? "a tape" : "a disk")}, or drop an image here.");
     }
 }

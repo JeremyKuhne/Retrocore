@@ -234,6 +234,30 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  The folders of ROM files move up and down the order they are looked in, and stop at either end.
+    /// </summary>
+    [TestMethod]
+    public void RomFoldersAreReordered()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, $"roms-{Guid.NewGuid():N}"));
+        string a = Path.Join(s_root, "a");
+        string b = Path.Join(s_root, "b");
+        string c = Path.Join(s_root, "c");
+        DesktopMachines machines = user.Machines;
+        machines.RomFolders.AddRange([a, b, c]);
+        using MachineSession session = new(user.Settings, machines);
+        Quiet(session);
+        session.MoveRomFolder(c, by: -1);
+        session.RomFolders.Should().Equal(a, c, b);
+        session.MoveRomFolder(a, by: -1);
+        session.MoveRomFolder(b, by: 1);
+        session.RomFolders.Should().Equal(a, c, b);
+        session.MoveRomFolder(a, by: 1);
+        session.RomFolders.Should().Equal(c, a, b);
+        user.Machines.RomFolders.Should().Equal([c, a, b], "the order is kept");
+    }
+
+    /// <summary>
     ///  The machine the app kept in <c>settings.json</c> before machine files is not read: the app starts with a new quick
     ///  start, and its settings no longer hold the old keys once written.
     /// </summary>

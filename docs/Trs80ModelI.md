@@ -219,7 +219,7 @@ The other options are:
 - `screen`: the monitor, `green` (the default), `white` (black and white) or `amber`, which lights the dots in
   that phosphor's color. The display panel's **Screen** changes it while debugging;
 - `cassette`, `fastCassette` (on by default) and `disks`;
-- `printer`: `mx80`, `fx80` or `fx850` puts one of Epson's printers on the Expansion Interface's printer port,
+- `printer`: `mx80`, `fx80`, `jx80` or `fx850` puts one of Epson's printers on the Expansion Interface's printer port,
   `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` the first
   TRS-80 Line Printer, and `dmp100` Radio Shack's DMP-100. `printerDensity` is how many characters the
   Centronics prints to the inch. `printerSpeed` is `real` (the default) or `full`; `printerLayout` is for its

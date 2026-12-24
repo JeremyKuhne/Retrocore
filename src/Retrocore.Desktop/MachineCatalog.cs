@@ -188,6 +188,7 @@ internal static class MachineCatalog
             new("None", "none", none),
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+            new("Epson JX-80", "jx80", "An FX-80 with a color ribbon"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
             new("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
             new("Okidata Microline 80", "ml80", "Seven pins, with block graphics"),

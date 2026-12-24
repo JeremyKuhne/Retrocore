@@ -270,7 +270,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
-external drive and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
+external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so

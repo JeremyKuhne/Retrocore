@@ -3140,6 +3140,11 @@
                 "type": "boolean",
                 "description": "Macintosh SE: puts in the second internal drive, 800K, above the first. On by default when disks has a third entry, else off."
               },
+              "imageWriter": {
+                "type": "boolean",
+                "default": false,
+                "description": "Macintosh: connects an ImageWriter to the printer port. Its pages are held until Retro Devices' Record names a PDF file."
+              },
               "diabloModel": {
                 "type": "string",
                 "enum": [

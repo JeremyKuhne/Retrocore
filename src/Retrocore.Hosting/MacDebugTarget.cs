@@ -569,6 +569,18 @@ internal sealed partial class MacDebugTarget
                 "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
                     + "the host sends at its rate.",
                 [_machine.Bus.ModemPort.Device.Id, _machine.Bus.PrinterPort.Device.Id]),
+            _machine.Bus.ImageWriter is { } printer
+                ? new(
+                    "printer",
+                    "Printer",
+                    "ImageWriter",
+                    "On the printer port. Its pages are held until Record names a PDF file.",
+                    [printer.Device.Id])
+                : new(
+                    "printer",
+                    "Printer",
+                    "None",
+                    "The launch's imageWriter option connects an ImageWriter to the printer port."),
             new(
                 "parameterMemory",
                 "Parameter memory",

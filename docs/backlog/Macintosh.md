@@ -126,6 +126,8 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 35. Not in the plans repository: *Macintosh Binary Transfer Format "MacBinary II" Standard Proposal* (1987),
     `mac-binary-ii.txt` in the info-mac archive's `dev/info`. Its mirrors weren't reachable, so the header's offsets are
     from excerpts and secondary descriptions, and are to be checked against it.
+36. In `docs/imagewriter`: *Apple ImageWriter User's Manual, Part I: Reference* (Apple, 030-0730-B): the commands,
+    the characters' dots and the handshake. The *ImageWriter II Owner's Guide* there tells the later printer's apart.
 
 Not found (searched December 2026: archive.org, Bitsavers, vintageapple.org): the *Macintosh Family Hardware
 Reference* (1988; archive.org lends it only, and [1] supersedes it), and any specification of the real-time clock chip
@@ -270,8 +272,8 @@ What it reuses:
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
   `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `upperDrive`,
-  `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded
-  once the ROM has set up the system (`MacDebugTargetTests`).
+  `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM and RAM, and
+  programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
   whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
   System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
@@ -310,6 +312,10 @@ What it reuses:
   the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
   writes and deletes among them is right too (`MacVolumeChangeTests`). A new disk has the same tables as the Systems'
   own Disk Initialization Package writes.
+- **The ImageWriter** (phase 6): `ImageWriter`, a chip-level device of `Retrocore.Machines.Chips` that other machines
+  can use, from Apple's *ImageWriter User's Manual, Part I: Reference* [36]: its commands, its speed, its handshake, and
+  its characters read dot by dot from appendix D. MacWrite of 1984 prints on it in each quality, and so does the
+  TeachText of System 4.1, whose Read Me is a test (`ImageWriterTests`, `MacPrintingTests`).
 - **The Plus's ROM as source** (phase 7): `PlusRom.asm` has the whole ROM, byte for byte. The debugger maps it over the
   running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
   `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
@@ -357,8 +363,9 @@ What it reuses:
   ready device, whose line is at a positive voltage, leaves CTS off, and the ROM's driver holds its output while CTS is
   on. The driver compares the SCC's status with the last interrupt's, which starts as `$FF`, so it takes the first
   change on each port for the end of a break and misses it if it is the handshake's, unless the mouse has moved:
-  sideways for the modem port, up or down for the printer port. RTS turns on a port's line driver [2], so what the SCC
-  sends with the pin off doesn't leave the port.
+  sideways for the modem port, up or down for the printer port. The SE's mouse isn't on the SCC, and its driver held
+  its output at an ImageWriter's first change. RTS turns on a port's line driver [2], so what the SCC sends with the pin
+  off doesn't leave the port.
 - **The SE's cycles.** The clocks of [28]'s timing are the 15.6672 MHz clock's, two to one of the 68000's: only so does
   its RAM, a slot in four of a line's taken by the screen, give the 3.22 MB a second of [1 ch. 5]. A SCSI transfer waits
   for DRQ and nothing else; here a disk's byte is there at once or never.
@@ -447,7 +454,7 @@ Then, from the documents (and the dumps where they hold the answer):
   tags for the blocks of a DiskCopy image that change, and recovering deleted files.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
-- The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.
+- The serial ports in the clients as more than files, built: a terminal, and an ImageWriter on the printer port.
 
 ### 7. ROM sources
 
@@ -457,7 +464,7 @@ revisions 1 and 2, which a launch doesn't offer.
 ### 8. Later
 
 - The SE FDHD with the SWIM [15] and 1.4 MB disks, the Hard Disk 20 on the floppy port [16], the Macintosh Classic,
-  LocalTalk and AppleTalk on the SCC, the ImageWriter, and the 68000 processor-direct slot's cards.
+  LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

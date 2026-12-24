@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
@@ -75,8 +76,8 @@ public sealed class MacDebugTargetTests
             target.Machine.Bus.Ram.Length.Should().Be(kilobytes * 1024);
             bool hasScsi = id is "macplus" or "macse";
             string[] rows = hasScsi
-                ? ["model", "rom", "memory", "chips", "sound", "disk", "hardDisk", "serial", "parameterMemory"]
-                : ["model", "rom", "memory", "chips", "sound", "disk", "serial", "parameterMemory"];
+                ? ["model", "rom", "memory", "chips", "sound", "disk", "hardDisk", "serial", "printer", "parameterMemory"]
+                : ["model", "rom", "memory", "chips", "sound", "disk", "serial", "printer", "parameterMemory"];
 
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Hardware()[2].Value.Should().Be($"{kilobytes} KB");
@@ -378,6 +379,33 @@ public sealed class MacDebugTargetTests
         }
 
         static JsonNode?[] Disks(JsonNode? media) => [.. media.Array("disks") ?? []];
+    }
+
+    /// <summary>
+    ///  The launch's <c>imageWriter</c> connects the printer, which is a device beside its port.
+    /// </summary>
+    [TestMethod]
+    public void ImageWriterIsOnThePrinterPort()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["machine"] = "macplus", ["romDirectory"] = folder };
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            Row(target).Value.Should().Be("None");
+            args["imageWriter"] = true;
+            target = MacDebugTarget.Launch(args);
+            Row(target).Value.Should().Be("ImageWriter");
+            Row(target).Devices.Should().Equal("printer");
+            ((IMachine)target.Machine).Devices.Select(device => device.Id).Should()
+                .EndWith(["serialA", "serialB", "printer"]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static HardwareRow Row(MacDebugTarget target) => target.Hardware().Single(row => row.Id == "printer");
     }
 
     /// <summary>

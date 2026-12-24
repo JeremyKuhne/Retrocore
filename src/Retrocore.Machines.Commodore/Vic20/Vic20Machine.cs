@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 
@@ -115,7 +116,30 @@ public sealed class Vic20Machine
         return true;
     }
 
-    private void UpdateDevices() => Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+    /// <summary>
+    ///  Gets the printer on the serial bus, or null.
+    /// </summary>
+    public CommodorePrinterPort? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to the serial bus.
+    /// </summary>
+    /// <param name="printer">The printer.</param>
+    /// <param name="address">Its device number, 4 or 5.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void AddPrinter(CommodorePrinter printer, int address = 4)
+    {
+        if (Printer is not null) { throw new InvalidOperationException("A printer is already on the bus."); }
+        Printer = new(printer, Bus.Serial, address);
+        UpdateDevices();
+    }
+
+    private void UpdateDevices() => Devices =
+    [
+        Bus.Cassette,
+        .. _disks.Select(unit => unit.Drive),
+        .. Printer is { } port ? (IDevice[])[port.Printer.Device] : []
+    ];
 
     /// <summary>
     ///  Gets the video standard.
@@ -150,7 +174,7 @@ public sealed class Vic20Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Datasette, then each disk drive.
+    ///   The Datasette, then each disk drive and the printer.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; private set; } = [];
@@ -164,7 +188,7 @@ public sealed class Vic20Machine
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Resets the 6502, the VIAs and the drives on the serial bus, keeping RAM, as the reset line does. The VIC-20
+    ///  Resets the 6502, the VIAs and what is on the serial bus, keeping RAM, as the reset line does. The VIC-20
     ///  has no reset button; the expansion port's reset line, which cartridges and expansion boards switch, pulls it.
     /// </summary>
     public void Reset()
@@ -172,8 +196,9 @@ public sealed class Vic20Machine
         Bus.ResetDevices();
         Processor.Reset();
 
-        // The reset line is on the serial bus too, and resets the drives.
+        // The reset line is on the serial bus too, and resets the drives and the printer.
         foreach (Cbm1541 unit in _disks) { unit.Reset(); }
+        Printer?.Reset();
     }
 
     /// <summary>
@@ -195,13 +220,14 @@ public sealed class Vic20Machine
 
         Processor.StepCycle();
         Bus.Tick();
-        if (_disks.Length == 0) { return; }
+        if (_disks.Length == 0 && Printer is null) { return; }
 
         _driveTime += _driveStep;
         while (_driveTime >= _cpuStep)
         {
             _driveTime -= _cpuStep;
             foreach (Cbm1541 unit in _disks) { unit.StepCycle(); }
+            Printer?.StepCycle();
             Bus.UpdateSerialInputs();
         }
     }

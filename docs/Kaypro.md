@@ -104,7 +104,7 @@ MBASIC.COM on `MBasic.img`) when they are there.
 | `bootSeconds` | Machine time to run the ROM before the debugger takes over (0 by default). |
 | `fastDisk` | Runs unthrottled while the disk controller is busy (true by default). |
 | `sound` | `speaker` (the default) or `off`: what the display panel plays, the keyboard's bell and key clicks. Sound plays in time only at the machine's real speed. |
-| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | `mx80`, `fx80` or `fx850` puts one of Epson's printers on the printer port, `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` a Centronics 779, and `dmp100` Radio Shack's DMP-100, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents, and `printerDensity` is the 779's characters to the inch. See [Printers](Printers.md). |
+| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | `mx80`, `fx80`, `jx80` or `fx850` puts one of Epson's printers on the printer port, `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` a Centronics 779, and `dmp100` Radio Shack's DMP-100, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents, and `printerDensity` is the 779's characters to the inch. See [Printers](Printers.md). |
 
 ## Debugging
 

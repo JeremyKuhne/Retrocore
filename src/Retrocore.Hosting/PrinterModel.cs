@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
 using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
@@ -16,7 +17,8 @@ namespace Retrocore.Hosting;
 /// <param name="Name">What its device is called.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">
-///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface.
+///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface
+///  or is for Commodore's serial bus.
 /// </param>
 /// <param name="Create">
 ///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
@@ -24,7 +26,7 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="ConnectSerial">
 ///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
-///  is driven by what the text says; null for one that <paramref name="Connect"/> creates.
+///  is driven by what the text says; null for the others.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
@@ -34,6 +36,11 @@ internal sealed record PrinterModel(
     Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create,
     Func<long, string, PrinterSwitches, ISerialPrinter>? ConnectSerial = null)
 {
+    /// <summary>
+    ///  Creates it for Commodore's serial bus, with the switches that a launch sets, or null when it isn't for that.
+    /// </summary>
+    internal Func<PrinterSwitches, CommodorePrinter>? ConnectSerialBus { get; private init; }
+
     /// <summary>
     ///  Gets the printers.
     /// </summary>
@@ -51,6 +58,7 @@ internal sealed record PrinterModel(
             },
             (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
+        Fx("jx80", "Epson JX-80", FxPrinterModel.Jx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
             "gemini10x",
@@ -103,7 +111,22 @@ internal sealed record PrinterModel(
             (_, takeSheet) => Dmp100Printer.Create(takeSheet))
             { HasSerialPort = true },
         Apple("imagewriter", ImageWriterModel.ImageWriter),
-        Apple("imagewriter2", ImageWriterModel.ImageWriter2)
+        Apple("imagewriter2", ImageWriterModel.ImageWriter2),
+        Mps801("mps801", "Commodore MPS-801", Mps801Model.Mps801),
+        new(
+            "mps802",
+            "Commodore MPS-802",
+            [Mps802Printer.Font],
+            Connect: null,
+            (_, takeSheet) => Mps802Printer.Create(takeSheet))
+        {
+            ConnectSerialBus = switches => new Mps802Printer
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            }
+        },
+        Mps801("mps803", "Commodore MPS-803", Mps801Model.Mps803)
     ];
 
     /// <summary>
@@ -190,4 +213,18 @@ internal sealed record PrinterModel(
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines
         });
+
+    private static PrinterModel Mps801(string id, string name, Mps801Model model) => new(
+        id,
+        name,
+        [model.Font],
+        Connect: null,
+        (_, takeSheet) => Mps801Printer.Create(model, takeSheet))
+    {
+        ConnectSerialBus = switches => new Mps801Printer(model)
+        {
+            IsInstant = switches.IsInstant,
+            KeepsLines = switches.KeepsLines
+        }
+    };
 }

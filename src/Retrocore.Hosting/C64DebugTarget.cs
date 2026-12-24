@@ -504,6 +504,7 @@ internal sealed partial class C64DebugTarget
                 CartridgeText(),
                 "The launch's cartridge option: a VICE .crt, or a raw 8K or 16K ROM (4K or 8K Ultimax with "
                     + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
+            LaunchPrinter.Row(_machine.Printer),
             .. DiskRows()
         ];
     }

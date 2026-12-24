@@ -1,13 +1,15 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, or to its serial port, and what it prints comes out as pages. An Apple II, II Plus or IIe has its printer
-on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
+parallel port, to its serial port or to Commodore's serial bus, and what it prints comes out as pages. An Apple II, II
+Plus or IIe has its printer on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's and
+Commodore's.
 
 | Printer | Option |
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
+| [Epson JX-80](#the-jx-80), 1983, an FX-80 with color | `jx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 | [Okidata Microline 80](#the-microline-80), 1980 | `ml80` |
@@ -17,20 +19,25 @@ on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 | [Radio Shack DMP-100](#the-dmp-100), 1982, for programs of the TRS-80s and Color Computers | `dmp100` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
 | [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
+| [Commodore MPS-801](#the-mps-801-and-the-mps-803) | `mps801` |
+| [Commodore MPS-802](#the-mps-802), sold as the 1526 before | `mps802` |
+| [Commodore MPS-803](#the-mps-801-and-the-mps-803) | `mps803` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
 the IMSAI 8080 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the
-Apple IIgs them or any of the others. The first ImageWriter also goes on an Apple II's Super Serial Card
-([Apple II guide](Apple2.md)).
+Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's Super Serial Card
+([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only Commodore's.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a Star or a
-Gemini. The Microlines have commands of their own, and suit programs that ask for an Okidata. The Centronics 779 is for
-plain text in capitals, as a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio
-Shack printer: its codes are others than Epson's.
+FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters. The
+Gemini-10X is for programs that ask for a Star or a Gemini. The Microlines have commands of their own, and suit programs
+that ask for an Okidata. The Centronics 779 is for plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
+The DMP-100 is for programs that ask for a Radio Shack printer: its codes are others than Epson's. Programs for the 64
+and the VIC-20 that draw pictures on the printer want an MPS-801 or MPS-803; the MPS-802 can't print them.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
+On Commodore's serial bus there is then nothing at the printer's address, and BASIC says `?DEVICE NOT PRESENT`.
 
 **Record** on the printer names a file, and its extension says what goes into it:
 
@@ -49,6 +56,7 @@ out goes into it, also what came before it was named, so a page can be had in an
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
 after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too, but on the
 [Centronics 779](#the-centronics-779) and the [DMP-100](#the-dmp-100) only from a TRS-80 Model I, III or 4.
+Commodore's printers have none.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
@@ -115,6 +123,7 @@ lines are twice as far apart.
 | Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
+| VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
 
 An Epson or a Centronics on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters
 wait in it, and its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a
@@ -146,6 +155,9 @@ What prints from each:
   screen, set 960 pixels per line, which is TOS's word for an Epson, in the *Install Printer* accessory. TOS sends about
   800 characters a second, so a picture takes a minute even at full speed.
 
+- **VIC-20, 64 and 128.** `OPEN 4,4` and `PRINT#4,"HELLO"`. `OPEN 4,4:CMD 4:LIST` lists the program, and
+  `PRINT#4:CLOSE 4` ends it. `OPEN 4,4,7` prints upper and lower case instead of upper case and graphics.
+
 ## The MX-80
 
 It has the commands and characters of Graftrax Plus, from the *MX Printer Manual*:
@@ -176,6 +188,19 @@ MX-80's:
 - 160 characters a second.
 
 Like the MX-80's, its characters were drawn again from the manual's charts.
+
+## The JX-80
+
+It is an FX-80 with a color ribbon, from its *Quick Reference* card and Epson's *ESC/P Reference Manual*. Beyond the
+FX-80's commands:
+
+- Seven colors, with `ESC r` and a number, for text and pictures: 0 black, 1 magenta, 2 blue, 3 violet, 4 yellow, 5
+  orange and 6 green. In BASIC, `LPRINT CHR$(27);"r";CHR$(1);"MAGENTA"`.
+- The characters of two more countries: Norway, and a second set for Denmark.
+
+The ribbon has black, magenta, blue and yellow. The other colors are two of them on top of each other, and so are
+others that a program makes by printing over a line, which the manual says to do with the yellow first. The head
+passes over a line once for each of the ribbon's colors in it, so a line in green takes twice as long as one in black.
 
 ## The FX-850
 
@@ -344,3 +369,41 @@ PRINT CHR$(27);"M";CHR$(27);"K4";"HELLO"
 
 Its switches are as they left the factory. The sheet feeder, the 32K buffer and the AppleTalk card are left out, and so
 are the buttons on its panel.
+
+## The MPS-801 and the MPS-803
+
+Both have the commands of the *MPS-801 Dot Matrix Printer User's Manual*:
+
+- Characters of 6 dots by 7, 80 to a line, in PETSCII's two sets: upper case and graphics, or upper and lower case with
+  secondary address 7 or `CHR$(17)`. `CHR$(145)` goes back to the first.
+- Double width (`CHR$(14)`, off with `CHR$(15)`) and white on black (`CHR$(18)`, off with `CHR$(146)`).
+- After a quotation mark, codes that do something print as reversed characters, as a listing on the screen shows them.
+- Pictures of 60 dots to the inch, seven high (`CHR$(8)`), with a repeated column (`CHR$(26)`).
+- Places to go to on a line, by character (`CHR$(16)`) or by dot (`CHR$(27)CHR$(16)`).
+
+The MPS-801 prints 50 characters a second in one direction. The MPS-803 prints 60 in both, and its dots are a little
+closer from top to bottom, so a picture is an eighth shorter.
+
+## The MPS-802
+
+From the *MPS-802 Dot Matrix Printer User's Guide*. Its characters have 8 dots by 8, in the same two sets. It has no
+command for pictures, and these secondary addresses, each opened as a file of its own:
+
+| Address | What it does |
+| --- | --- |
+| 0, 7 | Prints upper case and graphics, or upper and lower case. |
+| 1, 2 | Prints data by a format, and stores the format: `$$$$.99` for money, `999` and `ZZZ` for numbers, `AAAA` for text. `CHR$(29)` stands between one field's data and the next's. |
+| 3 | Sets the lines of a page. |
+| 4, 9 | Prints a message, such as `*PE:M*`, for what it can't take, or doesn't, which is the default. |
+| 5 | Stores a character of the program's own, eight columns, that `CHR$(254)` prints. |
+| 6 | Sets the space between lines, in 1/144 inch. |
+| 10 | Resets the printer. |
+
+`CHR$(147)` starts paging, with three blank lines at the top and the bottom of each page, and `CHR$(19)` goes to the
+next page and stops it. Each `CHR$(14)` makes characters one usual width wider.
+
+**Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's, mostly its box
+drawing, block and *Symbols for Legacy Computing* characters. Word has reversed ones white on black, and text has them
+as usual ones. The characters were drawn from the manuals'
+charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
+address, so that it prints the same again.

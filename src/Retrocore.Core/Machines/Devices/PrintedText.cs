@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
@@ -15,7 +17,7 @@ namespace Retrocore.Machines.Devices;
 /// <param name="Width">The width of the character's space, in columns.</param>
 /// <param name="Character">The character, in Unicode.</param>
 /// <param name="Styles">How it looks.</param>
-public readonly record struct PrintedText(int Column, int Row, int Width, char Character, PrintedStyles Styles)
+public readonly record struct PrintedText(int Column, int Row, int Width, Rune Character, PrintedStyles Styles)
 {
     /// <summary>
     ///  Gets which of the printer's faces it is in, as its fonts are numbered.

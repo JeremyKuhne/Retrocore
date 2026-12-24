@@ -15,10 +15,9 @@ namespace Retrocore.Machines.AtariST;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A step (<see cref="Step"/>) is one of the 68000's bus
-///   cycles or internal slots, and time is counted in its clocks: before each step the board runs to the clock it
-///   starts at. A double bus fault leaves the 68000 halted, as nothing on the board answers its HALT line, until
-///   <see cref="PressReset"/>.
+///   A step (<see cref="Step"/>) is one of the 68000's bus cycles or internal slots, and time is counted in its clocks:
+///   before each step the board runs to the clock it starts at. A double bus fault leaves the 68000 halted, as nothing
+///   on the board answers its HALT line, until <see cref="PressReset"/>.
 ///  </para>
 ///  <para>
 ///   The Mega STE's 68000 can run at twice the board's clock (<see cref="MegaSteAccelerator"/>): <see cref="Clock"/>

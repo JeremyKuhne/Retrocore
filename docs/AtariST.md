@@ -214,7 +214,8 @@ a log message can trace the calls with their parameters, and the call stack name
 ([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's
 names in expressions, from the SDK's
 [`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm). The disassembly names the GEMDOS,
-BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function's number on the stack.
+BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function's number on the stack. It doesn't name
+GEM's, which a program makes through one `TRAP #2` with the number in memory; a stopped machine does.
 
 The keyboard's HD6301 is a thread beside the 68000's, with its registers, call stack and memory (`keyboard:$0080`), for
 a program that loads code of its own there. Both run at once. A breakpoint in the keyboard stops the machine with the
@@ -241,8 +242,7 @@ and the Desktop.
 
 TOS from a disk is untried: the boot ROM asks for its disk and starts a boot sector, but no image with TOS on it has
 been at hand. Nor has a dump of TOS 2.02, an early one of the Mega STE's, which MAME doesn't list. Whether to offer
-EmuTOS, fetched as the unmodified GPL program it is and never kept or built here, to those without dumps for the STE and
-Mega STE is not decided.
+EmuTOS, fetched as the unmodified GPL program it is and never kept or built here, where there is no dump is not decided.
 
 ### The ST Book
 
@@ -273,13 +273,15 @@ ST Book has its power alarms, so it would set up the wrong screen. What the docu
 ## Where the documents are silent
 
 The machine is designed from the documents below, and what they leave open is settled by what Atari's own programs need
-where that decides it, and otherwise read as the classes' remarks say. No Atari document gives the custom chips'
-internal timing, so these are what to doubt first when a program that counts clocks looks wrong:
+where that decides it, and otherwise read as the classes' remarks say. These readings are what to doubt first when a
+program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
+timing:
 
 - **The ST's timing** (`StGlue`, `StBus`): the clocks of the 50 Hz lines and of the border tricks are as the ST's
-  programmers know them; the 68901 and the sound chip make the 68000 wait one slot, and the ROM none; E falls at clock
-  0; and the blitter takes the bus after one more cycle of the 68000's, with no time for the exchange. Programs that
-  measure these, with results from real machines, are still to be run here.
+  programmers know them; the 68901 and the sound chip make the 68000 wait one slot, and the ROM none; and E falls at
+  clock 0. The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is
+  read, with no time for the exchange, which isn't given. Programs that measure these, with results from real machines,
+  are still to be run here.
 - **The STE:** writes to the video base's high bytes clear its low one; a scrolled line's extra words are read before
   its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as one to `$FF8265`
   does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's; and one 8.011 MHz clock
@@ -296,17 +298,17 @@ Atari's programs and other documents decided some of it. On the STE a bank of me
 bank's own size, as TOS 1.06 needs, and not as the specification has it for the ST; the STE's Microwire data register
 ends at 0, where the addendum has it end as it began; the blitter's Y increment with NFSR, and a source X increment
 whose sign counts even for one word, are as TOS 1.04 uses them. A game showed that the WD1772 takes its sector register
-while a command runs, which its data sheet only says not to do, and the chip's two fast step rates follow Atari's BIOS
-documents, which disagree with Western Digital's sheet.
+while a command runs, which its data sheet only says not to do, and the chip's step rates, 6, 12, 2 and 3 ms, follow
+Atari's BIOS documents, which disagree with Western Digital's sheet and with the developer's kit's page on the chip.
 
 **To compare with,** MAME 0.289 runs `st`, `megast`, `ste` and `megaste`, all marked preliminary, with the keyboard's
 real firmware. In low resolution the ST's desktop here has the same screen memory as MAME's, byte for byte, with TOS
-1.00, 1.02 and 1.04. MAME's STE has placeholder screen timing, doesn't repeat a bank after its own size and waits for
-the Microwire register for ever, and it has no 16 MHz mode, cache, VME slot or hard disk port. Hatari 2.4.1, as Ubuntu
-packages it, should be the better one for the video's timing, the blitter, the STE's sound and the Mega STE, but no
-comparison with it is recorded, nor one of raster and border programs with either. Atari's diagnostic cartridge [27]
-[30] would test the machine too, if a dump is found. Hatari and EmuTOS are under the GPL: neither's source was read, and
-they may only be run, never copied from.
+1.00, 1.02 and 1.04. MAME's STE and Mega STE have placeholder screen timing, its STE doesn't repeat a bank after its own
+size and waits for the Microwire register for ever, its Mega STE has no 16 MHz mode, cache or VME slot, and none has the
+hard disk port. Hatari 2.4.1, as Ubuntu packages it, should be the better one for the video's timing, the blitter, the
+STE's sound and the Mega STE, but no comparison with it is recorded, nor one of raster and border programs with either.
+Atari's diagnostic cartridge [27] [30] would test the machine too, if a dump is found. Hatari and EmuTOS are under the
+GPL: neither's source was read, and they may only be run, never copied from.
 
 ## The documents
 

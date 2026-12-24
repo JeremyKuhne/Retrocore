@@ -48,7 +48,12 @@
     ;; The address of the caller's table.
     Table = $09
 
+.if ROM_VERSION = 0
+    phd
+    tcd
+.else
     jsr StartCall
+.endif
     lda Table,s
     sta Work
     lda Table + 1,s
@@ -82,7 +87,11 @@
 
     ;; Ends the call.
     Done:
+.if ROM_VERSION = 0
+    jmp Return4::PullPage
+.else
     jmp ReturnBusy4::PullPage
+.endif
 .endproc
 
 ;; SetColorTable: copies the caller's table to one of the screen's sixteen.
@@ -366,7 +375,7 @@
     ;; The word for all of the image.
     NewWord = $09
 
-    jsr StartCall
+    StartQuickDrawCall 2
     jsl FIRMWARE_BANK + HideCursor
 .if ROM_VERSION = 3
     phb
@@ -415,7 +424,7 @@
     ;; The mode.
     NewMode = $09
 
-    jsr StartCall
+    StartQuickDrawCall 2
     lda NewMode,s
     sta MasterScb
     jmp ReturnBusy2::PullPage
@@ -427,7 +436,7 @@
     ;; The mode.
     Result = $09
 
-    jsr StartCall
+    StartQuickDrawCall 0
     lda MasterScb
     sta Result,s
     jmp ReturnBusy0::PullPage

@@ -8,7 +8,7 @@
 ;; It keeps the return addresses, and reads the arguments. A NaN among them is the result. The functions use the
 ;; arithmetic with the default environment, and all end in <FinishFunction>.
 ;; In: A = the direct page's address
-;; Out: A = the word at <Zero> in the caller's direct page, carry = clear
+;; Out: A = the word at <Zero> in the caller's direct page, or in ROM 00 its address, carry = clear
 .proc SANEElems816
     ;; The highest word of the return addresses.
     ReturnHigh = $EF
@@ -174,13 +174,16 @@ FunctionArguments:
     .a16
     .i16
     ldx ValuePlace
+.if ROM_VERSION != 0
     phd
     phb
     lda ValuePlace + 2
     pha
     bra PushPlace
+.endif
 
-    ;; Finds those of the number in bank 0 whose address is in X.
+    ;; Finds those of the number in bank 0 whose address is in X. A bug of Apple's in ROM 00: it does this for the
+    ;; number at <ValuePlace> too, so for one in another bank the class and the sign come from other bytes.
     ClassifyInBank0:
     phd
     phb
@@ -600,9 +603,13 @@ ElementaryFunctions:
     ;; Has the operand number of the variable in A.
     HaveVariable:
     rep #%00110000
+.if ROM_VERSION != 0
     .a16
     .i16
+
+    ; ROM 00 leaves what the high byte had.
     and #$00FF
+.endif
     sta Variable
     clc
     tdc

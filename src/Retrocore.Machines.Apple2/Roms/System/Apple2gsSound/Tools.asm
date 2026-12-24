@@ -99,13 +99,16 @@ SoundFunctionsEnd:
     rtl
 .endproc
 
-;; SoundBootInit: fills the sound RAM, clears the tools' memory and stops the oscillators.
+;; SoundBootInit: fills the sound RAM, clears the tools' memory and stops the oscillators. In ROM 01 and ROM 03
+;; <StopSoundTools> goes to `ClearToolMemory` in it, with the caller's flags on the stack.
 ;; Entry:
-;;   ClearToolMemory = goes on from there, for <StopSoundTools>; the caller's flags are on the stack
 ;;   LeaveNoArguments = makes A 16 bits wide, and returns from a function without arguments
 ;;   IgnoreSoundCall = the functions that do nothing
 ;; Out: A = 0, carry = clear
 .proc BootSoundTools
+.if ROM_VERSION = 0
+    ldx #TOOL_MEMORY_SIZE - 1
+.else
     php
     sei
 .if ROM_VERSION = 3
@@ -121,6 +124,7 @@ SoundFunctionsEnd:
     ;; Clears the memory.
     ClearToolMemory:
     ldx #TOOL_MEMORY_SIZE - 1
+.endif
     lda #0
     sep #%00100000
 
@@ -139,12 +143,18 @@ SoundFunctionsEnd:
     asl a
     sta ToolVolume
     lda NoSoundChip
+.if ROM_VERSION = 0
+
+    ; It comes back to <LeaveNoArguments>.
+    beq PrepareSoundChip
+.else
     bne WithoutChip
     jsr PrepareSoundChip
 
     ;; Goes there at once when there is no sound chip.
     WithoutChip:
     plp
+.endif
 
     ;; Makes A wide.
     LeaveNoArguments:
@@ -158,6 +168,9 @@ SoundFunctionsEnd:
 .endproc
 
 ;; Has the sound chip run all its oscillators, stops them, and sends their interrupts to <ReportUnclaimedInterrupt>.
+;;
+;; ROM 00 does not send them anywhere: it fills the sound RAM here, and goes back into <BootSoundTools>, which ends
+;; there.
 ;; Out: A = 16 bits wide
 .proc PrepareSoundChip
     .a8
@@ -171,6 +184,24 @@ SoundFunctionsEnd:
     lda #2 * (OSCILLATORS - 1)
     sta l:SLOW_BANK + SoundData
     jsr StopOscillators
+.if ROM_VERSION = 0
+
+    ; The sound RAM from address 0. X is 0 from <StopOscillators>, so the loop fills all 64 KB.
+    lda #0
+    sta l:SLOW_BANK + SoundAddress
+    sta l:SLOW_BANK + SoundAddress + 1
+    lda #SOUND_MEMORY | SOUND_ADDRESS_STEP
+    ora SoundVolume
+    sta l:SLOW_BANK + SoundControl
+    lda #SOUND_ZERO
+
+    ;; Fills a byte.
+    FillByte:
+    sta l:SLOW_BANK + SoundData
+    inx
+    bne FillByte
+    bra BootSoundTools::LeaveNoArguments
+.else
     rep #%00100000
     .a16
     lda #ReportUnclaimedInterrupt
@@ -194,9 +225,11 @@ SoundFunctionsEnd:
     ldx #TOOL_SET_VECTOR
     jsl ToolDispatcher
     rts
+.endif
 .endproc
 
-;; Stops the oscillators and clears their registers and their interrupts. The flags stay.
+;; Stops the oscillators and clears their registers and their interrupts. The flags stay. ROM 00 leaves the pitches and
+;; the waves' addresses and sizes as they are.
 .proc StopOscillators
     .a8
     php
@@ -205,6 +238,7 @@ SoundFunctionsEnd:
     ora SoundVolume
     sta l:SLOW_BANK + SoundControl
 
+.if ROM_VERSION != 0
     ; The pitches.
     lda #SOUND_CHIP_PITCHES_HIGH
     sta l:SLOW_BANK + SoundAddress
@@ -214,12 +248,14 @@ SoundFunctionsEnd:
     sta l:SLOW_BANK + SoundAddress
     lda #0
     jsr FillRow
+.endif
 
     ; The volumes.
     lda #SOUND_CHIP_VOLUMES
     sta l:SLOW_BANK + SoundAddress
     lda #0
     sta ToolByteDB1
+.if ROM_VERSION != 0
     jsr FillRow
 
     ; The addresses of the waves.
@@ -232,6 +268,7 @@ SoundFunctionsEnd:
     lda #SOUND_CHIP_WAVE_SIZES
     sta l:SLOW_BANK + SoundAddress
     lda #0
+.endif
     jsr FillRow
 
     ; The controls: stopped.
@@ -240,7 +277,9 @@ SoundFunctionsEnd:
     lda #OSCILLATOR_HALTED
     jsr FillRow
     lda SoundVolume
+.if ROM_VERSION != 0
     and #%00001111
+.endif
     sta l:SLOW_BANK + SoundControl
     lda #SOUND_CHIP_INTERRUPT
     sta l:SLOW_BANK + SoundAddress
@@ -293,7 +332,14 @@ SoundFunctionsEnd:
     jmp LeaveSoundCall::LeaveWithErrorOnly
 
     ; Nothing comes here.
+.if ROM_VERSION = 0
+    sep #%00100000
+    .a8
+    lda #$FF
+    sta ToolsStarted
+.endif
     rep #%00100000
+    .a16
 
     ;; The tools were not started.
     TakePage:
@@ -328,6 +374,20 @@ SoundFunctionsEnd:
     sta ToolStatus
     rep #%00100000
     .a16
+.if ROM_VERSION = 0
+
+    ; <UserSoundVector> goes to <ReportUnclaimedInterrupt>.
+    lda #ReportUnclaimedInterrupt
+    sta UserSoundVector + 1
+    sep #%00100000
+    .a8
+    lda #.bankbyte(FIRMWARE_BANK)
+    sta UserSoundVector + 3
+    lda #JMP_LONG_OPCODE
+    sta UserSoundVector
+    rep #%00100000
+    .a16
+.endif
 
     ; The interrupts of the sound chip come to <HandleSoundInterrupt>.
     pea .bankbyte(FIRMWARE_BANK)
@@ -338,16 +398,34 @@ SoundFunctionsEnd:
     jmp LeaveSoundCall::LeaveGood
 .endproc
 
-;; Stops the machine with <UnclaimedMessage>: nobody handles the sound chip's interrupt.
+;; Stops the machine with <SOUND_ERROR_UNCLAIMED>: nobody handles the sound chip's interrupt.
 .proc ReportUnclaimedInterrupt
     rep #%00110000
     pea SOUND_ERRORS | SOUND_ERROR_UNCLAIMED
+.if ROM_VERSION = 0
+
+    ; There is no message, so the Toolbox shows its own.
+    pea 0
+    pea 0
+.else
     pea .bankbyte(FIRMWARE_BANK)
     pea UnclaimedMessage
+.endif
     ldx #TOOL_SYSTEM_FAILURE
     jsl ToolDispatcher
+.if ROM_VERSION = 0
+
+    ;; Stops there.
+    Stop:
+    bra Stop
+
+    ; Nothing comes here.
+    sec
+    rti
+.endif
 .endproc
 
+.if ROM_VERSION != 0
 ;; The message of <ReportUnclaimedInterrupt>, with its count of characters first.
 UnclaimedMessage:
     .byte UnclaimedMessageEnd - UnclaimedMessage - 1
@@ -356,6 +434,7 @@ UnclaimedMessage:
 
 ;; The byte after <UnclaimedMessage>.
 UnclaimedMessageEnd:
+.endif
 
 ;; Looks whether the tools are started.
 ;; Out: zero = clear when they are
@@ -368,11 +447,46 @@ UnclaimedMessageEnd:
     rts
 .endproc
 
-;; SoundShutDown: gives the page of bank 0 back, and goes on as <BootSoundTools> does.
+;; SoundShutDown: gives the page of bank 0 back, and goes on as <BootSoundTools> does. ROM 00 clears the tools' memory
+;; here, takes the machine's volume, stops the oscillators, and gives the page back last.
 ;; Out: A = 0, carry = clear
 .proc StopSoundTools
+.if ROM_VERSION = 0
+    rep #%00110000
+
+    ; Clears the tools' memory, as <BootSoundTools> does.
+    ldx #TOOL_MEMORY_SIZE - 1
+    lda #0
+    sep #%00100000
+
+    ;; Clears a byte.
+    ClearByte:
+    .a8
+    sta ToolVolume,x
+    dex
+    bpl ClearByte
+
+    ; Takes the machine's volume.
+    lda SoundVolume
+    asl a
+    asl a
+    asl a
+    asl a
+    sta ToolVolume
+    jsr ReleasePage
+    ldy #0
+    jmp LeaveSoundCall::LeaveGood
+
+    ;; Stops the oscillators, and tells the Tool Locator that the tools have no page.
+    ReleasePage:
+    sep #%00100000
+    jsr StopOscillators
+    rep #%00100000
+    .a16
+.else
     php
     sei
+.endif
     lda #0
     pea 0
     pea SOUND_TOOLS
@@ -380,7 +494,11 @@ UnclaimedMessageEnd:
     pha
     ldx #TOOL_SET_PAGE
     jsl ToolDispatcher
+.if ROM_VERSION = 0
+    rts
+.else
     brl BootSoundTools::ClearToolMemory
+.endif
 .endproc
 
 ;; SoundVersion: puts the version in the caller's result.

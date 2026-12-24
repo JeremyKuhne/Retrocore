@@ -45,11 +45,11 @@ SLIDER_PLACES = 15
 MonitorTime:
     PlainText "Time= "
 
-;; For the S command, which ROM 01 does not have itself.
+;; For the S command, which ROM 00 and ROM 01 do not have themselves.
 MonitorStep:
     PlainText "Step"
 
-;; For the T command, which ROM 01 does not have itself.
+;; For the T command, which ROM 00 and ROM 01 do not have themselves.
 MonitorTrace:
     PlainText "Trace"
 
@@ -1128,8 +1128,10 @@ Off:
 Accept:
     .byte 16, ' ', "Accept ", MOUSETEXT_RETURN, 0
 
+.if ROM_VERSION != 0
 ;; "Welcome...Control-Y Return exits".
 Welcome:
     PlainText "Welcome...Control-Y Return exits"
+.endif
 
 .endscope

@@ -40,11 +40,10 @@ internal sealed partial class Apple2gsDebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>model</c> is <c>rom01</c> (the default), <c>rom03</c> or <c>rom00</c>, which choose the logic board too.
-    ///   The ROMs are the SDK's build or the dumps, as <c>roms</c> says; ROM 00 has only dumps. Those are MAME's
-    ///   <c>apple2gsr1</c>, <c>apple2gs</c> and <c>apple2gsr0</c> sets, each chip in its set's folder or together: in
-    ///   <c>romDirectory</c>, <c>RETROCORE_IIGS_ROMS</c> or the cache's <c>apple2gs-roms/extract</c> folder.
-    ///   <c>ramKilobytes</c> counts the logic board's RAM and a memory expansion
-    ///   card's, which has 4 MB by default.
+    ///   The ROMs are the SDK's build or the dumps, as <c>roms</c> says. The dumps are MAME's <c>apple2gsr1</c>,
+    ///   <c>apple2gs</c> and <c>apple2gsr0</c> sets, each chip in its set's folder or together: in <c>romDirectory</c>,
+    ///   <c>RETROCORE_IIGS_ROMS</c> or the cache's <c>apple2gs-roms/extract</c> folder. <c>ramKilobytes</c> counts the
+    ///   logic board's RAM and a memory expansion card's, which has 4 MB by default.
     ///  </para>
     ///  <para>
     ///   <c>disk35Images</c> and <c>disks</c> are the disks in the disk port's 3.5-inch and 5.25-inch drives.
@@ -132,11 +131,7 @@ internal sealed partial class Apple2gsDebugTarget
             RomVariable,
             RomFolder,
             directory => LaunchRoms.Load(() => LoadDumps(version, directory), needed),
-            () => Apple2gsRomSet.Has(version)
-                ? build()
-                : throw new MissingRomsException(
-                    $"The SDK has the source of only part of ROM 00: set romDirectory or {RomVariable} to a folder with "
-                        + $"{needed}.")).Roms;
+            build).Roms;
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch

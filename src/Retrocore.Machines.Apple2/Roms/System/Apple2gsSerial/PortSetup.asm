@@ -333,6 +333,7 @@ MasterValues:
     rts
 .endproc
 
+.if ROM_VERSION != 0
 ;; Reads a character that a look at the port found, and keeps it for the next one who reads, when XON and XOFF are on.
 ;; In: X = the port's page
 ;; In: Y = the port's chip
@@ -360,8 +361,12 @@ MasterValues:
     Return:
     rts
 .endproc
+.endif
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 0
+    ; Unused, up to SmartPort's code at $5900.
+    .res $5900 - *
+.elseif ROM_VERSION = 1
     ; Unused, up to $55FF.
     .res 8
 .endif

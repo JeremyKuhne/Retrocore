@@ -44,6 +44,10 @@
     lda l:FIRMWARE_BANK + PortChips - PORT_BASE,x
     tay
     rts
+.if ROM_VERSION = 0
+
+.include "CallTables.asm"
+.endif
 
     ;; Not the call's count.
     BadCount:
@@ -52,6 +56,44 @@
 
     ;; GetModeBits and SetModeBits: the port's four bytes of modes.
     ModeBitsCall:
+.if ROM_VERSION = 0
+    rep #%00110000
+    .a16
+    .i16
+    ldy #4
+
+    ; The slot's holes are $80 bytes from each other, <LineModes> first here and <CommandState> last. X gets the slot's
+    ; number and their distance, and is negative after the last one.
+    txa
+    eor #HOLE_BASE ^ (LineModes - CommandState)
+    tax
+
+    ;; Reads a hole, or takes the program's byte.
+    NextModes:
+    lda CommandState + HOLE_BASE,x
+    bcc StoreModes
+    lda [$00],y
+
+    ;; Stores the byte in both places.
+    StoreModes:
+    sep #%00100000
+    .a8
+    sta CommandState + HOLE_BASE,x
+    sta [$00],y
+    rep #%00100000
+    .a16
+    iny
+    php
+    txa
+    sec
+    sbc #$80
+    plp
+    tax
+    bpl NextModes
+    sep #%00110000
+    .a8
+    .i8
+.else
     ldy #4
     lda LineModes,x
     bcc StoreLineModes
@@ -88,6 +130,7 @@
     StoreCommandState:
     sta CommandState,x
     sta [$00],y
+.endif
 
     ;; Returns no error.
     Success:
@@ -126,31 +169,12 @@
     rtl
 .endproc
 
-;; Each pair of calls' count of parameters, by the code over 2. The calls that do not exist have 0.
-CallCounts:
-    .byte 3, 0, 0, 3, 4, 3, 3, 0, 4, 4, 2, 4, 4
-
-    ; Unused.
-    .byte 0, 0, 0, 3, 3, 3, 3, 4, 0
-
-;; The low byte of each pair's routine, less 1 for the rts that goes to it.
-CallRoutinesLow:
-    .lobytes ExtendedCall::ModeBitsCall - 1, ExtendedCall::BadCall - 1, ExtendedCall::BadCall - 1
-    .lobytes PortStatusCall - 1, ChipRegisterCall - 1, HandshakeCall - 1
-    .lobytes InterruptCall - 1, ExtendedCall::BadCall - 1, BufferCall::Get - 1
-    .lobytes BufferCall - 1, FlushCall - 1, QueueStatusCall - 1
-    .lobytes SendQueueCall - 1
-
-;; The high byte of each pair's routine, as <CallRoutinesLow>.
-CallRoutinesHigh:
-    .hibytes ExtendedCall::ModeBitsCall - 1, ExtendedCall::BadCall - 1, ExtendedCall::BadCall - 1
-    .hibytes PortStatusCall - 1, ChipRegisterCall - 1, HandshakeCall - 1
-    .hibytes InterruptCall - 1, ExtendedCall::BadCall - 1, BufferCall::Get - 1
-    .hibytes BufferCall - 1, FlushCall - 1, QueueStatusCall - 1
-    .hibytes SendQueueCall - 1
+.if ROM_VERSION != 0
+.include "CallTables.asm"
+.endif
 
 ;; SetInBuffer and SetOutBuffer, an even and an odd code: a program's buffer for a queue, which starts empty. The code
-;; in <CallRoutinesLow> for GetInBuffer and GetOutBuffer is <BufferCall::Get>.
+;; in `CallRoutinesLow` for GetInBuffer and GetOutBuffer is <BufferCall::Get>.
 ;; In: carry = set for the output's
 ;; In: X = the port's page
 ;; Entry:

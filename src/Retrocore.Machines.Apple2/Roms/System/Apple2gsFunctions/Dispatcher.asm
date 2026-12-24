@@ -21,7 +21,9 @@ MODE_NOT_BASIC = MODE_PASCAL | $40 | MODE_CURSOR_OFF | MODE_INVERSE | MODE_PASCA
 ;; none of <MODE_NOT_BASIC> is set, with its cursor brought up to date first; else they run the 40-column one.
 ;; In: Y = the function's number, the stack = the caller's A, the speed and the far return address
 .proc DispatchFunction
-.if ROM_VERSION != 3
+.if ROM_VERSION = 0
+    .assert * = $9F62, "DispatchFunction must stay at $9F62, where the Monitor calls it."
+.elseif ROM_VERSION = 1
     .assert * = $9F88, "DispatchFunction must stay at $9F88, where the Monitor calls it."
 .endif
     lda InternalCxRomState
@@ -127,19 +129,29 @@ CommandFunctions:
     .word AssembleLine - 1, StoreNumber - 1, Trace - 1, Step - 1
     .word Resume - 1, SetValue - 1, ListInstructions - 1, StartPattern - 1
     .word FillMemory - 1, StoreText - 1, Go - 1, Execute - 1
+.if ROM_VERSION = 0
+    .word CallTool - 1, ResetDevices - 1, ShowRegisters - 1, ShowBreak - 1
+.else
     .word CallTool - 1, SetNativeMode - 1, InstallAccessories - 1, ShowBreak - 1
+.endif
     .word ReadCommandNumber - 1, ReadPaddle - 1, ResetRegisters - 1, PrintPcAndDecode - 1
     .word NoStartupDevice - 1, PrintInstruction - 1, GetLength - 1, CursorLeft - 1
     .word CursorToLineEnd - 1, PowerUp - 1, RingBell - 1, GetLength6502 - 1
+.if ROM_VERSION = 0
+    .word BellTone - 1, Calculate - 1, TurnOn80 - 1
+.else
     .word BellTone - 1, Calculate - 1, TurnOn80 - 1, ResetDevices - 1
     .word ShowCopyright - 1, ShowRegisters - 1
+.endif
 .if ROM_VERSION = 3
     .word ToggleAlternateMode - 1, ShadowTextPage2 - 1, ShowName - 1, ShowTextScreen - 1
     .word ToggleScreen - 1
 .endif
 
 ; The tables end at the Monitor's last function numbers. The 10 bytes of ReturnFromFunction are between the first two.
-.if ROM_VERSION = 3
+.if ROM_VERSION = 0
+.assert (* - CommandFunctions) / 2 = FIRMWARE_TURN_ON_80 + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
+.elseif ROM_VERSION = 3
 .assert (* - CommandFunctions) / 2 = FIRMWARE_TOGGLE_TEXT + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
 .else
 .assert (* - CommandFunctions) / 2 = FIRMWARE_SHOW_REGISTERS + 1 - FIRMWARE_EXAMINE, "Each command has an entry."

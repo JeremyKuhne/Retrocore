@@ -5,7 +5,7 @@
 ; <SetRowPointers> has.
 
 ;; The low byte of where <SettingMessages> has the screen's settings. The RAM disk's screen, whose values are numbers,
-;; has the next table's first byte in ROM 01, and 0 in ROM 03.
+;; has the next table's first byte in ROM 00 and ROM 01, and 0 in ROM 03.
 ScreenMessages:
     .byte <SettingMessages::Display, <SettingMessages::Sound, <SettingMessages::Speed
     .byte <SettingMessages::Formats, <SettingMessages::Options, <SettingMessages::Slots

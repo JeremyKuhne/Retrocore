@@ -32,8 +32,10 @@ BELL_FADE_WAIT = 5
 ;; Out: Y = 0
 ;; Keeps: X
 .proc BellTone
+.if ROM_VERSION != 0
     php
     sei
+.endif
     lda #$B0
     jsr Delay
     lda SpeedRegister
@@ -157,10 +159,14 @@ BELL_FADE_WAIT = 5
     plb
     plx
     ldy #0
+.if ROM_VERSION = 0
+    jmp ReadPaddle::Done
+.else
     pla
     sta SpeedRegister
     plp
     rts
+.endif
 .endproc
 
 .if ROM_VERSION = 3
@@ -323,6 +329,7 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
     rts
 .endproc
 
+.if ROM_VERSION != 0
 ;; Runs the Monitor's Control-N command (function $91): the saved m, x and e 0, native mode with 16-bit registers.
 .proc SetNativeMode
     lda #0
@@ -335,6 +342,7 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
     bpl Clear
     rts
 .endproc
+.endif
 
 ;; Reads a paddle's timer (function $95), at the slow speed that its loop counts by.
 ;; In: X = the paddle, 0-3
@@ -344,8 +352,10 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
     lda SpeedRegister
     pha
     and #<~SPEED_FAST
+.if ROM_VERSION != 0
     php
     sei
+.endif
     sta SpeedRegister
     lda PaddleTrigger
     ldy #0
@@ -362,7 +372,9 @@ STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
 
     ;; Puts the speed back.
     Done:
+.if ROM_VERSION != 0
     plp
+.endif
     pla
     sta SpeedRegister
     rts
@@ -392,11 +404,25 @@ VECTOR_TABLE_SIZE = $28
 SYSTEM_TABLE_SIZE = $20
 .endif
 
+.if ROM_VERSION = 0
+
+; <InitVectors>'s test for a sound chip.
+
+;; The sound chip's register that the first test byte goes to, the volume of oscillator 0.
+SOUND_TEST_ADDRESS = $40
+
+;; The bit of <SoundControl> that makes <SoundAddress> go up by one with each byte.
+SOUND_AUTO_INCREMENT = %00100000
+
+;; The first test byte. The second one has the other bits set.
+SOUND_TEST_BYTE = $AA
+.endif
+
 ;; Sets the vectors in bank $E1 and page three of bank $00, then the slots (<SelectSlots>).
 ;;
 ;; <VectorTable2> goes to $E10080, and <VectorTable1> to $E10010. The rest of the vectors from $E10020 to $E1007F begin
-;; as jumps to <DefaultVector>, but for <MicroVector> and <RomToolsVector>. In page three, `&` goes to BASIC's warm
-;; start, and $03D0, Control-Y and the interrupt vector to the Monitor.
+;; as jumps to <DefaultVector>, but for <MicroVector> and, after ROM 00, <RomToolsVector>. In page three, `&` goes to
+;; BASIC's warm start, and $03D0, Control-Y and the interrupt vector to the Monitor.
 .proc InitVectors
     phb
     jsr SetFirmwareDataBank
@@ -463,25 +489,66 @@ SYSTEM_TABLE_SIZE = $20
     bpl NextVector
     lda #.loword(MicroInterrupt)
     sta a:MicroVector + 1
+.if ROM_VERSION != 0
     lda #<FindRomTools << 8 | JML_OPCODE
     sta a:RomToolsVector
     lda #.hiword(FIRMWARE_BANK) << 8 | >FindRomTools
     sta a:RomToolsVector + 2
+.endif
     sep #%00110000
     .a8
     .i8
     lda #.bankbyte(FIRMWARE_BANK)
     sta a:MicroVector + 3
+.if ROM_VERSION = 0
+
+    ; Two bytes go to the volumes of oscillators 0 and 1 and come back: without them there is no sound chip.
+    lda #SOUND_TEST_ADDRESS
+    sta a:SoundAddress
+    lda #SOUND_AUTO_INCREMENT
+    ora a:SettingVolume
+    sta SoundControl
+    ldx SpeedRegister
+    lda #SOUND_TEST_BYTE
+    sta a:SoundData
+    ldx SpeedRegister
+    lda #SOUND_TEST_BYTE ^ $FF
+    sta a:SoundData
+    lda #SOUND_TEST_ADDRESS
+    sta a:SoundAddress
+    lda #SOUND_AUTO_INCREMENT
+    ora a:SettingVolume
+    sta SoundControl
+
+    ; The first read from the chip gives an old byte.
+    lda #SOUND_TEST_BYTE
+    cmp a:SoundData
+    cmp a:SoundData
+    bne SetNoSound
+    lda #SOUND_TEST_BYTE ^ $FF
+    cmp a:SoundData
+    bne SetNoSound
+    lda #0
+
+    ;; Stores 0 for a sound chip, or the byte that did not come back.
+    SetNoSound:
+    sta a:FirmwareFlagD6
+.else
     stz a:FirmwareFlagD6
+.endif
     plb
     jmp SelectSlots
 .endproc
 
 ;; Starts the hardware and the Toolbox (function $9D), for <Apple2gsMonitor:Startup::PrepareMachine>.
 ;;
-;; It fills $0800-$0FFF of bank $E0, where text page two is, sets the mode of the mouse in each slot that has one to 0,
-;; which is off, and starts the Toolbox: when that reports an error, it clears <ToolsLoadedFlag> and starts it again.
+;; It fills $0800-$0FFF of bank $E0, where text page two is, sets the mode of the mouse in each slot that has one, or in
+;; ROM 00 in every slot, to 0, which is off, and starts the Toolbox: when that reports an error, it clears
+;; <ToolsLoadedFlag> and starts it again.
 .proc PowerUp
+.if ROM_VERSION = 0
+    jsr InitVectors
+.endif
     rep #%00010000
     .i16
     ldx #POWER_UP_FILL_SIZE - 1
@@ -494,6 +561,15 @@ SYSTEM_TABLE_SIZE = $20
     bpl FillText
     sep #%00110000
     .i8
+.if ROM_VERSION = 0
+    ldx #7
+
+    ;; Clears a slot's mode, the last screen hole of slots 7 to 1.
+    ClearMode:
+    stz MouseMode,x
+    dex
+    bne ClearMode
+.else
 
     ; The slots' ROMs, from $C100 up.
     lda StateRegister
@@ -529,6 +605,7 @@ SYSTEM_TABLE_SIZE = $20
     bcc NextSlot
     pla
     sta StateRegister
+.endif
 
     ;; Starts the Toolbox.
     StartToolbox:

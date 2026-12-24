@@ -54,8 +54,8 @@
     rtl
 .endproc
 
-;; What <NetworkPascalVector> goes to in ROM 01 without the network's code. ROM 03's start sets that too, and then
-;; copies its table of jumps over it.
+;; What <NetworkPascalVector> goes to in ROM 00 and ROM 01 without the network's code. ROM 03's start sets that too, and
+;; then copies its table of jumps over it.
 ;;
 ;; At $CnAB.
 ;; Out: X = $FF
@@ -88,9 +88,14 @@
     rts
 
     ; Unused.
+.if ROM_VERSION = 0
+    .res $E0 - <*, 0
+.else
     .res $D8 - <*, 0
+.endif
 .endproc
 
+.if ROM_VERSION != 0
 ;; Goes to the serial firmware for BASIC. Nothing in the ROM calls it.
 ;;
 ;; At $CnD8.
@@ -106,3 +111,4 @@
     .assert <* = $DC, "ToSerialPascal must stay at $CnDC."
     jml SerialPascal
 .endproc
+.endif

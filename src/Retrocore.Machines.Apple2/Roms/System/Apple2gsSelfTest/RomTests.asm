@@ -46,8 +46,12 @@
     plb
     ldy #$FFFF
     jsr SumWords
+.if ROM_VERSION = 0
+    jsr SetRomBank
+.else
     phk
     plb
+.endif
     ldy #$FFFF
     jsr SumWords::Continue
 .endif
@@ -64,7 +68,7 @@
     sec
     rtl
 
-    ;; The low memory is bad. ROM 01's `TestLowMemory` never comes back with that.
+    ;; The low memory is bad. ROM 00's and ROM 01's `TestLowMemory` never comes back with that.
     BadRam:
     lda #1
     sta TestDetail2
@@ -275,8 +279,8 @@
 .endproc
 .endif
 
-;; Tests the shadowing of a text page: in ROM 01 of page 1, and in ROM 03 of the page that the caller gives in A, with
-;; the bits for <ShadowRegister> that stop it in `ShadowBits`.
+;; Tests the shadowing of a text page: in ROM 00 and ROM 01 of page 1, and in ROM 03 of the page that the caller gives
+;; in A, with the bits for <ShadowRegister> that stop it in `ShadowBits`.
 ;; Out: carry = set for an error
 ;; Out: A, X, Y = 8 bits wide
 .proc TestShadowing

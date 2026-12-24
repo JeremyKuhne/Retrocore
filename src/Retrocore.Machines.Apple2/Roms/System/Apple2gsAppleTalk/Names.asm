@@ -891,7 +891,8 @@
     rts
 .endproc
 
-;; Finds a name in <OwnNames>. Small letters are the same as capitals.
+;; Finds a name in <OwnNames>. Small letters are to be the same as capitals, but ROM 00 compares them with the wrong
+;; bytes.
 ;; In: NamePointer = the name
 ;; Out: NameEntry = its entry, zero = set when there is none
 .proc FindOwnName
@@ -933,9 +934,16 @@
     ;; Compares from the last letter down.
     CompareLetter:
     lda [NameEntry],y
+.if ROM_VERSION = 0
+    ; A mistake here and below: this compares with bytes of page zero, not with the letters.
+    cmp 'a'
+    bcc KeepLetter
+    cmp 'z' + 1
+.else
     cmp #'a'
     bcc KeepLetter
     cmp #'z' + 1
+.endif
     bcs KeepLetter
     and #CAPITAL_LETTER
 
@@ -943,9 +951,15 @@
     KeepLetter:
     sta FoldedLetter
     lda [NamePointer],y
+.if ROM_VERSION = 0
+    cmp 'a'
+    bcc CheckLetter
+    cmp 'z' + 1
+.else
     cmp #'a'
     bcc CheckLetter
     cmp #'z' + 1
+.endif
     bcs CheckLetter
     and #CAPITAL_LETTER
 
@@ -1286,9 +1300,16 @@
     ldy LookupOffset
     inc LookupOffset
     lda (NamePointer),y
+.if ROM_VERSION = 0
+    ; A mistake here and below, as in <FindOwnName>: these are bytes of page zero, not the letters.
+    cmp 'a'
+    bcc KeepLetter
+    cmp 'z' + 1
+.else
     cmp #'a'
     bcc KeepLetter
     cmp #'z' + 1
+.endif
     bcs KeepLetter
     and #CAPITAL_LETTER
 
@@ -1298,9 +1319,15 @@
     ldy EntryOffset
     inc EntryOffset
     lda [NameEntry],y
+.if ROM_VERSION = 0
+    cmp 'a'
+    bcc CheckLetter
+    cmp 'z' + 1
+.else
     cmp #'a'
     bcc CheckLetter
     cmp #'z' + 1
+.endif
     bcs CheckLetter
     and #CAPITAL_LETTER
 

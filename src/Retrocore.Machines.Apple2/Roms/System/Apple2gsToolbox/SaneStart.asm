@@ -7,6 +7,8 @@ SaneFunctions:
     .dword (SaneFunctionsEnd - SaneFunctions) / 4
 .if ROM_VERSION = 3
     .dword Return0 - 1
+.elseif ROM_VERSION = 0
+    .dword FIRMWARE_BANK + SANEBootInit - 1
 .else
     .dword FIRMWARE_BANK + Return0 - 1
 .endif
@@ -15,13 +17,21 @@ SaneFunctions:
     .dword FIRMWARE_BANK + SANEVersion - 1
 .if ROM_VERSION = 3
     .dword Return0 - 1
-.else
+.elseif ROM_VERSION = 1
     .dword FIRMWARE_BANK + Return0 - 1
 .endif
+.if ROM_VERSION = 0
+    .dword FIRMWARE_BANK + SANEReset - 1
+.else
     .dword FIRMWARE_BANK + SANEStatus - 1
+.endif
 .if ROM_VERSION = 3
     .dword Return0 - 1
     .dword Return0 - 1
+.elseif ROM_VERSION = 0
+    .dword FIRMWARE_BANK + IgnoreSaneCall - 1
+    .dword FIRMWARE_BANK + IgnoreSaneCall - 1
+    .dword FIRMWARE_BANK + IgnoreSaneCall - 1
 .else
     .dword FIRMWARE_BANK + Return0 - 1
     .dword FIRMWARE_BANK + Return0 - 1
@@ -32,6 +42,14 @@ SaneFunctions:
 
 ;; The byte after <SaneFunctions>.
 SaneFunctionsEnd:
+
+.if ROM_VERSION = 0
+;; SANEBootInit: does nothing.
+;; Out: A = 0, carry = clear
+.proc SANEBootInit
+    jmp Return0
+.endproc
+.endif
 
 ;; SANEStartUp: starts SANE with the program's direct page: the default environment, and no halts.
 ;; Out: A = 0, carry = clear
@@ -72,7 +90,7 @@ SaneFunctionsEnd:
 .endif
 .endproc
 
-;; SANEVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
+;; SANEVersion: puts the version in the caller's result: 1.0 in ROM 00, 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc SANEVersion
     lda #SANE_VERSION
@@ -87,6 +105,13 @@ SaneFunctionsEnd:
 .endif
 .endproc
 
+.if ROM_VERSION = 0
+;; SANEReset: does nothing. This set does not have SANEStatus.
+;; Out: A = 0, carry = clear
+.proc SANEReset
+    jmp Return0
+.endproc
+.else
 ;; SANEStatus: puts "true" in the caller's result when SANE has a direct page.
 ;;
 ;; In: A = the direct page's address or 0
@@ -97,6 +122,16 @@ SaneFunctionsEnd:
     lda #$FFFF
     bra SANEVersion::PutResult
 .endproc
+.endif
+
+.if ROM_VERSION = 0
+;; Ends a function that the set does not have, with the error $FFFF.
+;; Out: A = $FFFF, carry = set
+.proc IgnoreSaneCall
+    ldx #$FFFF
+    jmp Return0::WithError
+.endproc
+.endif
 
 ;; The offset of each format's highest word: extended, double, single, long, integer, comp, and the ROM's own two with
 ;; 192 and 96 bits of significand. The tables of formats have a word for each.
@@ -157,11 +192,12 @@ DirectionChanges:
 ;;
 ;; The arithmetic and the comparisons read two numbers here. A NaN among them is the result of the arithmetic.
 ;;
-;; A bug of Apple's: the end takes A from <Zero> after it has put the caller's direct page back, so A is not 0 there.
+;; A bug of Apple's: the end takes A from <Zero> after it has put the caller's direct page back, so A is not 0 there. In
+;; ROM 00 A has the address of the caller's direct page.
 ;; In: A = the direct page's address
-;; Out: A = the word at <Zero> in the caller's direct page, X = relation, class, sign and quotient, or half the halt
-;;   vector, Y = the high byte of X, and the halt vector's bank, carry = clear, negative = the high bit of X, overflow =
-;;   the next one, zero = set for a low byte alone
+;; Out: A = the word at <Zero> in the caller's direct page, or in ROM 00 its address, X = relation, class, sign and
+;;   quotient, or half the halt vector, Y = the high byte of X, and the halt vector's bank, carry = clear, negative =
+;;   the high bit of X, overflow = the next one, zero = set for a low byte alone
 .proc SANEFP816
     jsl IncrementBusyVector
     phd

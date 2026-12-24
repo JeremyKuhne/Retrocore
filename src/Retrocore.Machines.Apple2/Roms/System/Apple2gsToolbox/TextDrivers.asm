@@ -153,8 +153,10 @@
     lda #ReadKey
     bra CallEntry
 
-    ;; Looks for <COMMAND_WRITE>, to either output.
+    ;; Looks for <COMMAND_WRITE>, to either output. ROM 00 does not: it writes with the firmware of the device's slot,
+    ;; and not by the hook.
     NotRead:
+.if ROM_VERSION != 0
     sep #%00100000
     .a8
     dec a
@@ -175,6 +177,7 @@
     rep #%00100000
     .a16
     beq WriteBasic
+.endif
     lda a:TextDevicePlaces,y
 .if ROM_VERSION = 3
     and #SLOT_CARD - 1
@@ -226,7 +229,7 @@
     cmp #PASCAL_ID_1_VALUE << 8 | PASCAL_ID_2_VALUE
     beq Found
 
-    ;; The slot has no such firmware. ROM 01 loses the error in A.
+    ;; The slot has no such firmware. ROM 00 and ROM 01 lose the error in A.
     NoDevice:
     rep #%00110000
     pla
@@ -260,9 +263,11 @@
     sep #%00100000
     .a8
     lda Command
+.if ROM_VERSION != 0
     and #COMMAND_MASK | DRIVER_PASCAL_TABLE
     dec a
     beq Found
+.endif
     dec a
     beq Found
     ldy #10
@@ -377,12 +382,21 @@
     rts
 .endproc
 
-;; For each command the low byte of an address in the slot's page, in a word: the page's start for the BASIC entries,
-;; and then where the Pascal entries' offsets are.
+.if ROM_VERSION = 0
+;; The offset of the BASIC entry for output in a slot's ROM.
+BASIC_OUTPUT = 7
+.endif
+
+;; For each command the low byte of an address in the slot's page, in a word: the page's start for the BASIC entry that
+;; starts the device, the hooks' routines or in ROM 00 `BASIC_OUTPUT`, and then where the Pascal entries' offsets are.
 EntryOffsets:
     .word SLOT_ROM_START
     .word ReadKey
+.if ROM_VERSION = 0
+    .word SLOT_ROM_START + BASIC_OUTPUT
+.else
     .word CharacterOut
+.endif
     .word 0, 0, 0, 0, 0
     .word SLOT_ROM_START + PASCAL_START
     .word SLOT_ROM_START + PASCAL_READ

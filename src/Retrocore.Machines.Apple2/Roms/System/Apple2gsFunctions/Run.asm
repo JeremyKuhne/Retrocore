@@ -2,8 +2,8 @@
 ;; Running programs, $A6A8-$A830: the R, G, X and U commands.
 
 ;; Runs the Monitor's R command (function $88): goes on with the program that a BRK stopped, at the address before the
-;; command or at PC, with the saved registers. In ROM 01 S is not one of them: the program keeps the stack it had. In
-;; ROM 03 the widths of the registers are those of P: what `m` and `x` were set to does not count.
+;; command or at PC, with the saved registers. In ROM 00 and ROM 01 S is not one of them: the program keeps the stack it
+;; had. In ROM 03 the widths of the registers are those of P: what `m` and `x` were set to does not count.
 .proc Resume
 .if ROM_VERSION = 3
     phx
@@ -130,7 +130,7 @@
     bvc SetProgramStack
     sta AuxZeroPageOn
 
-    ;; Sets the stack pointer. ROM 01 then puts the saved registers where <RestoreProgram> takes them.
+    ;; Sets the stack pointer. ROM 00 and ROM 01 then put the saved registers where <RestoreProgram> takes them.
     SetProgramStack:
     tcs
 .if ROM_VERSION = 3

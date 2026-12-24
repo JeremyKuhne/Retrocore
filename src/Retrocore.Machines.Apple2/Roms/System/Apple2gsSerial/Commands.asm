@@ -342,8 +342,10 @@
     End:
     jmp SetNumberedMode::End
 
+.if ROM_VERSION != 0
     ; Unused.
     .byte 0, 0, 0, 0
+.endif
 .endproc
 
 ;; Z: sends everything from now on, without ending lines.
@@ -406,7 +408,11 @@
     Program:
     plx
     phx
+.if ROM_VERSION = 0
+    jsr ProgramPort
+.else
     jsr UpdatePort
+.endif
     plx
     bra SetNumberedMode::End
 .endproc

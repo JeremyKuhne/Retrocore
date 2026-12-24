@@ -1,6 +1,57 @@
 ; retrocore: style=strict
 ;; The transfer of pixels: from an image to the port, in the port, and between images ($314D-$3BBC).
 
+.if ROM_VERSION = 0
+.include "QuickDrawPixelBytes.asm"
+.include "QuickDrawPaintPixels.asm"
+
+;; Goes to the standard procedure of pixels: the vector, or the program's own when the image is the port's.
+.proc CallPixels
+    jsr IsPortImage
+    bcc Standard
+    jsr FindProcedures
+    bcs OwnProcedure
+
+    ;; The vector.
+    Standard:
+    jml StdPixelsVector
+
+    ;; The program has its own.
+    OwnProcedure:
+    phb
+    ldy #32
+    lda [Work],y
+    pha
+    iny
+    lda [Work],y
+    sta 2,s
+    rtl
+.endproc
+
+;; Whether the target is the image of the port.
+;; Out: carry = set when it is
+.proc IsPortImage
+    ldy #PORT_RECTANGLE - 2
+
+    ;; Compares a word of the description.
+    NextWord:
+    tyx
+    lda [Port],y
+    cmp PortScb,x
+    bne Other
+    dey
+    dey
+    bpl NextWord
+    sec
+    rts
+
+    ;; It is another image.
+    Other:
+    clc
+    rts
+.endproc
+.endif
+
 ;; Copies pixels, through <StdPixelsVector>, and gives the call to the hook when the target is the port's image.
 ;; Nothing happens while the pen is hidden.
 ;; Out: A = 0 or the error, carry = set for an error
@@ -16,11 +67,13 @@
     ;; The hook has nothing against it.
     Draw:
     jsr ReturnIfPenHidden
+.if ROM_VERSION != 0
     jml CopyPixelsVector
+.endif
 .endproc
 
-;; Copies pixels from one image to another, through <CopyPixelsVector>. When the source and the image overlap, the
-;; lines and words go in the order that does not lose pixels.
+;; Copies pixels from one image to another, through `CopyPixelsVector`, but not in ROM 00. When the source and the image
+;; overlap, the lines and words go in the order that does not lose pixels.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc CopyPixels
     phb
@@ -100,7 +153,21 @@
     dex
     dex
     bpl NextSide
+.if ROM_VERSION = 0
+    jsr LockRegionA
+    jsr LockRegionB
+    lda PortTop
+    sta DrawTop
+    lda PortLeft
+    sta DrawLeft
+    lda PortBottom
+    sta DrawBottom
+    lda PortRight
+    sta DrawRight
+    jsl ClipDrawBoundsVector
+.else
     jsl ClipPixelsVector
+.endif
     bcc Visible
     jmp Unlock
 
@@ -133,7 +200,49 @@
     sta PortBottom
     lda DrawRight
     sta PortRight
+.if ROM_VERSION = 0
+    jsr SameImage
+    bcc HaveShield
+
+    ; It covers the source too when that is in the same image.
+    lda PortTop
+    cmp SourceTop
+    bmi HaveShieldTop
+    lda SourceTop
+
+    ;; The left edge.
+    HaveShieldTop:
+    sta DrawTop
+    lda PortLeft
+    cmp SourceLeft
+    bmi HaveShieldLeft
+    lda SourceLeft
+
+    ;; The line below.
+    HaveShieldLeft:
+    sta DrawLeft
+    lda PortBottom
+    cmp SourceBottom
+    bpl HaveShieldBottom
+    lda SourceBottom
+
+    ;; The column right of it.
+    HaveShieldBottom:
+    sta DrawBottom
+    lda PortRight
+    cmp SourceRight
+    bpl HaveShieldRight
+    lda SourceRight
+
+    ;; Has all four.
+    HaveShieldRight:
+    sta DrawRight
+
+    ;; Hides the cursor there.
+    HaveShield:
+.else
     jsl JoinRectanglesVector
+.endif
 
     ; The rectangle to draw.
     jsl ShieldCursorVector
@@ -243,7 +352,11 @@
 .if ROM_VERSION != 3
     jsl FindPixelBytesVector
     jsl PlaceScansVector
+.if ROM_VERSION = 0
+    jsl StartTwoScansVector
+.else
     jsl StartThreeScansVector
+.endif
     jsl ChoosePixelSlabVector
 .endif
 
@@ -279,7 +392,11 @@
 
     ;; Copies a line.
     NextLine:
+.if ROM_VERSION = 0
+    jsl NextTwoScansVector
+.else
     jsl NextThreeScansVector
+.endif
     plp
     php
     jsl DrawSlabVector
@@ -292,8 +409,13 @@
     clc
     adc SourceLine
     sta SourceLine
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the lines stay in the bank of the first one.
+.else
     bcc NextTargetLine
     inc SourceLine + 2
+.endif
 
     ;; The image's next line.
     NextTargetLine:
@@ -301,12 +423,14 @@
     clc
     adc TargetLine
     sta TargetLine
+.if ROM_VERSION != 0
     bcc LineDone
     inc TargetLine + 2
     phb
     lda TargetLine + 1
     sta 0,s
     plb
+.endif
 
     ;; Goes on.
     LineDone:
@@ -323,7 +447,11 @@
 
     ;; Copies a line, from the last one up.
     NextLineUp:
+.if ROM_VERSION = 0
+    jsl NextTwoScansVector
+.else
     jsl NextThreeScansVector
+.endif
     plp
     php
     jsl DrawSlabVector
@@ -336,8 +464,10 @@
     sec
     sbc SourceRowBytes
     sta SourceLine
+.if ROM_VERSION != 0
     bcs NextTargetLineUp
     dec SourceLine + 2
+.endif
 
     ;; The image's line above.
     NextTargetLineUp:
@@ -345,12 +475,14 @@
     sec
     sbc PortRowBytes
     sta TargetLine
+.if ROM_VERSION != 0
     bcs LineUpDone
     dec TargetLine + 2
     phb
     lda TargetLine + 1
     sta 0,s
     plb
+.endif
 
     ;; Goes on.
     LineUpDone:
@@ -363,7 +495,11 @@
 
     ;; Unlocks the regions.
     Unlock:
+.if ROM_VERSION = 0
+    jsl UnlockPortRegionsVector
+.else
     jsl UnlockAllRegionsVector
+.endif
 
     ;; There is no error.
     Done:
@@ -374,7 +510,12 @@
 
     ;; Gives the error.
     Failed:
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the data bank stays on the stack, so the return goes wrong.
+.else
     plb
+.endif
     sec
     rtl
 
@@ -395,7 +536,10 @@
     rts
 .endproc
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 0
+.include "QuickDrawPixelSlabChoice.asm"
+.include "QuickDrawScrollRect.asm"
+.elseif ROM_VERSION = 1
 ;; Whether the target is the image of the port.
 ;; Out: carry = set when it is
 .proc IsPortImage
@@ -420,6 +564,7 @@
 .endproc
 .endif
 
+.if ROM_VERSION != 0
 ;; Finds the part of the target that shows: in the target's rectangle, in the third region, and in the port's
 ;; rectangle and regions, through <ClipPixelsVector>.
 ;; Out: carry = clear when a part shows
@@ -571,7 +716,7 @@
     ;; The address of the source's description.
     Record = $13
 
-    jsr StartCall
+    StartQuickDrawCall 14
     lda Record,s
     sta Work2
     lda Record + 2,s
@@ -641,7 +786,7 @@
     jmp EndBusyCall::WithError
 .endproc
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 1
 ;; Goes to the standard procedure of pixels: the vector, or the program's own when the image is the port's.
 .proc CallPixels
     jsr IsPortImage
@@ -673,618 +818,10 @@
 .endproc
 .endif
 
-;; ScrollRect: moves the pixels of a rectangle in the port, erases what they leave, and gives that part as a region.
-;; Out: A = 0 or the error, carry = set for an error
-.proc ScrollRect
-    ;; The distance down.
-    Down = $0D
-
-    ;; The distance to the right.
-    Across = $0F
-
-    ;; The address of the rectangle.
-    GivenRectangle = $11
-
-    ;; The handle of the region that the pixels come from, and then of what they leave.
-    LeftRegion = $03
-
-    ;; The handle of the region that the pixels go to.
-    MovedRegion = $07
-
-    ;; The address of the port.
-    ScrolledPort = $0B
-
-    ;; The caller's region for what the pixels leave, or 0.
-    UpdateRegion = $13
-
-    ;; The distance down.
-    MoveDown = $1B
-
-    ;; The distance across.
-    MoveAcrossBy = $1D
-
-    ;; The address of the rectangle.
-    Rectangle = $1F
-
-    jsr StartCall
-.if ROM_VERSION = 3
-    ldx #QUICKDRAW_PAGE_2
-    lda <PortKnown,x
-    and #PORT_FAST
-    sta <PortKnown,x
+.include "QuickDrawScrollRect.asm"
+.include "QuickDrawPaintPixels.asm"
+.include "QuickDrawPixelBytes.asm"
 .endif
-    ldy #PORT_CLIP_REGION - 2
-
-    ;; The source and the target are the port's image.
-    NextWord:
-    tyx
-    lda [Port],y
-    sta SourceScb,x
-    sta PortScb,x
-    dey
-    dey
-    bpl NextWord
-    phb
-    lda GivenRectangle + 1,s
-    tax
-    lda GivenRectangle + 1 + 1,s
-    phb
-    sta 0,s
-    plb
-    lda a:0,x
-    cmp SourceTop
-    bmi HaveTop
-    sta SourceTop
-    sta PortTop
-
-    ;; The rectangle in the port.
-    HaveTop:
-    lda a:2,x
-    cmp SourceLeft
-    bmi HaveLeft
-    sta SourceLeft
-    sta PortLeft
-
-    ;; The left edge.
-    HaveLeft:
-    lda a:4,x
-    cmp SourceBottom
-    bpl HaveBottom
-    sta SourceBottom
-    sta PortBottom
-
-    ;; The line below.
-    HaveBottom:
-    lda a:6,x
-    cmp SourceRight
-    bpl HaveRight
-    sta SourceRight
-    sta PortRight
-
-    ;; Has the rectangle as source and target.
-    HaveRight:
-    plb
-    lda Down,s
-    bmi Up
-    clc
-    adc PortTop
-    sta PortTop
-    lda SourceBottom
-    sec
-    sbc Down,s
-    sta SourceBottom
-    bra MoveAcross
-
-    ;; The pixels go up.
-    Up:
-    clc
-    adc PortBottom
-    sta PortBottom
-    lda SourceTop
-    sec
-    sbc Down,s
-    sta SourceTop
-
-    ;; The columns.
-    MoveAcross:
-    lda Across,s
-    bmi ToLeft
-    clc
-    adc PortLeft
-    sta PortLeft
-    lda SourceRight
-    sec
-    sbc Across,s
-    sta SourceRight
-    bra KeepWork
-
-    ;; The pixels go to the left.
-    ToLeft:
-    clc
-    adc PortRight
-    sta PortRight
-    lda SourceLeft
-    sec
-    sbc Across,s
-    sta SourceLeft
-
-    ;; Keeps the direct page from <ShapeTop> on, which the regions use.
-    KeepWork:
-    stz TransferMode
-    tdc
-    tax
-    ldy #$42
-
-    ;; Keeps a word.
-    NextKept:
-    lda l:ShapeTop,x
-    sta l:QUICKDRAW_PAGE_2,x
-    inx
-    inx
-    dey
-    dey
-    bpl NextKept
-    lda Port + 2
-    pha
-    lda Port
-    pha
-    pea 0
-    pea 0
-    ldx #TOOL_NEW_RGN
-    jsl ToolDispatcher
-    bcc HaveFirst
-    plx
-    plx
-    jmp End
-
-    ;; Has the first region.
-    HaveFirst:
-    pea 0
-    pea 0
-    ldx #TOOL_NEW_RGN
-    jsl ToolDispatcher
-    bcc HaveSecond
-    plx
-    plx
-    plx
-    ply
-    pha
-    phy
-    phx
-    ldx #TOOL_DISPOSE_RGN
-    jsl ToolDispatcher
-    pla
-    jmp End
-
-    ;; Has the second one.
-    HaveSecond:
-    phd
-    tsc
-    tcd
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    pei (Rectangle + 2)
-    pei (Rectangle)
-    ldx #TOOL_RECT_RGN
-    jsl ToolDispatcher
-    bcc CutVisible
-    jmp Failed
-
-    ;; The part of the rectangle in the visible region.
-    CutVisible:
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldy #30
-    lda [ScrolledPort],y
-    pha
-    dey
-    dey
-    lda [ScrolledPort],y
-    pha
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldx #TOOL_SECT_RGN
-    jsl ToolDispatcher
-    bcc CutClip
-    jmp Failed
-
-    ;; The part of it in the clipping region.
-    CutClip:
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldy #26
-    lda [ScrolledPort],y
-    pha
-    dey
-    dey
-    lda [ScrolledPort],y
-    pha
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldx #TOOL_SECT_RGN
-    jsl ToolDispatcher
-    bcc CopyRegion
-    jmp Failed
-
-    ;; A copy.
-    CopyRegion:
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    pei (MovedRegion + 2)
-    pei (MovedRegion)
-    ldx #TOOL_COPY_RGN
-    jsl ToolDispatcher
-    bcc MoveRegion
-    jmp Failed
-
-    ;; The copy moves with the pixels.
-    MoveRegion:
-    pei (MovedRegion + 2)
-    pei (MovedRegion)
-    pei (MoveAcrossBy)
-    pei (MoveDown)
-    ldx #TOOL_OFFSET_RGN
-    jsl ToolDispatcher
-    bcc GetWork
-    jmp Failed
-
-    ;; The two regions are the clip of the transfer.
-    GetWork:
-    pld
-    pla
-    sta RegionA
-    pla
-    sta RegionA + 2
-    pla
-    sta RegionB
-    pla
-    sta RegionB + 2
-    pla
-    pla
-    lda #EverywhereRegion
-    sta RegionC
-    lda #FIRMWARE_BANK >> 16
-    sta RegionC + 2
-    tdc
-    tax
-    ldy #$42
-
-    ;; Gets a word back.
-    NextGiven:
-    lda l:QUICKDRAW_PAGE_2,x
-    sta l:ShapeTop,x
-    inx
-    inx
-    dey
-    dey
-    bpl NextGiven
-    stz ClipToPort
-    jsl CopyPixelsVector
-    bcs End
-    pei (RegionB + 2)
-    pei (RegionB)
-    pei (RegionA + 2)
-    pei (RegionA)
-    phd
-    tsc
-    tcd
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    pei (MovedRegion + 2)
-    pei (MovedRegion)
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldx #TOOL_DIFF_RGN
-    jsl ToolDispatcher
-    bcs Failed
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldx #TOOL_ERASE_RGN
-    jsl ToolDispatcher
-    lda UpdateRegion
-    ora UpdateRegion + 2
-    beq Finish
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    pei (UpdateRegion + 2)
-    pei (UpdateRegion)
-    ldx #TOOL_COPY_RGN
-    jsl ToolDispatcher
-    bcs Failed
-
-    ;; Disposes of the two regions.
-    Finish:
-    pld
-    ldx #TOOL_DISPOSE_RGN
-    jsl ToolDispatcher
-    ldx #TOOL_DISPOSE_RGN
-    jsl ToolDispatcher
-    ldy #12
-    jmp EndBusyCall
-
-    ;; Disposes of the two regions, and gives the error.
-    Failed:
-    pha
-    pei (LeftRegion + 2)
-    pei (LeftRegion)
-    ldx #TOOL_DISPOSE_RGN
-    jsl ToolDispatcher
-    pei (MovedRegion + 2)
-    pei (MovedRegion)
-    ldx #TOOL_DISPOSE_RGN
-    jsl ToolDispatcher
-    pla
-    pld
-
-    ;; Ends the call.
-    End:
-    tax
-    ldy #12
-    jmp EndBusyCall::WithError
-.endproc
-
-;; PaintPixels: copies pixels between two images that a record describes, clipped by a region of the caller's or by
-;; nothing.
-;; Out: A = 0 or the error, carry = set for an error
-.proc PaintPixels
-    ;; The address of the record.
-    Record = $09
-
-    jsr StartCall
-.if ROM_VERSION = 3
-    ldx #QUICKDRAW_PAGE_2
-    lda <PortKnown,x
-    and #PORT_FAST
-    sta <PortKnown,x
-.endif
-    lda Record,s
-    sta Work
-    tax
-    lda Record + 1,s
-    phb
-    pha
-    plb
-    plb
-    lda a:0,x
-    sta Work2
-    lda a:1,x
-    sta Work2 + 1
-    ldy #PORT_RECTANGLE - 2
-
-    ;; Copies the description of the source.
-    NextWord:
-    tyx
-    lda [Work2],y
-    sta SourceScb,x
-    dey
-    dey
-    bpl NextWord
-    ldx Work
-    lda a:4,x
-    sta Work2
-    lda a:5,x
-    sta Work2 + 1
-    ldy #PORT_RECTANGLE - 2
-
-    ;; Copies the description of the target.
-    NextTarget:
-    tyx
-    lda [Work2],y
-    sta PortScb,x
-    dey
-    dey
-    bpl NextTarget
-    ldx Work
-    lda a:8,x
-    sta Work2
-    lda a:9,x
-    sta Work2 + 1
-    ldy #6
-
-    ;; Copies the source's rectangle.
-    NextEdge:
-    tyx
-    lda [Work2],y
-    sta SourceTop,x
-    dey
-    dey
-    bpl NextEdge
-    ldx Work
-    lda a:12,x
-    sta Work2
-    lda a:13,x
-    sta Work2 + 1
-    lda [Work2]
-    sta PortTop
-    ldy #2
-    lda [Work2],y
-    sta PortLeft
-    lda SourceBottom
-    sec
-    sbc SourceTop
-    clc
-    adc PortTop
-    sta PortBottom
-    lda SourceRight
-    sec
-    sbc SourceLeft
-    clc
-    adc PortLeft
-    sta PortRight
-    lda a:16,x
-    sta TransferMode
-
-    ; The regions of the port do not count, so all three are the largest rectangle.
-    lda #EverywhereRegion
-    sta RegionA
-    sta RegionB
-    sta RegionC
-    lda #FIRMWARE_BANK >> 16
-    sta RegionA + 2
-    sta RegionB + 2
-    sta RegionC + 2
-    lda a:18,x
-    ora a:20,x
-    beq Copy
-    lda a:18,x
-    sta RegionC
-    lda a:20,x
-    sta RegionC + 2
-
-    ;; Copies the pixels.
-    Copy:
-    plb
-    stz ClipToPort
-    jsl FIRMWARE_BANK + CallPixels
-    tax
-    ldy #4
-    jmp EndBusyCall::WithError
-.endproc
-
-;; Finds the first and last words of a line in the source and in the image, and the shift between them, through
-;; <FindPixelBytesVector>.
-;; Out: PixelShift = twice the bits to shift the source to the right
-.proc FindPixelBytes
-    bit SourceScb - 1
-    bmi Wide
-    lda SourceLeft
-    sec
-    sbc SourceBoundsLeft
-    sta PixelShift
-    lsr a
-    and #$FFFE
-    sta FirstSource
-    lda SourceRight
-    dec a
-    sec
-    sbc SourceBoundsLeft
-    lsr a
-    and #$FFFE
-    sta LastSource
-    lda PortLeft
-    sec
-    sbc BoundsLeft
-    tax
-    lsr a
-    and #$FFFE
-    sta FirstTarget
-    lda PortRight
-    dec a
-    sec
-    sbc BoundsLeft
-    lsr a
-    and #$FFFE
-    sta LastTarget
-    lda PixelShift
-    and #3
-    sta PixelShift
-    txa
-    and #3
-    cmp PixelShift
-    bcs HavePlace
-
-    ; The image's pixel is to the left of the source's: starts a word earlier.
-    dec FirstTarget
-    dec FirstTarget
-    clc
-    adc #4
-
-    ;; The pixels to shift, times four.
-    HavePlace:
-    sec
-    sbc PixelShift
-    asl a
-    asl a
-    bra SetShift
-
-    ;; A pixel has two bits.
-    Wide:
-    lda SourceLeft
-    sec
-    sbc SourceBoundsLeft
-    sta PixelShift
-    lsr a
-    lsr a
-    and #$FFFE
-    sta FirstSource
-    lda SourceRight
-    dec a
-    sec
-    sbc SourceBoundsLeft
-    lsr a
-    lsr a
-    and #$FFFE
-    sta LastSource
-    lda PortLeft
-    sec
-    sbc BoundsLeft
-    tax
-    lsr a
-    lsr a
-    and #$FFFE
-    sta FirstTarget
-    lda PortRight
-    dec a
-    sec
-    sbc BoundsLeft
-    lsr a
-    lsr a
-    and #$FFFE
-    sta LastTarget
-    lda PixelShift
-    and #7
-    sta PixelShift
-    txa
-    and #7
-    cmp PixelShift
-    bcs HaveWidePlace
-    dec FirstTarget
-    dec FirstTarget
-    clc
-    adc #8
-
-    ;; The pixels to shift, times two.
-    HaveWidePlace:
-    sec
-    sbc PixelShift
-    asl a
-
-    ;; Twice the bits.
-    SetShift:
-    asl a
-    sta PixelShift
-    lda LastTarget
-    sec
-    sbc FirstTarget
-    sta TargetSpan
-    lda LastSource
-    sec
-    sbc FirstSource
-    sta SourceSpan
-    cmp TargetSpan
-    beq Done
-    bcc SourceShorter
-
-    ; The source has a word more: the image starts a word earlier.
-    lda #0
-    sta FirstBits
-    dec FirstTarget
-    dec FirstTarget
-    inc TargetSpan
-    inc TargetSpan
-    rtl
-
-    ;; The source has a word less: takes one more.
-    SourceShorter:
-    inc LastSource
-    inc LastSource
-    inc SourceSpan
-    inc SourceSpan
-
-    ;; Returns.
-    Done:
-    rtl
-.endproc
 
 .if ROM_VERSION = 3
 ;; Goes to the standard procedure of pixels: the vector, or the program's own when the image is the port's.
@@ -1334,117 +871,9 @@
 .endproc
 .endif
 
-;; Sets the first of <QuickDrawVectors> for the mode, the direction and the shift of a transfer, through
-;; <ChoosePixelSlabVector>.
-.proc ChoosePixelSlab
-    lda TransferMode
-    and #$7F
-    asl a
-    asl a
-    tax
-    lda PixelShift
-    beq Straight
-    bit Backward
-    bpl ShiftedForward
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 16,x
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 18,x
-    bra SetHigh
-
-    ;; From the first word to the last.
-    ShiftedForward:
-    lda l:FIRMWARE_BANK + PixelSlabJumps,x
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 2,x
-
-    ;; Sets the second word of the jump.
-    SetHigh:
-    sta DrawSlabVector + 2
-    rtl
-
-    ;; There is no shift.
-    Straight:
-    lda TransferMode
-
-    ; The fast ones need the mode copy, a clip that is a rectangle, at least three words, and the screen as source and
-    ; image.
-    bne NotFast
-    lda RegionsClip
-    bne NotFast
-    lda TargetSpan
-    cmp #4
-    bcc NotFast
-    lda SourceImage + 1
-    cmp PortImage + 1
-    bne NotFast
-.if ROM_VERSION = 3
-    and #$FFF
-    cmp #(Screen >> 8) & $FFF
-.else
-    cmp #Screen >> 8
+.if ROM_VERSION != 0
+.include "QuickDrawPixelSlabChoice.asm"
 .endif
-    bne NotFast
-    sec
-    bra HaveSpeed
-
-    ;; One of the routines for all cases.
-    NotFast:
-    clc
-
-    ;; The carry is set for the fast ones.
-    HaveSpeed:
-    bit Backward
-    bpl Forward
-    bcc SlowBackward
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 64
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 66
-    bra SetHigh
-
-    ;; From the last word to the first.
-    SlowBackward:
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 48,x
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 50,x
-    bra SetHigh
-
-    ;; From the first word to the last.
-    Forward:
-    bcc SlowForward
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 68
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 70
-    bra SetHigh
-
-    ;; One of the routines for all cases.
-    SlowForward:
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 32,x
-    sta DrawSlabVector
-    lda l:FIRMWARE_BANK + PixelSlabJumps + 34,x
-    bra SetHigh
-.endproc
-
-;; The jumps of <ChoosePixelSlab>: four modes each shifted forward, shifted backward, straight forward and straight
-;; backward, and then the two fast ones.
-PixelSlabJumps:
-    jml FIRMWARE_BANK + CopyShiftedForward
-    jml FIRMWARE_BANK + OrShiftedForward
-    jml FIRMWARE_BANK + ExclusiveOrShiftedForward
-    jml FIRMWARE_BANK + BitClearShiftedForward
-    jml FIRMWARE_BANK + CopyShiftedBackward
-    jml FIRMWARE_BANK + OrShiftedBackward
-    jml FIRMWARE_BANK + ExclusiveOrShiftedBackward
-    jml FIRMWARE_BANK + BitClearShiftedBackward
-    jml FIRMWARE_BANK + CopyStraightForward
-    jml FIRMWARE_BANK + OrStraightForward
-    jml FIRMWARE_BANK + ExclusiveOrStraightForward
-    jml FIRMWARE_BANK + BitClearStraightForward
-    jml FIRMWARE_BANK + CopyStraightBackward
-    jml FIRMWARE_BANK + OrStraightBackward
-    jml FIRMWARE_BANK + ExclusiveOrStraightBackward
-    jml FIRMWARE_BANK + BitClearStraightBackward
-    jml FIRMWARE_BANK + CopyFastBackward
-    jml FIRMWARE_BANK + CopyFastForward
 
 ;; Shifts a word of an image to the right by <PixelShift>, through <ShiftWordVector>: the bits that stay in the word.
 ;; Goes on into <ShiftWordBy>.

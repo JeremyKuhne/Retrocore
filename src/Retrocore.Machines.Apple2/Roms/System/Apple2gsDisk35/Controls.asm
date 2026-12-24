@@ -186,20 +186,36 @@ ControlRoutines:
     rts
 .endproc
 
-;; SmartPort's `Write`: a block with its 12 tag bytes before its 512.
+;; SmartPort's `Write`: a block with its 12 tag bytes before its 512. A bug of Apple's in ROM 00: the tags stay out, as
+;; <Command> has the plain command then.
 ;; In: Parameters = the block's number after the count of bytes
 .proc WriteTagged
     jsr MoveBlockNumber
     lda #COMMAND_WRITE_BLOCK
     sta Command
+.if ROM_VERSION != 0
     lda #$FF
     sta a:TaggedBlocks
+.endif
     jmp WriteBlockCommand
 .endproc
 
 ;; Moves a `Read`'s or `Write`'s block number down to <BlockNumber>, over its count of bytes.
 ;; Keeps: Y
 .proc MoveBlockNumber
+.if ROM_VERSION = 0
+
+    ; Only the number's low two bytes come to <BlockNumber>, and the byte after them stays the number's low byte, so
+    ; <CheckBlock> refuses a block whose low byte is not 0.
+    ldx #3
+
+    ;; The next byte, last first.
+    Copy:
+    lda Parameters,x
+    sta ParameterCount,x
+    dex
+    bpl Copy
+.else
     ldx #0
 
     ;; The next byte.
@@ -209,6 +225,7 @@ ControlRoutines:
     inx
     cpx #4
     bcc Copy
+.endif
 
     ;; A hook that is to skip the drive's own routine comes here too.
     Return:

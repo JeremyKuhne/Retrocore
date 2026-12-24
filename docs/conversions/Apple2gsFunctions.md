@@ -1,15 +1,15 @@
 # The Apple IIgs firmware's functions: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$86BB`-`$C0FF` of ROM 01's bank
-`$FF`, and `$7600`-`$C0FF` of ROM 03's: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six
-functions in the 80-column firmware ([its log](Apple2gsFirmware.md)), and with it the Control Panel, with the messages
-and the menu at the start, the mouse firmware, the clock chip's memory and time, the interrupt handler, the startup
-screen, the code that the hardware's vectors go to, and the printing of messages. ROM 01 has the Toolbox's Scheduler
-here too, and ROM 03 the data mover, the calls for the speed and the slots, and the ADB microcontroller's start.
-`Apple2gsSamples.asm` and its folder are `$1000`-`$3BFF` of ROM 03's bank `$FF`: the sound of its credits, and a jump
-to AppleTalk's start between its two parts. All of it is written by the SDK from the ROM's bytes; no Apple listing of
-it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
-when it is there.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$86CC`-`$C0FF` of ROM 00's bank
+`$FF`, `$86BB`-`$C0FF` of ROM 01's, and `$7600`-`$C0FF` of ROM 03's: what the Monitor and the 80-column firmware have
+`CallFirmware` do, but for six functions in the 80-column firmware ([its log](Apple2gsFirmware.md)), and with it the
+Control Panel, with the messages and the menu at the start, the mouse firmware, the clock chip's memory and time, the
+interrupt handler, the startup screen, the code that the hardware's vectors go to, and the printing of messages. ROM 01
+has the Toolbox's Scheduler here too, and ROM 03 the data mover, the calls for the speed and the slots, and the ADB
+microcontroller's start. `Apple2gsSamples.asm` and its folder are `$1000`-`$3BFF` of ROM 03's bank `$FF`: the sound of
+its credits, and a jump to AppleTalk's start between its two parts. All of it is written by the SDK from the ROM's
+bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is
+there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do, chapter 8 for the
 interrupt handler, chapter 10 for the mouse, appendix G for the Control Panel and appendix D for the vectors in bank
@@ -20,9 +20,8 @@ registers.
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. ROM 03 has
-  the files in another order, so the root includes them once for each ROM. The root refuses ROM 00, which has another
-  version of the code.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`. ROM 03 has the files in another order, so the root includes them once for each order.
 - N2. The source assembles in bank `$00`, as the Monitor's does, so that the editor assembles it as it is. The addresses
   that need their bank add `FIRMWARE_BANK`, and the debugger maps the module in bank `$FF` alone.
 - N3. A name for code or memory outside the source is an equate in `Equates.asm`: with `Inherit:` for what the Monitor's
@@ -35,7 +34,8 @@ registers.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 - `ShowFatalError` prints its caller's message with the carry clear and its own with it set, as IIGSFR87 says of the
   vector at `$E1001C`.
@@ -119,3 +119,17 @@ ROM 03:
 - The keyboard's screen was to leave out the rows for the fast space bar and the dual speed keys with an older ADB
   microcontroller. The rows moved and the numbers in the code did not, so both rows stay.
 - `Z` with a range of one byte writes two, but at `$0000` it still fills the bank.
+
+### ROM 00
+
+- The machine looks for its sound chip as the power comes on, with two bytes in the chip's volume registers. The
+  interrupt handler asks the chip only when it is there.
+- The interrupt handler does not keep the sound memory's address, which a program may be using.
+- Nothing prints the copyright notice, which has the years 1977-1986 and "FAB". The credits have two pages, for the
+  firmware and for the hardware.
+- A `BRK` does not save the text screen. The later ROMs call the Desk Manager for it, when Pascal's 80 columns are on.
+- The Control Panel does not stop the RAM disk's sizes at `RAM_DISK_LIMIT_BANKS`.
+- `ResetTextState` turns annunciators 2 and 3 on, and does not turn 0 and 1 off.
+- It does not look for tools in a ROM card, and it has no "Visit Monitor".
+- The bell and the reading of a paddle let interrupts in.
+- The Toolbox's Scheduler is not here but in bank `$FE`.

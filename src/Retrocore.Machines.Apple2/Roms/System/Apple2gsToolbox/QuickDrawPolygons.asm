@@ -1,6 +1,90 @@
 ; retrocore: style=strict
 ;; Polygons: a list of points with lines between them ($8BA0-$9009).
 
+.if ROM_VERSION = 0
+;; FramePoly: draws the lines of a polygon with the pen. A bug of Apple's: with the pen shown and no error, the low word
+;; of the polygon's handle comes back as an error.
+;; Out: A = 0, the error or the handle's low word, carry = set when it is not 0
+.proc FramePoly
+    StartQuickDrawCall 4
+    jsr TakePolygon
+    ldx #VERB_FRAME
+    jsl FIRMWARE_BANK + CallPolygon
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; PaintPoly: fills a polygon with the pen's pattern.
+;; Out: A = 0 or the error, carry = set for an error
+.proc PaintPoly
+    StartQuickDrawCall 4
+    jsr TakePolygon
+    ldx #VERB_PAINT
+    jsl FIRMWARE_BANK + CallPolygon
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; ErasePoly: fills a polygon with the background's pattern.
+;; Out: A = 0 or the error, carry = set for an error
+.proc ErasePoly
+    StartQuickDrawCall 4
+    jsr TakePolygon
+    ldx #VERB_ERASE
+    jsl FIRMWARE_BANK + CallPolygon
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; InvertPoly: turns the pixels of a polygon over.
+;; Out: A = 0 or the error, carry = set for an error
+.proc InvertPoly
+    StartQuickDrawCall 4
+    jsr TakePolygon
+    ldx #VERB_INVERT
+    jsl FIRMWARE_BANK + CallPolygon
+    tax
+    jmp ReturnBusy4::PullPageWithError
+.endproc
+
+;; FillPoly: fills a polygon with a pattern.
+;; Out: A = 0 or the error, carry = set for an error
+.proc FillPoly
+    ;; The address of the pattern.
+    Pattern = $09
+
+    ;; The handle of the polygon.
+    Polygon = $0D
+
+    ; The function has 8 bytes of parameters, a bug of Apple's when QuickDraw II has not started.
+    StartQuickDrawCall 4
+    jsl ReadPatternVector
+
+    ; <TakePolygon> wants the handle in the pattern's place.
+    lda Polygon,s
+    sta Pattern,s
+    lda Polygon + 2,s
+    sta Pattern + 2,s
+    jsr TakePolygon
+    ldx #VERB_FILL
+    jsl FIRMWARE_BANK + CallPolygon
+    tax
+    jmp ReturnBusy8::PullPageWithError
+.endproc
+
+;; Copies the handle of the caller's polygon.
+;; Out: RegionA = the handle
+.proc TakePolygon
+    ;; The handle of the polygon.
+    Polygon = $0B
+
+    lda Polygon,s
+    sta RegionA
+    lda Polygon + 2,s
+    sta RegionA + 2
+    rts
+.endproc
+.else
 ;; FramePoly: draws the lines of a polygon with the pen.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc FramePoly
@@ -32,7 +116,7 @@
 
     ;; Draws the caller's polygon with the verb.
     HaveVerb:
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Polygon,s
     sta RegionA
     lda Polygon + 2,s
@@ -51,7 +135,7 @@
     ;; The handle of the polygon.
     Polygon = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     jsl ReadPatternVector
     lda Polygon,s
     sta RegionA
@@ -62,6 +146,7 @@
     tax
     jmp ReturnBusy8::PullPageWithError
 .endproc
+.endif
 
 ;; Goes to the standard procedure of polygons: the vector or the program's own.
 ;; In: X = the verb
@@ -83,7 +168,7 @@
     rtl
 .endproc
 
-;; Draws a polygon, through <StdPolyVector>.
+;; Draws a polygon, through <StdPolyVector>. For the frame, ROM 00 has the bug of <FramePolygon>.
 ;; In: Verb = the verb, RegionA = the polygon's handle
 ;; Out: A = 0 or the error, carry = set for an error
 .proc StdPoly
@@ -106,11 +191,12 @@
 PolygonRoutines:
     .word PaintPolygon, ErasePolygon, InvertPolygon, FillPolygon
 
-;; Draws the lines of a polygon. Their errors are lost.
+;; Draws the lines of a polygon. In ROM 01 their errors are lost. A bug of Apple's in ROM 00: without an error A is the
+;; low word of the polygon's handle, which <FramePoly> gives as an error.
 ;;
 ;; A bug of Apple's in ROM 03: it has lost its return, so it goes on into <PaintPolygon>, and the polygon is painted
 ;; too.
-;; Out: A = 0, carry = clear, in ROM 01
+;; Out: A = 0, carry = clear, in ROM 01. In ROM 00 A = the error or the handle's low word, or 0 for a hidden pen
 .proc FramePolygon
 .if ROM_VERSION != 3
     jsr ReturnIfPenHidden
@@ -120,9 +206,11 @@ PolygonRoutines:
     jsr DrawPolygonLines
 .if ROM_VERSION = 3
     ; Falls into <PaintPolygon>.
-.else
+.elseif ROM_VERSION = 1
     lda #0
     clc
+    rtl
+.else
     rtl
 .endif
 .endproc
@@ -290,8 +378,8 @@ PolygonRoutines:
 
 ;; Makes a region from the lines of a polygon.
 ;;
-;; A bug of Apple's in ROM 01: without the memory for the region, the space for its handle stays on the stack and the
-;; return goes wrong.
+;; A bug of Apple's in ROM 00 and ROM 01: without the memory for the region, the space for its handle stays on the stack
+;; and the return goes wrong.
 ;; Out: RegionC = the region's handle, carry = set for an error, A = the error
 .proc MakePolygonRegion
     pei (RegionA + 2)
@@ -369,8 +457,9 @@ PolygonRoutines:
 
 ;; Draws the lines of a polygon, and the one from its last to its first point.
 ;;
-;; A bug of Apple's in ROM 01: a polygon without points gives a set carry, and the end takes A from the stack. So for
-;; that and for an error of the last line A is the low word of the handle. ROM 03 gives no error for either.
+;; A bug of Apple's in ROM 00 and ROM 01: a polygon without points gives a set carry, and the end takes A from the
+;; stack. So for that and for an error of the last line A is the low word of the handle. ROM 03 gives no error for
+;; either.
 ;; In: A = the low word of the handle, X = the high word
 ;; Out: carry = set for an error, A = the error of a line but the last. In ROM 03 A = 0, carry = clear otherwise
 .proc DrawPolygonLines
@@ -486,7 +575,7 @@ PolygonRoutines:
     ;; The handle of the polygon.
     Result = $09
 
-    jsr StartCall
+    StartQuickDrawCall 0
     ldy #PORT_POLYGON
     lda [Port],y
     iny
@@ -498,6 +587,35 @@ PolygonRoutines:
 
     ;; The port has no open polygon.
     NotOpen:
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pea 256
+    pei (QuickDrawOwner)
+    pea 0
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc HaveMemory
+    plx
+    plx
+    tax
+    jmp ReturnBusy0::PullPageWithError
+
+    ;; The polygon has no points yet.
+    HaveMemory:
+    ldy #PORT_POLYGON
+    pla
+    sta RegionA
+    sta [Port],y
+    iny
+    iny
+    pla
+    sta RegionA + 2
+    sta [Port],y
+.else
     lda #256
     ldx QuickDrawOwner
     ldy #0
@@ -517,6 +635,7 @@ PolygonRoutines:
     iny
     lda RegionA + 2
     sta [Port],y
+.endif
     jsr LockRegionA
     lda #POLYGON_HEAD_SIZE
     sta [RegionAData]
@@ -543,7 +662,7 @@ PolygonRoutines:
 ;; ClosePoly: ends the open polygon, and finds its rectangle.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ClosePoly
-    jsr StartCall
+    StartQuickDrawCall 0
     ldy #PORT_POLYGON
     lda [Port],y
     sta RegionA
@@ -658,6 +777,10 @@ PolygonRoutines:
     ;; The handle of the polygon.
     Polygon = $07
 
+.if ROM_VERSION = 0
+    ldx #4
+    jsr StartCall
+.endif
     lda Polygon,s
     tax
     lda Polygon + 2,s
@@ -666,7 +789,11 @@ PolygonRoutines:
     ldx #TOOL_DISPOSE_HANDLE
     jsl ToolDispatcher
     tax
+.if ROM_VERSION = 0
+    jmp ReturnBusy4Here::WithError
+.else
     jmp Return4::WithError
+.endif
 .endproc
 
 ;; OffsetPoly: moves a polygon.
@@ -681,7 +808,7 @@ PolygonRoutines:
     ;; The handle of the polygon.
     Polygon = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda Polygon,s
     sta RegionA
     lda Polygon + 2,s
@@ -722,9 +849,13 @@ PolygonRoutines:
     ;; The handle of the polygon.
     Polygon = $11
 
-    jsr StartCall
+    StartQuickDrawCall 12
     jsr ReadMapRectangles
+.if ROM_VERSION = 0
+    jsr FindMapSizes
+.else
     jsl FindMapSizesVector
+.endif
     lda Polygon,s
     sta RegionB
     lda Polygon + 2,s

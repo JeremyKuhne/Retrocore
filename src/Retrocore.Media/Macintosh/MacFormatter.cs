@@ -11,8 +11,8 @@ namespace Retrocore.Media.Macintosh;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A 400K disk is MFS and an 800K one HFS, as <em>Inside Macintosh</em>, Volume IV, has them. The sizes and places of
-///   the tables are those that the package of the Systems 1.1 to 6.0.8 writes.
+///   A 400K disk is MFS and the larger ones are HFS, as <em>Inside Macintosh</em>, Volume IV, has them. The sizes and
+///   places of the tables are those that the package of the Systems 1.1 to 6.0.8 writes.
 ///  </para>
 /// </remarks>
 internal static class MacFormatter
@@ -24,7 +24,7 @@ internal static class MacFormatter
 
     private const int BlockSize = 512;
     private const int InformationStart = 2 * BlockSize;
-    private const int SideSize = 400 * 1024;
+    private const int FlatKilobytes = 400;
 
     /// <summary>
     ///  Says why a volume cannot have a name.
@@ -40,26 +40,27 @@ internal static class MacFormatter
     ///  Makes a disk with an empty volume.
     /// </summary>
     /// <param name="name">Its name, in which <see cref="NameProblem"/> sees nothing wrong.</param>
-    /// <param name="sides">1 for 400K and MFS, or 2 for 800K and HFS.</param>
+    /// <param name="kilobytes">400 for MFS, or 800 or 1440 for HFS.</param>
     /// <param name="clock">The clock that dates it, or null for the computer's.</param>
     /// <returns>The disk's blocks.</returns>
-    internal static byte[] Floppy(string name, int sides, TimeProvider? clock = null)
+    internal static byte[] Floppy(string name, int kilobytes, TimeProvider? clock = null)
     {
         byte[] codes = MacText.Write(name) ?? throw new ArgumentException(NameProblem(name), nameof(name));
         uint now = MacText.WriteTime((clock ?? TimeProvider.System).GetLocalNow().DateTime);
-        byte[] disk = new byte[sides * SideSize];
+        byte[] disk = new byte[kilobytes * 1024];
         Span<byte> information = disk.AsSpan(InformationStart, BlockSize);
         BinaryPrimitives.WriteUInt32BigEndian(information[2..], now);
         BinaryPrimitives.WriteUInt32BigEndian(information[6..], now);
         information[36] = (byte)codes.Length;
         codes.CopyTo(information[37..]);
-        if (sides == 1) { Flat(information); } else { Hierarchical(disk, codes, now); }
+        bool isFlat = kilobytes == FlatKilobytes;
+        if (isFlat) { Flat(information); } else { Hierarchical(disk, codes, now); }
 
         // The information's copy is in the last block but one.
         information.CopyTo(disk.AsSpan(disk.Length - (2 * BlockSize)));
 
         // The volume was put away, not left when the power went.
-        if (sides == 2) { information[10] = 1; }
+        if (!isFlat) { information[10] = 1; }
         return disk;
     }
 
@@ -82,41 +83,46 @@ internal static class MacFormatter
     // The two trees are first among the blocks, each of a 128th of the disk.
     private static void Hierarchical(byte[] disk, byte[] name, uint now)
     {
-        const int Blocks = 1594;
         const int First = 4;
-        const int TreeBlocks = 12;
-        const int TreeSize = TreeBlocks * BlockSize;
+        const int BlocksAfter = 2;
+        int blocks = (disk.Length / BlockSize) - First - BlocksAfter;
+        int treeBlocks = blocks / 128;
+        int treeSize = treeBlocks * BlockSize;
         Span<byte> information = disk.AsSpan(InformationStart, BlockSize);
         BinaryPrimitives.WriteUInt16BigEndian(information, 0x4244);
         BinaryPrimitives.WriteUInt16BigEndian(information[14..], 3);
-        BinaryPrimitives.WriteUInt16BigEndian(information[18..], Blocks);
+        BinaryPrimitives.WriteUInt16BigEndian(information[18..], (ushort)blocks);
         BinaryPrimitives.WriteInt32BigEndian(information[20..], BlockSize);
         BinaryPrimitives.WriteInt32BigEndian(information[24..], 4 * BlockSize);
         BinaryPrimitives.WriteUInt16BigEndian(information[28..], First);
         BinaryPrimitives.WriteInt32BigEndian(information[30..], 16);
-        BinaryPrimitives.WriteUInt16BigEndian(information[34..], Blocks - (2 * TreeBlocks));
+        BinaryPrimitives.WriteUInt16BigEndian(information[34..], (ushort)(blocks - (2 * treeBlocks)));
         BinaryPrimitives.WriteInt32BigEndian(information[70..], 2);
-        BinaryPrimitives.WriteInt32BigEndian(information[74..], TreeSize);
-        BinaryPrimitives.WriteInt32BigEndian(information[78..], TreeSize);
+        BinaryPrimitives.WriteInt32BigEndian(information[74..], treeSize);
+        BinaryPrimitives.WriteInt32BigEndian(information[78..], treeSize);
 
         // Each tree's length and its first run.
-        BinaryPrimitives.WriteInt32BigEndian(information[130..], TreeSize);
-        BinaryPrimitives.WriteUInt16BigEndian(information[136..], TreeBlocks);
-        BinaryPrimitives.WriteInt32BigEndian(information[146..], TreeSize);
-        BinaryPrimitives.WriteUInt16BigEndian(information[150..], TreeBlocks);
-        BinaryPrimitives.WriteUInt16BigEndian(information[152..], TreeBlocks);
-        disk.AsSpan(3 * BlockSize, 2 * TreeBlocks / 8).Fill(0xFF);
-        EmptyTree(disk.AsSpan(First * BlockSize, TreeSize), longestKey: 7);
+        BinaryPrimitives.WriteInt32BigEndian(information[130..], treeSize);
+        BinaryPrimitives.WriteUInt16BigEndian(information[136..], (ushort)treeBlocks);
+        BinaryPrimitives.WriteInt32BigEndian(information[146..], treeSize);
+        BinaryPrimitives.WriteUInt16BigEndian(information[150..], (ushort)treeBlocks);
+        BinaryPrimitives.WriteUInt16BigEndian(information[152..], (ushort)treeBlocks);
+        for (int block = 0; block < 2 * treeBlocks; block++)
+        {
+            disk[(3 * BlockSize) + (block / 8)] |= (byte)(0x80 >> (block % 8));
+        }
+
+        EmptyTree(disk.AsSpan(First * BlockSize, treeSize), longestKey: 7);
 
         // The catalog has one leaf, its root, with the root directory and its thread.
-        Span<byte> catalog = disk.AsSpan((First + TreeBlocks) * BlockSize, TreeSize);
+        Span<byte> catalog = disk.AsSpan((First + treeBlocks) * BlockSize, treeSize);
         EmptyTree(catalog, longestKey: 37);
         BinaryPrimitives.WriteUInt16BigEndian(catalog[14..], 1);
         BinaryPrimitives.WriteInt32BigEndian(catalog[16..], 1);
         BinaryPrimitives.WriteInt32BigEndian(catalog[20..], 2);
         BinaryPrimitives.WriteInt32BigEndian(catalog[24..], 1);
         BinaryPrimitives.WriteInt32BigEndian(catalog[28..], 1);
-        BinaryPrimitives.WriteInt32BigEndian(catalog[40..], TreeBlocks - 2);
+        BinaryPrimitives.WriteInt32BigEndian(catalog[40..], treeBlocks - 2);
         catalog[HeaderMap] = 0xC0;
 
         Span<byte> leaf = catalog.Slice(BlockSize, BlockSize);

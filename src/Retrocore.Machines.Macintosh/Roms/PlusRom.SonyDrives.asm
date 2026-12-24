@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus and SE ROMs: the disk's driver, its drives ($4185AC-$418BDD and $434F46-$435607)
+;; Macintosh Plus and SE ROMs: the disk's driver, its drives ($4185AC-$418BDD, $434F46-$43561B and $435112-$43586F)
 ;;
 ;; What the driver (PlusRom.SonyDriver.asm) does with the drives before it can read a disk: it sets their lines, runs
 ;; their motors, moves their heads, and looks for new disks. A drive has registers of one bit, which it chooses by the
@@ -25,6 +25,12 @@
     ;; The data of the upper head.
     ;; Also: RDDATA1 (INSIDEMAC3)
     HEAD_1 = 3
+    .if FDHD_ROM
+    ;; The drive is a SuperDrive, which reads and writes MFM too.
+    SUPER_DRIVE = 5
+    ;; The drive is set for MFM (<DriveCommand::SET_MFM>).
+    IS_MFM = 7
+    .endif
     ;; The heads are not stepping.
     ;; Also: STEP (INSIDEMAC3)
     STEP_DONE = 4
@@ -49,10 +55,12 @@
     NO_DRIVE = $0D
     ;; The disk has been changed since <DriveCommand::CLEAR_CHANGED>. Only the Macintosh SE's driver asks.
     CHANGED = $0C
-    ;; The motor's tachometer: 60 pulses for each turn.
+    ;; The motor's tachometer: 60 pulses for each turn. A SuperDrive that is set for MFM gives one pulse for each turn
+    ;; here, the index.
     ;; Also: TACH (INSIDEMAC3)
     TACHOMETER = $0E
-    ;; The drive regulates its speed itself, and has <DriveLine::NOT_READY>.
+    ;; The drive regulates its speed itself, and has <DriveLine::NOT_READY>. A SuperDrive says here that its disk isn't
+    ;; one of high density.
     OWN_SPEED = $0F
 .endenum
 
@@ -67,6 +75,12 @@
     CLEAR_CHANGED = 3
     ;; Moves the heads by a track.
     STEP = 4
+    .if FDHD_ROM
+    ;; Sets a SuperDrive for MFM.
+    SET_MFM = 6
+    ;; Sets a SuperDrive for GCR, the disks of 400 and 800 KB.
+    SET_GCR = 7
+    .endif
     ;; Turns the motor on.
     TURN_MOTOR_ON = 8
     ;; Turns the motor off.
@@ -108,6 +122,15 @@ READY_LOOKS = 1000
 
 ;; How long such a drive takes to be ready for its first track, in tenths of a millisecond.
 NEW_DRIVE_TIME = 8000
+.if FDHD_ROM
+
+;; How long the driver waits once a motor that was off is ready, unless the last request for data was a read: 0.6
+;; seconds, in tenths of a millisecond.
+WRITE_MOTOR_TIME = 6000
+
+;; The 68000's instruction NOP.
+NOP_INSTRUCTION = $4E71
+.endif
 
 ;; How often the driver looks whether a step is done, less 1. <FindTrack0> takes one step less at most.
 STEP_LOOKS = 80
@@ -160,6 +183,9 @@ SPEED_DIVIDEND = $04000000
     bsr GetNumber
     lea [DiskVariable::DRIVES,a1],a1
     move.w [0,a1,d1.w],d1
+    .if FDHD_ROM
+    movea.l [DiskVariables].w,a1
+    .endif
     .else
     movea.l [DiskVariables].w,a1
     move.w [DiskVariable::DRIVE,a1],d1
@@ -167,14 +193,21 @@ SPEED_DIVIDEND = $04000000
     add.w d1,d1
     move.w [DriveRecords - 2,pc,d1.w],d1
     .if SE_ROM
+    .if FDHD_ROM = 0
     movea.l [DiskVariables].w,a1
+    .endif
     rts
     GetNumber:
     movea.l [DiskVariables].w,a1
     move.w [DiskVariable::DRIVE,a1],d1
     cmpi.w #LAST_DRIVE_NUMBER,d1
+    .if FDHD_ROM
+    bls Double
+    moveq #LAST_DRIVE_NUMBER,d1
+    .else
     ble Double
     move.w #LAST_DRIVE_NUMBER,d1
+    .endif
     Double:
     add.w d1,d1
     .endif
@@ -182,15 +215,19 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Sets a drive's lines, for a register or a command.
-;; In: d0 = one of <DriveLine> or <DriveCommand>, a byte
-;; Out: d0 = 0, a byte, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a
-;;   word
+;; In: d0 = one of <DriveLine> or <DriveCommand>, a byte, in the Macintosh SE FDHD a word
+;; Out: d0 = 0, a byte, but as it was if the Macintosh SE FDHD's SWIM is an ISM, a0 = the IWM, a1 = <DiskVariables>, a2
+;;   = the VIA, d1 = the drive's record in A1's variables, a word
 ;; Keeps: d2-d7, a3-a7
 .proc SetDriveLine
     .if SE_ROM
     bsr PointToDrive::ByNumber
     .else
     bsr PointToDrive
+    .endif
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bmi.w SetIsmDriveLine
     .endif
 
     ; CA0 and CA1 stay on while SEL changes, so that the drive doesn't see some other register in between.
@@ -224,7 +261,7 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Reads one of a drive's registers.
-;; In: d0 = one of <DriveLine>, a byte
+;; In: d0 = one of <DriveLine>, a byte, in the Macintosh SE FDHD a word
 ;; Out: d0 = its value in bit 7, a byte, negative = set for 1, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA,
 ;;   d1 = the drive's record in A1's variables, a word
 ;; Keeps: d2-d7, a3-a7
@@ -232,10 +269,14 @@ SPEED_DIVIDEND = $04000000
     bsr SetDriveLine
 
     ;; Reads the register that the lines are set for.
-    ;; In: a0 = the IWM
+    ;; In: a0 = the IWM, and in the Macintosh SE FDHD a1 = <DiskVariables>
     ;; Out: d0 = its value in bit 7, a byte, negative = set for 1
     ;; Keeps: d1-d7, a0-a7
     Again:
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bmi.w ReadIsmDriveLine
+    .endif
     move sr,-[a7]
     ori #INTERRUPTS_HELD,sr
     tst.b [Iwm::Q6_ON,a0]
@@ -247,17 +288,21 @@ SPEED_DIVIDEND = $04000000
 .endproc
 
 ;; Has a drive do something.
-;; In: d0 = one of <DriveCommand>, a byte
-;; Out: d0 = 0, a byte, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a
-;;   word
+;; In: d0 = one of <DriveCommand>, a byte, in the Macintosh SE FDHD a word
+;; Out: d0 = 0, a byte, but as it was if the Macintosh SE FDHD's SWIM is an ISM, a0 = the IWM, a1 = <DiskVariables>, a2
+;;   = the VIA, d1 = the drive's record in A1's variables, a word
 ;; Keeps: d2-d7, a3-a7
 .proc CommandDrive
     bsr SetDriveLine
 
     ;; Has a drive do what the lines are set for, with a pulse on LSTRB.
-    ;; In: a0 = the IWM
+    ;; In: a0 = the IWM, and in the Macintosh SE FDHD a1 = <DiskVariables>
     ;; Keeps: d0-d7, a0-a7
     Again:
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bmi.w PulseIsmDriveLine
+    .endif
     move sr,-[a7]
     ori #INTERRUPTS_HELD,sr
     tst.b [Iwm::STROBE_ON,a0]
@@ -412,8 +457,8 @@ SlowerBytes:
 ;; Moves the heads to a track, and waits until they have settled and the speed is right.
 ;; In: d6 = the track, 0 to 79, a word, DiskVariable::SPEED_WAIT = how long the speed takes yet
 ;; Out: d0 = the track, or one of the errors, a word, negative = set for an error, a1 = <DiskVariables>, d1-d2, d5, d7,
-;;   a0, a2, a4-a6 = changed
-;; Keeps: d3-d4, d6, a3
+;;   a0, a2, a4-a6 = changed, in the Macintosh SE FDHD d4 too
+;; Keeps: d3, d6, a3
 .proc MoveHeads
     movea.l [a7]+,a6
     bsr.w PointToDrive::Record
@@ -422,6 +467,30 @@ SlowerBytes:
     bsr.w GoToTrack0
     move.w d0,d7
     bra Moved
+    .if FDHD_ROM
+
+    ; D5 is how many steps there are, less 1. All go the same way.
+    Known:
+    moveq #DriveCommand::STEP_INWARD,d0
+    move.w d6,d5
+    sub.w d7,d5
+    beq WaitForSpeed
+    bgt SetDirection
+    moveq #DriveCommand::STEP_OUTWARD,d0
+    neg.w d5
+    SetDirection:
+    bsr.w CommandDrive
+    moveq #ERROR_STEP,d7
+    subq.w #1,d5
+    NextStep:
+    moveq #DriveLine::STEP_DONE,d0
+    bsr.w ReadDriveLine
+    bpl Moved
+    bsr.w CommandDrive::Again
+    bsr WaitStep
+    dbf d5,NextStep
+    move.w d6,d7
+    .else
     Known:
     cmp.w d6,d7
     beq WaitForSpeed
@@ -447,16 +516,27 @@ SlowerBytes:
     bsr.w CommandDrive::Again
     bsr WaitStep
     bra NextStep
+    .endif
     Moved:
     bsr.w PointToDrive::Record
     move.w d7,[DriveRecord::TRACK,a1,d1.w]
+    .if FDHD_ROM
+
+    ; The ISM's parameters go by the track.
+    tst.b [DiskVariable::IS_ISM,a1]
+    bpl Settle
+    bsr.w SetIsmParameters
+    beq Settle
+    move.w d0,d7
+    Settle:
+    .endif
     move.w [DiskVariable::SETTLE_TIME,a1],d0
     moveq #NEW_SETTLE_TIME,d2
-    bsr.w WaitUntilReady
+    NearCall WaitUntilReady
     WaitForSpeed:
     move.w [DiskVariable::SPEED_WAIT,a1],d0
     moveq #0,d2
-    bsr.w WaitUntilReady
+    NearCall WaitUntilReady
     move.w d7,d0
     jmp [a6]
 .endproc
@@ -466,11 +546,19 @@ SlowerBytes:
 .proc WaitStep
     move.w [DiskVariable::STEP_TIME,a1],d0
     bsr WaitOldDrive
+    .if FDHD_ROM
+    moveq #STEP_LOOKS,d2
+    .else
     moveq #STEP_LOOKS,d5
+    .endif
     LookAgain:
     moveq #DriveLine::STEP_DONE,d0
     bsr.w ReadDriveLine
+    .if FDHD_ROM
+    dbmi d2,LookAgain
+    .else
     dbmi d5,LookAgain
+    .endif
     rts
 .endproc
 
@@ -479,6 +567,12 @@ SlowerBytes:
 ;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = how long, in tenths of a millisecond, a word
 .proc WaitOldDrive
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
+    .if FDHD_ROM
+    bmi NoWait
+    addq.w #4,a7
+    tst.w d0
+    bne StartWait
+    .else
     bpl OldDrive
     rts
     OldDrive:
@@ -486,6 +580,7 @@ SlowerBytes:
     tst.w d0
     beq NoWait
     bra StartWait
+    .endif
     NoWait:
     rts
 .endproc
@@ -512,8 +607,17 @@ SlowerBytes:
     jmp [a4]
 .endproc
 
-;; Goes to <WaitWithTimer> through <DiskWaitVector>.
+;; Goes to <WaitWithTimer> through <DiskWaitVector>. The Macintosh SE FDHD goes there at once, unless the vector's
+;; routine starts with NOP: so a routine that a program made for an older ROM's driver isn't called, but one that knows
+;; this ROM is.
 .proc StartWait
+    .if FDHD_ROM
+    move.l a0,-[a7]
+    movea.l [DiskWaitVector].w,a0
+    cmpi.w #NOP_INSTRUCTION,[a0]
+    movea.l [a7]+,a0
+    bne WaitWithTimer
+    .endif
     move.l [DiskWaitVector].w,-[a7]
     rts
 .endproc
@@ -578,8 +682,12 @@ SlowerBytes:
     ; Calls the trap's routine, and not the trap.
     movea.l [SystemTable + 4 * PRIME_TIME_TRAP].w,a1
     jsr [a1]
+    .if FDHD_ROM
+    bra.w PointToDrive::Record
+    .else
     bsr.w PointToDrive::Record
     rts
+    .endif
 .endproc
 
 ;; The driver's task of the <TimeManager>: goes on where the driver waits, at <DiskResume>, with 0 in D0.
@@ -620,18 +728,26 @@ SlowerBytes:
     rts
 .endproc
 
-;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0.
+;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0. The Macintosh SE FDHD makes the SWIM an ISM
+;; or an IWM first, as the disk needs it, and turns the motor on.
 ;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the
-;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed. For <ERROR_IWM> it doesn't return: D1
-;;   is odd then, and writing the track with it is an address error. The Macintosh SE doesn't have that mistake
-;; Keeps: d3-d4, d6, a3, a6
+;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed, in the Macintosh SE FDHD d4 too. For
+;;   <ERROR_IWM> it doesn't return: D1 is odd then, and writing the track with it is an address error. The Macintosh SE
+;;   doesn't have that mistake
+;; Keeps: d3, d6, a3, a6
 .proc FindTrack0
     movea.l [a7]+,a5
     .if SE_ROM
     bsr.w PointToDrive::ByNumber
     bsr.w ForgetCachedTrack
+    .if FDHD_ROM
+    bsr.w ChooseDiskChip
+    bne Done
+    bsr.w TurnMotorOn::AndWait
+    .else
     bsr SetIwmMode
     bne Done
+    .endif
     .else
     bsr.w PointToDrive
     bsr ForgetCachedTrack
@@ -668,6 +784,10 @@ SlowerBytes:
     .endif
     ModeRight:
     moveq #STEP_LOOKS,d7
+    .if FDHD_ROM
+    moveq #DriveCommand::STEP_OUTWARD,d0
+    bsr.w CommandDrive
+    .endif
     NextStep:
     move.w [DiskVariable::STEP_TIME,a1],d0
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
@@ -678,8 +798,10 @@ SlowerBytes:
     moveq #DriveLine::NOT_TRACK_0,d0
     bsr.w ReadDriveLine
     bpl AtTrack0
+    .if FDHD_ROM = 0
     moveq #DriveCommand::STEP_OUTWARD,d0
     bsr.w CommandDrive
+    .endif
     moveq #DriveLine::STEP_DONE,d0
     bsr.w ReadDriveLine
     bpl NoStep
@@ -688,11 +810,19 @@ SlowerBytes:
     beq Done
     bsr.w CommandDrive::Again
     bra NextStep
+    .if FDHD_ROM
+    NoStep:
+    moveq #ERROR_STEP,d0
+    bra Done
+    AtTrack0:
+    moveq #0,d0
+    .else
     AtTrack0:
     moveq #0,d0
     bra Done
     NoStep:
     moveq #ERROR_STEP,d0
+    .endif
 
     ; An error is below 0, so the track isn't known then.
     Done:
@@ -702,18 +832,29 @@ SlowerBytes:
 
 .if SE_ROM
 ;; Sets the IWM's mode, if it hasn't got it, and turns the drive's motor on again after that. By a mistake it doesn't
-;; wait for the motor, as the wait returns here at once, and the next wait takes its place.
+;; wait for the motor, as the wait returns here at once, and the next wait takes its place. In the Macintosh SE FDHD the
+;; motor is left to the caller.
 ;; In: a0 = the IWM, a1 = <DiskVariables>
 ;; Out: zero = set when it has the mode, or otherwise d0 = <ERROR_IWM>, d0, d2 = changed, and when it has turned the
 ;;   motor on, d1, d5, a0, a2, a4 too
 ;; Keeps: d3-d4, d6-d7, a1, a3, a5-a7
 .proc SetIwmMode
     tst.b [Iwm::Q6_ON,a0]
+    .if FDHD_ROM
+    moveq #IWM_MODE,d0
+    and.b [Iwm::Q7_OFF,a0],d0
+    .else
     move.b [Iwm::Q7_OFF,a0],d0
+    .endif
     tst.b [Iwm::Q6_OFF,a0]
+    .if FDHD_ROM
+    cmpi.b #SE_IWM_MODE,d0
+    beq ModeSet
+    .else
     andi.b #IWM_MODE,d0
     cmpi.b #SE_IWM_MODE,d0
     beq Return
+    .endif
     moveq #IWM_MODE_TRIES,d2
     swap d2
     TryMode:
@@ -724,10 +865,17 @@ SlowerBytes:
 
     ; The mode can only be set when the drive is off.
     tst.b [Iwm::Q6_ON,a0]
+    .if FDHD_ROM
+    moveq #IWM_MODE | 1 << IWM_DRIVE_ON_BIT,d0
+    and.b [Iwm::Q7_OFF,a0],d0
+    bclr #IWM_DRIVE_ON_BIT,d0
+    bne TryMode
+    .else
     move.b [Iwm::Q7_OFF,a0],d0
     btst #IWM_DRIVE_ON_BIT,d0
     bne TryMode
     andi.b #IWM_MODE,d0
+    .endif
     cmpi.b #SE_IWM_MODE,d0
     beq ModeSet
     move.b #SE_IWM_MODE,[Iwm::Q7_ON,a0]
@@ -735,7 +883,9 @@ SlowerBytes:
     bra TryMode
     ModeSet:
     tst.b [Iwm::Q6_OFF,a0]
+    .if FDHD_ROM = 0
     bsr TurnMotorOn::AndWait
+    .endif
     moveq #0,d0
     Return:
     rts
@@ -744,7 +894,8 @@ SlowerBytes:
 
 ;; Has the drive's motor go off after a while, or at once.
 ;; In: d0 = after how many half seconds, or 0, a word
-;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word; for 0: d0 = 0, a0 = the IWM, a2 = the VIA
+;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word; for 0: d0 = 0, or 9 if the
+;;   Macintosh SE FDHD's SWIM is an ISM, a0 = the IWM, a2 = the VIA
 ;; Keeps: d2-d7, a3-a7
 .proc TurnMotorOff
     bsr.w PointToDrive::Record
@@ -755,6 +906,9 @@ SlowerBytes:
     Now:
     moveq #DriveCommand::TURN_MOTOR_OFF,d0
     bsr.w CommandDrive
+    .if FDHD_ROM
+    move.b #IsmMode::MOTOR_ON,[Ism::CLEAR_MODE,a0]
+    .endif
     tst.b [Iwm::MOTOR_OFF,a0]
     rts
 .endproc
@@ -775,6 +929,8 @@ SlowerBytes:
 .endif
 
 ;; Selects the drive and turns its motor on, without waiting for a drive that doesn't regulate its speed itself.
+;; But the Macintosh SE FDHD waits 0.6 seconds more for any motor that was off, unless the last request for data was a
+;; read. Formatting, verifying and ejecting go by that one too.
 .proc TurnMotorOn
     moveq #0,d0
     bra WithTime
@@ -787,15 +943,47 @@ SlowerBytes:
     WithTime:
     move.w d0,d2
     bsr SelectDrive
+    .if FDHD_ROM
+
+    ; Sets a SuperDrive for the disk's kind. If it was set for the other one, bit 7 of D5 gets set, and the motor counts
+    ; as off, as it takes another speed.
+    move.b [DriveRecord::SUPER_DRIVE,a1,d1.w],d5
+    bpl KindSet
+    moveq #DriveLine::IS_MFM,d0
+    bsr.w ReadDriveLine
+    move.b d0,-[a7]
+    moveq #DriveCommand::SET_GCR,d0
+    move.b [DriveRecord::MFM,a1,d1.w],d5
+    bpl SetKind
+    moveq #DriveCommand::SET_MFM,d0
+    SetKind:
+    bsr.w CommandDrive
+    move.b [a7]+,d0
+    eor.b d0,d5
+    KindSet:
+    .endif
     moveq #DriveLine::MOTOR_IS_OFF,d0
     bsr.w ReadDriveLine
+    .if FDHD_ROM
+    or.b d5,d0
+    .endif
     bpl IsOn
 
     ; <DriveCommand::TURN_MOTOR_ON> has the same lines.
     bsr.w CommandDrive::Again
     move.w d2,d0
     move.w #NEW_MOTOR_TIME,d2
+    .if FDHD_ROM
+    move.l [a7]+,d4
+    bsr.w WaitUntilReady
+    move.l d4,-[a7]
+    cmpi.b #READ_CALL,[DiskVariable::CALL + 1,a1]
+    beq IsOn
+    move.w #WRITE_MOTOR_TIME,d0
+    bra.w StartWait
+    .else
     bra.w WaitUntilReady
+    .endif
     IsOn:
     rts
 .endproc
@@ -816,6 +1004,15 @@ SlowerBytes:
     ;; Out: d0 = changed
     ;; Keeps: d1-d7, a0-a7
     Select:
+    .if FDHD_ROM
+
+    ; As <StartWait> does it.
+    move.l a0,-[a7]
+    movea.l [SelectDriveVector].w,a0
+    cmpi.w #NOP_INSTRUCTION,[a0]
+    movea.l [a7]+,a0
+    bne ChooseDrive
+    .endif
     move.l [SelectDriveVector].w,-[a7]
     rts
 .endproc
@@ -835,19 +1032,36 @@ SlowerBytes:
     cmp.w [DiskVariable::DRIVE,a1],d0
     beq Select
     moveq #0,d0
+    .if FDHD_ROM
+    bsr.w TurnMotorOff
+    .else
     bsr TurnMotorOff
+    .endif
     Select:
     clr.w [DiskVariable::MOTOR_TIME,a1]
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bmi.w ChooseIsmDrive
+    .endif
     .if SE_ROM
     cmpi.w #DiskVariable::SECOND_DRIVE,d1
     bgt External
+    .if FDHD_ROM = 0
     bset #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    .endif
     .endif
     cmpi.w #DiskVariable::FIRST_DRIVE,d1
     .if SE_ROM
     beq Internal
     bclr #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    .if FDHD_ROM
+    bra LineSet
     Internal:
+    bset #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    LineSet:
+    .else
+    Internal:
+    .endif
     .else
     bne External
     .endif
@@ -1030,10 +1244,14 @@ SpeedLimits:
     move sr,-[a7]
     movem.l d1-d7/a0-a6,-[a7]
     moveq #4,d0
-    bsr.w StartPolling
+    FarCall StartPolling
     moveq #DriveLine::TACHOMETER,d0
     bsr.w SetDriveLine
+    .if FDHD_ROM
+    movea.l [IwmAddress].w,a0
+    .else
     lea [IwmBase],a0
+    .endif
     tst.b [Iwm::Q6_ON,a0]
     moveq #-1,d1
     moveq #TIMER_2_BIT,d3
@@ -1182,6 +1400,9 @@ SpeedLimits:
     cmpi.w #FIRST_HARD_DISK,d3
     ble NextDrive
     DrivesDone:
+    .if FDHD_ROM
+    move.b #IsmMode::MOTOR_ON,[Ism::CLEAR_MODE,a0]
+    .endif
     tst.b [Iwm::MOTOR_OFF,a0]
     Done:
     move [a7]+,sr
@@ -1229,8 +1450,12 @@ SpeedLimits:
     bpl Done
 
     ; Another one: the event with an error in the message's high word.
+    .if FDHD_ROM
+    moveq #-1,d0
+    .else
     moveq #0,d0
     subq.l #1,d0
+    .endif
     move.w [DiskVariable::DRIVE,a1],d0
     movea.w #DISK_INSERTED,a0
     Trap PostEvent
@@ -1245,8 +1470,16 @@ SpeedLimits:
     .endif
 
     ; A hard disk says with CA1 alone whether it has a disk.
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bpl AskByIwm
+    move.b #IsmPhase::DIRECTIONS | IsmPhase::CA1,[Ism::WRITE_PHASE,a0]
+    bra Ask
+    AskByIwm:
+    .endif
     tst.b [a0]
     tst.b [Iwm::CA2_OFF,a0]
+    Ask:
     bsr.w ReadDriveLine::Again
     bmi HasDisk
     .if SE_ROM
@@ -1265,10 +1498,17 @@ SpeedLimits:
     HasDisk:
     .if SE_ROM
     bsr WasDiskChanged
+    .if FDHD_ROM
+    moveq #DISK_INSERTED,d0
+    movea.l d0,a0
+    .else
     moveq #0,d0
+    .endif
     move.w [DiskVariable::DRIVE,a1],d0
     .endif
+    .if FDHD_ROM = 0
     movea.w #DISK_INSERTED,a0
+    .endif
     .if SE_ROM = 0
     move.l d3,d0
     .endif
@@ -1281,3 +1521,29 @@ SpeedLimits:
     Done:
     rts
 .endproc
+
+.if SE_ROM
+;; Checks if a drive's disk was changed, and has the drive forget it.
+;; In: a0-a2, d1 = as <PointToDrive> gives them
+;; Out: d0 = -1, a word, if it was, negative = set for that
+;; Keeps: d1-d7, a0-a7
+.proc WasDiskChanged
+    .if FDHD_ROM
+    tst.b [DriveRecord::TWO_HEADS,a1,d1.w]
+    bpl Return
+    .endif
+    moveq #DriveLine::CHANGED,d0
+    bsr.w ReadDriveLine
+    bpl Return
+    moveq #DriveCommand::CLEAR_CHANGED,d0
+    bsr.w CommandDrive
+    .if FDHD_ROM
+    moveq #-1,d0
+    .else
+    moveq #0,d0
+    subq.w #1,d0
+    .endif
+    Return:
+    rts
+.endproc
+.endif

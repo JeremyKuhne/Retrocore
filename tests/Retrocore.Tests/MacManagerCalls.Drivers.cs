@@ -240,6 +240,40 @@ internal sealed partial class MacManagerCalls
     }
 
     /// <summary>
+    ///  Formats a 1.4 MB disk with the Macintosh SE FDHD's driver, writes to it, reads that back, and asks what the drive
+    ///  and its disk are.
+    /// </summary>
+    /// <param name="drive">The drive's number.</param>
+    public void UseHighDensityDisk(int drive)
+    {
+        const int Blocks = 2880;
+        uint second = _calls.Bytes(new byte[1024]);
+
+        // The first call finds out what the disk is, which formatting it goes by.
+        Drive("Read", DiskDriver, buffer: second, count: 512, drive: drive).Should().Be(0);
+        Control(DiskDriver, 6, [1], drive).Should().Be(0);
+        Control(DiskDriver, 5, [], drive).Should().Be(0);
+
+        byte[] data = [.. Enumerable.Range(0, 1024).Select(index => (byte)(index * 7))];
+        uint first = _calls.Bytes(data);
+        foreach (uint block in (uint[])[17, Blocks - 2])
+        {
+            Drive("Write", DiskDriver, buffer: first, count: 1024, position: block * 512, drive: drive).Should().Be(0);
+            Drive("Read", DiskDriver, buffer: second, count: 1024, position: block * 512, drive: drive).Should().Be(0);
+            _calls.BytesAt(second, 1024).Should().Equal(data);
+        }
+
+        uint status = _calls.Bytes(new byte[8]);
+        uint formats = _calls.Bytes(new byte[8]);
+        Status(DiskDriver, 6, status, drive, [4, Hi(formats), Lo(formats)]).Should().Be(0);
+        _calls.At(status).Should().Be(1, "it has one format, and the 4 are what there is room for");
+        _calls.LongAt(formats).Should().Be(Blocks);
+        Status(DiskDriver, 10, status, drive).Should().Be(0);
+        _calls.BytesAt(status, 4).Should().Equal([0xFF, 0xFF, 0xFF, 0xFF], "a SuperDrive, MFM, high density and a SWIM");
+        Control(DiskDriver, 23, [], drive).Should().Be(0);
+    }
+
+    /// <summary>
     ///  Writes to a Hard Disk 20 with the disks' driver, reads that back, has the disk check itself, and fails to read
     ///  past its end. It must come before <see cref="UseDisks"/>, which closes the driver.
     /// </summary>
@@ -319,22 +353,28 @@ internal sealed partial class MacManagerCalls
         uint request = _calls.Bytes(new byte[80]);
         _calls.SetLong(request + 22, (uint)(drive << 16 | (driver & 0xFFFF)));
         BinaryPrimitives.WriteInt16BigEndian(machine.Bus.Ram[((int)request + 26)..], (short)code);
+        SetParameters(request, parameters);
+        return (short)_calls.Registers(Trap("Control"), request).D0;
+    }
+
+    // Puts the words of a control or status call into its request.
+    private void SetParameters(uint request, int[] parameters)
+    {
         for (int index = 0; index < parameters.Length; index++)
         {
             BinaryPrimitives.WriteUInt16BigEndian(
                 machine.Bus.Ram[((int)request + 28 + 2 * index)..],
                 (ushort)parameters[index]);
         }
-
-        return (short)_calls.Registers(Trap("Control"), request).D0;
     }
 
     // Gets the first 6 bytes of what a driver tells.
-    private int Status(int driver, int code, uint to, int drive = 0)
+    private int Status(int driver, int code, uint to, int drive = 0, params int[] parameters)
     {
         uint request = _calls.Bytes(new byte[80]);
         _calls.SetLong(request + 22, (uint)(drive << 16 | (driver & 0xFFFF)));
         BinaryPrimitives.WriteInt16BigEndian(machine.Bus.Ram[((int)request + 26)..], (short)code);
+        SetParameters(request, parameters);
         int error = (short)_calls.Registers(Trap("Status"), request).D0;
         machine.Bus.Ram.Slice((int)request + 28, 6).CopyTo(machine.Bus.Ram[(int)to..]);
         return error;

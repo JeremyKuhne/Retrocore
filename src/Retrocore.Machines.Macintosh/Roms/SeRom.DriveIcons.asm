@@ -1,21 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh SE ROM: the disk drives' icons ($435608-$435ABF)
-
-;; Checks if a drive's disk was changed, and has the drive forget it.
-;; In: a0-a2, d1 = as <PointToDrive> gives them
-;; Out: d0 = -1, a word, if it was, negative = set for that
-;; Keeps: d1-d7, a0-a7
-.proc WasDiskChanged
-    moveq #DriveLine::CHANGED,d0
-    bsr.w ReadDriveLine
-    bpl Return
-    moveq #DriveCommand::CLEAR_CHANGED,d0
-    bsr.w CommandDrive
-    moveq #0,d0
-    subq.w #1,d0
-    Return:
-    rts
-.endproc
+;; Macintosh SE ROM: the disk drives' icons ($43561C-$435ABF, or $43D87E-$43DD35 in the SE FDHD's)
 
 ;; What <DriveDescriptions> has of a drive, as offsets.
 .enum DriveDescription
@@ -35,6 +19,15 @@ DriveDescriptions:
     .dbyt FloppyIcon - DriveDescriptions, FloppyIcon - DriveDescriptions, $0507
     .dbyt FloppyIcon - DriveDescriptions, FloppyIcon - DriveDescriptions, $0D07
 
+;; The low byte of <DiskControl::DRIVE_INFO> for a drive with one head and 400 KB.
+DRIVE_OF_400_KB = 2
+
+.if FDHD_ROM
+;; The low byte of <DiskControl::DRIVE_INFO> for a SuperDrive on a SWIM.
+DRIVE_OF_1440_KB = 4
+.endif
+
+.if FDHD_ROM = 0
 ;; The control call <DiskControl::MEDIA_ICON> of a disk drive.
 ;; In: a0 = the request, an <IoParam>
 .proc GetMediaIcon
@@ -82,9 +75,6 @@ GiveDriveInfo:
 DriveInfoGiven:
     bra.w EndDiskCall::End
 
-;; The low byte of <DiskControl::DRIVE_INFO> for a drive with one head and 400 KB.
-DRIVE_OF_400_KB = 2
-
 ;; Finds a drive's description.
 ;; Out: a3 = its entry in <DriveDescriptions>, d0 = 0, or <ERROR_STATUS> if there is no such drive, zero = set for 0,
 ;;   a1 = <DiskVariables>, d1 = the drive's record in them, a word
@@ -115,6 +105,7 @@ DRIVE_OF_400_KB = 2
     moveq #ERROR_STATUS,d0
     rts
 .endproc
+.endif
 
 ;; A disk's icon, 32 lines of 32 points, its mask, and an empty string.
 FloppyIcon:
@@ -203,3 +194,100 @@ UpperDriveIcon:
     .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $07FF, $FFE0
     .dbyt $07FF, $FFE0, $07FF, $FFE0, $07FF, $FFE0, $03FF, $FFC0
     .dbyt 0 ; an empty string
+
+.if FDHD_ROM
+;; The control call <DiskControl::MEDIA_ICON> of a disk drive.
+;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = 0, or an
+;;   error to end with, a word, and zero = set for 0
+.proc GetMediaIcon
+    bne DriveInfoGiven
+    bsr FindDescription
+    move.w [a3],d0
+    movea.l [DiskVariable::ICONS,a1],a3
+    bclr #0,d0
+    beq PlaceKnown
+    lea [DriveDescriptions,pc],a3
+    PlaceKnown:
+    add.l a3,d0
+    bra GiveDriveInfo
+.endproc
+
+;; The control call <DiskControl::ICON> of a disk drive, as <GetMediaIcon> does it.
+.proc GetDriveIcon
+    bne DriveInfoGiven
+    bsr FindDescription
+    move.w [DriveDescription::ICON,a3],d0
+    movea.l [DiskVariable::ICONS,a1],a3
+    bclr #0,d0
+    beq PlaceKnown
+    lea [DriveDescriptions,pc],a3
+    PlaceKnown:
+    add.l a3,d0
+    bra GiveDriveInfo
+.endproc
+
+;; The control call <DiskControl::DRIVE_INFO>.
+;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = 0, or an
+;;   error to end with, a word, and zero = set for 0
+.proc GetDriveInfo
+    bne DriveInfoGiven
+    bsr FindDescription
+    move.w [DriveDescription::INFO,a3],d0
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    bge GiveDriveInfo
+    tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
+    bmi NotOld
+    move.b #DRIVE_OF_400_KB,d0
+    bra GiveDriveInfo
+    NotOld:
+    tst.b [DriveRecord::SUPER_DRIVE,a1,d1.w]
+    bpl GiveDriveInfo
+    move.b #DRIVE_OF_1440_KB,d0
+.endproc
+
+;; Ends one of the three calls with its result.
+;; In: d0 = the result, a long, a0 = the request, an <IoParam>
+GiveDriveInfo:
+    move.l d0,[IoParam::CONTROL_PARAMETERS,a0]
+    moveq #0,d0
+
+;; Ends one of the three calls.
+;; In: d0 = 0, or the error, a word
+DriveInfoGiven:
+    bra.w EndIconCall
+
+;; Finds a drive's description.
+;; In: a1 = <DiskVariables>
+;; Out: a3 = its entry in the table at <DiskVariable::ICONS>, d0 = its place there, a word
+;; Keeps: d1-d7, a0-a2, a4-a7
+.proc FindDescription
+    move.w [DiskVariable::DRIVE,a1],d0
+    add.w d0,d0
+    lea [DiskVariable::DRIVES,a1],a3
+    move.w [0,a3,d0.w],d0
+    subq.w #1,d0
+
+    ; By six bytes.
+    add.w d0,d0
+    movea.w d0,a3
+    add.w d0,d0
+    add.w a3,d0
+    movea.l [DiskVariable::ICONS,a1],a3
+    adda.w d0,a3
+    rts
+.endproc
+
+;; Sets <DiskVariable::ICONS> to the ROM's icons.
+;; In: a0 = <DiskVariables>
+;; Out: a2 = changed
+;; Keeps: d0-d7, a0-a1, a3-a7
+.proc SetIcons
+    lea [DriveDescriptions,pc],a2
+    move.l a2,[DiskVariable::ICONS,a0]
+    rts
+.endproc
+
+;; Ends a call as <EndDiskCall::End> does, in the driver's first part.
+EndIconCall:
+    jmp [FirstPart::EndDiskCall].l
+.endif

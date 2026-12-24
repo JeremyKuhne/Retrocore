@@ -314,7 +314,7 @@ format. `media new` alone lists the kinds:
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
-| `mac400`, `mac800` | Macintosh floppy disks: 400K, MFS, and 800K, HFS | IMG, DSK, DC42 | 27 characters | |
+| `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42 | 27 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 

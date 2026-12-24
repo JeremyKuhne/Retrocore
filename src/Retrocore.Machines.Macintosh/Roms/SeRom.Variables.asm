@@ -179,3 +179,17 @@ TextWidthVector = $079C
 
 ;; How to print, a byte, whose low 2 bits have the <PrintRecord::METHOD> of the document that is printed.
 PrintMethod = $0946
+
+.if FDHD_ROM
+
+; The vectors for disks in MFM of the Macintosh SE FDHD.
+
+;; The routine that reads a sector's address in MFM, <FindMfmAddress::Find>.
+FindMfmAddressVector = $0680
+
+;; The routine that reads a sector's data in MFM, <ReadMfmSector::Read>.
+ReadMfmSectorVector = $0684
+
+;; The routine that writes a sector's data in MFM, <WriteMfmSector::Write>.
+WriteMfmSectorVector = $0688
+.endif

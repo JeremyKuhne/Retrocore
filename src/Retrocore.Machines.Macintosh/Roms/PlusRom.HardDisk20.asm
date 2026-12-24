@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus and SE ROMs: the disk's driver, the Hard Disk 20 ($4194D6-$419D97 and $4363B6-$436C87)
+;; Macintosh Plus and SE ROMs: the disk's driver, the Hard Disk 20 ($4194D6-$419D97, $4363B6-$436C87 and
+;; $4362EC-$436BC5)
 ;;
 ;; What the driver (PlusRom.SonyDriver.asm) does for hard disks that are connected as the external disk drive is. They
 ;; take whole messages over the IWM, and find the sectors themselves.
@@ -346,7 +347,9 @@ RESTART_TIME = 20000
     .if SE_ROM
     andi.b #COMMAND_MASK,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
     .endif
+    .if FDHD_ROM = 0
     tst.b [DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
+    .endif
     bne Counted
     exg d6,d7
     Counted:
@@ -545,7 +548,7 @@ RESTART_TIME = 20000
     tst.b [Iwm::CA1_OFF,a0]
     tst.b [a3]
     moveq #HardDiskError::NO_START,d0
-    moveq #1,d6
+    moveq #1 + FDHD_ROM * 1,d6
     swap d6
     WaitMark:
     subq.l #1,d6
@@ -793,7 +796,11 @@ RESTART_TIME = 20000
     tst.b [a0]
     movem.l [a7]+,d1-d7/a1/a4-a6
     move [a7]+,sr
+    .if FDHD_ROM
+    tst.w d0
+    .else
     tst.b d0
+    .endif
     rts
 .endproc
 
@@ -884,7 +891,7 @@ RESTART_TIME = 20000
     moveq #-1,d7
     movea.l a4,a1
     Settle:
-    moveq #4,d0
+    moveq #4 + FDHD_ROM * 12,d0
     WaitABit:
     dbf d0,WaitABit
     move.l d6,d0
@@ -1092,7 +1099,11 @@ RESTART_TIME = 20000
     tst.b [a0]
     movem.l [a7]+,d1-d7/a1/a4-a6
     move [a7]+,sr
+    .if FDHD_ROM
+    tst.w d0
+    .else
     tst.b d0
+    .endif
     rts
 .endproc
 
@@ -1108,7 +1119,9 @@ RESTART_TIME = 20000
 ;;   changed
 .proc ResetHardDisk
     movea.l [a7]+,a3
-    .if SE_ROM
+    .if FDHD_ROM
+    bsr.w ChooseDiskChip
+    .elseif SE_ROM
     bsr.w SetIwmMode
     .endif
     bsr.w SelectDrive
@@ -1155,8 +1168,12 @@ RESTART_TIME = 20000
 .endproc
 
 ;; The control call that gets a hard disk's icon, if it has one.
-;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, in the Macintosh SE FDHD d0 = 0, or an error to
+;;   end with, a word, and zero = set for 0
 .proc GetDiskIcon
+    .if FDHD_ROM
+    bne.w EndDiskCall::End
+    .endif
     btst #DISK_HAS_ICON_BIT,[DriveRecord::ABILITIES,a1,d1.w]
     beq.w EndDiskCall::NoSuchCall
     lea [IconRead,pc],a0
@@ -1183,6 +1200,12 @@ RESTART_TIME = 20000
     .if SE_ROM
     movea.l [IwmAddress].w,a0
     tst.b [Iwm::MOTOR_OFF,a0]
+    .endif
+    .if FDHD_ROM
+    tst.b [DiskVariable::HAS_SWIM,a1]
+    bpl ChipRight
+    bsr.w ChooseDiskChip
+    ChipRight:
     .endif
     bsr.w SelectDrive
     tst.b [a0]
@@ -1241,9 +1264,13 @@ RESTART_TIME = 20000
     andi.b #COMMAND_MASK,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
     .endif
     cmpi.b #DiskCommand::GET_STATE,[DiskVariable::MESSAGE + DiskMessage::COMMAND,a1]
+    .if FDHD_ROM
+    bne.w TransferHardDisk::End
+    .else
     beq GoOn
     bra.w TransferHardDisk::End
     GoOn:
+    .endif
     movea.l [DiskVariable::AFTER_STATE,a1],a0
     tst.w d0
     jmp [a0]

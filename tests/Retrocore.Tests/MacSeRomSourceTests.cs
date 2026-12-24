@@ -3,6 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug;
+using Retrocore.Debug.Language;
+using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
@@ -12,13 +15,13 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources for the Macintosh SE's chips, <c>SeRom.asm</c> and <c>AdbTransceiver.asm</c>, and
-///  the debugger's use of them.
+///  Verifies the SDK's native sources for the chips of the Macintosh SE and SE FDHD, <c>SeRom.asm</c> and
+///  <c>AdbTransceiver.asm</c>, and the debugger's use of them.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins each source's bytes, so no dump is needed. With MAME's <c>macse</c> set in
-///   <c>RETROCORE_MAC_ROMS</c>, they also compare byte for byte, which names the first difference.
+///   A digest pins each source's bytes, so no dump is needed. With MAME's <c>macse</c> and <c>macsefd</c> sets
+///   in <c>RETROCORE_MAC_ROMS</c>, they also compare byte for byte, which names the first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -36,31 +39,38 @@ public sealed class MacSeRomSourceTests
 
     private static readonly string[] s_drivers =
     [
-        "Scsi", "TimeManager", "Sound", "SonyDriver", "SonyDrives", "DriveIcons", "SonySectors", "HardDisk20", "Serial",
-        "SerialCalls"
+        "Scsi", "TimeManager", "Sound", "SonyDriver", "SonyDrives", "DriveIcons", "SonySectors", "SonyWriting",
+        "SonyFormatting", "HardDisk20", "Serial", "SerialCalls"
     ];
 
     /// <summary>
     ///  The ROM's source assembles without diagnostics to Apple's bytes.
     /// </summary>
+    /// <param name="id">The machine, in <see cref="MacRomSources"/>.</param>
+    /// <param name="digest">The bytes' SHA-256.</param>
     [TestMethod]
-    public void RomMatchesItsDigest()
+    [DataRow("macse", "0DEA05180E66FDDB5F5577C89418DE31B97E2D9DC6AFFE84871B031DF8245487")]
+    [DataRow("macsefdhd", "BB0CB4786E2E004B701DDA9BEC475598BC82A4F27EB7B11E6B78DFCEE1434F71")]
+    public void RomMatchesItsDigest(string id, string digest)
     {
-        AssemblyResult result = Rom;
+        AssemblyResult result = MacRomSources.Assembled(id);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlyMemory<byte> bytes = MacDebugTarget.RomBytes(result);
         bytes.Length.Should().Be(MacModel.MacSE.RomSize);
-        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be("0DEA05180E66FDDB5F5577C89418DE31B97E2D9DC6AFFE84871B031DF8245487");
+        Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(digest);
     }
 
     /// <summary>
     ///  With the dump, the ROM's source compares byte for byte.
     /// </summary>
+    /// <param name="id">The machine, in <see cref="MacRomSources"/>.</param>
     [TestMethod]
-    public void RomMatchesTheDump()
+    [DataRow("macse")]
+    [DataRow("macsefdhd")]
+    public void RomMatchesTheDump(string id)
     {
-        ReadOnlySpan<byte> expected = MacRoms.LoadSeDumpOrSkip();
-        ReadOnlySpan<byte> actual = MacDebugTarget.RomBytes(Rom).Span;
+        ReadOnlySpan<byte> expected = MacRoms.LoadSeDumpOrSkip(MacRomSources.Model(id));
+        ReadOnlySpan<byte> actual = MacDebugTarget.RomBytes(MacRomSources.Assembled(id)).Span;
         int first = actual.CommonPrefixLength(expected);
         first.Should().Be(actual.Length, $"the first difference is at ${RomOrigin + (uint)first:X6}");
     }
@@ -129,11 +139,15 @@ public sealed class MacSeRomSourceTests
     ///  settings name the empty second drive, it still starts from this one, as every drive of the disk's driver passes.
     ///  The ROM is the source's own build, so CI needs no dump.
     /// </summary>
+    /// <param name="id">The machine, in <see cref="MacRomSources"/>.</param>
     [TestMethod]
-    public void StartupKeepsWhatItsSourceSays()
+    [DataRow("macse")]
+    [DataRow("macsefdhd")]
+    public void StartupKeepsWhatItsSourceSays(string id)
     {
-        MacintoshMachine machine = new(MacModel.MacSE, MacDebugTarget.RomBytes(Rom).Span, transceiver: MacRoms.LoadTransceiver());
-        MacRomContractChecker checker = CheckStartup(machine, out List<string> names);
+        ReadOnlySpan<byte> rom = MacDebugTarget.RomBytes(MacRomSources.Assembled(id)).Span;
+        MacintoshMachine machine = new(MacRomSources.Model(id), rom, transceiver: MacRoms.LoadTransceiver());
+        MacRomContractChecker checker = CheckStartup(machine, out List<string> names, id);
         machine.Bus.Drives.Internal.Insert((DiskCopyImage)machine.Bus.Drives.Internal.CreateBlank("800K", size: null));
 
         // The ROM waits 15 seconds for a SCSI disk first.
@@ -169,11 +183,14 @@ public sealed class MacSeRomSourceTests
     }
 
     // Checks the routines of the startup, some of which run without a stack and return through A6.
-    private static MacRomContractChecker CheckStartup(MacintoshMachine machine, out List<string> names)
+    private static MacRomContractChecker CheckStartup(
+        MacintoshMachine machine,
+        out List<string> names,
+        string id = "macse")
     {
         string[] withoutStack = ["DrawDigits", "DrawFace", "DrawIcon", "DrawHappyMac", "SetErrorVectors"];
-        names = MacRomSources.Entries("macse", "Start", "SelfTest", "ScsiStart", "Bell");
-        return new(machine, Rom, names.ToDictionary(name => name, name => withoutStack.Contains(name) ? 6 : 7));
+        names = MacRomSources.Entries(id, "Start", "SelfTest", "ScsiStart", "Bell");
+        return new(machine, MacRomSources.Assembled(id), names.ToDictionary(name => name, name => withoutStack.Contains(name) ? 6 : 7));
     }
 
     // Steps until the ROM goes to the program of a disk.
@@ -268,22 +285,29 @@ public sealed class MacSeRomSourceTests
     /// <summary>
     ///  The drivers', the SCSI Manager's and the Time Manager's routines keep what they say, and do what their calls ask.
     /// </summary>
+    /// <param name="id">The machine, in <see cref="MacRomSources"/>.</param>
     [TestMethod]
-    public void DriversKeepWhatTheirSourceSays()
+    [DataRow("macse")]
+    [DataRow("macsefdhd")]
+    public void DriversKeepWhatTheirSourceSays(string id)
     {
         // Those left out wait with a timer's interrupt, or return to another place than they were called from. That is so
         // for the SCSI Manager's calls, which have the caller's address in a frame.
         string[] names =
         [
-            .. MacRomSources.Entries("macse", s_drivers).Except([
+            .. MacRomSources.Entries(id, s_drivers).Except([
                 "ScsiInstall", "ScsiStatus", "ScsiReset", "ScsiGet", "ScsiSelect", "ScsiCommand", "ScsiReadData",
                 "ScsiWriteData", "ScsiComplete", "ScsiReadMessage", "ScsiSendMessage", "BeginScsiCall", "WaitWithTimer",
                 "MoveHeads", "FindTrack0", "FindSpeeds"
             ])
         ];
 
-        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSE);
-        MacRomContractChecker checker = new(machine, Rom, names.ToDictionary(name => name, _ => 7));
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
+        MacRomContractChecker checker = new(
+            machine,
+            MacRomSources.Assembled(id),
+            names.ToDictionary(name => name, _ => 7));
+
         machine.Bus.Drives.Internal.Insert(LoopDisk());
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.External.Insert((DiskCopyImage)machine.Bus.Drives.External.CreateBlank("800K", size: null));
@@ -304,10 +328,62 @@ public sealed class MacSeRomSourceTests
 
         // Nothing calls WaitForFree, nor PointToDrive by its first entry. Nothing sends a message or ends a command early
         // here, or asks the disk's driver to give its cache back. Only the drives of a single side have their speed
-        // measured.
-        names.Except(checker.Returned).Should().BeEquivalentTo(
-            "SendScsiMessage", "WaitForFree", "SkipToPhase",
-            "FreeCache", "PointToDrive", "MeasureSpeed", "WaitPulse");
+        // measured. The SE FDHD's status calls are for HighDensityDisksKeepWhatTheirSourceSays.
+        string[] unused = ["SendScsiMessage", "WaitForFree", "SkipToPhase", "FreeCache", "PointToDrive", "MeasureSpeed", "WaitPulse"];
+        string[] later = id == "macse" ? [] : ["ListFormats", "GetController"];
+        names.Except(checker.Returned).Should().BeEquivalentTo([.. unused, .. later]);
+    }
+
+    /// <summary>
+    ///  The Macintosh SE FDHD's driver formats a 1.4 MB disk, writes and reads it, and says what its drives and disks are,
+    ///  and its routines for the SWIM keep what they say. It starts from such a disk too.
+    /// </summary>
+    [TestMethod]
+    public void HighDensityDisksKeepWhatTheirSourceSays()
+    {
+        const string Id = "macsefdhd";
+        List<string> swim = MacRomSources.Entries(Id, "SwimDrives", "MfmSectors");
+        string[] names = [.. swim, "ListFormats", "GetController"];
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSEFdhd);
+        MacRomContractChecker checker = new(
+            machine,
+            MacRomSources.Assembled(Id),
+            names.ToDictionary(name => name, _ => 7));
+
+        byte[] data = new byte[2880 * DiskCopyImage.SectorSize];
+        ((byte[])[0x4C, 0x4B, 0x60, 0xFE, 0, 0, 0x44]).CopyTo(data, 0);
+        machine.Bus.Drives.Internal.Insert(Disk35Disk.Load(data));
+        machine.Bus.Drives.HasExternal = true;
+        Disk35Disk blank = Disk35Disk.Blank(Disk35Format.Mfm1440);
+        machine.Bus.Drives.External.Insert(blank);
+        checker.RunFor(10 * MacintoshMachine.ClocksPerSecond);
+        RunToProgram(machine, checker);
+        MacManagerCalls calls = new(machine, checker);
+        checker.Step();
+        calls.UseHighDensityDisk(drive: 2);
+        checker.Unfinished.Should().BeEmpty();
+        names.Except(checker.Returned).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The source passes the editor's lint as the Macintosh SE FDHD's too. The editor itself checks it as the SE's.
+    /// </summary>
+    [TestMethod]
+    public void FdhdSourceIsClean()
+    {
+        AssemblyResult result = MacRomSources.Assembled("macsefdhd");
+        SourceMapModule module = new(result, MacMemoryArea.Rom);
+        DocumentationResolver resolver = new(
+            module.Documentation,
+            [],
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic);
+
+        resolver.Lint(
+                [.. new AnalysisLint().Check(result, module.Documentation), .. AssemblyLint.Warnings(result)],
+                [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
+            .Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")
+            .Should().BeEmpty();
     }
 
     private static AssemblyResult Rom => MacRomSources.Assembled("macse");

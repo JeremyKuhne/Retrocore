@@ -58,7 +58,7 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         new(
             "Super Serial Card and ImageWriter",
-            "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
+            "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
             "addSuperSerialImageWriter",
             Machines: ["apple2", "apple2gs"]),
         new(

@@ -207,8 +207,8 @@ last one, but in communications mode its firmware, looking for a Control-S from 
 one other character that comes then. To send a program's lines into BASIC without losing any, turn that off first:
 Control-A `X D` at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which choose the pin for the carrier, are not
 there, since what is on the line drives it either way. The switches of its Serial Interface Card emulations can be set
-only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, without a sheet an
-ImageWriter hasn't finished.
+only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, with the sheet that is
+still in an ImageWriter.
 
 **The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
 commands print the hi-res and text screens. What it prints goes to a file that **Record** names, held until then: the

@@ -139,6 +139,28 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  Each of a machine's printers has its own paper to look at, and one whose card comes out has none.
+    /// </summary>
+    [TestMethod]
+    public void EachPrinterHasItsPaper()
+    {
+        using MachineSession session = Session("apple2-iie");
+        PrinterId().Should().BeNull();
+        JsonObject add = new() { ["action"] = "addSuperSerialImageWriter" };
+        session.Hardware("slot1", (JsonObject)add.DeepClone());
+        session.Hardware("slot2", add);
+        PrinterId().Should().Be("slot1printer");
+        PrinterId("slot2printer").Should().Be("slot2printer");
+        PrinterId("slot3printer").Should().BeNull();
+
+        session.Hardware("slot1", new() { ["action"] = "removeCard" });
+        PrinterId("slot1printer").Should().BeNull();
+        PrinterId().Should().Be("slot2printer");
+
+        string? PrinterId(string? id = null) => session.Host.PagePrinter(id)?.Id;
+    }
+
+    /// <summary>
     ///  A cartridge goes in and comes out of a machine that is off, and its machine file keeps it.
     /// </summary>
     /// <param name="id">The machine.</param>

@@ -40,7 +40,7 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
-away.
+away. With more than one printer, the window goes to the one whose row was asked last.
 
 **The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
 line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they

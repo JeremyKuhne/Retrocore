@@ -2266,7 +2266,7 @@ Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as th
 `superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
 the others: **Record** names the file for what it sends, and **Send** types into it.
 **Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
-and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+and Record names a `.pdf`, `.docx` or `.txt` file for the pages. Its row opens to its mode, line feeds and
 interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res

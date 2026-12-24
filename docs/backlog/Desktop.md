@@ -406,8 +406,8 @@ last one's place, and one that says what went wrong closes after 30 seconds with
 something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
 read, the folders of saved machines, with the one new machines go in, and the folders of original
 ROM files, in the order they are looked in. A machine uses the first folder that has its own ROMs in place of the
-SDK's build, unless its configuration asks for the SDK's (`roms`) or names a folder (`romDirectory`), and its drives and
-cards the first that has theirs, unless it names a folder. Chips that can't be read are passed over.
+SDK's build, unless its configuration asks for that build (`roms: sdk`) or names a folder (`romDirectory`), and its drives
+and cards the first that has theirs, unless it names a folder. Chips in these folders that can't be read are passed over.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

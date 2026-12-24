@@ -360,8 +360,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _ => "IIe"
     };
 
-    // Where a firmware card's ROMs are: the other model's dumps, given, in one of the user's folders when the launch names
-    // none for the board, or named by its variable, or in its folder
+    // Where a firmware card's ROMs are: the other model's dumps, given, in one of the user's folders unless romDirectory
+    // names the board's, or named by its variable, or in its folder
     // beside this model's (APPLE II+ beside APPLE II, as the dumps and the cache lay them out), when the board's ROMs
     // are dumps. The card is the other model's board ROMs, so it follows the board: on the SDK's build, the card is
     // the SDK's build too, and a folder beside that does not hold the other model's chips is passed over for it.

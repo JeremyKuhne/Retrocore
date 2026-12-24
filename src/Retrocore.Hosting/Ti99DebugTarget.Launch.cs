@@ -413,8 +413,8 @@ internal sealed partial class Ti99DebugTarget
         }
     }
 
-    // A card's ROMs from the first folder that has them; else the SDK's build where it may take their place, or what is
-    // wrong with the last folder. Chips that can't be read refuse the launch only in a last folder that it names.
+    // A card's ROMs from the first folder that has them; else the SDK's build where it may take their place, unless the
+    // last folder's chips can't be read and the launch names it; else what is wrong with the last folder.
     private static T FromFirst<T>(JsonObject args, List<string> folders, bool build, Func<string?, bool, T> load)
     {
         for (int index = 0; index < folders.Count; index++)

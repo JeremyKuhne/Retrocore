@@ -7,7 +7,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A Commodore disk as a volume: a 1541's or 4040's, a 1571's of two sides, or a 2040's.
+///  A Commodore disk as a volume: a 1541's or 4040's, a 1571's of two sides, a 2040's, an 8050's, an 8250's or a 1581's,
+///  which can have partitions with files of their own.
 /// </summary>
 internal static class CommodoreVolumes
 {
@@ -18,15 +19,31 @@ internal static class CommodoreVolumes
     /// <param name="layout">How the sectors are numbered.</param>
     /// <param name="isBad">Whether a sector did not read, or is marked damaged.</param>
     /// <param name="save">Makes the image of the disk from its new sectors.</param>
-    /// <returns>The volume, or null when track 18 has no header of the layout's DOS.</returns>
-    internal static IMediaVolume? Read(ReadOnlySpan<byte> image, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]> save)
+    /// <returns>
+    ///  The disk's volume, and one for each partition that has a directory, or none when the disk has no header of the
+    ///  layout's DOS.
+    /// </returns>
+    internal static IReadOnlyList<IMediaVolume> Read(ReadOnlySpan<byte> image, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
     {
-        // The header names the directory's track and the DOS's format.
-        if (CbmDosDisk.HeaderDos(image) != layout.Dos) { return null; }
+        if (!layout.HasHeader(image)) { return []; }
         CbmDosDisk disk = CbmDosDisk.From(image, layout);
-        int blocks = layout.Dos == CommodoreDos.Dos1 ? 670 : 664 * (disk.Tracks / GcrLayout.Tracks);
-        string system = layout.Dos == CommodoreDos.Dos1 ? "Commodore DOS 1" : "Commodore DOS 2";
-        FlatVolume volume = new(system, disk.Name, new(disk.BlocksFree, blocks, CbmDosDisk.BlockData, "blocks"));
+        List<IMediaVolume> volumes = [Read(disk, layout, isBad, save)];
+
+        // A partition can have partitions. Each is smaller than what it is in, so there is an end to them.
+        foreach (CbmDosFile file in disk.Files)
+        {
+            if ((layout as Drive1581Layout)?.Partition(file) is { } inner)
+            {
+                volumes.AddRange(Read(image, inner, isBad, save));
+            }
+        }
+
+        return volumes;
+    }
+
+    private static CommodoreFiles Read(CbmDosDisk disk, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
+    {
+        FlatVolume volume = new(layout.System, disk.Name, new(disk.BlocksFree, disk.Blocks, CbmDosDisk.BlockData, "blocks"));
         if (disk.DirectoryProblem is { } broken) { volume.Report(broken); }
         if (disk.DirectorySectors.Any(isBad))
         {

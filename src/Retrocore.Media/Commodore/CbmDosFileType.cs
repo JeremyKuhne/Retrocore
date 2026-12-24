@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
-///  A DOS 2 file's type, as its directory entry's low three bits hold it and a listing shows it.
+///  A file's type, as its directory entry's low three bits hold it and a listing shows it.
 /// </summary>
 public enum CbmDosFileType
 {
@@ -32,5 +32,10 @@ public enum CbmDosFileType
     /// <summary>
     ///  <c>REL</c>: a relative file, of fixed-length records.
     /// </summary>
-    Relative = 4
+    Relative = 4,
+
+    /// <summary>
+    ///  <c>CBM</c>: a 1581's partition, a run of sectors that can have a directory of its own.
+    /// </summary>
+    Partition = 5
 }

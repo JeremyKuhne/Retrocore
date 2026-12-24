@@ -7,7 +7,7 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A disk of a Commodore 1541, 1571, 4040 or 2040, whose files can be changed.
+///  A disk of a Commodore drive, or a 1581's partition, whose files can be changed.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,7 +28,7 @@ internal sealed class CommodoreFiles(
     byte[] sectors,
     CommodoreLayout layout,
     Func<int, bool> isBad,
-    Func<byte[], byte[]> image) : SectorFiles(files), IRecoverableVolume
+    Func<byte[], byte[]>? image) : SectorFiles(files), IRecoverableVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(CbmDosDisk.MaximumNameLength, CbmDosDisk.IsNameCharacter, fromLetter: false);
 
@@ -119,7 +119,7 @@ internal sealed class CommodoreFiles(
     protected override byte[] Sector(int index) => sectors.AsSpan(index * GcrLayout.SectorSize, GcrLayout.SectorSize).ToArray();
 
     /// <inheritdoc/>
-    protected override byte[] WithSector(int index, byte[] contents) => image(With(sectors, index * GcrLayout.SectorSize, contents));
+    protected override byte[] WithSector(int index, byte[] contents) => Image(With(sectors, index * GcrLayout.SectorSize, contents));
 
     /// <inheritdoc/>
     public override SectorMap Map()
@@ -131,12 +131,13 @@ internal sealed class CommodoreFiles(
         {
             for (int sector = 0; sector < lengths[track - 1]; sector++)
             {
-                // A disk that a 1541 formatted has nothing on its second side. A 1571 keeps that side's directory track.
+                // A disk that a 1541 formatted has nothing on its second side, and a partition is only some of the tracks. A
+                // 1571 keeps the second side's directory track.
                 map.Mark(
                     layout.IndexOf(track, sector),
-                    track > disk.Tracks
+                    track < layout.FirstTrack || track > disk.Tracks
                         ? SectorKind.Outside
-                        : track == CbmDosDisk.DirectoryTrack + GcrLayout.Tracks
+                        : layout.IsReserved(track) && track != layout.DirectoryTrack
                             ? SectorKind.Directory
                             : disk.SaysFree(track, sector) ? SectorKind.Free : SectorKind.Used);
             }
@@ -153,9 +154,9 @@ internal sealed class CommodoreFiles(
         }
 
         // What is free on the directory's track is for more of the directory, and is not among the blocks free.
-        for (int sector = 0; sector < lengths[CbmDosDisk.DirectoryTrack - 1]; sector++)
+        for (int sector = 0; sector < lengths[layout.DirectoryTrack - 1]; sector++)
         {
-            int index = layout.IndexOf(CbmDosDisk.DirectoryTrack, sector);
+            int index = layout.IndexOf(layout.DirectoryTrack, sector);
             if (map.KindOf(index) == SectorKind.Free)
             {
                 map.MarkUnclaimed(index, SectorKind.Directory);
@@ -226,6 +227,7 @@ internal sealed class CommodoreFiles(
         CbmDosFileType.Program => "PRG",
         CbmDosFileType.User => "USR",
         CbmDosFileType.Relative => "REL",
+        CbmDosFileType.Partition => "CBM",
         _ => $"${(int)type:X2}"
     };
 
@@ -281,16 +283,19 @@ internal sealed class CommodoreFiles(
 
     private static void CheckOwn(CbmDosFile file, string what)
     {
-        if (file.HasMore || (what == "replaced" && file.Type == CbmDosFileType.Relative))
+        if (file.HasMore || (what == "replaced" && file.Type is CbmDosFileType.Relative or CbmDosFileType.Partition))
         {
-            string why = file.HasMore ? "has more than Commodore's DOS gives a file, as one of GEOS does" : "is a relative file";
+            string why = file.HasMore
+                ? "has more than Commodore's DOS gives a file, as one of GEOS does"
+                : file.IsPartition ? "is a partition" : "is a relative file";
+
             throw new NotSupportedException($"'{file.Name}' {why}, so it is not {what}.");
         }
     }
 
     private void CheckLocks()
     {
-        if (layout.Dos != CommodoreDos.Dos1) { return; }
+        if (layout.HasLocks) { return; }
         throw new NotSupportedException("Commodore's DOS 1 has no locked files.");
     }
 
@@ -306,6 +311,10 @@ internal sealed class CommodoreFiles(
         CheckWhole();
         CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
         change(disk);
-        return image(disk.ToD64());
+        return Image(disk.ToD64());
     }
+
+    private byte[] Image(byte[] changed) => image is null
+        ? throw new NotSupportedException("Retrocore only reads this image's format. Convert it to another to change it.")
+        : image(changed);
 }

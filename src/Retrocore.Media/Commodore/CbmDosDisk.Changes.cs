@@ -39,8 +39,7 @@ public sealed partial class CbmDosDisk
     internal IReadOnlySet<int> DirectorySectors =>
         new HashSet<int>(
         [
-            Index(DirectoryTrack, 0),
-            .. Tracks > GcrLayout.Tracks ? [Index(BackDirectoryTrack, 0)] : (int[])[],
+            .. _layout.SystemSectors(_sectors),
             .. Entries().Select(entry => Index(entry.Track, entry.Sector))
         ]);
 
@@ -64,10 +63,23 @@ public sealed partial class CbmDosDisk
     {
         if (file.IsLine) { return ([], true); }
         List<int> sectors = [];
+        if (file.IsPartition)
+        {
+            // A partition is a run of sectors, whatever is in them.
+            for (int track = file.Track, sector = file.Sector; sectors.Count < file.Blocks; sector++)
+            {
+                if (IsSector(track, 0) && sector == _layout.SectorsOn(track)) { (track, sector) = (track + 1, 0); }
+                if (!IsSector(track, sector)) { return (sectors, false); }
+                sectors.Add(Index(track, sector));
+            }
+
+            return (sectors, true);
+        }
+
         bool whole = Follow(file.Track, file.Sector, sectors);
 
         // The DOS frees what these lead to with the file, whatever its type.
-        if (file.Side.Track != 0) { whole &= Follow(file.Side.Track, file.Side.Sector, sectors); }
+        if (file.Side.Track != 0) { whole &= FollowSides(file.Side.Track, file.Side.Sector, sectors); }
         return (sectors, whole);
     }
 
@@ -153,15 +165,15 @@ public sealed partial class CbmDosDisk
             if (entry[2] != 0 || entry[3] == 0 || entry[5] is 0 or Padding) { continue; }
             deleted.Add(new(
                 Text(entry.Slice(5, MaximumNameLength)),
-                HasRelative && entry[0x15] != 0 && entry[0x17] != 0 ? CbmDosFileType.Relative : CbmDosFileType.Deleted,
+                _layout.HasRelative && entry[0x15] != 0 && entry[0x17] != 0 ? CbmDosFileType.Relative : CbmDosFileType.Deleted,
                 IsClosed: false,
                 entry[3],
                 entry[4],
                 entry[0x1E] | (entry[0x1F] << 8))
             {
                 Place = (sector * EntriesPerSector) + index,
-                Side = HasRelative ? (entry[0x15], entry[0x16]) : default,
-                RecordLength = HasRelative ? entry[0x17] : (byte)0
+                Side = _layout.HasRelative ? (entry[0x15], entry[0x16]) : default,
+                RecordLength = _layout.HasRelative ? entry[0x17] : (byte)0
             });
         }
 
@@ -177,6 +189,27 @@ public sealed partial class CbmDosDisk
     {
         EntryAt(file.Place)[2] = (byte)(Closed | (int)type);
         foreach (int index in SectorsOf(file).Sectors) { Mark(index, free: false); }
+    }
+
+    // Follows a relative file's side sectors, which are a chain. Large files on an 8250 and a 1581 have groups of up to six,
+    // each a chain of its own, and a sector that lists where these start: $FE in its byte 2, and the starts from byte 3.
+    private bool FollowSides(int track, int sector, List<int> sectors)
+    {
+        if (!_layout.HasSideGroups || !IsSector(track, sector) || Sector(track, sector)[2] != SuperSideSector)
+        {
+            return Follow(track, sector, sectors);
+        }
+
+        int super = Index(track, sector);
+        if (sectors.Contains(super)) { return false; }
+        sectors.Add(super);
+        bool whole = true;
+        for (int at = 3; at + 1 < GcrLayout.SectorSize && Sector(track, sector)[at] != 0; at += 2)
+        {
+            whole &= Follow(Sector(track, sector)[at], Sector(track, sector)[at + 1], sectors);
+        }
+
+        return whole;
     }
 
     // Follows a chain, adding its sectors, and says whether it ends as one does.
@@ -262,5 +295,5 @@ public sealed partial class CbmDosDisk
     }
 
     private Span<byte> EntryAt(int place) =>
-        Sector(DirectoryTrack, place / EntriesPerSector).Slice(place % EntriesPerSector * EntrySize, EntrySize);
+        Sector(_layout.DirectoryTrack, place / EntriesPerSector).Slice(place % EntriesPerSector * EntrySize, EntrySize);
 }

@@ -289,6 +289,38 @@ public class DiskCopyImageTests
     }
 
     /// <summary>
+    ///  A 720K or 1440K disk's DiskCopy image has its own encoding and no tags, and reads back; a wrong checksum or
+    ///  another size is refused.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    /// <param name="encoding">The encoding in the image.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Mfm720, 2)]
+    [DataRow(Disk35Format.Mfm1440, 3)]
+    public void MfmDisksHaveImagesToo(Disk35Format format, int encoding)
+    {
+        Disk35Disk disk = Disk35Disk.Blank(format);
+        disk.WriteBlock(9, [.. Enumerable.Range(0, 512).Select(i => (byte)i)]);
+        byte[] image = new DiskCopyCodec("DC42") { Name = "Name" }.Encode(disk.Snapshot()).Bytes.ToArray();
+        image.Length.Should().Be(DiskCopyImage.HeaderSize + ((int)disk.BlockCount * 512));
+        image[0x50].Should().Be((byte)encoding);
+        (IMedium read, DiskCopyCodec codec) = DiskCopyCodec.LoadMacintosh(image, ".dc42");
+        ((Disk35Disk)read).Format.Should().Be(format);
+        ((Disk35Disk)read).ToImage().Should().Equal(disk.ToImage());
+        codec.Encode(read.Snapshot()).Bytes.ToArray().Should().Equal(image);
+
+        (read, codec) = DiskCopyCodec.LoadMacintosh(disk.ToImage(), ".img");
+        ((Disk35Disk)read).Format.Should().Be(format);
+        codec.Encode(read.Snapshot()).Bytes.ToArray().Should().Equal(disk.ToImage());
+
+        image[^1] ^= 1;
+        Action load = () => DiskCopyCodec.LoadMacintosh(image, ".dc42");
+        load.Should().Throw<InvalidDataException>().WithMessage("*checksums*");
+        load = () => DiskCopyCodec.LoadMacintosh(image.AsSpan(..^2), ".dc42");
+        load.Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
     ///  Laid out as on a formatted disk, side 1 of a track starts 3 sectors after side 0, and side 0 of the next track
     ///  5 after that, which is within half a sector of the steps that the Apple IIgs's ROM leaves.
     /// </summary>

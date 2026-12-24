@@ -87,7 +87,7 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
     external reference specifications (Apple, 1985 and 1986).
 14. `mac-v-iigs-sectors`: *Macintosh versus IIgs Sector Sizes and Two-to-One Interleave* (Apple, May 1988).
 15. `swim-chip-spec-1987-07` and `swim-chip-users-ref-1988-01`: the SWIM's specification and user's reference
-    (Apple, 1987-1988), for the SE FDHD, later.
+    (Apple, 1987-1988), for the SE FDHD.
 16. `hd20-directly-connected-disks-spec-1.2a` and `hd20-software-protocol-1985-03`: the Hard Disk 20 on the floppy
     port (Apple, 1985). The first is the one that was followed.
 17. `ncr5380-53c80-design-manual-1986-03`: *NCR 5380-53C80 SCSI Interface Chip Design Manual* (NCR, March 1986).
@@ -278,6 +278,10 @@ What it reuses:
   floppy drive after it, from [16] and the driver in the Plus's ROM. The Finder initializes it, the 512K enhanced, the
   Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
   (`MacHardDisk20Tests`).
+- **The SE FDHD** (phase 8): the SE with `Swim` [15] in the IWM's place and `SonyDrive`'s SuperDrives, both made for the
+  Apple II's 3.5 disk controller; chapter 9 of [1] has their connection. It is a `model` of `macse`, `fdhd`, and needs
+  MAME's `macsefd` set, 93% of whose ROM is the SE's. The ROM starts System 6.0.8 from 800K and 1.4 MB disks and from a
+  Hard Disk 20, and the Finder initializes a 1.4 MB disk and copies a System Folder to it (`MacSEFdhdTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
   whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
   System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
@@ -467,8 +471,8 @@ revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
-- The SE FDHD with the SWIM [15] and 1.4 MB disks, the Macintosh Classic, LocalTalk and AppleTalk on the
-  SCC, and the 68000 processor-direct slot's cards.
+- The SE FDHD's ROM as source, new 1.4 MB images with `retrocore media`, the Macintosh Classic, whose
+  ROM dump is with the others now, LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

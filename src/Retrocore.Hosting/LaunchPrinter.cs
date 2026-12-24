@@ -14,7 +14,10 @@ namespace Retrocore.Hosting;
 /// </summary>
 internal static class LaunchPrinter
 {
-    private const string PagesHeld =
+    /// <summary>
+    ///  What a row says of a connected printer's pages.
+    /// </summary>
+    internal const string PagesHeld =
         "Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.";
 
     /// <summary>
@@ -45,15 +48,15 @@ internal static class LaunchPrinter
     };
 
     /// <summary>
-    ///  Connects the printer that a launch asks for.
+    ///  Reads how a launch sets its printers up.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="port">The port.</param>
     /// <param name="feedsAfterReturn">
     ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
     /// </param>
+    /// <returns>The switches.</returns>
     /// <exception cref="ArgumentException">An option is invalid.</exception>
-    internal static void Connect(JsonObject args, ParallelPort port, bool feedsAfterReturn = false)
+    internal static PrinterSwitches Switches(JsonObject args, bool feedsAfterReturn = false)
     {
         bool isInstant = (args.String("printerSpeed") ?? "real") switch
         {
@@ -65,6 +68,21 @@ internal static class LaunchPrinter
         bool keepsLines = KeepsLines(args.String("printerLayout"))
             ?? throw new ArgumentException("printerLayout must be flowing or printed.");
 
+        return new(feedsAfterReturn, isInstant, keepsLines);
+    }
+
+    /// <summary>
+    ///  Connects the printer that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="port">The port.</param>
+    /// <param name="feedsAfterReturn">
+    ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
+    /// </param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void Connect(JsonObject args, ParallelPort port, bool feedsAfterReturn = false)
+    {
+        PrinterSwitches switches = Switches(args, feedsAfterReturn);
         string printer = args.String("printer") ?? "none";
         if (printer == "none")
         {
@@ -74,7 +92,7 @@ internal static class LaunchPrinter
         PrinterModel model = PrinterModel.Find(printer)
             ?? throw new ArgumentException($"printer must be none, {Ids}.");
 
-        port.Connect(model.Connect(port, new(feedsAfterReturn, isInstant, keepsLines)));
+        port.Connect(model.Connect(port, switches));
     }
 
     /// <summary>

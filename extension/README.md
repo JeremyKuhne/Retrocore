@@ -121,7 +121,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus, SE,
 SE FDHD and Classic run their ROMs from their sources in the same way, the Classic without the disk in its ROM
-([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST, Mega ST or STacy starts with the SDK's build of TOS 1.04), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS, `ste` for the STE or `megaste` for the Mega STE (without them each starts with the SDK's build of its TOS) ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -178,38 +178,38 @@ double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set i
 `ti99_4a` folder or a folder of the set's name in it. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, with
 MAME's `ti99_hfdc` set, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
 (their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
-`rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or
-its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its serial ports RS232/1
-and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
-Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
-`ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with the 32K of memory it needs,
-given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the console then starts the
-UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its p-code
-([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)).
-A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
-`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package, whose layout names its board: the
-standard one; the paged one, whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's;
-Mini Memory's; DataBioTics' SUPER SPACE II (`super`), 32 KB of RAM in four banks selected on the CRU at `>0800`; the
-MBX cartridges' (`mbx`), with banks selected at `>6FFE` and 1 KB of RAM; homebrew boards of up to 128 KB (`paged379i`),
-512 KB (`paged378`) or 2 MB (`paged377`), banked by a write to `>6000`, `>6002`, `>6004` and so on; DataBioTics' ROMs of
-up to 64 KB banked on the CRU (`pagedcru`); and emulated GROMs that fill their 8 KB (`gromemu`), as RXB's. A
-`cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM image over 8 KB is a homebrew board's: the
-`paged379i` one, whose banks are in the opposite order, when its name ends in `9.bin` or `3.bin`, else the `paged378`
-one, or `paged377` past 512 KB. `cassette1` and `cassette2` put `.wav`
+`rs232Card`, or its `printer`, puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in
+`romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its
+serial ports RS232/1 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech`
+plugs in the Speech Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
+`romDirectory` or its `ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with
+the 32K of memory it needs, given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the
+console then starts the UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its
+p-code ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a
+cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`, 8 KB of space per GROM), or `cartridge` alone
+from a `.rpk` package, whose layout names its board: the standard one; the paged one, whose two banks of up to 8 KB a
+write to `>6000` or `>6002` selects, as Extended BASIC's; Mini Memory's; DataBioTics' SUPER SPACE II (`super`), 32 KB of
+RAM in four banks selected on the CRU at `>0800`; the MBX cartridges' (`mbx`), with banks selected at `>6FFE` and 1 KB
+of RAM; homebrew boards of up to 128 KB (`paged379i`), 512 KB (`paged378`) or 2 MB (`paged377`), banked by a write to
+`>6000`, `>6002`, `>6004` and so on; DataBioTics' ROMs of up to 64 KB banked on the CRU (`pagedcru`); and emulated GROMs
+that fill their 8 KB (`gromemu`), as RXB's. A `cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM
+image over 8 KB is a homebrew board's: the `paged379i` one, whose banks are in the opposite order, when its name ends in
+`9.bin` or `3.bin`, else the `paged378` one, or `paged377` past 512 KB. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
-press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER, and on the 99/4, which has none. The arrow keys, Delete, Insert, Esc
-(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys (the 99/4's are on SHIFT), and the panel has buttons for
-ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
-numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
-keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
-false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
-returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
-GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
-of its own beside the TMS 9900's, when the console's ROM is the 99/4A's: its PC and status byte, its calls, and the console
-GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
-the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
-is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.
+press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER, and on the 99/4, which has none. The
+arrow keys, Delete, Insert, Esc (CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys
+(the 99/4's are on SHIFT), and the panel has buttons for ERASE, REDO, PROC'D and BACK too. QUIT, which resets the
+console, has none. The panel's **Joystick** button makes the numeric keypad joystick 1, then joystick 2, then off: 8, 2,
+4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. The first game controller is joystick 1
+too and a second joystick 2, unless `controllers` is false: the left stick or d-pad, with A, B, X or Y to fire. The TMS
+9900's call stack follows `BL` to the `B` that returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and
+LOAD to the `RTWP` that returns from them. GPL, the byte code in the GROMs that TI BASIC, the title screen and many
+cartridges are written in, has a **GPL** thread of its own beside the TMS 9900's, when the console's ROM is the 99/4A's:
+its PC and status byte, its calls, and the console GROMs' sources, with breakpoints and steps by its lines. The
+interpreter in the console ROM runs it, so stepping it runs the whole machine until its instruction ends. Its memory
+references name the GROMs, as `grom:0x2000`; what GPL works on is in the processor's memory from `>8300`, so its `@$72`
+is the byte at `cpu:$8372`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
@@ -1532,7 +1532,8 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware, or without them runs an ST, Mega ST or STacy on the SDK's build of TOS 1.04.
+dumps of TOS and the keyboard's firmware, or without them runs every model on the SDK's build of its TOS
+(1.00 to 2.06).
 `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for the first
 520STs' boot ROM, which starts a disk, `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the
 images in drives A and B, and
@@ -2199,9 +2200,9 @@ says what its tape holds, a Level I tape, a Level II BASIC program or a Level II
 tape, and a tape the machine's ROM cannot read, such as a Level I tape in Level II, is
 marked ⚠ with the reason in its tooltip, and in the debug console as it goes in.
 
-A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
+A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer: "mx80"`, the file has the Epson MX-80's pages instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`) instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2261,6 +2262,16 @@ firmware**, puts in Apple's card in full instead: its own 65C02 runs Apple's fir
 drives two emulated SuperDrives, Apple's diagnostics run (`C50DG` in the Monitor for
 slot 5), and the card's processor is a thread of its own to stop and step in the
 firmware's source.
+Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as the
+`superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
+the others: **Record** names the file for what it sends, and **Send** types into it.
+**Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
+and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+interrupts, as checkboxes.
+A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
+`grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
+screens, and Record names the file for everything a printer would get. Its row opens to its
+four switches: 2 to 4 choose the kind of printer, and 1 sends seven bits.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

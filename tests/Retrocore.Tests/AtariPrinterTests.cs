@@ -66,4 +66,18 @@ public class AtariPrinterTests
         Printed(machine).Should().Be("AB".PadRight(40));
         port.Execute((byte)'S', 0, [], 0).Data.Should().Equal(0x80, (byte)'N', 30, 0);
     }
+
+    /// <summary>
+    ///  A printer that doesn't take a line within 30 seconds makes BASIC's error 139, the 850's NAK.
+    /// </summary>
+    [TestMethod]
+    public void StuckPrinterMakesError139()
+    {
+        AtariMachine machine = AtariMachineTests.Machine(basic: 'C');
+        machine.Bus.PrinterPort.Port.Connect(new SlowPrinter(long.MaxValue));
+        AtariMachineTests.RunToReady(machine);
+        AtariMachineTests.Type(machine, "LPRINT \"AB\"\r");
+        AtariMachineTests.RunUntil(machine, line => line.Contains("ERROR-   1"), seconds: 120)
+            .Should().ContainMatch("*ERROR-   139*");
+    }
 }

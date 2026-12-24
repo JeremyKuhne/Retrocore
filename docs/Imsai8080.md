@@ -17,7 +17,7 @@ SDK builds. This guide covers what it emulates and how to debug on it, and [what
 | FIF | Port `$FD` | The floppy system, when it is fitted: four 8-inch drives and a controller with an 8080 and firmware of its own. |
 | PIC-8 | Port `$F7` | With `priorityInterrupts`, eight levels of interrupts and an interval clock. |
 | MIO | Ports `$40`-`$43`, or `$00`-`$03` in the SIO 2's place | With `mio`, a cassette interface, two parallel ports and a serial port. |
-| LIF | Port `$F6` | With `linePrinter`, a line printer. |
+| LIF | Port `$F6` | With `linePrinter` or `printer`, a printer. |
 | VIO-C | `$F000`-`$FFFF` | With `vio`, a screen of up to 80 by 24 characters in place of the terminal's, and its firmware. |
 
 Every other port that chooses no part of the SIO 2 reads `$FF` and ignores writes.
@@ -90,8 +90,10 @@ program writes.
 **LIF.** IMSAI's line printer interface is an IFM as the FIF's (the FIF's manual, p. 2-23), but with a crystal of
 16.129 MHz (that manual's assembly diagram of the IFM, Rev. 6). No manual of the LIF itself has been found, so it does
 what IMSAI's software shows. A byte written with bit 7 clear is a character to print, `$80` starts the interface, and
-`$82` stops the motor and feeds a page. Bit 2 read is set when the printer is ready, as it always is here. What it
-prints is held until **Record** in Retro Devices names a file.
+`$82` stops the motor and feeds a page. Bit 2 read is set when the printer is ready. What it
+prints is held until **Record** in Retro Devices names a file. The launch's `printer` puts an Epson on it
+([Printers.md](Printers.md)): characters that come while it is busy wait on the board, as CP/M 1.31's BIOS never reads
+whether it is ready.
 
 ## The VIO-C
 
@@ -221,7 +223,8 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `cassette` | | A `.tap` tape for the MIO to play. |
 | `cassetteBitRate` | 1500 | The cassette's bits a second: 800, 1500, 1689, 2400 or 4800. |
 | `fastCassette` | true | Runs as fast as possible while a program reads or records the tape. |
-| `linePrinter` | false | Fits the LIF and a printer. |
+| `linePrinter` | false, or true with `printer` | Fits the LIF and a printer. |
+| `printer` | `none` | An Epson on the LIF, `mx80`, `fx80` or `fx850`, with `printerSpeed` and `printerLayout` ([Printers.md](Printers.md)). |
 | `vio` | false | Fits the VIO-C, whose screen takes the terminal's place. |
 | `terminalPort` | `a` | The SIO 2's channel that the terminal is on: `b` for CP/M 2.2 on the VIO-C. |
 | `vioFirmware`, `vioCharacters` | The SDK's | Files with the VIO-C's 2 KB of firmware, and its 3 KB character generator, chips U49, U48 and U47 in order. |

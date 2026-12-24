@@ -1,9 +1,9 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE CONTOUR FILL
+;; TOS: THE CONTOUR FILL
 ;;
 ;; Fills an area of the screen whose border is known by its color. The fill goes from line to line by pieces: a run of
-;; pixels that can be reached. The pieces whose neighbors are still to be looked at wait in <FillQueue>. Tos.asm
-;; describes the system as a whole.
+;; pixels that can be reached. The pieces whose neighbors are still to be looked at wait in <FillQueue>. <AskPixel>
+;; tells a single pixel's color. Tos.asm describes the system as a whole.
 
 ;; The VDI's function 103, `v_contourfill`: <FillContour>, which nothing ends early.
 .proc FillContourCall
@@ -176,7 +176,7 @@
     add.w d0,[a7]
     move.w [FillLeft],-[a7]
     bsr.w LookAt
-    adda.w #$C,a7
+    DropFewArguments $C
     move.w d0,[NextIsNew]
 
     ; At the left, that piece may reach further than this one. Then what is behind it is to be looked at too: back on
@@ -201,7 +201,7 @@
     subq.w #1,[SeekLeft]
     move.w [SeekLeft],-[a7]
     bsr.w LookAt
-    adda.w #$C,a7
+    DropFewArguments $C
     move.w d0,[LeftIsNew]
     TestBackLeft:
     move.w [SeekLeft],d0
@@ -247,7 +247,7 @@
     addq.w #1,[NextRight]
     move.w [NextRight],-[a7]
     bsr.w LookAt
-    adda.w #$C,a7
+    DropFewArguments $C
     move.w d0,[NextIsNew]
     TestAhead:
     move.w [NextRight],d0
@@ -270,7 +270,7 @@
     addq.w #1,[SeekRight]
     move.w [SeekRight],-[a7]
     bsr.w LookAt
-    adda.w #$C,a7
+    DropFewArguments $C
     move.w d0,[NextIsNew]
     TestBackRight:
     move.w [SeekRight],d0
@@ -484,6 +484,40 @@
     HasNone:
     clr.w d0
     Return:
+    unlk a6
+    rts
+.endproc
+
+;; The VDI's function 105, `v_get_pixel`: answers with a pixel's bits on the screen, and with the number of its color.
+.proc AskPixel
+    link a6,#0
+    movem.l d6-d7/a5,-[a7]
+    jsr [GetPixel]
+    move.w d0,d7
+    movea.l [IntegerOutput],a5
+    move.w d7,[a5]+
+
+    ; The color with all of the planes' bits is always the number 1, which the table has at its end.
+    cmpi.w #1,[DevicePlanes]
+    bne TestTwoPlanes
+    tst.w d7
+    bne UseLast
+    TestTwoPlanes:
+    cmpi.w #2,[DevicePlanes]
+    bne Answer
+    cmp.w #3,d7
+    bne Answer
+    UseLast:
+    moveq #15,d7
+    Answer:
+    movea.w d7,a0
+    adda.l a0,a0
+    adda.l #ProgramColors,a0
+    move.w [a0],[a5]
+    movea.l [CallControl],a0
+    move.w #2,[ControlArray::OUTPUT_WORDS,a0]
+    tst.l [a7]+
+    movem.l [a7]+,d7/a5
     unlk a6
     rts
 .endproc

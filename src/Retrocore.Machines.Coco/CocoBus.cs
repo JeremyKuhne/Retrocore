@@ -111,7 +111,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Audio = new(board.TimeRate);
         if (board.ParallelPrinter)
         {
-            Printer = new();
+            Printer = new(board.TimeRate);
         }
         else
         {
@@ -676,7 +676,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         else if (Printer is not null)
         {
             bool strobe = (Pia1.PortAOutput & Pia1.PortADirection & 0x02) != 0;
-            Pia1.CA1 = Printer.Tick(strobe, Pia0.PortBOutput);
+            Pia1.CA1 = Printer.Tick(units, strobe, Pia0.PortBOutput);
             _dragonSerial?.Tick(units);
         }
 
@@ -908,14 +908,15 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Pia0.PortBInput = columns;
     }
 
-    // PB0 reads the serial port's input, or the busy line of a Dragon's printer, which is always ready. RAMSZ (PIA 1 PB2)
-    // is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color
-    // BASIC reads to choose the SAM's memory size. The Dragon 32's is low for anything over 16 KB, and a Dragon 64's
-    // is its ROM select, pulled high.
+    // PB0 reads the serial port's input, or the busy line of a Dragon's printer, which is 1 for busy. RAMSZ (PIA 1
+    // PB2) is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for 64 KB chips, which
+    // Color BASIC reads to choose the SAM's memory size. The Dragon 32's is low for anything over 16 KB, and a Dragon
+    // 64's is its ROM select, pulled high.
     private void UpdatePia1Inputs()
     {
         bool sense = _ramStrap ?? (Pia0.PortBOutput & 0x40) != 0;
-        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (_serialPort is { Input: true } ? 0xFF : 0xFE));
+        bool level = _serialPort?.Input ?? (Printer?.IsBusy == true);
+        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (level ? 0xFF : 0xFE));
     }
 
     /// <summary>

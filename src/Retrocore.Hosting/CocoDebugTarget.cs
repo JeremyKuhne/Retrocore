@@ -562,8 +562,9 @@ internal sealed partial class CocoDebugTarget
                 "serial",
                 "Serial",
                 SerialText(),
-                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak, or in a Multi-Pak's slot, whose row lists it) send to a file named with Record, and hold what they get until there is one.",
-                serial)
+                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak, or in a Multi-Pak's slot, whose row lists it) send to a file named with Record, and hold what they get until there is one. The launch's printer takes the first's characters in its place.",
+                serial),
+            LaunchPrinter.SerialRow(_machine.Bus.SerialPort.Printer, "the serial I/O port")
         ];
 
         if (multiPak is not null) { rows.AddRange(MultiPakRows(multiPak)); }

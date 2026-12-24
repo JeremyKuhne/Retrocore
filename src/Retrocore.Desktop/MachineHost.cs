@@ -5,6 +5,7 @@
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
@@ -849,6 +850,29 @@ internal sealed class MachineHost : DisposableBase
     internal PanelLayout? FrontPanel => _target.Devices.Panel?.Layout;
 
     /// <summary>
+    ///  Gets the printer whose paper can be looked at, or null for a machine without one.
+    /// </summary>
+    internal OutputDevice? PagePrinter
+    {
+        get
+        {
+            using (Gate())
+            {
+                return _target.Devices.Installed.OfType<OutputDevice>().FirstOrDefault(device => device.Job is PrinterJob);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Does something while the machine isn't running, such as reading what it changes.
+    /// </summary>
+    /// <param name="action">What to do.</param>
+    internal void WhilePaused(Action action)
+    {
+        using (Gate()) { action(); }
+    }
+
+    /// <summary>
     ///  Puts a front panel switch up or down, or pushes a spring-return one that way. One of those does nothing on a
     ///  machine that is off.
     /// </summary>
@@ -1450,11 +1474,12 @@ internal sealed class MachineHost : DisposableBase
     /// <param name="id">The hardware row's id, such as <c>slot5</c>.</param>
     /// <param name="action">The action, such as <c>addDiskII</c>.</param>
     /// <param name="args">Its arguments.</param>
+    /// <param name="notes">Takes what to tell the person of the output of a card removed, or null.</param>
     /// <returns>
     ///  Media's answer, such as <c>changed</c> for a card with a changed disk; null when the machine acted.
     /// </returns>
     /// <exception cref="ArgumentException">The action or its arguments are wrong.</exception>
-    internal JsonObject? HardwareAction(string id, string action, JsonObject args)
+    internal JsonObject? HardwareAction(string id, string action, JsonObject args, List<string>? notes = null)
     {
         using (Gate())
         {
@@ -1462,7 +1487,7 @@ internal sealed class MachineHost : DisposableBase
             try
             {
                 if (MediaActions.Hardware(ids, _target.Devices.Installed, action, args) is { } held) { return held; }
-                Action? removed = MediaActions.Removed(ids, _target.Devices.Installed, action);
+                Action? removed = MediaActions.Removed(ids, _target.Devices.Installed, action, said => notes?.Add(said));
                 _target.Devices.HardwareAction(id, action, args);
                 removed?.Invoke();
                 MediaActions.MachineOf(_target.Devices.Installed, _recoveryId);

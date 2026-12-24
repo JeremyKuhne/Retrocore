@@ -109,7 +109,7 @@ internal sealed partial class FlowingLayout
         _top = pages.Min(page => Math.Max(
             0,
             Math.Min(
-                page.Lines.Count == 0 ? int.MaxValue : page.Lines[0].Row,
+                page.Lines.Count == 0 ? int.MaxValue : page.Lines[0].Top(_format),
                 page.Pictures.Count == 0 ? int.MaxValue : page.Pictures[0].Row)));
 
         if (_top >= _format.Height) { _top = _format.RowsPerInch / 2; }
@@ -206,18 +206,18 @@ internal sealed partial class FlowingLayout
                 {
                     int gap = character == line.Characters[0]
                         ? before.Character == '-' ? 0 : 1
-                        : (character.Column - before.Column - before.Width + (character.Width / 2)) / character.Width;
+                        : (character.Column - before.Column - before.Width + (character.Pitch / 2)) / character.Pitch;
 
                     // The space that fills a line up is the program's, and the document fills its own.
                     if (paragraph.IsJustified) { gap = Math.Min(gap, 1); }
                     if (gap > 0)
                     {
                         PrintedStyles both = before.Styles & character.Styles & ~PrintedStyles.Underline;
-                        result.Add(new string(' ', gap), both, character.Width);
+                        result.Add(new string(' ', gap), both, character);
                     }
                 }
 
-                result.Add([character.Character], character.Styles, character.Width);
+                result.Add([character.Character], character.Styles, character);
                 last = character;
             }
         }

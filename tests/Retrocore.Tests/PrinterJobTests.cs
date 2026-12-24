@@ -21,12 +21,17 @@ public sealed class PrinterJobTests
     private const long TicksPerSecond = 1_000_000;
 
     private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-print-").FullName;
+    private readonly List<Mx80Printer> _printers = [];
 
     /// <summary>
-    ///  Removes the files.
+    ///  Closes the files that a printer still has, as Windows won't delete an open one, and removes them.
     /// </summary>
     [TestCleanup]
-    public void Clean() => Directory.Delete(_folder, recursive: true);
+    public void Clean()
+    {
+        MediaActions.CloseOutput([.. _printers.Select(printer => printer.Device)]);
+        Directory.Delete(_folder, recursive: true);
+    }
 
     /// <summary>
     ///  Pages that were printed before a file was named go into it, whatever its form, with those that come after.
@@ -316,6 +321,12 @@ public sealed class PrinterJobTests
         PrintCommand.Run(["font", Path.Join(_folder, "f.ttf"), "--bold"]).Should().Be(0);
         Read("f.ttf").AsSpan(0, 4).ToArray().Should().Equal(0, 1, 0, 0);
 
+        string roman = Path.Join(_folder, "r.ttf");
+        PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "roman-ps"]).Should().Be(0);
+        Encoding.BigEndianUnicode.GetString(Read("r.ttf")).Should().NotBeEmpty();
+        PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "gothic"]).Should().Be(2);
+        PrintCommand.Run([raw, word, "--printer", "fx80"]).Should().Be(0);
+
         PrintCommand.Run([raw, Path.Join(_folder, "a.gif")]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--printer", "daisy"]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--layout"]).Should().Be(2);
@@ -323,7 +334,12 @@ public sealed class PrinterJobTests
         PrintCommand.Run([Path.Join(_folder, "none.prn"), Path.Join(_folder, "a.txt")]).Should().Be(1);
     }
 
-    private static Mx80Printer Printer() => new(TicksPerSecond, "a test") { IsInstant = true };
+    private Mx80Printer Printer()
+    {
+        Mx80Printer printer = new(TicksPerSecond, "a test") { IsInstant = true };
+        _printers.Add(printer);
+        return printer;
+    }
 
     private static void Send(Mx80Printer printer, string text)
     {

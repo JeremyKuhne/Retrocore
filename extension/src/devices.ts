@@ -14,7 +14,7 @@ import { readFile, stat } from "node:fs/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cardsFor, group, type HardwareRow, type HardwareSetting } from "./hardware";
 import type { BasicPrograms, BasicSummary } from "./basic";
-import { catalogMachine, defaultValue, isLevel1, settingValue, withSetting, type MachineChoice } from "./machines";
+import { catalogMachine, defaultValue, isLevel1, settingValue, shownChoices, withSetting, type MachineChoice } from "./machines";
 import { listMachines, samePath, sessionConfiguration, type MachineFiles } from "./machineFiles";
 import { folder as firstWorkspaceFolder, folderOf, type OffMachine, type OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
@@ -321,7 +321,7 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
             ];
         }
         if ("machine" in node) {
-            const choices = catalogMachine(this.configuration())?.choices ?? [];
+            const choices = this.choices();
             return [
                 ...choices.length === 0 ? [] : [{ settings: choices }],
                 ...group(this.state.hardware, this.state.devices).rows
@@ -340,9 +340,15 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
         return (this.state.session === undefined ? undefined : sessionConfiguration(this.state.session)) ?? this.state.off ?? {};
     }
 
+    // The settings shown for the machine: those that its configuration gives something to do.
+    private choices(): MachineChoice[] {
+        const configuration = this.configuration();
+        return shownChoices(catalogMachine(configuration)?.choices ?? [], configuration);
+    }
+
     // Revealing a row, as bringing the views back does, needs its parent: the machine for a piece of hardware.
     getParent(node: Node): Node | undefined {
-        if ("setting" in node) return { settings: catalogMachine(this.configuration())?.choices ?? [] };
+        if ("setting" in node) return { settings: this.choices() };
         if ("switch" in node) return { hardware: node.row, devices: [] };
         if ("bank" in node) return { memory: this.state.banks };
         return "hardware" in node || "settings" in node ? { machine: this.state.hardware.find(row => row.id === "model") } : undefined;

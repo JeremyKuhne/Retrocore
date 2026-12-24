@@ -1,115 +1,8 @@
 ; retrocore: style=strict
-;; TOS 1.04: SMALL ROUTINES OF THE AES AND THE DESKTOP
+;; TOS: SMALL ROUTINES OF THE AES AND THE DESKTOP
 ;;
 ;; Small routines that the AES and the Desktop share: rectangles, texts, memory, and the objects of a tree. Many of them
 ;; have their end in another one.
-
-;; Calls the VDI with what is in its arrays.
-;; Uses: d0-d2, a0-a2
-.proc RunVdiCall
-    lea [VdiArrays],a0
-    move.l #VdiControl,[a0]
-    move.l a0,d1
-    moveq #VDI_CALL,d0
-    trap #2
-    rts
-.endproc
-
-;; Multiplies two numbers, and divides the product by a third one. The quotient is rounded. From -1 on down, it always
-;; goes to the next number further from 0, even from a whole one: -1 comes out as -2.
-;; In: a7 = the stack, with the return address, the two numbers and the divisor, three words
-;; Out: d0 = the quotient, a word
-.proc ScaleRounded
-    .enum Frame
-        FIRST = 4
-        SECOND = 6
-        DIVISOR = 8
-    .endenum
-    move.w [Frame::SECOND,a7],d0
-    add.w d0,d0
-    muls [Frame::FIRST,a7],d0
-    divs [Frame::DIVISOR,a7],d0
-    bmi IsNegative
-    addq.w #1,d0
-    asr.w #1,d0
-    rts
-    IsNegative:
-    subq.w #1,d0
-    asr.w #1,d0
-    rts
-.endproc
-
-;; Sets the address of the points that a VDI call takes. Nothing calls it.
-;; In: a7 = the stack, with the return address and the address
-.proc SetVdiPoints
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiArrays + ArrayAddresses::POINTS]
-    rts
-.endproc
-
-;; Sets the address of the words that a VDI call takes. Nothing calls it.
-;; In: a7 = the stack, with the return address and the address
-.proc SetVdiWords
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiArrays + ArrayAddresses::WORDS]
-    rts
-.endproc
-
-;; Sets the address for the points that a VDI call answers with. Nothing calls it.
-;; In: a7 = the stack, with the return address and the address
-.proc SetVdiAnsweredPoints
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiArrays + ArrayAddresses::ANSWERED_POINTS]
-    rts
-.endproc
-
-;; Sets the address for the words that a VDI call answers with. Nothing calls it.
-;; In: a7 = the stack, with the return address and the address
-.proc SetVdiAnswers
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiArrays + ArrayAddresses::ANSWERS]
-    rts
-.endproc
-
-;; Sets the first of the two addresses that a VDI call can take in <VdiControl>.
-;; In: a7 = the stack, with the return address and the address
-.proc SetFirstVdiAddress
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiControl + ControlArray::FIRST]
-    rts
-.endproc
-
-;; Sets the second of the two addresses that a VDI call can take in <VdiControl>. Nothing calls it.
-;; In: a7 = the stack, with the return address and the address
-.proc SetSecondVdiAddress
-    .enum Frame
-        ADDRESS = 4
-    .endenum
-    move.l [Frame::ADDRESS,a7],[VdiControl + ControlArray::SECOND]
-    rts
-.endproc
-
-;; Tells the second of the two addresses in <VdiControl>, which some VDI calls answer with.
-;; In: a7 = the stack, with the return address and the address for the long
-;; Uses: a0
-.proc GetSecondVdiAddress
-    .enum Frame
-        ANSWER = 4
-    .endenum
-    movea.l [Frame::ANSWER,a7],a0
-    move.l [VdiControl + ControlArray::SECOND],[a0]
-    rts
-.endproc
 
 ;; Copies a text and counts its characters.
 ;; In: a7 = the stack, with the return address, where to put it, and the text's address
@@ -154,6 +47,51 @@
     rts
 .endproc
 
+.if TOS_VERSION < $104
+;; Fills words with a value. Nothing calls it.
+;; In: a7 = the stack, with the return address, the address, and the number and the value, two words
+;; Uses: d0, d1, a0
+.proc FillWords
+    .enum Frame
+        TO = 4
+        COUNT = 8
+        VALUE = $A
+    .endenum
+    movea.l [Frame::TO,a7],a0
+    move.w [Frame::VALUE,a7],d1
+    move.w [Frame::COUNT,a7],d0
+    beq Return
+    NextWord:
+    move.w d1,[a0]+
+    subq.w #1,d0
+    bne NextWord
+    Return:
+    rts
+.endproc
+
+;; Copies bytes into words, whose high halves become 0. Nothing calls it.
+;; In: a7 = the stack, with the return address, the addresses of the words and the bytes, and their number, a word. With
+;;   0 it copies 65,536.
+;; Uses: d0, d1, a0, a1
+.proc WidenBytes
+    .enum Frame
+        TO = 4
+        FROM = 8
+        COUNT = $C
+    .endenum
+    movea.l [Frame::TO,a7],a0
+    movea.l [Frame::FROM,a7],a1
+    move.w [Frame::COUNT,a7],d0
+    clr.w d1
+    NextByte:
+    move.b [a1]+,d1
+    move.w d1,[a0]+
+    subq.w #1,d0
+    bne NextByte
+    rts
+.endproc
+.endif
+
 ;; Copies words, from the first one on.
 ;; In: a7 = the stack, with the return address, where to put them, where they are, and how many they are, a word
 ;; Uses: d0, a0-a1
@@ -174,6 +112,40 @@
     Return:
     rts
 .endproc
+
+.if TOS_VERSION < $104
+;; Fills words with a value, like <FillWords>, but a value of 0 fills none: a fault, which tests the value in place of
+;; the number. Nothing calls it.
+;; In: a7 = the stack, with the return address, the address, the number and the value, two words
+;; Uses: d0-d1, a0
+.proc FillWordsAgain
+    movea.l [4,a7],a0
+    move.w [8,a7],d0
+    move.w [$A,a7],d1
+    beq Return
+    NextWord:
+    move.w d1,[a0]+
+    subq.w #1,d0
+    bne NextWord
+    Return:
+    rts
+.endproc
+
+;; Measures a text.
+;; In: a7 = the stack, with the return address and the text's address
+;; Out: d0 = the characters
+;; Uses: a0
+.proc CountCharacters
+    movea.l [4,a7],a0
+    clr.w d0
+    NextCharacter:
+    addq.w #1,d0
+    cmpi.b #0,[a0]+
+    bne NextCharacter
+    subq.w #1,d0
+    rts
+.endproc
+.endif
 
 ;; Copies bytes, from the last one on when they go to a higher address, so that the two places can overlap.
 ;; In: a7 = the stack, with the return address, where to put them, where they are, and how many they are, a word
@@ -206,6 +178,8 @@
     Return:
     rts
 .endproc
+
+.if TOS_VERSION >= $102
 
 ;; Copies the four words of a rectangle to four places.
 ;; In: a7 = the stack, with the return address, the address of the <Rectangle>, and those for the column, the line, the
@@ -705,7 +679,7 @@
 .endproc
 
 ;; Makes a file's name of the form that <SplitFileName> makes: leaves out the spaces, and puts a point before the
-;; ending.
+;; ending. In TOS 1.02 a name of eight characters without an ending gets the point too.
 ;; In: a7 = the stack, with the return address, the address of the form, and where to put the name
 ;; Uses: d0-d1, a0-a1
 .proc JoinFileName
@@ -724,8 +698,10 @@
     move.b d1,[a1]+
     TestIfEight:
     dbf d0,NextCharacter
+    .if TOS_VERSION >= $104
     tst.b [a0]
     beq SetEnd
+    .endif
     move.b #'.',[a1]+
     CopyEnding:
     tst.b [a0]
@@ -750,7 +726,7 @@
         ROOM_ANSWER = $12
     .endenum
     movea.l [Frame::PLACE_ANSWER,a7],a1
-    movea.l #ScreenObject::DETAILS,a0
+    LoadOffset ScreenObject::DETAILS, a0
     bsr.w FindDialogObject
     movea.l [a0],a0
     move.l [a0],[a1]
@@ -761,7 +737,7 @@
     addq.l #8,a7
     movea.l [a7]+,a0
     movea.l [Frame::ROOM_ANSWER,a7],a1
-    adda.l #EditedText::TEXT_BYTES,a0
+    AddOffset EditedText::TEXT_BYTES, a0
     move.w [a0],[a1]
     rts
 .endproc
@@ -784,10 +760,11 @@
     move.l [Frame::TEXT,a6],-[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem SetFieldText
-    adda.l #$12,a7
+    CallNearest SetFieldText
+    DropArguments $12
     unlk a6
     rts
+
 .endproc
 
 ;; Copies the text of an object whose details are an <EditedText>.
@@ -800,7 +777,7 @@
         OBJECT = 8
         TO = $A
     .endenum
-    movea.l #ScreenObject::DETAILS,a0
+    LoadOffset ScreenObject::DETAILS, a0
     bsr.w FindDialogObject
     movea.l [a0],a0
     move.l [a0],-[a7]
@@ -808,6 +785,7 @@
     CallGem CopyText
     addq.l #8,a7
     rts
+
 .endproc
 
 ;; Gives an object one of two states, depending on some bits of a word.
@@ -823,7 +801,7 @@
         IF_SET = $E
         IF_CLEAR = $10
     .endenum
-    movea.l #ScreenObject::STATE,a0
+    LoadOffset ScreenObject::STATE, a0
     bsr.w FindDialogObject
     clr.w d0
     move.w [Frame::FLAGS,a7],d0
@@ -835,6 +813,7 @@
     move.w [Frame::IF_CLEAR,a7],[a0]
     Return:
     rts
+
 .endproc
 
 ;; Tells which one of some objects behind each other in the tree is selected.
@@ -847,7 +826,7 @@
         OBJECT = 8
         COUNT = $A
     .endenum
-    movea.l #ScreenObject::STATE + 1,a0
+    LoadOffset ScreenObject::STATE + 1, a0
     bsr.w FindDialogObject
     move.w [Frame::COUNT,a7],d0
     subq.w #1,d0
@@ -858,7 +837,7 @@
     sub.w d1,d0
     bra Return
     NotThis:
-    adda.l #ScreenObject::SIZE,a0
+    AddOffset ScreenObject::SIZE, a0
     dbf d1,NextObject
     move.w d1,d0
     Return:
@@ -877,13 +856,13 @@
     move.w #2,-[a7]
     move.w [Frame::OBJECT + 2,a7],-[a7]
     move.l [Frame::TREE + 4,a7],-[a7]
-    CallGem FindSelected
+    CallNearest FindSelected
     addq.l #8,a7
     cmp.w #-1,d0
     beq Answer
     move.w d0,d1
     add.w d0,[Frame::OBJECT,a7]
-    movea.l #ScreenObject::STATE,a0
+    LoadOffset ScreenObject::STATE, a0
     bsr.w FindDialogObject
 
     ; The other routines above end here as well: at the next three labels with 0, with 1, or with what D0 has.
@@ -961,7 +940,11 @@
     bra CopyValue
     WriteNumber:
     clr.l d5
+    .if TOS_VERSION >= $200
+    suba.w #$10,a7
+    .else
     suba.l #$10,a7
+    .endif
     NextDigit:
     tst.l d4
     beq PutDigits
@@ -988,7 +971,7 @@
     move.b [0,a7,d5.w],[a3]+
     dbf d5,PutDigit
     NumberDone:
-    adda.l #$10,a7
+    DropArguments $10
     bra.w NextCharacter
     AtEnd:
     clr.b [a3]
@@ -1073,264 +1056,7 @@
     adda.l [Frame::TREE,a7],a0
     adda.l d0,a0
     rts
+
 .endproc
 
-;; Takes what is needed to draw an object out of its record: its size, its look, and its border, whose place depends on
-;; the kind.
-;;
-;; When <ObjectFlag::INDIRECT_DETAILS> is set, the details lead to the real ones.
-;; In: a7 = the stack, with the return address, the tree, the object, a word, and the addresses for the details, a long,
-;;   the <ObjectState>, the <ObjectKind>, the <ObjectFlag> word, the <Rectangle>, of which only the size is set, and the
-;;   thickness of the border, a word
-;; Out: d0 = the first byte of the details with its sign, the character of an object that has one
-;; Uses: d1-d2, a0-a2
-.proc TakeObjectDetails
-    .enum Frame
-        TREE = 8
-        OBJECT = $C
-        DETAILS_ANSWER = $E
-        STATE_ANSWER = $12
-        KIND_ANSWER = $16
-        FLAGS_ANSWER = $1A
-        SIZE_ANSWER = $1E
-        BORDER_ANSWER = $22
-    .endenum
-    ; D7: the thickness of the border. A3: the <ScreenObject>. A4: the address for the flags. A5: the address for the
-    ; details.
-    link a6,#0
-    movem.l d6-d7/a3-a5,-[a7]
-    movea.l [Frame::DETAILS_ANSWER,a6],a5
-    movea.l [Frame::FLAGS_ANSWER,a6],a4
-    move.w [Frame::OBJECT,a6],d0
-    muls #ScreenObject::SIZE,d0
-    movea.l d0,a3
-    adda.l [Frame::TREE,a6],a3
-    movea.l [Frame::SIZE_ANSWER,a6],a0
-    move.w [ScreenObject::WIDTH,a3],[Rectangle::WIDTH,a0]
-    movea.l [Frame::SIZE_ANSWER,a6],a0
-    move.w [ScreenObject::HEIGHT,a3],[Rectangle::HEIGHT,a0]
-    move.w [ScreenObject::FLAGS,a3],[a4]
-    move.l [ScreenObject::DETAILS,a3],[a5]
-    movea.l [Frame::STATE_ANSWER,a6],a0
-    move.w [ScreenObject::STATE,a3],[a0]
-    move.w [ScreenObject::KIND,a3],d0
-    and.w #$FF,d0
-    movea.l [Frame::KIND_ANSWER,a6],a1
-    move.w d0,[a1]
-    btst #0,[a4]
-    beq TestKind
-    movea.l [ScreenObject::DETAILS,a3],a0
-    move.l [a0],[a5]
-    TestKind:
-    clr.w d7
-    movea.l [Frame::KIND_ANSWER,a6],a0
-    move.w [a0],d0
-    bra Choose
-    Title:
-    moveq #1,d7
-    bra TestIfInside
-    FromText:
-    movea.l [a5],a0
-    adda.l #EditedText::BORDER,a0
-    move.w [a0],d7
-    bra TestIfInside
-    FromDetails:
-    move.b [1,a5],d7
-    ext.w d7
-    bra TestIfInside
-
-    ; A button has a border to the outside of 1 pixel, one more when it ends the dialog, and one more when Return
-    ; chooses it.
-    Button:
-    subq.w #1,d7
-    btst #2,[1,a4] ; <ObjectFlag::ENDS_DIALOG>
-    beq TestDefault
-    subq.w #1,d7
-    TestDefault:
-    btst #1,[1,a4] ; <ObjectFlag::IS_DEFAULT>
-    beq ButtonDone
-    subq.w #1,d7
-    ButtonDone:
-    bra TestIfInside
-    Choose:
-    sub.w #ObjectKind::BOX,d0
-    cmp.w #ObjectKind::TITLE - ObjectKind::BOX,d0
-    bhi TestIfInside
-    asl.w #2,d0
-    movea.w d0,a0
-    adda.l #ObjectBorderRoutines,a0
-    movea.l [a0],a0
-    jmp [a0]
-    TestIfInside:
-    cmp.w #128,d7
-    ble SetBorder
-    sub.w #256,d7
-    SetBorder:
-    movea.l [Frame::BORDER_ANSWER,a6],a0
-    move.w d7,[a0]
-    move.b [a5],d0
-    ext.w d0
-    ReturnGem SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
-.endproc
-
-;; Calls a routine for an object and those in it, down to a certain depth. Those in an object that is hidden,
-;; <ObjectFlag::HIDDEN>, are left out, but it is itself visited.
-;;
-;; The routine gets the tree, the object, a word, and the object's place on the screen, two words, on the stack.
-;; In: a7 = the stack, with the return address, the tree, the first object, and the object to stop at or -1, two words,
-;;   the routine's address, the place of what contains the first object, two words, and how many levels to go below the
-;;   first object, a word. There is room for the places of 6 levels, though the callers give up to 8.
-;; Uses: d0-d2, a0-a2
-.proc VisitObjects
-    .enum Frame
-        LOCALS = -$20
-        Y_LEVELS = -$20
-        X_LEVELS = -$10
-        TREE = 8
-        OBJECT = $C
-        END = $E
-        ROUTINE = $10
-        X = $14
-        Y = $16
-        DEPTH = $18
-    .endenum
-    ; D7: the tree. D6: the object. D5: the one to stop at. D4: the next one. D3: its level, 1 for the first object. The
-    ; two arrays have the places of all levels, first that of what contains the first object.
-    link a6,#Frame::LOCALS
-    movem.l d2-d7,-[a7]
-    move.l [Frame::TREE,a6],d7
-    move.w [Frame::OBJECT,a6],d6
-    move.w [Frame::END,a6],d5
-    move.w [Frame::X,a6],[Frame::X_LEVELS,a6]
-    move.w [Frame::Y,a6],[Frame::Y_LEVELS,a6]
-    moveq #1,d3
-    VisitObject:
-    cmp.w d5,d6
-    beq.w Return
-    movea.w d3,a0
-    subq.w #1,a0
-    adda.l a0,a0
-    move.w [-$10,a6,a0.l],d0
-    movea.l d7,a1
-    move.w d6,d2
-    muls #ScreenObject::SIZE,d2
-    adda.l d2,a1
-    adda.l #ScreenObject::X,a1
-    move.w [a1],d1
-    add.w d1,d0
-    movea.l a6,a1
-    movea.w d3,a2
-    adda.l a2,a2
-    adda.l a2,a1
-    move.w d0,[-$10,a1]
-    movea.w d3,a0
-    subq.w #1,a0
-    adda.l a0,a0
-    move.w [-$20,a6,a0.l],d0
-    movea.l d7,a1
-    move.w d6,d2
-    muls #ScreenObject::SIZE,d2
-    adda.l d2,a1
-    adda.l #ScreenObject::Y,a1
-    move.w [a1],d1
-    add.w d1,d0
-    movea.l a6,a1
-    movea.w d3,a2
-    adda.l a2,a2
-    adda.l a2,a1
-    move.w d0,[-$20,a1]
-    movea.w d3,a0
-    adda.l a0,a0
-    move.w [-$20,a6,a0.l],-[a7]
-    movea.w d3,a0
-    adda.l a0,a0
-    move.w [-$10,a6,a0.l],-[a7]
-    move.w d6,-[a7]
-    move.l d7,-[a7]
-    movea.l [Frame::ROUTINE,a6],a0
-    jsr [a0]
-    adda.w #10,a7
-    movea.l d7,a0
-    move.w d6,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    addq.l #ScreenObject::FIRST,a0
-    move.w [a0],d4
-    cmp.w #-1,d4
-    beq NextObject
-    movea.l d7,a0
-    move.w d6,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    adda.l #ScreenObject::FLAGS + 1,a0
-    btst #7,[a0]
-    bne NextObject
-    cmp.w [Frame::DEPTH,a6],d3
-    bgt NextObject
-    addq.w #1,d3
-    move.w d4,d6
-    bra.w VisitObject
-    NextObject:
-    movea.l d7,a0
-    move.w d6,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    move.w [a0],d4
-    cmp.w d5,d4
-    beq Return
-    tst.w d6
-    beq Return
-    movea.l d7,a0
-    move.w d4,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    addq.l #ScreenObject::LAST,a0
-    cmp.w [a0],d6
-    beq GoUp
-    move.w d4,d6
-    bra.w VisitObject
-    GoUp:
-    subq.w #1,d3
-    move.w d4,d6
-    bra NextObject
-    Return:
-    ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7
-.endproc
-
-;; Finds the object that contains another one: goes along those next to it, until the last one leads back.
-;; In: a7 = the stack, with the return address, the tree, and the object, a word
-;; Out: d0 = the object, or -1 for the root
-;; Uses: d1-d2, a0-a2
-.proc FindParent
-    .enum Frame
-        TREE = 8
-        OBJECT = $C
-    .endenum
-    ; D5: the next one. D6: the object. D7: the tree.
-    link a6,#0
-    movem.l d4-d7,-[a7]
-    move.l [Frame::TREE,a6],d7
-    move.w [Frame::OBJECT,a6],d6
-    move.w d6,d5
-    tst.w d6
-    bne NextObject
-    moveq #-1,d0
-    bra Return
-    NextObject:
-    move.w d5,d6
-    movea.l d7,a0
-    move.w d6,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    move.w [a0],d5
-    movea.l d7,a0
-    move.w d5,d1
-    muls #ScreenObject::SIZE,d1
-    adda.l d1,a0
-    addq.l #ScreenObject::LAST,a0
-    cmp.w [a0],d6
-    bne NextObject
-    move.w d5,d0
-    Return:
-    ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7
-.endproc
+.endif

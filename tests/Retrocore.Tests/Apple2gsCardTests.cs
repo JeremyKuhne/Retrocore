@@ -21,7 +21,7 @@ public sealed class Apple2gsCardTests
     private const string Added = "addCard";
     private const string Removed = "removeCard";
 
-    private static readonly string[] s_actions = ["addDiskII", "addMockingboard", "addProFile", "addSuperDrive"];
+    private static readonly string[] s_actions = ["addDiskII", "addGrappler", "addMockingboard", "addProFile", "addSuperDrive", "addSuperSerial", "addSuperSerialImageWriter"];
 
     // The offset of slot 0's setting in the battery RAM.
     private const int SlotSettings = 0x20;
@@ -204,6 +204,34 @@ public sealed class Apple2gsCardTests
                 """{"1":"empty","2":"proFile","3":"empty","4":"mockingboard","5":"empty","6":"empty","7":"proFile"}""");
 
             target.InstalledDevices.Single(device => device.Id == "slot2profile").Media?.Label.Should().Be(image);
+        }
+
+        args["proFiles"] = null;
+        args["superSerialCards"] = new JsonArray(
+            new JsonObject { ["slot"] = 1, ["imageWriter"] = true },
+            new JsonObject { ["slot"] = 2, ["baud"] = 1200 });
+
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            target.Cards()?.ToJsonString().Should().Be(
+                """{"1":"superSerialImageWriter","2":"superSerial","3":"empty","4":"mockingboard","5":"empty","6":"empty","7":"empty"}""");
+
+            target.InstalledDevices.Select(device => device.Id).Should().Contain(["slot1printer", "slot2serial"]);
+            target.Hardware().Single(row => row.Id == "slot2").Value.Should().Be("Super Serial Card, 1200 baud");
+            JsonObject setting = new() { ["setting"] = "communications", ["value"] = false };
+            target.HardwareAction("slot2", "setSetting", setting);
+            target.Hardware().Single(row => row.Id == "slot2").Settings?[0].Value.Should().BeFalse();
+        }
+
+        args["superSerialCards"] = null;
+        args["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 1, ["printer"] = "cItoh" });
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            target.Cards()?.ToJsonString().Should().Contain("\"1\":\"grappler\"");
+            target.InstalledDevices.Select(device => device.Id).Should().Contain("slot1printer");
+            target.Hardware().Single(row => row.Id == "slot1").Value.Should().Be("Grappler+ for a C.Itoh or NEC 8023");
+            target.HardwareAction("slot1", "setSetting", new() { ["setting"] = "switch4", ["value"] = true });
+            target.Hardware().Single(row => row.Id == "slot1").Value.Should().Be("Grappler+ for an Epson");
         }
 
         args["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });

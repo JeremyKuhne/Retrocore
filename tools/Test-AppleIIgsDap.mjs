@@ -103,7 +103,7 @@ try {
         [[line("Twice:"), "0x00201B"], [line("        JSL"), "0x002007"]]);
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "sound", "disk", "serial", "gamePort", "slot1", "slot2", "slot3", "slot4", "slot5",
+        ["model", "rom", "memory", "sound", "disk", "serial", "printer", "gamePort", "slot1", "slot2", "slot3", "slot4", "slot5",
             "slot6", "slot7", "batteryRam"]);
     assert.equal(hardware.model.name, "Apple IIgs, ROM 01");
     assert.equal(hardware.memory.value, "4352 KB");

@@ -1,83 +1,10 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE AES'S PROCESSES WAIT FOR
+;; TOS: WHAT THE AES'S PROCESSES WAIT FOR
 ;;
 ;; What the AES's processes wait for. For each thing the process gets an <EventBlock>, with a bit of its own in
 ;; <ProcessRecord::USED_EVENTS>. The block is in the process's list and in that of the thing it waits for. When the
 ;; thing happens, an interrupt's call or another process moves the block to <FinishedEvents> and sets the bit in
 ;; <ProcessRecord::HAPPENED_EVENTS>. The process then takes the answer from the block and gives it back.
-
-;; Tells an event's process that it has happened, and has the process run again when it waits for that.
-;; In: a7 = the stack, with the return address and the <EventBlock>
-;; Uses: d0-d2, a0-a2
-.proc MarkEvent
-    .enum Frame
-        EVENT = 8
-    .endenum
-    link a6,#0
-    movem.l d7/a3-a5,-[a7]
-    movea.l [Frame::EVENT,a6],a0
-    movea.l [EventBlock::PROCESS,a0],a5
-    movea.l [Frame::EVENT,a6],a0
-    move.w [EventBlock::MASK,a0],d0
-    or.w d0,[ProcessRecord::HAPPENED_EVENTS,a5]
-
-    ; The process's place in <WaitingList>.
-    movea.l #WaitingList,a3
-    movea.l [a3],a4
-    bra TestProcess
-    FindProcess:
-    movea.l a4,a3
-    movea.l [a3],a4
-    TestProcess:
-    cmpa.l a5,a4
-    beq TestIfAwaited
-    move.l a4,d0
-    bne FindProcess
-
-    ; The one that runs isn't in the list.
-    TestIfAwaited:
-    cmpa.l [CurrentProcess],a5
-    beq Return
-    move.w [ProcessRecord::HAPPENED_EVENTS,a5],d0
-    and.w [ProcessRecord::AWAITED_EVENTS,a5],d0
-    beq Return
-    move.l a4,d0
-    beq Return
-
-    ; It goes from that list to <ReadyList>.
-    clr.w [ProcessRecord::STATE,a4]
-    move.l [a4],[a3]
-    move.l [ReadyList],[a4]
-    move.l a4,[ReadyList]
-    Return:
-    ReturnGem SAVED_A3 | SAVED_A4 | SAVED_A5
-.endproc
-
-;; Puts an event that has happened into <FinishedEvents>, and tells its process.
-;; In: a7 = the stack, with the return address and the <EventBlock>
-;; Uses: d0-d2, a0-a2
-.proc FinishEvent
-    .enum Frame
-        EVENT = 8
-    .endenum
-    link a6,#0
-    movem.l d7/a5,-[a7]
-    movea.l [Frame::EVENT,a6],a5
-    move.l [FinishedEvents],[EventBlock::NEXT,a5]
-    tst.l [FinishedEvents]
-    beq PutFirst
-    movea.l [FinishedEvents],a0
-    move.l a5,[EventBlock::BEFORE,a0]
-    PutFirst:
-    move.l #FinishedEvents,d0
-    sub.l [LinkDistance],d0
-    move.l d0,[EventBlock::BEFORE,a5]
-    move.l a5,[FinishedEvents]
-    move.w #EventFlag::HAS_HAPPENED,[EventBlock::FLAGS,a5]
-    move.l a5,[a7]
-    CallGem MarkEvent
-    ReturnGem SAVED_A5
-.endproc
 
 ;; Puts an event at the start of a list.
 ;; In: a7 = the stack, with the return address, the <EventBlock>, and the address of the list's start
@@ -152,7 +79,14 @@
     and.w [Frame::EVENTS,a6],d0
     bne TellEvents
     movea.l [CurrentProcess],a0
+    .if TOS_VERSION >= $200
+    andi.w #~PROCESS_CAN_RUN & $FFFF,[ProcessRecord::STATE,a0]
+    movea.l [CurrentProcess],a0
+    ori.w #PROCESS_WAITS,[ProcessRecord::STATE,a0]
+    move.w #1,[GoesToWait]
+    .else
     move.w #1,[ProcessRecord::STATE,a0]
+    .endif
     CallGem GiveWay
     TellEvents:
     movea.l [CurrentProcess],a0
@@ -306,7 +240,7 @@
     move.l [CurrentInput],[a7]
     addq.l #ProcessInput::KEY_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndKey:
     bra.w Return
@@ -353,7 +287,7 @@
     move.l [CurrentInput],[a7]
     addq.l #ProcessInput::MOVE_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndPlace:
     bra.w Return
@@ -390,7 +324,7 @@
     move.l [CurrentInput],[a7]
     addi.l #ProcessInput::BUTTON_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndButton:
     bra Return
@@ -551,7 +485,7 @@
     DropIt:
     move.l [a5],[a4]
     move.l a5,[a7]
-    CallGem DropEvent
+    CallNear DropEvent
     move.w [EventBlock::MASK,a5],d0
     not.w d0
     movea.l [CurrentProcess],a1

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S SHAPES
+;; TOS: THE VDI'S SHAPES
 ;;
 ;; Lines from point to point, cut to the rectangle to draw in, and what is made of them: polygons, rectangles with round
 ;; corners, arcs, circles, wide lines and arrows. The routines take their points where <PointInput> says and their
@@ -281,6 +281,12 @@
     move.w [ClipTop],d0
     subq.w #1,d0
     move.w d0,[PolygonTop]
+    .if TOS_VERSION < $104
+    cmpi.w #1,[PolygonTop]
+    bge HasTop
+    move.w #1,[PolygonTop]
+    HasTop:
+    .endif
     bra CutBottom
     Outside:
     bra.w Return
@@ -678,9 +684,20 @@
     addq.l #4,a7
     move.w d0,[RadiusY]
     bsr SetArcSteps
+    .if TOS_VERSION < $102
+    move.w #$E10,[a7]
+    move.w [ArcSteps],-[a7]
+    move.w [ArcSpan],-[a7]
+    jsr [Scale]
+    addq.l #4,a7
+    move.w d0,[ArcSteps]
+    tst.w [ArcSteps]
+    beq Return
+    .endif
     move.w [a5]+,[CenterX]
     move.w [a5],[CenterY]
     bsr.w DrawArc
+    Return:
     tst.l [a7]+
     movem.l [a7]+,a5
     unlk a6
@@ -747,7 +764,18 @@
     move.w d0,[RadiusY]
     Draw:
     bsr.w SetArcSteps
+    .if TOS_VERSION < $102
+    move.w #$E10,[a7]
+    move.w [ArcSteps],-[a7]
+    move.w [ArcSpan],-[a7]
+    jsr [Scale]
+    addq.l #4,a7
+    move.w d0,[ArcSteps]
+    tst.w [ArcSteps]
+    beq Return
+    .endif
     bsr DrawArc
+    Return:
     tst.l [a7]+
     movem.l [a7]+,a5
     unlk a6
@@ -988,6 +1016,9 @@
     moveq #15,d6
     lea [Workstation::OWN_PATTERN,a4],a5
     bra Set
+    .if TOS_VERSION < $104
+    bra Set
+    .endif
     GoToKind:
     cmp.w #4,d0
     bhi Set
@@ -1237,10 +1268,21 @@
     addq.l #4,a7
     move.w d0,[Frame::SIDE_Y,a6]
     move.w [Frame::NEW_X,a6],[Frame::SIDE_X,a6]
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    addi.l #Frame::SIDE_Y,[a7]
+    move.l a6,-[a7]
+    addi.l #Frame::SIDE_X,[a7]
+    .else
     pea [Frame::SIDE_Y,a6]
     pea [Frame::SIDE_X,a6]
+    .endif
     bsr.w FitToRoundEnd
+    .if TOS_VERSION < $104
+    addq.l #4,a7
+    .else
     addq.l #8,a7
+    .endif
 
     ; The four corners are on both sides of the two ends.
     MakeCorners:
@@ -1356,13 +1398,24 @@
     SetLeftQuarter:
     move.w d0,[Frame::QUARTER,a6]
     Search:
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    subq.l #6,[a7] ; <Frame::LENGTH_Y>
+    move.l a6,-[a7]
+    subq.l #4,[a7] ; <Frame::LENGTH_X>
+    .else
     pea [Frame::LENGTH_Y,a6]
     pea [Frame::LENGTH_X,a6]
+    .endif
     move.w [a4],-[a7]
     move.w [a5],-[a7]
     move.w [Frame::QUARTER,a6],-[a7]
     bsr.w TurnToQuarter
-    adda.w #$E,a7
+    .if TOS_VERSION < $104
+    DropFewArguments 10
+    .else
+    DropFewArguments $E
+    .endif
     move.w #$7FFF,[Frame::LEAST,a6]
     move.w [a3],d7
     clr.w d6
@@ -1466,7 +1519,7 @@
     move.w [Frame::BEST_X,a6],-[a7]
     move.w [Frame::QUARTER,a6],-[a7]
     bsr TurnToQuarter
-    adda.w #$A,a7
+    DropFewArguments $A
     tst.l [a7]+
     movem.l [a7]+,d6-d7/a3-a5
     unlk a6
@@ -1521,7 +1574,9 @@
     movea.l [Frame::Y_ANSWER,a6],a1
     move.w d0,[a1]
     bra Return
+    .if TOS_VERSION < $106
     bra Return
+    .endif
     TestY:
     cmp.w #1,d0
     beq KeepY

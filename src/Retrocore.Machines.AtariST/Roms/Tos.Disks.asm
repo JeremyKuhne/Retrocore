@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE BIOS'S DISK CALLS
+;; TOS: THE BIOS'S DISK CALLS
 ;;
 ;; The routines behind the disks' vectors for drives A and B: finding the drives, a disk's parameters, whether it was
 ;; changed, reading and writing by sector numbers, and the boot sector. They are compiled C: the arguments are on the
@@ -13,8 +13,13 @@
     .endenum
     link a6,#Frame::LOCALS
 
-    ; A drive's disk can be another one after about a second and a half.
+    ; A drive's disk can be another one after about a second and a half: counted in frames, or up to TOS 1.02 in
+    ; <_hz_200>'s ticks.
+    .if TOS_VERSION < $104
+    move.l #$12C,[ChangeDelay]
+    .else
     move.l #$52,[ChangeDelay]
+    .endif
     clr.w d0
     move.w d0,[_nflops]
     move.w d0,[DriveInUse]
@@ -27,13 +32,22 @@
     movea.w [Frame::DRIVE,a6],a1
     adda.l a1,a0
     clr.b [a0]
+    .if TOS_VERSION < $104
+    clr.w [a7]
+    clr.w -[a7]
+    .else
     clr.l -[a7]
+    .endif
     clr.w -[a7]
     move.w [Frame::DRIVE,a6],-[a7]
     clr.l -[a7]
     clr.l -[a7]
     jsr [ResetDrive]
-    adda.w #$10,a7
+    .if TOS_VERSION < $104
+    DropFewArguments 14
+    .else
+    DropFewArguments $10
+    .endif
     move.w d0,-[a7]
     movea.w [Frame::DRIVE,a6],a0
     adda.l a0,a0
@@ -91,13 +105,18 @@
     ; The first sector, with <etv_critic>'s routine after an error.
     RepeatDoReadFloppy:
     move.w #1,[a7]
+    .if TOS_VERSION < $104
+    clr.w -[a7]
+    clr.w -[a7]
+    .else
     clr.l -[a7]
+    .endif
     move.w #1,-[a7]
     move.w [Frame::DRIVE,a6],-[a7]
     clr.l -[a7]
     move.l #DiskBuffer,-[a7]
     jsr [ReadFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     move.l d0,[Frame::RESULT,a6]
     tst.l [Frame::RESULT,a6]
     bge TestResult
@@ -161,7 +180,9 @@
     ext.l d0
     divs [Bpb::CLUSTER_SECTORS,a4],d0
     move.w d0,[Bpb::CLUSTERS,a4]
+    .if TOS_VERSION >= $104
     clr.w [Bpb::FLAGS,a4]
+    .endif
     move.l #DiskBuffer + BootSector::SIDES,[a7]
     bsr.w ReadIntelWord
     move.w d0,[Bpb::SIDES,a5]
@@ -221,8 +242,8 @@
 
 ;; <hdv_mediach>'s routine, for the BIOS call `Mediach`: whether a disk may have been changed since it was last looked
 ;; at. A drive that was used a moment ago can't have another disk yet.
-;; Out: d0 = 0, <MAYBE_CHANGED> or <SURELY_CHANGED>, or an error's code: a word, whose high word is what the frames
-;;   since the drive's last use left there
+;; Out: d0 = 0, <MAYBE_CHANGED> or <SURELY_CHANGED>, or an error's code. 0 and <MAYBE_CHANGED> are only words: the high
+;;   word is what the time since the drive's last use left there
 .proc CheckMediaChange
     .enum Frame
         DRIVE = 8
@@ -252,7 +273,11 @@
 
     ; The time since the drive was used last.
     TestChangeDelay:
+    .if TOS_VERSION < $104
+    move.l [_hz_200],d0
+    .else
     move.l [_frclock],d0
+    .endif
     movea.w d7,a1
     adda.l a1,a1
     adda.l a1,a1
@@ -303,13 +328,18 @@
     ; Reads the boot sector, with <etv_critic>'s routine after an error.
     RepeatDoReadFloppy:
     move.w #1,[a7]
+    .if TOS_VERSION < $104
+    clr.w -[a7]
+    clr.w -[a7]
+    .else
     clr.l -[a7]
+    .endif
     move.w #1,-[a7]
     move.w d6,-[a7]
     clr.l -[a7]
     move.l #DiskBuffer,-[a7]
     jsr [ReadFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     move.l d0,d5
     tst.l d5
     bge TestResult
@@ -423,7 +453,7 @@
     move.l [Frame::BUFFER,a6],-[a7]
     move.w [Frame::DIRECTION,a6],-[a7]
     bsr TransferSectors
-    adda.w #$A,a7
+    DropFewArguments $A
     Return:
     tst.l [a7]+
     movem.l [a7]+,d6-d7
@@ -533,7 +563,7 @@
     clr.l -[a7]
     move.l [Frame::TARGET,a6],-[a7]
     jsr [WriteFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     move.l d0,d7
     tst.l d7
     bne Skip2
@@ -547,7 +577,7 @@
     clr.l -[a7]
     move.l #DiskBuffer,-[a7]
     jsr [VerifyFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     move.l d0,d7
     tst.l d7
     bne Skip2
@@ -569,7 +599,7 @@
     clr.l -[a7]
     move.l [Frame::TARGET,a6],-[a7]
     jsr [ReadFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     move.l d0,d7
     move.l [Frame::TARGET,a6],d0
     cmp.l [Frame::BUFFER,a6],d0
@@ -657,7 +687,8 @@
     rts
 .endproc
 
-;; <hdv_boot>'s routine: reads the first sector of the disk in drive A, and finds out whether it can be started.
+;; <hdv_boot>'s routine: reads the first sector of the disk in drive A, or up to TOS 1.02 in the drive <_bootdev>, if
+;; that is A or B, and finds out whether it can be started.
 ;; Out: d0 = 0 for a sector that can be, <BOOT_NO_DRIVE>, <BOOT_NOT_READY>, <BOOT_UNREADABLE> or <BOOT_NOT_A_PROGRAM>
 .proc LoadBootSector
     ; D7: the result.
@@ -666,30 +697,54 @@
     jsr [InitializeDrives]
     tst.w [_nflops]
     beq SetResult
+    .if TOS_VERSION < $104
+    moveq #BOOT_NOT_READY,d0
+    bra HasResult
+    SetResult:
+    moveq #BOOT_NO_DRIVE,d0
+    HasResult:
+    move.w d0,d7
+    tst.w [_nflops]
+    beq TestResult
+    cmpi.w #2,[_bootdev]
+    bge TestResult
+    .else
     moveq #BOOT_NOT_READY,d7
+    .endif
     move.w #1,[a7]
-    clr.l -[a7]
-    move.w #1,-[a7]
+    .if TOS_VERSION < $104
     clr.w -[a7]
+    clr.w -[a7]
+    .else
+    clr.l -[a7]
+    .endif
+    move.w #1,-[a7]
+    .if TOS_VERSION < $104
+    move.w [_bootdev],-[a7]
+    .else
+    clr.w -[a7]
+    .endif
     clr.l -[a7]
     move.l #DiskBuffer,-[a7]
     jsr [ReadFloppy]
-    adda.w #$10,a7
+    DropFewArguments $10
     tst.l d0
     bne TestProtectedNow
     clr.w d7
-    bra Skip
+    bra TestReadResult
 
     ; A drive with a disk that can't be read, or with none. An empty drive looks write protected.
     TestProtectedNow:
     tst.b [ProtectedNow]
-    bne Skip
+    bne TestReadResult
     moveq #BOOT_UNREADABLE,d0
     bra Return
-    Skip:
+    TestReadResult:
+    .if TOS_VERSION >= $104
     bra TestResult
     SetResult:
     moveq #BOOT_NO_DRIVE,d7
+    .endif
     TestResult:
     tst.w d7
     beq DoSumWords
@@ -867,114 +922,5 @@
     and.w #$FF,d1
     or.w d1,d0
     unlk a6
-    rts
-.endproc
-
-;; Asks <prv_lsto>'s routine whether the printer is ready, for <PrintPicture>.
-;; Out: d0 = -1 when it is, or 0
-.proc GetPrinterStatus
-    movem.l d3-d7/a3-a6,-[a7]
-    suba.l a5,a5
-    movea.l [prv_lsto,a5],a0
-    jsr [a0]
-    movem.l [a7]+,d3-d7/a3-a6
-    rts
-.endproc
-
-;; Gives a byte to <prv_lst>'s routine for the printer, for <PrintPicture>. The byte is on the stack twice: for that
-;; routine, and for the one that a program may have put before it.
-;; Out: d0 = 0 when the printer didn't answer
-.proc PrintCharacter
-    .enum Frame
-        CHARACTER = 6
-    .endenum
-    move.w [Frame::CHARACTER,a7],d0
-    movem.l d3-d7/a3-a6,-[a7]
-    move.w d0,-[a7]
-    move.w d0,-[a7]
-    suba.l a5,a5
-    movea.l [prv_lst,a5],a0
-    jsr [a0]
-    addq.w #4,a7
-    movem.l [a7]+,d3-d7/a3-a6
-    rts
-.endproc
-
-;; Asks <prv_auxo>'s routine whether the serial port can take a byte, for <PrintPicture>.
-;; Out: d0 = -1 when it can, or 0
-.proc GetSerialStatus
-    movem.l d3-d7/a3-a6,-[a7]
-    suba.l a5,a5
-    movea.l [prv_auxo,a5],a0
-    jsr [a0]
-    movem.l [a7]+,d3-d7/a3-a6
-    rts
-.endproc
-
-;; Gives a byte to <prv_aux>'s routine for the serial port, for <PrintPicture>.
-.proc SendCharacter
-    .enum Frame
-        CHARACTER = 6
-    .endenum
-    move.w [Frame::CHARACTER,a7],d0
-    movem.l d3-d7/a3-a6,-[a7]
-    move.w d0,-[a7]
-    move.w d0,-[a7]
-    suba.l a5,a5
-    movea.l [prv_aux,a5],a0
-    jsr [a0]
-    addq.w #4,a7
-    movem.l [a7]+,d3-d7/a3-a6
-    rts
-.endproc
-
-;; Clears memory, 256 bytes at a time but for the ends.
-;; Uses: d0-d2, a0-a2
-.proc ClearMemory
-    .enum Frame
-        START = 4
-        END = 8
-    .endenum
-    movea.l [Frame::START,a7],a0
-    movea.l [Frame::END,a7],a1
-    movem.l d3-d7/a3,-[a7]
-    moveq #0,d1
-    moveq #0,d2
-    moveq #0,d3
-    moveq #0,d4
-    moveq #0,d5
-    moveq #0,d6
-    moveq #0,d7
-    movea.w d7,a3
-    move.l a0,d0
-    btst #0,d0
-    beq IsEven
-    move.b d1,[a0]+
-    IsEven:
-    move.l a1,d0
-    sub.l a0,d0
-    and.l #$FFFFFF00,d0
-    beq NextByte
-    lea [0,a0,d0.l],a0
-    movea.l a0,a2
-    lsr.l #8,d0
-    NextBlock:
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    movem.l d1-d7/a3,-[a2]
-    subq.l #1,d0
-    bne NextBlock
-    NextByte:
-    cmpa.l a0,a1
-    beq Done
-    move.b d1,[a0]+
-    bra NextByte
-    Done:
-    movem.l [a7]+,d3-d7/a3
     rts
 .endproc

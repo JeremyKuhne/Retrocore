@@ -286,6 +286,16 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             }
         }
 
+        foreach ((int slot, string action, JsonObject card) in SuperSerialCards.LaunchCards(args, "a free slot, 1 to 7"))
+        {
+            target.HardwareAction($"slot{slot}", action, card);
+        }
+
+        foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args))
+        {
+            target.HardwareAction($"slot{slot}", GrapplerCards.Add, card);
+        }
+
         if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(sound == "mockingboard" && !machine.Bus.MockingboardInstalled ? "speaker" : sound);
         if (args.Int("softCard") is { } softCard)
@@ -1090,8 +1100,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             banks.Add(Bank("rom", "System ROM", [(0xD000, 0x3000)], Apple2MemoryArea.SystemRom));
         }
 
-        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse, ProFile or 3.5 controller card's
-        // firmware, or slot seven's Retrocore Block Controller.
+        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, serial or
+        // printer card's firmware, or slot seven's Retrocore Block Controller.
         for (int slot = 1; slot <= 7; slot++)
         {
             Apple2MemoryArea area = Apple2MemoryArea.Slot1Rom + (slot - 1);
@@ -1101,9 +1111,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 ? "mouse card"
                 : _machine.Bus.ProFileIn(slot) is not null
                     ? "ProFile card"
-                    : _machine.Bus.DiskIIIn(slot) is not null
-                        ? "Disk II boot"
-                        : slot == _machine.Bus.Disk35ControllerSlot ? "3.5 controller" : "Retrocore Block Controller";
+                    : _machine.Bus.SuperSerialIn(slot) is not null
+                        ? "Super Serial Card"
+                        : _machine.Bus.GrapplerIn(slot) is not null
+                            ? "Grappler+"
+                            : _machine.Bus.DiskIIIn(slot) is not null
+                                ? "Disk II boot"
+                                : slot == _machine.Bus.Disk35ControllerSlot ? "3.5 controller" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }
@@ -1156,7 +1170,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
             return null;
         },
-        areas is [Apple2MemoryArea.SystemRom or (>= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom)]
+        areas is [Apple2MemoryArea.SystemRom or Apple2MemoryArea.CardRom or (>= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom)]
             ? null
             : (address, value) => areas.Any(area => _machine.Bus.PokeArea(area, address, value)));
 
@@ -1166,6 +1180,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2MemoryArea.None => "nothing",
         Apple2MemoryArea.SystemRom => "the system ROM",
         Apple2MemoryArea.CardRam => "the 3.5 controller's RAM",
+        Apple2MemoryArea.CardRom => "the ROM of the card that has $C800",
         _ => $"slot {area - Apple2MemoryArea.Slot1Rom + 1}'s ROM"
     };
 
@@ -1208,16 +1223,41 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   The 3.5 controller's firmware has its source from when the card that runs it first goes in.
+    ///   The 3.5 controller's firmware, the Super Serial Card's and the Grappler+'s have their source from when the card
+    ///   that runs it first goes in.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)
     {
-        if (_hasSuperDriveModule || _superDriveFirmware is not { } firmware) { return false; }
-        _hasSuperDriveModule = true;
-        debug.Add(new SourceMapModule(firmware, SuperDriveMemoryArea.Card));
-        return true;
+        bool added = false;
+        if (!_hasSuperDriveModule && _superDriveFirmware is { } superDrive)
+        {
+            _hasSuperDriveModule = added = true;
+            debug.Add(new SourceMapModule(superDrive, SuperDriveMemoryArea.Card));
+        }
+
+        if (!_hasSuperSerialModules && _superSerialFirmware is { } superSerial)
+        {
+            _hasSuperSerialModules = added = true;
+            SdkModules.AddSuperSerial(debug, superSerial);
+        }
+
+        if (!_hasGrapplerModules && _grapplerFirmware is { } grappler)
+        {
+            _hasGrapplerModules = added = true;
+            SdkModules.AddGrappler(debug, grappler);
+        }
+
+        return added;
     }
+
+    // The same for the Super Serial Card's firmware.
+    private Assembler.AssemblyResult? _superSerialFirmware;
+    private bool _hasSuperSerialModules;
+
+    // The same for the SDK's firmware for the Grappler+.
+    private (Assembler.AssemblyResult Bank1, Assembler.AssemblyResult Bank2)? _grapplerFirmware;
+    private bool _hasGrapplerModules;
 
     // The firmware of the 3.5 controller that runs Apple's, once one has been put in, and whether the session has its
     // source.
@@ -1732,10 +1772,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private HardwareRow Slot(int slot)
     {
         string addCard = slot == 4
-            ? "Add Card puts the Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 controller or "
-                + "the Z80 SoftCard here."
-            : "Add Card puts a Disk II controller, the mouse card, a ProFile card, the 3.5 controller or the Z80 SoftCard "
-                + "here.";
+            ? "Add Card puts the Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 controller, a "
+                + "Super Serial Card, a Grappler+ or the Z80 SoftCard here."
+            : "Add Card puts a Disk II controller, the mouse card, a ProFile card, the 3.5 controller, a Super Serial Card, "
+                + "a Grappler+ or the Z80 SoftCard here.";
 
         if (_machine.Bus.SoftCard is { } softCard && softCard.Slot == slot)
         {
@@ -1794,6 +1834,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 ["removeCard"]);
         }
 
+        if (_machine.Bus.SuperSerialIn(slot) is { } serial) { return SuperSerialCards.Row(serial); }
+        if (_machine.Bus.GrapplerIn(slot) is { } grappler) { return GrapplerCards.Row(grappler); }
         if (slot == _machine.Bus.MouseSlot)
         {
             return new(
@@ -1928,6 +1970,38 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case "removeCard" when slot > 0 && _machine.Bus.ProFileIn(slot) is not null:
                 _machine.Bus.RemoveProFile(slot);
                 break;
+            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter when slot > 0 && _machine.Bus.IsSlotFree(slot):
+                SuperSerialSwitches switches = SuperSerialCards.Switches(slot, action, args);
+                _superSerialFirmware ??= SdkModules.AssembleSuperSerial(SdkRoms);
+                _machine.Bus.InstallSuperSerial(
+                    slot,
+                    _superSerialFirmware.Sections[0].Bytes.Span,
+                    switches,
+                    imageWriter: action == SuperSerialCards.AddWithImageWriter);
+
+                break;
+            case "removeCard" when slot > 0 && _machine.Bus.SuperSerialIn(slot) is not null:
+                _machine.Bus.RemoveSuperSerial(slot);
+                break;
+            case "setSetting" when slot > 0 && _machine.Bus.SuperSerialIn(slot) is { } serial:
+                SuperSerialCards.Set(serial, args);
+                break;
+            case GrapplerCards.Add when slot > 0 && _machine.Bus.IsSlotFree(slot):
+                GrapplerPrinter printer = GrapplerCards.Printer(args);
+                if (GrapplerCards.Dump(args) is not { } rom)
+                {
+                    _grapplerFirmware ??= SdkModules.AssembleGrappler(SdkRoms);
+                    rom = SdkModules.GrapplerRom(_grapplerFirmware.Value);
+                }
+
+                _machine.Bus.InstallGrappler(slot, rom, printer).SevenBits = args.Bool("sevenBits") ?? false;
+                break;
+            case "removeCard" when slot > 0 && _machine.Bus.GrapplerIn(slot) is not null:
+                _machine.Bus.RemoveGrappler(slot);
+                break;
+            case "setSetting" when slot > 0 && _machine.Bus.GrapplerIn(slot) is { } grappler:
+                GrapplerCards.Set(grappler, args);
+                break;
             case "addMockingboard" when slot == 4 && _machine.Bus.IsSlotFree(4):
                 _machine.Bus.InstallMockingboard();
                 break;
@@ -2039,6 +2113,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                     case "proFile":
                         HardwareAction(id, "addProFile", []);
                         break;
+                    case SuperSerialCards.Saved:
+                        HardwareAction(id, SuperSerialCards.Add, []);
+                        break;
+                    case SuperSerialCards.SavedWithImageWriter:
+                        HardwareAction(id, SuperSerialCards.AddWithImageWriter, []);
+                        break;
+                    case GrapplerCards.Saved:
+                        HardwareAction(id, GrapplerCards.Add, []);
+                        break;
                     case "languageCard":
                         HardwareAction(id, "addLanguageCard", []);
                         break;
@@ -2106,8 +2189,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // A slot's card, as Cards saves it: languageCard or firmwareCard (slot 0 of the II and II Plus), mockingboard,
-    // softCard, mouse, disk35 or superDrive, proFile, diskII16 or diskII13 for a Disk II built from the SDK's ROMs, diskII
-    // for one with the launch's ROM dumps, blockController, or empty.
+    // softCard, mouse, disk35 or superDrive, proFile, superSerial or superSerialImageWriter, grappler, diskII16 or
+    // diskII13 for a Disk II built from the SDK's ROMs, diskII for one with the launch's ROM dumps, blockController, or empty.
     private string CardIn(int slot)
     {
         if (slot == 0)
@@ -2122,6 +2205,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (slot == _machine.Bus.MouseSlot) { return "mouse"; }
         if (slot == _machine.Bus.Disk35ControllerSlot) { return Disk35Card; }
         if (_machine.Bus.ProFileIn(slot) is not null) { return "proFile"; }
+        if (_machine.Bus.SuperSerialIn(slot) is { } serial) { return SuperSerialCards.SavedName(serial); }
+        if (_machine.Bus.GrapplerIn(slot) is not null) { return GrapplerCards.Saved; }
         if (_machine.Bus.DiskIIIn(slot) is not null)
         {
             return _diskSectors.TryGetValue(slot, out int sectors) ? $"diskII{sectors}" : "diskII";

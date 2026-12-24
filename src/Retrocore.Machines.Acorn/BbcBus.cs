@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Acorn;
 
@@ -32,6 +33,10 @@ namespace Retrocore.Machines.Acorn;
 ///   chip, high. The latch's bits: 0 the sound chip's write enable (low writes), 1 and 2 the speech chip's, 3 the
 ///   keyboard's (low: the CPU reads keys), 4 and 5 the screen wrap C0 and C1, 6 and 7 the CAPS LOCK and SHIFT LOCK
 ///   lights. CA1 is the 6845's vertical sync, CA2 the keyboard, CB1 the ADC's end of conversion, CB2 the light pen.
+///  </para>
+///  <para>
+///   The user VIA's port A is the printer port, through a buffer, with CA2 its strobe and CA1 the printer's acknowledge,
+///   as the operating system drives them; the user port, port B, has nothing on it.
 ///  </para>
 /// </remarks>
 public sealed class BbcBus : IBus<ushort, byte>
@@ -78,7 +83,14 @@ public sealed class BbcBus : IBus<ushort, byte>
         }
 
         Video = new(_ram, roms.Characters);
-        UserVia = _modelB ? new Via6522() : null;
+        if (_modelB)
+        {
+            UserVia = new();
+            PrinterPort = new(BbcTiming.SlowHertz, "the user VIA's port A, with STROBE on CA2");
+            PrinterPort.LinesChanged = PrinterChanged;
+            PrinterChanged();
+        }
+
         Analogue = _modelB ? new BbcAnalogue() : null;
         SerialUla = new(Acia, Cassette);
         UpdateSlowBus(write: false);
@@ -111,6 +123,12 @@ public sealed class BbcBus : IBus<ushort, byte>
     ///  Gets the user VIA, at <c>$FE60</c>: the printer and user ports. The Model A has none.
     /// </summary>
     public Via6522? UserVia { get; }
+
+    /// <summary>
+    ///  Gets the printer port: the user VIA's port A, whose CA2 strobes and whose CA1 takes the printer's acknowledge.
+    ///  The Model A has none.
+    /// </summary>
+    public ParallelPort? PrinterPort { get; }
 
     /// <summary>
     ///  Gets the 6850 ACIA, at <c>$FE08</c>, for the cassette and RS-423.
@@ -320,6 +338,7 @@ public sealed class BbcBus : IBus<ushort, byte>
         {
             SystemVia.Tick();
             UserVia?.Tick();
+            PrinterPort?.Advance(1);
             UpdateLightPenStrobe();
             Keyboard.Tick();
             bool key = Keyboard.Interrupt;
@@ -371,7 +390,7 @@ public sealed class BbcBus : IBus<ushort, byte>
             case 2:
                 return ReadVia(SystemVia, offset);
             case 3:
-                return UserVia is { } user ? ReadVia(user, offset) : (byte)0xFE;
+                return ReadUserVia(offset);
             case 4:
                 if (DiskController is not { } fdc) { return (byte)(_modelB ? 0xFF : 0xFE); }
                 return (offset & 4) == 0 ? fdc.Read(offset) : fdc.ReadData();
@@ -411,7 +430,7 @@ public sealed class BbcBus : IBus<ushort, byte>
                 WriteSystemVia(offset, value);
                 break;
             case 3:
-                UserVia?.Write((byte)(offset & 0x0F), value);
+                WriteUserVia(offset, value);
                 break;
             case 4:
                 if (DiskController is not { } fdc) { break; }
@@ -421,6 +440,39 @@ public sealed class BbcBus : IBus<ushort, byte>
             case 6:
                 Analogue?.Write(offset & 3, value);
                 break;
+        }
+    }
+
+    // The printer takes port A as CA2 falls. The operating system drives it low and high again, but its handshake and
+    // pulse modes lower it at an access to port A, a read included, and raise it later by themselves.
+    private byte ReadUserVia(int offset)
+    {
+        if (UserVia is not { } via) { return 0xFE; }
+        bool strobe = via.CA2Output;
+        byte value = ReadVia(via, offset);
+        if (strobe && !via.CA2Output) { PrinterPort?.Strobe(via.PortAOutput); }
+        return value;
+    }
+
+    private void WriteUserVia(int offset, byte value)
+    {
+        if (UserVia is not { } via)
+        {
+            return;
+        }
+
+        bool strobe = via.CA2Output;
+        via.Write((byte)(offset & 0x0F), value);
+        if (strobe && !via.CA2Output) { PrinterPort?.Strobe(via.PortAOutput); }
+    }
+
+    // CA1 is the printer's acknowledge line, low for its pulse. The port has no line for busy.
+    private void PrinterChanged()
+    {
+        if (UserVia is { } via && PrinterPort is { } port)
+        {
+            bool level = (port.Lines & PrinterLines.Acknowledge) == 0;
+            if (via.CA1 != level) { via.CA1 = level; }
         }
     }
 

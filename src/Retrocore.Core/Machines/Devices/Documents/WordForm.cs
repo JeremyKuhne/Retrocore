@@ -8,9 +8,9 @@ namespace Retrocore.Machines.Devices.Documents;
 ///  Sheets as a Word document.
 /// </summary>
 /// <param name="format">The paper.</param>
-/// <param name="font">The printer's characters.</param>
+/// <param name="fonts">The printer's characters, by the numbers of its faces.</param>
 /// <param name="keepsLines">Whether every line stays where it was printed.</param>
-internal sealed class WordForm(PaperFormat format, PrinterFont font, bool keepsLines) : IPageForm
+internal sealed class WordForm(PaperFormat format, IReadOnlyList<PrinterFont> fonts, bool keepsLines) : IPageForm
 {
     private readonly List<PrintedPage> _pages = [];
 
@@ -33,6 +33,6 @@ internal sealed class WordForm(PaperFormat format, PrinterFont font, bool keepsL
         PrintedPage[] pages = [.. printed.Take(printed.FindLastIndex(page => !page.IsBlank) + 1)];
         if (pages.Length == 0) { pages = [new(format, [], [])]; }
         DocumentLayout layout = keepsLines ? PrintedLayout.Lay(format, pages) : FlowingLayout.Lay(format, pages);
-        return WordDocument.Write(layout, font);
+        return WordDocument.Write(layout, fonts);
     }
 }

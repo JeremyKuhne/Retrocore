@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S WORK WITH FILES
+;; TOS: THE DESKTOP'S WORK WITH FILES
 ;;
 ;; Counting, deleting, copying and moving files and folders, and what is shown meanwhile. Paths end with a pattern, as
 ;; in `A:\TEXTS\*.*`, and the routines replace the pattern with names and put it back. Tos.asm describes the system as a
@@ -202,7 +202,7 @@
     movem.l d7/a5,-[a7]
     movea.l [Frame::PATH,a6],a5
     move.l a5,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a5
     move.l a5,[a7]
     move.l #FolderPattern,-[a7]
@@ -223,7 +223,7 @@
     movea.l [Frame::NAME,a6],a4
     movea.l [DesktopState],a3
     move.l a5,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a5
     addq.l #1,a5
     pea [DesktopData::PLAIN_NAME,a3]
@@ -354,13 +354,13 @@
     bra ShowWork
     ChooseWork:
     tst.w d0
-    beq StartCounting
+    BranchOver beq, StartCounting
     cmp.w #1,d0
     beq PrepareDelete
     cmp.w #FileWork::COPY,d0
     beq PrepareCopy
     cmp.w #FileWork::MOVE,d0
-    beq PrepareMove
+    BranchOver beq, PrepareMove
 
     ; The dialog has the totals that were counted, and its names of the file and the folder are hidden until the work
     ; starts.
@@ -419,7 +419,7 @@
     adda.l #CopyDialog::FOLDER * ScreenObject::SIZE + ScreenObject::FLAGS,a0
     move.w #128,[a0]
     move.l d7,[a7]
-    CallGem ShowDialog
+    CallNear ShowDialog
     movea.l d7,a0
     adda.l #CopyDialog::FILE * ScreenObject::SIZE + ScreenObject::FLAGS,a0
     clr.w [a0]
@@ -494,7 +494,7 @@
     move.l #WorkTarget,-[a7]
     move.l #WorkSource,-[a7]
     move.w [Frame::WORK,a6],-[a7]
-    CallGem StartFileWork
+    CallNear StartFileWork
     adda.w #14,a7
     tst.w d0
     beq.w TestShowsProgress3
@@ -509,12 +509,12 @@
     muls #ScreenObject::SIZE,d1
     adda.l d1,a0
     btst #0,[DesktopData::ITEMS + ScreenObject::STATE + 1,a0] ; <ObjectState::SELECTED>
-    beq TestShowsProgress
+    BranchOver beq, TestShowsProgress
     cmpi.b #FOLDER_ATTRIBUTE,[ListedFile::ATTRIBUTES,a5]
     bne DoWorkOnFile
     pea [ListedFile::NAME,a5]
     move.l #WorkSource,-[a7]
-    CallGem PutFolderIntoPath
+    CallNear PutFolderIntoPath
     addq.l #8,a7
     move.l [Frame::FOLDER_COUNT,a6],[a7]
     move.l [Frame::FILE_COUNT,a6],-[a7]
@@ -522,11 +522,11 @@
     move.l #WorkSource,-[a7]
     move.l d7,-[a7]
     move.w [Frame::WORK,a6],-[a7]
-    CallGem WorkOnFolder
+    CallNear WorkOnFolder
     adda.w #18,a7
     move.w d0,d6
     move.l #WorkSource,[a7]
-    CallGem LeaveFolder
+    CallNear LeaveFolder
     bra TestGoesOn
     DoWorkOnFile:
     move.l [ListedFile::TIME,a5],-[a7]
@@ -537,7 +537,7 @@
     move.l #WorkTarget,-[a7]
     move.l #WorkSource,-[a7]
     move.w [Frame::WORK,a6],-[a7]
-    CallGem WorkOnFile
+    CallNear WorkOnFile
     adda.w #20,a7
     move.w d0,d6
     TestGoesOn:
@@ -554,13 +554,13 @@
     tst.w [DesktopData::SHOWS_PROGRESS,a4]
     beq TestShowedConflict
     move.l [DesktopData::COPY_TREE,a4],[a7]
-    CallGem HideDialog
+    CallNear HideDialog
     bra UseWork
     TestShowedConflict:
     tst.w [DesktopData::SHOWED_CONFLICT,a4]
     beq UseWork
     move.l [DesktopData::CONFLICT_TREE,a4],[a7]
-    CallGem HideDialog
+    CallNear HideDialog
     UseWork:
     move.w [Frame::WORK,a6],d0
     bra TestIt
@@ -578,7 +578,7 @@
     tst.l [DesktopData::COPY_BUFFER,a4]
     beq Skip
     move.l [DesktopData::COPY_BUFFER,a4],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     Skip:
     bra DoShowBusy
     TestIt:
@@ -622,7 +622,7 @@
     ; The name of the folder in hand.
     clr.w d6
     move.l a5,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a3
     move.l a3,[Frame::PLACE,a6]
     movea.l a3,a0
@@ -723,7 +723,7 @@
     move.l #FolderNow,[a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem PutNameIntoPath
+    CallNear PutNameIntoPath
     addq.l #4,a7
     TestIfThere:
     move.w #HIDDEN_AND_FOLDERS,[a7]
@@ -735,14 +735,14 @@
     bne AskName
     cmpi.w #NO_MORE_FILES_ERROR,[GemdosAnswer]
     beq.w MakeIt
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     bra.w Return
     bra.w MakeIt
     AskName:
     pea [Frame::NEW_NAME,a6]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem AskForNewName
+    CallNear AskForNewName
     addq.l #8,a7
     move.w d0,d7
     tst.w d7
@@ -768,16 +768,16 @@
     addi.l #DesktopData::TARGET_PATH,[a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
-    CallGem IsOutside
+    CallNear IsOutside
     addq.l #4,a7
     move.w d0,d7
     move.l [Frame::DESKTOP,a6],[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a3
     clr.b [a3]
     tst.w d7
-    beq AskName
+    BranchOver beq, AskName
     bra.w FolderIsReady
 
     ; A fault: the new name is put into the path that the work has started with. For a folder inside a copied one, the
@@ -795,7 +795,7 @@
     move.l #FolderNow,[a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem PutNameIntoPath
+    CallNear PutNameIntoPath
     addq.l #4,a7
     bra.w TestIfThere
     bra MakeIt
@@ -819,11 +819,11 @@
     clr.w [a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     move.l [Frame::DESKTOP,a6],[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a3
     clr.b [a3]
     move.l [Frame::DESKTOP,a6],[a7]
@@ -832,7 +832,7 @@
     cmpi.w #GEM_NO_ACCESS,[GemdosAnswer]
     bne FolderIsReady
     move.w #-$24,[GemdosAnswer]
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq.w Return
     FolderIsReady:
@@ -862,7 +862,7 @@
     bne TestKind
     cmpi.w #NO_MORE_FILES_ERROR,[GemdosAnswer]
     beq.w FolderIsDone
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     bra.w Return
 
     ; A folder in it is entered, but `.` and `..` are left out. A file is worked on.
@@ -892,11 +892,11 @@
     move.l #NameNow,[a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
-    CallGem PutFolderIntoPath
+    CallNear PutFolderIntoPath
     addq.l #4,a7
     bra.w EnterFolder
     Skip2:
-    bra FindNext
+    BranchOver bra, FindNext
     DoTheFile:
     move.w [FolderDepth],d0
     muls #FileMatch::SIZE,d0
@@ -925,7 +925,7 @@
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
     move.w [Frame::WORK,a6],-[a7]
-    CallGem WorkOnFile
+    CallNear WorkOnFile
     adda.w #18,a7
     tst.w d0
     beq.w Return
@@ -944,7 +944,7 @@
     DoFindLastSlash:
     move.l [Frame::DESKTOP,a6],[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     move.l d0,[Frame::PLACE,a6]
     movea.l [Frame::PLACE,a6],a0
     cmpi.b #':',[-1,a0]
@@ -956,7 +956,7 @@
     CallGem CallDdelete
     movea.l [Frame::PLACE,a6],a0
     move.b #BACKSLASH,[a0]
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq.w Return
     TellIt:
@@ -966,7 +966,7 @@
     clr.w [a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
     beq.w Return
@@ -975,10 +975,10 @@
     clr.w [a7]
     move.l [Frame::DESKTOP,a6],-[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
-    beq Return
+    BranchOver beq, Return
     bra GoUp
     ChooseTelling:
     cmp.w #1,d0
@@ -999,11 +999,11 @@
     LeaveTarget:
     move.l [Frame::DESKTOP,a6],[a7]
     addi.l #DesktopData::TARGET_PATH,[a7]
-    CallGem LeaveFolder
+    CallNear LeaveFolder
     LeaveSource:
     move.l [Frame::DESKTOP,a6],[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
-    CallGem LeaveFolder
+    CallNear LeaveFolder
     subq.w #1,d6
     subq.w #1,[FolderDepth]
     move.w [FolderDepth],d0
@@ -1067,13 +1067,13 @@
     PutNames:
     move.l [Frame::NAME,a6],[a7]
     move.l a5,-[a7]
-    CallGem PutNameIntoPath
+    CallNear PutNameIntoPath
     addq.l #4,a7
     cmpi.w #FileWork::DELETE,[Frame::WORK,a6]
     beq SetAnswer
     move.l [Frame::NAME,a6],[a7]
     move.l a4,-[a7]
-    CallGem PutNameIntoPath
+    CallNear PutNameIntoPath
     addq.l #4,a7
     pea [Frame::OLD_NAME,a6]
     move.l [Frame::NAME,a6],-[a7]
@@ -1086,7 +1086,7 @@
     DeleteIt:
     move.w #1,[a7]
     move.l a5,-[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
     beq.w AfterWork
@@ -1099,7 +1099,7 @@
     CallGem ShowGemdosErrorAndYield
     bra Skip
     TestError:
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq Skip
     moveq #1,d3
@@ -1112,7 +1112,7 @@
     bne CopyIt
     move.w #1,[a7]
     move.l a4,-[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
     beq.w AfterWork
@@ -1127,12 +1127,12 @@
     TestGemdosAnswer:
     cmpi.w #-$24,[GemdosAnswer]
     beq OpenSource
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     bra.w PutPatterns
     CopyIt:
     move.w #1,[a7]
     move.l a4,-[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
     beq.w AfterWork
@@ -1142,7 +1142,7 @@
     CallGem CallFopen
     addq.l #4,a7
     move.w d0,d5
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq.w AfterWork
     move.l [DesktopData::COPY_BUFFER,a3],[a7]
@@ -1152,7 +1152,7 @@
     CallGem AskGemdos
     addq.l #8,a7
     move.l d0,d4
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq.w CloseSource
 
@@ -1167,7 +1167,7 @@
     beq IsThere
     cmpi.w #GEM_NO_FILE,[GemdosAnswer]
     beq.w MakeTarget
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     bra.w CloseSource
     bra AskName
     IsThere:
@@ -1178,7 +1178,7 @@
     bne KeepName
     pea [Frame::NEW_NAME,a6]
     move.l a4,-[a7]
-    CallGem AskForNewName
+    CallNear AskForNewName
     addq.l #8,a7
     move.w d0,d7
     beq.w CloseSource
@@ -1197,7 +1197,7 @@
     addq.l #8,a7
     TakeName:
     move.l a4,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     move.l d0,[Frame::PLACE,a6]
     move.l [Frame::PLACE,a6],[a7]
     addq.l #1,[a7]
@@ -1227,7 +1227,7 @@
     MakeTarget:
     move.w #1,[a7]
     move.l a4,-[a7]
-    CallGem ShowProgress
+    CallNear ShowProgress
     addq.l #4,a7
     tst.w d0
     beq.w CloseSource
@@ -1239,7 +1239,7 @@
     CallGem CallFcreate
     addq.l #4,a7
     move.w d0,d6
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq.w CloseSource
     addq.l #1,[DesktopData::FILE_COUNT,a3]
@@ -1251,9 +1251,9 @@
     CallGem AskGemdos
     addq.l #8,a7
     move.l d0,[Frame::WRITTEN,a6]
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
-    beq CloseTarget
+    BranchOver beq, CloseTarget
     cmp.l [Frame::WRITTEN,a6],d4
     beq TestLast
     clr.l [a7]
@@ -1264,7 +1264,7 @@
     CallGem CallFclose
     move.l a4,[a7]
     CallGem CallFdelete
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     bra CloseSource
     TestLast:
     cmp.l [DesktopData::COPY_BYTES,a3],d4
@@ -1286,11 +1286,11 @@
     move.l d0,d4
     tst.l d4
     beq CloseTarget
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     tst.w d0
     beq CloseTarget
     GoOn:
-    bra WriteBytes
+    BranchOver bra, WriteBytes
     CloseTarget:
     move.w d6,[a7]
     CallGem CallFclose
@@ -1332,14 +1332,14 @@
     CallGem ShowGemdosErrorAndYield
     bra PutPatterns
     TestDeleted:
-    CallGem CheckGemdosAnswer
+    CallNear CheckGemdosAnswer
     PutPatterns:
     move.l a5,[a7]
-    CallGem PutPatternIntoPath
+    CallNear PutPatternIntoPath
     cmpi.w #FileWork::DELETE,[Frame::WORK,a6]
     beq Answer
     move.l a4,[a7]
-    CallGem PutPatternIntoPath
+    CallNear PutPatternIntoPath
     Answer:
     move.w d3,d0
     Return:
@@ -1394,7 +1394,7 @@
     move.l [DesktopData::CONFLICT_TREE,a5],d7
     pea [Frame::FORM_NAME,a6]
     move.l [Frame::PATH,a6],-[a7]
-    CallGem GetFormName
+    CallNear GetFormName
     addq.l #8,a7
     pea [Frame::FORM_NAME,a6]
     move.w #ConflictDialog::NAME,-[a7]
@@ -1407,7 +1407,7 @@
     CallGem SetDialogText
     adda.w #10,a7
     move.l d7,[a7]
-    CallGem ShowDialog
+    CallNear ShowDialog
     move.w #1,[DesktopData::SHOWED_CONFLICT,a5]
     clr.w [a7]
     move.l d7,-[a7]
@@ -1551,7 +1551,7 @@
     moveq #1,d0
     bra.w Return
     Skip:
-    bra TestItem
+    BranchOver bra, TestItem
     RepeatTestItem:
     cmpi.w #-1,[ListedFile::ITEM,a5]
     beq NextItem
@@ -1569,7 +1569,7 @@
     addq.l #8,a7
     pea [ListedFile::NAME,a5]
     pea [DesktopData::SOURCE_PATH,a4]
-    CallGem PutFolderIntoPath
+    CallNear PutFolderIntoPath
     addq.l #8,a7
     pea [DesktopData::TARGET_PATH,a4]
     move.l [Frame::TARGET,a6],-[a7]
@@ -1577,7 +1577,7 @@
     addq.l #8,a7
     pea [DesktopData::TARGET_PATH,a4]
     pea [DesktopData::SOURCE_PATH,a4]
-    CallGem IsOutside
+    CallNear IsOutside
     addq.l #8,a7
     tst.w d0
     bne NextItem
@@ -1636,7 +1636,7 @@
     pea [Frame::FOLDER_NAME,a6]
     pea [Frame::FILE_NAME,a6]
     move.l [Frame::PATH,a6],-[a7]
-    CallGem SplitPath
+    CallNear SplitPath
     adda.w #12,a7
     pea [Frame::FILE_NAME,a6]
     move.w #CopyDialog::FILE,-[a7]
@@ -1660,7 +1660,7 @@
     adda.w #14,a7
     move.w #2,[a7]
     move.l d7,-[a7]
-    CallGem ShowProgressObject
+    CallNear ShowProgressObject
     addq.l #4,a7
     subq.l #1,[DesktopData::FILE_COUNT,a5]
     bra DoShowProgressObject
@@ -1684,16 +1684,16 @@
     adda.w #14,a7
     move.w #1,[a7]
     move.l d7,-[a7]
-    CallGem ShowProgressObject
+    CallNear ShowProgressObject
     addq.l #4,a7
     DoShowProgressObject:
     move.w #CopyDialog::FILE,[a7]
     move.l d7,-[a7]
-    CallGem ShowProgressObject
+    CallNear ShowProgressObject
     addq.l #4,a7
     move.w #CopyDialog::FOLDER,[a7]
     move.l d7,-[a7]
-    CallGem ShowProgressObject
+    CallNear ShowProgressObject
     addq.l #4,a7
     Answer:
     moveq #1,d0
@@ -1714,10 +1714,10 @@
     movea.l [Frame::PATH,a6],a5
     move.l [Frame::NAME,a6],[a7]
     move.l a5,-[a7]
-    CallGem GetFormName
+    CallNear GetFormName
     addq.l #4,a7
     move.l a5,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a5
     cmpi.b #':',[-1,a5]
     bne DoGetFormName
@@ -1728,7 +1728,7 @@
     clr.b [a5]
     move.l [Frame::FOLDER,a6],[a7]
     move.l a5,-[a7]
-    CallGem GetFormName
+    CallNear GetFormName
     addq.l #4,a7
     move.b #BACKSLASH,[a5]
     Return:
@@ -1744,7 +1744,7 @@
     movem.l d7/a5,-[a7]
     movea.l [Frame::PATH,a6],a5
     move.l a5,[a7]
-    CallGem FindLastSlash
+    CallNear FindLastSlash
     movea.l d0,a5
     subq.l #1,a5
     bra TestIt
@@ -1758,31 +1758,4 @@
     CallGem CopyTextToEnd
     addq.l #4,a7
     ReturnGem SAVED_A5
-.endproc
-
-;; Fills in the <GlobalArray> of the Desktop, as `appl_init` does for a program. The two first words are exchanged: the
-;; version gets 1, and the number of programs <GEM_VERSION>.
-;; Out: d0 = 1
-.proc StartDesktopGlobals
-    lea [DesktopGlobals],a1
-    move.l #1 << 16 | GEM_VERSION,[a1]
-    movea.l [CurrentProcess],a0
-    move.w [ProcessRecord::ID,a0],[GlobalArray::ID,a1]
-    move.w [ScreenPlaneCount],[GlobalArray::PLANES,a1]
-    move.l #GemData,[GlobalArray::MEMORY,a1]
-    move.w [IconDrives],[GlobalArray::ICON_DRIVES,a1]
-    move.w [NoDrives],[GlobalArray::NO_DRIVES,a1]
-    move.w [ProcessRecord::ID,a0],[DesktopId]
-    moveq #1,d0
-    rts
-.endproc
-
-;; Keeps the drives that have icons on the desktop.
-;; In: a7 = the stack, with the return address and two words, for <IconDrives> and <NoDrives>
-;; Out: d0 = 1
-.proc KeepDriveBits
-    move.w [4,a7],[IconDrives]
-    move.w [6,a7],[NoDrives]
-    moveq #1,d0
-    rts
 .endproc

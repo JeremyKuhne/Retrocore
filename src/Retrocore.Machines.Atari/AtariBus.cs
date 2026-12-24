@@ -215,7 +215,7 @@ public sealed class AtariBus : IBus<ushort, byte>
         }
 
         Drives = drives;
-        PrinterPort = new(this);
+        PrinterPort = new(this, _cpuHertz);
         Sio.Attach(PrinterPort);
         if (serialPorts) { SerialPorts = new(this, bootable: diskDrives == 0); }
         _810s = [.. drives.OfType<Atari810>()];
@@ -562,6 +562,7 @@ public sealed class AtariBus : IBus<ushort, byte>
         Cycles++;
         Pokey.Tick();
         Sio.Tick();
+        PrinterPort.Tick();
         Cassette.Tick();
         Audio.Tick();
 

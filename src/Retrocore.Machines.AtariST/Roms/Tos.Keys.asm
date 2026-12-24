@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
+;; TOS: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
 ;;
 ;; What the keys' numbers from the keyboard become: the shift keys' state, characters, and mouse movements with Alt; the
 ;; calls that set the mouse, the keys and the sound; and the system timer, with the keys' repeat and the sound lists.
@@ -62,21 +62,41 @@
     move.b d1,[ShiftKeys,a5]
     rts
 
-    ; Another key: it repeats from now on.
+    ; Another key: it repeats from now on. Up to TOS 1.02 only the first key that is held does.
     IsKey:
     btst #KEY_UP_BIT,d0
     bne GoesUp
+    .if TOS_VERSION < $104
+    tst.b [RepeatedKey,a5]
+    bne IsSecond
+    .endif
     move.b d0,[RepeatedKey,a5]
     move.b [RepeatDelay],[DelayLeft,a5]
     move.b [RepeatRate],[RateLeft,a5]
     bra MakeKey
 
-    ; A key that goes up ends its repeat. Only Home and Insert count as they go up, with Alt, as the mouse's buttons.
+    .if TOS_VERSION < $104
+
+    ; While a key is held, another one holds up its repeat: the counts are 0, so the timer needs 256 calls, about five
+    ; seconds, to get to the next.
+    IsSecond:
+    move.b #0,[DelayLeft,a5]
+    move.b #0,[RateLeft,a5]
+    bra MakeKey
+    .endif
+
+    ; A key that goes up ends its repeat, or up to TOS 1.02 that of any other. Only Home and Insert count as they go up,
+    ; with Alt, as the mouse's buttons.
     GoesUp:
+    .if TOS_VERSION < $104
+    tst.b [RepeatedKey,a5]
+    beq IsOther
+    .else
     move.b d0,d1
     bclr #KEY_UP_BIT,d1
     cmp.b [RepeatedKey,a5],d1
     bne IsOther
+    .endif
     moveq #0,d1
     move.b d1,[RepeatedKey,a5]
     move.b d1,[DelayLeft,a5]
@@ -96,8 +116,15 @@
 .proc MakeKey
     btst #CLICK_BIT,[conterm,a5]
     beq Clicked
+    .if TOS_VERSION >= $106
+    movem.l d0-d2/a0-a2,-[a7]
+    movea.l [kcl_hook,a5],a1
+    jsr [a1]
+    movem.l [a7]+,d0-d2/a0-a2
+    .else
     move.l #KeySound,[SoundPlace,a5]
     move.b #0,[SoundDelay,a5]
+    .endif
 
     ; The table, by Caps Lock and Shift. Shift makes other numbers of the function keys.
     Clicked:
@@ -163,14 +190,27 @@
     bra.w PutKey
     Not6:
     cmpi.b #'-',d0
+    .if TOS_VERSION < $104
+    bne MakeControl
+    .else
     bne TestAlternate
+    .endif
     moveq #$1F,d0
     bra.w PutKey
+    .if TOS_VERSION < $104
+    MakeControl:
+    andi.w #$1F,d0
+    bra.w PutKey
+    .endif
 
     ; With Alt, Help prints the screen, and the arrows, Home and Insert are the mouse.
     TestAlternate:
     btst #ALTERNATE_BIT,[ShiftKeys,a5]
+    .if TOS_VERSION < $104
+    beq.w PutKey
+    .else
     beq.w TestControl
+    .endif
     cmpi.b #HELP,d1
     bne NotHelp
     addq.w #1,[_prt_cnt,a5]
@@ -227,8 +267,10 @@
 
     ; With Alt, the digits have numbers of their own, and neither they nor the letters have a character.
     NotDown:
+    .if TOS_VERSION >= $104
     btst #CONTROL_BIT,[ShiftKeys,a5]
     bne MakeControl
+    .endif
     cmpi.b #KEY_1,d1
     bcs TestCapital
     cmpi.b #KEY_EQUALS,d1
@@ -249,11 +291,13 @@
     cmpi.b #'z',d0
     bhi PutKey
     bra NoCharacter
+    .if TOS_VERSION >= $104
     TestControl:
     btst #CONTROL_BIT,[ShiftKeys,a5]
     beq PutKey
     MakeControl:
     andi.w #$1F,d0
+    .endif
 
     ; Puts the key in the queue: its number, the shift keys and the character.
     PutKey:
@@ -275,6 +319,7 @@
     swap d0
     lsl.l #8,d0
     lsr.w #8,d0
+    .if TOS_VERSION >= $104
 
     ; Control, Alt and Delete start the machine anew, and with the right Shift key they also clear its memory.
     move.l d0,d2
@@ -284,12 +329,17 @@
     beq.w Restart
     cmp.w #CLEAR_KEYS,d2
     beq.w ClearMachine
+    .endif
     btst #SHIFT_STATE_BIT,[conterm,a5]
     bne Store
     andi.l #KEY_WITHOUT_SHIFT,d0
     Store:
+    .if TOS_VERSION < $104
+    move.l d0,[0,a2,d1.w]
+    .else
     and.l #$FFFF,d1
     move.l d0,[0,a2,d1.l]
+    .endif
     move.w d1,[8,a0]
 .endproc
 
@@ -297,6 +347,17 @@
 .proc KeyDone
     rts
 .endproc
+
+.if TOS_VERSION >= $106
+;; <kcl_hook>'s routine: plays the sound of a key.
+;; In: a5 = 0
+;; Keeps: d0-d7, a0-a6
+.proc ClickKey
+    move.l #KeySound,[SoundPlace,a5]
+    move.b #0,[SoundDelay,a5]
+    rts
+.endproc
+.endif
 
 ;; Goes to <MidiRoutine>'s routine with a byte from the MIDI port.
 ;; In: d0 = the byte, a0 = <Midi>'s address, a5 = 0
@@ -317,8 +378,12 @@
     cmp.w [SerialBuffer::HEAD,a0],d1
     beq Done
     movea.l [SerialBuffer::BYTES,a0],a2
+    .if TOS_VERSION < $104
+    move.b d0,[0,a2,d1.w]
+    .else
     and.l #$FFFF,d1
     move.b d0,[0,a2,d1.l]
+    .endif
     move.w d1,[SerialBuffer::TAIL,a0]
     Done:
     rts
@@ -365,6 +430,8 @@
 ButtonKeys:
     .byte HOME, HOME | KEY_UP, INSERT, INSERT | KEY_UP
 
+.if TOS_VERSION >= $104
+
 ;; Clears the whole memory and restarts, as after power-on: Control, Alt, the right Shift key and Delete. The code goes
 ;; to address 8 to run, as it clears all that is behind it, and then a bus error ends it.
 .proc ClearMachine
@@ -402,9 +469,13 @@ ButtonKeys:
     jmp [a0]
 .endproc
 
+.endif
+
+.if TOS_VERSION >= $104
 ;; In <ClearAll>'s copy, the memory from here on is cleared.
 ClearedFrom:
     .dbyt 0
+.endif
 
 ;; The XBIOS call `Giaccess`: reads or writes one of the sound chip's registers.
 ;; Out: d0 = the register's value
@@ -440,6 +511,26 @@ ClearedFrom:
     move [a7]+,sr
     rts
 .endproc
+
+.if TOS_VERSION < $102
+
+;; Sets the serial port's line <RTS> to say that no more bytes are to come.
+.proc LowerRequest
+    moveq #RTS,d2
+    bra SetPortA
+.endproc
+
+;; Sets the serial port's line <RTS> to say that bytes can come.
+.proc RaiseRequest
+    moveq #~RTS,d2
+    bra ClearPortA
+
+    ; Nothing comes here: it would set <DTR> to say that the computer isn't there.
+    moveq #DTR,d2
+    bra SetPortA
+.endproc
+
+.endif
 
 ;; Sets the serial port's line <DTR> to say that the computer is there.
 .proc RaiseTerminalReady
@@ -610,7 +701,11 @@ ClearedFrom:
     bmi Done
     movea.l [Frame::ROUTINE,a7],a2
     moveq #0,d1
+    .if TOS_VERSION < $104
+    lea [TimerInterrupts],a1
+    .else
     lea [TimerInterrupts,pc],a1
+    .endif
     andi.l #$FF,d0
     move.b [0,a1,d0.w],d0
     bsr.w SetInterrupt
@@ -718,7 +813,11 @@ TimerInterrupts:
     rol [TickBits]
     bpl Done
     movem.l d0-d7/a0-a6,-[a7]
+    .if TOS_VERSION < $104
+    lea [0],a5
+    .else
     suba.l a5,a5
+    .endif
     bsr GoOnWithSound
 
     ; The key that is held repeats, after a delay.
@@ -757,7 +856,11 @@ TimerInterrupts:
 .proc GoOnWithSound
     movem.l d0-d1/a0,-[a7]
     move.l [SoundPlace,a5],d0
+    .if TOS_VERSION < $104
+    beq.w Done
+    .else
     beq Done
+    .endif
     movea.l d0,a0
     move.b [SoundDelay,a5],d0
     beq NextCommand
@@ -769,18 +872,34 @@ TimerInterrupts:
     bmi IsCommand
 
     ; A register. The mixer's directions of the ports stay as they are.
+    .if TOS_VERSION < $104
+    move.b d0,[SoundSelect]
+    .else
     move.b d0,[SoundSelect - ADDRESSES,a5]
+    .endif
     cmpi.b #MIXER,d0
     bne NotMixer
     move.b [a0]+,d1
     andi.b #~PORTS_ARE_OUTPUTS & $FF,d1
+    .if TOS_VERSION < $104
+    move.b [SoundSelect],d0
+    .else
     move.b [SoundSelect - ADDRESSES,a5],d0
+    .endif
     andi.b #PORTS_ARE_OUTPUTS,d0
     or.b d1,d0
+    .if TOS_VERSION < $104
+    move.b d0,[SoundWrite]
+    .else
     move.b d0,[SoundWrite - ADDRESSES,a5]
+    .endif
     bra NextCommand
     NotMixer:
+    .if TOS_VERSION < $104
+    move.b [a0]+,[SoundWrite]
+    .else
     move.b [a0]+,[SoundWrite - ADDRESSES,a5]
+    .endif
     bra NextCommand
 
     ; The bytes from $80 on, more by 1 here.
@@ -796,11 +915,19 @@ TimerInterrupts:
     bne IsWait
 
     ; A sweep: one step at each call, until the last value.
+    .if TOS_VERSION < $104
+    move.b [a0]+,[SoundSelect]
+    .else
     move.b [a0]+,[SoundSelect - ADDRESSES,a5]
+    .endif
     move.b [a0]+,d0
     add.b d0,[SoundValue,a5]
     move.b [a0]+,d0
+    .if TOS_VERSION < $104
+    move.b [SoundValue,a5],[SoundWrite]
+    .else
     move.b [SoundValue,a5],[SoundWrite - ADDRESSES,a5]
+    .endif
     cmp.b [SoundValue,a5],d0
     beq SetPlace
     subq.w #SWEEP_BYTES,a0
@@ -817,3 +944,24 @@ TimerInterrupts:
     movem.l [a7]+,d0-d1/a0
     rts
 .endproc
+
+.if TOS_VERSION >= $106
+;; Rings the bell through <bell_hook>, unless <conterm> says no.
+.proc RingBell
+    btst #BELL_BIT,[conterm,a5]
+    beq PlayBell::Done
+    movea.l [bell_hook],a0
+    jsr [a0]
+    rts
+.endproc
+
+;; <bell_hook>'s routine: plays the bell's sound.
+;; In: a5 = 0
+;; Keeps: d0-d7, a0-a6
+.proc PlayBell
+    move.l #BellSound,[SoundPlace,a5]
+    move.b #0,[SoundDelay,a5]
+    Done:
+    rts
+.endproc
+.endif

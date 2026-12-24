@@ -61,6 +61,15 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     // The ProFile interface card in each slot, by slot number.
     private readonly Apple2ProFileCard?[] _proFiles = new Apple2ProFileCard?[8];
 
+    // The Super Serial Card in each slot, by slot number.
+    private readonly Apple2SuperSerialCard?[] _superSerials = new Apple2SuperSerialCard?[8];
+
+    // The Grappler+ in each slot, by slot number.
+    private readonly Apple2GrapplerCard?[] _grapplers = new Apple2GrapplerCard?[8];
+
+    // The cards with a port to something outside the machine, which run every cycle and can interrupt.
+    private IApple2SlotCard[] _portCards = [];
+
     // The 3.5 controller that runs Apple's own firmware, in any free slot.
     private Apple2SuperDriveCard? _superDrive;
 
@@ -256,6 +265,143 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         _proFiles[slot] = null;
         Empty(slot);
         CardsChanged();
+    }
+
+    /// <summary>
+    ///  Gets the Super Serial Card in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The card, or null when the slot has none.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such slot.</exception>
+    public Apple2SuperSerialCard? SuperSerialIn(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(slot, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 7);
+        return _superSerials[slot];
+    }
+
+    /// <summary>
+    ///  Puts a Super Serial Card in a free slot. Its firmware answers at once at $Cn00, so <c>PR#</c> and <c>IN#</c>
+    ///  use it, and its ports at $C080 plus 16 times the slot.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <param name="rom">The card's 2K ROM, 341-0065-A.</param>
+    /// <param name="switches">
+    ///  Its switches that are on, such as <see cref="Apple2SuperSerialCard.SwitchesFor"/> gives.
+    /// </param>
+    /// <param name="imageWriter">Whether an ImageWriter is on its cable.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 2K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2SuperSerialCard InstallSuperSerial(
+        int slot,
+        ReadOnlySpan<byte> rom,
+        SuperSerialSwitches switches,
+        bool imageWriter = false)
+    {
+        if (!IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a card.");
+        }
+
+        Apple2SuperSerialCard card = new(slot, rom, switches, imageWriter);
+        _superSerials[slot] = card;
+        _slots.Set(slot, card);
+        PortCardsChanged();
+        return card;
+    }
+
+    /// <summary>
+    ///  Takes the Super Serial Card out of a slot, dropping its interrupt.
+    /// </summary>
+    /// <param name="slot">The slot.</param>
+    /// <exception cref="InvalidOperationException">The slot has no Super Serial Card.</exception>
+    public void RemoveSuperSerial(int slot)
+    {
+        if (slot is < 1 or > 7 || _superSerials[slot] is null)
+        {
+            throw new InvalidOperationException($"Slot {slot} has no Super Serial Card.");
+        }
+
+        _superSerials[slot] = null;
+        Empty(slot);
+        PortCardsChanged();
+    }
+
+    /// <summary>
+    ///  Gets the Grappler+ in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The card, or null when the slot has none.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such slot.</exception>
+    public Apple2GrapplerCard? GrapplerIn(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(slot, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 7);
+        return _grapplers[slot];
+    }
+
+    /// <summary>
+    ///  Puts a Grappler+ in a free slot. Its firmware answers at once at $Cn00, so <c>PR#</c> prints on it.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <param name="rom">The card's 4K ROM: Retrocore's own firmware, or a dump of Orange Micro's.</param>
+    /// <param name="printer">The kind of printer its switches choose.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 4K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2GrapplerCard InstallGrappler(int slot, ReadOnlySpan<byte> rom, GrapplerPrinter printer = GrapplerPrinter.Epson)
+    {
+        if (!IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a card.");
+        }
+
+        Apple2GrapplerCard card = new(slot, rom, printer);
+        _grapplers[slot] = card;
+        _slots.Set(slot, card);
+        PortCardsChanged();
+        return card;
+    }
+
+    /// <summary>
+    ///  Takes the Grappler+ out of a slot, dropping its interrupt.
+    /// </summary>
+    /// <param name="slot">The slot.</param>
+    /// <exception cref="InvalidOperationException">The slot has no Grappler+.</exception>
+    public void RemoveGrappler(int slot)
+    {
+        if (slot is < 1 or > 7 || _grapplers[slot] is null)
+        {
+            throw new InvalidOperationException($"Slot {slot} has no Grappler+.");
+        }
+
+        _grapplers[slot] = null;
+        Empty(slot);
+        PortCardsChanged();
+    }
+
+    /// <summary>
+    ///  Gets whether a card with a port to something outside the machine pulls the interrupt request line.
+    /// </summary>
+    internal bool PortInterruptRequested
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            foreach (IApple2SlotCard card in _portCards)
+            {
+                if (card.InterruptRequested) { return true; }
+            }
+
+            return false;
+        }
+    }
+
+    private void PortCardsChanged()
+    {
+        _portCards = [.. _superSerials.OfType<IApple2SlotCard>(), .. _grapplers.OfType<IApple2SlotCard>()];
+        CardChanges++;
     }
 
     private const ulong FrameCycles = 65 * 262;
@@ -747,6 +893,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         foreach (DiskIIController card in _otherCards) { card.Tick(); }
         if (MockingboardInstalled) { Mockingboard.Tick(); }
         _superDrive?.Tick();
+        foreach (IApple2SlotCard card in _portCards) { card.Tick(); }
 
         // The mouse card's interrupts come as vertical blanking starts, after the 192 visible lines.
         if (MouseSlot != 0 && CycleCount % FrameCycles == VerticalBlankCycle) { Mouse.VerticalBlank(); }
@@ -767,6 +914,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Disk35.Reset();
         _superDrive?.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
+        foreach (IApple2SlotCard card in _portCards) { card.Reset(); }
 
         ((IApple2SlotCard?)BlockController)?.Reset();
         Audio.Reset();
@@ -881,7 +1029,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (InternalRom(address)) { return Apple2MemoryArea.SystemRom; }
         if (address >= 0xC800)
         {
-            return CardAt(address) is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam;
+            return CardAt(address) switch
+            {
+                null => Apple2MemoryArea.None,
+                Apple2SuperDriveCard => Apple2MemoryArea.CardRam,
+                _ => Apple2MemoryArea.CardRom
+            };
         }
 
         int slot = (address >> 8) & 7;
@@ -908,7 +1061,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (address < 0xC100) { return Apple2MemoryArea.Io; }
         if (address >= 0xD000) { return LanguageCardWrite ? LanguageCardArea(address) : Apple2MemoryArea.None; }
         IApple2SlotCard? card = CardAt(address);
-        if (address >= 0xC800) { return card is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam; }
+        if (address >= 0xC800)
+        {
+            return card is Apple2SuperDriveCard ? Apple2MemoryArea.CardRam : Apple2MemoryArea.None;
+        }
+
         return card is { Page: Apple2SlotPage.Registers }
             ? Apple2MemoryArea.Slot1Rom + (((address >> 8) & 7) - 1)
             : Apple2MemoryArea.None;
@@ -919,8 +1076,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// </summary>
     /// <param name="area">
     ///  The area: main or auxiliary RAM at $0000-$BFFF, language-card RAM at $D000-$FFFF (bank one at
-    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, a slot's ROM when it has one, or the 3.5 controller's RAM at
-    ///  $C800-$CFFF, with the bank its latch chooses at $C800.
+    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, a slot's ROM when it has one, the 3.5 controller's RAM at
+    ///  $C800-$CFFF, with the bank its latch chooses at $C800, or the ROM there of the card that has that space.
     /// </param>
     /// <param name="address">The CPU address the byte answers at when the area is mapped.</param>
     /// <param name="value">The byte.</param>
@@ -946,6 +1103,18 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
             value = 0;
             return false;
+        }
+
+        if (area == Apple2MemoryArea.CardRom)
+        {
+            if (address is < 0xC800 or >= 0xD000 || _slots.ExpansionCard is not { } card || card is Apple2SuperDriveCard)
+            {
+                value = 0;
+                return false;
+            }
+
+            value = card.PeekExpansion(address);
+            return true;
         }
 
         if (Storage(area, address) is not { } storage)

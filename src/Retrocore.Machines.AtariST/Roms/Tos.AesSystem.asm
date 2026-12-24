@@ -1,12 +1,13 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CHANGE OF PROCESSES, AND ITS CALLS OF GEMDOS
+;; TOS: THE AES'S CHANGE OF PROCESSES, AND ITS CALLS OF GEMDOS
 ;;
 ;; What the AES has in assembly: the change from a process to another, the calls of GEMDOS, the trap 2 by which programs
 ;; call the AES, the routine for critical errors, and arithmetic with longs.
 ;;
-;; The processes change only where one of them calls <GiveWay>. That keeps the registers in the process's
-;; <ProcessContext> and goes on in <SwitchProcess>, which chooses the next one. Tos.asm describes the system as a whole.
+;; The processes change only where one of them calls <GiveWay>. The registers are kept in the process's
+;; <ProcessContext>, and <SwitchProcess> chooses the next one. Tos.asm describes the system as a whole.
 
+.if TOS_VERSION < $106
 ;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is
 ;; set.
 ;;
@@ -25,6 +26,7 @@
     move.l a0,-[a7]
     jmp [SwitchProcess]
 .endproc
+.endif
 
 ;; Keeps the interrupts out until <UnlockInterrupts>.
 ;; Out: GemStatus = the status from before
@@ -56,6 +58,60 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $106
+;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is
+;; set.
+;; Keeps: d0-d7, a0-a6
+.proc GiveWay
+    tas [KeepsProcess]
+    beq LeaveNow
+    rts
+
+    ; What stays on the stack becomes an exception's: the return address, and the status below it. A long frame has a
+    ; word of 0 above.
+    LeaveNow:
+    .if TOS_VERSION >= $200
+    tst.w [longframe].w
+    .else
+    tst.w [longframe]
+    .endif
+    beq HasFrame
+    subq.w #2,a7
+    move.l [2,a7],[a7]
+    clr.w [4,a7]
+    HasFrame:
+    move sr,-[a7]
+    move sr,[SwitchStatus]
+    ori #$700,sr
+
+    ; All registers go into the process's <ProcessContext>, the stack's among them, with A0 last.
+    move.l a0,[SwitchA0]
+    movea.l [CurrentProcess],a0
+    movea.l [ProcessRecord::CONTEXT,a0],a0
+    lea [ProcessContext::USER_STACK,a0],a0
+    movem.l d0-d7/a0-a7,-[a0]
+    move usp,a1
+    move.l a1,[ProcessContext::USER_STACK - ProcessContext::REGISTERS,a0]
+    move.l [SwitchA0],[ProcessContext::KEPT_A0 - ProcessContext::REGISTERS,a0]
+    lea [DispatcherStack],a7
+    move [SwitchStatus],sr
+    jsr [SwitchProcess]
+
+    ; The process whose turn it is gets its registers back.
+    move sr,[SwitchStatus]
+    ori #$700,sr
+    movea.l [CurrentProcess],a7
+    movea.l [ProcessRecord::CONTEXT,a7],a7
+    lea [ProcessContext::REGISTERS,a7],a7
+    movea.l [ProcessContext::USER_STACK - ProcessContext::REGISTERS,a7],a0
+    move a0,usp
+    movem.l [a7]+,d0-d7/a0-a6
+    movea.l [a7],a7
+    clr.b [KeepsProcess]
+    rte
+.endproc
+.endif
+
 ;; Where an accessory's process starts: goes to the start of its program, in user mode. With the interrupts off nothing
 ;; changes the process on the way.
 .proc StartAccessory
@@ -63,12 +119,23 @@
     ori #$700,sr
     movea.l [CurrentProcess],a0
     movea.l [ProcessRecord::START,a0],a0
+    .if TOS_VERSION >= $106
+    .if TOS_VERSION >= $200
+    tst.w [longframe].w
+    .else
+    tst.w [longframe]
+    .endif
+    beq HasFrame
+    clr.w -[a7]
+    HasFrame:
+    .endif
     move.l [BasePage::CODE,a0],-[a7]
     move.w [GemStatus],-[a7]
     eori.w #SUPERVISOR_STATUS,[a7]
     rte
 .endproc
 
+.if TOS_VERSION < $106
 ;; Keeps the registers of the process that <GiveWay> has left, and changes to the stack of the dispatcher. When
 ;; <KeepsProcess> is set, it goes back to the process at once.
 ;; In: a6 = the frame of <SwitchProcess>, above which are A0, the status and the return address of the process; a7 = the
@@ -129,6 +196,34 @@
     rte
 .endproc
 
+.if TOS_VERSION < $104
+;; Sets a byte's highest bit and tells whether it was set before. Nothing calls it.
+;; In: a7 = the stack, with the return address and the byte's address
+;; Out: d0 = $FF when the bit was already set, else 0
+;; Uses: a0
+.proc TestAndSet
+    movea.l [4,a7],a0
+    bset #7,[a0]
+    beq WasClear
+    move.w #$FF,d0
+    rts
+    WasClear:
+    clr.w d0
+    rts
+.endproc
+
+;; Marks a process as being in a call of the AES, <ProcessContext::IS_CALLING>, which it counts as from its start until
+;; its first call ends.
+;; In: a7 = the stack, with the return address and the address of the <ProcessContext>
+;; Uses: a1
+.proc MarkContext
+    movea.l [4,a7],a1
+    move.w #1,[a1]
+    rts
+.endproc
+.endif
+.endif
+
 ;; Prepares the start of a process: puts an exception's return onto its stack, to a routine in supervisor mode.
 ;; In: a7 = the stack, with the return address, the <ProcessRecord>, and the routine's address
 ;; Uses: d0, a0-a2
@@ -143,12 +238,24 @@
     move.l [Frame::START,a7],d0
     movea.l [ProcessRecord::CONTEXT,a0],a1
     movea.l [ProcessContext::STACK,a1],a2
+    .if TOS_VERSION >= $106
+    .if TOS_VERSION >= $200
+    tst.w [longframe].w
+    .else
+    tst.w [longframe]
+    .endif
+    beq HasFrame
+    clr.w -[a2]
+    HasFrame:
+    .endif
     move.l d0,-[a2]
     move.w #SUPERVISOR_STATUS,-[a2]
     move.l a2,[ProcessContext::STACK,a1]
     move [SwitchStatus2],sr
     rts
 .endproc
+
+.if TOS_VERSION >= $102
 
 ;; Tells the drives that exist, by setting the current drive to what it is.
 ;; Out: d0 = the drives as bits, bit 0 for A
@@ -211,6 +318,18 @@ NoCommand:
     moveq #1,d0
     rts
 .endproc
+
+.if TOS_VERSION < $104
+;; Sounds the bell.
+;; Uses: d0-d2, a0-a2
+.proc SoundBell
+    move.w #7,-[a7]
+    move.l #SHOW_ON_CONSOLE,-[a7]
+    trap #13
+    addq.w #6,a7
+    rts
+.endproc
+.endif
 
 ;; Finds the first file that matches a pattern: GEMDOS's `Fsfirst`.
 ;; In: a7 = the stack, with the return address, the path's address, and the attributes, a word
@@ -392,6 +511,43 @@ NoCommand:
 AllFiles:
     .byte ":\*.*", 0
 
+.if TOS_VERSION < $104
+;; Gets the bytes on a disk, all and the free ones. The numbers are multiplied as words, so a cluster of 64 KB or more
+;; would give a wrong result.
+;; In: a7 = the stack, with the return address, the drive's number or 0 for the current one, and the addresses for the
+;;   two answers
+;; Out: d0 = 1; and the longs at the two addresses
+;; Uses: d1, d2, a0-a2
+.proc MeasureDisk
+    .enum Frame
+        LOCALS = -16
+        FREE_CLUSTERS = -$10
+        CLUSTERS = -$C
+        SECTOR_BYTES = -8
+        CLUSTER_SECTORS = -4
+        DRIVE = 8
+        TOTAL = $A
+    .endenum
+    link a6,#Frame::LOCALS
+    move.w [Frame::DRIVE,a6],-[a7]
+    pea [Frame::FREE_CLUSTERS,a6]
+    move.w #GEMDOS_DFREE,-[a7]
+    trap #1
+    addq.w #8,a7
+    move.w [Frame::CLUSTER_SECTORS + 2,a6],d0
+    mulu [Frame::SECTOR_BYTES + 2,a6],d0
+    move.w d0,d1
+    movem.l [Frame::TOTAL,a6],a0-a1
+    mulu [Frame::CLUSTERS + 2,a6],d0
+    move.l d0,[a0]
+    mulu [Frame::FREE_CLUSTERS + 2,a6],d1
+    move.l d1,[a1]
+    moveq #1,d0
+    unlk a6
+    rts
+.endproc
+.endif
+
 ;; Gives a file another name: GEMDOS's `Frename`.
 ;; In: a7 = the stack, with the return address and the addresses of the old name and the new one
 ;; Out: d0 = GEMDOS's answer
@@ -568,6 +724,8 @@ AllFiles:
     jmp [a0]
 .endproc
 
+.if TOS_VERSION >= $104
+
 ;; Makes a folder the current one of a drive, and the drive the current one.
 ;; In: a7 = the stack, with the return address, the drive, a word, 0 for A, and the path's address
 ;; Out: d0 = the answer of `Dsetpath`
@@ -582,352 +740,6 @@ AllFiles:
     rts
 .endproc
 
-;; Gives the trap 2 back to the VDI alone.
-.proc GiveBackGemTrap
-    move.l [OldGemTrap],[GemVector]
-    rts
-.endproc
+.endif
 
-;; Has the trap 2 go to the AES first.
-.proc TakeGemTrap
-    move.l [GemVector],[OldGemTrap]
-    move.l #AesTrap,[GemVector]
-    rts
-.endproc
-
-;; Has the trap 2 and the critical errors go to the AES again, after a program may have changed that.
-;; Out: d0 = the routine for critical errors from before
-.proc TakeTrapAndErrors
-    move.l #AesTrap,[GemVector]
-    move.l #ShowCriticalError,d0
-    ; It goes on in <SetErrorRoutine>.
-.endproc
-
-;; Sets GEMDOS's routine for critical errors.
-;; In: d0 = its address, or <KEEP_VECTOR>
-;; Out: d0 = the one from before
-.proc SetErrorRoutine
-    move.l d0,-[a7]
-    move.w #ERROR_VECTOR,-[a7]
-    move.w #SETEXC_CALL,-[a7]
-    trap #13
-    addq.w #8,a7
-    rts
-.endproc
-
-;; Gives GEMDOS its routine for critical errors back.
-;; Out: d0 = the AES's routine
-.proc GiveBackErrorRoutine
-    move.l [OldErrorRoutine],d0
-    bra SetErrorRoutine
-.endproc
-
-;; Has the AES show the critical errors, with <ShowCriticalError>.
-;; Out: d0 = the routine from before, as <OldErrorRoutine>
-.proc TakeErrorRoutine
-    moveq #KEEP_VECTOR,d0
-    bsr SetErrorRoutine
-    move.l d0,[OldErrorRoutine]
-    move.l #ShowCriticalError,d0
-    bra SetErrorRoutine
-.endproc
-
-;; GEMDOS's routine for critical errors while GEM runs: shows an alert about the drive.
-;;
-;; The alert can let the other processes run. So the process gets another stack for that time, and what its
-;; <ProcessContext> has as its stack is kept.
-;; In: a7 = the stack, with the return address, the error, and the drive, which are words
-;; Out: d0 = <TRY_AGAIN>, or the error to give up
-;; Uses: d1-d2, a0-a2
-.proc ShowCriticalError
-    movea.l [CurrentProcess],a0
-    movea.l [ProcessRecord::CONTEXT,a0],a0
-    move.l [ProcessContext::STACK,a0],[StackBeforeError]
-    move.w [4,a7],d0
-    move.w [6,a7],d1
-    jsr [LockInterrupts]
-    move.l a7,[StackBeforeAlert]
-    movea.l #ErrorStack,a7
-    jsr [UnlockInterrupts]
-    movem.l d3-d7/a3-a6,-[a7]
-
-    ; The alert for the error. From -1 on down they have one each, and those below the last, and 0, get that of the
-    ; error -1. A number above 0 isn't meant to come: with it the alert's number is read from what is in front of the
-    ; table.
-    movea.l #ErrorAlerts,a1
-    move.w d0,-[a7]
-    bne TestNumber
-    suba.w a0,a0
-    bra ShowIt
-    TestNumber:
-    not.w d0
-    movea.w d0,a0
-    cmp.w #LAST_ERROR_ALERT,d0
-    ble ShowIt
-    suba.w a0,a0
-
-    ; The error stays on the stack during the call.
-    ShowIt:
-    move.b [0,a0,a1.l],d0
-    move.w d1,-[a7]
-    move.w d0,-[a7]
-    jsr [ShowErrorAlert]
-    addq.l #4,a7
-    move.w [a7]+,d1
-    ext.l d1
-    tst.w d0
-    beq Return
-    move.l #TRY_AGAIN,d1
-    Return:
-    move.l d1,d0
-    movem.l [a7]+,d3-d7/a3-a6
-    movea.l [StackBeforeAlert],a7
-    movea.l [CurrentProcess],a0
-    movea.l [ProcessRecord::CONTEXT,a0],a0
-    move.l [StackBeforeError],[ProcessContext::STACK,a0]
-    rts
-.endproc
-
-;; Starts a program and waits until it ends. Meanwhile the program's calls of the AES, which <AesTrap> takes, get the
-;; process's stack from <PROCESS_ROOM> bytes further down on.
-;; In: a7 = the stack, with the return address, the program's path, the way for `Pexec`, a word, and the command line's
-;;   address
-;; Out: d0 = the program's answer, or GEMDOS's error; also in <GemdosAnswer> when it isn't 0
-.proc RunProgramNow
-    jsr [LockInterrupts]
-    movea.l [CurrentProcess],a0
-    movea.l [ProcessRecord::CONTEXT,a0],a0
-    move.l [ProcessContext::STACK,a0],[StackBeforeProgram]
-    movea.l a7,a1
-    suba.l #PROCESS_ROOM,a1
-    move.l a1,[ProcessContext::STACK,a0]
-    jsr [UnlockInterrupts]
-    movea.l a7,a1
-    clr.l -[a7]
-    move.l [$A,a1],-[a7]
-    move.l [4,a1],-[a7]
-    move.w [8,a1],-[a7]
-    move.w #GEMDOS_PEXEC,-[a7]
-    trap #1
-    adda.l #$10,a7
-    jsr [LockInterrupts]
-    movea.l [CurrentProcess],a0
-    movea.l [ProcessRecord::CONTEXT,a0],a0
-    move.l [StackBeforeProgram],[ProcessContext::STACK,a0]
-    jsr [UnlockInterrupts]
-    clr.w [GemdosFailed]
-    tst.w d0
-    beq Return
-    move.w #1,[GemdosFailed]
-    move.w d0,[GemdosAnswer]
-    Return:
-    rts
-.endproc
-
-;; Multiplies two longs, with their signs.
-;; Out: d0 = the product's low 32 bits
-;; Uses: d1-d2
-.proc MultiplyNumbers
-    .enum Frame
-        LOCALS = -4
-        PRODUCT = -4
-        FIRST = 8
-        SECOND = $C
-    .endenum
-    link a6,#Frame::LOCALS
-    clr.w d2
-    tst.l [Frame::FIRST,a6]
-    bge TestSecond
-    neg.l [Frame::FIRST,a6]
-    addq.w #1,d2
-    TestSecond:
-    tst.l [Frame::SECOND,a6]
-    bge MultiplyParts
-    neg.l [Frame::SECOND,a6]
-    addq.w #1,d2
-
-    ; The product of the low halves, and those of a low and a high one, which only matter for the high word.
-    MultiplyParts:
-    move.w [Frame::FIRST + 2,a6],d0
-    mulu [Frame::SECOND + 2,a6],d0
-    move.l d0,[Frame::PRODUCT,a6]
-    move.w [Frame::FIRST,a6],d0
-    mulu [Frame::SECOND + 2,a6],d0
-    move.w [Frame::SECOND,a6],d1
-    mulu [Frame::FIRST + 2,a6],d1
-    add.w d1,d0
-    add.w [Frame::PRODUCT,a6],d0
-    move.w d0,[Frame::PRODUCT,a6]
-    move.l [Frame::PRODUCT,a6],d0
-    btst #0,d2
-    beq Return
-    neg.l d0
-    Return:
-    unlk a6
-    rts
-.endproc
-
-;; Divides two longs, with their signs. A division by 0 goes to the vector of the 68000 for that.
-;;
-;; What is left gets the quotient's sign, not the dividend's.
-;; Out: d0 = the quotient; DivisionRemainder = what is left
-;; Keeps: d1-d7
-.proc DivideNumbers
-    .enum Frame
-        LOCALS = -2
-        UNUSED = -2
-        DIVIDEND = 8
-        DIVISOR = $C
-    .endenum
-    ; D7: the dividend, and then what is left. D6: the divisor. D5: the quotient. D4: the bit of the quotient. D3: how
-    ; many of the two numbers were below 0.
-    link a6,#Frame::LOCALS
-    movem.l d2-d7,-[a7]
-    clr.w d3
-    clr.l d5
-    move.l [Frame::DIVIDEND,a6],d7
-    move.l [Frame::DIVISOR,a6],d6
-    bne TestDivisor
-    move.l #$80000000,[DivisionRemainder]
-    move.l #$80000000,d0
-    divs #0,d0
-    bra.w Return
-    TestDivisor:
-    bge TestDividend
-    neg.l d6
-    addq.w #1,d3
-    TestDividend:
-    tst.l d7
-    bge CompareThem
-    neg.l d7
-    addq.w #1,d3
-    CompareThem:
-    cmp.l d7,d6
-    bgt TestSigns
-    bne TestSmall
-    moveq #1,d5
-    clr.l d7
-    bra TestSigns
-
-    ; A dividend of 16 bits needs a single instruction.
-    TestSmall:
-    cmp.l #$10000,d7
-    bge DivideBits
-    divu d6,d7
-    move.w d7,d5
-    swap d7
-    ext.l d7
-    bra TestSigns
-
-    ; The divisor and the quotient's bit are moved up until the divisor is larger than the dividend, and down again,
-    ; taking the divisor off wherever it fits.
-    DivideBits:
-    moveq #1,d4
-    MoveUp:
-    cmp.l d6,d7
-    bcs NextBit
-    asl.l #1,d6
-    asl.l #1,d4
-    bra MoveUp
-    NextBit:
-    tst.l d4
-    beq TestSigns
-    cmp.l d6,d7
-    bcs MoveDown
-    or.l d4,d5
-    sub.l d6,d7
-    MoveDown:
-    lsr.l #1,d4
-    lsr.l #1,d6
-    bra NextBit
-    TestSigns:
-    cmp.w #1,d3
-    bne KeepRemainder
-    neg.l d7
-    move.l d7,[DivisionRemainder]
-    move.l d5,d0
-    neg.l d0
-    bra Return
-    KeepRemainder:
-    move.l d7,[DivisionRemainder]
-    move.l d5,d0
-    Return:
-    tst.l [a7]+
-    movem.l [a7]+,d3-d7
-    unlk a6
-    rts
-.endproc
-
-;; The routine of the trap 2. The VDI's calls go on to its own routine.
-;;
-;; For the AES's, the registers but D0 go onto the program's own stack, and the process gets the stack in
-;; <ProcessContext::STACK>, which its start or <RunProgramNow> has set and each call leaves as it was. So the supervisor
-;; stack is free. At the end A0 is the program's stack pointer from before the registers.
-;; In: d0 = <AES_CALL>, <GIVE_WAY_CALL>, 0 to end the program, or a number for the VDI; d1 = the address of the call's
-;;   <GemArguments>
-;; Out: d0 = 0 after a call of the AES, a word
-;; Keeps: d1-d7, a1-a6
-.proc AesTrap
-    tst.w d0
-    beq EndProgram
-    cmpi.w #AES_CALL,d0
-    beq CallAes
-    cmpi.w #GIVE_WAY_CALL,d0
-    beq CallAes
-
-    ; To the VDI.
-    move.l [OldGemTrap],-[a7]
-    rts
-    EndProgram:
-    clr.w -[a7]
-    move.w #GEMDOS_PTERM,-[a7]
-    trap #1
-    CallAes:
-    jsr [LockInterrupts]
-    move usp,a0
-    movem.l d1-d7/a0-a6,-[a0]
-    move a0,usp
-    movea.l [CurrentProcess],a6
-    movea.l [ProcessRecord::CONTEXT,a6],a6
-    move.w #1,[a6]
-    move.l a0,[ProcessContext::USER_STACK,a6]
-    move.l a7,[ProcessContext::CALL_STACK,a6]
-    movea.l [ProcessContext::STACK,a6],a7
-    jsr [UnlockInterrupts]
-    cmp.w #AES_CALL,d0
-    bne LetOthersGo
-    move.l d1,-[a7]
-    jsr [HandleGemCall]
-    addq.l #4,a7
-    LetOthersGo:
-    jsr [GiveWay]
-    clr.w d0
-    jsr [LockInterrupts]
-    movea.l [CurrentProcess],a0
-    movea.l [ProcessRecord::CONTEXT,a0],a0
-    clr.w [a0]
-    move.l a7,[ProcessContext::STACK,a0]
-    movea.l [ProcessContext::CALL_STACK,a0],a7
-    movea.l [ProcessContext::USER_STACK,a0],a0
-    movem.l [a0]+,d1-d7/a0-a6
-    move a0,usp
-    jsr [UnlockInterrupts]
-    rte
-.endproc
-
-;; Draws a file's line of text, for the VDI's stack is too small for that: calls <DrawFileText> with the stack at
-;; <CallStack>.
-;; In: a7 = the stack, with the return address and the address of the <DrawingRequest>
-;; Out: d0 = what <DrawFileText> says
-.proc DrawListedFile
-    .enum Frame
-        REQUEST = 4
-    .endenum
-    move.l [Frame::REQUEST,a7],d0
-    move.l a7,[StackBeforeDrawing]
-    movea.l [CallStack],a7
-    move.l d0,-[a7]
-    jsr [DrawFileText]
-    movea.l [StackBeforeDrawing],a7
-    rts
-.endproc
+.endif

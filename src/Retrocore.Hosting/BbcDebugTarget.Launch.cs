@@ -60,6 +60,16 @@ internal sealed partial class BbcDebugTarget
             () => BuildRoms(sdk, diskInterface));
 
         BbcMachine machine = new(roms, model, diskInterface);
+        if (machine.Bus.PrinterPort is { } port)
+        {
+            // *FX6 has the operating system leave out line feeds from power on.
+            LaunchPrinter.Connect(args, port, feedsAfterReturn: true);
+        }
+        else if (LaunchPrinter.IsWanted(args))
+        {
+            throw new ArgumentException("A printer needs a Model B, whose user VIA drives its port.");
+        }
+
         BbcDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,

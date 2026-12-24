@@ -140,7 +140,7 @@ internal sealed partial class FlowingLayout
 
             int word = 0;
             while (word < next.Characters.Count
-                && (word == 0 || next.Characters[word].Column - next.Characters[word - 1].Column < 3 * width / 2))
+                && (word == 0 || 2 * Gap(next.Characters[word - 1], next.Characters[word]) < width))
             {
                 word++;
             }
@@ -188,10 +188,11 @@ internal sealed partial class FlowingLayout
         {
             for (int index = 1; index < line.Characters.Count; index++)
             {
-                PrintedText last = line.Characters[index - 1];
-                yield return line.Characters[index].Column - last.Column - last.Width;
+                yield return Gap(line.Characters[index - 1], line.Characters[index]);
             }
         }
+
+        private static int Gap(PrintedText last, PrintedText next) => next.Column - last.Column - last.Width;
 
         private bool HasLineNumbers()
         {

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S TEXT
+;; TOS: THE VDI'S TEXT
 ;;
 ;; The VDI's functions for text, its fonts and their sizes. A size that no font has is made from another one:
 ;; <ScaleStep> says how, and the workstation then has a header of its own, <Workstation::SCALED_FONT>, with the larger
@@ -85,11 +85,16 @@
     clr.w [Frame::OUTLINE,a6]
 
     ; The underline starts as many lines below the base line as it has lines itself, and `Frame::GAP` more. That is 1,
-    ; or in the VDI's own typeface, when the underline would leave the cell, 0, and -1 when the text has twice its size,
-    ; so that it follows the base line at once.
+    ; or when the underline would leave the cell, 0, and -1 when the text has twice its size, so that it follows the
+    ; base line at once. Up to TOS 1.04, that is only for the VDI's own typeface, and other fonts always have 1.
     GetGap:
+    .if TOS_VERSION < $106
     cmpi.w #1,[a5]
     bne OneLine
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
+    .endif
     move.w [FontHeader::BOTTOM,a5],d0
     cmp.w [FontHeader::UNDERLINE_LINES,a5],d0
     bhi OneLine
@@ -152,6 +157,9 @@
     sub.w d1,d0
     move.w d0,[Frame::BEFORE,a6]
     bra GetSkew
+    .if TOS_VERSION < $104
+    bra GetSkew
+    .endif
     GoToAlignment:
     tst.w d0
     beq.w AlignLeft
@@ -180,9 +188,15 @@
     add.w d0,[Frame::BEFORE,a6]
     bra.w Place
     OnHalfLine:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a5],d0
     sub.w [FontHeader::HALF,a5],d0
     move.w d0,[Frame::ABOVE,a6]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::HALF,a5],d0
     mulu [Frame::SKEW_RIGHT,a6],d0
     swap d0
@@ -192,9 +206,15 @@
     add.w d0,[Frame::BEFORE,a6]
     bra.w Place
     OnAscentLine:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a5],d0
     sub.w [FontHeader::ASCENT,a5],d0
     move.w d0,[Frame::ABOVE,a6]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::ASCENT,a5],d0
     mulu [Frame::SKEW_RIGHT,a6],d0
     swap d0
@@ -204,14 +224,23 @@
     add.w d0,[Frame::BEFORE,a6]
     bra Place
     OnBottomLine:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a5],d0
     add.w [FontHeader::BOTTOM,a5],d0
     move.w d0,[Frame::ABOVE,a6]
     bra Place
     OnDescentLine:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a5],d0
     add.w [FontHeader::DESCENT,a5],d0
     move.w d0,[Frame::ABOVE,a6]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::DESCENT,a5],d0
     mulu [Frame::SKEW_LEFT,a6],d0
     swap d0
@@ -225,6 +254,9 @@
     move.w [Frame::SKEW_LEFT,a6],d0
     add.w [Frame::SKEW_RIGHT,a6],d0
     add.w d0,[Frame::BEFORE,a6]
+    .if TOS_VERSION < $104
+    bra Place
+    .endif
     bra Place
     GoToLine:
     cmp.w #5,d0
@@ -287,31 +319,53 @@
     move.w d0,[TextX]
     move.w d0,[Frame::UNDERLINE_X,a6]
     move.w [2,a4],d0
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [FontHeader::TOP,a5],d1
     add.w [FontHeader::BOTTOM,a5],d1
     sub.w [Frame::ABOVE,a6],d1
     sub.w d1,d0
     sub.w [Frame::OUTLINE,a6],d0
     move.w d0,[TextY]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::BOTTOM,a5],d0
     add.w [TextY],d0
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [FontHeader::UNDERLINE_LINES,a5],d1
     add.w [Frame::GAP,a6],d1
     sub.w d1,d0
     move.w d0,[Frame::UNDERLINE_Y,a6]
     clr.w [Frame::STEP_X,a6]
     move.w #$FFFF,[Frame::STEP_Y,a6]
+    .if TOS_VERSION < $104
+    bra.w Draw
+    .else
     bra Draw
+    .endif
     AtBottom:
     move.w [a4],d0
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [FontHeader::TOP,a5],d1
     add.w [FontHeader::BOTTOM,a5],d1
     sub.w [Frame::ABOVE,a6],d1
     sub.w d1,d0
     sub.w [Frame::OUTLINE,a6],d0
     move.w d0,[TextX]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::BOTTOM,a5],d0
     add.w [TextX],d0
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [FontHeader::UNDERLINE_LINES,a5],d1
     add.w [Frame::GAP,a6],d1
     sub.w d1,d0
@@ -323,6 +377,9 @@
     move.w d0,[Frame::UNDERLINE_Y,a6]
     move.w #$FFFF,[Frame::STEP_X,a6]
     clr.w [Frame::STEP_Y,a6]
+    .if TOS_VERSION < $104
+    bra Draw
+    .endif
     bra Draw
     GoToAngle:
     tst.w d0
@@ -359,15 +416,24 @@
     adda.l a0,a0
     adda.l [IntegerInput],a0
     move.w [a0],[Frame::CHARACTER,a6]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::FIRST,a5],d0
     cmp.w [Frame::CHARACTER,a6],d0
     bhi UseQuestionMark
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::LAST,a5],d0
     cmp.w [Frame::CHARACTER,a6],d0
     bcc GetPlace
     UseQuestionMark:
     move.w #'?',[Frame::CHARACTER,a6]
     GetPlace:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::FIRST,a5],d0
     sub.w d0,[Frame::CHARACTER,a6]
     movea.w [Frame::CHARACTER,a6],a0
@@ -761,24 +827,44 @@
     move.w [FontHeader::POINTS,a4],d0
     asl.w #1,d0
     move.w d0,[FontHeader::POINTS,a3]
+    .if TOS_VERSION < $104
+    move.l a3,[a7]
+    addq.l #4,[a7]
+    move.l a4,-[a7]
+    addq.l #4,[a7]
+    .else
     pea [FontHeader::NAME,a3]
     pea [FontHeader::NAME,a4]
+    .endif
     bsr CopyName
+    .if TOS_VERSION < $104
+    addq.l #4,a7
+    .else
     addq.l #8,a7
+    .endif
     move.w [FontHeader::FIRST,a4],[FontHeader::FIRST,a3]
     move.w [FontHeader::LAST,a4],[FontHeader::LAST,a3]
 
     ; At twice the size these distances get one line more, as the base line is the lower of its two.
     cmpi.w #$FFFF,[ScaleStep]
     bne ScaleThem
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a4],d0
     lsl.w #1,d0
     addq.w #1,d0
     move.w d0,[FontHeader::TOP,a3]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::ASCENT,a4],d0
     lsl.w #1,d0
     addq.w #1,d0
     move.w d0,[FontHeader::ASCENT,a3]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::HALF,a4],d0
     lsl.w #1,d0
     addq.w #1,d0
@@ -1199,6 +1285,9 @@
     movea.w d6,a1
     adda.l a1,a1
     adda.l [FontHeader::PLACES,a4],a1
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [a1],d1
     sub.w d1,d0
     add.w d0,[TextLength]
@@ -1223,16 +1312,25 @@
     beq AddSkew
     btst #FontFlag::IS_MONOSPACED,[FontHeader::FLAGS + 1,a4]
     bne AddSkew
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::THICK_PIXELS,a4],d0
     mulu [Frame::COUNT,a6],d0
     add.w d0,[TextLength]
     AddSkew:
     btst #TextEffect::SKEWED,[TextEffects + 1]
     beq GetLines
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::SKEW_LEFT,a4],d0
     add.w [FontHeader::SKEW_RIGHT,a4],d0
     add.w d0,[TextLength]
     GetLines:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::TOP,a4],d0
     add.w [FontHeader::BOTTOM,a4],d0
     addq.w #1,d0
@@ -1280,6 +1378,18 @@
     clr.w [a5]
     bra Return
     AtBottom:
+    .if TOS_VERSION < $104
+    ; A fault: the first corner has the lines' height in place of the text's length, and the last one has the two the
+    ; other way round.
+    clr.w [a5]+
+    move.w [TextLines],[a5]+
+    clr.w [a5]+
+    clr.w [a5]+
+    move.w [TextLines],[a5]+
+    clr.w [a5]+
+    move.w [TextLength],[a5]+
+    move.w [TextLines],[a5]
+    .else
     clr.w [a5]+
     move.w [TextLength],[a5]+
     clr.w [a5]+
@@ -1288,7 +1398,11 @@
     clr.w [a5]+
     move.w [TextLines],[a5]+
     move.w [TextLength],[a5]
+    .endif
     bra Return
+    .if TOS_VERSION < $104
+    bra Return
+    .endif
     GoToAngle:
     tst.w d0
     beq.w AtRight
@@ -1339,6 +1453,9 @@
     movea.w d7,a1
     adda.l a1,a1
     adda.l [FontHeader::PLACES,a4],a1
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [a1],d1
     sub.w d1,d0
     move.w d0,[a5]
@@ -1572,6 +1689,9 @@
     tst.w [Frame::FITS_CHARACTERS,a6]
     beq SplitBlankStep
     movea.l [CurrentFont],a0
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::WIDEST_CELL,a0],d0
     lsr.w #1,d0
     move.w d0,[Frame::LIMIT,a6]
@@ -1872,7 +1992,11 @@ SecondTextRoom:
     bra Return
     Skip2:
     move.w d1,d0
+    .if TOS_VERSION < $102
+    lsl.w #1,d0
+    .else
     add.w d0,d0
+    .endif
     bra Return
     Next2:
     add.w d3,d2

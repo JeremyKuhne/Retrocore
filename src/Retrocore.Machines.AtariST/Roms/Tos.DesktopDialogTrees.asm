@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S RESOURCE
+;; TOS: THE DESKTOP'S RESOURCE
 ;;
 ;; The Desktop's menu, dialogs, icons and texts, in the same form as the AES's in Tos.AesDialogTrees.asm; the text that
 ;; stands for a missing DESKTOP.INF; and the ROM's end.
@@ -1147,7 +1147,7 @@ InstallProgramTree:
     Object 4, -1, -1, BUTTON, CHOICE, 0, ProgramNormal - Start, 24, 0, 8, 2 << 8 | 1 ; 6: <ProgramDialog::NORMAL>
     Object 8, -1, -1, LABEL, 0, 0, ProgramApplicationTypeLabel - Start, 10, 8, 17, 1 ; 7
     Object 12, 9, 11, BOX, 0, 0, $1100, 1, 9, 35, 10 << 8 | 1 ; 8
-    Object 10, -1, -1, BUTTON, CHOICE, 0, ProgramGem - Start, 0, 4 << 8, 6, 2 << 8 | 1 ; 9: <ProgramDialog::GEM>
+    Object 10, -1, -1, BUTTON, CHOICE, 0, ProgramGem - Start, 0, 4 << 8, 6, 2 << 8 | 1 ; 9: <ProgramDialog::USES_GEM>
     Object 11, -1, -1, BUTTON, CHOICE, 0, ProgramTos - Start, 7, 4 << 8, 6, 2 << 8 | 1 ; 10: <ProgramDialog::TOS>
     ; 11: <ProgramDialog::PARAMETERS>
     Object 8, -1, -1, BUTTON, CHOICE, 0, ProgramParameters - Start, 14, 4 << 8, 21, 2 << 8 | 1
@@ -1297,7 +1297,14 @@ End:
 SettingsText:
     .byte "#a000000", RETURN, LINE_FEED
     .byte "#b000000", RETURN, LINE_FEED
+    ; From TOS 1.06 on, the colors' digits go on after 9 with `:` to `?`, for the STE's 16 levels.
+    .if VERSION_COUNTRY = COUNTRY_BRITAIN
+    .byte "#c???000?000<00<?00;;400;0;;;4440??0;;?0?;0;;;0??03111103", RETURN, LINE_FEED
+    .elseif TOS_VERSION >= $106
+    .byte "#c???000?000<000?00;;400;0;;;4440??0;;?0?;0;;;0??03111103", RETURN, LINE_FEED
+    .else
     .byte "#c7770007000600070055200505552220770557075055507703111103", RETURN, LINE_FEED
+    .endif
     .byte "#d                                             ", RETURN, LINE_FEED
     .byte "#E 18 13 ", RETURN, LINE_FEED
     .byte "#W 00 00 00 07 4C 0C 00 @", RETURN, LINE_FEED
@@ -1320,4 +1327,4 @@ SettingsText:
 
 ;; The rest of the ROM, which nothing uses.
 ResourcesEnd:
-    .res $FF0000 - ResourcesEnd, $FF
+    .res ROM_END - ResourcesEnd, $FF

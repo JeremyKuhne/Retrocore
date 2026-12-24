@@ -1,8 +1,8 @@
 ; retrocore: style=strict
-;; TOS 1.04: MACROS FOR THE RESOURCES
+;; TOS: MACROS FOR THE RESOURCES
 ;;
-;; The records of a resource (<ResourceHeader>), for Tos.AesDialogTrees.asm and Tos.DesktopDialogTrees.asm. Tos.asm
-;; describes the system as a whole.
+;; The records of a resource, for the files with dialogs: Tos.AesDialogTrees.asm, Tos.DesktopDialogTrees.asm and
+;; Tos.EarlyDialogTrees.asm. Tos.asm describes the system as a whole.
 
 ;; <ObjectFlag> of a button that ends the dialog.
 EXIT_BUTTON = ObjectFlag::SELECTABLE | ObjectFlag::ENDS_DIALOG
@@ -78,3 +78,24 @@ OUTLINE = $FF0000
     Long data
     .dbyt bytes, lines, x, y, color
 .endmacro
+
+.if TOS_VERSION < $104
+;; An <EditedText> whose words for the lengths aren't those of its texts.
+;; Parameters:
+;;   text = the text's label
+;;   template = the template's label
+;;   letters = the label of the letters that are allowed
+;;   font = <EditedText::FONT>
+;;   unused = the word behind it, which nothing uses
+;;   align = <EditedText::ALIGN>
+;;   color = <EditedText::COLOR>
+;;   border = <EditedText::BORDER>
+;;   textBytes = <EditedText::TEXT_BYTES>
+;;   templateBytes = <EditedText::TEMPLATE_BYTES>
+.macro EditedLengths text, template, letters, font, unused, align, color, border, textBytes, templateBytes
+    Long text - Start
+    Long template - Start
+    Long letters - Start
+    .dbyt font, unused, align, color, 0, border, textBytes, templateBytes
+.endmacro
+.endif

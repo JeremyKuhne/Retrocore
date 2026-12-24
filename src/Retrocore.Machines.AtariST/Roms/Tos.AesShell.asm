@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: HOW THE AES RUNS PROGRAMS
+;; TOS: HOW THE AES RUNS PROGRAMS
 ;;
 ;; What runs the programs. <RunShell> goes on until GEM ends: it runs the Desktop, which chooses a program with
 ;; <SetProgramToRun> and ends, then that program, and then the Desktop again.
@@ -133,7 +133,7 @@
     CallGem LockInterrupts
     CallGem GiveBackErrorRoutine
     CallGem UnlockInterrupts
-    CallGem HideMouse3
+    CallGem HideMouse, HideMouse3
     CallGem FreeMenuSave
     clr.w [a7]
     CallGem SetScreenKind
@@ -200,7 +200,7 @@
     clr.w [a7]
     move.w d7,-[a7]
     move.l [Frame::TEXT,a6],-[a7]
-    CallGem DrawTitleObject
+    CallNearest DrawTitleObject
     addq.l #6,a7
     addq.w #1,d7
     TestIfDone:
@@ -211,7 +211,8 @@
 
 ;; Finds the name at the end of a path.
 ;;
-;; The search starts at the character behind the final 0. When that is a `\` or `:`, the answer is wrong.
+;; Up to TOS 1.04, the search starts at the character behind the final 0. When that is a `\` or `:`, the answer is
+;; wrong.
 ;; In: a7 = the stack, with the return address and the path's address
 ;; Out: d0 = the address behind the last `\` or `:`, or the path's own
 ;; Uses: d1-d2, a0-a2
@@ -225,7 +226,9 @@
     FindEnd:
     tst.b [a5]+
     bne FindEnd
+    .if TOS_VERSION < $106
     bra TestIfStart
+    .endif
     GoBack:
     subq.l #1,a5
     TestIfStart:
@@ -310,7 +313,7 @@
     movea.l [Frame::NAME,a6],a4
     move.l #PathVariable,[a7]
     pea [Frame::FOLDERS,a6]
-    CallGem FindVariable
+    CallNearest FindVariable
     addq.l #4,a7
     tst.l [Frame::FOLDERS,a6]
     bne TestIfEmpty
@@ -450,14 +453,14 @@
     move.l #GemData + GemMemory::SEARCH,[a7]
     CallGem CallFsetdta
     move.l d7,[a7]
-    CallGem FindFileName
+    CallNear FindFileName
     movea.l d0,a4
     pea [Frame::NAME,a6]
     move.l a4,-[a7]
     CallGem CopyTextToEnd
     addq.l #8,a7
     move.l [ProgramPath],[a7]
-    CallGem FindFileName
+    CallNear FindFileName
     movea.l d0,a4
     move.l a4,d0
     sub.l [ProgramPath],d0
@@ -478,7 +481,7 @@
     CallGem CopyText
     addq.l #4,a7
     move.l a5,[a7]
-    CallGem TryFile
+    CallNear TryFile
     move.w d0,d5
     TestIfFound:
     tst.w d5
@@ -490,14 +493,14 @@
     addq.l #4,a7
     TryIt:
     move.l a5,[a7]
-    CallGem TryFile
+    CallNear TryFile
     move.w d0,d5
     tst.w d5
     bne TestIfMore
     move.l a4,[a7]
     move.l [SearchedPath],-[a7]
     move.w d6,-[a7]
-    CallGem FindPathEntry
+    CallNear FindPathEntry
     addq.l #6,a7
     move.w d0,d6
     TestIfMore:
@@ -544,10 +547,10 @@
     beq SetGraphics
     tst.w [InGraphics]
     beq ToGraphics
-    CallGem SwitchToText
+    CallNear SwitchToText
     bra SetGraphics
     ToGraphics:
-    CallGem SwitchToGraphics
+    CallNear SwitchToGraphics
     SetGraphics:
     move.w [WantsGraphics],[InGraphics]
     tst.w [InGraphics]
@@ -566,39 +569,68 @@
     move.w #1,[a7]
     clr.w -[a7]
     move.l [ProgramPath],-[a7]
-    CallGem DrawTitleObject
+    CallNear DrawTitleObject
     addq.l #6,a7
     clr.w [RunsProgram]
     move.w #1,[WantsGraphics]
     move.l [ProgramCommand],[a7]
     move.l [ProgramPath],-[a7]
-    CallGem FindFileName
+    CallNear FindFileName
     addq.l #4,a7
     move.l d0,-[a7]
     CallGem RunCartridgeProgram
     addq.l #4,a7
     clr.b [GemMemory::COMMAND,a5]
     clr.w [FromCartridge]
+    .if TOS_VERSION >= $200
+    bra.w TestIfLast
+    .else
     bra.w TestIfDone
+    .endif
     TestIfDesktop:
     tst.w [RunsProgram]
+    .if TOS_VERSION >= $200
+    bne.w RunIt
+    .else
     bne RunIt
+    .endif
 
     ; No program is chosen, so the Desktop runs.
+    .if TOS_VERSION >= $200
+    CallGem RunNewDesktop
+    .else
     CallGem RunDesktop
+    .endif
     move.w d0,d7
 
-    ; On a screen with colors the line at the top gets others.
+    ; On a screen with colors, what is behind the windows becomes green.
     move.w #GET_RESOLUTION_CALL,[a7]
     CallGem AskXbios
     move.w d0,[Frame::RESOLUTION,a6]
     cmpi.w #HIGH_RESOLUTION,[Frame::RESOLUTION,a6]
+    .if TOS_VERSION >= $200
+    beq SetWhite
+    cmpi.w #TT_HIGH_RESOLUTION,[Frame::RESOLUTION,a6]
+    beq SetWhite
+    .else
     beq TestIfEnds
+    .endif
+    .if TOS_VERSION >= $200
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #GREEN_DESKTOP,[a0]
+    bra TestIfEnds
+    SetWhite:
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #WHITE_DESKTOP,[a0]
+    .else
     cmpi.w #4,[Frame::RESOLUTION,a6]
     beq TestIfEnds
     movea.l [TitleTree],a0
     adda.l #ScreenObject::DETAILS,a0
     move.l #$1173,[a0]
+    .endif
     TestIfEnds:
     tst.w d7
     bne DesktopDone
@@ -610,21 +642,25 @@
     clr.w -[a7]
     move.w #1,-[a7]
     clr.w -[a7]
-    CallGem SetProgramToRun
+    CallNear SetProgramToRun
     adda.w #10,a7
-    CallGem SwitchToText
+    CallNear SwitchToText
     DesktopDone:
+    .if TOS_VERSION >= $200
+    bra.w TestIfLast
+    .else
     bra.w TestIfDone
+    .endif
 
     ; A program: its name goes to the top and becomes the process's name.
     RunIt:
     move.l [ProgramPath],[a7]
-    CallGem FindFileName
+    CallNear FindFileName
     move.l d0,[Frame::NAME,a6]
     move.w #1,[a7]
     clr.w -[a7]
     move.l [Frame::NAME,a6],-[a7]
-    CallGem DrawTitleObject
+    CallNear DrawTitleObject
     addq.l #6,a7
     clr.w [RunsProgram]
     move.w #1,[WantsGraphics]
@@ -657,6 +693,13 @@
     addi.w #-30,[a7]
     CallGem ShowGemdosError
     TestIfDone:
+    .if TOS_VERSION >= $200
+    move.l [Frame::PROCESS,a6],d0
+    move.l d0,[MouseOwner]
+    move.l d0,[AreaOwner]
+    move.l d0,[KeyboardOwner]
+    TestIfLast:
+    .endif
     tst.w [Frame::IS_DONE,a6]
     beq.w Next
     Return:

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: COPYING A RECTANGLE OF PIXELS
+;; TOS: COPYING A RECTANGLE OF PIXELS
 ;;
 ;; The VDI's functions `vro_cpyfm` and `vrt_cpyfm`, the line-A instruction for the same with a program's own block, and
 ;; the copy with the blitter. Tos.PlainCopy.asm has the copy without it. Tos.asm describes the system as a whole.
@@ -237,8 +237,12 @@
     move.w d5,[CopyJob::SOURCE_BOTTOM,a6]
     move.w d6,[CopyJob::TARGET_RIGHT,a6]
     move.w d7,[CopyJob::TARGET_BOTTOM,a6]
+    .if TOS_VERSION < $102
+    bsr.w CopyWithoutBlitter
+    .else
     movea.l [CopyFormRoutine],a5
     jsr [a5]
+    .endif
 
     ; No answers.
     Return:
@@ -248,6 +252,11 @@
     unlk a6
     movem.l [a7]+,d0-d7/a0-a5
     rts
+    .if TOS_VERSION < $102
+    nop ; nothing gets here
+    .elseif TOS_VERSION = $102
+    rts ; nothing gets here
+    .endif
 .endproc
 
 ;; The line-A routine 7: copies a rectangle of pixels as a program's block says. The last 24 bytes of the block are for
@@ -274,17 +283,22 @@
     move.w d5,[CopyJob::SOURCE_BOTTOM,a6]
     move.w d6,[CopyJob::TARGET_RIGHT,a6]
     move.w d7,[CopyJob::TARGET_BOTTOM,a6]
+    .if TOS_VERSION >= $102
     movea.l [CopyFormRoutine],a5
     jmp [a5]
+    .endif
 .endproc
+
+.if TOS_VERSION >= $102
 
     .byte "JIM LOVES JENEANE", 0
 
-;; <FirstPixels> again: for 0 to 16 pixels, a word with so many bits set, from the left.
+;; `FirstPixels` of the VDI again: for 0 to 16 pixels, a word with so many bits set, from the left.
 CopyFirstPixels:
     .dbyt 0, $8000, $C000, $E000, $F000, $F800, $FC00, $FE00
     .dbyt $FF00, $FF80, $FFC0, $FFE0, $FFF0, $FFF8, $FFFC, $FFFE
     .dbyt $FFFF
+
 
 ;; Copies a rectangle of pixels with the blitter, one plane after the other. When the target has the higher address, it
 ;; goes from the end to the start, so that the two may overlap.
@@ -417,6 +431,7 @@ CopyFirstPixels:
     bra CopyPlanes
 .endproc
 
+
 ;; The control word and skew for <CopyWithBlitter>. Four each for the way from the end, for the way from the start and,
 ;; twice, for one word a line: for different numbers of words and pixels that move to the right or stay, for the same
 ;; and to the left, and the two for equal numbers of words.
@@ -475,10 +490,18 @@ CopyControls:
     move.w d7,[a5]
     adda.w a2,a0
     adda.w a3,a1
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d6
+    Wait:
+    bset d6,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     TestPattern:
     move.l a4,d6
     beq CountPlane
@@ -506,6 +529,11 @@ CopyControls:
 ;;   address; a2, a3 = the bytes from a plane to the next, of the source and the target
 ;; Uses: d0-d7, a0-a4
 .proc CopyByLine
+    .if TOS_VERSION < $104
+    ; D5's high word has the bit that starts the blitter.
+    swap d5
+    move.w #BLITTER_GO_BIT,d5
+    .endif
     move.w [CopyJob::PATTERN_LINE,a6],d0
     move.w [CopyJob::PATTERN_PLACE,a6],d1
     muls d0,d1
@@ -521,6 +549,9 @@ CopyControls:
     neg.w d0
     bra CountPlane
     NextPlane:
+    .if TOS_VERSION < $104
+    swap d5
+    .endif
     move.l a0,[BlitterSource - BlitterControl,a5]
     move.l a1,[BlitterTarget - BlitterControl,a5]
     clr.w d6
@@ -543,8 +574,13 @@ CopyControls:
     move.w d7,[a5]
     Wait:
     nop
+    .if TOS_VERSION < $104
+    bset d5,[a5]
+    bne Wait
+    .else
     tas [a5]
     bmi Wait
+    .endif
     CountLine:
     dbf d4,NextLine
     adda.w a2,a0
@@ -554,7 +590,14 @@ CopyControls:
     swap d3
     move.w [CopyJob::HEIGHT,a6],d4
     CountPlane:
+    .if TOS_VERSION < $104
+    swap d5
+    .endif
     dbf d5,NextPlane
+    .if TOS_VERSION >= $104
     rts
+    .endif
     rts
 .endproc
+
+.endif

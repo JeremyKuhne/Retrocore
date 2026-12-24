@@ -30,13 +30,25 @@ internal sealed class PrintedLine
     {
         Row = row;
         _characters = characters;
-        CharacterWidth = characters.CountBy(character => character.Width).MaxBy(width => width.Value).Key;
+        CharacterWidth = characters.CountBy(character => character.Pitch).MaxBy(width => width.Value).Key;
     }
 
     /// <summary>
     ///  Gets the row of the head's top pin.
     /// </summary>
     public int Row { get; }
+
+    /// <summary>
+    ///  Gets whether it has characters twice as high, which reach a line's height above it.
+    /// </summary>
+    public bool IsTall => _characters.Any(character => (character.Styles & PrintedStyles.Tall) != 0);
+
+    /// <summary>
+    ///  Gets the row where its highest characters start.
+    /// </summary>
+    /// <param name="format">The paper.</param>
+    /// <returns>The row, on the paper.</returns>
+    public int Top(PaperFormat format) => Math.Max(0, Row - (IsTall ? format.RowsPerInch / 6 : 0));
 
     /// <summary>
     ///  Gets the characters from the left.
@@ -102,7 +114,7 @@ internal sealed class PrintedLine
             {
                 int gap = character.Column - last.Column - last.Width;
                 int most = last.Character is '.' or '!' or '?' or ':' ? 5 : 3;
-                if (2 * gap > most * character.Width) { fields.Add([]); }
+                if (2 * gap > most * character.Pitch) { fields.Add([]); }
             }
 
             fields[^1].Add(character);

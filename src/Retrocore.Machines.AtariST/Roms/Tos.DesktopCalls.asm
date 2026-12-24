@@ -1,11 +1,45 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S CALLS OF THE AES
+;; TOS: THE DESKTOP'S CALLS OF THE AES
 ;;
 ;; The Desktop runs as a program for the AES, but as a part of the same ROM it calls the AES's routines directly, by way
 ;; of these. Nearly each passes its arguments on and then lets the other processes run, as a program's call through the
 ;; trap 2 does. They have the arguments of the C library's functions, unless something else is said. Tos.asm describes
 ;; the system as a whole.
 
+.if TOS_VERSION < $206
+;; Fills in the <GlobalArray> of the Desktop, as `appl_init` does for a program. Up to TOS 1.62 the two first words are
+;; exchanged: the version gets 1, and the number of programs <GEM_VERSION>.
+;; Out: d0 = 1
+.proc StartDesktopGlobals
+    lea [DesktopGlobals],a1
+    .if TOS_VERSION >= $200
+    move.l #DESKTOP_GEM_VERSION << 16 | 1,[a1]
+    .else
+    move.l #1 << 16 | GEM_VERSION,[a1]
+    .endif
+    movea.l [CurrentProcess],a0
+    move.w [ProcessRecord::ID,a0],[GlobalArray::ID,a1]
+    move.w [ScreenPlaneCount],[GlobalArray::PLANES,a1]
+    move.l #GemData,[GlobalArray::MEMORY,a1]
+    move.w [IconDrives],[GlobalArray::ICON_DRIVES,a1]
+    move.w [NoDrives],[GlobalArray::NO_DRIVES,a1]
+    move.w [ProcessRecord::ID,a0],[DesktopId]
+    moveq #1,d0
+    rts
+.endproc
+.endif
+
+;; Keeps the drives that have icons on the desktop. TOS 2.05 and 2.06 have no call of it.
+;; In: a7 = the stack, with the return address and two words, for <IconDrives> and <NoDrives>
+;; Out: d0 = 1
+.proc KeepDriveBits
+    move.w [4,a7],[IconDrives]
+    move.w [6,a7],[NoDrives]
+    moveq #1,d0
+    rts
+.endproc
+
+.if TOS_VERSION < $206
 ;; Ends the Desktop as a program for the AES, as `appl_exit` does: takes the messages that are left out of its queue,
 ;; and waits until nobody draws.
 ;; Out: d0 = 1
@@ -25,8 +59,12 @@
     DoLetOthersRun:
     CallGem LetOthersRun
     moveq #1,d0
+    .if TOS_VERSION >= $200
+    CallGem EndPauses
+    .endif
     rts
 .endproc
+.endif
 
 ;; Sends a message to a program: `appl_write`.
 ;; In: a7 = the stack, with the return address, the program's number and the message's bytes, which are words, and its
@@ -48,6 +86,7 @@
     rts
 .endproc
 
+.if TOS_VERSION < $206
 ;; Calls the routine of an <OwnDrawing> with the address of its <DrawingRequest>.
 ;; In: a7 = the stack, with the return address, the routine's address, and that of the request
 .proc CallWithRequest
@@ -57,6 +96,7 @@
     addq.l #4,a7
     rts
 .endproc
+.endif
 
 ;; Waits for events: `evnt_multi`.
 ;; Out: d0 = the events, <GemEvent>
@@ -197,9 +237,10 @@
     CallGem CenterDialog
     lea [Frame::ANSWERS,a6],a2
     lea [Frame::CENTER,a6],a1
-    bra WaitForButtonAndYield::GiveFour
+    BranchOver bra, WaitForButtonAndYield::GiveFour
 .endproc
 
+.if TOS_VERSION < $206
 ;; Sets the mouse pointer's shape, or hides or shows it: `graf_mouse`.
 .proc SetMouseShapeAndYield
     .enum Frame
@@ -216,7 +257,7 @@
     ble TestShape2
     cmp.w #HIDE_POINTER,d7
     bne TestShape
-    CallGem HideMouse2
+    CallGem HideMouse, HideMouse2
     TestShape:
     cmp.w #SHOW_POINTER,d7
     bne GiveOthersTurn
@@ -251,6 +292,7 @@
     unlk a6
     rts
 .endproc
+.endif
 
 ;; Tells the VDI's handle and the measures of the text and the boxes: `graf_handle`. Nothing in the ROM calls it.
 ;; Out: d0 = the handle; the words at the four arguments' addresses = the width and the height of a character and of a
@@ -519,6 +561,42 @@
     move.l [$1C,a7],-[a7]
     dbf d0,PassLong
     CallGem FindWindowSize
+    .if TOS_VERSION >= $200
+    adda.w #28,a7
+    .else
     adda.l #$1C,a7
+    .endif
     bra.w SendMessageAndYield::LetOthersRun
 .endproc
+
+.if TOS_VERSION >= $200
+;; Calls the XBIOS for the Desktop, without a return address of its own in the way of the arguments. Nothing calls it.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = the XBIOS's answer
+.proc AskDesktopXbios
+    move.l [a7]+,[DesktopReturn]
+    trap #14
+    move.l [DesktopReturn],-[a7]
+    rts
+.endproc
+
+;; Calls the BIOS for the Desktop, as <AskDesktopXbios> does.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = the BIOS's answer
+.proc AskDesktopBios
+    move.l [a7]+,[DesktopReturn]
+    trap #13
+    move.l [DesktopReturn],-[a7]
+    rts
+.endproc
+
+;; Calls GEMDOS for the Desktop, as <AskDesktopXbios> does.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = GEMDOS's answer
+.proc AskDesktopGemdos
+    move.l [a7]+,[DesktopReturn]
+    trap #1
+    move.l [DesktopReturn],-[a7]
+    rts
+.endproc
+.endif

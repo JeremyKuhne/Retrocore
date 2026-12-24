@@ -25,13 +25,11 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
 `tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
 
-The ST, the Mega ST and the STacy need no dumps for TOS 1.04. Where one isn't there, the SDK builds
-it from its source, byte for byte the same: TOS 1.04 from
-[`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
+No model needs dumps. Where one isn't there, the SDK builds it from its source, byte for byte the same: every version of
+TOS from [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), and the boot ROM of the
 first 520STs from [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). `roms` set to `sdk` builds them
-whether there are dumps or not, and set to `dumps` never does. The other versions of TOS, and so the STE and the Mega
-STE, need their dumps.
+whether there are dumps or not, and set to `dumps` never does.
 
 **The boot ROM** has no TOS: it shows a picture that asks for a disk, and starts the disk, which brings TOS, as Atari's
 first disks did. `"tos": "boot"` starts an ST with it. A click on **OK** or Return tries drive A again, and then drive
@@ -40,7 +38,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | Option | What it does |
 | --- | --- |
 | `model` | `st` (the default), `megast`, `stacy`, `ste` or `megaste`. |
-| `tos` | The version of TOS, the United States one: `1.00`, `1.02` or `1.04` (the default), or `boot`, the boot ROM without it. The Mega ST takes `1.02` and `1.04`, the STacy `1.04`, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
+| `tos` | The version of TOS, in its United States edition, or for 1.62, of which MAME only has European ones, in its British one: `1.00`, `1.02` or `1.04` (the default), or `boot`, the boot ROM without it. The Mega ST takes `1.02` and `1.04`, the STacy `1.04`, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
@@ -52,7 +50,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
 | `controllers` | Whether game controllers are joysticks; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
-| `printer`, `printerSpeed`, `printerLayout` | `mx80` puts an Epson MX-80 on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents. See [Printers](Printers.md). |
+| `printer`, `printerSpeed`, `printerLayout` | `mx80`, `fx80` or `fx850` puts one of Epson's printers on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents. See [Printers](Printers.md). |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
 
@@ -224,8 +222,8 @@ a program that loads code of its own there. Both run at once. A breakpoint in th
 source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
-shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04 it
-shows all of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
+shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS it shows all
+of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
 and the Desktop.
 
 ## What isn't emulated

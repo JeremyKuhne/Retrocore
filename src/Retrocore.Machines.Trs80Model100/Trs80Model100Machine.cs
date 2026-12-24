@@ -50,7 +50,6 @@ public sealed partial class Trs80Model100Machine
         Bus = new(configuration, roms) { PowerOff = TurnOff };
         Processor = new(Bus, I8080Variant.I8085);
         Processor.Signals = I8080Signals.SerialInput;
-        Devices = [Bus.CassetteDrive, Bus.Serial.DiskDrive, Bus.Printer, Bus.Serial.Device];
     }
 
     /// <summary>
@@ -100,7 +99,8 @@ public sealed partial class Trs80Model100Machine
     public ulong ElapsedCycles { get; private set; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+        [Bus.CassetteDrive, Bus.Serial.DiskDrive, Bus.Printer, Bus.Serial.Device];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

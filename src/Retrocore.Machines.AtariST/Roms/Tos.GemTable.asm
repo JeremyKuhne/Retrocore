@@ -1,9 +1,10 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE TABLE OF GEM'S CALLS
+;; TOS: THE TABLE OF GEM'S CALLS
 ;;
-;; The table that <GemCallTrap> goes through for the even instructions from $F000 on, and the block that tells the BIOS
-;; where the AES is.
+;; The table that `GemCallTrap` goes through for the even instructions from $F000 on, up to TOS 1.04, and the block that
+;; tells the BIOS where the AES is.
 
+.if TOS_VERSION < $106
 ;; The addresses of the routines that the even instructions from $F000 on call: the lower 12 bits are the place in the
 ;; table, which <GemCall> has names for.
 GemCalls:
@@ -611,6 +612,7 @@ GemCalls:
     Long MakePiece
     Long SplitPiece
     Long NextCartridgeProgram
+.endif
 
 ;; The AES's block, which `os_magic` leads to: where its memory ends and where it starts.
 GemBlock:

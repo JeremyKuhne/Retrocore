@@ -10,8 +10,8 @@ using Retrocore.Machines.AtariST;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the first Atari STs' boot ROM, for TOS 1.04 and for the program of the HD6301 in the
-///  keyboard, byte-identical to their ROMs.
+///  The SDK's native sources for the first Atari STs' boot ROM, for every version of TOS that an ST has in ROM and
+///  for the program of the HD6301 in the keyboard, byte-identical to their ROMs.
 /// </summary>
 internal static class StSdkModules
 {
@@ -31,19 +31,29 @@ internal static class StSdkModules
     internal const int BootRomSize = 0x4000;
 
     /// <summary>
-    ///  Gets TOS 1.04's source file name.
+    ///  Gets the source file name of TOS, one source for every version the SDK has.
     /// </summary>
     internal const string TosSource = "Tos.asm";
 
-    /// <summary>
-    ///  Gets where TOS 1.04 is.
-    /// </summary>
-    internal const int TosOrigin = 0xFC_0000;
+    // The symbol that tells the source which version it builds.
+    private const string VersionSymbol = "TOS_VERSION";
+
+    // The versions of TOS that the source builds: the symbol's value, and where the ROM is.
+    private static readonly Dictionary<string, (int Number, int Origin, int Size)> s_tosVersions = new()
+    {
+        ["1.00"] = (0x100, 0xFC_0000, 0x3_0000),
+        ["1.02"] = (0x102, 0xFC_0000, 0x3_0000),
+        ["1.04"] = (0x104, 0xFC_0000, 0x3_0000),
+        ["1.06"] = (0x106, 0xE0_0000, 0x4_0000),
+        ["1.62"] = (0x162, 0xE0_0000, 0x4_0000),
+        ["2.05"] = (0x205, 0xE0_0000, 0x4_0000),
+        ["2.06"] = (0x206, 0xE0_0000, 0x4_0000)
+    };
 
     /// <summary>
-    ///  Gets TOS 1.04's size: 192K.
+    ///  Gets the versions of TOS that the SDK has, such as <c>1.04</c>.
     /// </summary>
-    internal const int TosSize = 0x3_0000;
+    internal static IReadOnlyCollection<string> TosVersions => s_tosVersions.Keys;
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.
@@ -81,12 +91,18 @@ internal static class StSdkModules
         Assemble(path, M68000Isa.Name, BootRomOrigin, BootRomSize);
 
     /// <summary>
-    ///  Assembles TOS 1.04.
+    ///  Assembles TOS.
     /// </summary>
     /// <param name="path">The <c>Tos.asm</c> source.</param>
-    /// <returns>The 192K assembly at <see cref="TosOrigin"/>, byte-identical to the ROM.</returns>
+    /// <param name="version">One of <see cref="TosVersions"/>.</param>
+    /// <returns>The assembly, where the ROM is and as large, byte-identical to it.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleTos(string path) => Assemble(path, M68000Isa.Name, TosOrigin, TosSize);
+    internal static AssemblyResult AssembleTos(string path, string version)
+    {
+        (int number, int origin, int size) = s_tosVersions[version];
+        Dictionary<string, long> symbols = new() { [VersionSymbol] = number };
+        return Assemble(path, M68000Isa.Name, origin, size, symbols);
+    }
 
     /// <summary>
     ///  Assembles the keyboard's program.
@@ -97,12 +113,21 @@ internal static class StSdkModules
     internal static AssemblyResult AssembleKeyboard(string path) =>
         Assemble(path, M6800Isa.HD6301Name, KeyboardOrigin, StKeyboard.RomSize);
 
-    private static AssemblyResult Assemble(string path, string isa, int origin, int size)
+    private static AssemblyResult Assemble(
+        string path,
+        string isa,
+        int origin,
+        int size,
+        IReadOnlyDictionary<string, long>? symbols = null)
     {
         string full = Path.GetFullPath(path);
         AssemblyResult result = SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
-            new AssemblyOptions(isa, origin, size) { SourceResolver = new FileAssemblySourceResolver() });
+            new AssemblyOptions(isa, origin, size)
+            {
+                SourceResolver = new FileAssemblySourceResolver(),
+                PredefinedSymbols = symbols ?? new Dictionary<string, long>()
+            });
 
         return result.Success
             ? result
@@ -121,14 +146,15 @@ internal static class StSdkModules
         Build(SourcePath(directory, BootRomSource), AssembleBootRom, "the boot ROM");
 
     /// <summary>
-    ///  Builds TOS 1.04 from its source.
+    ///  Builds TOS from its source.
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <param name="version">One of <see cref="TosVersions"/>.</param>
     /// <returns>The ROM.</returns>
     /// <exception cref="ArgumentException">There is no source.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static byte[] BuildTos(string? directory) =>
-        Build(SourcePath(directory, TosSource), AssembleTos, "TOS 1.04");
+    internal static byte[] BuildTos(string? directory, string version) =>
+        Build(SourcePath(directory, TosSource), path => AssembleTos(path, version), $"TOS {version}");
 
     /// <summary>
     ///  Builds the keyboard's ROM from its source.
@@ -156,14 +182,20 @@ internal static class StSdkModules
         Add(debug, SourcePath(directory, BootRomSource), AssembleBootRom, BootRomOrigin, peek);
 
     /// <summary>
-    ///  Adds TOS 1.04's source to a session's debug information when the machine has the ROM that it assembles to.
+    ///  Adds TOS's source to a session's debug information when the machine has the ROM that it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <param name="version">One of <see cref="TosVersions"/>.</param>
     /// <param name="peek">Reads a byte of the machine's memory.</param>
     /// <returns>Whether the machine has this TOS, and its source is there.</returns>
-    internal static bool AddTos(DebugInfo debug, string? directory, Func<uint, byte> peek) =>
-        Add(debug, SourcePath(directory, TosSource), AssembleTos, TosOrigin, peek);
+    internal static bool AddTos(DebugInfo debug, string? directory, string version, Func<uint, byte> peek) =>
+        Add(
+            debug,
+            SourcePath(directory, TosSource),
+            path => AssembleTos(path, version),
+            s_tosVersions[version].Origin,
+            peek);
 
     private static bool Add(
         DebugInfo debug,

@@ -226,15 +226,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the keyboard's program, the boot ROM and TOS 1.04, whose sources also have TOS's system variables.
-    ///   For another TOS, it has only the names of those.
+    ///   The SDK has the keyboard's program, the boot ROM and every version of TOS, whose sources also have TOS's system
+    ///   variables. For another edition of TOS than the SDK's it has only the names of the variables.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         StSdkModules.AddKeyboard(debug, directory, Keyboard);
         if (_tos == BootRom && StSdkModules.AddBootRom(debug, directory, Peek)) { return; }
-        if (_tos == DefaultTos && StSdkModules.AddTos(debug, directory, Peek)) { return; }
+        if (_tos != BootRom && StSdkModules.AddTos(debug, directory, _tos, Peek)) { return; }
 
         string source = StSdkModules.SourcePath(directory, VariablesSource);
         if (!File.Exists(source)) { return; }
@@ -371,7 +371,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                     + "RETROCORE_ATARIST_ROMS or the cache's atarist-roms/extract folder"
                     + (_tos == BootRom
                         ? ". The boot ROM, which loads TOS from a disk, can be the SDK's build."
-                        : CanBuild(_tos) ? $". TOS {_tos} can be the SDK's build." : ".")),
+                        : $". TOS {_tos} can be the SDK's build.")),
             new(
                 "memory",
                 "Memory",

@@ -101,9 +101,9 @@ public sealed partial class Apple2Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The drives of each slot's Disk II card or the 3.5 controller, and the ProFile on each slot's ProFile card, in
-    ///   slot order, then slot seven's Retrocore Block Controller. The list is made again only when a card goes in or
-    ///   comes out.
+    ///   The drives of each slot's Disk II card or the 3.5 controller, the ProFile on each slot's ProFile card, and the
+    ///   port or printer of each slot's Super Serial Card or Grappler+, in slot order, then slot seven's Retrocore Block
+    ///   Controller. The list is made again only when a card goes in or comes out.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices
@@ -119,6 +119,8 @@ public sealed partial class Apple2Machine
                     devices.AddRange(DrivesIn(slot));
                     if (slot == Bus.Disk35ControllerSlot) { devices.AddRange(Bus.Disk35Drives); }
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
+                    if (Bus.SuperSerialIn(slot) is { } serial) { devices.Add(serial.Device); }
+                    if (Bus.GrapplerIn(slot) is { } grappler) { devices.Add(grappler.Port.Device); }
                 }
 
                 if (BlockController is not null) { devices.Add(BlockController); }
@@ -146,7 +148,7 @@ public sealed partial class Apple2Machine
     public Processor<Apple2Bus> Processor { get; }
 
     /// <summary>
-    ///  Gets or sets an external IRQ source ORed with the Mockingboard's and mouse card's interrupt outputs.
+    ///  Gets or sets an external IRQ source ORed with the cards' interrupt outputs.
     ///  Use this input rather than changing the CPU IRQ bit while a device owns that bit.
     /// </summary>
     public bool ExternalIrq { get; set; }
@@ -206,7 +208,7 @@ public sealed partial class Apple2Machine
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void BeginCycle()
     {
-        bool irq = ExternalIrq || Bus.Mockingboard.InterruptRequested || Bus.Mouse.InterruptRequested;
+        bool irq = ExternalIrq || Bus.Mockingboard.InterruptRequested || Bus.Mouse.InterruptRequested || Bus.PortInterruptRequested;
         if (irq || _deviceIrq)
         {
             Processor.Signals = (Processor.Signals & ~ProcessorSignals.InterruptRequest)
@@ -409,7 +411,9 @@ public sealed partial class Apple2Machine
         Apple2MemoryArea.None => MemoryKind.None,
         Apple2MemoryArea.Io => MemoryKind.Io,
         Apple2MemoryArea.Slot4Rom when Bus.MockingboardInstalled => MemoryKind.Io,
-        Apple2MemoryArea.SystemRom or Apple2MemoryArea.Slot1Rom or Apple2MemoryArea.Slot2Rom or Apple2MemoryArea.Slot3Rom or Apple2MemoryArea.Slot4Rom or Apple2MemoryArea.Slot5Rom or Apple2MemoryArea.Slot6Rom or Apple2MemoryArea.Slot7Rom => MemoryKind.Rom,
+        Apple2MemoryArea.SystemRom
+            or (>= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom)
+            or Apple2MemoryArea.CardRom => MemoryKind.Rom,
         _ => MemoryKind.Ram
     };
 }

@@ -67,6 +67,19 @@ internal static class SdkModules
     internal const int SuperDriveOrigin = 0x8000;
 
     /// <summary>
+    ///  Where the Super Serial Card's ROM is assembled, the start of the slots' shared ROM space.
+    /// </summary>
+    internal const int SuperSerialOrigin = 0xC800;
+
+    /// <summary>
+    ///  Where both banks of the Grappler+'s firmware are assembled, the start of the slots' shared ROM space.
+    /// </summary>
+    internal const int GrapplerOrigin = 0xC800;
+
+    // The size of one of them.
+    private const int GrapplerBankSize = 0x800;
+
+    /// <summary>
     ///  Gets the size of each Disk II ROM: the boot ROM and the sequencer.
     /// </summary>
     internal const int DiskIIRomSize = 0x100;
@@ -496,6 +509,105 @@ internal static class SdkModules
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    /// <summary>
+    ///  Builds the Super Serial Card's ROM (341-0065-A), from the source that assembles to the same bytes.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>
+    ///  The assembly, whose one section is the ROM: the seven pages that run at $C800 and the card's page, for $C700.
+    /// </returns>
+    internal static AssemblyResult AssembleSuperSerial(string? directory = null)
+    {
+        string path = Path.Join(directory ?? RomDirectory, "SuperSerial", "SuperSerialCard.asm");
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, SuperSerialOrigin, Apple2SuperSerialCard.RomSize)
+        {
+            SourceResolver = new FileAssemblySourceResolver()
+        };
+
+        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    /// <summary>
+    ///  Adds the source of the Super Serial Card's firmware: its seven shared pages, and its own page in every slot.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="firmware">What <see cref="AssembleSuperSerial"/> built.</param>
+    internal static void AddSuperSerial(DebugInfo debug, AssemblyResult firmware)
+    {
+        const int Page = 0xC700;
+        debug.Add(new SourceMapModule(
+            firmware,
+            Apple2MemoryArea.CardRom,
+            wholeImage: true,
+            range: (SuperSerialOrigin, SuperSerialOrigin + 0x6FF)));
+
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            debug.Add(new SourceMapModule(
+                firmware,
+                Apple2MemoryArea.Slot1Rom + (slot - 1),
+                relocation: (0xC000 | (slot << 8)) - Page,
+                wholeImage: true,
+                range: (Page, Page + 0xFF)));
+        }
+    }
+
+    /// <summary>
+    ///  Builds the SDK's own firmware for the Grappler+.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The assembly of each of the ROM's two banks, which run at the same addresses.</returns>
+    internal static (AssemblyResult Bank1, AssemblyResult Bank2) AssembleGrappler(string? directory = null)
+    {
+        return (Assemble("GrapplerCard.asm"), Assemble("GrapplerBank2.asm"));
+
+        AssemblyResult Assemble(string file)
+        {
+            string path = Path.Join(directory ?? RomDirectory, "Grappler", file);
+            AssemblyOptions options = new(ProcessorVariant.Mos6502, GrapplerOrigin, GrapplerBankSize)
+            {
+                SourceResolver = new FileAssemblySourceResolver()
+            };
+
+            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            return result.Success
+                ? result
+                : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        }
+    }
+
+    /// <summary>
+    ///  Gets the Grappler+'s 4K ROM, one bank after the other.
+    /// </summary>
+    /// <param name="firmware">What <see cref="AssembleGrappler"/> built.</param>
+    /// <returns>The ROM.</returns>
+    internal static byte[] GrapplerRom((AssemblyResult Bank1, AssemblyResult Bank2) firmware) =>
+        [.. firmware.Bank1.Sections[0].Bytes.Span, .. firmware.Bank2.Sections[0].Bytes.Span];
+
+    /// <summary>
+    ///  Adds the source of the Grappler+'s firmware: each of its banks in the shared space while the card shows that one
+    ///  there, and the first 256 bytes of bank 1 as the card's page in every slot.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="firmware">What <see cref="AssembleGrappler"/> built.</param>
+    internal static void AddGrappler(DebugInfo debug, (AssemblyResult Bank1, AssemblyResult Bank2) firmware)
+    {
+        debug.Add(new SourceMapModule(firmware.Bank1, Apple2MemoryArea.CardRom, wholeImage: true));
+        debug.Add(new SourceMapModule(firmware.Bank2, Apple2MemoryArea.CardRom, wholeImage: true));
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            debug.Add(new SourceMapModule(
+                firmware.Bank1,
+                Apple2MemoryArea.Slot1Rom + (slot - 1),
+                relocation: (0xC000 | (slot << 8)) - GrapplerOrigin,
+                wholeImage: true,
+                range: (GrapplerOrigin, GrapplerOrigin + 0xFF)));
+        }
     }
 
     /// <summary>

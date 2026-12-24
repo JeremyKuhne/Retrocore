@@ -8,10 +8,10 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 // A IIe or enhanced IIe is captured with its Disk II cards, its Mockingboard and its Retrocore Block Controller. A II
-// or II Plus, a SoftCard, the mouse card, the 3.5 controller or a ProFile card is not captured yet. The speaker's and
-// the Mockingboard's sound is the host's output and stays as it is, as does the external interrupt line the host
-// drives. A restore also refuses once a card has been put in or taken out since the capture, or a Disk II card's
-// firmware has changed.
+// or II Plus, a SoftCard, the mouse card, the 3.5 controller, a ProFile card, a Super Serial Card or a Grappler+
+// is not captured yet. The speaker's and the Mockingboard's sound is the host's output and stays as it is, as does the external
+// interrupt line the host drives. A restore also refuses once a card has been put in or taken out since the capture,
+// or a Disk II card's firmware has changed.
 public sealed partial class Apple2Machine
 {
     /// <inheritdoc/>
@@ -53,6 +53,9 @@ public sealed partial class Apple2Machine
         if (Bus.MouseSlot != 0) { return "The mouse card"; }
         if (Bus.Disk35ControllerSlot != 0) { return "The 3.5 controller"; }
         if (Enumerable.Range(1, 7).Any(slot => Bus.ProFileIn(slot) is not null)) { return "The ProFile card"; }
+
+        if (Enumerable.Range(1, 7).Any(slot => Bus.SuperSerialIn(slot) is not null)) { return "The Super Serial Card"; }
+        if (Enumerable.Range(1, 7).Any(slot => Bus.GrapplerIn(slot) is not null)) { return "The Grappler+"; }
 
         // A block device that is not an image has no version for a mark to watch.
         return BlockController?.Disk is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;

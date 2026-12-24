@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S SECTORS AND CLUSTERS
+;; TOS: GEMDOS'S SECTORS AND CLUSTERS
 ;;
 ;; What GEMDOS keeps of a disk, its four buffers for sectors, the file allocation table, and the transfers between a
 ;; file and the memory. The table and the root directory count as files whose clusters come before those of the files,
@@ -229,6 +229,13 @@
     and.w #1,d0
     movea.l [Frame::DISK,a6],a1
     move.w d0,[Disk::HAS_WORDS,a1]
+    .if TOS_VERSION >= $206
+    movea.l [Frame::PARAMETERS,a6],a0
+    move.w [Bpb::FLAGS,a0],d0
+    and.w #BPB_ONE_TABLE,d0
+    movea.l [Frame::DISK,a6],a1
+    move.w d0,[Disk::HAS_ONE_TABLE,a1]
+    .endif
     movea.l [Frame::DISK,a6],a0
     move.w [Frame::CLUSTER_SECTORS,a6],[Disk::CLUSTER_SECTORS,a0]
     movea.l [Frame::DISK,a6],a0
@@ -345,21 +352,70 @@
     rts
 .endproc
 
-;; Writes a buffer that was changed, and with it all changed ones of the same drive and kind. A sector of the table goes
-;; to both tables.
+.if TOS_VERSION >= $206
+;; Empties the buffers of a drive that haven't changed: its disk may be another one.
+;; In: a7 = the stack, with the return address and the drive
+.proc ForgetBuffers
+    .enum Frame
+        DRIVE = 8
+    .endenum
+    ; D7: the drive. A4: the list. A5: the buffer.
+    link a6,#0
+    movem.l d6-d7/a4-a5,-[a7]
+    move.w [Frame::DRIVE,a6],d7
+    movea.l #_bufl,a4
+    bra TestList
+    NextList:
+    movea.l [a4],a5
+    bra TestBuffer
+    NextBuffer:
+    cmp.w [SectorBuffer::DRIVE,a5],d7
+    bne StepBuffer
+    tst.w [SectorBuffer::CHANGED,a5]
+    bne StepBuffer
+    move.w #NO_DRIVE,[SectorBuffer::DRIVE,a5]
+    StepBuffer:
+    movea.l [a5],a5
+    TestBuffer:
+    move.l a5,d0
+    bne NextBuffer
+    addq.l #4,a4
+    TestList:
+    cmpa.l #_bufl + 4 * BUFFER_LISTS,a4
+    bcs NextList
+    tst.l [a7]+
+    movem.l [a7]+,d7/a4-a5
+    unlk a6
+    rts
+.endproc
+.endif
+
+;; Writes a buffer that was changed, and with it all changed ones of the same drive and kind; from TOS 2.05 on, all
+;; changed ones of the drive that are in the same list, also when the buffer itself hasn't changed. A sector of the
+;; table goes to both tables; from TOS 2.06 on only to one, if the disk has no other.
 ;; In: a7 = the stack, with the return address and the buffer
 .proc WriteBuffer
     .enum Frame
+        .if TOS_VERSION >= $200
+        LOCALS = -2
+        LIST = -2
+        .endif
         BUFFER = 8
     .endenum
     ; D6: the drive. D7: the kind.
+    .if TOS_VERSION >= $200
+    link a6,#Frame::LOCALS
+    .else
     link a6,#0
+    .endif
     movem.l d5-d7/a4-a5,-[a7]
     movea.l [Frame::BUFFER,a6],a5
+    .if TOS_VERSION < $200
     cmpi.w #NO_DRIVE,[SectorBuffer::DRIVE,a5]
     beq.w Return
     tst.w [SectorBuffer::CHANGED,a5]
     beq.w Return
+    .endif
     movea.l [SectorBuffer::DISK,a5],a4
     move.w [SectorBuffer::KIND,a5],d7
     move.w [SectorBuffer::DRIVE,a5],d6
@@ -370,18 +426,31 @@
     IsFiles:
     moveq #1,d0
     HasList:
+    .if TOS_VERSION >= $200
+    move.w d0,[Frame::LIST,a6]
+    movea.w [Frame::LIST,a6],a0
+    adda.l a0,a0
+    adda.l a0,a0
+    adda.l #_bufl,a0
+    movea.l [a0],a5
+    .else
     asl.w #2,d0
     ext.l d0
     movea.l d0,a5
     adda.l #_bufl,a5
+    .endif
     bra.w TestBuffer
     NextBuffer:
     cmp.w [SectorBuffer::DRIVE,a5],d6
     bne.w StepBuffer
     tst.w [SectorBuffer::CHANGED,a5]
     beq.w StepBuffer
+    .if TOS_VERSION >= $200
+    move.w [SectorBuffer::KIND,a5],d7
+    .else
     cmp.w [SectorBuffer::KIND,a5],d7
     bne.w StepBuffer
+    .endif
 
     ; An error leaves the buffer empty.
     move.w #NO_DRIVE,[SectorBuffer::DRIVE,a5]
@@ -406,6 +475,10 @@
     TestTable:
     tst.w d7
     bne Written
+    .if TOS_VERSION >= $206
+    tst.w [Disk::HAS_ONE_TABLE,a4]
+    bne Written
+    .endif
 
     ; The first table, too.
     move.w d6,[a7]
@@ -441,6 +514,56 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $200
+;; Writes all buffers that have changed, drive by drive, for each the files' first and then the tables' and the
+;; directories'.
+.proc WriteBuffers
+    ; D6: the list. D7: the drive.
+    link a6,#0
+    movem.l d5-d7/a5,-[a7]
+    clr.w d7
+    bra TestDrive
+    NextDrive:
+    moveq #BUFFER_LISTS - 1,d6
+    bra TestList
+    NextList:
+    movea.w d6,a0
+    adda.l a0,a0
+    adda.l a0,a0
+    adda.l #_bufl,a0
+    movea.l [a0],a5
+    bra TestBuffer
+
+    ; The first one that has changed is enough: <WriteBuffer> writes the others with it.
+    NextBuffer:
+    cmp.w [SectorBuffer::DRIVE,a5],d7
+    bne StepBuffer
+    tst.w [SectorBuffer::CHANGED,a5]
+    beq StepBuffer
+    move.l a5,[a7]
+    bsr.w WriteBuffer
+    bra StepList
+    StepBuffer:
+    movea.l [a5],a5
+    TestBuffer:
+    move.l a5,d0
+    bne NextBuffer
+    StepList:
+    subq.w #1,d6
+    TestList:
+    tst.w d6
+    bge NextList
+    addq.w #1,d7
+    TestDrive:
+    cmp.w #MOST_DRIVES,d7
+    blt NextDrive
+    tst.l [a7]+
+    movem.l [a7]+,d6-d7/a5
+    unlk a6
+    rts
+.endproc
+.endif
+
 ;; Reads or writes a file's sectors without the buffers. Buffers that have any of these sectors are written before, and
 ;; then are empty.
 .proc TransferDirectly
@@ -452,10 +575,43 @@
         DISK = $12
     .endenum
     link a6,#0
+    .if TOS_VERSION >= $200
+    ; D5: the first sector. D6: the one after the last. D7: the drive.
+    movem.l d4-d7/a5,-[a7]
+    move.w [Frame::SECTOR,a6],d5
+    move.w d5,d6
+    add.w [Frame::COUNT,a6],d6
+    movea.l [Frame::DISK,a6],a0
+    move.w [Disk::DRIVE,a0],d7
+    .if TOS_VERSION >= $206
+
+    ; When the disk may be another, its buffers are of no use.
+    move.w d7,[a7]
+    move.w #BIOS_MEDIA_CHANGE,-[a7]
+    jsr [CallBios]
+    addq.l #2,a7
+    cmp.l #MAYBE_OTHER_DISK,d0
+    bne IsSameDisk
+    move.w d7,[a7]
+    bsr.w ForgetBuffers
+    IsSameDisk:
+    .endif
+    .else
     movem.l d7/a5,-[a7]
+    .endif
     movea.l [_bufl + 4],a5
     bra TestBuffer
     NextBuffer:
+    .if TOS_VERSION >= $200
+    cmp.w [SectorBuffer::DRIVE,a5],d7
+    bne StepBuffer
+    cmp.w [SectorBuffer::SECTOR,a5],d5
+    bgt StepBuffer
+    cmp.w [SectorBuffer::SECTOR,a5],d6
+    ble StepBuffer
+    tst.w [SectorBuffer::CHANGED,a5]
+    beq HasNoChange
+    .else
     movea.l [Frame::DISK,a6],a0
     move.w [Disk::DRIVE,a0],d0
     cmp.w [SectorBuffer::DRIVE,a5],d0
@@ -467,8 +623,10 @@
     add.w [Frame::COUNT,a6],d0
     cmp.w [SectorBuffer::SECTOR,a5],d0
     ble StepBuffer
+    .endif
     move.l a5,[a7]
     bsr.w WriteBuffer
+    HasNoChange:
     move.w #NO_DRIVE,[SectorBuffer::DRIVE,a5]
     StepBuffer:
     movea.l [a5],a5
@@ -477,9 +635,15 @@
     bne NextBuffer
     movea.l [Frame::DISK,a6],a0
     move.w [Disk::DRIVE,a0],[a7]
+    .if TOS_VERSION >= $200
+    move.w d5,-[a7]
+    movea.l [Frame::DISK,a6],a0
+    move.w [Disk::FILE_OFFSET,a0],d0
+    .else
     movea.l [Frame::DISK,a6],a0
     move.w [Disk::FILE_OFFSET,a0],-[a7]
     move.w [Frame::SECTOR,a6],d0
+    .endif
     add.w d0,[a7]
     move.w [Frame::COUNT,a6],-[a7]
     move.l [Frame::ADDRESS,a6],-[a7]
@@ -497,7 +661,11 @@
     addq.l #4,a7
     Return:
     tst.l [a7]+
+    .if TOS_VERSION >= $200
+    movem.l [a7]+,d5-d7/a5
+    .else
     movem.l [a7]+,a5
+    .endif
     unlk a6
     rts
 .endproc
@@ -509,20 +677,32 @@
         LOCALS = -$10
         NUMBER = -$10
         LIST = -$C
+        .if TOS_VERSION >= $206
+        LINK = -8
+        EMPTY = -4
+        .else
         EMPTY = -8
         LAST = -4
+        .endif
         SECTOR = 8
         DISK = $A
         CHANGES = $E
     .endenum
-    ; D4: the change. D6: the kind. D7: the sector.
+    ; D3, from TOS 2.06 on: the drive. D4: the change. D6: the kind. D7: the sector.
     link a6,#Frame::LOCALS
+    .if TOS_VERSION >= $206
+    movem.l d2-d7/a3-a5,-[a7]
+    .else
     movem.l d3-d7/a3-a5,-[a7]
+    .endif
 
     ; Only the numbers just below 0 are negative ones, those of the root directory and the table. All others are numbers
     ; over $7FFF of a large disk.
     move.w [Frame::SECTOR,a6],d7
     movea.l [Frame::DISK,a6],a5
+    .if TOS_VERSION >= $206
+    move.w [Disk::DRIVE,a5],d3
+    .endif
     movea.w d7,a0
     move.l a0,[Frame::NUMBER,a6]
     tst.w d7
@@ -570,12 +750,23 @@
     ext.l d0
     add.l #_bufl,d0
     move.l d0,[Frame::LIST,a6]
+    .if TOS_VERSION >= $206
+    movea.l [Frame::LIST,a6],a0
+    move.l a0,[Frame::LINK,a6]
+    movea.l [a0],a4
+    bra TestBuffer
+    .else
     movea.l [Frame::LIST,a6],a3
     movea.l [a3],a4
     bra TestBuffer
+    .endif
     NextBuffer:
+    .if TOS_VERSION >= $206
+    cmp.w [SectorBuffer::DRIVE,a4],d3
+    .else
     move.w [SectorBuffer::DRIVE,a4],d0
     cmp.w [Disk::DRIVE,a5],d0
+    .endif
     bne TestEmpty
     cmp.w [SectorBuffer::SECTOR,a4],d7
     bne TestEmpty
@@ -585,8 +776,14 @@
     bne StepBuffer
     move.l a4,[Frame::EMPTY,a6]
     StepBuffer:
+    .if TOS_VERSION >= $206
+    movea.l a4,a0
+    move.l a0,[Frame::LINK,a6]
+    movea.l [a0],a4
+    .else
     movea.l a4,a3
     movea.l [a3],a4
+    .endif
     TestBuffer:
     move.l a4,d0
     bne NextBuffer
@@ -599,25 +796,75 @@
 
     ; The empty buffer, or else the last in the list, which is written first. A buffer whose disk may be another also
     ; comes here.
+    .if TOS_VERSION >= $206
+    Read:
+    move.w d3,[a7]
+    move.w #BIOS_MEDIA_CHANGE,-[a7]
+    jsr [CallBios]
+    addq.l #2,a7
+    cmp.l #MAYBE_OTHER_DISK,d0
+    bne ReadAgain
+    move.w d3,[a7]
+    bsr.w ForgetBuffers
+    ReadAgain:
+    movea.l [Frame::LIST,a6],a0
+    move.l a0,[Frame::LINK,a6]
+    movea.l [a0],a3
+    .else
     Read:
     movea.l [Frame::LIST,a6],a3
     move.l [a3],[Frame::LAST,a6]
+    .endif
     bra TestLast
     NextLast:
+    .if TOS_VERSION >= $206
+    cmpa.l a3,a4
+    .else
     cmpa.l [Frame::LAST,a6],a4
+    .endif
     beq HasBuffer
+    .if TOS_VERSION >= $206
+    movea.l a3,a0
+    move.l a0,[Frame::LINK,a6]
+    movea.l [a0],a3
+    .else
     movea.l [Frame::LAST,a6],a3
     move.l [a3],[Frame::LAST,a6]
+    .endif
     TestLast:
+    .if TOS_VERSION >= $206
+    tst.l [a3]
+    .else
     movea.l [Frame::LAST,a6],a0
     tst.l [a0]
+    .endif
     bne NextLast
     HasBuffer:
-    movea.l [Frame::LAST,a6],a4
+    .if TOS_VERSION >= $206
+    movea.l a3,a4
+    cmpi.w #NO_DRIVE,[SectorBuffer::DRIVE,a4]
+    beq IsWritten
+    tst.w [SectorBuffer::CHANGED,a4]
+    beq IsWritten
     move.l a4,[a7]
     bsr.w WriteBuffer
+    IsWritten:
+    move.w #NO_DRIVE,[SectorBuffer::DRIVE,a4]
+    move.w d3,[a7]
+    .else
+    movea.l [Frame::LAST,a6],a4
+    .if TOS_VERSION = $205
+    cmpi.w #NO_DRIVE,[SectorBuffer::DRIVE,a4]
+    beq IsWritten
+    tst.w [SectorBuffer::CHANGED,a4]
+    beq IsWritten
+    .endif
+    move.l a4,[a7]
+    bsr.w WriteBuffer
+    IsWritten:
     move.w #-1,[SectorBuffer::SECTOR,a4]
     move.w [Disk::DRIVE,a5],[a7]
+    .endif
     move.w d7,-[a7]
     movea.w d6,a0
     adda.l a0,a0
@@ -631,7 +878,11 @@
     adda.w #$C,a7
     move.l d0,[LastError]
     beq IsRead
+    .if TOS_VERSION >= $206
+    move.w d3,[ErrorDrive]
+    .else
     move.w [Disk::DRIVE,a5],[ErrorDrive]
+    .endif
     move.l [LastError],[a7]
     move.l #CallReturnPoint,-[a7]
     jsr [GoToReturnPoint]
@@ -640,7 +891,11 @@
     move.w d7,[SectorBuffer::SECTOR,a4]
     clr.w [SectorBuffer::CHANGED,a4]
     move.w d6,[SectorBuffer::KIND,a4]
+    .if TOS_VERSION >= $206
+    move.w d3,[SectorBuffer::DRIVE,a4]
+    .else
     move.w [Disk::DRIVE,a5],[SectorBuffer::DRIVE,a4]
+    .endif
     move.l a5,[SectorBuffer::DISK,a4]
     bra MoveToFront
 
@@ -653,7 +908,16 @@
     move.w d0,d4
     beq MoveToFront
     cmp.w #MAYBE_OTHER_DISK,d4
+    .if TOS_VERSION >= $206
+    bne TestOther
+    move.w [SectorBuffer::DRIVE,a4],[a7]
+    bsr.w ForgetBuffers
+    bra.w ReadAgain
+    bra MoveToFront
+    TestOther:
+    .else
     beq.w Read
+    .endif
     cmp.w #OTHER_DISK,d4
     bne MoveToFront
     move.w [SectorBuffer::DRIVE,a4],[ErrorDrive]
@@ -665,7 +929,12 @@
 
     ; The buffer is now the list's first.
     MoveToFront:
+    .if TOS_VERSION >= $206
+    movea.l [Frame::LINK,a6],a0
+    move.l [a4],[a0]
+    .else
     move.l [a4],[a3]
+    .endif
     movea.l [Frame::LIST,a6],a0
     move.l [a0],[a4]
     movea.l [Frame::LIST,a6],a0
@@ -676,7 +945,11 @@
     Return:
     move.l [SectorBuffer::BYTES,a4],d0
     tst.l [a7]+
+    .if TOS_VERSION >= $206
+    movem.l [a7]+,d3-d7/a3-a5
+    .else
     movem.l [a7]+,d4-d7/a3-a5
+    .endif
     unlk a6
     rts
 .endproc

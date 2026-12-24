@@ -1,0 +1,51 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Chips;
+
+/// <summary>
+///  A character as the head of one of Epson's printers strikes it.
+/// </summary>
+/// <param name="unicode">The character, in Unicode, an italic one's upright.</param>
+/// <param name="columns">Its columns of dots from the left, bit 0 the head's top pin.</param>
+/// <param name="isItalic">Whether it is slanted.</param>
+internal sealed class EpsonCharacter(char unicode, ushort[] columns, bool isItalic)
+{
+    /// <summary>
+    ///  Gets the character, in Unicode, an italic one's upright.
+    /// </summary>
+    public char Unicode => unicode;
+
+    /// <summary>
+    ///  Gets its columns of dots from the left, bit 0 the head's top pin: half a dot apart, or a quarter of one with
+    ///  <see cref="SecondColumns"/>.
+    /// </summary>
+    public ushort[] Columns => columns;
+
+    /// <summary>
+    ///  Gets what the head strikes in a second pass, 1/216 inch lower, for a character of near letter quality.
+    /// </summary>
+    public ushort[] SecondColumns { get; init; } = [];
+
+    /// <summary>
+    ///  Gets whether it is slanted.
+    /// </summary>
+    public bool IsItalic => isItalic;
+
+    /// <summary>
+    ///  Gets the half dot that its space starts at where characters have widths of their own.
+    /// </summary>
+    public int Start { get; init; }
+
+    /// <summary>
+    ///  Gets the width of its space there, in half dots.
+    /// </summary>
+    public int Width { get; init; } = 12;
+
+    /// <summary>
+    ///  Gets whether it has no dots.
+    /// </summary>
+    public bool IsBlank =>
+        !columns.AsSpan().ContainsAnyExcept((ushort)0) && !SecondColumns.AsSpan().ContainsAnyExcept((ushort)0);
+}

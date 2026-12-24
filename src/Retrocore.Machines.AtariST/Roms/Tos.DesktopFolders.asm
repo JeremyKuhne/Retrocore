@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S FOLDERS
+;; TOS: THE DESKTOP'S FOLDERS
 ;;
 ;; The records of directories and their files, how they are read, and how they are sorted. Tos.asm describes the system
 ;; as a whole.
@@ -23,7 +23,7 @@
     movea.l [DesktopState],a5
     lea [DesktopData::FOUND,a5],a0
     move.l a0,[DesktopData::FOUND_ADDRESS,a5]
-    CallGem StartListing
+    CallNearest StartListing
     moveq #4,d7
     bra TestIndex
     RepeatSetFolders:
@@ -244,7 +244,7 @@
     tst.l [a5]
     beq Return
     move.l [a5],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     clr.l [a5]
     Return:
     ReturnGem SAVED_A5
@@ -331,7 +331,7 @@
     .endenum
     link a6,#0
     movem.l d7/a5,-[a7]
-    CallGem TakeFolderRecord
+    CallNearest TakeFolderRecord
     movea.l d0,a5
     move.l a5,d0
     beq Answer
@@ -340,7 +340,7 @@
     move.l [Frame::NAME,a6],-[a7]
     move.l [Frame::FOLDERS,a6],-[a7]
     move.w [Frame::DRIVE,a6],-[a7]
-    CallGem MakePath
+    CallNear MakePath
     adda.w #18,a7
     tst.w d0
     beq Answer
@@ -365,7 +365,7 @@
     movea.l [DesktopState],a3
     move.l a5,[a7]
     addi.l #FolderRecord::FILES,[a7]
-    CallGem FreeFiles
+    CallNear FreeFiles
     lea [DesktopData::USED_FOLDER,a3],a4
     bra TestIt
     RepeatSetLink:
@@ -567,7 +567,7 @@
     move.w d5,d1
     muls #ListedFile::SIZE,d1
     move.l [ListedFile::BY_NUMBER,a0,d1.l],-[a7]
-    CallGem CompareFiles
+    CallNear CompareFiles
     addq.l #8,a7
     move.w d0,[Frame::ORDER,a6]
     TestOrder:
@@ -712,7 +712,7 @@
     clr.l [FolderRecord::BYTES,a5]
     move.l a5,[a7]
     addi.l #FolderRecord::FILES,[a7]
-    CallGem FreeFiles
+    CallNear FreeFiles
     suba.l a4,a4
     tst.w d5
     beq DoCallFsetdta
@@ -752,7 +752,7 @@
     ext.w d0
     and.w #HIDDEN | SYSTEM_FILE,d0
     bne TestIsCartridge
-    CallGem TakeFileRecord
+    CallNear TakeFileRecord
     movea.l d0,a4
     move.l a4,d0
     bne DoCopyCountedBytes
@@ -793,7 +793,7 @@
     beq TestFiles
     move.l [FolderRecord::FILES,a5],[a7]
     move.w [FolderRecord::FILE_COUNT,a5],-[a7]
-    CallGem SortFiles
+    CallNear SortFiles
     addq.l #2,a7
     move.l d0,[FolderRecord::FILES,a5]
     move.l [a3],[Frame::FIRST,a6]
@@ -817,11 +817,11 @@
     tst.l [FolderRecord::FILES,a5]
     beq ClearFiles
     move.l [FolderRecord::FILES,a5],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     ClearFiles:
     clr.l [FolderRecord::FILES,a5]
     DoStartListing:
-    CallGem StartListing
+    CallNear StartListing
     move.w [GemdosAnswer],d0
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc

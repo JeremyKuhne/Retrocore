@@ -75,6 +75,21 @@ export const cards: Card[] = [
         args: { action: "addSuperDrive" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Super Serial Card",
+        detail: "Apple's serial card: a printer port in slot 1, a modem or terminal port in the others",
+        args: { action: "addSuperSerial" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Super Serial Card and ImageWriter",
+        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
+        args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+",
+        detail: "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
+        args: { action: "addGrappler" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },
@@ -156,9 +171,9 @@ const addedHardwareOptions = [
     "rs232Card", "speech", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
-    "cassetteBitRate", "linePrinter", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
+    "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout"
+    "printer", "printerSpeed", "printerLayout", "superSerialCards"
 ] as const;
 
 /**

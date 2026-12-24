@@ -38,7 +38,7 @@ internal sealed partial class StDebugTarget
     private const int ClockBaseYear = 1980;
 
     // The boot ROM, and the versions of TOS whose ROMs are 192 KB, with MAME's names of the United States ones, then
-    // the STE's and the Mega STE's.
+    // the STE's, of which MAME's 1.62 is the British edition, and the Mega STE's.
     private static readonly OrderedDictionary<string, string> s_versions = new()
     {
         [BootRom] = BootRomChip,
@@ -126,9 +126,8 @@ internal sealed partial class StDebugTarget
     ///  <para>
     ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or <c>megaste</c> for
     ///   the Mega STE, in <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c>
-    ///   folder, in the folder or its set's. The SDK builds TOS 1.04, the boot ROM and the keyboard's ROM when there is
-    ///   no dump of them, unless <c>roms</c> is <c>dumps</c>, so an ST, a Mega ST and a STacy start with 1.04
-    ///   without any.
+    ///   folder, in the folder or its set's. The SDK builds every version of TOS, the boot ROM and the keyboard's ROM
+    ///   when there is no dump of them, unless <c>roms</c> is <c>dumps</c>, so every model starts without any.
     ///  </para>
     ///  <para>
     ///   Game controllers are the joysticks unless <c>controllers</c> is false: the first in port 1, the second in port
@@ -209,7 +208,7 @@ internal sealed partial class StDebugTarget
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
     /// <exception cref="InvalidDataException">
-    ///  The SDK's source of TOS 1.04, the boot ROM or the keyboard's ROM has errors.
+    ///  The SDK's source of TOS, the boot ROM or the keyboard's ROM has errors.
     /// </exception>
     internal static string? MissingRoms(JsonObject args)
     {
@@ -284,30 +283,29 @@ internal sealed partial class StDebugTarget
             directory => LaunchRoms.Load(
                 () => (TosChip(args, directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
                 Needed(model)),
-            () => CanBuild(tos)
-                ? (null, null)
-                : throw new MissingRomsException(
-                    $"The {model.Name}'s TOS {tos} needs its ROM, which the SDK can't build: set romDirectory or "
-                        + $"{RomVariable} to {Needed(model)}.")).Roms;
+            () => (null, null)).Roms;
 
         // Built out here, so that an error in a source isn't taken for one in the dumps.
         string? sources = args.FullPath("sdkRoms");
-        rom ??= tos == BootRom ? StSdkModules.BuildBootRom(sources) : StSdkModules.BuildTos(sources);
+        rom ??= tos == BootRom ? StSdkModules.BuildBootRom(sources) : StSdkModules.BuildTos(sources, tos);
         return (rom, keyboard ?? StSdkModules.BuildKeyboard(sources));
     }
 
-    // Whether the SDK has the version's source.
-    private static bool CanBuild(string tos) => tos is BootRom or DefaultTos;
-
     // TOS's dump or the boot ROM's, or null for the SDK's build.
     private static byte[]? TosChip(JsonObject args, string directory, StModel model, string tos) =>
-        CanBuild(tos)
-            && args.String("roms") != "dumps"
-            && Trs80Model3DebugTarget.Find(directory, [SetOf(model)], VersionsOf(model)[tos]) is null
-                ? null
-                : tos == BootRom
-                    ? Chip(directory, SetOf(model), BootRomChip, StSdkModules.BootRomSize)
-                    : Tos(directory, model, tos);
+        args.String("roms") != "dumps" && !HasTosDump(directory, model, tos)
+            ? null
+            : tos == BootRom
+                ? Chip(directory, SetOf(model), BootRomChip, StSdkModules.BootRomSize)
+                : Tos(directory, model, tos);
+
+    // Whether the folder has the version's dump, in one file or as TOS 2.05's two chips.
+    private static bool HasTosDump(string directory, StModel model, string tos)
+    {
+        return Has(VersionsOf(model)[tos]) || (tos == TosInChips && s_tosChips.All(Has));
+
+        bool Has(string name) => Trs80Model3DebugTarget.Find(directory, [SetOf(model)], name) is not null;
+    }
 
     // The keyboard's dump, or null for the SDK's build.
     private static byte[]? KeyboardChip(JsonObject args, string directory, string set) =>

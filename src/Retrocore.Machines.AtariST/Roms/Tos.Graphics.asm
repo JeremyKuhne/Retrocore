@@ -1,46 +1,9 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S DRAWING
+;; TOS: THE AES'S DRAWING
 ;;
 ;; What the AES draws objects, windows and icons with, by calls of the VDI. The routines remember what was set last, in
 ;; <LineColorNow> and the variables like it, and leave out the calls that would change nothing. All of them draw within
 ;; the rectangle of <SetDrawingArea>. Tos.asm describes the system as a whole.
-
-;; Takes the memory for what is under a menu or an alert, a quarter of the screen's bytes but at least <SMALLEST_SAVE>,
-;; and describes it in <MenuSave>.
-.proc MakeMenuSave
-    link a6,#-4
-    clr.l [a7]
-    clr.l -[a7]
-    move.l #MenuSave,-[a7]
-    CallGem SetForm
-    addq.l #8,a7
-
-    ; The pixels, times the planes, by 32: the bytes of a quarter of the screen.
-    move.w [GemLastLine],d0
-    addq.w #1,d0
-    move.w [GemLastColumn],d1
-    addq.w #1,d1
-    muls d1,d0
-    move.l d0,[MenuSaveBytes]
-    move.l #32,-[a7]
-    move.l [MenuSaveBytes],-[a7]
-    movea.w [ScreenPlaneCount],a0
-    move.l a0,-[a7]
-    jsr [MultiplyNumbers]
-    addq.l #8,a7
-    move.l d0,-[a7]
-    jsr [DivideNumbers]
-    addq.l #8,a7
-    move.l d0,[MenuSaveBytes]
-    cmpi.l #SMALLEST_SAVE,[MenuSaveBytes]
-    bge TakeIt
-    move.l #SMALLEST_SAVE,[MenuSaveBytes]
-    TakeIt:
-    move.l [MenuSaveBytes],[a7]
-    CallGem CallMalloc
-    move.l d0,[MenuSave]
-    ReturnGem 0
-.endproc
 
 ;; Moves the four sides of a rectangle inwards, or with a number below 0 outwards.
 .proc ShrinkRectangle
@@ -94,8 +57,8 @@
 ;; Finds where a text goes in a rectangle, and cuts it to the rectangle's width. It leaves the text's words in
 ;; <VdiWords> for <DrawLettersAt>.
 ;; In: a7 = the stack, with the return address; how the text lies, as <EditedText::ALIGN>, and the font, which are
-;;   words; the address of the text; the width and the height of the room; and the address of a <Rectangle>, whose place
-;;   is that of the room
+;;   words; the address of the text; the width and the height of the room; and the address of a <Rectangle>, which has
+;;   the room's place and size
 ;; Out: d0 = the characters that fit, 0 for none or another font; the <Rectangle> has the text's place and size
 .proc PlaceText
     ; D3: whether to align. D5: the half. D6: the width. D7: the height.
@@ -158,7 +121,7 @@
     move.l [$1C,a7],-[a7]
     move.w [$1E,a7],-[a7]
     move.w [$1E,a7],-[a7]
-    CallGem PlaceText
+    CallNear PlaceText
     lea [$10,a7],a7
     tst.w d0
     ble Return
@@ -317,7 +280,11 @@
 .proc DrawFrame
     ; D3: the distance.
     movem.l d3/a3-a4,-[a7]
+    .if TOS_VERSION >= $200
+    suba.w #$10,a7
+    .else
     suba.l #$10,a7
+    .endif
     movea.l a7,a3
     lea [8,a7],a4
 
@@ -343,7 +310,7 @@
     move.l [Rectangle::WIDTH,a3],[Rectangle::WIDTH,a4]
     move.w d3,-[a7]
     move.l a4,-[a7]
-    CallGem ShrinkRectangle
+    CallNear ShrinkRectangle
     CallGem DrawEdge
     addq.l #6,a7
     tst.w d3
@@ -679,7 +646,7 @@
     clr.w -[a7]
     move.l -[a0],-[a7]
     clr.l -[a7]
-    CallGem CopyPixels
+    CallNear CopyPixels
     lea [$1E,a7],a7
     rts
 .endproc
@@ -798,6 +765,18 @@
     muls d6,d5
     divs d0,d5
     move.w d5,[BoxWidth]
+    .if TOS_VERSION >= $162
+
+    ; But they are at least as wide as a character and 2 pixels.
+    move.w d5,d0
+    subq.w #2,d0
+    cmp.w [LetterWidth],d0
+    bge HasBoxWidth
+    move.w [LetterWidth],d5
+    addq.w #2,d5
+    move.w d5,[BoxWidth]
+    HasBoxWidth:
+    .endif
 
     ; Lines have the program's own pattern, and the width 1.
     pea [VDI_LINE_STYLE << 16 | 7]
@@ -853,7 +832,7 @@
     move.w [TextColorNow],-[a7]
     move.w [a3]+,-[a7]
     move.w #1,-[a7]
-    CallGem SetColors
+    CallNear SetColors
     lea [FillKindNow],a0
     move.w [a3]+,d0
     cmp.w [a0],d0
@@ -1022,7 +1001,11 @@ SmallFont:
     bsr.w SetCorners
     move.l #VdiPoints,[a7]
     move.w #4,-[a7]
+    .if TOS_VERSION >= $200
+    bsr DrawDottedLines
+    .else
     bsr.w DrawDottedLines
+    .endif
 
     ; The fourth side goes from the first point to the last one, so that it is drawn in the same direction as the
     ; second.

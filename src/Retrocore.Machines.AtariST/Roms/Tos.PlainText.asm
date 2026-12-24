@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S CHARACTERS WITHOUT THE BLITTER
+;; TOS: THE VDI'S CHARACTERS WITHOUT THE BLITTER
 ;;
 ;; <BlitText>'s work with the processor. Scaled, outlined and turned text, and slanted text that is cut off, is made in
 ;; the two halves of <EffectBuffer>. Thick, light and slanted text is otherwise made on the way to the screen. Thick and
@@ -60,8 +60,10 @@
     move.w [a7]+,d3
     move.w [a7]+,d2
     move.w [a7]+,d0
+    .if TOS_VERSION >= $104
     tst.w d1
     beq.w DrawTextToScreen::RestoreText
+    .endif
 
     ; What the effects need. In a font whose characters are all equally wide, thick text is counted as no wider. In the
     ; buffer it gets wider all the same, which the place of turned text and the test for the rectangle leave out.

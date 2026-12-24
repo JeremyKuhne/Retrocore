@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE MOUSE POINTER
+;; TOS: THE MOUSE POINTER
 ;;
 ;; Follows the mouse, and draws its pointer on the screen, whose pixels under it are saved. The pointer is drawn while
 ;; the picture isn't shown: the mouse's packets only leave its new place, and the vertical blanking's routine
@@ -10,22 +10,39 @@
 ;; In: a0 = the packet: a byte of $F8 to $FB, whose bits 0 and 1 are the right and the left button, and the movements
 ;;   across and down, bytes
 .proc FollowMouse
+    .if TOS_VERSION < $104
+    tst.b [PointerIsBusy]
+    bne.w Ignore
+    .endif
     ; D0: the buttons, and then the column. D1: the line.
     movem.l d0-d7/a0-a6,-[a7]
     move.b [a0],d0
     move.b d0,d1
+    .if TOS_VERSION < $104
+    andi.b #$F8,d1
+    cmpi.b #$F8,d1
+    .else
     and.b #$F8,d1
     cmp.b #$F8,d1
+    .endif
     bne.w Return
 
     ; The buttons change places: bit 0 is the left one's from here on.
+    .if TOS_VERSION < $104
+    andi.w #3,d0
+    .else
     and.w #3,d0
+    .endif
     lsr.b #1,d0
     bcc TestButtons
     bset #1,d0
     TestButtons:
     move.b [MouseState],d1
+    .if TOS_VERSION < $104
+    andi.w #3,d1
+    .else
     and.w #3,d1
+    .endif
     cmp.b d1,d0
     beq TestMotion
 
@@ -49,12 +66,20 @@
     bra Return
     Move:
     bset #MOUSE_MOVED,[MouseState]
+    .if TOS_VERSION < $104
+    move.w [PointerX],d0
+    move.b [1,a0],d1
+    ext.w d1
+    add.w d1,d0
+    move.w [PointerY],d1
+    .else
     move.l [PointerX],d0
     move.l d0,d1
     swap d0
     move.b [1,a0],d3
     ext.w d3
     add.w d3,d0
+    .endif
     move.b [2,a0],d3
     ext.w d3
     add.w d3,d1
@@ -64,13 +89,19 @@
     movea.l [UserMotion],a1
     jsr [a1]
     bsr KeepOnScreen
+    .if TOS_VERSION < $104
+    move.w d0,[PointerX]
+    move.w d1,[PointerY]
+    .else
     lea [PointerX],a1
     move.w d0,[a1]+
     move.w d1,[a1]
+    .endif
     movea.l [UserPointer],a1
     jsr [a1]
     Return:
     movem.l [a7]+,d0-d7/a0-a6
+    Ignore:
     rts
 .endproc
 
@@ -99,12 +130,17 @@
     move.w [LastLine],d1
     Return:
     rts
+
 .endproc
 
 ;; What <UserPointer> is at the start: has the next vertical blanking draw the pointer in its new place.
 ;; In: d0 = the column; d1 = the line
 ;; Uses: a0
 .proc AskForPointer
+    .if TOS_VERSION < $104
+    tst.w [PointerHides]
+    bne Return
+    .endif
     move sr,-[a7]
     ori #HIGHEST_LEVEL,sr
     lea [NewPointerX],a0
@@ -112,6 +148,7 @@
     move.w d1,[a0]+
     bset #0,[a0]
     move [a7]+,sr
+    Return:
     rts
 .endproc
 
@@ -119,15 +156,33 @@
 ;; blanking's.
 ;; Uses: d0-d7, a0-a6
 .proc DrawPointerAtBlanking
+    .if TOS_VERSION < $102
+    move sr,-[a7]
+    ori #HIGHEST_LEVEL,sr
+    bclr #0,[PointerMoved]
+    beq RestoreInterrupts
+    lea [NewPointerX],a0
+    move.w [a0]+,d0
+    move.w [a0]+,d1
+    move [a7]+,sr
+    .endif
+    .if TOS_VERSION >= $104
     tst.w [PointerHides]
     bne Return
+    .endif
     tst.b [PointerIsBusy]
+    .if TOS_VERSION < $102
+    bne Done
+    .else
     bne Return
+    .endif
+    .if TOS_VERSION >= $102
     bclr #0,[PointerMoved]
     beq Return
     move.l [NewPointerX],d1
     move.l d1,d0
     swap d0
+    .endif
     movem.w d0-d1,-[a7]
     lea [PointerSaveLines],a2
     bsr.w UndrawPointer
@@ -135,6 +190,12 @@
     lea [PointerHotX],a0
     lea [PointerSaveLines],a2
     bsr DrawPointer
+    .if TOS_VERSION < $102
+    Done:
+    rts
+    RestoreInterrupts:
+    move [a7]+,sr
+    .endif
     Return:
     rts
 .endproc
@@ -231,9 +292,14 @@
     GetPlace:
     bsr.w GetPixelPlace
     movea.l [_v_bas_ad],a1
+    .if TOS_VERSION >= $104
     adda.l d1,a1
+    .endif
 
     ; The form moves by at most 8 pixels: to the right in the first word of two, or to the left from the second.
+    .if TOS_VERSION < $104
+    adda.w d1,a1
+    .endif
     lea [MoveLineRight],a3
     move.w d0,d6
     cmp.w #8,d6
@@ -398,11 +464,17 @@ PointerRules:
 ;; Clears the pixels of the mask and of the form.
 ;; In: d0 = the mask; d1 = the form; d2 = the pixels; a5 = the routine that goes on
 ;; Out: d2 = the pixels to write
-;; Uses: d0
+;; Uses: d0, d1
 .proc ClearBoth
+    .if TOS_VERSION >= $104
     or.l d1,d0
+    .endif
     not.l d0
     and.l d0,d2
+    .if TOS_VERSION < $104
+    not.l d1
+    and.l d1,d2
+    .endif
     jmp [a5]
 .endproc
 
@@ -434,13 +506,20 @@ PointerRules:
     jmp [a5]
 .endproc
 
-;; Inverts the pixels of the form, and then clears those of the mask. It takes what <ClearBoth> does.
+;; Inverts the pixels of the form, and then clears those of the mask; in TOS 1.00 it inverts those of the mask and
+;; clears those of the form. It takes what <ClearBoth> does.
 ;; Out: d2 = the pixels to write
-;; Uses: d0
+;; Uses: d0, d1
 .proc InvertFormClearMask
+    .if TOS_VERSION < $102
+    eor.l d0,d2
+    not.l d1
+    and.l d1,d2
+    .else
     eor.l d1,d2
     not.l d0
     and.l d0,d2
+    .endif
     jmp [a5]
 .endproc
 
@@ -575,23 +654,45 @@ PointerRules:
 ;; The line-A routine 10: takes the pointer from the screen when it is hidden for the first time, and counts how often.
 ;; Uses: d2-d5, a0-a5
 .proc HidePointer
+    .if TOS_VERSION < $104
+    addq.b #1,[PointerIsBusy]
+    addq.w #1,[PointerHides]
+    cmpi.w #1,[PointerHides]
+    .else
     lea [PointerHides],a2
     addq.w #1,[a2]
     cmpi.w #1,[a2]
+    .endif
     bne Return
     move.l a6,-[a7]
     lea [PointerSaveLines],a2
     bsr.w UndrawPointer
     movea.l [a7]+,a6
+    .if TOS_VERSION < $104
+    clr.b [PointerMoved]
     Return:
+    subq.b #1,[PointerIsBusy]
+    .else
+    Return:
+    .endif
     rts
 .endproc
 
 ;; The line-A routine 9: takes back one <HidePointer>, and draws the pointer when that was the last.
 ;; Uses: d0-d7, a0-a5
 .proc ShowPointer
+    .if TOS_VERSION < $104
+    addq.b #1,[PointerIsBusy]
+    subq.w #1,[PointerHides]
+    .else
     cmpi.w #1,[PointerHides]
+    .endif
     bgt CountShow
+    .if TOS_VERSION < $104
+    bmi IsShown
+    move.w [PointerX],d0
+    move.w [PointerY],d1
+    .else
     blt IsShown
     move sr,d0
     ori #HIGHEST_LEVEL,sr
@@ -600,21 +701,30 @@ PointerRules:
     move d0,sr
     move.l d1,d0
     swap d0
+    .endif
     move.l a6,-[a7]
     lea [PointerHotX],a0
     lea [PointerSaveLines],a2
     bsr.w DrawPointer
     movea.l [a7]+,a6
+    .if TOS_VERSION < $104
+    clr.b [PointerMoved]
+    .else
     CountShow:
     subq.w #1,[PointerHides]
     rts
+    .endif
     IsShown:
     clr.w [PointerHides]
+    .if TOS_VERSION < $104
+    CountShow:
+    subq.b #1,[PointerIsBusy]
+    .endif
     rts
 .endproc
 
-;; The VDI's function 111, `vsc_form`, and the line-A routine 11: gives the pointer a form. The next vertical blanking
-;; draws it.
+;; The VDI's function 111, `vsc_form`, and the line-A routine 11: gives the pointer a form. From TOS 1.04 on the next
+;; vertical blanking draws it, and before when the pointer next moves or is shown.
 ;; In: IntegerInput = the address of the form: words with the column and the line of the hot spot, with 1 or -1 as
 ;;   <PointerMode> has it, with the mask's and the form's color, and then 16 words of the mask and 16 of the form
 ;; Uses: d0, a0, a1
@@ -655,16 +765,19 @@ PointerRules:
     move.w [a0]+,[a1]+
     move.w [$1E,a0],[a1]+
     dbf d0,NextLine
+    .if TOS_VERSION >= $104
     lea [NewPointerX],a0
     move sr,d0
     ori #HIGHEST_LEVEL,sr
     move.l [PointerX],[a0]+
     bset #0,[a0]
     move d0,sr
+    .endif
     subq.b #1,[PointerIsBusy]
     rts
 .endproc
 
+.if TOS_VERSION >= $104
 ;; Puts the pointer to a place, for compiled code.
 ;; In: a7 = the stack, with the return address and the column and the line, words
 ;; Uses: d0, d1, a0
@@ -699,45 +812,4 @@ PointerRules:
     move.w d0,[ControlArray::OUTPUT_WORDS,a0]
     rts
 .endproc
-
-;; What `Initmous` is given for the VDI's mouse (<MouseSettings>): lines from the top, no special use of the buttons,
-;; and every step counts.
-PointerParameters:
-    .byte 0, 0, 1, 1
-
-;; The pointer to start with, an arrow, as <SetPointerForm> gets it: its hot spot, the 1, the colors of the mask and the
-;; form, and then the mask and the form.
-ArrowForm:
-    .dbyt 1, 0, 1, 0, 1
-    .dbyt %1100000000000000
-    .dbyt %1110000000000000
-    .dbyt %1111000000000000
-    .dbyt %1111100000000000
-    .dbyt %1111110000000000
-    .dbyt %1111111000000000
-    .dbyt %1111111100000000
-    .dbyt %1111111110000000
-    .dbyt %1111111111000000
-    .dbyt %1111111111100000
-    .dbyt %1111111000000000
-    .dbyt %1110111100000000
-    .dbyt %1100111100000000
-    .dbyt %1000011110000000
-    .dbyt %0000011110000000
-    .dbyt %0000001110000000
-    .dbyt %0000000000000000
-    .dbyt %0100000000000000
-    .dbyt %0110000000000000
-    .dbyt %0111000000000000
-    .dbyt %0111100000000000
-    .dbyt %0111110000000000
-    .dbyt %0111111000000000
-    .dbyt %0111111100000000
-    .dbyt %0111111110000000
-    .dbyt %0111110000000000
-    .dbyt %0110110000000000
-    .dbyt %0100011000000000
-    .dbyt %0000011000000000
-    .dbyt %0000001100000000
-    .dbyt %0000001100000000
-    .dbyt %0000000000000000
+.endif

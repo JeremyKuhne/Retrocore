@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: MENUS
+;; TOS: MENUS
 ;;
 ;; Menus. A menu's tree has the bar with the titles, <MenuTree>'s first part, and an object with the menus' boxes, of
 ;; which <OpenMenu> draws one. What is under it is kept in <MenuSave>.
@@ -20,7 +20,7 @@
     addq.l #2,[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     addq.l #6,a7
     movea.l [Frame::PLACE,a6],a0
     move.w [Frame::LEAVES,a6],[a0]
@@ -110,8 +110,8 @@
     move.w #1,-[a7]
     move.w d7,-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem ChangeObjectState
-    adda.w #12,a7
+    CallNear ChangeObjectState
+    DropFewArguments 12
     bra Return
     Skip:
     clr.w d0
@@ -133,11 +133,20 @@
     link a6,#Frame::LOCALS
     move.l #NoArea,[a7]
     CallGem SetDrawingArea
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    subq.l #8,[a7] ; <Frame::AREA>
+    .else
     pea [Frame::AREA,a6]
+    .endif
     move.w [Frame::BOX,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
+    .if TOS_VERSION < $104
+    addq.l #6,a7
+    .else
     adda.w #10,a7
+    .endif
 
     ; The box's frame lies outside of it.
     subq.w #1,[Frame::AREA,a6]
@@ -146,12 +155,12 @@
     tst.w [Frame::KEEPS,a6]
     beq PutBack
     move.l a6,[a7]
-    subq.l #8,[a7]
+    subq.l #8,[a7] ; <Frame::AREA>
     CallGem SaveUnderDialog
     bra Return
     PutBack:
     move.l a6,[a7]
-    subq.l #8,[a7]
+    subq.l #8,[a7] ; <Frame::AREA>
     CallGem RestoreUnderDialog
     Return:
     ReturnGem 0
@@ -194,18 +203,23 @@
     cmp.w #1,d4
     bgt NextBox
     move.w #1,[a7]
+    .if TOS_VERSION < $102
+    move.w #1,-[a7]
+    move.w #1,-[a7]
+    .else
     move.l #1 << 16 | 1,-[a7]
+    .endif
     move.w #1,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
-    adda.w #12,a7
+    CallNear ChangeObjectState
+    DropFewArguments 12
     tst.w d0
     beq Return
     move.w d5,[a7]
     move.l d7,-[a7]
     move.w #1,-[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     move.w #8,[a7]
     move.w d5,-[a7]
@@ -243,7 +257,11 @@
     .endenum
     ; D7: the menu's tree. D6: the box of the menu that is open, or -1. D5: the line that the mouse is on, or -1. D4 and
     ; D3: what the two were before.
+    .if TOS_VERSION < $102
+    link a6,#-$34
+    .else
     link a6,#Frame::LOCALS
+    .endif
     movem.l d2-d7,-[a7]
     move.l [MenuTree],d7
 
@@ -255,8 +273,10 @@
     moveq #-1,d5
     move.w d5,d6
     move.w d6,[Frame::TITLE,a6]
+    .if TOS_VERSION >= $102
     move.w #1,[a7]
     CallGem TakePointer
+    .endif
     bra.w TestIfOver
     Await:
     move.w #GemEvent::BUTTON | GemEvent::PLACE_1,[Frame::EVENTS,a6]
@@ -265,7 +285,11 @@
     ; that it is to enter one.
     move.w #1,[Frame::RESULT,a6]
     move.w [Frame::STAGE,a6],d0
-    bra ChooseStage
+    .if TOS_VERSION < $104
+    bra.w ChooseStage
+    .else
+    BranchOver bra, ChooseStage
+    .endif
 
     ; It waits for a title, or for the mouse to leave the bar.
     BetweenTitles:
@@ -274,10 +298,15 @@
     ori.w #GemEvent::PLACE_2,[Frame::EVENTS,a6]
     move.w #1,[a7]
     move.w #1,-[a7]
+    .if TOS_VERSION < $104
+    move.l a6,-[a7]
+    addi.l #Frame::PLACE_2,[a7]
+    .else
     pea [Frame::PLACE_2,a6]
+    .endif
     move.l d7,-[a7]
-    CallGem SetMousePlace
-    adda.w #10,a7
+    CallNear SetMousePlace
+    DropFewArguments 10
     bra AwaitThem
     OnTitle:
     move.w [Frame::TITLE,a6],[Frame::OBJECT,a6]
@@ -290,10 +319,15 @@
     ori.w #GemEvent::PLACE_2,[Frame::EVENTS,a6]
     clr.w [a7]
     move.w d6,-[a7]
+    .if TOS_VERSION < $104
+    move.l a6,-[a7]
+    addi.l #Frame::PLACE_2,[a7]
+    .else
     pea [Frame::PLACE_2,a6]
+    .endif
     move.l d7,-[a7]
-    CallGem SetMousePlace
-    adda.w #10,a7
+    CallNear SetMousePlace
+    DropFewArguments 10
     bra AwaitThem
     OnLine:
     move.w d5,[Frame::OBJECT,a6]
@@ -311,7 +345,11 @@
     bra AwaitThem
     ChooseStage:
     cmp.w #1,d0
+    .if TOS_VERSION < $104
+    beq.w BetweenTitles
+    .else
     beq BetweenTitles
+    .endif
     cmp.w #2,d0
     beq OnTitle
     cmp.w #3,d0
@@ -321,19 +359,40 @@
     AwaitThem:
     move.w [Frame::RESULT,a6],[a7]
     move.w [Frame::OBJECT,a6],-[a7]
+    .if TOS_VERSION < $104
+    move.l a6,-[a7]
+    addi.l #Frame::PLACE_1,[a7]
+    .else
     pea [Frame::PLACE_1,a6]
+    .endif
     move.l d7,-[a7]
-    CallGem SetMousePlace
-    adda.w #10,a7
+    CallNear SetMousePlace
+    DropFewArguments 10
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    addi.l #Frame::ANSWERS,[a7]
+    .else
     pea [Frame::ANSWERS,a6]
+    .endif
     clr.l -[a7]
     move.l [Frame::BUTTONS,a6],-[a7]
     clr.l -[a7]
+    .if TOS_VERSION < $104
+    move.l a6,-[a7]
+    addi.l #Frame::PLACE_2,[a7]
+    move.l a6,-[a7]
+    addi.l #Frame::PLACE_1,[a7]
+    .else
     pea [Frame::PLACE_2,a6]
     pea [Frame::PLACE_1,a6]
+    .endif
     move.w [Frame::EVENTS,a6],-[a7]
     CallGem WaitForEvents
-    adda.w #26,a7
+    .if TOS_VERSION < $104
+    DropFewArguments 22
+    .else
+    DropFewArguments 26
+    .endif
     move.w d0,[Frame::HAPPENED,a6]
     btst #1,[Frame::HAPPENED + 1,a6] ; <GemEvent::BUTTON>
     beq TestIfDone
@@ -352,22 +411,38 @@
     move.w d5,d3
     move.w d6,d4
 
-    ; First the mouse may be on a title. For none, the state is read from in front of the tree.
+    ; First the mouse may be on a title. From TOS 1.02 on a disabled one doesn't count. For none, the state is read from
+    ; in front of the tree.
+    .if TOS_VERSION < $102
+    move.w [Frame::ANSWERS + 2,a6],[a7]
+    move.w [Frame::ANSWERS,a6],-[a7]
+    move.w #1,-[a7]
+    move.w #2,-[a7]
+    .else
     move.l [Frame::ANSWERS,a6],-[a7]
     move.l #2 << 16 | 1,-[a7]
+    .endif
     move.l d7,-[a7]
     CallGem FindObject
-    adda.w #12,a7
+    .if TOS_VERSION < $102
+    DropFewArguments 10
+    .else
+    DropFewArguments 12
+    .endif
     move.w d0,[Frame::TITLE,a6]
+    .if TOS_VERSION >= $102
     movea.l d7,a0
     move.w [Frame::TITLE,a6],d1
     muls #ScreenObject::SIZE,d1
     adda.l d1,a0
     adda.l #ScreenObject::STATE,a0
     move.w [a0],[Frame::STATE,a6]
+    .endif
     cmpi.w #-1,[Frame::TITLE,a6]
+    .if TOS_VERSION >= $102
     beq NoTitle
     cmpi.w #ObjectState::DISABLED,[Frame::STATE,a6]
+    .endif
     beq NoTitle
 
     ; Then it is on no line.
@@ -380,12 +455,21 @@
     beq NoMenu
 
     ; Or it is in the open menu.
+    .if TOS_VERSION < $102
+    move.w [Frame::ANSWERS + 2,a6],[a7]
+    move.w [Frame::ANSWERS,a6],-[a7]
+    .else
     move.l [Frame::ANSWERS,a6],-[a7]
+    .endif
     move.w #1,-[a7]
     move.w d4,-[a7]
     move.l d7,-[a7]
     CallGem FindObject
-    adda.w #12,a7
+    .if TOS_VERSION < $102
+    DropFewArguments 10
+    .else
+    DropFewArguments 12
+    .endif
     move.w d0,d5
     cmp.w #-1,d5
     beq NoLine
@@ -397,11 +481,14 @@
     move.w d0,[Frame::STAGE,a6]
     bra ShowChanges
 
-    ; No menu is open, and the mouse isn't on a title that is disabled, so it is done.
+    ; No menu is open, and the mouse isn't on a title, so it is done. From TOS 1.02 on it isn't done while the title
+    ; under the mouse is disabled.
     NoMenu:
     move.w #1,[Frame::STAGE,a6]
+    .if TOS_VERSION >= $102
     cmpi.w #ObjectState::DISABLED,[Frame::STATE,a6]
     beq ShowChanges
+    .endif
     move.w #1,[Frame::IS_DONE,a6]
 
     ; What the mouse has left loses its selection, and the old menu goes. What it is on now is selected, and a new menu
@@ -411,33 +498,33 @@
     move.w d5,-[a7]
     move.w d3,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     clr.w [a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.w [Frame::OLD_TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     tst.w d0
     beq SelectTitle
     move.w d4,[a7]
     move.l d7,-[a7]
     clr.w -[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     SelectTitle:
     move.w #1,[a7]
     move.w [Frame::OLD_TITLE,a6],-[a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     tst.w d0
     beq SelectLine
     move.w [Frame::TITLE,a6],[a7]
     move.l d7,-[a7]
-    CallGem OpenMenu
+    CallNear OpenMenu
     addq.l #4,a7
     move.w d0,d6
     SelectLine:
@@ -445,7 +532,7 @@
     move.w d3,-[a7]
     move.w d5,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     TestIfOver:
     tst.w [Frame::IS_DONE,a6]
@@ -456,19 +543,24 @@
     move.w d6,[a7]
     move.l d7,-[a7]
     clr.w -[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     cmp.w #-1,d5
     beq DeselectTitle
 
     ; A disabled line isn't an answer. The title of a chosen line stays selected.
     move.w #1,[a7]
+    .if TOS_VERSION < $102
+    clr.w -[a7]
+    clr.w -[a7]
+    .else
     clr.l -[a7]
+    .endif
     move.w #1,-[a7]
     move.w d5,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
-    adda.w #12,a7
+    CallNear ChangeObjectState
+    DropFewArguments 12
     tst.w d0
     beq DeselectTitle
     movea.l [Frame::TITLE_ANSWER,a6],a0
@@ -484,19 +576,23 @@
     move.w #1,-[a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
-    adda.w #12,a7
+    CallNear ChangeObjectState
+    DropFewArguments 12
     Return:
+    .if TOS_VERSION >= $102
     clr.w [a7]
     CallGem TakePointer
+    .endif
     move.w [Frame::RESULT,a6],d0
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7
 .endproc
 
 ;; Shows a menu's bar, or takes it away: the AES's `menu_bar`.
 ;;
-;; In the first menu it puts the lines for the accessories, behind the first line and the line across. It also makes up
-;; an event of the button for the screen manager, so that it looks at the new menu.
+;; In the first menu it puts the lines for the accessories, behind the first line and the line across. Up to TOS 1.62 it
+;; also makes up an event of the button for the screen manager, so that it looks at the new menu. From TOS 2.05 on
+;; `ReplaceAwaitedArea` changes the area that the manager waits for, and the call for the button, without one pressed,
+;; ends no wait of its.
 ;; In: a7 = the stack, with the return address, the tree, and not 0 to show it, a word
 ;; Uses: d0-d2, a0-a2
 .proc ShowMenuBar
@@ -515,8 +611,14 @@
     move.l #MenuTitlesArea,[a7]
     move.w #2,-[a7]
     move.l d7,-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     addq.l #6,a7
+    .if TOS_VERSION >= $200
+    move.l #MenuTitlesArea,[a7]
+    move.l #MenuArea,-[a7]
+    bsr.w ReplaceAwaitedArea
+    addq.l #4,a7
+    .endif
     move.l #MenuArea,[a7]
     move.l #MenuTitlesArea,-[a7]
     CallGem CopyRectangle
@@ -604,11 +706,13 @@
     move.l d7,-[a7]
     CallGem DrawObjects
     addq.l #6,a7
+    .if TOS_VERSION >= $104
     move.w #1,[a7]
     move.w #1,-[a7]
     clr.w -[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
+    .endif
 
     ; A line across the screen ends the bar.
     move.w [BoxHeight],[a7]
@@ -618,23 +722,36 @@
     move.w [BoxHeight],-[a7]
     subq.w #1,[a7]
     clr.w -[a7]
-    CallGem DrawStraightLine2
+    CallGem DrawStraightLine, DrawStraightLine2
     addq.l #6,a7
     bra WakeManager
     TakeAway:
     clr.l [MenuTree]
+    .if TOS_VERSION >= $200
+    move.l #MenuBarArea,[a7]
+    move.l #MenuArea,-[a7]
+    bsr.w ReplaceAwaitedArea
+    addq.l #4,a7
+    .endif
     move.l #MenuArea,[a7]
     move.l #MenuBarArea,-[a7]
     CallGem CopyRectangle
     addq.l #4,a7
     WakeManager:
+    .if TOS_VERSION >= $200
+    move.w #1,[a7]
+    clr.w -[a7]
+    .else
     addq.w #1,[SkippedClicks]
     move.w #1,[a7]
     move.w #1,-[a7]
+    .endif
     move.l [ScreenManager],-[a7]
     CallGem TellButtons
     addq.l #6,a7
+    .if TOS_VERSION >= $104
     CallGem GiveWay
+    .endif
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7
 .endproc
 
@@ -647,8 +764,21 @@
     clr.w d7
     bra TestIfDone
     NextAccessory:
-    clr.l [a7]
+    .if TOS_VERSION < $104
+    .if TOS_VERSION >= $102
     clr.l -[a7]
+    .endif
+    .else
+    clr.l [a7]
+    .endif
+    .if TOS_VERSION < $102
+    clr.w [a7]
+    clr.w -[a7]
+    clr.w -[a7]
+    clr.w -[a7]
+    .else
+    clr.l -[a7]
+    .endif
     move.w d7,-[a7]
     movea.w d7,a0
     adda.l a0,a0
@@ -657,7 +787,13 @@
     move.w #GemMessageKind::CLOSE_ACCESSORY,-[a7]
     move.l #ManagerMessage,-[a7]
     CallGem SendMessage
-    adda.w #14,a7
+    .if TOS_VERSION < $102
+    DropFewArguments 16
+    .elseif TOS_VERSION < $104
+    DropFewArguments 18
+    .else
+    DropFewArguments 14
+    .endif
     addq.w #1,d7
     TestIfDone:
     cmp.w [AccessoryNameCount],d7
@@ -687,13 +823,27 @@
 
     ; The text isn't copied for a menu, but it is for the process's name.
     move.l d6,[a7]
+    .if TOS_VERSION < $104
+    move.l a6,-[a7]
+    addi.l #Frame::NAME,[a7]
+    .else
     pea [Frame::NAME,a6]
+    .endif
     CallGem CopyText
     addq.l #4,a7
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    addi.l #Frame::NAME,[a7]
+    .else
     pea [Frame::NAME,a6]
+    .endif
     move.l [CurrentProcess],-[a7]
     CallGem SetProcessName
+    .if TOS_VERSION < $104
+    addq.l #4,a7
+    .else
     addq.l #8,a7
+    .endif
     moveq #1,d0
     bra Return
     bra Return
@@ -719,3 +869,86 @@
     Return:
     ReturnGem SAVED_D6 | SAVED_D7
 .endproc
+
+.if TOS_VERSION >= $200
+;; Where the screen manager waits for the mouse to enter or leave a rectangle, has it wait for another one instead.
+;; In: a7 = the stack, with the return address, the address of the old <Rectangle> and that of the new one
+;; Uses: d0-d1, a0-a1
+.proc ReplaceAwaitedArea
+    .enum Frame
+        LOCALS = -$C
+        SIZE = -$C
+        PLACE = -8
+        MANAGER = -4
+        OLD = 8
+        NEW = $C
+    .endenum
+    ; A5: the <EventBlock>. Its place and its size are longs with two numbers each.
+    link a6,#Frame::LOCALS
+    movem.l d7/a5,-[a7]
+    move.l [ScreenManager],[Frame::MANAGER,a6]
+    movea.l [Frame::MANAGER,a6],a0
+    movea.l [ProcessRecord::INPUT,a0],a0
+    movea.l [ProcessInput::MOVE_EVENTS,a0],a5
+    bra.w TestIfMore
+    TestEvent:
+    lea [EventBlock::WAITS_FOR,a5],a0
+    move.l a0,[Frame::PLACE,a6]
+    lea [EventBlock::ANSWER,a5],a0
+    move.l a0,[Frame::SIZE,a6]
+    movea.l [Frame::OLD,a6],a0
+    move.w [a0],d0
+    movea.l [Frame::PLACE,a6],a1
+    move.w [a1],d1
+    cmp.w d1,d0
+    bne.w TryNext
+    movea.l [Frame::OLD,a6],a0
+    move.w [Rectangle::Y,a0],d0
+    movea.l [Frame::PLACE,a6],a1
+    move.w [2,a1],d1
+    cmp.w d1,d0
+    bne TryNext
+    movea.l [Frame::OLD,a6],a0
+    move.w [Rectangle::WIDTH,a0],d0
+    movea.l [Frame::SIZE,a6],a1
+    move.w [a1],d1
+    cmp.w d1,d0
+    bne TryNext
+    movea.l [Frame::OLD,a6],a0
+    move.w [Rectangle::HEIGHT,a0],d0
+    movea.l [Frame::SIZE,a6],a1
+    move.w [2,a1],d1
+    cmp.w d1,d0
+    bne TryNext
+    movea.l [Frame::NEW,a6],a0
+    move.w [a0],d0
+    swap d0
+    clr.w d0
+    swap d0
+    moveq #16,d1
+    asl.l d1,d0
+    movea.l [Frame::NEW,a6],a1
+    move.w [Rectangle::Y,a1],d1
+    ext.l d1
+    add.l d1,d0
+    move.l d0,[EventBlock::WAITS_FOR,a5]
+    movea.l [Frame::NEW,a6],a0
+    move.w [Rectangle::WIDTH,a0],d0
+    swap d0
+    clr.w d0
+    swap d0
+    moveq #16,d1
+    asl.l d1,d0
+    movea.l [Frame::NEW,a6],a1
+    move.w [Rectangle::HEIGHT,a1],d1
+    ext.l d1
+    add.l d1,d0
+    move.l d0,[EventBlock::ANSWER,a5]
+    TryNext:
+    movea.l [EventBlock::NEXT,a5],a5
+    TestIfMore:
+    move.l a5,d0
+    bne.w TestEvent
+    ReturnGem SAVED_A5
+.endproc
+.endif

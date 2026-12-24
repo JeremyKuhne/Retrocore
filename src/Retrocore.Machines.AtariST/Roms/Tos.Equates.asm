@@ -1,10 +1,105 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE CONSTANTS
+;; TOS: THE CONSTANTS
 ;;
 ;; What TOS's own code and data agree on. The hardware's names are in Hardware.asm, and the system's variables in
 ;; SystemVariables.asm. Tos.asm describes the system as a whole.
 
 .cpu M68000
+
+; The version.
+
+;; <VERSION_COUNTRY> for the United States.
+COUNTRY_US = 0
+
+;; <VERSION_COUNTRY> for Britain, whose television has 50 pictures a second. The date has the day before the month
+;; there, and the keyboard some other keys.
+COUNTRY_BRITAIN = 3 << 1 | 1
+
+.if TOS_VERSION = $106
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $07291989
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $12FD
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.elseif TOS_VERSION = $162
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $01011990
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $1421
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second. No American edition of TOS 1.62 is known.
+VERSION_COUNTRY = COUNTRY_BRITAIN
+
+.elseif TOS_VERSION = $205
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $12051990
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $1585
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.elseif TOS_VERSION = $206
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $11141991
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $176E
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.elseif TOS_VERSION = $100
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $11201985
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $0B74
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.elseif TOS_VERSION = $102
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $04221987
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $0E96
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.else
+
+;; The ROM's date, as its digits: the month, the day and the year.
+VERSION_DATE = $04061989
+
+;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
+VERSION_DAY = $1286
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = COUNTRY_US
+
+.endif
 
 ; The processor and the memory.
 
@@ -42,6 +137,10 @@ PATTERN_STEP = $FA54
 ;; How far on the pattern shows again in the smallest bank, of 128 KB.
 SMALLEST_REPEAT = $0200
 
+;; How far on <SizeMemory> looks for the pattern in the smallest bank of an STE, of 256 KB. The configuration for 128 KB
+;; stands for it, and <FindMemoryEnd> then finds how much there is.
+STE_SMALLEST_REPEAT = $040000
+
 ;; What <FindMemoryEnd>'s pattern goes up by from each word to the next.
 END_PATTERN_STEP = $FB55
 
@@ -78,17 +177,107 @@ DMA_NOT_FIRST = $02
 ;; floppy controller.
 DMA_HARD_DISK_GO = $0A
 
-;; How many times <ReadHardDiskSector> tries.
+;; How many times `ReadHardDiskSector` tries.
 HARD_DISK_TRIES = 2
 
 ;; The hard disk's command to read sectors.
 HARD_DISK_READ = $08
 
-;; How long <SendHardDiskByte> waits for an answer, in <_hz_200>'s ticks.
+;; How long `SendHardDiskByte` waits for an answer, in <_hz_200>'s ticks, or at least waits from TOS 1.06 on.
 HARD_DISK_BYTE_PATIENCE = $0A
 
-;; How long <ReadHardDiskSector> waits for a command's end, in <_hz_200>'s ticks.
+;; How long `ReadHardDiskSector` waits for a command's end, in <_hz_200>'s ticks, or at least waits from TOS 1.06 on.
 HARD_DISK_PATIENCE = $190
+
+.if TOS_VERSION >= $106
+
+;; When `ReadHardDiskSector` stops waiting for the answer to a byte, in <_hz_200>'s ticks since the start: ten seconds.
+HARD_DISK_START = 10 * 200
+
+;; When `ReadHardDiskSector` stops waiting for a command's end, in <_hz_200>'s ticks since the start: forty seconds.
+HARD_DISK_DATA_START = 40 * 200
+
+; The STE's volume and tone chip.
+
+;; <MicrowireMask> for the volume and tone chip: its 2 bits of address and 9 of data go out from bit 11 on, so that a
+;; command has a bit 0 that isn't sent.
+VOLUME_CHIP_MASK = $0FFE
+
+;; The volume and tone chip's address, above its 9 bits of data: 3 for what to set, and 6 for the value.
+VOLUME_CHIP = 2 << 9
+
+;; What the start sends to the volume and tone chip: the mask, which has the 11 bits that are sent, then the commands
+;; with bit 0 below them, and the end.
+.macro Volumes
+    .dbyt VOLUME_CHIP_MASK
+    .dbyt (VOLUME_CHIP | 3 << 6 | 40) << 1 | 1 ; the master volume: 0 dB
+    .dbyt (VOLUME_CHIP | 5 << 6 | 20) << 1 | 1 ; the left channel: 0 dB
+    .dbyt (VOLUME_CHIP | 4 << 6 | 20) << 1 | 1 ; the right channel: 0 dB
+    .dbyt (VOLUME_CHIP | 2 << 6 | 6) << 1 | 1 ; the treble: flat
+    .dbyt (VOLUME_CHIP | 1 << 6 | 6) << 1 | 1 ; the bass: flat
+    .dbyt (VOLUME_CHIP | 1) << 1 | 1 ; the sound chip is mixed in
+    .dbyt 0
+.endmacro
+
+; The cookie jar's cookies, by their names: longs of four characters.
+
+;; `_CPU`: the processor, 0, 10, 20 or 30 for a 68000 to 68030.
+COOKIE_PROCESSOR = $5F435055
+
+;; `_VDO`: the Shifter, with the major number in the high word.
+COOKIE_SHIFTER = $5F56444F
+
+;; `_MCH`: the machine, with the major number in the high word.
+COOKIE_MACHINE = $5F4D4348
+
+;; `_SND`: the sound, as bits: <SOUND_CHIP> and <SOUND_DMA>.
+COOKIE_SOUND = $5F534E44
+
+;; `_SWI`: the switches on the board.
+COOKIE_SWITCHES = $5F535749
+
+;; <COOKIE_SHIFTER> and <COOKIE_MACHINE>: an STE's.
+STE_COOKIE = $00010000
+
+;; <COOKIE_SOUND>: the ST's sound chip.
+SOUND_CHIP = $01
+
+;; <COOKIE_SOUND>: the STE's sound from the memory.
+SOUND_DMA = $02
+
+;; The switch that is on, as a 0, when the machine has no sound from the memory.
+SOUND_SWITCH_BIT = 7
+
+;; How many cookies fit into <CookieJar>, with the end.
+COOKIES = 8
+
+; Newer processors.
+
+;; The cache control register's bit in its second byte that freezes a 68030's data cache.
+FREEZE_DATA_BIT = 9
+
+;; The cache control register's bits that empty the data cache and the instruction cache of a 68030.
+EMPTY_CACHES = $0808
+
+;; The bits of `move sr,ea` and of `move ccr,ea` that aren't the operand's.
+EFFECTIVE_ADDRESS_MASK = $FFC0
+
+;; The instruction `move sr,ea`, with nothing in the operand's bits.
+MOVE_FROM_STATUS = $40C0
+
+;; The instruction `move ccr,ea`, with nothing in the operand's bits.
+MOVE_FROM_FLAGS = $42C0
+
+;; The number of the exception for a privileged instruction.
+PRIVILEGE_ERROR = 8
+
+; The AES.
+
+;; The first object of the title, whose colors the Desktop's background gets: a green area, with borders and texts in
+;; black. A long.
+GREEN_AREA = $1173
+
+.endif
 
 ; The calls and the interrupts.
 
@@ -98,8 +287,11 @@ THROUGH_VECTOR = $80000000
 ;; The turns of <BlankInterrupt>'s wait after a monochrome monitor was put in.
 MONITOR_WAIT = $7D0
 
-;; The bits of <Palette>'s words that are colors.
+;; The bits of an ST's <Palette> words that are colors.
 COLOR_BITS = $0777
+
+;; The bits of an STE's <Palette> words that are colors.
+STE_COLOR_BITS = $0FFF
 
 ;; The words of the supervisor's stack that <ReportCrash> keeps.
 CRASH_WORDS = 16
@@ -251,6 +443,9 @@ TRACK_BUFFER_SECTORS = $1F
 ;; The character that goes to the next line.
 LINE_FEED = $0A
 
+;; The code of a new page, for a printer.
+FORM_FEED = $0C
+
 ;; The character that goes to the line's start.
 RETURN = $0D
 
@@ -309,7 +504,11 @@ PROTOTYPE_BYTES = 19
 RANDOM_FACTOR = 3141592621
 
 ;; <LoadBootSector>'s answer: the drive has no disk that can be read.
+.if TOS_VERSION < $104
+BOOT_NOT_READY = 1
+.else
 BOOT_NOT_READY = 2
+.endif
 
 ;; <LoadBootSector>'s answer: the disk can't be read.
 BOOT_UNREADABLE = 3
@@ -318,7 +517,11 @@ BOOT_UNREADABLE = 3
 BOOT_NOT_A_PROGRAM = 4
 
 ;; <LoadBootSector>'s answer: there is no drive to start from.
+.if TOS_VERSION < $104
+BOOT_NO_DRIVE = 2
+.else
 BOOT_NO_DRIVE = 1
+.endif
 
 ; The clock chip.
 
@@ -740,6 +943,9 @@ OTHER_DISK = 2
 ;; The lists of buffers at <_bufl>.
 BUFFER_LISTS = 2
 
+;; The drives that GEMDOS can have, A to P.
+MOST_DRIVES = 16
+
 ;; What GEMDOS puts in the table for a file's last cluster. A fault: only this one is taken for the end, and other marks
 ;; of it for clusters. Only <RemoveEntry> stops at those too, but then doesn't free the last cluster.
 LAST_CLUSTER = -1
@@ -855,6 +1061,32 @@ PROGRAM_MAGIC = $601A
 ;; The size of the header of a program's file.
 PROGRAM_HEADER_BYTES = $1C
 
+.if TOS_VERSION >= $162
+;; The size of <DesktopData::UNUSED_SETTING>, by which the later fields of <DesktopData> moved.
+NEW_SETTING_BYTES = 2
+.else
+NEW_SETTING_BYTES = 0
+.endif
+
+.if TOS_VERSION >= $162
+;; The screen's resolutions as GEM counts them from TOS 1.62 on (<NextResolution>). The three of the TT, whose TOS this
+;; code is shared with, are never found on an ST or STE.
+.enum GemResolution
+    ;; 320 by 200 pixels.
+    LOW = 1
+    ;; 640 by 200.
+    MEDIUM = 2
+    ;; 640 by 400.
+    HIGH = 3
+    ;; 640 pixels wide and any other height: the TT's 640 by 480.
+    TT_MEDIUM = 4
+    ;; Any other size: the TT's 1280 by 960.
+    TT_HIGH = 5
+    ;; 320 pixels wide and any other height: the TT's 320 by 480.
+    TT_LOW = 6
+.endenum
+.endif
+
 ;; In a program's list of addresses to change: nothing is to be changed here, and the next is <RELOCATION_STEP> further.
 NEXT_RELOCATION_FAR = 1
 
@@ -930,8 +1162,30 @@ CALL_READ = $3F
 ;; The number of `Fwrite`.
 CALL_WRITE = $40
 
+.if TOS_VERSION >= $206
+;; GEMDOS's version, its low byte first: 0.32.
+VERSION = $2000
+.elseif TOS_VERSION >= $200
+;; GEMDOS's version, its low byte first: 0.25.
+VERSION = $1900
+.elseif TOS_VERSION >= $162
+;; GEMDOS's version, its low byte first: 0.23.
+VERSION = $1700
+.elseif TOS_VERSION >= $104
 ;; GEMDOS's version, its low byte first: 0.21.
 VERSION = $1500
+.else
+;; GEMDOS's version, its low byte first: 0.19.
+VERSION = $1300
+.endif
+
+.if VERSION_COUNTRY = COUNTRY_BRITAIN
+;; The pound sign's number.
+POUND_SIGN = $9C
+
+;; The number of the line at the top of a character.
+MACRON = $FF
+.endif
 
 ;; Two seconds, which is what <CurrentTime> counts by.
 TWO_SECONDS = $07D0
@@ -1023,7 +1277,8 @@ ERROR_BAD_PROGRAM = -$42
 ;; A block can't become larger.
 ERROR_CANT_GROW = -$43
 
-;; The name, or the attributes for a new file, can't be used.
+;; The name, or the attributes for a new file, can't be used; from TOS 2.05 on, also: the root directory can't be
+;; deleted.
 ERROR_BAD_NAME = -5
 
 ;; The BIOS's error for a disk that was changed.
@@ -1060,7 +1315,7 @@ SUPERVISOR_BYTE_BIT = 5
 ;; The bytes of <DirectoryEntry> from <DirectoryEntry::TIME> on: the time, the date, the first cluster and the size.
 DETAILS_BYTES = 10
 
-;; How many characters <WatchKeys> takes from a device before it goes on.
+;; Up to TOS 1.04, how many characters <WatchKeys> takes from a device before it goes on. Later it takes all there are.
 KEYS_AT_ONCE = 16
 
 ;; The character that rings the bell.
@@ -1080,7 +1335,7 @@ KEY_WITHOUT_SHIFT = $00FFFFFF
 
 ; The VDI.
 
-;; The most points that a VDI call works on.
+;; The most points that a VDI call works on, but in TOS 1.00, which has 128.
 MOST_POINTS = $0200
 
 ;; The handle of <FirstWorkstation>.
@@ -1200,8 +1455,22 @@ POINTER_IS_WIDE = 1
 ;; The bit of <CopyRaster>'s rule that has the pattern mask the source.
 PATTERN_RULE = 4
 
-;; Of a color's 1000, what the palette's levels are apart.
+;; Of a color's 1000, what the eight levels of the ST's palette are apart: up to TOS 1.04, and in TOS 2.06 on an ST.
 COLOR_STEP = $8F
+
+.if TOS_VERSION >= $106
+;; What `Getrez` answers for the TT's 640 by 480 dots in 16 colors, which an ST or STE doesn't have.
+TT_MEDIUM_RESOLUTION = 4
+.endif
+
+;; The levels that a part of a color has in the STE's palette.
+STE_LEVELS = 16
+
+;; The colors of an ST's palette. In TOS 2.06, <DeviceBackgrounds> tells the palettes apart by them.
+ST_COLORS = 512
+
+;; The colors of an STE's palette.
+STE_COLORS = 4096
 
 ; The AES and the Desktop: ends of routines, for <ReturnGem>.
 
@@ -1243,8 +1512,8 @@ SAVED_A5 = 1 << 11
 ;; The call `Malloc`: takes memory.
 GEMDOS_MALLOC = $48
 
-;; How many words are copied for <GemCallTrap>. It has 31; the others are the start of <GemCalls>, which the copy
-;; doesn't use.
+;; How many words are copied for `GemCallTrap`, up to TOS 1.04. It has 31; the others are the start of <GemCalls>, which
+;; the copy doesn't use.
 VECTOR_CODE_WORDS = 50
 
 ;; The bit of the drive C.
@@ -1316,7 +1585,7 @@ GET_RESOLUTION = 4
 ;; The XBIOS's call `Blitmode`.
 BLITTER_CALL = $40
 
-;; The least memory for what is under a menu.
+;; The memory for what is under a menu: up to TOS 1.04 at least this much, from TOS 1.06 on just this much.
 SMALLEST_SAVE = $3400
 
 ;; The normal font, for <DrawLettersAt> and <EditedText::FONT>.
@@ -1395,7 +1664,15 @@ VDI_POINTER_ROUTINE = $7F
 VDI_SHIFT_KEYS = $80
 
 ;; <GlobalArray::VERSION> of this AES.
+.if TOS_VERSION < $104
+AES_VERSION = $0120
+.elseif TOS_VERSION = $206
+AES_VERSION = $0320
+.elseif TOS_VERSION = $205
+AES_VERSION = $0310
+.else
 AES_VERSION = $0140
+.endif
 
 ;; The AES's function `rsrc_gaddr`.
 GET_RESOURCE_CALL = 112
@@ -1409,6 +1686,16 @@ LEFT_CLICKS = $02FF01
 ;; The most accessories.
 ACCESSORY_LIMIT = 6
 
+.if TOS_VERSION >= $206
+;; The memory for an accessory's process.
+ACCESSORY_ROOM = $0910
+
+;; The place of the <ProcessInput> in it.
+ACCESSORY_INPUT = $0860
+
+;; The place of its five <EventBlock> records.
+ACCESSORY_EVENTS = $0884
+.else
 ;; The memory for an accessory's process.
 ACCESSORY_ROOM = $08B2
 
@@ -1417,6 +1704,7 @@ ACCESSORY_INPUT = $0802
 
 ;; The place of its five <EventBlock> records.
 ACCESSORY_EVENTS = $0826
+.endif
 
 ;; Where its supervisor stack starts, from its <ProcessContext> on.
 ACCESSORY_STACK = $0746
@@ -1425,15 +1713,15 @@ ACCESSORY_STACK = $0746
 LINE_DOTS = $5555
 
 ;; The end of the stack for the AES's start.
-GemStack = $61A6
+GemStack = At::GemStack
 
 ;; The address of <GemMemory>, the AES's own memory.
-GemData = $745E
+GemData = At::GemData
 
 ;; Where nothing is kept: its address and that of <EventBlock::NEXT> after it only give their distance.
-LinkPlaces = $A79A
+LinkPlaces = At::LinkPlaces
 
-;; The vector of the instructions that start with %1111, which call the AES's routines.
+;; The vector of the instructions that start with %1111, which up to TOS 1.04 call the AES's routines.
 LineFVector = 11 * 4
 
 ;; The XBIOS's call `Vsync`.
@@ -1459,7 +1747,11 @@ WIDE_LINES = 300
 END_OF_TEXT = $1A
 
 ;; The room for DESKTOP.INF's text after which no more items are written.
+.if TOS_VERSION < $104
+ITEMS_ROOM = $07DD
+.else
 ITEMS_ROOM = $103D
+.endif
 
 ;; The colors of the desktop on the monochrome screen, for <SplitColors>: a half pattern in black.
 WHITE_DESKTOP = $1143
@@ -1512,9 +1804,24 @@ FILE_LINE_LETTERS = 45
 ;; `Fsfirst`: a file that can't be written.
 READ_ONLY_ATTRIBUTE = 1
 
+.if TOS_VERSION >= $200
+;; The AES's version that `appl_init` tells programs in TOS 2.05.
+GEM_VERSION = $0310
+
+;; The version that <StartDesktopGlobals> gives the Desktop there.
+DESKTOP_GEM_VERSION = $0300
+
+;; The most characters of the file selector's pattern.
+.if TOS_VERSION >= $206
+MOST_PATTERN_LETTERS = 12
+.else
+MOST_PATTERN_LETTERS = 11
+.endif
+.else
 ;; The version that <StartDesktopGlobals> puts into the Desktop's <GlobalArray>, though into the word for the number of
 ;; programs. `appl_init` tells other programs $0140.
 GEM_VERSION = $0120
+.endif
 
 ;; The call `Fread`: reads from a file.
 GEMDOS_FREAD = $3F
@@ -1531,10 +1838,28 @@ HIDE_POINTER = 256
 ;; <SetMouseShapeAndYield>: shows it again.
 SHOW_POINTER = 257
 
+.if TOS_VERSION >= $200
+;; `graf_mouse`: keeps the mouse pointer's shape in the process's record.
+KEEP_POINTER = 258
+
+;; `graf_mouse`: gives the mouse pointer the shape that <KEEP_POINTER> has kept.
+KEPT_POINTER = 259
+
+;; `graf_mouse`: gives the mouse pointer the shape from before its last change.
+LAST_POINTER = 260
+.endif
+
+;; The VDI's `vsc_form`: gives the mouse pointer a shape.
+VDI_POINTER_SHAPE = $6F
+
+;; The words of a shape for the mouse pointer.
+MOUSE_SHAPE_WORDS = 37
+
 ;; The character that marks a folder in a window's text.
 FOLDER_CHARACTER = 7
 
-;; What <ReadFolder> leaves in <GemdosAnswer> when there was no memory for even one file.
+;; What <ReadFolder> leaves in <GemdosAnswer> when there was no memory for even one file, or before TOS 1.04 when there
+;; are more files than records.
 NO_RECORDS_LEFT = 100
 
 ;; The call `Cprnout`: prints a character.
@@ -1612,8 +1937,13 @@ LAST_ERROR_ALERT = $11
 ;; What a routine for critical errors answers to have the disk's work done again.
 TRY_AGAIN = $010000
 
+.if TOS_VERSION >= $200
+;; What <RunProgramNow> keeps free on the stack above the part that the program's calls of the AES use.
+PROCESS_ROOM = $80
+.else
 ;; What <RunProgramNow> keeps free on the stack above the part that the program's calls of the AES use.
 PROCESS_ROOM = $40
+.endif
 
 ;; An attribute for `Fsfirst`: the disk's name.
 DISK_NAME_ATTRIBUTE = 8
@@ -1639,10 +1969,10 @@ MfpMaskA = $FFFFFA13
 ;; <MfpEnableA>, <MfpMaskA>, <MfpInServiceA>: timer B's interrupt.
 TIMER_B_BIT = 0
 
-;; Where the grays start in <RainbowColors>.
+;; Where the grays start in `RainbowColors`.
 GRAY_COLORS = 96
 
-;; The bytes of <RainbowColors>.
+;; The bytes of `RainbowColors`.
 RAINBOW_BYTES = 116
 
 ;; The vector of the MFP's timer C, the 200 Hz clock.
@@ -1660,6 +1990,12 @@ KEY_ESCAPE = $011B
 ;; The XBIOS call `Blitmode`: whether there is a blitter, and whether the VDI uses it.
 XBIOS_BLITMODE = 64
 
+;; The XBIOS call `Getrez`: the screen's resolution.
+XBIOS_GET_RESOLUTION = 4
+
+;; The XBIOS call `Gettime`: the date and the time.
+XBIOS_GET_TIME = 23
+
 ;; The size of <DesktopBuffer>.
 DESKTOP_BUFFER_BYTES = 512
 
@@ -1672,10 +2008,10 @@ GEM_NO_FILE = 2
 ;; The AES's number for something that GEMDOS doesn't allow.
 GEM_NO_ACCESS = 5
 
-;; <RunDiskDialog>: the dialog starts with formatting.
+;; `RunDiskDialog`: the dialog starts with formatting.
 FORMAT_A_DISK = 252
 
-;; <RunDiskDialog>: the dialog starts with copying.
+;; `RunDiskDialog`: the dialog starts with copying.
 COPY_A_DISK = 251
 
 ;; How many windows the Desktop can have.
@@ -1798,8 +2134,13 @@ PAGE_LINES = 24
 ;; How much of a file <TypeFile> reads at a time, and the size of its buffer.
 FILE_BUFFER = $1000
 
+.if TOS_VERSION >= $200
+;; The size of the two buffers to format a disk.
+DISK_BUFFER = $4000
+.else
 ;; The size of the two buffers to format a disk.
 DISK_BUFFER = $2000
+.endif
 
 ;; `Rwabs`'s direction: reads, and a change of the disk doesn't matter.
 READ_ANY_DISK = 2
@@ -1810,7 +2151,7 @@ WRITE_ANY_DISK = 3
 ;; For `Protobt`: a serial number that isn't chosen by the caller.
 RANDOM_SERIAL = $1000000
 
-;; Formatting ends when the bad sectors so far and the nine of a track are this many.
+;; Formatting doesn't take bad sectors when those so far and the sectors on one side of a track are this many or more.
 MOST_BAD_SECTORS = 16
 
 ;; The mark for a bad cluster in a table with 12 bits for each.
@@ -1827,3 +2168,9 @@ BOOT_BUFFER = 600
 
 ;; Control-C.
 CTRL_C = 3
+
+;; <ButtonsNow>: the left button is down.
+LEFT_PRESSED_BIT = 0
+
+;; <ButtonsNow>: the right button is down.
+RIGHT_PRESSED_BIT = 1

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S SETTINGS
+;; TOS: THE DESKTOP'S SETTINGS
 ;;
 ;; What the Desktop keeps in the file DESKTOP.INF: the program that starts with the system, the choices from the menus,
 ;; the four windows, and a record for each icon on the desktop and each kind of program or document (<InstalledItem>).
@@ -160,13 +160,13 @@
     move.b [a5]+,d0
     ext.w d0
     move.w d0,[a7]
-    CallGem ReadHexDigit
+    CallNear ReadHexDigit
     asl.w #4,d0
     or.w d0,d7
     move.b [a5]+,d0
     ext.w d0
     move.w d0,[a7]
-    CallGem ReadHexDigit
+    CallNear ReadHexDigit
     or.w d0,d7
     cmp.w #$FF,d7
     bne KeepIt
@@ -192,11 +192,11 @@
     lsr.w #4,d0
     move.w d0,[a7]
     andi.w #$F,[a7]
-    CallGem MakeHexDigit
+    CallNear MakeHexDigit
     move.b d0,[a5]+
     move.w [Frame::NUMBER,a6],[a7]
     andi.w #$F,[a7]
-    CallGem MakeHexDigit
+    CallNear MakeHexDigit
     move.b d0,[a5]+
     move.b #' ',[a5]+
     move.l a5,d0
@@ -245,7 +245,7 @@
     movea.l [Frame::NAME_ADDRESS,a6],a0
     move.l [a0],[a7]
     move.l a5,-[a7]
-    CallGem ReadName
+    CallNearest ReadName
     addq.l #4,a7
     ReturnGem SAVED_A5
 .endproc
@@ -345,23 +345,23 @@
     beq ReadIcons
     pea [InstalledItem::X,a4]
     move.l a5,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a5
     pea [InstalledItem::Y,a4]
     move.l a5,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a5
     ReadIcons:
     pea [InstalledItem::ICON,a4]
     move.l a5,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a5
     pea [InstalledItem::DOCUMENT_ICON,a4]
     move.l a5,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a5
     cmpi.b #' ',[a5]
@@ -376,12 +376,12 @@
     addq.l #2,a5
     pea [InstalledItem::NAME,a4]
     move.l a5,-[a7]
-    CallGem ReadNameAt
+    CallNear ReadNameAt
     addq.l #8,a7
     movea.l d0,a5
     pea [InstalledItem::DOCUMENT,a4]
     move.l a5,-[a7]
-    CallGem ReadNameAt
+    CallNear ReadNameAt
     addq.l #8,a7
     movea.l d0,a5
     move.l a5,d0
@@ -624,7 +624,7 @@
     addq.l #2,a4
     pea [DesktopData::AUTO_START,a3]
     move.l a4,-[a7]
-    CallGem ReadName
+    CallNear ReadName
     addq.l #8,a7
     movea.l d0,a4
     bra.w TestEnd
@@ -646,12 +646,12 @@
     beq.w TestEnd
     ReadItemLine:
     move.w #1,[a7]
-    CallGem TakeItemRecord
+    CallNear TakeItemRecord
     move.l d0,[Frame::ITEM,a6]
     beq NoRoom
     move.l [Frame::ITEM,a6],[a7]
     move.l a4,-[a7]
-    CallGem ReadInstalledItem
+    CallNear ReadInstalledItem
     addq.l #4,a7
     movea.l d0,a4
     bra ItemIsRead
@@ -672,17 +672,17 @@
     addq.w #1,d7
     pea [SavedWindow::COLUMN,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     pea [SavedWindow::ROW,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     move.l a5,[a7]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #4,a7
     movea.l d0,a4
     move.w [a5],d0
@@ -698,7 +698,7 @@
     move.w d0,[a5]
     pea [SavedWindow::AREA + Rectangle::Y,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     move.w [SavedWindow::AREA + Rectangle::Y,a5],d0
@@ -706,7 +706,7 @@
     move.w d0,[SavedWindow::AREA + Rectangle::Y,a5]
     pea [SavedWindow::AREA + Rectangle::WIDTH,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     move.w [SavedWindow::AREA + Rectangle::WIDTH,a5],d0
@@ -730,7 +730,7 @@
     ReadHeight:
     pea [SavedWindow::AREA + Rectangle::HEIGHT,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     move.w [SavedWindow::AREA + Rectangle::HEIGHT,a5],d0
@@ -746,7 +746,7 @@
     ReadRest:
     pea [SavedWindow::ITEM,a5]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     lea [SavedWindow::PATH,a5],a0
@@ -769,7 +769,7 @@
     addq.l #2,a4
     pea [Frame::SETTING,a6]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     btst #7,[Frame::SETTING + 1,a6]
@@ -805,16 +805,20 @@
     move.w d0,[DesktopData::SAVED_OVERWRITES,a3]
     pea [Frame::SETTING,a6]
     move.l a4,-[a7]
-    CallGem ReadHexNumber
+    CallNear ReadHexNumber
     addq.l #8,a7
     movea.l d0,a4
     move.w [Frame::SETTING,a6],d0
     and.w #$F0,d0
     asr.w #4,d0
     move.w d0,[DesktopData::SAVED_BLITTER,a3]
+    .if TOS_VERSION >= $162
+    move.w [NextResolution],[DesktopData::SAVED_RESOLUTION,a3]
+    .else
     move.w [NextResolution],d0
     subq.w #1,d0
     move.w d0,[DesktopData::SAVED_RESOLUTION,a3]
+    .endif
     bra TestEnd
     ChooseByLetter:
     sub.w #'C',d0
@@ -919,7 +923,7 @@
     move.w [InstalledItem::X,a0],d0
     muls [DesktopData::GRID_WIDTH,a3],d0
     move.w d0,-[a7]
-    CallGem PlaceInGrid
+    CallNear PlaceInGrid
     addq.l #8,a7
     movea.l [Frame::ITEM,a6],a0
     move.l [a0],[Frame::ITEM,a6]
@@ -938,28 +942,28 @@
     move.w [SmallLetterWidth],d0
     asl.w #2,d0
     move.w d0,[DesktopData::ICON_OUTLINE,a3]
-    move.w [DesktopData::ICON_OUTLINE,a3],[$35B8,a3]
+    move.w [DesktopData::ICON_OUTLINE,a3],[DesktopData::ICON_OUTLINE + 4,a3]
     move.w [DesktopData::ICON_HEIGHT,a3],d0
     sub.w [SmallLetterWidth],d0
     subq.w #2,d0
-    move.w d0,[$35BA,a3]
-    move.w [$35BA,a3],[$35BE,a3]
-    move.w [DesktopData::ICON_HEIGHT,a3],[$35C2,a3]
-    move.w [DesktopData::ICON_WIDTH,a3],[$35C4,a3]
-    move.w [DesktopData::ICON_HEIGHT,a3],[$35C6,a3]
-    move.w [DesktopData::ICON_WIDTH,a3],[$35C8,a3]
+    move.w d0,[DesktopData::ICON_OUTLINE + 6,a3]
+    move.w [DesktopData::ICON_OUTLINE + 6,a3],[DesktopData::ICON_OUTLINE + $A,a3]
+    move.w [DesktopData::ICON_HEIGHT,a3],[DesktopData::ICON_OUTLINE + $E,a3]
+    move.w [DesktopData::ICON_WIDTH,a3],[DesktopData::ICON_OUTLINE + $10,a3]
+    move.w [DesktopData::ICON_HEIGHT,a3],[DesktopData::ICON_OUTLINE + $12,a3]
+    move.w [DesktopData::ICON_WIDTH,a3],[DesktopData::ICON_OUTLINE + $14,a3]
     move.w [DesktopData::ICON_HEIGHT,a3],d0
     sub.w [SmallLetterWidth],d0
     subq.w #2,d0
-    move.w d0,[$35CA,a3]
+    move.w d0,[DesktopData::ICON_OUTLINE + $16,a3]
     move.w [SmallLetterWidth],d0
     asl.w #3,d0
-    move.w d0,[$35CC,a3]
-    move.w [$35CA,a3],[$35CE,a3]
+    move.w d0,[DesktopData::ICON_OUTLINE + $18,a3]
+    move.w [DesktopData::ICON_OUTLINE + $16,a3],[DesktopData::ICON_OUTLINE + $1A,a3]
     move.w [SmallLetterWidth],d0
     asl.w #3,d0
-    move.w d0,[$35D0,a3]
-    move.w [DesktopData::ICON_OUTLINE,a3],[$35D4,a3]
+    move.w d0,[DesktopData::ICON_OUTLINE + $1C,a3]
+    move.w [DesktopData::ICON_OUTLINE,a3],[DesktopData::ICON_OUTLINE + $20,a3]
 
     ; The outline of a line of text is a box of 12 characters.
     pea [DesktopData::TEXT_OUTLINE,a3]
@@ -969,10 +973,10 @@
     addq.l #8,a7
     move.w [LetterWidth],d0
     muls #12,d0
-    move.w d0,[$35DC,a3]
-    move.w [$35DC,a3],[$35E0,a3]
-    move.w [LetterHeight],[$35E2,a3]
-    move.w [LetterHeight],[$35E6,a3]
+    move.w d0,[DesktopData::TEXT_OUTLINE + 4,a3]
+    move.w [DesktopData::TEXT_OUTLINE + 4,a3],[DesktopData::TEXT_OUTLINE + 8,a3]
+    move.w [LetterHeight],[DesktopData::TEXT_OUTLINE + $A,a3]
+    move.w [LetterHeight],[DesktopData::TEXT_OUTLINE + $E,a3]
     moveq #1,d0
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
@@ -1051,7 +1055,7 @@
     move.b #' ',[a5]+
     pea [DesktopData::AUTO_START,a3]
     move.l a5,-[a7]
-    CallGem WriteName
+    CallNear WriteName
     addq.l #8,a7
     movea.l d0,a5
     move.b #RETURN,[a5]+
@@ -1095,7 +1099,7 @@
     or.w d0,[Frame::SETTING,a6]
     move.w [Frame::SETTING,a6],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     clr.w [Frame::SETTING,a6]
@@ -1106,7 +1110,7 @@
     or.w d0,[Frame::SETTING,a6]
     move.w [Frame::SETTING,a6],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.b #$D,[a5]+
@@ -1126,12 +1130,12 @@
     adda.l #DesktopData::SAVED_WINDOWS,a4
     move.w [SavedWindow::COLUMN,a4],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [SavedWindow::ROW,a4],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [a4],d0
@@ -1139,7 +1143,7 @@
     divs [LetterWidth],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [SavedWindow::AREA + Rectangle::Y,a4],d0
@@ -1147,7 +1151,7 @@
     divs [LetterHeight],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [SavedWindow::AREA + Rectangle::WIDTH,a4],d0
@@ -1155,7 +1159,7 @@
     divs [LetterWidth],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [SavedWindow::AREA + Rectangle::HEIGHT,a4],d0
@@ -1163,12 +1167,12 @@
     divs [LetterHeight],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     move.w [SavedWindow::ITEM,a4],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     lea [SavedWindow::PATH,a4],a0
@@ -1191,7 +1195,7 @@
     blt.w WriteWindow
 
     ; The items, in the order in which they were read.
-    CallGem ReverseItems
+    CallNear ReverseItems
     move.l [DesktopData::FIRST_INSTALLED,a3],[Frame::ITEM,a6]
     bra.w TestItem
     WriteItem:
@@ -1257,7 +1261,7 @@
     divs [DesktopData::GRID_WIDTH,a3],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     movea.l [Frame::ITEM,a6],a0
@@ -1267,20 +1271,20 @@
     divs [DesktopData::GRID_HEIGHT,a3],d0
     move.w d0,[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     WriteIcons:
     movea.l [Frame::ITEM,a6],a0
     move.w [InstalledItem::ICON,a0],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     movea.l [Frame::ITEM,a6],a0
     move.w [InstalledItem::DOCUMENT_ICON,a0],[a7]
     move.l a5,-[a7]
-    CallGem WriteHexNumber
+    CallNear WriteHexNumber
     addq.l #4,a7
     movea.l d0,a5
     movea.l [Frame::ITEM,a6],a0
@@ -1297,13 +1301,13 @@
     movea.l [Frame::ITEM,a6],a0
     move.l [InstalledItem::NAME,a0],[a7]
     move.l a5,-[a7]
-    CallGem WriteName
+    CallNear WriteName
     addq.l #4,a7
     movea.l d0,a5
     movea.l [Frame::ITEM,a6],a0
     move.l [InstalledItem::DOCUMENT,a0],[a7]
     move.l a5,-[a7]
-    CallGem WriteName
+    CallNear WriteName
     addq.l #4,a7
     movea.l d0,a5
     move.b #$D,[a5]+
@@ -1316,7 +1320,7 @@
     EndText:
     move.b #END_OF_TEXT,[a5]+
     clr.b [a5]+
-    CallGem ReverseItems
+    CallNear ReverseItems
     move.l a5,d0
     move.l a3,d1
     add.l #DesktopData::SETTINGS,d1
@@ -1389,6 +1393,7 @@
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
 
+.if TOS_VERSION < $200
 ;; Makes the drive C the current one, or without it the drive A.
 .proc SetStartDrive
     .enum Frame
@@ -1403,6 +1408,7 @@
     CallGem CallDsetdrv
     ReturnGem 0
 .endproc
+.endif
 
 ;; Makes the objects of the desktop: its background, and an icon for each <InstalledItem> that has a place there.
 .proc PlaceDesktopIcons
@@ -1605,7 +1611,7 @@
     TestKind:
     move.w [InstalledItem::KIND,a4],d0
     cmp.w [Frame::KIND,a6],d0
-    bne GoOn
+    BranchOver bne, GoOn
     btst #2,[InstalledItem::FLAGS + 1,a4] ; <ItemFlag::ON_DESKTOP>
     bne GoOn
     move.l a3,[a7]

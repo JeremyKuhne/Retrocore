@@ -119,12 +119,45 @@ internal static class MachineCatalog
         new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
     ], Default: false);
 
-    // What is at the end of a Centronics port's cable.
-    private static readonly MachineChoice s_printer = new("printer", "Printer",
+    private static readonly MachineChoice s_printerSpeed = new("printerSpeed", "Printer speed",
     [
-        new("None", "none", "What is printed goes to a file as it is"),
-        new("Epson MX-80", "mx80", "On the parallel port; its pages go into a PDF, Word or text file"),
-    ], "none");
+        new("Its own", "real", "The computer waits while it prints"),
+        new("Full", "full", "It takes characters as fast as they come"),
+    ], "real") { NeedsPrinter = true };
+
+    private static readonly MachineChoice s_printerLayout = new("printerLayout", "Printed documents",
+    [
+        new("Flowing", "flowing", "Lines that a program wrapped are paragraphs again in a Word document"),
+        new("As printed", "printed", "Every line of a Word document stays where it was printed"),
+    ], "flowing") { NeedsPrinter = true };
+
+    // What a machine's port can have at the end of its cable, and how that prints.
+    private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
+    private static readonly MachineChoice[] s_serialPrinting = Printing(
+        "Nothing on the serial port but its file or terminal",
+        "On the serial port, through a serial interface");
+
+    private static readonly MachineChoice[] s_cardPrinting = Printing(
+        "Nothing on the card's serial ports but their files",
+        "On the RS232 card's first port, through a serial interface, with the card");
+
+    private static readonly MachineChoice[] s_lifPrinting = Printing("No printer on the LIF", "On the LIF's cable");
+
+    // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card and an IMSAI's LIF.
+    private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
+
+    private static MachineChoice[] Printing(string none, string port) =>
+    [
+        new("printer", "Printer",
+        [
+            new("None", "none", none),
+            new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
+            new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+            new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+        ], "none"),
+        s_printerSpeed,
+        s_printerLayout,
+    ];
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.
     private static readonly MachineChoice s_macLocalTalk = new("localTalk", "LocalTalk",
@@ -555,31 +588,31 @@ internal static class MachineCatalog
                     new("With the Expansion Interface", Value: true, "48 KB, the clock interrupt and disks"),
                     new("Without it", Value: false, "16 KB, tapes only"),
                 ], Default: true),
-                s_printer,
+                .. s_printing,
                 s_lowercase,
             ]),
         new("trs80-model1-level1", "TRS-80 Model I (Level I)", "Z80, Level I BASIC and 4 KB",
             Options(("machine", "trs80-model1"), ("rom", "level1")), [s_lowercase]),
         new("trs80-model3", "TRS-80 Model III", "Z80 at 2 MHz, the Model III ROM, 48 KB and the FD1793",
-            Options(("machine", "trs80-model3"), ("model", "3")), [s_model3Ram, s_model3Drives]),
+            Options(("machine", "trs80-model3"), ("model", "3")), [s_model3Ram, s_model3Drives, .. s_printing]),
         new("trs80-model3-level1", "TRS-80 Model III (Level I)", "Z80 at 2 MHz, the Model III's Level I BASIC and 250 baud tapes",
-            Options(("machine", "trs80-model3"), ("model", "3"), ("rom", "level1")), [s_model3Ram]),
+            Options(("machine", "trs80-model3"), ("model", "3"), ("rom", "level1")), [s_model3Ram, .. s_printing]),
         new("trs80-model4", "TRS-80 Model 4", "Z80 at 4 MHz, the Model III ROM, 128 KB, 80x24 and the FD1793",
-            Options(("machine", "trs80-model3"), ("model", "4")), [s_model4Ram, s_model3Drives]),
+            Options(("machine", "trs80-model3"), ("model", "4")), [s_model4Ram, s_model3Drives, .. s_printing]),
         new("trs80-model4p", "TRS-80 Model 4P", "Z80 at 4 MHz, the 4P's boot ROM, 128 KB, 80x24 and the FD1793",
-            Options(("machine", "trs80-model3"), ("model", "4p")), [s_model4Ram]),
+            Options(("machine", "trs80-model3"), ("model", "4p")), [s_model4Ram, .. s_printing]),
         new("trs80-model2", "TRS-80 Model II", "Z80 at 4 MHz, 64 KB, 80x24 and 8-inch disks",
-            Options(("machine", "trs80-model2"), ("model", "2")), [s_model2Ram]),
+            Options(("machine", "trs80-model2"), ("model", "2")), [s_model2Ram, .. s_printing]),
         new("trs80-model12", "TRS-80 Model 12", "The Model II's successor: Z80 at 4 MHz, 80x24 and 8-inch disks",
-            Options(("machine", "trs80-model2"), ("model", "12")), [s_model2Ram]),
+            Options(("machine", "trs80-model2"), ("model", "12")), [s_model2Ram, .. s_printing]),
         new("trs80-model16", "TRS-80 Model 16 (Z80 side)", "The Model 16, 16B or Tandy 6000 running Model II software; the 68000 board is not emulated",
-            Options(("machine", "trs80-model2"), ("model", "16")), [s_model2Ram]),
+            Options(("machine", "trs80-model2"), ("model", "16")), [s_model2Ram, .. s_printing]),
         new("trs80-model100", "TRS-80 Model 100", "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB",
             Options(("machine", "trs80-model100"), ("model", "100")),
-            [s_model100Ram, s_model100Sound]),
+            [s_model100Ram, .. s_printing, s_model100Sound]),
         new("tandy102", "Tandy 102", "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB",
             Options(("machine", "trs80-model100"), ("model", "102")),
-            [s_model100Ram, s_model100Sound]),
+            [s_model100Ram, .. s_printing, s_model100Sound]),
         new("apple1", "Apple-1", "6502, the Woz Monitor, 4 KB plus 4 KB at $E000, and the cassette interface",
             Options(("machine", "apple1")),
             [
@@ -603,6 +636,7 @@ internal static class MachineCatalog
                 ], 16),
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("coco2", "TRS-80 Color Computer 2", "6809, Extended Color BASIC 1.1 and 64 KB",
@@ -615,6 +649,7 @@ internal static class MachineCatalog
                 ], Default: false),
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("coco3", "TRS-80 Color Computer 3", "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
@@ -625,6 +660,7 @@ internal static class MachineCatalog
                 s_cocoGime,
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("cp400", "CP 400", "Prológica's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
@@ -633,25 +669,27 @@ internal static class MachineCatalog
                 new("ramKilobytes", "Memory", [new("64 KB", 64), new("16 KB", 16)], 64),
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("mx1600", "MX-1600", "Dynacom's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
             Options(("machine", "coco"), ("model", "mx1600")),
-            [s_cocoCpu, s_cocoDisk, s_cocoSound]),
+            [s_cocoCpu, s_cocoDisk, .. s_serialPrinting, s_cocoSound]),
         new("color64", "Color 64", "LZ's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB",
             Options(("machine", "coco"), ("model", "color64")),
-            [s_cocoCpu, s_cocoDisk, s_cocoSound]),
+            [s_cocoCpu, s_cocoDisk, .. s_serialPrinting, s_cocoSound]),
         new("cd6809", "CD-6809", "Codimex's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
             Options(("machine", "coco"), ("model", "cd6809")),
             [
                 new("ramKilobytes", "Memory", [new("64 KB", 64), new("16 KB", 16)], 64),
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("microsep1600", "Micro-SEP 1600", "A Color Computer for Mexico's schools: 6809, a BASIC with Spanish words and 64 KB",
             Options(("machine", "coco"), ("model", "microsep1600")),
-            [s_cocoCpu, s_cocoDisk, s_cocoSound]),
+            [s_cocoCpu, s_cocoDisk, .. s_serialPrinting, s_cocoSound]),
         new("microsep3", "Micro-SEP Model 3", "A Color Computer 3 for Mexico's schools: 6809, Extended Color BASIC, the GIME and 128 KB",
             Options(("machine", "coco"), ("model", "microsep3")),
             [
@@ -660,6 +698,7 @@ internal static class MachineCatalog
                 s_cocoGime,
                 s_cocoCpu,
                 s_cocoDisk,
+                .. s_serialPrinting,
                 s_cocoSound,
             ]),
         new("dragon32", "Dragon 32", "6809, Extended Color BASIC, a parallel printer port and 32 KB, on PAL",
@@ -668,20 +707,21 @@ internal static class MachineCatalog
                 new("ramKilobytes", "Memory", [new("32 KB", 32), new("64 KB", 64, "A later board's")], 32),
                 s_cocoCpu,
                 s_dragonDisk,
+                .. s_printing,
                 s_cocoSound,
             ]),
         new("dragon64", "Dragon 64", "6809, Extended Color BASIC with a 64K mode, serial and printer ports and 64 KB, on PAL",
             Options(("machine", "dragon"), ("model", "dragon64")),
-            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
+            [s_cocoCpu, s_dragonDisk, .. s_printing, s_cocoSound]),
         new("tano64", "Tano Dragon 64", "The Dragon 64 made for the United States, on NTSC",
             Options(("machine", "dragon"), ("model", "tano64")),
-            [s_cocoCpu, s_tanoDisk, s_cocoSound]),
+            [s_cocoCpu, s_tanoDisk, .. s_printing, s_cocoSound]),
         new("dragon200", "Dragon 200", "Eurohard's Dragon 64, on PAL",
             Options(("machine", "dragon"), ("model", "dragon200")),
-            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
+            [s_cocoCpu, s_dragonDisk, .. s_printing, s_cocoSound]),
         new("dragon200e", "Dragon 200-E", "A Dragon 200 with a Spanish keyboard, lowercase and accented letters",
             Options(("machine", "dragon"), ("model", "dragon200e")),
-            [s_cocoCpu, s_dragonDisk, s_cocoSound]),
+            [s_cocoCpu, s_dragonDisk, .. s_printing, s_cocoSound]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -722,6 +762,7 @@ internal static class MachineCatalog
                     new("Intel 8271", Value: true, "Acorn DFS and two drives"),
                     new("None", Value: false, "Tapes only, with PAGE at &E00"),
                 ], Default: true),
+                .. s_printing,
                 s_bbcSound,
             ]),
         new("bbca", "BBC Micro Model A", "6502 at 2 MHz, MOS 1.20, BASIC II and 16 KB",
@@ -729,35 +770,35 @@ internal static class MachineCatalog
             [s_bbcSound]),
         new("atari800", "Atari 800", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 48 KB",
             Options(("machine", "atari800"), ("model", "atari800")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari400", "Atari 400", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari400")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari1200xl", "Atari 1200XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 11, F1 to F4, Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari1200xl")),
-            [s_atari1200XlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atari1200XlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari600xl", "Atari 600XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 1, built-in Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari600xl")),
-            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari800xl", "Atari 800XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari800xl")),
-            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari65xe", "Atari 65XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari65xe")),
-            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atari130xe", "Atari 130XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 128 KB",
             Options(("machine", "atari800"), ("model", "atari130xe")),
-            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, .. s_printing, s_atariSound]),
         new("atarist", "Atari ST", "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
-            Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_printer, s_stSound]),
+            Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, .. s_printing, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
-            Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_printer, s_stSound]),
+            Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, .. s_printing, s_stSound]),
         new("stacy", "Atari STacy", "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
-            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, s_printer, s_stSound]),
+            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, .. s_printing, s_stSound]),
         new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
-            Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_printer, s_steSound]),
+            Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, .. s_printing, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
-            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, s_printer, s_steSound]),
+            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, .. s_printing, s_steSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -816,6 +857,7 @@ internal static class MachineCatalog
                     new("Channel A", "a"),
                     new("Channel B", "b", "Where CP/M 2.2 reads its keyboard with a VIO-C"),
                 ], "a"),
+                .. s_lifPrinting,
             ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),
@@ -838,15 +880,15 @@ internal static class MachineCatalog
                 new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
-            Options(("machine", "kaypro2")), [s_printer, s_kayproSound]),
+            Options(("machine", "kaypro2")), [.. s_printing, s_kayproSound]),
         new("kaypro4", "Kaypro 4", "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
-            Options(("machine", "kaypro2"), ("model", "4")), [s_printer, s_kayproSound]),
+            Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_serialPrinting, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_serialPrinting, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
@@ -886,15 +928,15 @@ internal static class MachineCatalog
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
-            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
         new("ti99-4qi", "TI-99/4QI",
             "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
             Options(("machine", "ti99-4a"), ("model", "99-4qi")),
-            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
         new("ti99-4", "TI-99/4",
             "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
-            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -1295,9 +1337,14 @@ internal static class MachineCatalog
             return $"{name} has the P-Code card, so it keeps its memory expansion.";
         }
 
-        if (choice.Option == "expansionInterface" && Equals(value, objB: false) && Text(configuration["printer"]) is not (null or "none"))
+        if (choice.Option == "expansionInterface" && Equals(value, objB: false) && HasPrinter(configuration))
         {
             return $"{name} has a printer, so it keeps its Expansion Interface.";
+        }
+
+        if (choice.Option == "rs232Card" && Equals(value, objB: false) && HasPrinter(configuration))
+        {
+            return $"{name} has a printer, so it keeps its RS232 card.";
         }
 
         if (choice.Option == "printer"
@@ -1307,6 +1354,11 @@ internal static class MachineCatalog
             && !hasExpansion)
         {
             return $"{name} has no Expansion Interface, whose port a printer needs.";
+        }
+
+        if (choice.Option == "printer" && !Equals(value, objB: "none") && Text(configuration["serialCable"]) == "line")
+        {
+            return $"{name} has a line's cable on its serial port, and a printer needs a printer's cable.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
@@ -1479,6 +1531,23 @@ internal static class MachineCatalog
             changed.Remove("memoryExpansion");
         }
 
+        // So does a printer the board that its port is on, and its own settings leave with it.
+        if (choice.Option == "printer")
+        {
+            if (Equals(value, objB: "none"))
+            {
+                changed.Remove(s_printerSpeed.Option);
+                changed.Remove(s_printerLayout.Option);
+            }
+            else
+            {
+                foreach (string board in s_printerBoards)
+                {
+                    if (changed[board] is JsonValue fitted && Plain(fitted) is false) { changed.Remove(board); }
+                }
+            }
+        }
+
         // The Alto's Trident drives take their packs with them too.
         if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
         {
@@ -1539,7 +1608,7 @@ internal static class MachineCatalog
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
-    ///  TI-99/4A's P-Code card its memory expansion, a Macintosh's second disk its external drive and its third the
+    ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
     ///  caps lock on.
@@ -1550,6 +1619,7 @@ internal static class MachineCatalog
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
+        if (choice.Option == "rs232Card" && HasPrinter(configuration)) { return true; }
         if (choice.Option == "diskDrives") { return DrivesNeeded(configuration); }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
@@ -1577,6 +1647,13 @@ internal static class MachineCatalog
     // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
     private static bool HasPcodeCard(JsonObject configuration) =>
         configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
+
+    /// <summary>
+    ///  Gets whether a launch configuration connects a printer.
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool HasPrinter(JsonObject configuration) => Text(configuration["printer"]) is not (null or "none");
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: PRINTING A PICTURE
+;; TOS: PRINTING A PICTURE
 ;;
 ;; The XBIOS call `Prtblk`, which prints the screen or a part of it with the printer's graphics. The picture goes out in
 ;; bands of four or eight lines, a column at a time: a dot becomes a pattern of the printer's dots, darker or lighter as
@@ -62,6 +62,9 @@
     moveq #-1,d0
     bra.w Return
     CountCharacter:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::COLUMNS],d0
     subq.w #1,[Job + PrintJob::COLUMNS]
     tst.w d0
@@ -183,6 +186,9 @@
     beq TestColumns
     cmpi.w #$140,[Job + PrintJob::COLUMNS]
     bls TestColumns
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::COLUMNS],d0
     add.w #$FEC0,d0
     add.w d0,[Job + PrintJob::RIGHT]
@@ -191,6 +197,9 @@
     TestColumns:
     cmpi.w #$280,[Job + PrintJob::COLUMNS]
     bls TestMasks
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::COLUMNS],d0
     add.w #$FD80,d0
     add.w d0,[Job + PrintJob::RIGHT]
@@ -211,6 +220,9 @@
     tst.b [IsHighResolution]
     beq SetIndex
     movea.l [Job + PrintJob::COLORS],a0
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [a0],d0
     and.w #1,d0
     move.w d0,[InkBit]
@@ -223,6 +235,9 @@
     bra.w TestIndex2
     NextColor:
     movea.l [Job + PrintJob::COLORS],a0
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [a0],d0
     and.w #COLOR_BITS,d0
     move.w d0,[Color]
@@ -464,6 +479,9 @@
     ext.l d0
     divs [a7]+,d0
     move.w d0,[ColumnBytes]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LEFT],d0
     add.w [Job + PrintJob::COLUMNS],d0
     add.w [Job + PrintJob::RIGHT],d0
@@ -479,9 +497,15 @@
     move.l [Job],d0
     cmp.l [BandPlace],d0
     bne SetFirstBit
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::OFFSET],d0
     bra SetFirstBit2
     SetFirstBit:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::OFFSET],d0
     addq.w #8,d0
     SetFirstBit2:
@@ -499,6 +523,9 @@
     tst.b [UsesBiosMasks]
     beq.w SetBandColumns
     move.b #1,[BandIsEmpty]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::COLUMNS],d0
     mulu [Planes],d0
     lsr.w #4,d0
@@ -510,6 +537,9 @@
     add.l [BandPlace],d0
     move.l d0,[ColumnPlace]
     moveq #$F,d0
+    .if TOS_VERSION < $104
+    clr.w d1
+    .endif
     move.w [Job + PrintJob::COLUMNS],d1
     and.w #$F,d1
     sub.w d1,d0
@@ -517,6 +547,9 @@
     move.w [Job + PrintJob::COLUMNS],[BandColumns]
     bra.w TestBandColumns
     NextMargin:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     sub.w [LinesDone],d0
     swap d0
@@ -527,6 +560,9 @@
     move.w [FullBandLines],d0
     bra SetBandLines2
     SetBandLines:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     sub.w [LinesDone],d0
     SetBandLines2:
@@ -739,6 +775,9 @@
     TestIndex4:
     cmp.w #4,d7
     blt ClearHues
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
 
     ; The lines that are left, when they are less than a band.
     move.w [Job + PrintJob::LINES],d0
@@ -751,10 +790,16 @@
     move.w [FullBandLines],d0
     bra SetBandLines4
     SetBandLines3:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     sub.w [LinesDone],d0
     SetBandLines4:
     move.w d0,[BandLines]
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     sub.w [LinesDone],d0
     swap d0
@@ -765,6 +810,9 @@
     move.w [FullBandLines],[BandLines]
     bra SetDotPlace
     SetBandLines5:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     sub.w [LinesDone],d0
     move.w d0,[BandLines]
@@ -1240,6 +1288,9 @@
 
     ; All bands are printed.
     TestLinesDone:
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [Job + PrintJob::LINES],d0
     cmp.w [LinesDone],d0
     bhi.w NextBand

@@ -17,6 +17,18 @@ public sealed partial class Apple2gsMachine
     private IReadOnlyList<Devices.IDevice>? _cardDevices;
 
     /// <summary>
+    ///  Connects a printer to the printer port, before the machine starts.
+    /// </summary>
+    /// <param name="printer">Its serial interface, made for the <see cref="Apple2gsClock.Rate"/>.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void ConnectPrinter(Devices.SerialPrinterInterface printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        Bus.MegaII.ConnectPrinter(printer);
+        _cardDevices = null;
+    }
+
+    /// <summary>
     ///  Runs a number of processor clocks.
     /// </summary>
     /// <param name="cycles">The clocks.</param>
@@ -76,7 +88,14 @@ public sealed partial class Apple2gsMachine
             if (!ReferenceEquals(_cardDevices, megaII.Slots.Devices))
             {
                 _cardDevices = megaII.Slots.Devices;
-                _devices = [.. megaII.Disks.Devices, .. _cardDevices, megaII.PrinterPort.Device, megaII.ModemPort.Device];
+                _devices =
+                [
+                    .. megaII.Disks.Devices,
+                    .. _cardDevices,
+                    megaII.PrinterPort.Device,
+                    megaII.ModemPort.Device,
+                    .. megaII.Printer is { } printer ? (IReadOnlyList<Devices.IDevice>)[printer.Port.Device] : []
+                ];
             }
 
             return _devices;

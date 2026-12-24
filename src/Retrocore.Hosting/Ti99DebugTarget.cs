@@ -531,8 +531,12 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             Rs232Text(),
             "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
                 + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 "
-                + "serial ports whose characters go to the file Record names, and a parallel port.",
+                + "serial ports whose characters go to the file Record names, or the first's to the launch's printer, "
+                + "and a parallel port.",
             [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
+        LaunchPrinter.SerialRow(
+            _machine.Rs232Cards is [{ } card, ..] ? card.Ports[0].Printer : null,
+            "the RS232 card's first serial port, RS232"),
         new(
             "speech",
             "Speech",

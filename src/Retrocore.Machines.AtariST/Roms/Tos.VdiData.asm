@@ -1,12 +1,16 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S DATA
+;; TOS: THE VDI'S DATA
 ;;
 ;; The tables of the VDI: patterns, markers, what the VDI tells of the screen, colors, the sine, and the addresses of
 ;; its routines.
 
-;; The most points in a call, a word: 512. It is copied to <DeviceMostPoints>.
+;; The most points in a call, a word: 512, or 128 in TOS 1.00. It is copied to <DeviceMostPoints>.
 MostPoints:
+    .if TOS_VERSION < $102
+    .dbyt 128
+    .else
     .dbyt 512
+    .endif
 
 ;; The patterns of the six line styles, the first of them solid, and a seventh that nothing uses. Words, the first dot
 ;; in bit 15.
@@ -435,7 +439,14 @@ DeviceTableAtFirst:
     .dbyt 1 ; text can be turned
     .dbyt 1 ; shapes can be filled
     .dbyt 0 ; an array of colors can't be drawn
+    .if TOS_VERSION >= $206
+    ; The colors to choose from: the start sets them in high resolution, else the first <SetPaletteColor> or <AskColor>.
+    .dbyt 0
+    .elseif TOS_VERSION >= $106
+    .dbyt 4096 ; the colors to choose from
+    .else
     .dbyt 512 ; the colors to choose from
+    .endif
     .dbyt 2 ; the ways to place the pointer
     .dbyt 1 ; the ways to enter a number
     .dbyt 1 ; the ways to choose
@@ -451,7 +462,13 @@ DeviceSizesAtFirst:
 ;; What <DeviceDetails> starts out with: 45 words.
 DeviceDetailsAtFirst:
     .dbyt 4 ; the kind of screen: one memory for text and graphics
+    .if TOS_VERSION >= $206
+    .dbyt 0 ; <DeviceBackgrounds>, set in the same way
+    .elseif TOS_VERSION >= $106
+    .dbyt 4096 ; <DeviceBackgrounds>
+    .else
     .dbyt 512 ; <DeviceBackgrounds>
+    .endif
     .dbyt 31 ; <DeviceEffects>
     .dbyt 0 ; pictures can't be scaled
     .dbyt 4 ; <DevicePlanes>

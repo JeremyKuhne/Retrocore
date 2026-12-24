@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S RESOURCE
+;; TOS: THE AES'S RESOURCE
 ;;
 ;; What <CopyResources> copies to memory: how far it is to the Desktop's resource, to the text for DESKTOP.INF and to
 ;; the end, and then the AES's resource. A resource is what Atari's resource editors write: a header with the distances
@@ -62,12 +62,22 @@ SelectorNameLetters:
     .byte "F", 0
 SelectorDriveLabel:
     .byte " DRIVE:", 0
+.if TOS_VERSION >= $206
+; The pattern isn't a field in TOS 2.06.
+SelectorPattern:
+    .byte "1234567890123", 0
+SelectorPatternTemplate:
+    .byte 0
+SelectorPatternLetters:
+    .byte 0
+.else
 SelectorPattern:
     .byte "@Skkk567890", 0
 SelectorPatternTemplate:
     .byte "________.___", 0
 SelectorPatternLetters:
     .byte "F", 0
+.endif
 SelectorLine1:
     .byte "@12345678901", 0
 SelectorLine1Template:
@@ -213,7 +223,9 @@ InsertDisk:
     .byte "[3][Please insert disk %S|into drive A:.][  OK  ]", 0
 NoFolderMemory:
     .byte "[1][The system does not have |enough memory for this|directory.][  OK  ]", 0
+    .if TOS_VERSION < $206
     .byte 0
+    .endif
 
 ; The pictures.
 PictureData:
@@ -777,4 +789,9 @@ Trees:
 End:
 .endscope
 
-    .dbyt 9, 15 ; what was behind it in memory, which nothing uses
+; What was behind it in memory, which nothing uses.
+.if TOS_VERSION >= $206
+    .dbyt 0, $0E60
+.else
+    .dbyt 9, 15
+.endif

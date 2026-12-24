@@ -429,18 +429,22 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Gets what keeps in the history the changed disks a card's removal lets go, which nothing puts back: run once
-    ///  the machine has removed the card, so a removal that fails keeps no version of disks still in their drives.
+    ///  Gets what keeps in the history the changed disks a card's removal lets go, which nothing puts back, and closes
+    ///  the files the card's printer or serial port sends to: run once the machine has removed the card, so a removal
+    ///  that fails keeps no version of disks still in their drives and leaves the files open.
     /// </summary>
     /// <param name="ids">The ids of the devices on the card's row, or null for a row with none.</param>
     /// <param name="devices">The machine's devices.</param>
     /// <param name="action">The action, such as <c>removeCard</c>.</param>
-    /// <returns>What to run after the removal, or null when there is nothing to keep.</returns>
-    internal static Action? Removed(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action)
+    /// <param name="say">Tells the person what <see cref="CloseOutput"/> has to say of the card's output.</param>
+    /// <returns>What to run after the removal, or null when there is nothing to keep or close.</returns>
+    internal static Action? Removed(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action, Action<string> say)
     {
         if (action != "removeCard" || ids is null) { return null; }
+        List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
+        List<OutputDevice> outputs = [.. card.OfType<OutputDevice>()];
         List<(HistoryKeeper Keeper, IDevice Device, IMedium Disk, string Label)> leaving = [];
-        foreach (IDevice device in devices.Where(device => ids.Contains(device.Id)))
+        foreach (IDevice device in card)
         {
             if (KeeperOf(device) is not { } keeper) { continue; }
             if (device is IMediumSlot { Medium: { IsDirty: true } disk } && device.Media is { } media)
@@ -454,9 +458,10 @@ internal static partial class MediaActions
             }
         }
 
-        if (leaving.Count == 0) { return null; }
+        if (leaving.Count == 0 && outputs.Count == 0) { return null; }
         return () =>
         {
+            foreach (string said in CloseOutput(outputs)) { say(said); }
             foreach ((HistoryKeeper keeper, IDevice device, IMedium disk, string label) in leaving)
             {
                 keeper.Dropping(device, disk, label, "discarded");

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S DIRECTORIES
+;; TOS: GEMDOS'S DIRECTORIES
 ;;
 ;; The records of directories (<Directory>), the way from a path to a directory, and the calls that work on directories.
 ;; Tos.asm describes the system as a whole.
@@ -1107,8 +1107,17 @@
     moveq #ERROR_NO_ACCESS,d0
     bra.w Return
 
-    ; Its place among the known directories.
     IsEmpty:
+    .if TOS_VERSION >= $200
+    ; The root directory stays.
+    tst.l [Directory::PARENT,a5]
+    bne HasParent
+    moveq #ERROR_BAD_NAME,d0
+    bra.w Return
+    HasParent:
+    .endif
+
+    ; Its place among the known directories.
     movea.l [Directory::PARENT,a5],a4
     adda.l #Directory::CHILD,a4
     move.l [a4],[Frame::OTHER,a6]

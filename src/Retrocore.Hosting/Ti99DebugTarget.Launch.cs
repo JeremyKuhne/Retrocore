@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
@@ -100,10 +101,10 @@ internal sealed partial class Ti99DebugTarget
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
     ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
     ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
-    ///  <c>disks</c> names disks for DSK1-DSK3 or <c>hardDisks</c> hard disks for WDS1-WDS3, its RS232 card when <c>rs232Card</c> is true, its P-Code card, with the
-    ///  memory expansion it needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless
-    ///  <c>controllers</c> is false.
+    ///  <c>disks</c> names disks for DSK1-DSK3 or <c>hardDisks</c> hard disks for WDS1-WDS3, its RS232 card when
+    ///  <c>rs232Card</c> is true, as it is by default with a <c>printer</c>, its P-Code card, with the memory expansion it
+    ///  needs, when <c>pcodeCard</c> is true, the Speech Synthesizer when <c>speech</c> is true, and <c>sound</c>
+    ///  <c>speaker</c> (the default) or <c>off</c>. Game controllers move the joysticks unless <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -157,8 +158,8 @@ internal sealed partial class Ti99DebugTarget
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
     ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder, else the SDK's build of it, which
     ///   <c>roms</c> <c>dumps</c> refuses. Its serial ports are the devices RS232/1 and
-    ///   RS232/2, whose characters go to the file Record names and whose typed text reaches the card
-    ///   (<see cref="Ti99SerialPort"/>).
+    ///   RS232/2, whose characters go to the file Record names, or RS232/1's to the <c>printer</c>, and whose typed
+    ///   text reaches the card (<see cref="Ti99SerialPort"/>).
     ///  </para>
     ///  <para>
     ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
@@ -292,9 +293,20 @@ internal sealed partial class Ti99DebugTarget
             cards.Add(card);
         }
 
-        if (args.Bool("rs232Card") == true)
+        if (args.Bool("rs232Card") ?? LaunchPrinter.IsWanted(args))
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
+            Ti99Rs232Card rs232 = new(LoadRs232Dsr(deviceRoms, buildCards, args.FullPath("sdkRoms")));
+            LaunchPrinter.ConnectSerial(
+                args,
+                ClockRate.FromHertz((int)Ti99Console.ProcessorHz),
+                "TI RS232 card, port 1",
+                rs232.Ports[0].Connect);
+
+            cards.Add(rs232);
+        }
+        else if (LaunchPrinter.IsWanted(args))
+        {
+            throw new ArgumentException("A printer needs rs232Card, whose first serial port it is on.");
         }
 
         if (pcodeCard)

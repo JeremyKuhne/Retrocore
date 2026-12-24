@@ -154,6 +154,48 @@ public sealed class Apple2gsSlots
     }
 
     /// <summary>
+    ///  Puts a Super Serial Card in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <param name="rom">The card's 2K ROM, 341-0065-A.</param>
+    /// <param name="switches">
+    ///  Its switches that are on, such as <see cref="Apple2SuperSerialCard.SwitchesFor"/> gives.
+    /// </param>
+    /// <param name="imageWriter">Whether an ImageWriter is on its cable.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 2K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2SuperSerialCard InstallSuperSerial(
+        int slot,
+        ReadOnlySpan<byte> rom,
+        SuperSerialSwitches switches,
+        bool imageWriter = false)
+    {
+        Apple2SuperSerialCard card = new(slot, rom, switches, imageWriter);
+        Install(slot, card, card.Device);
+        return card;
+    }
+
+    /// <summary>
+    ///  Puts a Grappler+ in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <param name="rom">The card's 4K ROM: Retrocore's own firmware, or a dump of Orange Micro's.</param>
+    /// <param name="printer">The kind of printer its switches choose.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 4K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2GrapplerCard InstallGrappler(
+        int slot,
+        ReadOnlySpan<byte> rom,
+        GrapplerPrinter printer = GrapplerPrinter.Epson)
+    {
+        Apple2GrapplerCard card = new(slot, rom, printer);
+        Install(slot, card, card.Port.Device);
+        return card;
+    }
+
+    /// <summary>
     ///  Takes the card out of a slot, with its drives and the disks in them.
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>

@@ -20,7 +20,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   <b>Switches</b> are as appendix E has them: ten characters to the inch, upright, a plain zero and 66 lines a page,
-///   printed on to the last. The one for a line feed after each carriage return is <see cref="FeedsAfterReturn"/>.
+///   printed on to the last. The one for a line feed after each carriage return is <see
+///   cref="EpsonPrinter.FeedsAfterReturn"/>.
 ///  </para>
 ///  <para>
 ///   <b>The line.</b> Characters gather in a line, which a carriage return, a line feed, a form feed, a backspace, the
@@ -54,29 +55,12 @@ namespace Retrocore.Machines.Chips;
 ///   time.
 ///  </para>
 /// </remarks>
-public sealed partial class Mx80Printer : IParallelPrinter, IPagePrinter
+public sealed partial class Mx80Printer : EpsonPrinter
 {
-    // The specifications' 4,000 characters a second, and the 5 us that the acknowledge pulse lasts.
-    private const int CharactersPerSecond = 4_000;
-    private const int AcknowledgesPerSecond = 200_000;
-
-    // The head's 80 characters a second at 10 to the inch, in its places, and the paper's steps.
-    private const int PlacesPerSecond = 8 * EpsonPaper.PlacesPerInch;
-    private const int StepsPerSecond = 180;
-
-    private readonly long _ticksPerSecond;
-    private readonly PrinterPaper _paper;
-    private readonly PrinterJob? _job;
-
-    private PrinterLines _lines = PrinterLines.Selected;
-    private long _now;
-    private long _busyUntil;
-    private long _acknowledgedUntil;
-
     /// <summary>
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
-    /// <param name="ticksPerSecond">How many of <see cref="Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="EpsonPrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public Mx80Printer(long ticksPerSecond, string controller, string id = "printer")
@@ -85,67 +69,47 @@ public sealed partial class Mx80Printer : IParallelPrinter, IPagePrinter
     }
 
     private Mx80Printer(long ticksPerSecond, string controller, string id, Action<PrintedSheet>? takeSheet)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerSecond, 1);
-        _ticksPerSecond = ticksPerSecond;
-        Device = new(
+        : base(
+            ticksPerSecond,
+            controller,
             id,
-            DeviceKind.Printer,
-            new DeviceInfo
-            {
-                Name = "Epson MX-80",
-                Description = "Epson MX-80 dot matrix printer with Graftrax Plus",
-                Controller = controller,
-                SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
-            });
+            "Epson MX-80",
+            "Epson MX-80 dot matrix printer with Graftrax Plus",
+            Fonts,
+            takeSheet) => Reset();
 
-        if (takeSheet is null)
-        {
-            _job = new(Device, Mx80Font.Font, this, take => Create(FeedsAfterReturn, take));
-            Device.Job = _job;
-            takeSheet = _job.Add;
-        }
-
-        _paper = new(EpsonPaper.Format, EpsonPaper.Start, EpsonPaper.Pins, takeSheet);
-        Reset();
-    }
+    /// <summary>
+    ///  Gets the printer's characters, by the numbers of its faces: it has one.
+    /// </summary>
+    public static IReadOnlyList<PrinterFont> Fonts { get; } = [Mx80Font.Font];
 
     /// <inheritdoc/>
-    public OutputDevice Device { get; }
-
-    /// <summary>
-    ///  Gets whether the printer feeds the paper after each carriage return: its switch 2-3, or the cable's
-    ///  <c>AUTO FEED XT</c>, for a computer that doesn't send line feeds.
-    /// </summary>
-    public bool FeedsAfterReturn { get; init; }
-
-    /// <summary>
-    ///  Gets whether it prints as fast as characters come, and not at its own speed.
-    /// </summary>
-    public bool IsInstant { get; init; }
-
-    /// <summary>
-    ///  Gets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
-    /// </summary>
-    public bool KeepsLines
-    {
-        get => _job is { KeepsLines: true };
-        init => _job?.KeepsLines = value;
-    }
-
-    /// <summary>
-    ///  Gets the printer's characters.
-    /// </summary>
-    public static PrinterFont Font => Mx80Font.Font;
+    private protected override int StepsPerSecond => 180;
 
     /// <inheritdoc/>
-    public PaperFormat Paper => _paper.Format;
+    /// <remarks>
+    ///  <para>
+    ///   80 characters at 10 to the inch.
+    ///  </para>
+    /// </remarks>
+    private protected override int PlacesPerSecond => 8 * EpsonPaper.PlacesPerInch;
+
+    /// <inheritdoc/>
+    private protected override bool GoesBackAfterPasses => false;
+
+    /// <inheritdoc/>
+    private protected override bool UnderlinesEdges => false;
+
+    /// <inheritdoc/>
+    private protected override int UnderlineOffset => 0;
+
+    /// <inheritdoc/>
+    private protected override bool IsOneWay => _isOneWay || _isLineOneWay;
 
     /// <summary>
     ///  Creates a printer whose sheets go somewhere else than into its device's file.
     /// </summary>
-    /// <param name="feedsAfterReturn">Its <see cref="FeedsAfterReturn"/>.</param>
+    /// <param name="feedsAfterReturn">Its <see cref="EpsonPrinter.FeedsAfterReturn"/>.</param>
     /// <param name="takeSheet">What takes each sheet.</param>
     /// <returns>The printer, which no computer drives.</returns>
     public static IPagePrinter Create(bool feedsAfterReturn, Action<PrintedSheet> takeSheet)
@@ -158,76 +122,6 @@ public sealed partial class Mx80Printer : IParallelPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
-    public PrinterLines Lines
-    {
-        get => _lines;
-        private set
-        {
-            if (_lines != value)
-            {
-                _lines = value;
-                LinesChanged?.Invoke();
-            }
-        }
-    }
-
-    /// <inheritdoc/>
-    public Action? LinesChanged { get; set; }
-
-    /// <inheritdoc/>
-    public void Strobe(byte value)
-    {
-        if ((_lines & PrinterLines.Busy) != 0)
-        {
-            return;
-        }
-
-        _busyUntil = _now;
-        _job?.Add(value);
-        Take(value);
-        _acknowledgedUntil = 0;
-        if (IsInstant) { _busyUntil = _now; }
-        Work(1, CharactersPerSecond);
-        Lines = PrinterLines.Selected | PrinterLines.Busy;
-    }
-
-    /// <inheritdoc/>
-    public void Advance(long ticks)
-    {
-        _now += ticks;
-        if ((_lines & PrinterLines.Busy) != 0)
-        {
-            if (_now >= _busyUntil)
-            {
-                _acknowledgedUntil = _now + Math.Max(1, _ticksPerSecond / AcknowledgesPerSecond);
-                Lines = PrinterLines.Selected | PrinterLines.Acknowledge;
-            }
-        }
-        else if ((_lines & PrinterLines.Acknowledge) != 0)
-        {
-            if (_now >= _acknowledgedUntil) { Lines = PrinterLines.Selected; }
-        }
-        else if (_paper.HasFinishedSheet && _now - _busyUntil >= _ticksPerSecond)
-        {
-            _paper.TearOff();
-        }
-    }
-
-    /// <inheritdoc/>
-    public void Print(ReadOnlySpan<byte> characters)
-    {
-        foreach (byte character in characters) { Take(character); }
-    }
-
-    /// <inheritdoc/>
-    public void TakePaper()
-    {
-        EndLine();
-        _paper.Reload();
-        _pagePlace = 0;
-        _sag = 0;
-    }
-
-    // Has the printer busy for a time, after what it is busy with.
-    private void Work(long count, int perSecond) => _busyUntil += count * _ticksPerSecond / perSecond;
+    private protected override IPagePrinter CreateAnother(Action<PrintedSheet> takeSheet) =>
+        Create(FeedsAfterReturn, takeSheet);
 }

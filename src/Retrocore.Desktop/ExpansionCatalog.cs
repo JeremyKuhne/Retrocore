@@ -38,6 +38,16 @@ internal static partial class ExpansionCatalog
         new("trs80-model1", "printer", ParallelPort, Name: null, "printer"),
         new("kaypro2", "printer", ParallelPort, Name: null, "printer"),
         new("atarist", "printer", ParallelPort, Name: null, "printer"),
+        new("trs80-model2", "printer", ParallelPort, Name: null, "printer"),
+        new("trs80-model3", "printer", ParallelPort, Name: null, "printer"),
+        new("trs80-model100", "printer", ParallelPort, Name: null, "printer"),
+        new("dragon", "printer", ParallelPort, Name: null, "printer"),
+        new("bbc", "printer", ParallelPort, Name: null, "printer"),
+        new("atari800", "printer", "850 Interface Module", Name: null, "printer"),
+        new("coco", "printer", "Serial I/O port", Name: null, "printer"),
+        new("apple2gs", "printer", "Printer port", Name: null, "printer"),
+        new("imsai", "printer", "LIF", Name: null, "printer"),
+        new("ti99-4a", "printer", "RS232 card", Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),
         new("bbc", "diskInterface", "Main board", "Disk interface", "disk"),
@@ -75,6 +85,9 @@ internal static partial class ExpansionCatalog
         ["addDisk35"] = "slot5",
         ["addSuperDrive"] = "slot5",
         ["addProFile"] = "slot7",
+        ["addSuperSerial"] = "slot2",
+        ["addSuperSerialImageWriter"] = "slot1",
+        ["addGrappler"] = "slot1",
     };
 
     /// <summary>

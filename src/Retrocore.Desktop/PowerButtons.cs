@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 
@@ -10,13 +11,15 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The buttons that start, stop and restart the machine, as the machine's pane and the status bar both have them: a
-///  blue one that starts it while it is off, and one that stops it in its place while it runs.
+///  blue one that starts it while it is off, and one that stops it in its place while it runs, with one that pauses it in the status bar.
 /// </summary>
 internal sealed class PowerButtons : StackPanel
 {
     private readonly FlatButton _start;
     private readonly FlatButton _stop;
     private readonly FlatButton _restart;
+    private readonly FlatButton _pause;
+    private bool _paused;
     private readonly bool _compact;
 
     /// <summary>
@@ -53,21 +56,34 @@ internal sealed class PowerButtons : StackPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
 
+        _pause = Button("debug-pause", "Pause");
         _stop = Button("debug-stop", "Stop");
         _restart = Button("debug-restart", "Restart");
         _start.Click += (_, _) => pane.PowerOn();
+        _pause.Click += (_, _) => pane.TogglePause();
         _stop.Click += (_, _) => _ = pane.PowerOff();
         _restart.Click += (_, _) => _ = pane.Restart();
-        Children.AddRange([_start, _stop, _restart]);
+        Children.AddRange([_start, _pause, _stop, _restart]);
     }
 
     /// <summary>
     ///  Shows the buttons for a machine that runs or is off.
     /// </summary>
     /// <param name="running">Whether it is on.</param>
-    internal void Show(bool running)
+    /// <param name="paused">Whether it is on and the person paused it.</param>
+    internal void Show(bool running, bool paused)
     {
-        bool stopped = !running && _stop.IsFocused;
+        bool stopped = !running && (_stop.IsFocused || _pause.IsFocused);
+        _pause.IsVisible = running && _compact;
+        if (_paused != paused)
+        {
+            _paused = paused;
+            string name = paused ? "Resume" : "Pause";
+            _pause.Child = Codicon.Create(paused ? "play" : "debug-pause", _compact ? Palette.StatusText : Palette.Icon);
+            AutomationProperties.SetName(_pause, name);
+            ToolTip.SetTip(_pause, name);
+        }
+
         _start.IsVisible = !running;
         _stop.IsVisible = running;
         if (stopped) { _start.Focus(); }

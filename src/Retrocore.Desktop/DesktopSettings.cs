@@ -103,6 +103,29 @@ internal sealed class DesktopSettings
     internal MediaSpeed DiskSpeed { get; set; }
 
     /// <summary>
+    ///  Gets or sets how loud every machine is, in percent.
+    /// </summary>
+    internal int Volume
+    {
+        get;
+        set
+        {
+            field = value;
+            VolumeChanged?.Invoke(this, EventArgs.Empty);
+        }
+    } = 100;
+
+    /// <summary>
+    ///  Raised when <see cref="Volume"/> is set, by the status bar or the settings.
+    /// </summary>
+    internal event EventHandler? VolumeChanged;
+
+    /// <summary>
+    ///  Gets or sets whether game controllers are the machines' joysticks.
+    /// </summary>
+    internal bool Controllers { get; set; } = true;
+
+    /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
     ///  <c>RETROCORE_SETTINGS</c> names (<see cref="RetrocorePlaces.Settings"/>).
     /// </summary>
@@ -118,6 +141,8 @@ internal sealed class DesktopSettings
         string theme = "system";
         int zoom = 0;
         int paneOpacity = DefaultPaneOpacity;
+        int volume = 100;
+        bool controllers = true;
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -137,6 +162,13 @@ internal sealed class DesktopSettings
             {
                 paneOpacity = opacity;
             }
+
+            if (desktop["volume"] is JsonValue volumeValue && volumeValue.TryGetValue(out int percent))
+            {
+                volume = percent;
+            }
+
+            if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
 
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
@@ -161,7 +193,11 @@ internal sealed class DesktopSettings
             Math.Clamp(zoom, MinimumZoom, MaximumZoom),
             Math.Clamp(paneOpacity, MinimumPaneOpacity, 100),
             tapeSpeed,
-            diskSpeed);
+            diskSpeed)
+        {
+            Volume = Math.Clamp(volume, 0, 100),
+            Controllers = controllers,
+        };
 
         return settings;
     }
@@ -194,6 +230,8 @@ internal sealed class DesktopSettings
                 ["theme"] = ThemeName,
                 ["zoom"] = Zoom,
                 ["paneOpacity"] = PaneOpacity,
+                ["volume"] = Volume,
+                ["controllers"] = Controllers,
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
             };

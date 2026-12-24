@@ -1,8 +1,11 @@
-# The Macintosh SE's ROM: naming log
+# The Macintosh SE's and SE FDHD's ROMs: naming log
 
 `src/Retrocore.Machines.Macintosh/Roms/SeRom.asm` and the files it includes: the Macintosh SE's 256K ROM (MAME's
 `macse.rom`), version `$76`. The source has **the whole ROM**, all 262,144 bytes, in the maintained style, and assembles
 to it byte for byte (`MacSeRomSourceTests`). `SeRom.cfg` places it at `$400000` for the editor.
+
+With `FDHD_ROM = 1` it assembles to the Macintosh SE FDHD's ROM in the same way (`be06e171.rom`, October 1988), which
+has the same version. [That ROM's section](#the-se-fdhds-rom) has what is different.
 
 `AdbTransceiver.asm` is the firmware of the SE's other chip with a ROM, the PIC1654 between the VIA and the Apple
 Desktop Bus (342S0440-B): 512 words, which `Pic1654.asm` has the instructions for. It is checked in the same way.
@@ -93,9 +96,11 @@ Those named `SeRom` are the SE's own.
 | `PlusRom.MppOpen.asm` | Opening and closing AppleTalk | `$433B34` to `$433F21` |
 | `SeRom.Names.asm` | Names in an AppleTalk network | `$433F22` to `$434677` |
 | `PlusRom.SonyDriver.asm` | The disk's driver, its calls | `$434678` to `$434F45` |
-| `PlusRom.SonyDrives.asm` | The disk's driver, its drives | `$434F46` to `$435607` |
-| `SeRom.DriveIcons.asm` | The disk drives' icons | `$435608` to `$435ABF` |
-| `PlusRom.SonySectors.asm` | The disk's driver, sectors and tracks | `$435AC0` to `$4363B5` |
+| `PlusRom.SonyDrives.asm` | The disk's driver, its drives | `$434F46` to `$43561B` |
+| `SeRom.DriveIcons.asm` | The disk drives' icons | `$43561C` to `$435ABF` |
+| `PlusRom.SonySectors.asm` | The disk's driver, finding and reading sectors | `$435AC0` to `$435E11` |
+| `PlusRom.SonyWriting.asm` | The disk's driver, writing sectors | `$435E12` to `$435FAD` |
+| `PlusRom.SonyFormatting.asm` | The disk's driver, formatting and verifying | `$435FAE` to `$4363B5` |
 | `PlusRom.HardDisk20.asm` | The disk's driver, the Hard Disk 20 | `$4363B6` to `$436C87` |
 | `PlusRom.Sound.asm` | The sound's driver | `$436C88` to `$43701F` |
 | `SeRom.Xpp.asm` | AppleTalk's sessions with file servers | `$437020` to `$437A27` |
@@ -106,11 +111,45 @@ Those named `SeRom` are the SE's own.
 | `PlusRom.MenuDefinition.asm` | The menus' definition procedure | `$438DFA` to `$439209` |
 | `SeRom.RoundedWindow.asm` | The definition procedure for windows with round corners | `$43920A` to `$4395A3` |
 | `PlusRom.WindowDefinition.asm` | The windows' definition procedure | `$4395A4` to `$439C3F` |
-| `SeRom.FontsAndCursors.asm` | The cursors and the fonts | `$439C40` to `$43FFFF` |
+| `SeRom.FontsAndCursors.asm` | The cursors and the fonts | `$439C40` to `$43CBA7` |
+| `SeRom.End.asm` | The makers' initials and the date | `$43CBA8` to `$43FFFF` |
 | `SeRom.Variables.asm` | The low memory that the SE's ROM has where the Plus's has none, or something else | |
 
 The other files for low memory, the hardware, records, codes and trap words are the Plus's, with
 `LowMemory256KRom.asm` for the low memory that came with the SE.
+
+## The SE FDHD's ROM
+
+91% of this ROM's bytes are the SE's, at the same places. Outside of the driver only the checksums, the step before the
+memory's test and the end differ. The driver goes on after the fonts:
+
+| Module | What it has | Addresses |
+| --- | --- | --- |
+| `PlusRom.SonyDriver.asm` | The disk's driver, its calls | `$434678` to `$435111` |
+| `PlusRom.SonyDrives.asm` | Its drives | `$435112` to `$43586F` |
+| `PlusRom.SonyWriting.asm` | Writing sectors on 400K and 800K disks | `$435870` to `$435A17` |
+| `SeRom.SwimDrives.asm` | The SWIM, as an IWM and as an ISM | `$435A18` to `$435D93` |
+| `SeRom.MfmSectors.asm` | Reading, writing and formatting 720K and 1.4 MB disks | `$435D94` to `$4362EB` |
+| `PlusRom.HardDisk20.asm` | The Hard Disk 20 | `$4362EC` to `$436BC5` |
+| `SeRom.DriverJumps.asm` | The jumps between the driver's two parts | `$436BC6` to `$436C87` |
+| `SeRom.SecondPart.asm` | The makers' initials, and the tables of the driver's second part | `$43CBA8` to `$43D091` |
+| `PlusRom.SonySectors.asm` | Finding and reading sectors on 400K and 800K disks | `$43D092` to `$43D3FD` |
+| `PlusRom.SonyFormatting.asm` | Formatting and verifying | `$43D3FE` to `$43D87D` |
+| `SeRom.DriveIcons.asm` | The drives' icons | `$43D87E` to `$43DD35` |
+| `SeRom.End.asm` | A step before the memory's test, the makers' initials and the date | `$43DD36` to `$43FFFF` |
+
+The names of the ISM's registers and modes go by Apple's specification of the SWIM. Those of the driver's later calls are
+from what they do, as *Inside Macintosh* doesn't have them.
+
+- From much of one part to the other is more than 32 KB, so they call each other through tables of jumps, each way (`Far`).
+- The driver works with an IWM too: it writes to the ISM's phases, and looks if they keep it (`FindSwim`).
+- It takes a disk for one of high density by its hole alone. A disk with the hole that is formatted as one of 400 or
+  800 KB gives the error -400 (`FindDiskFormat`).
+- A disk is formatted by the format that the call names, but the driver only knows whether it is one of high density
+  after a read has looked at it. Without a format it stays with GCR or MFM as the disk was, and takes two sides if the
+  drive has two heads (`FormatDisk`).
+- The status calls 6 and 10 say which formats a drive has, and what it and its controller are (`ListFormats`,
+  `GetController`).
 
 ## Sources and citations
 
@@ -151,8 +190,9 @@ every other name is this source's own.
 The drafter's, recorded for the owner's review.
 
 - MSE-D1 (2026-12-23). The two ROMs share a file where most of it is the same, with `.if SE_ROM`, unlike the
-  [64K ROM's](Mac64KRom.md#decisions), which has only about a fifth in common with the Plus's. 110,410 of the bytes come
-  from shared files. Of the other 151,734, the makers' pictures are 82,712, and the cursors and fonts 25,536.
+  [64K ROM's](Mac64KRom.md#decisions), which has only about a fifth in common with the Plus's. 110,430 of the bytes come
+  from shared files. Of the other 151,714, the makers' pictures are 82,712, the cursors and fonts 12,136, and the
+  makers' initials 13,400.
 - MSE-D2 (2026-12-23). A file that has as much of `.if` as of code is split: TextEdit, the Font Manager, the SCSI
   Manager and the startup are the SE's own. `PlusRom.Scrap.asm`, `.AddRegionEdges`, `.PackRegion` and `.TrapEntries`
   are apart in the Plus's source since then, as the SE has them in another place or needs them alone.

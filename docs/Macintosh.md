@@ -8,10 +8,10 @@ on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop B
 inside; the SE FDHD of 1989 is the SE with a SWIM, floppy drives for 1.4 MB disks and a ROM for them. Each has a
 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K and 512K, 1.4 MB on
 the SE FDHD, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs,
-from dumps you supply or, but for the SE FDHD, from the SDK's sources, and start the Finder from a System disk's image,
-the Plus and the SEs from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers
-launching them, what debugging them shows and what is not modeled. What it says of the SE is so of the SE FDHD too,
-except where that is named.
+from dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SEs
+from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers launching them, what
+debugging them shows and what is not modeled. What it says of the SE is so of the SE FDHD too, except where that is
+named.
 [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
@@ -26,10 +26,9 @@ machine, those two as `mac512ke` and `macsefdhd`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`; the SE FDHD's `macsefd` set has the same firmware and `be06e171.rom`. The SE FDHD needs
-its set, as the SDK has no source of its ROM. Without dumps the others run the SDK's build of their ROMs, the SE of
-both: `roms` `auto`, the default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has
-no dump, and `sdk` always.
+transceiver, `342s0440-b.bin`; the SE FDHD's `macsefd` set has the same firmware and `be06e171.rom`. Without
+dumps they run the SDK's build of their ROMs, the SEs of both: `roms` `auto`, the default, takes it when neither
+`romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk` always.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -97,7 +96,7 @@ models take no 720K or 1.4 MB disk.
 
 [`retrocore media`](DiskImages.md) and the desktop app's media window list the files on a floppy or hard disk's image
 and copy them out, with both of a file's forks, and [change them](DiskImages.md#changing-an-image) too. They also
-[make](DiskImages.md#a-new-image) empty 400K and 800K disks that the Finder needn't initialize, and
+[make](DiskImages.md#a-new-image) empty 400K, 800K and 1.4 MB disks that the Finder needn't initialize, and
 [check and repair](DiskImages.md#checking-and-repairing) a volume.
 
 ### SCSI hard disks
@@ -183,11 +182,11 @@ the startup, the ROM's own debuggers, the Operating System's and the Toolbox's m
 disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 So is the 64 KB ROM of the 128K and of the 512K, [`Rom64K.asm`](../src/Retrocore.Machines.Macintosh/Roms/Rom64K.asm),
-one source for both ([its log](conversions/Mac64KRom.md)), and the SE's,
+one source for both ([its log](conversions/Mac64KRom.md)), and that of the SE and of the SE FDHD,
 [`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's ([its
 log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
 [`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
-68000's code. The SE FDHD's ROM has no source here yet, so the debugger shows it disassembled.
+68000's code.
 
 ## What is not modeled
 

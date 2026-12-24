@@ -279,9 +279,10 @@ What it reuses:
   Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
   (`MacHardDisk20Tests`).
 - **The SE FDHD** (phase 8): the SE with `Swim` [15] in the IWM's place and `SonyDrive`'s SuperDrives, both made for the
-  Apple II's 3.5 disk controller; chapter 9 of [1] has their connection. It is a `model` of `macse`, `fdhd`, and needs
-  MAME's `macsefd` set, 93% of whose ROM is the SE's. The ROM starts System 6.0.8 from 800K and 1.4 MB disks and from a
-  Hard Disk 20, and the Finder initializes a 1.4 MB disk and copies a System Folder to it (`MacSEFdhdTests`).
+  Apple II's 3.5 disk controller; chapter 9 of [1] has their connection. It is a `model` of `macse`, `fdhd`, on
+  MAME's `macsefd` set or the SDK's build of its ROM, 91% of which is the SE's. The ROM starts System 6.0.8 from 800K
+  and 1.4 MB disks and from a Hard Disk 20, and the Finder initializes a 1.4 MB disk and copies a System Folder to it
+  (`MacSEFdhdTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
   whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
   System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
@@ -330,7 +331,7 @@ What it reuses:
   build when there is no dump. Its [log](../conversions/MacPlusRom.md) has the method and the decisions.
 - **The 128K's and 512K's ROM as source** (phase 7): `Rom64K.asm` has all of both, byte for byte, checked and used in the
   same way (`Mac64KRomSourceTests`; [log](../conversions/Mac64KRom.md)).
-- **The SE's ROM as source** (phase 7): `SeRom.asm` has the whole ROM, and `AdbTransceiver.asm` its transceiver's
+- **The SE's and SE FDHD's ROMs as source** (phases 7 and 8): `SeRom.asm` has all of both, and `AdbTransceiver.asm` its transceiver's
   firmware, byte for byte, checked and used in the same way (`MacSeRomSourceTests`;
   [log](../conversions/MacSeRom.md)). With it, every model runs without dumps.
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
@@ -458,8 +459,8 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 6. Media and software
 
 - MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
-  with the map, the check, the repairs and the new 400K and 800K disks that other systems' have, built. Not built: new
-  tags for the blocks of a DiskCopy image that change, and recovering deleted files.
+  with the map, the check, the repairs and the new 400K, 800K and 1.4 MB disks that other systems' have, built. Not
+  built: new tags for the blocks of a DiskCopy image that change, and recovering deleted files.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
 - The serial ports in the clients as more than files, built: a terminal, and an ImageWriter on the printer port.
@@ -471,8 +472,8 @@ revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
-- The SE FDHD's ROM as source, new 1.4 MB images with `retrocore media`, the Macintosh Classic, whose
-  ROM dump is with the others now, LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
+- The Macintosh Classic, whose ROM dump is with the others now, LocalTalk and AppleTalk on the SCC, and the 68000
+  processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

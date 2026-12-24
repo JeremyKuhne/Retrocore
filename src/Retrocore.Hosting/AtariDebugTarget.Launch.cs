@@ -218,13 +218,13 @@ internal sealed partial class AtariDebugTarget
             GraphicsChip = chip,
             SdkRoms = directory is null,
             SdkBasic = basicBuilt,
-            BasicOff = builtIn && basic is null && left is null
+            BasicOff = builtIn && basic is null && left is null,
+            BootsTape = args.Bool("boot") ?? false
         };
-
-        target.HoldOption();
 
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.String("cassette") is { } cassette) { target.InsertTape(cassette); }
+        target.HoldAtPowerOn();
         if (executable is not null) { target.InsertDisk(0, executable); }
         for (int drive = 0; drive < disks.Length; drive++)
         {

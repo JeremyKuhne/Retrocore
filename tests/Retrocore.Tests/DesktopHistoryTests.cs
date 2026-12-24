@@ -96,6 +96,26 @@ public sealed class DesktopHistoryTests
     }
 
     /// <summary>
+    ///  As another machine takes a machine's place, what was said of the one before goes, and what is about a third
+    ///  machine stays, unless that is the one shown now.
+    /// </summary>
+    [TestMethod]
+    public void SwitchingMachinesClearsWhatWasSaidOfTheOneBefore()
+    {
+        StackPanel layer = new();
+        Border before = new();
+        Border third = new() { Tag = "third" };
+        Border now = new() { Tag = "now" };
+        layer.Children.AddRange([before, third, now]);
+
+        Notification.ClearForSwitch(layer, "now");
+        layer.Children.Should().Equal(third);
+
+        Notification.ClearForSwitch(layer, shown: null);
+        layer.Children.Should().Equal(third);
+    }
+
+    /// <summary>
     ///  A released journal's final warning remains the close work on the next attempt instead of starting preflight.
     /// </summary>
     [TestMethod]

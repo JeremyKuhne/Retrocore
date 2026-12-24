@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 ///  keyboard, the Datasette, a cartridge, and 1540 and 1541 drives on the serial bus.
 /// </summary>
 internal sealed partial class Vic20DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>, IControllerTarget
 {
     /// <inheritdoc cref="Vic20Machine.RestoreKey"/>
     internal const int RestoreKey = Vic20Machine.RestoreKey;
@@ -34,6 +34,7 @@ internal sealed partial class Vic20DebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly Vic20Machine _machine;
+    private readonly JoystickPorts _joysticks;
     private readonly byte[] _pixels;
     private readonly Vic20CharacterSet _characters;
     private string _screen = DebugScreens.Color;
@@ -52,9 +53,11 @@ internal sealed partial class Vic20DebugTarget
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
         _characters = new(machine);
+        _joysticks = new(count: 1, first: 1, (_, stick) => machine.Bus.Joystick = stick.Switches);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
+            ["retro/joystick"] = args => _joysticks.Request(args),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -68,6 +71,16 @@ internal sealed partial class Vic20DebugTarget
     ///  Gets the machine.
     /// </summary>
     internal Vic20Machine Machine => _machine;
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _joysticks.ReadControllers();
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _joysticks.Dispose(); }
+        base.Dispose(disposing);
+    }
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the Datasette's motor runs with a key down.

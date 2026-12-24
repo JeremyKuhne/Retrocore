@@ -24,6 +24,7 @@ public sealed partial class MacVolumeChangeTests
     [DataRow("macplus", "system-tools-2.0.img", "mac400")]
     [DataRow("macplus", "system-tools-2.0.img", "mac800")]
     [DataRow("macse", "system-6.0.8-system-tools.img", "mac800")]
+    [DataRow("macsefdhd", "system-6.0.8-system-tools.img", "mac1440")]
     public void NewDisksAreAsApplesAre(string model, string system, string kind)
     {
         MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(model));
@@ -36,7 +37,16 @@ public sealed partial class MacVolumeChangeTests
         byte[] ours = NewImage.Create(NewImage.Kinds.Single(each => each.Id == kind), ".img", Name);
         byte[] blank = new byte[ours.Length];
         blank.AsSpan().Fill(Untouched);
-        machine.Bus.Drives.External.Insert(DiskCopyImage.Create("", blank, [], DiskCopyImage.MacintoshFormat(kind == "mac400" ? 1 : 2)));
+        MacFloppyDrive drive = machine.Bus.Drives.External;
+        if (kind == "mac1440")
+        {
+            drive.Insert(Disk35Disk.Load(blank));
+        }
+        else
+        {
+            drive.Insert(DiskCopyImage.Create("", blank, [], DiskCopyImage.MacintoshFormat(kind == "mac400" ? 1 : 2)));
+        }
+
         machine.Run(MacintoshMachine.ClocksPerSecond);
         MacRomContractChecker checker = new(machine, MacRomSources.Assembled(model), []);
         checker.RunTo("GetOSEvent::Done");
@@ -65,10 +75,14 @@ public sealed partial class MacVolumeChangeTests
         calls.Bytes(MacFileCalls.Block + 22, 0, 0);
         calls.Call(0xA013).Should().Be(0);
         calls.Call(0xA017).Should().Be(0);
-        byte[] theirs = ((DiskCopyImage)machine.Bus.Drives.External.TakeEjected().Single().Medium).Data.ToArray();
+        IMedium ejected = drive.TakeEjected().Single().Medium;
+        byte[] theirs = ejected is Disk35Disk mfm ? mfm.ToImage() : ((DiskCopyImage)ejected).Data.ToArray();
         VolumeCheck.Check(Open(theirs)).Should().BeEmpty();
         VolumeCheck.Check(Open(ours)).Should().BeEmpty();
         Check(ours);
+
+        // The catalog's leaf comes after the first tables, the extents' tree, a 128th of the volume's blocks, and a header.
+        int leaf = 4 + (((ours.Length / BlockSize) - 6) / 128) + 1;
         for (int block = 0; block < ours.Length / BlockSize; block++)
         {
             byte[] their = Undated(theirs, block);
@@ -83,11 +97,11 @@ public sealed partial class MacVolumeChangeTests
             if (block == 2 || block == (disk.Length / BlockSize) - 2)
             {
                 copy.AsSpan(2, 8).Clear();
-                if (kind == "mac800") { copy.AsSpan(70, 4).Clear(); }
+                if (kind != "mac400") { copy.AsSpan(70, 4).Clear(); }
             }
 
             // The root directory's record, after its key of the parent's number and the name.
-            if (kind == "mac800" && block == 17) { copy.AsSpan(14 + 1 + ((6 + Name.Length) | 1) + 10, 8).Clear(); }
+            if (kind != "mac400" && block == leaf) { copy.AsSpan(14 + 1 + ((6 + Name.Length) | 1) + 10, 8).Clear(); }
             return copy;
         }
     }

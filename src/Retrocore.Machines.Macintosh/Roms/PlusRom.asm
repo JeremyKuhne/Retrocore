@@ -30,6 +30,9 @@ ROM_BYTES = $020000
 ;; Whether to build the Macintosh SE's ROM, which has much of this source, as `SeRom.asm` does.
 SE_ROM = 0
 
+;; Whether to build the Macintosh SE FDHD's ROM: no, only `SeRom.asm` can.
+FDHD_ROM = 0
+
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"
 .include "PlusRom.Variables.asm"
@@ -109,6 +112,8 @@ SE_ROM = 0
 .include "PlusRom.SonyDriver.asm"
 .include "PlusRom.SonyDrives.asm"
 .include "PlusRom.SonySectors.asm"
+.include "PlusRom.SonyWriting.asm"
+.include "PlusRom.SonyFormatting.asm"
 .include "PlusRom.HardDisk20.asm"
 .include "PlusRom.Atp.asm"
 .include "PlusRom.Mpp.asm"

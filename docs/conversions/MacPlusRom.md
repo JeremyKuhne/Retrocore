@@ -76,7 +76,9 @@ places it at `$400000` for the editor. The addresses here are the third revision
 | `PlusRom.Sound.asm` | The sound's driver | `$4179B8` to `$417D27` |
 | `PlusRom.SonyDriver.asm` | The disk's driver: its variables and calls | `$417D28` to `$4185AB` |
 | `PlusRom.SonyDrives.asm` | The disk's driver: the drives, their speeds and the heads | `$4185AC` to `$418BDD` |
-| `PlusRom.SonySectors.asm` | The disk's driver: reading, writing and formatting sectors | `$418BDE` to `$4194D5` |
+| `PlusRom.SonySectors.asm` | The disk's driver: finding and reading sectors | `$418BDE` to `$418F2D` |
+| `PlusRom.SonyWriting.asm` | The disk's driver: writing sectors | `$418F2E` to `$4190C9` |
+| `PlusRom.SonyFormatting.asm` | The disk's driver: formatting and verifying disks | `$4190CA` to `$4194D5` |
 | `PlusRom.HardDisk20.asm` | The disk's driver: the Hard Disk 20 | `$4194D6` to `$419D97` |
 | `PlusRom.Atp.asm` | AppleTalk's transactions, the driver .ATP | `$419D98` to `$41A6F1` |
 | `PlusRom.Mpp.asm` | AppleTalk's calls and datagrams, the driver .MPP | `$41A6F2` to `$41A991` |

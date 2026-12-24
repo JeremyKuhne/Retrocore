@@ -760,15 +760,3 @@ MonacoHeights:
     .dbyt $0403, $0306, $0207, $0207, $0207, $0407, $0207, $0207, $0207, $0405, $000B, $0206, $0206, $0207, $0405, $0405
     .dbyt $0207, $0207, $0503, $0306, $000B, $0305, $0306, $0504, $0504, $0801, $0000, $0009, $0009, $0009, $0207, $0405
     .dbyt $0501, $0501, $0203, $0203, $0203, $0203, $0305, $0305, $0209, $0305, $0207, $0208
-
-;; The end of the ROM's resources. After it the chips have the initials of the people who made the ROM, over and over,
-;; and then the day.
-ResourcesEnd:
-    .repeat 278
-    .byte "LWRLBBMABOEMTDAHJTCFJLMBKCRCLAKEHBRDCDAFSHFT JCS"
-    .endrepeat
-    .byte "LWRLBBMABOEMTDAHJTCFJLMBKCRCLAKEHBRDCD"
-
-;; The day of this ROM, and the length of that text, after it.
-RomDate:
-    .byte "Thu, Nov 20, 1986", * - RomDate

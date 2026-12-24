@@ -317,7 +317,7 @@ internal static class MachineCatalog
         new("80 columns", "80", "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; that screen is shown first"),
     ], "40");
 
-    private static readonly MachineChoice s_c128DiskModel = new("diskModel", "Disk drives",
+    private static readonly MachineChoice s_c128DiskModel = new("diskModel", "Disk drive model",
         [new("1571", "1571", "Double-sided, with the fast serial bus"), new("1541", "1541", "The 64's drive")], "1571");
 
     private static readonly MachineChoice s_c128Sound = new("sound", "Sound",
@@ -383,12 +383,15 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atariVideo = new("video", "Video",
         [new("NTSC", "ntsc", "60 frames a second, OS rev. B"), new("PAL", "pal", "50 frames a second, the PAL OS")], "ntsc");
 
-    private static readonly MachineChoice s_atariDrives = new("diskDrive", "Disk drives",
+    private static readonly MachineChoice s_atariDriveModel = new("diskDrive", "Disk drive model",
     [
         new("Atari 810", "atari810", "The drive's own 6507 runs its firmware, at the 810's speed"),
         new("Atari 1050", "atari1050", "The drive's own 6507 runs its firmware; reads and writes enhanced density (130 KB) too"),
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
+
+    private static readonly MachineChoice s_atariDrives = new("diskDrives", "Disk drives",
+        [new("None", 0), new("One drive", 1, "D1:"), new("Two drives", 2, "D1: and D2:"), new("Three drives", 3, "D1: to D3:"), new("Four drives", 4, "D1: to D4:")], 0);
 
     // Paddles are not offered, as only a game controller's sticks turn them.
     private static readonly MachineChoice s_atariControllers = new("controllerType", "Controllers",
@@ -455,6 +458,13 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_model3Ram = new("ramKilobytes", "Memory",
         [new("48 KB", 48), new("32 KB", 32), new("16 KB", 16)], 48);
+
+    // The Model III's drives were an option, and the Model 4 is sold with them, the 4P always.
+    private static readonly MachineChoice s_model3Drives = new("diskController", "Disk drives",
+    [
+        new("Disk drives", Value: true, "The FD1793 and four 5.25-inch drives; with drive 0 empty the machine asks for a diskette until BREAK"),
+        new("None", Value: false),
+    ], Default: false);
 
     private static MachineChoice AtariBuiltInBasic(string sold) => new("basicCartridge", "BASIC",
     [
@@ -535,11 +545,11 @@ internal static class MachineCatalog
         new("trs80-model1-level1", "TRS-80 Model I (Level I)", "Z80, Level I BASIC and 4 KB",
             Options(("machine", "trs80-model1"), ("rom", "level1")), [s_lowercase]),
         new("trs80-model3", "TRS-80 Model III", "Z80 at 2 MHz, the Model III ROM, 48 KB and the FD1793",
-            Options(("machine", "trs80-model3"), ("model", "3")), [s_model3Ram]),
+            Options(("machine", "trs80-model3"), ("model", "3")), [s_model3Ram, s_model3Drives]),
         new("trs80-model3-level1", "TRS-80 Model III (Level I)", "Z80 at 2 MHz, the Model III's Level I BASIC and 250 baud tapes",
             Options(("machine", "trs80-model3"), ("model", "3"), ("rom", "level1")), [s_model3Ram]),
         new("trs80-model4", "TRS-80 Model 4", "Z80 at 4 MHz, the Model III ROM, 128 KB, 80x24 and the FD1793",
-            Options(("machine", "trs80-model3"), ("model", "4")), [s_model4Ram]),
+            Options(("machine", "trs80-model3"), ("model", "4")), [s_model4Ram, s_model3Drives]),
         new("trs80-model4p", "TRS-80 Model 4P", "Z80 at 4 MHz, the 4P's boot ROM, 128 KB, 80x24 and the FD1793",
             Options(("machine", "trs80-model3"), ("model", "4p")), [s_model4Ram]),
         new("trs80-model2", "TRS-80 Model II", "Z80 at 4 MHz, 64 KB, 80x24 and 8-inch disks",
@@ -703,25 +713,25 @@ internal static class MachineCatalog
             [s_bbcSound]),
         new("atari800", "Atari 800", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 48 KB",
             Options(("machine", "atari800"), ("model", "atari800")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari400", "Atari 400", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari400")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari1200xl", "Atari 1200XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 11, F1 to F4, Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari1200xl")),
-            [s_atari1200XlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atari1200XlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari600xl", "Atari 600XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 1, built-in Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari600xl")),
-            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari800xl", "Atari 800XL", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari800xl")),
-            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariXlBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari65xe", "Atari 65XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 64 KB",
             Options(("machine", "atari800"), ("model", "atari65xe")),
-            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atari130xe", "Atari 130XE", "6502C at 1.79 MHz, ANTIC, GTIA, POKEY, the XL OS rev. 2, built-in Atari BASIC and 128 KB",
             Options(("machine", "atari800"), ("model", "atari130xe")),
-            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariControllers, s_atariSound]),
+            [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atarist", "Atari ST", "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
             Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
@@ -835,7 +845,7 @@ internal static class MachineCatalog
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
             Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
-        new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives, on MAME's macsefd ROM set",
+        new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
             [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
         new("colecovision", "ColecoVision",
@@ -962,6 +972,8 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
+    private static readonly string[] s_hardDisks = ["hda"];
+
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
     {
@@ -1039,6 +1051,9 @@ internal static class MachineCatalog
     {
         JsonObject configuration = new() { ["name"] = machine.Label };
         foreach ((string key, string value) in machine.Configuration) { configuration[key] = value; }
+
+        // The disk drives it was sold with, which a launch leaves out unless it is given disks.
+        if (machine.Id is "trs80-model4" or "trs80-model4p") { configuration["diskController"] = true; }
         return configuration;
     }
 
@@ -1102,6 +1117,13 @@ internal static class MachineCatalog
             };
 
             choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
+        }
+
+        // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in the
+        // hard disk's row.
+        if (kind is "macplus" or "macse" or "atarist")
+        {
+            choices.Add(new(StartKind.HardDisk, "A hard disk image", "Boots it from its hard disk port", s_hardDisks));
         }
 
         if (media.Tapes.Count != 0)
@@ -1174,8 +1196,14 @@ internal static class MachineCatalog
                 configuration[option] = option == "disks" ? new JsonArray(path) : path;
                 if (family == "bbc") { configuration["boot"] = true; }
                 break;
+            case StartKind.HardDisk:
+                configuration["hardDisks"] = new JsonArray(path);
+                break;
             case StartKind.Tape:
                 configuration[Media(machine).TapeOption] = path;
+
+                // A Model 4 with drives and no disk waits for one, rather than starting the BASIC that loads the tape.
+                if (machine.Id == "trs80-model4") { configuration.Remove("diskController"); }
                 break;
             case StartKind.Executable:
                 configuration["executable"] = path;
@@ -1216,6 +1244,11 @@ internal static class MachineCatalog
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
+        }
+
+        if (choice.Option == "diskDrives" && value is int drives && Implied(choice, configuration) is int needed && drives < needed)
+        {
+            return $"{name} starts with {(needed == 1 ? "a disk" : $"{needed} disks")}, so it keeps {(needed == 1 ? "a drive" : $"{needed} drives")}.";
         }
 
         if (choice.Option == "basicCartridge" && !Equals(value, objB: "none") && Text(configuration["cartridge"]) is not null)
@@ -1326,6 +1359,7 @@ internal static class MachineCatalog
     private static string Article(StartKind kind) => kind switch
     {
         StartKind.Disk => "a disk image",
+        StartKind.HardDisk => "a hard disk image",
         StartKind.Tape => "a tape",
         StartKind.Cartridge => "a cartridge",
         StartKind.Executable => "an executable",
@@ -1464,6 +1498,7 @@ internal static class MachineCatalog
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
+        if (choice.Option == "diskDrives") { return DrivesNeeded(configuration); }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
@@ -1475,6 +1510,11 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // The drives an Atari has for the disks it starts with, or the one a program boots from.
+    private static int DrivesNeeded(JsonObject configuration) => Math.Max(
+        (configuration["disks"] as JsonArray)?.Count ?? 0,
+        Text(configuration["executable"]) is null ? 0 : 1);
 
     // Whether a TI-99/4A starts with hard disks, which only Myarc's controller takes.
     private static bool BringsHardDiskController(MachineChoice choice, JsonObject configuration) =>

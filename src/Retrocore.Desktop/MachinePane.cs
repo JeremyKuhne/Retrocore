@@ -43,6 +43,9 @@ internal sealed partial class MachinePane : ScrollViewer
     private readonly ViewSection _builtIn;
     private readonly FlatButton _add;
     private readonly StackPanel _addHolder = new();
+
+    // Adds the drives most of a machine's software came on, while it has no drive at all.
+    private readonly FlatButton _addDrives;
     private string? _machineActionsFor = "";
 
     /// <summary>
@@ -57,7 +60,14 @@ internal sealed partial class MachinePane : ScrollViewer
         _session = session;
         _settings = settings;
         _header = new(new PowerButtons(this, compact: false));
-        _mediaSection = new ViewSection("Disks, Tapes and Cartridges", _mediaTree);
+        _addDrives = FlatButton.Text("Add Disk Drives", primary: false);
+        _addDrives.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        _addDrives.Margin = new Thickness(20, 4, 12, 4);
+        _addDrives.Focusable = true;
+        _addDrives.IsVisible = false;
+        _addDrives.Click += (_, _) => AddDrives();
+        StackPanel drives = new() { Children = { _mediaTree, _addDrives } };
+        _mediaSection = new ViewSection("Disks, Tapes and Cartridges", drives);
         _expansions = new ViewSection("Expansions", new StackPanel { Children = { _expansionTree, _addHolder } });
         _add = _expansions.AddButton("add", "Add an Expansion", () => ShowAddExpansion());
         _builtIn = new ViewSection("Built In", _builtInTree, open: false);
@@ -173,9 +183,13 @@ internal sealed partial class MachinePane : ScrollViewer
         _problems.IsVisible = problems.Count != 0;
         _mediaTree.Show(MediaRows(hardware, rows, loose, snapshot));
         ShowAdd(hardware);
-        _mediaSection.SetMessage(_mediaTree.Shown.Any()
+        bool none = !_mediaTree.Shown.Any();
+        Expansion? drives = none ? UsualDrives(hardware) : null;
+        _addDrives.IsVisible = drives is not null;
+        _addDrives.Blocked = drives is { OffOnly: true } ? OffTo("add its drives") : null;
+        _mediaSection.SetMessage(!none
             ? null
-            : _add.IsVisible ? "No drives. An expansion can add one." : "No drives.");
+            : drives is not null || !_add.IsVisible ? "No drives." : "No drives. An expansion can add one.");
 
         _expansionTree.Show(ExpansionRows(hardware, rows, devices));
         _expansions.SetMessage(_expansionTree.Shown.Any() ? null : "Nothing added.");
@@ -188,7 +202,12 @@ internal sealed partial class MachinePane : ScrollViewer
             if (_missing.Count != 0) { SayMissing(host); }
         }
 
-        foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices)) { _window.Notify(note, "warning"); }
+        // Bytes held for no file are only said, and soon close by themselves; a file not written is a
+        // warning, which stays longer.
+        foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices))
+        {
+            _window.Notify(note, note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? "info" : "warning");
+        }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
         // ejected.
@@ -951,6 +970,16 @@ internal sealed partial class MachinePane : ScrollViewer
         if (ReferenceEquals(_session.Host, held)) { held.Resume(); }
     }
 
+    /// <summary>
+    ///  Pauses the machine, or lets it run on.
+    /// </summary>
+    internal void TogglePause()
+    {
+        if (!_session.Running) { return; }
+        _session.Host.TogglePause();
+        _window.Screen.Focus();
+    }
+
     // Stops the machine, keeping its changed disks and tapes in its recovery journal, and says which it kept, with Save
     // All, Review and Discard, as the extension's stop notice does.
     private async Task Stop()
@@ -1043,7 +1072,8 @@ internal sealed partial class MachinePane : ScrollViewer
                 [
                     ("Show It", () => _ = ShowSetAside(id)),
                     ("Discard", () => _ = DiscardSetAside(id, machine, files, revision)),
-                ]);
+                ],
+                about: id);
         }
     }
 
@@ -1057,6 +1087,7 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         // A machine put back whose last run did not end cleanly is offered; one left in place was offered already.
+        if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.ShowSetAside(id), keeping: true);
         if (!ReferenceEquals(_session.Host, before))
@@ -1537,7 +1568,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task StartMachine()
     {
         CatalogMachine? picked = await _window.PickMachine("Start Machine", _session.CatalogMachine, RecentMachines());
-        if (picked is not { } chosen) { return; }
+        if (picked is not { } chosen || !await RomsFor(MachineCatalog.Configuration(chosen))) { return; }
 
         // What it starts with: itself, or a file of the kind it takes, as the extension's second quick pick asks.
         IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(chosen);
@@ -1569,6 +1600,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 FileTypeFilter = Filters(with.Kind switch
                 {
                     StartKind.Disk => "Disk images",
+                    StartKind.HardDisk => "Hard disk images",
                     StartKind.Tape => "Tape images",
                     StartKind.Cartridge => "Cartridge images",
                     _ => "Executables",
@@ -1588,7 +1620,7 @@ internal sealed partial class MachinePane : ScrollViewer
         if (path is not null && !await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
         Try(() => configuration = MachineCatalog.Configuration(chosen, with.Kind, path));
-        if (configuration is null) { return; }
+        if (configuration is null || !await LeavesProgram(chosen.Label)) { return; }
         await Release("starting another machine", () =>
         {
             _session.Switch(configuration);
@@ -1703,7 +1735,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Title = $"Insert in {device.Info.Name}",
             AllowMultiple = false,
-            FileTypeFilter = Filters($"{device.Info.Name} images", InsertFormats(device)),
+            FileTypeFilter = [.. Filters($"{device.Info.Name} images", InsertFormats(device)), FilePickerFileTypes.All],
         });
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }

@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class BbcDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>, IControllerTarget
 {
     /// <summary>
     ///  The BBC Micro's code for £, which its character set shows in place of the backquote: SHIFT with the _ key.
@@ -35,6 +35,7 @@ internal sealed partial class BbcDebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly BbcMachine _machine;
+    private readonly JoystickPorts _joysticks;
     private BbcMosInput? _mosInput;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
@@ -49,9 +50,11 @@ internal sealed partial class BbcDebugTarget
         _machine = machine;
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
+        _joysticks = new(count: 2, first: 1, SetJoystick);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
+            ["retro/joystick"] = args => _joysticks.Request(args),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -65,6 +68,29 @@ internal sealed partial class BbcDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal BbcMachine Machine => _machine;
+
+    // The analogue port's joystick 1 is channels 1 and 2, and joystick 2 channels 3 and 4, each low for right and down.
+    // A Model A has no analogue port.
+    private void SetJoystick(int port, JoystickPosition stick)
+    {
+        if (_machine.Bus.Analogue is not { } analogue) { return; }
+        int channel = (port - 1) * 2;
+        analogue[channel] = Level(stick.X);
+        analogue[channel + 1] = Level(stick.Y);
+        analogue.Buttons = stick.Fire || stick.Second ? analogue.Buttons | port : analogue.Buttons & ~port;
+
+        static ushort Level(byte position) => position == 128 ? (ushort)0x8000 : (ushort)((255 - position) * 0x101);
+    }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _joysticks.ReadControllers();
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _joysticks.Dispose(); }
+        base.Dispose(disposing);
+    }
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette plays or records.

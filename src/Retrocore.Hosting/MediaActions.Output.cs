@@ -434,6 +434,11 @@ internal static partial class MediaActions
     internal static List<string> CommitCloseOutput(IEnumerable<IDevice> devices) => CloseOutput(devices);
 
     /// <summary>
+    ///  How the note of bytes held for no file as a machine goes away ends, which loses nothing the person asked for.
+    /// </summary>
+    internal const string WentToNoFile = " the machine sent went to no file.";
+
+    /// <summary>
     ///  Closes the files the machine's printers and serial ports send to, as the machine goes away.
     /// </summary>
     /// <param name="devices">The machine's devices.</param>
@@ -464,7 +469,7 @@ internal static partial class MediaActions
             if (device.Held.Length != 0)
             {
                 int held = device.Held.Length;
-                said.Add($"{device.Info.Name}: {held} {(held == 1 ? "byte" : "bytes")} the machine sent went to no file.");
+                said.Add($"{device.Info.Name}: {held} {(held == 1 ? "byte" : "bytes")}{WentToNoFile}");
             }
         }
 

@@ -342,13 +342,32 @@ internal sealed class ViewTree : Border
     internal static ContextMenu Menu(IReadOnlyList<IReadOnlyList<TreeAction>> groups)
     {
         ContextMenu menu = new();
+        Fill(menu, groups);
+        return menu;
+    }
+
+    /// <summary>
+    ///  Puts actions in a menu, in place of those it has.
+    /// </summary>
+    /// <param name="menu">The menu.</param>
+    /// <param name="groups">The groups, a separator between them.</param>
+    internal static void Fill(ContextMenu menu, IReadOnlyList<IReadOnlyList<TreeAction>> groups)
+    {
         List<Control> items = [];
         foreach (IReadOnlyList<TreeAction> group in groups.Where(group => group.Count != 0))
         {
             if (items.Count != 0) { items.Add(new Separator()); }
             foreach (TreeAction action in group)
             {
-                MenuItem item = new() { Header = action.Title, IsEnabled = action.Blocked is null };
+                MenuItem item = new()
+                {
+                    Header = action.Title,
+                    IsEnabled = action.Blocked is null,
+                    InputGesture = action.Keys
+                };
+
+                if (action.Keys is { Key: Key.Enter }) { item.TemplateApplied += (_, e) => NameEnter(e.NameScope); }
+
                 if (action.Blocked is { } reason)
                 {
                     ToolTip.SetTip(item, reason);
@@ -362,6 +381,12 @@ internal sealed class ViewTree : Border
         }
 
         menu.ItemsSource = items;
-        return menu;
+    }
+
+    // Avalonia calls Enter by its other name, Return.
+    private static void NameEnter(INameScope scope)
+    {
+        if (scope.Find<TextBlock>("PART_InputGestureText") is not { } keys) { return; }
+        keys.Text = keys.Text?.Replace("Return", "Enter", StringComparison.Ordinal);
     }
 }

@@ -229,10 +229,12 @@ internal sealed partial class MachinePane
     {
         CatalogMachine? picked = await _window.PickMachine("New Machine", _session.CatalogMachine, RecentMachines());
         if (picked is not { } chosen) { return; }
+        JsonObject configuration = MachineCatalog.Configuration(chosen);
+        if (!await RomsFor(configuration) || !await LeavesProgram(chosen.Label)) { return; }
 
         // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         MachineHost before = _session.Host;
-        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
+        await Release("switching machines", () => _session.Switch(configuration), keeping: _session.KeepsMachines);
         if (!ReferenceEquals(_session.Host, before)) { _window.Reveal(PaneView.Machine); }
     }
 
@@ -251,9 +253,87 @@ internal sealed partial class MachinePane
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }
+        if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.Show(path), keeping: true);
         if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+    }
+
+    // Whether the machine shown can go for another: one that is off can, and one that runs asks, as its program ends.
+    private async Task<bool> LeavesProgram(string? to)
+    {
+        if (!_session.Running) { return true; }
+        MachineHost host = _session.Host;
+        if (await _window.Ask(
+            $"{_session.Name} is running. Switch to {(to is null ? "another machine" : $"a new {to}")}? Its disks and tapes keep their changes, but the program running now ends.",
+            ["Switch"]) is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(host, _session.Host)) { return true; }
+        _window.Notify("The machine changed while you were asked, so nothing was switched.", "info");
+        return false;
+    }
+
+    // Whether a machine has the ROMs it needs, asking for the folder that has them when the SDK can't build them. The
+    // folder is kept, for this machine and any other whose ROMs are in it.
+    private async Task<bool> RomsFor(JsonObject configuration)
+    {
+        while (_session.MissingRoms(configuration) is { } missing)
+        {
+            string machine = MachineCatalog.Find(configuration)?.Label ?? "This machine";
+            if (await _window.Ask(
+                $"{machine} needs its ROM files, which Retrocore can't include. Choose the folder that has {missing}. It is remembered.",
+                ["Choose ROM Folder..."]) is null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = $"ROM Folder for {machine}",
+                AllowMultiple = false,
+            });
+
+            if (folders.Count == 0) { return false; }
+            if (folders[0].TryGetLocalPath() is not { } folder)
+            {
+                _window.Notify($"Cannot use {folders[0].Name}: only local folders are supported.");
+                return false;
+            }
+
+            if (_session.AddRomFolder(configuration, folder) is { } problem)
+            {
+                _window.Notify($"{folder} can't be used: {problem}.", "warning");
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Asks for a folder of ROM files, and keeps it when a machine that needs them has its own there.
+    /// </summary>
+    /// <returns>Whether it was kept.</returns>
+    internal async Task<bool> AddRomFolder()
+    {
+        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Add a Folder of ROM Files",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
+        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
+        if (found.Count == 0)
+        {
+            _window.Notify($"{folder} has no ROM files that a machine here needs.", "warning");
+            return false;
+        }
+
+        _window.Notify($"Found the ROM files for {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        return true;
     }
 
     // Open Machine File...: a machine file chosen from the system's file picker, shown.
@@ -285,9 +365,18 @@ internal sealed partial class MachinePane
         await ShowFromLibrary(local);
     }
 
-    // Save as Machine...: a recent quick start moved into the default data folder, under a name.
+    // Save as Machine...: a recent quick start moved into the default data folder, under a name. The one shown moves
+    // only while it is off, so when it runs that is asked first, and it stops once there is a name.
     private async Task SaveAsMachine(string path, string name)
     {
+        bool stops = Runs();
+        if (stops && await _window.Ask(
+            $"{name} must be stopped before it can be saved. Its disks and tapes keep their changes, but the program running now ends.",
+            ["Stop and Save"]) is null)
+        {
+            return;
+        }
+
         string? given = await _window.Input(
             "Save as Machine",
             "Machine name",
@@ -295,6 +384,12 @@ internal sealed partial class MachinePane
             text => string.IsNullOrWhiteSpace(text) ? "Enter a machine name." : null);
 
         if (given is null) { return; }
+        if (stops && Runs())
+        {
+            await Release("stopping", _session.Stop, keeping: true);
+            if (Runs()) { return; }
+        }
+
         string? moved = null;
         Try(() => moved = _session.SaveAsMachine(path, given.Trim()));
         if (moved is not null)
@@ -308,6 +403,8 @@ internal sealed partial class MachinePane
         }
 
         RefreshMachines();
+
+        bool Runs() => _session.Running && _session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, Path.GetFullPath(path));
     }
 
     // Offers to copy the images the machine shown uses from elsewhere into its own folder, so the folder is all of it.

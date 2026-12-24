@@ -9,7 +9,8 @@ using Retrocore.Machines.Macintosh;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's sources of the Macintoshes' ROMs, by the machine's id: <c>mac512k</c>, <c>macplus</c> or <c>macse</c>.
+///  The SDK's sources of the Macintoshes' ROMs, by the machine's id: <c>mac512k</c>, <c>macplus</c>, <c>macse</c> or
+///  <c>macsefdhd</c>.
 /// </summary>
 internal static class MacRomSources
 {
@@ -17,7 +18,8 @@ internal static class MacRomSources
     {
         ["mac512k"] = new(() => MacDebugTarget.AssembleRom64K(PathOf("Rom64K.asm"), model: 512)),
         ["macplus"] = new(() => MacDebugTarget.AssemblePlusRom(PathOf("PlusRom.asm"))),
-        ["macse"] = new(() => MacDebugTarget.AssembleSeRom(PathOf("SeRom.asm")))
+        ["macse"] = new(() => MacDebugTarget.AssembleSeRom(PathOf("SeRom.asm"))),
+        ["macsefdhd"] = new(() => MacDebugTarget.AssembleSeRom(PathOf("SeRom.asm"), fdhd: true))
     };
 
     /// <summary>
@@ -38,6 +40,7 @@ internal static class MacRomSources
         "mac512k" => MacModel.Mac512K,
         "macplus" => MacModel.MacPlus,
         "macse" => MacModel.MacSE,
+        "macsefdhd" => MacModel.MacSEFdhd,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, message: null)
     };
 

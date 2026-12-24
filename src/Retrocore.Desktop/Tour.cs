@@ -185,6 +185,17 @@ internal static class Tour
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Light; }
             }),
             ("10-settings", () => window.ShowView(PaneView.Settings)),
+
+            // Closed twice, as opening a disk or game with the pane already closed does, it opens as wide as it was.
+            ("10-settings-again", () =>
+            {
+                double width = window.PaneWidth;
+                window.ShowScreen();
+                window.ShowScreen();
+                window.Reveal(PaneView.Settings);
+                window.UpdateLayout();
+                Expect(window.PaneWidth == width, $"the pane opens {width} wide again, not {window.PaneWidth}");
+            }),
             ("10a-recent", () =>
             {
                 string[] recent = ["c64", "apple2-iie", "trs80-model1-level1", "atarist"];
@@ -308,6 +319,23 @@ internal static class Tour
 
                 session.Start();
             }),
+            ("11f2-paused", () =>
+            {
+                window.Pane.TogglePause();
+                Expect(session.Host.Paused, "the machine pauses");
+                session.Host.Pause();
+                session.Host.Resume();
+                ulong at = session.Host.CycleCount;
+                Thread.Sleep(100);
+                Expect(session.Host.CycleCount == at, "it stays paused after the app's own pauses");
+                window.Pane.TogglePause();
+            }),
+            ("11f3-settings", () =>
+            {
+                window.ShowView(PaneView.Settings);
+                Expect(ShowsText(window, "Controllers") && ShowsText(window, "ROM files"), "the settings have the controllers and folders");
+                Expect(window.Title?.EndsWith(session.Name, StringComparison.Ordinal) == true, "the title has the machine's name");
+            }),
             // A disk opened on its own starts a 64, which loads and runs its program; that crashes, as a game made for
             // the other video standard may, and the machine restarted as PAL loads it again.
             ("11g-open", () =>
@@ -320,6 +348,12 @@ internal static class Tour
                 Expect(window.Asking && session.Running && session.Host.KeyMapName != "c64", "a running machine is asked about before another takes its place");
                 window.CloseOverlays();
                 _ = window.Pane.OpenFile(game, ask: false);
+            }),
+            ("11g3-switch", () =>
+            {
+                Expect(window.Asking && session.Running, "ending the program running is asked about once");
+                window.GetVisualDescendants().OfType<FlatButton>()
+                    .First(button => button.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Switch")).Press();
             }),
             ("11h-opened", () =>
             {
@@ -341,6 +375,14 @@ internal static class Tour
                 Until(() => window.CrashText is not null, "the disk's program loads and runs again");
             }),
             ("11l-pal-crashed", () => Expect(window.CrashText?.Contains("try it as NTSC", StringComparison.Ordinal) == true, "the crash offers NTSC")),
+            ("11m-one-port", () =>
+            {
+                window.CloseOverlays();
+                JsonObject pal = session.Configuration;
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.ById("vic20") ?? throw new InvalidOperationException()));
+                Expect(window.Screen.JoystickPort == 0, "a VIC-20 has no port 2 for the 64's joystick keys");
+                session.Switch(pal);
+            }),
             ("12-fit", () =>
             {
                 window.ShowView(PaneView.Machine);

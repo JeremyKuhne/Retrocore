@@ -239,7 +239,7 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
     ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too. In the same way
-    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's.
+    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's and SE FDHD's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -271,13 +271,13 @@ internal sealed partial class MacDebugTarget
     private void AddRom(DebugInfo debug, string root)
     {
         string source = SourcePath(root, RomSource(_machine.Model));
-        if (_machine.Model.HasSuperDrives || !File.Exists(source)) { return; }
+        if (!File.Exists(source)) { return; }
 
         // The launch may have built it already, from the same folder.
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
         AssemblyResult result = BuiltRom ?? RomSource(_machine.Model) switch
         {
-            SeRomSource => AssembleSeRom(source),
+            SeRomSource => AssembleSeRom(source, _machine.Model.HasSuperDrives),
             PlusRomSource => AssemblePlusRom(source, PlusRomRevision(rom)),
             _ => AssembleRom64K(source, Rom64KModel(rom))
         };
@@ -323,11 +323,13 @@ internal sealed partial class MacDebugTarget
         AssembleRom(path, MacModel.Mac512K.RomSize, "MODEL", model);
 
     /// <summary>
-    ///  Assembles the SDK's source of the Macintosh SE's ROM where the ROM runs, at <c>$400000</c>.
+    ///  Assembles the SDK's source of the Macintosh SE's and SE FDHD's ROMs where the ROM runs, at <c>$400000</c>.
     /// </summary>
     /// <param name="path">The <c>SeRom.asm</c> source.</param>
+    /// <param name="fdhd">Whether to build the SE FDHD's ROM.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssembleSeRom(string path) => AssembleRom(path, MacModel.MacSE.RomSize);
+    internal static AssemblyResult AssembleSeRom(string path, bool fdhd = false) =>
+        AssembleRom(path, MacModel.MacSE.RomSize, "FDHD_ROM", fdhd ? 1 : 0);
 
     /// <summary>
     ///  Assembles the SDK's source of the firmware of the Macintosh SE's Apple Desktop Bus transceiver, whose words have
@@ -381,7 +383,7 @@ internal sealed partial class MacDebugTarget
     internal static AssemblyResult BuildRom(MacModel model, string? directory = null) =>
         Build(directory, RomSource(model), source => RomSource(model) switch
         {
-            SeRomSource => AssembleSeRom(source),
+            SeRomSource => AssembleSeRom(source, model.HasSuperDrives),
             PlusRomSource => AssemblePlusRom(source),
             _ => AssembleRom64K(source, model.Id == DebugMachines.Mac128K ? 128 : 512)
         });

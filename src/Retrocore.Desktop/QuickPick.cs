@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -97,6 +98,10 @@ internal static class QuickPick
         List<(QuickPickItem<T> Item, Border Row)> shown = [];
         int focused = -1;
 
+        // The group opened, or null for the first list, and the rows that stand for each group in it.
+        string? opened = null;
+        Dictionary<QuickPickItem<T>, string> groups = [];
+
         void Close(QuickPickItem<T>? picked)
         {
             if (done.Task.IsCompleted) { return; }
@@ -155,9 +160,63 @@ internal static class QuickPick
             if (!shown[index].Item.Separator) { Focus(index); }
         }
 
-        void Fill()
+        // Picks an item, or opens the group a row stands for.
+        void Choose(QuickPickItem<T> item)
+        {
+            if (!groups.TryGetValue(item, out string? group))
+            {
+                Close(item);
+                return;
+            }
+
+            opened = group;
+            Fill(from: null);
+        }
+
+        // Back from a group to the first list, with the group selected.
+        bool Back()
+        {
+            if (opened is not { } group || !string.IsNullOrWhiteSpace(filter.Text)) { return false; }
+            opened = null;
+            Fill(from: group);
+            return true;
+        }
+
+        // The rows to show: the opened group's, or the items in no group with a row for each group where its first is;
+        // while filtering, every item.
+        List<QuickPickItem<T>> Rows(bool searching)
+        {
+            groups.Clear();
+            if (searching) { return [.. items]; }
+            if (opened is not null) { return [.. items.Where(item => item.Group == opened)]; }
+            List<QuickPickItem<T>> rows = [];
+            foreach (QuickPickItem<T> item in items)
+            {
+                if (item.Group is not { } group)
+                {
+                    rows.Add(item);
+                }
+                else if (!groups.ContainsValue(group))
+                {
+                    QuickPickItem<T> row = new()
+                    {
+                        Label = group,
+                        Description = $"{items.Count(other => other.Group == group)}",
+                        DescriptionIcon = "chevron-right",
+                    };
+
+                    groups.Add(row, group);
+                    rows.Add(row);
+                }
+            }
+
+            return rows;
+        }
+
+        void Fill(string? from)
         {
             string query = filter.Text?.Trim() ?? "";
+            List<QuickPickItem<T>> items = Rows(searching: query.Length != 0);
             list.Children.Clear();
             shown.Clear();
             bool Matches(QuickPickItem<T> item) => query.Length == 0
@@ -191,18 +250,24 @@ internal static class QuickPick
                 {
                     if (!e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) { return; }
                     e.Handled = true;
-                    Close(item);
+                    Choose(item);
                 };
             }
 
             focused = -1;
-            int start = query.Length == 0 ? shown.FindIndex(entry => entry.Item.Picked) : -1;
+            int start = -1;
+            if (query.Length == 0)
+            {
+                start = shown.FindIndex(entry => from is null ? entry.Item.Picked : groups.GetValueOrDefault(entry.Item) == from);
+            }
+
             if (start < 0) { start = shown.FindIndex(entry => !entry.Item.Separator); }
             if (start >= 0) { Focus(start); }
         }
 
-        filter.TextChanged += (_, _) => Fill();
-        filter.KeyDown += (_, e) =>
+        filter.TextChanged += (_, _) => Fill(from: null);
+        // Before the text box, which takes Left and Backspace itself.
+        filter.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             switch (e.Key)
             {
@@ -219,17 +284,22 @@ internal static class QuickPick
                     for (int step = 0; step < 10; step++) { Move(-1); }
                     break;
                 case Key.Enter:
-                    if (focused >= 0 && !shown[focused].Item.Separator) { Close(shown[focused].Item); }
+                    if (focused >= 0 && !shown[focused].Item.Separator) { Choose(shown[focused].Item); }
+                    break;
+                case Key.Right when focused >= 0 && groups.ContainsKey(shown[focused].Item):
+                    Choose(shown[focused].Item);
+                    break;
+                case Key.Left or Key.Back when Back():
                     break;
                 case Key.Escape:
-                    Close(picked: null);
+                    if (!Back()) { Close(picked: null); }
                     break;
                 default:
                     return;
             }
 
             e.Handled = true;
-        };
+        }, RoutingStrategies.Tunnel);
 
         shade.PointerPressed += (_, e) =>
         {
@@ -237,7 +307,7 @@ internal static class QuickPick
             Close(picked: null);
         };
 
-        Fill();
+        Fill(from: null);
         Dispatcher.UIThread.Post(() => filter.Focus(), DispatcherPriority.Input);
         return done.Task;
     }

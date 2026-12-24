@@ -264,7 +264,11 @@ ROOT_DIRECTORY = 2
 ;; version, and entries that code outside the ROM can use.
 RomHeader:
     ; The sum of the words after this long, which <SumRom> checks.
+    .if FDHD_ROM
+    .dbyt $B306, $E171
+    .else
     .dbyt $B2E3, $62A8
+    .endif
     .dbyt (RomStart + ResetEntry - RomHeader) >> 16, (RomStart + ResetEntry - RomHeader) & $FFFF
 
     ; The version: ROM type 2, version $76.
@@ -300,8 +304,13 @@ ResetEntry:
 ROM_SUMS = RomStart + $30
 .assert * = ROM_SUMS, "The sums are where the self-test looks for them."
 RomSums:
+    .if FDHD_ROM
+    .dbyt $00B2, $47B1
+    .dbyt $00BE, $73A8
+    .else
     .dbyt $00B2, $2351
     .dbyt $00BF, $7673
+    .endif
     .res 8
 
 ;; Starts the computer: the self-test, which goes on to <StartMemory>.

@@ -90,7 +90,7 @@ internal sealed partial class MachinePane
         HardwareRow? model = hardware.FirstOrDefault(row => row.Id == "model");
         string name = _session.Name;
         bool unsaved = ShownIsUnsaved();
-        string state = !running ? "off" : host.Stopped is not null ? "crashed" : "running";
+        string state = !running ? "off" : host.Stopped is not null ? "crashed" : host.Paused ? "paused" : "running";
         string tooltip = (model is null ? "" : $"**{Tip.Escape(model.Name)}**: {Tip.Escape(model.Value)}\n\n{Tip.Escape(model.Description)}\n\n")
             + (!running
                 ? $"*{Tip.Escape(name)}* · Off"
@@ -482,7 +482,7 @@ internal sealed partial class MachinePane
         {
             Title = "Insert a Cartridge",
             AllowMultiple = false,
-            FileTypeFilter = Filters("Cartridges", MachineCatalog.Media(catalog).Cartridges),
+            FileTypeFilter = [.. Filters("Cartridges", MachineCatalog.Media(catalog).Cartridges), FilePickerFileTypes.All],
         });
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await PutInCartridge(host, path); }
@@ -519,6 +519,20 @@ internal sealed partial class MachinePane
 
     private IReadOnlyList<Expansion> Addable(IReadOnlyList<HardwareRow> hardware) =>
         ExpansionCatalog.For(_session.Host.KeyMapName, _session.CatalogMachine?.Choices ?? [], _session.Configuration, hardware);
+
+    // An Apple II's Disk II, the drives nearly all its software came on, or null when it can't have one.
+    private Expansion? UsualDrives(IReadOnlyList<HardwareRow> hardware) =>
+        Addable(hardware).FirstOrDefault(expansion => expansion.Card?.Action == "addDiskII");
+
+    /// <summary>
+    ///  Adds the drives a machine with none usually has, in the slot they usually go in.
+    /// </summary>
+    internal void AddDrives()
+    {
+        if (_session.Running || UsualDrives(_session.Host.Hardware()) is not { Card: { } card } drives) { return; }
+        string? row = drives.Places.FirstOrDefault(place => place.Suggested)?.Row;
+        if (row is not null) { _ = Send(args => _session.Hardware(row, args), card.Args()); }
+    }
 
     /// <summary>
     ///  Opens the list of what can be added.

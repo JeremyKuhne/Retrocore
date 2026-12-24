@@ -1,10 +1,15 @@
 ; retrocore: style=strict
-;; Macintosh Plus and SE ROMs: the disk's driver, its calls ($417D28-$4185AB and $434678-$434F45)
+;; Macintosh Plus and SE ROMs: the disk's driver, its calls ($417D28-$4185AB, $434678-$434F45 and $434678-$435111)
 ;;
 ;; The driver .Sony, resource 'DRVR' 4, for up to two drives of 400 or 800 KB and up to four of the Hard Disk 20 or its
 ;; kind, or in the Macintosh SE three and two. This part opens the driver, takes its calls, and goes through the tracks
 ;; of a read or a write. PlusRom.SonyDrives.asm has the drives' lines, motors and heads, PlusRom.SonySectors.asm the
-;; bytes on the disk, and PlusRom.HardDisk20.asm the hard disks.
+;; bytes on the disk, PlusRom.SonyWriting.asm and PlusRom.SonyFormatting.asm the writing of them, and
+;; PlusRom.HardDisk20.asm the hard disks.
+;;
+;; The Macintosh SE FDHD's driver, with `.if` <FDHD_ROM>, also takes disks of 720 KB and 1.4 MB, in the module
+;; SeRom.MfmSectors.asm, by the SWIM (SeRom.SwimDrives.asm). It is in two parts far from each other in the ROM
+;; (<FarCall>).
 ;;
 ;; The driver doesn't loop until a head has settled or a motor is up to speed. It keeps its place in <DiskResume>, has
 ;; the <TimeManager> call it back, and returns to whoever called it (<WaitWithTimer>). So a routine that waits must not
@@ -99,6 +104,10 @@
     ERRORS = $FA + SE_ROM * $42
     ;; Other than 0 if there is one hard disk that can't have another one behind it.
     SINGLE_HARD_DISK = $FC + SE_ROM * $42
+    .if FDHD_ROM
+    ;; Other than 0 if one of the drives is a SuperDrive, and the disk controller a SWIM.
+    HAS_SUPER_DRIVE = $13F
+    .endif
     ;; The number of the sector that is under the heads.
     SECTOR = $FE + SE_ROM * $42
     ;; Other than 0 if the other sectors of the track go into the cache as they go by.
@@ -131,34 +140,43 @@
     ;; for the upper one, 3 for the disk drive at the connector, and then the hard disks there.
     DRIVES = $16C
     .endif
+    .if FDHD_ROM
+    ;; Where the icons are that the places in <DriveDescriptions> count from: <DriveDescriptions> itself, unless a
+    ;; program changes it.
+    ICONS = $178
+    ;; Bit 7 is set if the disk controller is a SWIM.
+    HAS_SWIM = $17C
+    ;; Bit 7 is set while the SWIM is the ISM (`Ism`), and clear while it is the <Iwm>.
+    IS_ISM = $17D
+    .endif
     ;; The <DriveRecord>s of the four hard disks, or two in the Macintosh SE, <DriveRecord::HARD_DISK_SIZE> bytes each.
-    HARD_DISKS = $128 + SE_ROM * $50
+    HARD_DISKS = $128 + SE_ROM * $50 + FDHD_ROM * 6
     ;; Where <GetDiskState> goes on.
-    AFTER_STATE = $198 + SE_ROM * $34
+    AFTER_STATE = $198 + SE_ROM * $34 + FDHD_ROM * 6
     ;; The message for the hard disk, or from it: a <DiskMessage>.
-    MESSAGE = $19C + SE_ROM * $34
+    MESSAGE = $19C + SE_ROM * $34 + FDHD_ROM * 6
     ;; How many bytes of the caller's buffer go into a message, or come from it: a long.
-    BUFFER_BYTES = $1B6 + SE_ROM * $34
+    BUFFER_BYTES = $1B6 + SE_ROM * $34 + FDHD_ROM * 6
     ;; What went wrong last with a hard disk: a long. After <TRANSFER_FAILED> its first byte is one of <HardDiskError>,
     ;; and for an answer to something else what the hard disk sent follows; after <STATUS_FAILED> it is what is from
     ;; <DiskMessage::STATUS> on.
-    HARD_DISK_ERROR = $1BA + SE_ROM * $34
+    HARD_DISK_ERROR = $1BA + SE_ROM * $34 + FDHD_ROM * 6
     ;; How it went wrong: <STATUS_FAILED> or <TRANSFER_FAILED>.
-    ERROR_KIND = $1BE + SE_ROM * $34
+    ERROR_KIND = $1BE + SE_ROM * $34 + FDHD_ROM * 6
     ;; What has been tried after an error: <RESET_BIT> and <ANSWER_BIT>, or $FF.
-    RETRIED = $1BF + SE_ROM * $34
+    RETRIED = $1BF + SE_ROM * $34 + FDHD_ROM * 6
     ;; How long to wait for a hard disk before looking again, in tenths of a millisecond, and how often to look yet:
     ;; words.
-    POLL_TIME = $1C0 + SE_ROM * $34
-    POLLS_LEFT = $1C2 + SE_ROM * $34
+    POLL_TIME = $1C0 + SE_ROM * $34 + FDHD_ROM * 6
+    POLLS_LEFT = $1C2 + SE_ROM * $34 + FDHD_ROM * 6
     ;; Where what a hard disk says of itself goes on after the message: 44 bytes of its maker's.
     ;; Also: Manuf_Reserved (MACDCD)
-    MAKERS_BYTES = $1C4 + SE_ROM * $34
+    MAKERS_BYTES = $1C4 + SE_ROM * $34 + FDHD_ROM * 6
     ;; The hard disk's icon and its mask.
     ;; Also: Icon (MACDCD)
-    ICON = $1F0 + SE_ROM * $34
+    ICON = $1F0 + SE_ROM * $34 + FDHD_ROM * 6
     ;; How many bytes the variables have.
-    SIZE = $310 + SE_ROM * $34
+    SIZE = $310 + SE_ROM * $34 + FDHD_ROM * 6
 .endenum
 
 ;; What the driver keeps of a drive, as offsets. The status call gives its first 22 bytes to a program.
@@ -170,7 +188,8 @@
     ;; Also: writeProt (INSIDEMAC3)
     PROTECTED = 2
     ;; Whether a disk is in the drive: 0 for none, <DISK_IN_DRIVE>, <DISK_USED>, or more for one that can't be ejected.
-    ;; Below 0, a disk has just been ejected, and <WatchDrives> doesn't look at the drive before it has counted up to 0.
+    ;; In the Macintosh SE FDHD more is also for a disk whose format can't be used, which is looked at again. Below 0, a
+    ;; disk has just been ejected, and <WatchDrives> doesn't look at the drive before it has counted up to 0.
     ;; Also: diskinPlace (INSIDEMAC3)
     DISK = 3
     ;; Whether there is such a drive: 1, or $FF if there isn't.
@@ -191,6 +210,16 @@
     ;; How many errors the drive has had.
     ;; Also: diskErrs (INSIDEMAC3)
     ERRORS = $14
+    .if FDHD_ROM
+    ;; Bit 7 is set if the drive is a SuperDrive and the disk controller a SWIM.
+    SUPER_DRIVE = $16
+    ;; Bit 7 is set if the disk is written in MFM: <DISK_BLOCK_BYTES> a sector without tags, sectors that count from 1,
+    ;; and as many of them on every track.
+    MFM = $17
+    ;; Bit 7 is set if the disk is one of high density, for 1.4 MB. This is the high byte of
+    ;; <DriveRecord::SPEED_CHANGES>, but only a drive of 400 KB uses that one.
+    HIGH_DENSITY = $18
+    .endif
     ;; How often its speed had to be corrected.
     SPEED_CHANGES = $18
     ;; The drive's five <ZoneSpeed>s, one for every 16 tracks.
@@ -224,7 +253,8 @@
 .enum DiskControl
     ;; Reads the whole disk, to check that it can be read.
     VERIFY = 5
-    ;; Formats the disk. The first of <IoParam::CONTROL_PARAMETERS> is 1 for one side.
+    ;; Formats the disk. The first of <IoParam::CONTROL_PARAMETERS> is 1 for one side. In the Macintosh SE FDHD it
+    ;; is the number of a format in the list of the status call 6, from 1 on, or 0 for the usual one.
     FORMAT = 6
     ;; Ejects the disk.
     EJECT = 7
@@ -240,14 +270,28 @@
     ;; Gets the icon of a disk drive's disks, or a hard disk's icon, in the same way. *Inside Macintosh*, Volume V, has
     ;; this call and the last one the other way round.
     MEDIA_ICON = 22
-    ;; Gets what kind of drive it is, a long. The low byte is 2 for 400 KB, 3 for 800 KB and 7 for a hard disk, and bits
-    ;; 8 to 11 are set for one outside, on the SCSI bus, not to be taken out, and not the first of its kind.
+    ;; Gets what kind of drive it is, a long. The low byte is 2 for 400 KB, 3 for 800 KB, 4 for a SuperDrive on a SWIM
+    ;; and 7 for a hard disk, and bits 8 to 11 are set for one outside, on the SCSI bus, not to be taken out, and not
+    ;; the first of its kind.
     DRIVE_INFO = 23
     .endif
 .endenum
 
 ;; The status call that gets a drive's record.
 DRIVE_STATUS = 8
+.if FDHD_ROM
+
+;; The status call that lists the formats that the drive can give its disk. The first of <IoParam::CONTROL_PARAMETERS>
+;; is how many entries of eight bytes there is room for, and a long after it their address; the first gets how many of
+;; them are filled. An entry has the number of blocks, a long, and another long: its high byte has bit 7 set if the
+;; tracks, sides and sectors that follow say something, bit 6 for the format that the disk has, bit 4 for one of high
+;; density, and in bits 0 to 3 the sides, then the number of sectors on a side, and last the number of tracks, a word.
+LIST_FORMATS = 6
+
+;; The status call that says what there is for MFM disks: a long with <DriveRecord::SUPER_DRIVE>, <DriveRecord::MFM>,
+;; <DriveRecord::HIGH_DENSITY> and <DiskVariable::HAS_SWIM>.
+CONTROLLER_STATUS = 10
+.endif
 
 ;; The most drives: 2 for disks and 4 hard disks, or in the Macintosh SE 3 and 2. Then, the last disk drive and the
 ;; first hard disk.
@@ -276,6 +320,15 @@ TAG_BYTES = 12
 ;; The bytes of a sector in the cache, and of the whole cache.
 CACHED_SECTOR_BYTES = TAG_BYTES + DISK_BLOCK_BYTES
 CACHE_BYTES = MOST_SECTORS * CACHED_SECTOR_BYTES
+.if FDHD_ROM
+
+;; The bytes of the cache when there is a SuperDrive, whose disks have up to 18 sectors on a side.
+MFM_CACHE_BYTES = HIGH_DENSITY_SECTORS * CACHED_SECTOR_BYTES
+
+;; How long the driver leaves an MFM disk alone between two sectors, in place of <DiskVariable::SECTOR_TIME>: 7.5
+;; milliseconds.
+MFM_SECTOR_TIME = 75
+.endif
 
 ;; The high word of <MemTop> of a Macintosh that is too small for the cache: it takes more memory than 128 KB, at least
 ;; the next 64 KB.
@@ -296,6 +349,11 @@ ONE_SIDED_FORMAT = $1F
 ;; How many vectors the driver has from <MeasureSpeedVector> on, and from <SelectDriveVector> on.
 DISK_VECTORS = 15
 HARD_DISK_VECTORS = 3
+.if FDHD_ROM
+
+;; How many vectors there are from <FindMfmAddressVector> on.
+MFM_VECTORS = 3
+.endif
 
 ;; When <WatchDrives> runs first, in ticks.
 WATCH_START_TICKS = 30
@@ -319,6 +377,49 @@ ERASE_TIME = 7
 ;; The calls that <SonyDriver> takes.
 DISK_CALLS = RomDriver::READS | RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
 
+;; Calls a routine that is in the other part of the driver. Only the Macintosh SE FDHD's ROM has two parts, often too
+;; far from each other for a relative call, which goes through the jumps in `Far` instead.
+;; Parameters:
+;;   name = the routine's name in `Far`
+;;   routine = the routine, if it has another name
+.macro FarCall name, routine
+    .if FDHD_ROM
+        bsr.w Far::name
+    .else
+        .ifblank routine
+            bsr.w name
+        .else
+            bsr.w routine
+        .endif
+    .endif
+.endmacro
+
+;; Calls a routine that is near, but that only the Macintosh SE FDHD's ROM calls with a short branch.
+;; Parameters: routine = the routine
+.macro NearCall routine
+    .if FDHD_ROM
+        bsr routine
+    .else
+        bsr.w routine
+    .endif
+.endmacro
+
+;; Goes to a routine that is in the other part of the driver, in the same way as <FarCall>.
+;; Parameters:
+;;   name = the routine's name in `Far`
+;;   routine = the routine, if it has another name
+.macro FarJump name, routine
+    .if FDHD_ROM
+        bra.w Far::name
+    .else
+        .ifblank routine
+            bra.w name
+        .else
+            bra.w routine
+        .endif
+    .endif
+.endmacro
+
     .if SE_ROM
     RomBlock 8, SonyDriver, SoundDriver
     .else
@@ -339,14 +440,23 @@ SonyDriver:
 .endproc
 
 ;; The routines whose addresses go into the vectors, as words from here: <DISK_VECTORS> from <MeasureSpeedVector> on,
-;; and then <HARD_DISK_VECTORS> from <SelectDriveVector> on.
+;; and then <HARD_DISK_VECTORS> from <SelectDriveVector> on. The Macintosh SE FDHD has `MFM_VECTORS` more.
 DiskVectors:
+    .if FDHD_ROM
+    .dbyt MeasureSpeed - DiskVectors, TransferDisk - DiskVectors, Far::FindAddress - DiskVectors
+    .dbyt Far::ReadSectorData - DiskVectors, WriteSectorData - DiskVectors, MoveHeads - DiskVectors
+    .dbyt Far::PreparePolling - DiskVectors, FindTrack0 - DiskVectors, ControlDisk - DiskVectors
+    .else
     .dbyt MeasureSpeed - DiskVectors, TransferDisk - DiskVectors, FindAddress - DiskVectors
     .dbyt ReadSectorData - DiskVectors, WriteSectorData - DiskVectors, MoveHeads - DiskVectors
     .dbyt PreparePolling - DiskVectors, FindTrack0 - DiskVectors, ControlDisk - DiskVectors
+    .endif
     .dbyt WaitWithTimer - DiskVectors, TransferTrack - DiskVectors, FindSpeeds - DiskVectors
     .dbyt SetDriveLine - DiskVectors, SetTrackSpeed - DiskVectors, NibbleTable - DiskVectors
     .dbyt ChooseDrive - DiskVectors, SendCommandToDisk - DiskVectors, ResetHardDisk - DiskVectors
+    .if FDHD_ROM
+    .dbyt FindMfmAddress::Find - DiskVectors, ReadMfmSector::Read - DiskVectors, WriteMfmSector::Write - DiskVectors
+    .endif
 
 ;; What the variables from <DiskVariable::READ_TRIES> to <DiskVariable::EJECTED> start with.
 DiskConstants:
@@ -382,7 +492,7 @@ DiskConstants:
     ; The hard disks have a driver of their own in the unit table, and it is this one.
     movea.l [UTableBase].w,a2
     move.l [~DISK_DRIVER * 4,a2],[~HARD_DISK_DRIVER * 4,a2]
-    move.b #1,[DeviceEntry::REQUESTS + 1,a1] ; the queue's version
+    move.b #1 + FDHD_ROM * 1,[DeviceEntry::REQUESTS + 1,a1] ; the queue's version
 
     ; Nothing else uses the driver before it is open.
     st [DiskVariable::BUSY,a0]
@@ -397,6 +507,9 @@ DiskConstants:
     cmpi.w #LAST_DRIVE_NUMBER,d0
     ble NextNumber
     .endif
+    .if FDHD_ROM
+    bsr.w Far::SetIcons
+    .endif
     movea.l a0,a2
 
     ; The vectors.
@@ -408,6 +521,11 @@ DiskConstants:
     lea [SelectDriveVector].w,a1
     moveq #HARD_DISK_VECTORS - 1,d1
     bsr CopyVectors
+    .if FDHD_ROM
+    moveq #MFM_VECTORS - 1,d1
+    lea [FindMfmAddressVector].w,a1
+    bsr CopyVectors
+    .endif
 
     ; The variables' values, and the tasks.
     st [DiskVariable::UNUSED,a2]
@@ -426,7 +544,11 @@ DiskConstants:
 
     ; Looks behind the last drive, with the record of the last hard disk. A hard disk that answers there too can't have
     ; others behind it, so it is the only one.
+    .if FDHD_ROM
+    bsr.w FindSwim
+    .else
     movea.l [DiskVariables].w,a1
+    .endif
     move.w #LAST_DRIVE_NUMBER + 1,[DiskVariable::DRIVE,a1]
     bsr.w SelectDrive
     bsr.w CheckHardDisk
@@ -448,7 +570,11 @@ DiskConstants:
     cmpi.w #FIRST_HARD_DISK,d2
     ble LookAtDrive
     tst.b [DiskVariable::SINGLE_HARD_DISK,a1]
+    .if FDHD_ROM
+    bmi.w DriveDone
+    .else
     bmi DriveDone
+    .endif
     LookAtDrive:
     .if SE_ROM
     tst.b [Iwm::MOTOR_OFF,a0]
@@ -474,6 +600,19 @@ DiskConstants:
     moveq #DriveLine::OWN_SPEED,d0
     bsr.w ReadDriveLine
     smi [DriveRecord::OWN_SPEED,a1,d1.w]
+    .if FDHD_ROM
+
+    ; A SuperDrive answers <DriveLine::OWN_SPEED> by its disk, so this one says more.
+    moveq #DriveLine::SUPER_DRIVE,d0
+    bsr.w ReadDriveLine
+    bpl DriveKnown
+    st [DriveRecord::OWN_SPEED,a1,d1.w]
+    tst.b [DiskVariable::HAS_SWIM,a1]
+    bpl DriveKnown
+    st [DriveRecord::SUPER_DRIVE,a1,d1.w]
+    st [DiskVariable::HAS_SUPER_DRIVE,a1]
+    DriveKnown:
+    .endif
     moveq #DISK_DRIVER,d3
     AddToQueue:
     .if SE_ROM
@@ -481,8 +620,13 @@ DiskConstants:
     ; The disk drives that there are get the numbers from 1 on, without gaps: exchanges this one's with the next
     ; number's. A hard disk keeps its own.
     lea [DiskVariable::DRIVES,a1],a1
+    .if FDHD_ROM
+    add.w d5,d5
+    add.w d2,d2
+    .else
     lsl.w #1,d5
     lsl.w #1,d2
+    .endif
     move.w [0,a1,d2.w],d0
     swap d0
     move.w [0,a1,d5.w],d0
@@ -599,7 +743,17 @@ DiskConstants:
 ;; routines from here. A word of 0 ends the table. In the Macintosh SE it is the other way round, first the routine for
 ;; a disk drive, and it has the calls too that need no drive.
 ControlTable:
-    .if SE_ROM
+    .if FDHD_ROM
+    .dbyt CONTROL_KILL, EndKill - ControlTable, EndKill - ControlTable
+    .dbyt DiskControl::VERIFY, StartVerifyDisk - ControlTable, StartVerifyHardDisk - ControlTable
+    .dbyt DiskControl::FORMAT, StartFormatDisk - ControlTable, StartFormatHardDisk - ControlTable
+    .dbyt DiskControl::EJECT, EjectDisk - ControlTable, EjectHardDisk - ControlTable
+    .dbyt DiskControl::SET_TAGS, SetTagBuffer - ControlTable, SetTagBuffer - ControlTable
+    .dbyt DiskControl::SET_CACHE, SetCache - ControlTable, SetCache - ControlTable
+    .dbyt DiskControl::ICON, Far::GetDriveIcon - ControlTable, GetDiskIcon - ControlTable
+    .dbyt DiskControl::MEDIA_ICON, Far::GetMediaIcon - ControlTable, GetDiskIcon - ControlTable
+    .dbyt DiskControl::DRIVE_INFO, Far::GetDriveInfo - ControlTable, Far::GetDriveInfo - ControlTable
+    .elseif SE_ROM
     .dbyt CONTROL_KILL, EndKill - ControlTable, EndKill - ControlTable
     .dbyt DiskControl::VERIFY, StartVerifyDisk - ControlTable, StartVerifyHardDisk - ControlTable
     .dbyt DiskControl::FORMAT, StartFormatDisk - ControlTable, StartFormatHardDisk - ControlTable
@@ -629,7 +783,11 @@ ControlTable:
 .proc ControlDisk
     .if SE_ROM
     bsr.w FindRequestDrive
+    .if FDHD_ROM
+    bne Installed
+    .else
     bne.w Installed
+    .endif
     tst.b [DriveRecord::INSTALLED,a1,d1.w]
     bpl Installed
     moveq #ERROR_NO_DRIVE,d0
@@ -639,11 +797,17 @@ ControlTable:
     lea [ControlTable,pc],a3
     movea.l a3,a4
     NextCode:
+    .if FDHD_ROM
+    move.w [a3]+,d2
+    .else
     move.w [a3],d2
+    .endif
     beq NoSuchCall
     cmp.w [IoParam::CONTROL_CODE,a0],d2
     bne NextEntry
+    .if FDHD_ROM = 0
     addq.w #2,a3
+    .endif
     cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
     blt GoTo
     addq.w #2,a3
@@ -652,7 +816,7 @@ ControlTable:
     tst.w d0
     jmp [a4]
     NextEntry:
-    addq.w #6,a3
+    addq.w #6 - FDHD_ROM * 2,a3
     bra NextCode
     NoSuchCall:
     moveq #ERROR_CONTROL,d0
@@ -668,13 +832,13 @@ ControlTable:
 ;; <DiskControl::FORMAT> of a disk drive: goes to <FormatDisk> if there is such a drive.
 .proc StartFormatDisk
     bne.w EndDiskCall::End
-    bra.w FormatDisk
+    FarJump FormatDisk
 .endproc
 
 ;; <DiskControl::VERIFY> of a disk drive: goes to <VerifyDisk> if there is such a drive.
 .proc StartVerifyDisk
     bne.w EndDiskCall::End
-    bra.w VerifyDisk
+    FarJump VerifyDisk
 .endproc
 
 ;; Sets the buffer for tags: <DiskControl::SET_TAGS>.
@@ -711,7 +875,7 @@ ControlTable:
     move.b [a0]+,d0
     beq SetUse
     bpl Wanted
-    bsr.w FreeCache
+    NearCall FreeCache
     bra SetUse
     Wanted:
     tst.l [DiskVariable::CACHE,a1]
@@ -719,6 +883,12 @@ ControlTable:
     cmpi.w #SMALL_MEMORY,[MemTop].w
     ble SetUse
     move.l #CACHE_BYTES,d0
+    .if FDHD_ROM
+    tst.b [DiskVariable::HAS_SUPER_DRIVE,a1]
+    bpl SizeKnown
+    move.l #MFM_CACHE_BYTES,d0
+    SizeKnown:
+    .endif
     Trap NewPtr, IN_SYSTEM | CLEAR
     bne SetUse
     move.l a0,[DiskVariable::CACHE,a1]
@@ -792,19 +962,60 @@ ControlTable:
     .if SE_ROM
     bne.w EndDiskCall::End
     .endif
+    .if FDHD_ROM
+
+    ; If there is a disk, the heads go to the last track first, a second time if they had to find track 0.
+    tst.b [DriveRecord::DISK,a1,d1.w]
+    ble HeadsMoved
+    bsr.w TurnMotorOn::AndWait
+    moveq #TRACKS - 1,d6
+    bsr.w GoToTrack
+    bgt HeadsMoved
+    beq MoveHeadsAgain
+    bsr.w GoToTrack0
+    bmi HeadsMoved
+    MoveHeadsAgain:
+    moveq #TRACKS - 1,d6
+    bsr.w GoToTrack
+    HeadsMoved:
+    .endif
     bsr.w ForgetCachedTrack
     moveq #0,d0
     bsr.w TurnMotorOff
     bsr.w SelectDrive
+    .if FDHD_ROM
+    moveq #DriveLine::NO_DISK,d0
+    bsr.w ReadDriveLine
+    bpl HasDisk
+    moveq #0,d0
+    bsr.w TurnMotorOff
+    bra IsOut
+    HasDisk:
+    .endif
     move.w #EJECT_DELAY,d0
     bsr.w StartWait
     moveq #DriveCommand::EJECT,d0
     bsr.w SetDriveLine
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bpl StrobeByIwm
+    move.b #IsmPhase::DIRECTIONS | IsmPhase::STROBE | IsmPhase::ALL_LINES,[Ism::WRITE_PHASE,a0]
+    bra StrobeIsOn
+    StrobeByIwm:
+    .endif
     tst.b [Iwm::STROBE_ON,a0]
+    StrobeIsOn:
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
     bmi Watched
     move.w [DiskVariable::EJECT_TIME,a1],d0
     bsr.w StartWait
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bpl EndByIwm
+    move.b #IsmPhase::DIRECTIONS | IsmPhase::ALL_LINES,[Ism::WRITE_PHASE,a0]
+    bra IsOut
+    EndByIwm:
+    .endif
     tst.b [Iwm::STROBE_OFF,a0]
     Ejected:
     .if SE_ROM
@@ -818,7 +1029,15 @@ ControlTable:
 
     ; A drive that regulates its speed itself needs no long pulse, and the driver looks whether the disk is out.
     Watched:
+    .if FDHD_ROM
+    tst.b [DiskVariable::IS_ISM,a1]
+    bpl PulseByIwm
+    move.b #IsmPhase::DIRECTIONS | IsmPhase::ALL_LINES,[Ism::WRITE_PHASE,a0]
+    bra PulseEnded
+    PulseByIwm:
+    .endif
     tst.b [Iwm::STROBE_OFF,a0]
+    PulseEnded:
     moveq #EJECT_LOOKS - 1,d3
     LookAgain:
     move.w #EJECT_LOOK_TIME,d0
@@ -862,6 +1081,169 @@ ControlTable:
 .endproc
 .endif
 
+.if FDHD_ROM
+;; The status calls: each one's code and its routine from here, words. A word of 0 ends the table.
+StatusTable:
+    .dbyt LIST_FORMATS, ListFormats - StatusTable
+    .dbyt DRIVE_STATUS, GetDriveStatus - StatusTable
+    .dbyt CONTROLLER_STATUS, GetController - StatusTable
+    .dbyt 0
+
+;; The driver's status calls, those of <StatusTable>.
+;; In: a0 = the request, an <IoParam>
+.proc DiskStatus
+    moveq #ERROR_STATUS,d0
+    lea [StatusTable,pc],a3
+    movea.l a3,a4
+    bra NextCode
+    NextEntry:
+    addq.w #2,a3
+    NextCode:
+    move.w [a3]+,d2
+    beq Done
+    cmp.w [IoParam::CONTROL_CODE,a0],d2
+    bne NextEntry
+    bsr.w FindRequestDrive
+    bne Done
+
+    ; The routines start with D0 as this error, and the flags for the drive being there.
+    moveq #ERROR_NO_DRIVE,d0
+    tst.b [DriveRecord::INSTALLED,a1,d1.w]
+    lea [IoParam::CONTROL_PARAMETERS,a0],a0
+    adda.w [a3],a4
+    jsr [a4]
+    Done:
+    bra.w EndDiskCall::End
+.endproc
+
+;; The status call <DRIVE_STATUS>: gives the first <STATUS_WORDS> of the drive's <DriveRecord>.
+;; In: a0 = where they go, a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; Out: d0 = 0, a0 = after the words, a1 = after them in the record
+;; Keeps: d1-d7, a2-a7
+.proc GetDriveStatus
+    moveq #STATUS_WORDS,d0
+    adda.w d1,a1
+    NextWord:
+    move.w [a1]+,[a0]+
+    subq.w #1,d0
+    bgt NextWord
+    rts
+.endproc
+
+;; The status call <LIST_FORMATS>.
+;; In: a0 = the request's parameters, a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 =
+;;   <ERROR_NO_DRIVE>, negative = set if there is no such drive, zero = clear
+;; Out: d0 = 0, or <ERROR_NO_DRIVE>, <ERROR_NO_DISK> or <ERROR_PARAMETERS>, a word, d2-d3, a0, a2 = changed
+;; Keeps: d1, d4-d7, a1, a3-a7
+.proc ListFormats
+    ble Checked
+    moveq #ERROR_NO_DISK,d0
+    cmpi.b #DISK_USED,[DriveRecord::DISK,a1,d1.w]
+    blt Checked
+    moveq #ERROR_PARAMETERS,d0
+    move.w [a0],d2
+    Checked:
+    ble Return
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    blt DiskDrive
+
+    ; A hard disk has one format, all of its blocks, and nothing to say of its tracks.
+    move.l [DriveRecord::BLOCKS_LOW,a1,d1.w],d0
+    swap d0
+    move.w #1,[a0]+
+    movea.l [a0],a0
+    move.l d0,[a0]+
+    move.l #1 << THIS_FORMAT_BIT,[a0]+
+    bra Listed
+
+    ; D3 is how many formats there are, and D0 the number of the one that the disk has, from 0.
+    DiskDrive:
+    lea [FormatList,pc],a2
+    moveq #1,d3
+    moveq #0,d0
+    tst.b [DriveRecord::TWO_HEADS,a1,d1.w]
+    bpl CountKnown
+    move.b [DriveRecord::TWO_SIDED,a1,d1.w],d0
+    neg.b d0
+    moveq #2,d3
+    tst.b [DriveRecord::SUPER_DRIVE,a1,d1.w]
+    bpl CountKnown
+    moveq #3,d3
+    tst.b [DriveRecord::MFM,a1,d1.w]
+    bpl CountKnown
+    moveq #2,d0
+    tst.b [DriveRecord::HIGH_DENSITY,a1,d1.w]
+    bpl CountKnown
+    lea [HighDensityFormat,pc],a2
+    moveq #0,d0
+    moveq #1,d3
+    CountKnown:
+    cmp.w d3,d2
+    ble RoomKnown
+    move.w d3,d2
+    RoomKnown:
+    move.w d2,[a0]+
+    subq.w #1,d2
+    move.w d2,d3
+    sub.w d0,d3
+    movea.l [a0],a0
+    NextFormat:
+    move.l [a2]+,[a0]+
+    move.l [a2]+,d0
+    cmp.w d2,d3
+    bne Store
+    bset #THIS_FORMAT_BIT,d0
+    Store:
+    move.l d0,[a0]+
+    dbf d2,NextFormat
+    Listed:
+    moveq #0,d0
+    Return:
+    rts
+.endproc
+
+;; Of a format's second long, set for the one that the disk has.
+THIS_FORMAT_BIT = 30
+
+;; Writes a format of <LIST_FORMATS>: its blocks, and how they are on the disk.
+;; Parameters:
+;;   sides = how many sides it has
+;;   density = <FORMAT_HIGH_DENSITY> for one that can only be on a disk of high density, or else 0
+;;   sectors = how many sectors a side of a track has, or 10 for the mean of 12 to 8
+.macro DiskFormat sides, density, sectors
+    .dbyt 0, (sides) * (sectors) * TRACKS
+    .byte FORMAT_PLACES | (density) | (sides), sectors
+    .dbyt TRACKS
+.endmacro
+
+;; Of a format's second long, in its first byte: the tracks, sides and sectors say something.
+FORMAT_PLACES = $80
+
+;; Of that byte, a format for disks of high density.
+FORMAT_HIGH_DENSITY = $10
+
+;; The formats of a disk that isn't one of high density: 400 and 800 KB, and 720 KB for a SuperDrive.
+FormatList:
+    DiskFormat 1, 0, 10
+    DiskFormat 2, 0, 10
+    DiskFormat 2, 0, MFM_SECTORS
+
+;; The format of a disk of high density.
+HighDensityFormat:
+    DiskFormat 2, FORMAT_HIGH_DENSITY, HIGH_DENSITY_SECTORS
+
+;; The status call <CONTROLLER_STATUS>.
+;; In: a0 = where the long goes, a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; Out: d0 = 0
+;; Keeps: d1-d7, a0-a7
+.proc GetController
+    move.l [DriveRecord::SUPER_DRIVE,a1,d1.w],d0
+    move.b [DiskVariable::HAS_SWIM,a1],d0
+    move.l d0,[a0]
+    moveq #0,d0
+    rts
+.endproc
+.else
 ;; The driver's status call: gives the first <STATUS_WORDS> of the drive's <DriveRecord>.
 ;; In: a0 = the request, an <IoParam>, whose <IoParam::CONTROL_CODE> is <DRIVE_STATUS>
 .proc DiskStatus
@@ -879,6 +1261,7 @@ ControlTable:
     bgt NextWord
     bra.w EndDiskCall::End
 .endproc
+.endif
 
 ;; Marks the driver as busy, and finds the drive of a request.
 ;; In: a0 = the request, an <IoParam>
@@ -891,7 +1274,11 @@ ControlTable:
     move.w [IoParam::VOLUME,a0],d0
     beq NoDrive
     cmpi.w #LAST_DRIVE_NUMBER,d0
+    .if FDHD_ROM
+    bhi NoDrive
+    .else
     bgt NoDrive
+    .endif
     move.w [DiskVariable::DRIVE,a1],[DiskVariable::LAST_DRIVE,a1]
     move.w d0,[DiskVariable::DRIVE,a1]
     bsr.w PointToDrive::Record
@@ -920,7 +1307,17 @@ ControlTable:
     move.w d3,[DiskVariable::CALL,a1]
     moveq #ERROR_NO_DRIVE,d0
     tst.b [DriveRecord::INSTALLED,a1,d1.w]
+    .if FDHD_ROM
+    bmi.w End
+    .else
     bmi End
+    .endif
+    .if FDHD_ROM
+    tst.b [DiskVariable::HAS_SWIM,a1]
+    bpl ChipRight
+    bsr.w ChooseDiskChip
+    ChipRight:
+    .endif
     bsr.w SelectDrive
     .if SE_ROM
     cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
@@ -933,6 +1330,9 @@ ControlTable:
     bsr.w ReadDriveLine
     bpl DiskThere
     clr.b [DriveRecord::DISK,a1,d1.w]
+    .if FDHD_ROM
+    move.b #IsmMode::MOTOR_ON,[Ism::CLEAR_MODE,a0]
+    .endif
     tst.b [Iwm::MOTOR_OFF,a0]
     moveq #ERROR_NO_DISK,d0
     bra End
@@ -942,7 +1342,14 @@ ControlTable:
 
     ; A disk that hasn't been used yet: finds track 0 and the drive's speeds, and whether the disk is protected. The
     ; disk counts as one-sided until one of its sectors is found. So if a write comes before any read, it goes to the
-    ; place where a one-sided disk has the block.
+    ; place where a one-sided disk has the block. The Macintosh SE FDHD finds out before that whether it is an MFM disk.
+    .if FDHD_ROM
+    clr.b [DriveRecord::MFM,a1,d1.w]
+    tst.b [DiskVariable::HAS_SWIM,a1]
+    bpl ChipIsIwm
+    bsr.w ChooseDiskChip
+    ChipIsIwm:
+    .endif
     bsr.w TurnMotorOn
     bsr.w GoToTrack0
     bmi MotorOffNow
@@ -951,8 +1358,14 @@ ControlTable:
     moveq #DriveLine::WRITABLE,d0
     bsr.w ReadDriveLine
     spl [DriveRecord::PROTECTED,a1,d1.w]
+    .if FDHD_ROM
+    clr.b [DriveRecord::TWO_SIDED,a1,d1.w]
+    move.b #DISK_USED,[DriveRecord::DISK,a1,d1.w]
+    bra.w FindDiskFormat
+    .else
     move.b #DISK_USED,[DriveRecord::DISK,a1,d1.w]
     clr.b [DriveRecord::TWO_SIDED,a1,d1.w]
+    .endif
     CheckWrite:
     bsr.w CheckReading
     beq SpinUp
@@ -993,6 +1406,10 @@ ControlTable:
     move.l [DeviceEntry::POSITION,a2],d0
     moveq #DISK_BLOCK_SHIFT,d7
     lsr.l d7,d0
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d1.w]
+    bmi.w FindMfmSector
+    .endif
     moveq #0,d4
     tst.b [DriveRecord::TWO_SIDED,a1,d1.w]
     beq Sized
@@ -1111,10 +1528,20 @@ ControlTable:
     ; Which of the sectors are in the cache? D7 is a block's bytes, and A4 a sector's place in the cache.
     move.l d5,d2
     and.l [DiskVariable::CACHED_SECTORS,a1],d2
+    .if FDHD_ROM
+    beq.w RestFromDisk
+    .else
     beq RestFromDisk
+    .endif
     moveq #2,d7
     asl.l #8,d7
     move.w d4,d0
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d1.w]
+    bpl FromZero
+    subq.w #1,d0
+    FromZero:
+    .endif
     mulu #CACHED_SECTOR_BYTES,d0
     movea.l [DiskVariable::CACHE,a1],a4
     adda.w d0,a4
@@ -1284,7 +1711,7 @@ ControlTable:
     ; Finds its address: D1 is its track, D2 its number, and D3 its format.
     NextAddress:
     move.w d1,d6
-    bsr.w ReadAddress
+    FarCall ReadAddress
     bmi.w TransferFailed
     cmp.w [DiskVariable::TRACK,a1],d1
     bne.w WrongTrack
@@ -1300,17 +1727,33 @@ ControlTable:
     bne.w PassSector
 
     ; It isn't wanted, but isn't in the cache yet. A program's own routine for sectors can't be used for that.
+    .if FDHD_ROM
+    lea [Far::ReadSectorData,pc],a0
+    .else
     lea [ReadSectorData,pc],a0
+    .endif
     cmpa.l [ReadSectorVector].w,a0
     sne [DiskVariable::FILLS_CACHE,a1]
     bne.w PassSector
     move.w d2,d1
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bpl FromZero
+    subq.w #1,d2
+    FromZero:
+    .endif
     mulu #CACHED_SECTOR_BYTES,d2
     movea.l [DiskVariable::CACHE,a1],a0
     adda.l d2,a0
     adda.w #TAG_BYTES,a0
-    bsr.w ReadSector
+    FarCall ReadSector
+    .if FDHD_ROM
+    bsr.w PointToDrive::Record
+    move.w d1,d6
+    tst.w d0
+    .else
     movea.l [DiskVariables].w,a1
+    .endif
     spl [DiskVariable::FILLS_CACHE,a1]
     bmi CacheRead
 
@@ -1319,6 +1762,12 @@ ControlTable:
     move.w [DiskVariable::SECTOR,a1],d2
     movea.l [DiskVariable::CACHE,a1],a0
     move.w d2,d1
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bpl PlaceFromZero
+    subq.w #1,d1
+    PlaceFromZero:
+    .endif
     mulu #CACHED_SECTOR_BYTES,d1
     adda.l d1,a0
     lea [BufTgFNum].w,a2
@@ -1332,6 +1781,12 @@ ControlTable:
     bset #NO_PAUSE_BIT,[DiskPauses].w
     bne NoPause
     move.w [DiskVariable::SECTOR_TIME,a1],d0
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bpl TimeKnown
+    moveq #MFM_SECTOR_TIME,d0
+    TimeKnown:
+    .endif
     bsr.w StartDiskTimer
     bsr.w FinishPolling
     bsr.w WaitWithTimer::Return
@@ -1380,7 +1835,7 @@ ControlTable:
     bmi.w TransferFailed
     bra SectorDone
     ReadIt:
-    bsr.w ReadSector
+    FarCall ReadSector
     bmi.w TransferFailed
     movea.l [DiskVariables].w,a1
     move.l [DiskVariable::TAG_BUFFER,a1],d0
@@ -1410,21 +1865,36 @@ ControlTable:
     bsr CheckReading
     beq NoPauseNow
     tst.l d4
+    .if FDHD_ROM
+    bne PauseIfGcr
+    .else
     bne Pause
+    .endif
 
     ; The track's last sector is written. The heads mustn't move while the erase head is still on.
-    bsr.w FinishPolling
+    NearCall FinishPolling
     moveq #ERASE_TIME,d0
     bsr.w StartWait
     bra Go
+    .if FDHD_ROM
+    PauseIfGcr:
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bmi NoPauseNow
+    .endif
     Pause:
     move.w [DiskVariable::SECTOR_TIME,a1],d0
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bpl PauseKnown
+    moveq #MFM_SECTOR_TIME,d0
+    PauseKnown:
+    .endif
     bsr.w StartDiskTimer
-    bsr.w FinishPolling
+    NearCall FinishPolling
     bsr.w WaitWithTimer::Return
     bra Go
     NoPauseNow:
-    bsr.w FinishPolling
+    NearCall FinishPolling
     andi #LET_INTERRUPTS,sr
     Go:
     move.l d4,d0
@@ -1497,6 +1967,12 @@ ControlTable:
 .proc PassSector
     movea.l [DiskVariables].w,a1
     move.w [DiskVariable::SECTOR_TIME,a1],d0
+    .if FDHD_ROM
+    tst.b [DriveRecord::MFM,a1,d6.w]
+    bpl TimeKnown
+    moveq #MFM_SECTOR_TIME,d0
+    TimeKnown:
+    .endif
     bsr.w StartDiskTimer
     bsr FinishPolling
     bsr.w WaitWithTimer::Return

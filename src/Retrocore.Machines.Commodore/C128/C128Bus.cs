@@ -117,6 +117,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     private bool _cia2Interrupt;
     private readonly double _mainsHertz;
     private double _mainsPhase;
+
+    // The keyboard's version when the CIAs' inputs were last set; a joystick's change makes it an old one.
     private int _keyboardVersion;
 
     // What CIA 1 pulls on the fast serial bus through its drivers: DATA from SP and SRQ from CNT, while FSDIR is high.
@@ -213,6 +215,34 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///  Gets the keyboard: the 64's matrix, the 128's keys on K0-K2, and CAPS LOCK.
     /// </summary>
     public C128Keyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low, the
+    ///  keyboard's rows: up, down, left, right and the fire button, as on the 64.
+    /// </summary>
+    public CommodoreJoystick Joystick1
+    {
+        get;
+        set
+        {
+            field = value;
+            _keyboardVersion = Keyboard.Version - 1;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 2, which pull CIA 1's port A lines 0-4 low, the
+    ///  keyboard's columns, as on the 64.
+    /// </summary>
+    public CommodoreJoystick Joystick2
+    {
+        get;
+        set
+        {
+            field = value;
+            _keyboardVersion = Keyboard.Version - 1;
+        }
+    }
 
     /// <summary>
     ///  Gets the levels XSCAN drives on the keyboard's K0-K2 lines, in bits 0-2.
@@ -741,14 +771,19 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
-    ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
-    ///  bus's, after pulling its lines as CIA 2's PA3-PA5 drive them, through PA6 (CLK) and PA7 (DATA), as on the 64.
+    ///  Sets the levels the CIAs read from outside: the keyboard's and the joysticks', through both of CIA 1's ports,
+    ///  and the serial bus's, after pulling its lines as CIA 2's PA3-PA5 drive them, through PA6 (CLK) and PA7 (DATA), as on the 64.
     /// </summary>
     /// <param name="lightPen">Whether to move the VIC-IIe's light pen pin too, which a peek does not.</param>
     internal void UpdateInputs(bool lightPen = true)
     {
-        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput, _keyLines);
-        Cia1.PortAInput = Keyboard.Main.ReadColumns(Cia1.PortBOutput);
+        // Each stick pulls its port's lines low, which the matrix carries to the other port as a key would.
+        byte stick1 = (byte)~((int)Joystick1 & 0x1F);
+        byte stick2 = (byte)~((int)Joystick2 & 0x1F);
+        byte columns = (byte)(Cia1.PortAOutput & stick2);
+        byte rows = (byte)(Cia1.PortBOutput & stick1);
+        Cia1.PortBInput = (byte)(Keyboard.ReadRows(columns, _keyLines) & stick1);
+        Cia1.PortAInput = (byte)(Keyboard.Main.ReadColumns(rows) & stick2);
 
         // The VIC-IIe's light pen pin is CIA 1's PB4, as on the 64.
         if (lightPen)

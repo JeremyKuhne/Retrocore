@@ -13,11 +13,11 @@ namespace Retrocore.Media.Floppy;
 ///   Each track's captures are decoded in FM at 4 and 2 microsecond cells and MFM at 2 and 1, which cover 5¼- and
 ///   8-inch disks in both densities and high-density disks in MFM. A drive that turns at 360 rpm, as a 1.2 MB one
 ///   does, reads the cells of a disk recorded at 300 in 5/6 of their time, so its captures are decoded at those too.
-///   Of the passes in one density, the one that reads the most sectors is kept. A track's sectors are its revolutions'
-///   together: a sector is one copy a revolution read, matched to the others by its ID and its place on the track; the
-///   first copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, the first read
-///   on a tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field
-///   followed, is left out and counted (<see cref="FluxTrack"/>).
+///   Of the passes in one density, the one that reads the most ID fields with good CRCs is kept. A track's sectors are
+///   its revolutions' together: a sector is one copy a revolution read, matched to the others by its ID and its place
+///   on the track; the first copy whose data CRC matched is taken, and when none did, the copy most revolutions agree
+///   on, the first read on a tie, which reads with a CRC error. An ID field that never read with a good CRC, or that
+///   no data field followed, is left out and counted (<see cref="FluxTrack"/>).
 ///  </para>
 ///  <para>
 ///   A drive of 80 tracks steps twice for each track of a 40-track disk, so the disk's track 1 is where it reads its

@@ -132,7 +132,7 @@ public sealed class ScpImage
     /// <param name="image">The file's bytes, which the image keeps.</param>
     /// <returns>The image.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The image is not SCP, is not of a floppy disk, or is cut short.
+    ///  The image is not SCP, is not of a floppy disk, or is damaged or cut short.
     /// </exception>
     public static ScpImage Read(byte[] image)
     {
@@ -148,6 +148,7 @@ public sealed class ScpImage
             throw new InvalidDataException($"The SCP image has times of {image[9]} bits, not 16.");
         }
 
+        if (image[5] == 0) { throw new InvalidDataException("The SCP image has no revolutions, so it is damaged."); }
         ScpImage scp = new(image);
         long flux = 0;
         for (int entry = 0; entry < TableEntries; entry++) { flux += scp.Check(entry); }
@@ -172,6 +173,8 @@ public sealed class ScpImage
             if (Offset(entry) == 0 || (HasHalfTracks && entry % 2 != 0)) { continue; }
             int track = entry;
             List<double> index = [];
+
+            // Without the index the durations are of made-up pulses, at the drive's nominal speed, so nothing is given.
             if (StartsAtIndex)
             {
                 // The capture starts at a pulse, and each revolution's duration is the time to the next.
@@ -184,10 +187,9 @@ public sealed class ScpImage
                 }
             }
 
-            double duration = (double)Field(entry, 0, 0) * BaseTickNanoseconds / TickNanoseconds;
             yield return new(entry / 2, entry % 2, TickNanoseconds, () => Intervals(track))
             {
-                RevolutionTicks = duration > 0 ? duration : null,
+                RevolutionTicks = index is [_, > 0, ..] ? index[1] : null,
                 IndexTicks = index,
                 IsLoop = Revolutions == 1,
             };

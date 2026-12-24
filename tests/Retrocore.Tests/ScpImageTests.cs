@@ -74,8 +74,8 @@ public class ScpImageTests
     [DataRow(2)]
     public void ReadsAFieldAcrossTheIndex(int revolutions)
     {
-        // The index is in the middle of the fifth sector or so, a cell after a transition: the next time counts from the
-        // one before the index, but the first is from the index itself, as nothing before it was read.
+        // The index is in the middle of the fifth sector or so, a cell after a transition. The first time of
+        // the first revolution is from the index, and that of the second from the transition before it, a cell longer.
         List<byte> cells = Fm(0, 0).Cells;
         int middle = cells.Count / 2;
         while (cells[middle - 1] != 0 || cells[middle - 2] == 0) { middle++; }
@@ -139,6 +139,22 @@ public class ScpImageTests
     }
 
     /// <summary>
+    ///  A revolution that was not read from the index has only the drive's nominal duration, so that is not used.
+    /// </summary>
+    [TestMethod]
+    public void MeasuresARevolutionWithoutTheIndex()
+    {
+        byte[] image = Scp(revolutions: 1, (0, Fm(0, 0)));
+        image[8] = 0;
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(Header + 4), 166_666_667 / 25);
+
+        FluxCapture capture = ScpImage.Read(image).Captures().Should().ContainSingle().Subject;
+        capture.RevolutionTicks.Should().BeNull();
+        capture.IndexTicks.Should().BeEmpty();
+        FluxImage.Decode(image, "SCP").Tracks.Should().Equal([new FluxTrack(0, 0, 10, 0, 0, 0)]);
+    }
+
+    /// <summary>
     ///  A 40-track disk read by a drive of 80 tracks has its own track numbers, though each is at twice its number.
     /// </summary>
     [TestMethod]
@@ -183,6 +199,7 @@ public class ScpImageTests
         Refuse(new byte[4000], "*not SCP*");
         Refuse(With(8, FromIndex | Extended), "*hard disk or a tape*");
         Refuse(With(9, 8), "*8 bits*");
+        Refuse(With(5, 0), "*no revolutions*");
 
         // A table entry past the image, after a good one.
         Refuse(With(0x10 + 7, 0x7F), "*entry 1*");

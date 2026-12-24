@@ -28,8 +28,8 @@ internal sealed record FluxCapture(int Cylinder, int Side, double TickNanosecond
     public IReadOnlyList<double> IndexTicks { get; init; } = [];
 
     /// <summary>
-    ///  Gets whether the capture is one revolution that loops on itself, so a field can go across its end. What
-    ///  <see cref="RevolutionTicks"/> has past the last transition is the start of the first interval's next pass.
+    ///  Gets whether the capture is one revolution that loops on itself, so a field can go across its end. The time
+    ///  from the last transition to the end of <see cref="RevolutionTicks"/> comes before the first interval's.
     /// </summary>
     public bool IsLoop { get; init; }
 }

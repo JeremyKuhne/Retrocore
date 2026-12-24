@@ -104,8 +104,9 @@ async function runPool(tasks, concurrency) {
             results.push(res);
             const status = res.ok ? "PASS" : `FAIL (exit ${res.code})`;
             console.log(`${status} ${res.name} (${res.seconds.toFixed(1)}s)`);
-            if (!res.ok && res.output.trim()) {
-                console.error(`--- Output from ${res.name} ---\n${res.output.trim()}\n--- End ${res.name} ---`);
+            if (res.output.trim()) {
+                const log = res.ok ? console.log : console.error;
+                log(`--- Output from ${res.name} ---\n${res.output.trim()}\n--- End ${res.name} ---`);
             }
         }
     });

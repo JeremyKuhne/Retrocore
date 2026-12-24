@@ -1,9 +1,10 @@
 # Plans which build targets, .NET test classes, debug adapter scripts, samples and editor tests a change affects
 # (tools/Select-CiPlan.mjs). Pull requests run a scoped single-TFM build and only the affected domains, with
 # parallelized .NET parts (tools/Select-TestPart.mjs) and parallel DAP/sample runners (tools/Run-CiTasks.mjs) sharing
-# one build artifact. Pushes to main, merge_group, workflow_dispatch, PRs labeled ci:full, and core/build changes run
-# the full suite. Tests that need external ROM dumps or disks report inconclusive. Whether fresh clones of a retrocore
-# new project and of the adventure sample build is checked by fresh-clone.yml, run by hand.
+# one build artifact. Pushes to main, merge_group, workflow_dispatch, PRs labeled ci:full (takes effect on the next
+# push), and core/build changes run the full suite. Tests that need external ROM dumps or disks report inconclusive.
+# Whether fresh clones of a retrocore new project and of the adventure sample build is checked by fresh-clone.yml, run
+# by hand.
 
 name: CI
 
@@ -383,7 +384,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs: [plan, dotnet-build, dotnet-tests, debug-adapter-tests, sample-tests]
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() }}
     steps:
       - name: Require plan and every selected test job to pass
         env:

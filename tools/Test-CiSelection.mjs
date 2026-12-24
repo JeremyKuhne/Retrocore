@@ -79,7 +79,8 @@ test("transitive machine dependency (S100 -> Altair + Imsai) includes dependent 
     assert.equal(plan.dotnetTestMode, "scoped");
     assert.ok(plan.dapScripts.includes("tools/Test-AltairDap.mjs"));
     assert.ok(plan.dapScripts.includes("tools/Test-ImsaiDap.mjs"));
-    assert.equal(plan.dapScripts.length, 2);
+    assert.ok(plan.dapScripts.includes("tools/Test-InterruptHitsDap.mjs"));
+    assert.equal(plan.dapScripts.length, 3);
 });
 
 test("CPU ISA txt change triggers extension grammar tests and dependent machines", () => {
@@ -151,11 +152,35 @@ test("single heavy test file (ProjectLaunchTests) caps part count to 1", () => {
     assert.deepEqual(plan.dotnetTestParts, [1]);
 });
 
-test("leaf machine .asm ROM edit includes SdkDocumentationTests and HistoricalNameTests", () => {
+test("leaf machine .asm ROM edit includes SdkDocumentationTests, HistoricalNameTests and ProjectHeaderTests", () => {
     const plan = computeCiPlan({ files: ["src/Retrocore.Machines.Ti99/Roms/Console.asm"] });
     assert.equal(plan.mode, "scoped");
     assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.SdkDocumentationTests"));
     assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.HistoricalNameTests"));
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.ProjectHeaderTests"));
+});
+
+test("M6502 Processor.cs edit includes globally-imported ProcessorTests", () => {
+    const plan = computeCiPlan({ files: ["src/Retrocore.Cpu.M6502/Processor.cs"] });
+    assert.equal(plan.mode, "scoped");
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.ProcessorTests"));
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.ProcessorFunctionalTests"));
+});
+
+test("csproj edit forces multi-TFM build", () => {
+    const plan = computeCiPlan({ files: ["src/Retrocore.Machines.Ti99/Retrocore.Machines.Ti99.csproj"] });
+    assert.equal(plan.singleTfm, false);
+});
+
+test(".vscode/launch.json triggers editor-tests", () => {
+    const plan = computeCiPlan({ files: [".vscode/launch.json"] });
+    assert.equal(plan.runEditorTests, true);
+    assert.equal(plan.buildScope, "debug");
+});
+
+test("TestLocalData.cs triggers full .NET test suite", () => {
+    const plan = computeCiPlan({ files: ["tests/Retrocore.Tests/TestLocalData.cs"] });
+    assert.equal(plan.dotnetTestMode, "full");
 });
 
 test("sample edit triggers sample-reading .NET tests", () => {

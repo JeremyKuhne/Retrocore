@@ -89,7 +89,7 @@ const CORE_DOTNET_PROJECTS = new Set([
     "Retrocore.Input"
 ]);
 
-// Core projects whose changes affect the VS Code language server / debug host tested by editor-tests.
+// Projects whose changes affect the VS Code language server / debug host or machines launched by editor-tests.
 const EDITOR_IMPACTING_PROJECTS = new Set([
     "Retrocore.Core",
     "Retrocore.Assembler",
@@ -98,7 +98,11 @@ const EDITOR_IMPACTING_PROJECTS = new Set([
     "Retrocore.Hosting",
     "Retrocore.Debug",
     "Retrocore.Generators",
-    "Retrocore.Machines.Apple2"
+    "Retrocore.Machines.Apple2",
+    "Retrocore.Machines.Trs80",
+    "Retrocore.Machines.Coco",
+    "Retrocore.Machines.Acorn",
+    "Retrocore.Machines.Commodore"
 ]);
 
 // Per-leaf-project domain metadata: class-name prefixes (in addition to namespace/using matching),
@@ -116,7 +120,7 @@ const DOMAIN_MAP = {
     },
     "Retrocore.Machines.Altair": {
         prefixes: ["Altair", "Solos"],
-        dap: ["tools/Test-AltairDap.mjs"],
+        dap: ["tools/Test-AltairDap.mjs", "tools/Test-InterruptHitsDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.Alto": {
@@ -127,7 +131,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Apple1": {
         prefixes: ["Apple1"],
         dap: ["tools/Test-Apple1Dap.mjs", "tools/Test-Apple1BasicDap.mjs"],
-        samples: []
+        samples: ["adventure", "portable"]
     },
     "Retrocore.Machines.Apple2": {
         prefixes: ["Apple2", "AppleSoft", "DiskII", "Disk35", "Dos33", "ProDos", "SoftCard", "SuperSerial", "Grappler", "IntegerBasic", "LanguageCard", "Mockingboard", "SuperDrive", "A2r"],
@@ -141,7 +145,7 @@ const DOMAIN_MAP = {
             "tools/Test-Memory.mjs",
             "tools/Test-BlockMediaDap.mjs"
         ],
-        samples: ["adventure", "portable", "basic-menu"]
+        samples: ["adventure", "portable", "portable-z80", "basic-menu"]
     },
     "Retrocore.Machines.Apple2gs": {
         prefixes: ["Apple2gs", "Adb"],
@@ -151,7 +155,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Apple3": {
         prefixes: ["Apple3", "Sos", "BusinessBasic"],
         dap: ["tools/Test-Apple3Dap.mjs", "tools/Test-SoftCard3Dap.mjs", "tools/Test-BusinessBasicDap.mjs"],
-        samples: []
+        samples: ["adventure", "portable"]
     },
     "Retrocore.Machines.Atari": {
         prefixes: ["Atari", "Antic", "Gtia", "Pokey", "Sio"],
@@ -165,7 +169,7 @@ const DOMAIN_MAP = {
     },
     "Retrocore.Machines.Coco": {
         prefixes: ["Coco", "Dragon", "RsDos"],
-        dap: ["tools/Test-CocoDap.mjs"],
+        dap: ["tools/Test-CocoDap.mjs", "tools/Test-InterruptHitsDap.mjs"],
         samples: ["portable-6809", "basic-menu-coco"]
     },
     "Retrocore.Machines.Coleco": {
@@ -183,7 +187,8 @@ const DOMAIN_MAP = {
             "tools/Test-C64Dap.mjs",
             "tools/Test-C64BasicDap.mjs",
             "tools/Test-C128Dap.mjs",
-            "tools/Test-C128BasicDap.mjs"
+            "tools/Test-C128BasicDap.mjs",
+            "tools/Test-InterruptHitsDap.mjs"
         ],
         samples: ["adventure", "portable", "basic-menu-commodore"]
     },
@@ -224,7 +229,13 @@ const DOMAIN_MAP = {
     },
     "Retrocore.Machines.Trs80": {
         prefixes: ["Trs80", "Trsdos", "Newdos", "Level1", "Level2"],
-        dap: ["tools/Test-Trs80Dap.mjs", "tools/Test-Trs80Model3Dap.mjs"],
+        dap: [
+            "tools/Test-Trs80Dap.mjs",
+            "tools/Test-Trs80Model3Dap.mjs",
+            "tools/Test-Breakpoints.mjs",
+            "tools/Test-InterruptHitsDap.mjs",
+            "tools/Test-Memory.mjs"
+        ],
         samples: ["adventure", "portable-z80", "basic-menu-trs80"]
     },
     "Retrocore.Machines.Trs80Model100": {
@@ -235,7 +246,7 @@ const DOMAIN_MAP = {
     "Retrocore.Cpu.Alto": { prefixes: ["Alto"], dap: [], samples: [] },
     "Retrocore.Cpu.Cop400": { prefixes: ["Cop400"], dap: [], samples: [] },
     "Retrocore.Cpu.I8080": { prefixes: ["I8080", "Cpu8080", "Z80"], dap: [], samples: [] },
-    "Retrocore.Cpu.M6502": { prefixes: ["M6502", "Cpu6502", "Opcode"], dap: [], samples: [] },
+    "Retrocore.Cpu.M6502": { prefixes: ["M6502", "Cpu6502", "Opcode", "Processor"], dap: [], samples: [] },
     "Retrocore.Cpu.M6800": { prefixes: ["M6800", "Cpu6800", "Hd6301"], dap: [], samples: [] },
     "Retrocore.Cpu.M68000": { prefixes: ["M68000", "Cpu68000"], dap: [], samples: [] },
     "Retrocore.Cpu.M6809": { prefixes: ["M6809", "Hd6309", "Cpu6809"], dap: [], samples: [] },
@@ -276,7 +287,8 @@ function requiresMultiTfm(path) {
     return path === "Directory.Build.props"
         || path === "Directory.Build.targets"
         || path === "global.json"
-        || path === "Retrocore.slnx";
+        || path === "Retrocore.slnx"
+        || path.endsWith(".csproj");
 }
 
 // Pure non-code documentation or metadata files that do not affect any CI test.
@@ -285,7 +297,6 @@ function isPureNonCodeFile(path) {
     if (path.startsWith(".claude/skills/retrocore-native-assembly/")) return false;
     if (path.startsWith("docs/")) return true;
     if (path.startsWith(".claude/")) return true;
-    if (path.startsWith(".vscode/")) return true;
     if (path === ".github/workflows/fresh-clone.yml" || path === ".github/workflows/preview.yml") return true;
     return path === "README.md"
         || path === "AGENTS.md"
@@ -301,6 +312,7 @@ function affectsExtensionGrammar(path) {
     if (path === "src/Retrocore.Debug/Project/project-1.schema.json") return true;
     if (path.startsWith("src/Retrocore.Basic/")) return true;
     if (path === "src/Retrocore.Machines.Acorn/Roms/Basic/Assembler.asm") return true;
+    if (path === "src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm") return true;
     if (/^src\/Retrocore\.Cpu\.[^/]+\/.*(Isa\.txt|OpcodeTables\.txt)$/.test(path)) return true;
     return false;
 }
@@ -483,7 +495,7 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
             runExtensionGrammarTests = true;
         }
 
-        if (file.startsWith("extension/")) {
+        if (file.startsWith("extension/") || file.startsWith(".vscode/")) {
             runEditorTests = true;
             needDebugBuild = true;
             continue;
@@ -509,6 +521,8 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
                 for (const s of ALL_SAMPLES) samples.add(s);
                 for (const s of ALL_PROJECT_DAP_SCRIPTS) projectDapScripts.add(s);
                 runToolPack = true;
+                runExtensionGrammarTests = true;
+                runEditorTests = true;
                 continue;
             }
             if (project in DOMAIN_MAP) {
@@ -584,16 +598,23 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
             } else if (sampleName === "project") {
                 projectDapScripts.add("tools/Test-ProjectDap.mjs");
                 runToolPack = true;
+                runExtensionGrammarTests = true;
+                runEditorTests = true;
             } else {
-                // Other samples (6809, z80, atari, bbc, coco, etc.): keep debug build smoke check.
-                for (const s of ALL_SAMPLES) samples.add(s);
+                // Other samples (coco, softcard, 6809, z80, etc.) have varied DAP/editor consumers -> fail safe.
+                return makeFullPlan(`unmapped-sample:${sampleName}`, !needMultiTfm);
             }
             continue;
         }
 
         if (file.startsWith("tests/Retrocore.Tests/")) {
             needSolutionBuild = true;
-            directTestFiles.add(file.slice("tests/Retrocore.Tests/".length));
+            const relTest = file.slice("tests/Retrocore.Tests/".length);
+            if (relTest === "TestLocalData.cs" || relTest === "GlobalUsings.cs") {
+                dotnetFull = true;
+            } else {
+                directTestFiles.add(relTest);
+            }
             continue;
         }
 
@@ -686,7 +707,7 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
                 let matched = directTestFiles.has(tf.rel);
 
                 if (!matched && directTestFiles.has("sample:iie")) {
-                    if (tf.text.includes("Inputs\\IIe") || tf.text.includes("Inputs/IIe") || tf.text.includes("sample/iie")) {
+                    if (tf.text.includes("Inputs\\IIe") || tf.text.includes("Inputs/IIe") || tf.text.includes("sample/iie") || tf.text.includes("\"Inputs\", \"IIe\"")) {
                         matched = true;
                     }
                 }
@@ -741,8 +762,8 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
             if (hasAsmDocChange || hasSampleDotnetChange) {
                 const allKnown = collectTestClasses(repoRoot);
                 const extra = hasSampleDotnetChange
-                    ? ["Retrocore.Tests.SdkDocumentationTests", "Retrocore.Tests.HistoricalNameTests", "Retrocore.Tests.ProjectLaunchTests", "Retrocore.Tests.ProjectScaffoldTests"]
-                    : ["Retrocore.Tests.SdkDocumentationTests", "Retrocore.Tests.HistoricalNameTests"];
+                    ? ["Retrocore.Tests.SdkDocumentationTests", "Retrocore.Tests.HistoricalNameTests", "Retrocore.Tests.ProjectHeaderTests", "Retrocore.Tests.ProjectLaunchTests", "Retrocore.Tests.ProjectScaffoldTests"]
+                    : ["Retrocore.Tests.SdkDocumentationTests", "Retrocore.Tests.HistoricalNameTests", "Retrocore.Tests.ProjectHeaderTests"];
                 for (const name of extra) {
                     if (allKnown.has(name)) selected.add(name);
                 }
@@ -802,7 +823,7 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
 }
 
 function getChangedFilesFromGit(base, head) {
-    const out = execFileSync("git", ["diff", "--name-only", `${base}...${head}`], {
+    const out = execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...${head}`], {
         cwd: root,
         encoding: "utf8"
     });

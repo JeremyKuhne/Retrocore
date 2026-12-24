@@ -13,6 +13,7 @@ using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -737,6 +738,38 @@ public sealed class TapeMediaTests
         Act(target, drive, "insert", insert);
         drive.Recording.Should().NotBeNull();
         DeviceState.Of(drive).CanBrowse.Should().BeFalse("its files are not read from sound yet");
+    }
+
+    /// <summary>
+    ///  The tape in a Commodore's Datasette is changed there, and is still its own image's.
+    /// </summary>
+    [TestMethod]
+    public void ACommodoreTapeIsChangedInItsDatasette()
+    {
+        string path = Path.Join(s_root, $"rewrite-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(path, TapFormat.Write(CommodoreTapeBuilder.FromPrg("ONE", [1, 8, 0, 0]).Pulses, TapFormat.C64Machine));
+        using C64DebugTarget target = C64DebugTarget.Launch(new()
+        {
+            ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+            ["controllers"] = false, ["sound"] = "off"
+        });
+
+        CommodoreDatasette deck = target.Machine.Cassette;
+        DeviceState.Of(deck).CanBrowse.Should().BeTrue();
+        DriveImage read = Image(deck);
+        (read.Extension, read.IsWhole).Should().Be(("tap", true));
+        byte[] changed = TapeOf(read).Rename("ONE", "TWO");
+        Rewrite(target, deck, changed, read, path).String("outcome").Should().Be("rewritten");
+        TapeOf(Image(deck)).List().Should().ContainSingle().Which.Name.Should().Be("TWO");
+        deck.Media.Should().Match<MediaState>(media => media.Label == path && media.Changed);
+
+        // A T64 has no pulses to change, so the tape that was made of it is.
+        string programs = Path.ChangeExtension(path, ".t64");
+        File.WriteAllBytes(programs, T64Format.Write([new([.. "ONE             "u8], 0x0801, [0, 0])], []));
+        CommodoreTapeMedia.Insert(deck, programs);
+        read = Image(deck);
+        (read.Extension, read.IsWhole).Should().Be(("tap", true));
+        TapeOf(read).List().Should().ContainSingle().Which.Name.Should().Be("ONE");
     }
 
     /// <summary>

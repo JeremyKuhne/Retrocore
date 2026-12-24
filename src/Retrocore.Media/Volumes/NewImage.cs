@@ -19,7 +19,7 @@ namespace Retrocore.Media.Volumes;
 
 /// <summary>
 ///  Makes images of formatted disks: empty, or with the system of another disk, so that they start their machine; and of
-///  disks for a machine to format.
+///  disks for a machine to format; and of blank tapes.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,7 +27,7 @@ namespace Retrocore.Media.Volumes;
 ///   sectors or tracks, and on ProDOS, SOS and Apple Pascal the files that they start.
 ///  </para>
 /// </remarks>
-public static class NewImage
+public static partial class NewImage
 {
     private const int FloppyKilobytes = DiskBlocks.DiskSize / 1024;
     private const byte CpmBlank = 0xE5;
@@ -121,14 +121,14 @@ public static class NewImage
         extension = extension.ToLowerInvariant();
         if (!kind.Extensions.Contains(extension))
         {
-            throw new ArgumentException($"A new {kind.System} disk is {OneOf(kind.Extensions)}, not '{extension}'.", nameof(extension));
+            throw new ArgumentException($"A new {kind.Title} is {OneOf(kind.Extensions)}, not '{extension}'.", nameof(extension));
         }
 
         string label = Name(kind, name);
         if (kilobytes is { } size && (kind.Kilobytes is not { } sizes || size < sizes.Least || size > sizes.Most))
         {
             string holds = kind.Kilobytes is { } range ? $"holds {range.Least} to {range.Most}K" : "has one size";
-            throw new ArgumentException($"A new {kind.System} disk {holds}.", nameof(kilobytes));
+            throw new ArgumentException($"A new {kind.Title} {holds}.", nameof(kilobytes));
         }
 
         if (system is not null && !kind.Boots)
@@ -149,6 +149,7 @@ public static class NewImage
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
+                    _ when kind.IsTape => "A tape has no system.",
                     _ when Unformatted.Contains(kind) => "An unformatted disk has no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
                 },
@@ -201,6 +202,7 @@ public static class NewImage
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
+            _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
 
@@ -217,13 +219,13 @@ public static class NewImage
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(name);
-        if (kind.LongestName == 0) { return $"A new {kind.System} disk has no name."; }
+        if (kind.LongestName == 0) { return $"A new {kind.Title} has no name."; }
         if (IsMacintosh(kind)) { return MacFormatter.NameProblem(name); }
         bool inner = kind.Id is "prodos" or "pascal";
         bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
         return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
             ? null
-            : $"'{name}' does not name a new {kind.System} disk: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
+            : $"'{name}' does not name a new {kind.Title}: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
     }
 
     /// <summary>

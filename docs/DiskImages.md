@@ -257,6 +257,9 @@ A Model 100's tape is a WAV recording, and a Color Computer's can be one. A reco
 sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
 made as the machine makes it, in the recording's own sample rate and format.
 
+A TAP image of a Commodore PET, VIC-20, C64 or C128 tape and a WAV recording of one are changed so too, and so is a T64
+image, which holds only programs. A [new](#a-new-image) TAP or T64 image is a blank tape.
+
 A WAV recording of a TRS-80's tape lists its files and copies them out, but is only read. [Convert](#another-format) it
 to CAS to change it, or to play it in a machine, and convert a CAS image to WAV for a real machine to load.
 
@@ -271,6 +274,8 @@ file copied from a tape gets the extension that a disk needs:
 | Level I | `BASIC` or `memory` | The bytes of memory from its address, which for a program is `$4200` | |
 | Color Computer | `BASIC`, `data` | As RS-DOS has them, also with ` ASCII` in the type, which BASIC wants of a data file, whatever is in it | `.BAS`, `.DAT` |
 | | `machine` | As `SAVEM` writes it, which must load in one piece | `.BIN` |
+| Commodore | `PRG` | As a Commodore disk has it, the address before the bytes | `.prg` |
+| | `SEQ` | The data, without the zero that ends it | `.seq` |
 | Model 100 | `BASIC` | The tokenized program, as a Portable Disk Drive has it, without the zero link at its end | `.BA` |
 | | `text` | The text, without its `$1A` | `.DO` |
 | | `machine` | Its load address, length and start, low bytes first, and its bytes | `.CO` |
@@ -293,7 +298,16 @@ file copied from a tape gets the extension that a disk needs:
   loud as the recording, and is made upside down too when it is.
 - A Model 100 tape takes no file of more than 64K, twice the machine's memory, and a Color Computer recording none of
   more than 256K.
-- Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
+- Nothing on a tape without files would say which machine it is for, so the last one is not deleted, except from a TAP or
+  T64 image.
+- A Commodore file's name has up to 16 characters. Every block is on the tape twice, and a byte that does not read from
+  one copy is the other's. What a fast loader reads is not listed. It is moved, replaced and deleted with the program
+  before it, and a warning says so. A header that ends the tape stays at its end.
+- A Commodore tape takes no `USR` or `REL` file, and no data file with a zero in it, which would end it. A new program
+  loads where `LOAD` puts it if its address is that of a machine's BASIC, and otherwise always at its own address, but
+  for one on a PET's tape, which has no such programs, or on a recording, which does not say its machine. One that is replaced at the
+  same address keeps which it was. A file whose header did not read whole is not renamed.
+- A TAP image of a C16 or Plus/4, version 2, is not read.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
   more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start
@@ -397,6 +411,13 @@ format. `media new` alone lists the kinds:
   with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
+A blank tape has no files. It has no name of its own, and `--system` is refused:
+
+| Kind | Tape | Images |
+| --- | --- | --- |
+| `tape-c64` | Commodore 64, and C128 | TAP, T64 |
+| `tape-vic20`, `tape-pet` | Commodore VIC-20, or PET | TAP |
+
 Four more kinds have no file system, for a machine to format as it would a disk from the box:
 
 | Kind | Disk | Images |
@@ -452,6 +473,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Atari 8-bit | ATR, XFD; from ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD; from STX, A2R and SCP |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
+| Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from an A2R or SCP or in a CAS made from a WAV.
@@ -527,10 +549,13 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
   - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
     move to or from the drive's disk, and what was changed on it after that.
-  - The tape in the recorder of a TRS-80, a Color Computer or a Model 100 is changed the same way, but not a Color
+  - The tape in the recorder of a TRS-80, a Color Computer, a Commodore or a Model 100 is changed the same way, but not a Color
     Computer's from a `.wav` file, nor another machine's. It is at its start once it is saved to the drive, so a program
     that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
     it: a recording is changed once it is saved to its file and inserted.
+  - A Commodore's tape that came from a T64 image or a `.prg` file opens as a TAP, and is saved as a TAP or a WAV.
+    One from a recording is not changed there when a pause on it has a length that a TAP only comes near to. Change the
+    recording itself.
   - A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file. That file holds one
     of the tape's: saving to it from the drive's row keeps the last of its kind. It asks first, and the tape stays
     changed, as the rest of it is in no file until it is saved as a `.wav`.
@@ -759,6 +784,7 @@ only first   NOTES  T, 600 bytes.
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, A2R, SCP, a hard disk's blocks |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
+| [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
 The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `TRSDOS 2 or NEWDOS/80`, whatever tracks,

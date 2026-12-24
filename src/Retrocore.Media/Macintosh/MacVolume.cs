@@ -23,7 +23,7 @@ namespace Retrocore.Media.Macintosh;
 ///   file has a block that the volume says is free.
 ///  </para>
 /// </remarks>
-internal abstract partial class MacVolume : IRepairableVolume
+internal abstract partial class MacVolume : IRecoverableVolume
 {
     /// <summary>
     ///  The size of a disk's block.

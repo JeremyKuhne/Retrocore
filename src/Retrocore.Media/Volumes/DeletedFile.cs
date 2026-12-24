@@ -5,8 +5,8 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A deleted file that can still be recovered: the directory has kept where all of it is, and no file has taken any of
-///  that since.
+///  A deleted file that can still be recovered: the disk still says where all of it is, and no file has taken any of that
+///  since.
 /// </summary>
 /// <param name="Path">
 ///  Its path, as <see cref="IMediaVolume.Read"/> would take it, as far as the directory has kept its name.
@@ -17,6 +17,6 @@ namespace Retrocore.Media.Volumes;
 /// <param name="Type">Its type, as <see cref="MediaFile.Type"/> gives it.</param>
 /// <param name="Length">Its length in bytes, or null when only the file itself says it.</param>
 /// <param name="Sectors">How many sectors of the volume's map it has.</param>
-/// <param name="Place">Where its entry is, which tells it from others with its name.</param>
+/// <param name="Place">What tells it from others with its name, such as where its entry is.</param>
 /// <param name="Doubt">Why what comes back may not be what was deleted, or null when nothing says so.</param>
 public sealed record DeletedFile(string Path, string Name, string Type, long? Length, int Sectors, int Place, string? Doubt = null);

@@ -478,7 +478,8 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
   with the map, the check, the repairs and the new 400K, 800K and 1.4 MB disks that other systems' have, built. The
-  blocks of a DiskCopy image that change get new tags. Not built: recovering deleted files.
+  blocks of a DiskCopy image that change get new tags, and deleted files are recovered by those and by what the
+  catalog has left of them.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
 - The serial ports in the clients as more than files, built: a terminal, and an ImageWriter on the printer port.

@@ -54,6 +54,9 @@ public sealed class MacTagsTests
         }
 
         Call(0xA013);
+
+        // The drive puts the last sectors that were written in the disk when it is asked for.
+        machine.Bus.Drives.Internal.Medium.Should().BeSameAs(disk);
         byte[] data = disk.Data.ToArray();
         MacVolume volume = HfsVolume.IsVolume(data) ? HfsVolume.Read(data) : MfsVolume.Read(data);
         Dictionary<int, ulong> owners = volume.TagOwners();
@@ -81,12 +84,13 @@ public sealed class MacTagsTests
             files++;
         }
 
-        files.Should().Be(volume is HfsVolume ? 12 : 8);
+        files.Should().Be(volume is HfsVolume ? 13 : 8);
         tables.Should().Be((id, volume) switch
         {
             ("mac512k", _) => 0,
             ("macplus", HfsVolume) => 1,
-            _ => 2
+            ("macse", _) => 2,
+            _ => 3
         });
 
         void Call(int trap, int file = 0, uint length = 0)

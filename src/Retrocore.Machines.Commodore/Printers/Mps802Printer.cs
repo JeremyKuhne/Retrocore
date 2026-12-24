@@ -42,11 +42,12 @@ namespace Retrocore.Machines.Commodore.Printers;
 ///  <para>
 ///   <b>Where the guide doesn't say.</b> A line feed goes back to the line's start, as on the MPS-801. After an error
 ///   the rest of the data, from the character that is wrong, is printed as it was received. A line in which a number
-///   has overflowed is laid out to its end, and what follows it is printed as it is. A format that is wrong takes the
-///   place of the one before, and there is none. New lines of a page count from the next page. A command that isn't
-///   ended when the next one comes is an error only if part of it was sent, or if a line of text was. The user's
-///   character is the one last stored when the line is printed, so that a line has one ("Multiple programmable
-///   characters in the same line can only be made by overprinting"), and is blank before.
+///   has overflowed is laid out to its end, and what follows it is printed as it is. A format that is wrong or empty
+///   takes the place of the one before, and there is none. New lines of a page count from the next page. A command that
+///   isn't ended when another secondary address comes is an error only if part of it was sent, or if a line of text was,
+///   and never before address 10. Its own address again goes on with it. The user's character is the one last stored
+///   when the line is printed, so that a line has one ("Multiple programmable characters in the same line can only be
+///   made by overprinting"), and is blank before.
 ///  </para>
 /// </remarks>
 public sealed class Mps802Printer : CommodorePrinter
@@ -160,6 +161,12 @@ public sealed class Mps802Printer : CommodorePrinter
     /// <inheritdoc/>
     private protected override void Choose(int address)
     {
+        // Each PRINT# sends the address, also one that goes on with a command.
+        if (address == _address && _received.Count != 0)
+        {
+            return;
+        }
+
         if (address != ResetAddress && (_received.Count != 0 || (Place != 0 && !IsText(address))))
         {
             _received.Clear();
@@ -236,7 +243,8 @@ public sealed class Mps802Printer : CommodorePrinter
                 PrintFormatted(received);
                 break;
             case FormatAddress:
-                _format = Mps802Format.Read(received, out int error);
+                int error = -1;
+                _format = received.Length == 0 ? null : Mps802Format.Read(received, out error);
                 if (error >= 0) { ReportFormat(received, error); }
                 break;
             case PageAddress:
@@ -269,10 +277,10 @@ public sealed class Mps802Printer : CommodorePrinter
 
     private void PrintFormatted(ReadOnlySpan<byte> data)
     {
+        bool hasOverflowed = false;
         if (_format is not null)
         {
-            List<byte> line = _format.Apply(data, out char? error, out int position, out bool hasOverflowed);
-            if (hasOverflowed) { _address = 0; }
+            List<byte> line = _format.Apply(data, out char? error, out int position, out hasOverflowed);
             if (error is { } kind)
             {
                 Report(kind);
@@ -286,6 +294,7 @@ public sealed class Mps802Printer : CommodorePrinter
 
         foreach (byte code in data) { Print(code); }
         Print(13);
+        if (hasOverflowed) { PrintAsReceived(); }
     }
 
     private void Print(byte value)
@@ -429,10 +438,17 @@ public sealed class Mps802Printer : CommodorePrinter
         Feed(lines * _lineSteps, StepsPerSecond);
     }
 
+    // As if secondary address 0 had been sent.
+    private void PrintAsReceived()
+    {
+        _address = 0;
+        _isBusinessAddress = false;
+    }
+
     // Characters that follow an error are printed as they come.
     private void Report(char kind)
     {
-        _address = 0;
+        PrintAsReceived();
         if (_reportsErrors) { PrintLine([(byte)'*', (byte)'P', (byte)'E', (byte)':', (byte)kind, (byte)'*']); }
     }
 

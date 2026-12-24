@@ -21,7 +21,8 @@ namespace Retrocore.Machines.Devices.Documents;
 /// </remarks>
 internal static partial class TrueTypeFont
 {
-    // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and the space between two pins 180.
+    // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and the
+    // space between two pins 180 where an inch has 72.
     private const int UnitsPerEm = 2160;
     private const int UnitsPerInch = 6 * UnitsPerEm;
     private const int HalfDot = UnitsPerEm / 20;

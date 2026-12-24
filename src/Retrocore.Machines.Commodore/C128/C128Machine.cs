@@ -314,7 +314,7 @@ internal sealed class C128Machine
     public CommodoreDatasette Cassette => Bus.Cassette;
 
     /// <summary>
-    ///  Gets the devices: the Datasette, then each serial drive's disk drive.
+    ///  Gets the devices: the Datasette, then each serial drive's disk drive and the printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; }
 
@@ -345,7 +345,7 @@ internal sealed class C128Machine
     internal Action? Z80TStateStepped { get; set; }
 
     /// <summary>
-    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
+    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and what is on the serial
     ///  bus. The Z80 has the bus.
     /// </summary>
     public void Reset()

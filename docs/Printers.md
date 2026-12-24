@@ -18,10 +18,11 @@ and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the
 and the TI-99/4A. The VIC-20, the 64 and the 128 take Commodore's.
 
 Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. Programs for the 64 and the VIC-20 that draw pictures on the printer want an MPS-801 or
-MPS-803; the MPS-802 has none.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. Programs for the 64 and the VIC-20 that
+draw pictures on the printer want an MPS-801 or MPS-803; the MPS-802 can't print them.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
+On Commodore's serial bus there is then nothing at the printer's address, and BASIC says `?DEVICE NOT PRESENT`.
 
 **Record** on the printer names a file, and its extension says what goes into it:
 
@@ -38,7 +39,8 @@ out goes into it, also what came before it was named, so a page can be had in an
 
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
-after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too.
+after it. On an Epson, a form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too.
+Commodore's printers have none.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
@@ -202,7 +204,8 @@ command for pictures, and these secondary addresses, each opened as a file of it
 `CHR$(147)` leaves three blank lines at the top and the bottom of each page, and `CHR$(19)` goes to the next page and
 stops that. Each `CHR$(14)` makes characters one usual width wider.
 
-**Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's box drawing, block and
-*Symbols for Legacy Computing* characters, and reversed ones white on black. The characters were drawn from the manuals'
+**Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's, mostly its box
+drawing, block and *Symbols for Legacy Computing* characters. Word has reversed ones white on black, and text has them
+as usual ones. The characters were drawn from the manuals'
 charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
 address, so that it prints the same again.

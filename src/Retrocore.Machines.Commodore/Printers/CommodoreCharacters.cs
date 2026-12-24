@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Commodore.Printers;
 ///   <c>$A0</c> to <c>$BE</c> do, and <c>$FF</c> what <c>$DE</c> does, as the manuals' charts show.
 ///  </para>
 ///  <para>
-///   In Unicode, the pictures are box drawing, block elements and the Symbols for Legacy Computing block, which has
+///   In Unicode, the pictures are mostly box drawing, block elements and the Symbols for Legacy Computing block, which has
 ///   those of Commodore's computers that Unicode lacked.
 ///  </para>
 /// </remarks>

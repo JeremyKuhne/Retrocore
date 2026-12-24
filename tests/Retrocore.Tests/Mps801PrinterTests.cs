@@ -206,6 +206,21 @@ public class Mps801PrinterTests
     }
 
     /// <summary>
+    ///  A reset is nothing to save, but what was printed before it is.
+    /// </summary>
+    [TestMethod]
+    public void HasNothingToSaveAfterAReset()
+    {
+        Mps801Printer printer = new(Mps801Model.Mps801);
+        printer.Reset();
+        printer.Reset();
+        printer.Device.Held.Length.Should().Be(0);
+        printer.Receive((byte)'A');
+        printer.Reset();
+        printer.Device.Held.Length.Should().Be(3);
+    }
+
+    /// <summary>
     ///  Text and Word documents have the pictures as Unicode's characters, also those beyond 16 bits, and reversed ones
     ///  as white on black, blanks among them.
     /// </summary>

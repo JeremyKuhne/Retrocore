@@ -3157,7 +3157,7 @@
                   "mps803"
                 ],
                 "enumDescriptions": [
-                  "Nothing but a file, which takes what is printed as it is.",
+                  "Nothing but a file, which takes what is printed as it is. On a VIC-20, 64 or 128, nothing on the serial bus.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",

@@ -28,8 +28,8 @@ namespace Retrocore.Machines.Commodore.Printers;
 ///  <para>
 ///   <b>Where the manuals don't say.</b> A line that is full is printed by the next character that doesn't fit, with
 ///   the paper fed and the modes as they were. A place on the line past its end, by <c>CHR$(16)</c> or <c>CHR$(27)</c>,
-///   is the start of the next line, as the MPS-803's manual says of those past 639. Its line has 480 dots everywhere
-///   else, and places from there on go to the next line here. A code that the printer doesn't have is passed over. The
+///   is the start of the next line, as the MPS-803's manual says of those past 639. That manual
+///   gives its line 480 dots everywhere else, so for both printers a place from 480 on is on the next line here. A code that the printer doesn't have is passed over. The
 ///   MPS-803's other line spacing, 8 to the inch, is that of the European ones and isn't modeled.
 ///  </para>
 /// </remarks>

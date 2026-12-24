@@ -246,7 +246,7 @@ internal sealed class C64Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Datasette, then each disk drive, by device number.
+    ///   The Datasette, then each disk drive and the printer, by device number.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; private set; }

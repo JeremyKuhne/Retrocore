@@ -110,7 +110,7 @@ public class Mps802PrinterTests
     [TestMethod]
     public void SetsTheSpaceBetweenLines() => Print(
         (6, "{16}"),
-        (6, "{16}{13}"),
+        (6, "{13}"),
         (0, "A{13}A{141}A{10}A{13}"),
         (10, ""),
         (0, "A{13}A{13}")).Places.Should().Equal(0, 16, 32, 48, 72);
@@ -184,6 +184,28 @@ public class Mps802PrinterTests
     {
         Print((4, ""), (25, "A{13}")).Lines.Should().Equal("*PE:C*", "A");
         Print((25, "A{13}")).Lines.Should().Equal("A");
+    }
+
+    /// <summary>
+    ///  A command can come in parts, each with its secondary address, as <c>PRINT#</c> sends them. Another address
+    ///  before its end is an error.
+    /// </summary>
+    [TestMethod]
+    public void TakesACommandInParts()
+    {
+        Print((4, ""), (2, "99"), (2, " AA{13}"), (1, "1"), (1, "{29}B{13}")).Lines.Should().Equal(" 1 B ");
+        Print((4, ""), (2, "99"), (1, "1{13}")).Lines.Should().Equal("*PE:T*", "1");
+        Print((2, "999{13}"), (2, "{13}"), (1, "1{13}")).Lines.Should().Equal("1");
+    }
+
+    /// <summary>
+    ///  After an error, and after a line with an overflow, characters are those of secondary address 0 again.
+    /// </summary>
+    [TestMethod]
+    public void EndsTheBusinessCharacters()
+    {
+        Print((4, ""), (7, "A{13}"), (25, "A{13}")).Lines.Should().Equal("a", "*PE:C*", "A");
+        Print((2, "9 AA{13}"), (7, "A{13}"), (1, "12{29}A{13}A{13}")).Lines.Should().Equal("a", "* a ", "A");
     }
 
     /// <summary>

@@ -187,8 +187,7 @@ public abstract class CommodorePrinter : IPagePrinter
     public void Reset()
     {
         Drain();
-        _job?.Add(Mark);
-        _job?.Add(ResetMark);
+        _job?.AddReset([Mark, ResetMark]);
         StartAgain();
     }
 

@@ -63,6 +63,12 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     };
 
     /// <summary>
+    ///  Gets the Macintosh SE FDHD of 1989: the SE with a SWIM in the IWM's place, 1.4 MB drives and a ROM for them. It
+    ///  has the SE's id, as a model of it.
+    /// </summary>
+    public static MacModel MacSEFdhd { get; } = MacSE with { Name = "Macintosh SE FDHD", HasSuperDrives = true };
+
+    /// <summary>
     ///  Gets the sizes of memory it can have, in bytes.
     /// </summary>
     public IReadOnlyList<int> RamSizes { get; private init; } = [RamSize];
@@ -73,9 +79,15 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     public bool HasScsi { get; private init; }
 
     /// <summary>
-    ///  Gets whether its floppy drives are the double-sided 800K ones.
+    ///  Gets whether its floppy drives are double-sided: the 800K ones, or the 1.4 MB ones
+    ///  (<see cref="HasSuperDrives"/>).
     /// </summary>
     public bool HasDoubleSidedDrives { get; private init; }
+
+    /// <summary>
+    ///  Gets whether its floppy drives are the 1.4 MB ones, the FDHD or SuperDrive, on a SWIM.
+    /// </summary>
+    public bool HasSuperDrives { get; private init; }
 
     /// <summary>
     ///  Gets whether its clock has 256 bytes of parameter memory, and not 20.

@@ -14,6 +14,10 @@ namespace Retrocore.Media;
 ///   A DiskCopy image has 12 tag bytes for each sector. The Lisa's software needs them, and the Macintosh's file
 ///   systems write and don't need them, so images of the data alone are for the Macintosh.
 ///  </para>
+///  <para>
+///   The Macintosh SE FDHD's MFM disks, 720K and 1440K, are <see cref="Disk35Disk"/>s, which it writes in the same
+///   formats. They have no tags, and the name that DiskCopy gave the image is the codec's to keep.
+///  </para>
 /// </remarks>
 public sealed class DiskCopyCodec : IImageCodec
 {
@@ -25,6 +29,12 @@ public sealed class DiskCopyCodec : IImageCodec
 
     /// <inheritdoc/>
     public string Format { get; }
+
+    /// <summary>
+    ///  Gets the name that a DiskCopy image of an MFM disk is written with, that of the image it was read from. The
+    ///  other disks keep theirs.
+    /// </summary>
+    public string Name { get; init; } = "";
 
     /// <summary>
     ///  Gets the codec for an image file's extension.
@@ -56,25 +66,48 @@ public sealed class DiskCopyCodec : IImageCodec
         (DiskCopyImage.Load(image), For(extension) is { IsRaw: false } codec ? codec : new("DC42"));
 
     /// <summary>
-    ///  Reads an image that a Macintosh takes: a DiskCopy 4.2 image, or the data of a 400K or 800K disk alone.
+    ///  Reads an image that a Macintosh takes: a DiskCopy 4.2 image, or the data of a 400K, 800K, 720K or 1440K disk
+    ///  alone.
     /// </summary>
     /// <param name="image">The image's bytes, whose size says which it is.</param>
     /// <param name="extension">Its file's extension, which names the format it saves back as.</param>
-    /// <returns>The disk and the codec that writes it back.</returns>
+    /// <returns>
+    ///  The disk, a <see cref="Disk35Disk"/> for the last two sizes and a <see cref="DiskCopyImage"/> for the others, and
+    ///  the codec that writes it back.
+    /// </returns>
     /// <exception cref="InvalidDataException">The image is neither.</exception>
-    public static (DiskCopyImage Disk, DiskCopyCodec Codec) LoadMacintosh(ReadOnlySpan<byte> image, string extension)
+    public static (IMedium Disk, DiskCopyCodec Codec) LoadMacintosh(ReadOnlySpan<byte> image, string extension)
     {
         const int SideSize = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
-        if (image.Length is not (SideSize or (2 * SideSize))) { return Load(image, extension); }
-        byte format = DiskCopyImage.MacintoshFormat(image.Length / SideSize);
-        DiskCopyImage disk = DiskCopyImage.Create("", image, [], format);
-        return (disk, For(extension) is { IsRaw: true } codec ? codec : new("IMG"));
+        DiskCopyCodec raw = For(extension) is { IsRaw: true } named ? named : new("IMG");
+        if (image.Length is SideSize or (2 * SideSize))
+        {
+            byte format = DiskCopyImage.MacintoshFormat(image.Length / SideSize);
+            return (DiskCopyImage.Create("", image, [], format), raw);
+        }
+
+        if (image.Length % DiskCopyImage.SectorSize == 0
+            && image.Length / DiskCopyImage.SectorSize is int blocks
+            && (blocks == Disk35Disk.BlocksOf(Disk35Format.Mfm720) || blocks == Disk35Disk.BlocksOf(Disk35Format.Mfm1440)))
+        {
+            return (Disk35Disk.Load(image), raw);
+        }
+
+        if (!DiskCopyMfmImage.IsImage(image)) { return Load(image, extension); }
+        (Disk35Disk disk, string name) = DiskCopyMfmImage.Read(image);
+        return (disk, new(For(extension) is { IsRaw: false } codec ? codec.Format : "DC42") { Name = name });
     }
 
     /// <inheritdoc/>
     public EncodedImage Encode(MediumSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Kind == TwoImgContainer.SnapshotKind)
+        {
+            _ = TwoImgContainer.Read(snapshot.Image.Span, out ReadOnlySpan<byte> blocks, out _);
+            return new(IsRaw ? blocks.ToArray() : DiskCopyMfmImage.Write(blocks, Name), []);
+        }
+
         if (snapshot.Kind != DiskCopyImage.SnapshotKind)
         {
             throw new ArgumentException($"A DiskCopy image holds a 3.5-inch disk, not a {snapshot.Kind} snapshot.", nameof(snapshot));

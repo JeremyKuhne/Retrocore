@@ -467,6 +467,12 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
+            // The Macintosh SE FDHD's ROM has another name than the SE's.
+            if (machine.Id == "macsefdhd" && romFolder is not null)
+            {
+                File.Move(Path.Join(romFolder, "macse.rom"), Path.Join(romFolder, "be06e171.rom"));
+            }
+
             // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the
             // 99/4's ROMs.
             if (family == "ti99-4a" && romFolder is not null)

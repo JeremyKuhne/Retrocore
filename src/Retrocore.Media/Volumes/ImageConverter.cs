@@ -117,7 +117,7 @@ public static class ImageConverter
             "ProDOS order" => DiskII(Sectors(image, "PO")),
             "D13" => DiskII(Sectors(image, "D13")),
             "2MG" => TwoImg(image),
-            "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
+            "DiskCopy 4.2" => DiskCopy(image),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),
@@ -133,7 +133,7 @@ public static class ImageConverter
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
-            "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
+            "DC42" or "IMAGE" => DiskCopy(image),
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
             "WAV" => Recording(image, reading),
             "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or FatVolumes.HardDisk => [],
@@ -303,6 +303,10 @@ public static class ImageConverter
             (string name, byte kind) = DiskCopyLabel(blocks);
             targets.Add(new("DC42", "dc42", () => Bare("DC42", DiskCopyImage.Create(name, blocks, [], kind).ToImage())));
         }
+        else if (DiskCopyMfmImage.IsSize(blocks.Length))
+        {
+            targets.Add(new("DC42", "dc42", () => Bare("DC42", DiskCopyMfmImage.Write(blocks, DiskCopyLabel(blocks).Name))));
+        }
 
         return targets;
 
@@ -310,8 +314,15 @@ public static class ImageConverter
     }
 
     // A DiskCopy disk, whose tags no other format here has a place for.
-    private static IReadOnlyList<ConversionTarget> DiskCopy(DiskCopyImage disk)
+    private static IReadOnlyList<ConversionTarget> DiskCopy(byte[] image)
     {
+        if (DiskCopyMfmImage.IsImage(image))
+        {
+            (Disk35Disk mfm, string name) = DiskCopyMfmImage.Read(image);
+            return DiskCopy(mfm.ToImage(), name, []);
+        }
+
+        DiskCopyImage disk = DiskCopyImage.Load(image);
         byte[] blocks = disk.Data.ToArray();
         int tagged = 0;
         for (int sector = 0; sector < disk.Tags.Length / DiskCopyImage.TagSize; sector++)
@@ -326,9 +337,14 @@ public static class ImageConverter
             ? []
             : [$"The tags of {tagged} sector{(tagged == 1 ? "" : "s")}, which a Macintosh or Lisa keeps beside the data."];
 
-        string? named = disk.Name is "" or NotMacintosh || disk.Name == DiskCopyLabel(blocks).Name
+        return DiskCopy(blocks, disk.Name, losses);
+    }
+
+    private static IReadOnlyList<ConversionTarget> DiskCopy(byte[] blocks, string name, IReadOnlyList<string> losses)
+    {
+        string? named = name is "" or NotMacintosh || name == DiskCopyLabel(blocks).Name
             ? null
-            : $"DiskCopy's name for the disk, \"{disk.Name}\", is not kept.";
+            : $"DiskCopy's name for the disk, \"{name}\", is not kept.";
 
         return
         [

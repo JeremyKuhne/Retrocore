@@ -32,8 +32,8 @@ internal sealed partial class MacDebugTarget
 
     /// <summary>
     ///  Builds a Macintosh 128K, 512K, Plus or SE, which the launch's <c>machine</c> says, from its arguments: the
-    ///  512K's <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, the ROM, the Plus's or SE's
-    ///  memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
+    ///  512K's <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, or the SE's
+    ///  <c>fdhd</c>, the ROM, the Plus's or SE's memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
     ///  which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
     ///  <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI hard disks in <c>hardDisks</c>, by their
     ///  IDs from 0, Apple's Hard Disk 20s on the external drive port of all but the 128K in <c>hd20Disks</c>, in their
@@ -44,10 +44,11 @@ internal sealed partial class MacDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
-    ///   <c>macse</c> set's one file, and that of the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's.
-    ///   <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or <c>SeRom.asm</c>, the
-    ///   last with <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses.
+    ///   <c>macse</c> or <c>macsefd</c> set's one file, and that of the Apple Desktop Bus transceiver's firmware, in
+    ///   <c>romDirectory</c>, <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder
+    ///   or its set's. <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or
+    ///   <c>SeRom.asm</c>, the last with <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as
+    ///   <see cref="LaunchRoms"/> chooses. The SDK has no source of the SE FDHD's, which always needs its set.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -149,7 +150,12 @@ internal sealed partial class MacDebugTarget
             _ => throw new ArgumentException($"The Macintosh 512K's model is 512k or 512ke, not {model}.")
         },
         DebugMachines.MacPlus => MacModel.MacPlus,
-        DebugMachines.MacSE => MacModel.MacSE,
+        DebugMachines.MacSE => model switch
+        {
+            null or "" => MacModel.MacSE,
+            "fdhd" => MacModel.MacSEFdhd,
+            _ => throw new ArgumentException($"The Macintosh SE's model is fdhd or left out, not {model}.")
+        },
         _ => MacModel.Mac128K
     };
 
@@ -165,6 +171,7 @@ internal sealed partial class MacDebugTarget
             ("mac512ke", "342-0341-c.u6d", "342-0342-b.u8d"),
         DebugMachines.Mac512K => (model.Id, "342-0220-b.u6d", "342-0221-b.u8d"),
         DebugMachines.MacPlus => (model.Id, "342-0341-c.u6d", "342-0342-b.u8d"),
+        DebugMachines.MacSE when model.HasSuperDrives => ("macsefd", "be06e171.rom", "342s0440-b.bin"),
         DebugMachines.MacSE => (model.Id, "macse.rom", "342s0440-b.bin"),
         _ => (model.Id, "342-0220-a.u6d", "342-0221-a.u8d")
     };
@@ -183,6 +190,12 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
+                if (model.HasSuperDrives)
+                {
+                    throw new MissingRomsException(
+                        $"The SDK has no source of the {model.Name}'s ROM; romDirectory needs {needed}.");
+                }
+
                 string? sources = args.FullPath("sdkRoms");
                 AssemblyResult built = BuildRom(model, sources);
                 byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];
@@ -308,8 +321,8 @@ internal sealed partial class MacDebugTarget
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
-        (DiskCopyImage disk, DiskCopyCodec codec) = DiskCopyCodec.LoadMacintosh(bytes, Path.GetExtension(full));
-        drive.Insert(disk, full, codec.Format);
+        (IMedium disk, DiskCopyCodec codec) = DiskCopyCodec.LoadMacintosh(bytes, Path.GetExtension(full));
+        drive.Mount(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);
     }
 
@@ -392,7 +405,7 @@ internal sealed partial class MacDebugTarget
         {
             ["drive"] = place.Index,
             ["path"] = place.Item?.Media?.Label,
-            ["mounted"] = place.Item?.Disk is not null,
+            ["mounted"] = place.Item?.Media is not null,
             ["cylinder"] = place.Item?.Head.Track,
             ["selected"] = place.Item?.Head.Selected
         }).ToJsonArray(),

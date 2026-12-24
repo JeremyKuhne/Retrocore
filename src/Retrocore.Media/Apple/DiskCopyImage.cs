@@ -307,7 +307,7 @@ public sealed class DiskCopyImage : IMedium
     /// <summary>
     ///  Replaces an image's data bytes and their checksum, and keeps the rest of it.
     /// </summary>
-    /// <param name="image">The image, which <see cref="Load"/> reads.</param>
+    /// <param name="image">The image, which <see cref="Load"/> or <see cref="DiskCopyMfmImage.Read"/> reads.</param>
     /// <param name="data">Every sector's data bytes, as many as the image has.</param>
     /// <returns>The new image.</returns>
     internal static byte[] Replace(ReadOnlySpan<byte> image, ReadOnlySpan<byte> data)

@@ -34,7 +34,14 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-roms", "extract");
 
     /// <summary>
-    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump.
+    ///  Gets the folder of the System disks.
+    /// </summary>
+    public static string DiskDirectory => Environment.GetEnvironmentVariable("RETROCORE_MAC_DISKS")
+        ?? Path.Join(ExternalTestData.Root, "mac-disks");
+
+    /// <summary>
+    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump, but for the
+    ///  Macintosh SE FDHD's, without which the test ends inconclusive.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
@@ -48,6 +55,7 @@ internal static class MacRoms
                 Load($"mac512ke/{PlusHighChip}", $"mac512ke/{PlusLowChip}") ?? s_plusRom.Value,
             "mac512k" => Load("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d") ?? s_rom512K.Value,
             "macplus" => Load($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}") ?? s_plusRom.Value,
+            "macse" when model.HasSuperDrives => LoadFileOrSkip("macsefd/be06e171.rom"),
             "macse" => LoadFile("macse/macse.rom") ?? s_seRom.Value,
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
         },
@@ -116,10 +124,7 @@ internal static class MacRoms
     public static DiskCopyImage LoadDiskOrSkip(string name)
     {
         const int DoubleSided = 1600 * DiskCopyImage.SectorSize;
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_MAC_DISKS")
-            ?? Path.Join(ExternalTestData.Root, "mac-disks");
-
-        string path = Path.Join(folder, name);
+        string path = Path.Join(DiskDirectory, name);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_MAC_DISKS to a folder with {name}."); }
         byte[] data = File.ReadAllBytes(path);
         return DiskCopyImage.Create("", data, [], data.Length == DoubleSided ? (byte)0x22 : (byte)0x02);

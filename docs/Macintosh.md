@@ -1,31 +1,35 @@
-# The Macintosh 128K, 512K, 512K enhanced, Plus and SE
+# The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD
 
 Retrocore's Macintosh is [`MacintoshMachine`](../src/Retrocore.Machines.Macintosh/MacintoshMachine.cs): Apple's
 Macintosh of January 1984, a 68000 at 7.8336 MHz with 128 KB of memory, and the 512K of the same year, the same board
 with 512 KB, and the Macintosh Plus of 1986, with 1, 2, 2.5 or 4 MB, a 128 KB ROM and a SCSI port. The 512K enhanced,
 also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE of 1987 has the Plus's memory and ports
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
-inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
-and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
-dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SE from a
-SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers launching them, what debugging them
-shows and what is not modeled.
+inside; the SE FDHD of 1989 is the SE with a SWIM, floppy drives for 1.4 MB disks and a ROM for them. Each has a
+512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K and 512K, 1.4 MB on
+the SE FDHD, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs,
+from dumps you supply or, but for the SE FDHD, from the SDK's sources, and start the Finder from a System disk's image,
+the Plus and the SEs from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers
+launching them, what debugging them shows and what is not modeled. What it says of the SE is so of the SE FDHD too,
+except where that is named.
 [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the Macintosh 128K, the Macintosh
-512K, the Macintosh 512K enhanced, the Macintosh Plus and the Macintosh SE, which start as they are, asking for a disk,
-or with a disk image in the internal drive. A launch configuration names one with `"machine": "mac128k"`, `"mac512k"`,
-`"macplus"` or `"macse"`, the 512K enhanced being `"mac512k"` with `"model": "512ke"`. A project's target can name any
-of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
+512K, the Macintosh 512K enhanced, the Macintosh Plus, the Macintosh SE and the Macintosh SE FDHD, which start as they
+are, asking for a disk, or with a disk image in the internal drive. A launch configuration names one with
+`"machine": "mac128k"`, `"mac512k"`, `"macplus"` or `"macse"`, the 512K enhanced being `"mac512k"` with
+`"model": "512ke"`, and the SE FDHD `"macse"` with `"model": "fdhd"`. A project's target can name any of them as its
+machine, those two as `mac512ke` and `macsefdhd`, with `68000` as its CPU.
 
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. Without dumps they run the SDK's build of their ROMs, the SE of both: `roms` `auto`, the
-default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk`
-always.
+transceiver, `342s0440-b.bin`; the SE FDHD's `macsefd` set has the same firmware and `be06e171.rom`. The SE FDHD needs
+its set, as the SDK has no source of its ROM. Without dumps the others run the SDK's build of their ROMs, the SE of
+both: `roms` `auto`, the default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has
+no dump, and `sdk` always.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -36,9 +40,9 @@ always.
 
 | Option | What it does |
 | --- | --- |
-| `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. |
+| `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. The SE's: `fdhd`, the SE FDHD. |
 | `ramKilobytes` | The Plus's or SE's memory: 1024 (the default), 2048, 2560 or 4096. |
-| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
+| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
@@ -74,8 +78,9 @@ Reset, on the editor's key bar or in the panel the desktop app's keyboard icon o
 
 The drives save to their images: a DiskCopy 4.2 image with the 12 bytes of tags that each sector has, and a raw one
 without them, which the Finder doesn't need. An image's size, not its name, says that it is raw: 409,600 bytes for a
-400K disk and 819,200 for an 800K one. **New Blank Image...** on a drive makes an empty 400K disk, or on the 512K
-enhanced, the Plus and the SE an 800K one too, which the Finder asks to initialize. The Macintosh ejects disks itself,
+400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
+drive makes an empty 400K disk, on the 512K enhanced, the Plus and the SE an 800K one too, and on the SE FDHD also a 1.4
+MB one, which the Finder asks to initialize. The Macintosh ejects disks itself,
 by its software and not a button: a changed disk it ejects is kept, as `ejected`, until a `save`, `insertAgain` or
 `discard` names it (see [Devices](Devices.md)).
 
@@ -83,6 +88,10 @@ A System disk for the 128K or 512K is a 400K disk, with System 1 to 3. The Plus 
 too, and from 800K ones, up to System 6.0.8 at least, from which the 512K enhanced starts too. The SE starts from 800K
 disks, of System 4.1 and 6.0.8. Its ROM waits some 13 seconds for a hard disk before it reads a floppy one, and tries
 the upper drive last: the Finder shows some 70 seconds after the power comes on from there.
+
+The SE FDHD starts from 1.4 MB disks too. Its Finder takes about two minutes to initialize one, and shows **Formatting
+disk...** and then **Creating Directory...** meanwhile. A 1.4 MB disk's sectors have no tags. The drives of the other
+models take no 720K or 1.4 MB disk.
 
 ### Files on disks
 
@@ -114,7 +123,8 @@ of a SCSI disk's.
 
 **New Blank Image...** on the disk's row makes an empty one, of 20 MB or any whole number of megabytes up to 256.
 Connect it before the Macintosh starts, and the Finder asks to initialize it some seconds after its desktop appears;
-then drag a System Folder to it. The image has no place for the 20 bytes of tags that a block has on the real disk: reads give 0s.
+then drag a System Folder to it. The image has no place for the 20 bytes of tags that a block has on the real disk:
+reads give 0s.
 
 The disk passes Apple's Hard Disk 20 Test, which is on the startup disk. The commands that only ask about the mechanism,
 or adjust it, get the answer that all is well.
@@ -177,7 +187,7 @@ one source for both ([its log](conversions/Mac64KRom.md)), and the SE's,
 [`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's ([its
 log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
 [`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
-68000's code.
+68000's code. The SE FDHD's ROM has no source here yet, so the debugger shows it disassembled.
 
 ## What is not modeled
 
@@ -185,4 +195,6 @@ log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus trans
   far end is always ready, but for the [ImageWriter's](#printing), which holds the Macintosh while its buffer is full.
 - The keyboard's two-key rollover.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
+- The format of a disk that the SE FDHD initializes as another kind than it is, such as a 720K disk as an 800K one: what
+  is written so is lost as the disk comes out, and the image keeps what it had.
 - Cards in the SE's processor-direct slot, which is empty.

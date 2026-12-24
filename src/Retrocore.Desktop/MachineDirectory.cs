@@ -28,6 +28,7 @@ internal static class MachineDirectory
             One("mac512ke", "Macintosh 512K enhanced", "68000, 512 KB and an 800K drive", "mac\nmac 512ke"),
             One("macplus", "Macintosh Plus", "68000, 1 to 4 MB", "mac\nmac plus"),
             One("macse", "Macintosh SE", "68000, 1 to 4 MB", "mac\nmac se"),
+            One("macsefdhd", "Macintosh SE FDHD", "68000, 1 to 4 MB and 1.4 MB drives", "mac\nmac se superdrive"),
             One("lisa", "Apple Lisa 2", "68000, 1 MB", "macintosh xl"),
             One("apple3", "Apple III", "6502A, 256 KB", "apple 3\n///"),
             One("apple3-plus", "Apple III Plus", "6502A, 256 KB", "apple 3 plus\n///"),

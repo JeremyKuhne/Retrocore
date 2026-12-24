@@ -105,6 +105,13 @@ internal static class MachineCatalog
         [new("None", Value: false), new("800K", Value: true, "Above the first, where a hard disk could be fitted")],
         Default: false);
 
+    private static readonly MachineChoice s_macFdhdDrive = new("externalDrive", "External drive",
+        [new("None", Value: false), new("1.4 MB", Value: true, "The Apple FDHD External Drive")], Default: false);
+
+    private static readonly MachineChoice s_macFdhdUpperDrive = new("upperDrive", "Second internal drive",
+        [new("None", Value: false), new("1.4 MB", Value: true, "Above the first, where a hard disk could be fitted")],
+        Default: false);
+
     // The Macintosh's printer, on its printer port.
     private static readonly MachineChoice s_macPrinter = new("imageWriter", "Printer",
     [
@@ -838,6 +845,9 @@ internal static class MachineCatalog
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
             Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
+        new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives, on MAME's macsefd ROM set",
+            Options(("machine", "macse"), ("model", "fdhd")),
+            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -952,6 +962,7 @@ internal static class MachineCatalog
         ["mac512ke"] = new(s_macDisks, [], [], []),
         ["macplus"] = new(s_macDisks, [], [], []),
         ["macse"] = new(s_macDisks, [], [], []),
+        ["macsefdhd"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),

@@ -725,6 +725,9 @@ internal static partial class MediaActions
             DiskCopyImage => DiskCopyCodec.For(extension) is { } codec && (!codec.IsRaw || device is MacFloppyDrive)
                 ? codec
                 : null,
+            Disk35Disk when device is MacFloppyDrive => DiskCopyCodec.For(extension) is { } codec
+                ? new DiskCopyCodec(codec.Format) { Name = (Source(medium)?.Codec as DiskCopyCodec)?.Name ?? "" }
+                : null,
             TaggedBlockDevice => ProFileImageCodec.For(extension, (Source(medium)?.Codec as ProFileImageCodec)?.Name),
             _ => BlockImageCodec.For(extension),
         };

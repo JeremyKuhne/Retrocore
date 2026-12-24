@@ -8,12 +8,12 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE, and
-///  the TI-99/4 (docs/AtariST.md and docs/Ti99.md).
+///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE, the
+///  Macintosh SE FDHD and the TI-99/4 (docs/AtariST.md, docs/Macintosh.md and docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {
-    private static readonly string[] s_unbuilt = ["atariste", "megaste", "ti99-4"];
+    private static readonly string[] s_unbuilt = ["atariste", "megaste", "macsefdhd", "ti99-4"];
 
     /// <summary>
     ///  Gets whether a machine's ROMs are ones the SDK can't build.
@@ -35,7 +35,12 @@ internal static class MachineRoms
         if (folder is not null) { args["romDirectory"] = folder; }
         try
         {
-            return machine.Id == "ti99-4" ? Ti99DebugTarget.MissingRoms(args) : StDebugTarget.MissingRoms(args);
+            return machine.Id switch
+            {
+                "ti99-4" => Ti99DebugTarget.MissingRoms(args),
+                "macsefdhd" => MacDebugTarget.MissingRoms(machine.Configuration["machine"], args),
+                _ => StDebugTarget.MissingRoms(args),
+            };
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -52,6 +57,7 @@ internal static class MachineRoms
     {
         "atariste" => "MAME's ste set, unzipped",
         "megaste" => "MAME's megaste set, unzipped",
+        "macsefdhd" => "MAME's macsefd set, unzipped",
         _ => "MAME's ti99_4 set, unzipped",
     };
 }

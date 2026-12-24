@@ -220,6 +220,7 @@ internal static class StartFile
             "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
             "SOS" => "apple3",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
+            "HFS" when Is720KOrMore(image) => "macsefdhd",
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" => "atarist",
             "RS-DOS" => "coco2",
@@ -264,6 +265,12 @@ internal static class StartFile
     // Volume V), or it is one HFS volume, whose master directory block, block 2, begins with BD (Volume IV).
     private static bool IsMacDisk(ReadOnlySpan<byte> image) =>
         image.StartsWith("ER"u8) || (image.Length > 1026 && image[1024..].StartsWith("BD"u8));
+
+    // Whether it is a 720K or 1.4 MB disk's image, raw or DiskCopy's, which only a 1.4 MB drive of a Macintosh takes.
+    private static bool Is720KOrMore(byte[] image) => image.Length is 737_280
+        or 1_474_560
+        or 737_280 + DiskCopyImage.HeaderSize
+        or 1_474_560 + DiskCopyImage.HeaderSize;
 
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
     private static string Commodore(string extension, byte[] image)

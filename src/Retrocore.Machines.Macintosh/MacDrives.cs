@@ -9,7 +9,8 @@ namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
 ///  The classic Macintosh's disk drives on the IWM: the one inside, another that can be plugged in, and the
-///  Macintosh SE's second internal drive. They are 400K on the 128K and 512K, and 800K on the later models.
+///  Macintosh SE's second internal drive. They are 400K on the 128K and 512K, 800K on the later models, and 1.4 MB on
+///  the Macintosh SE FDHD, whose SWIM has the IWM's place.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -37,6 +38,7 @@ public sealed class MacDrives : IIwmDrives
     private readonly ClockRate _clock;
     private readonly int _clocksPerSecond;
     private readonly Iwm _iwm;
+    private readonly Swim? _swim;
     private readonly Func<ulong> _now;
     private readonly MacFloppyDrive[] _drives;
     private readonly List<MacHardDisk20Slot> _hardDisks = [];
@@ -55,32 +57,39 @@ public sealed class MacDrives : IIwmDrives
     ///  Creates the drives, empty, and puts them on the IWM.
     /// </summary>
     /// <param name="iwm">The IWM.</param>
+    /// <param name="swim">The SWIM that the IWM is a half of, or null for an IWM alone.</param>
     /// <param name="now">Gets the IWM's clock.</param>
     /// <param name="clocksPerSecond">The rate of the IWM's clock.</param>
-    /// <param name="isDoubleSided">Whether they are the 800K drives, else the 400K ones.</param>
+    /// <param name="kind">Which of Sony's drives they are.</param>
     /// <param name="hasUpper">Whether there is a place for a second internal drive, as in the Macintosh SE.</param>
     /// <param name="mostHardDisks">The most hard disks on the external drive port.</param>
     internal MacDrives(
         Iwm iwm,
+        Swim? swim,
         Func<ulong> now,
         int clocksPerSecond,
-        bool isDoubleSided,
+        SonyDriveKind kind,
         bool hasUpper,
         int mostHardDisks)
     {
         _iwm = iwm;
+        _swim = swim;
         _now = now;
         _clock = ClockRate.FromHertz(clocksPerSecond);
         _clocksPerSecond = clocksPerSecond;
-        string inside = isDoubleSided
-            ? "3½-inch 800K floppy drive, two sides, 80 tracks"
-            : "3½-inch 400K floppy drive, one side, 80 tracks";
+        (string inside, string outside) = kind switch
+        {
+            SonyDriveKind.SuperDrive => (
+                "3½-inch 1.4 MB floppy drive (SuperDrive), two sides, 80 tracks",
+                "Apple FDHD External Drive, 3½-inch, 1.4 MB, two sides, 80 tracks"),
+            SonyDriveKind.DoubleSided => (
+                "3½-inch 800K floppy drive, two sides, 80 tracks",
+                "Macintosh 800K External Drive, 3½-inch, two sides, 80 tracks"),
+            _ => (
+                "3½-inch 400K floppy drive, one side, 80 tracks",
+                "Macintosh External Disk Drive, 3½-inch, 400K, one side, 80 tracks")
+        };
 
-        string outside = isDoubleSided
-            ? "Macintosh 800K External Drive, 3½-inch, two sides, 80 tracks"
-            : "Macintosh External Disk Drive, 3½-inch, 400K, one side, 80 tracks";
-
-        SonyDriveKind kind = isDoubleSided ? SonyDriveKind.DoubleSided : SonyDriveKind.SingleSided;
         _drives =
         [
             Create(kind, "disk1", "Internal drive", "1", inside),
@@ -89,7 +98,9 @@ public sealed class MacDrives : IIwmDrives
 
         if (hasUpper) { _drives = [.. _drives, Create(kind, "disk3", "Upper internal drive", "3", inside)]; }
 
-        iwm.Drives = this;
+        if (swim is not null) { swim.Drives = this; }
+        else { iwm.Drives = this; }
+
         MostHardDisks = mostHardDisks;
         SetHardDiskCount(Math.Min(mostHardDisks, 1));
     }
@@ -282,7 +293,11 @@ public sealed class MacDrives : IIwmDrives
     /// <summary>
     ///  Turns the disks to the present.
     /// </summary>
-    internal void Run() => _iwm.Run(_now());
+    internal void Run()
+    {
+        if (_swim is not null) { _swim.Run(_now()); }
+        else { _iwm.Run(_now()); }
+    }
 
     /// <summary>
     ///  Gets whether the IWM has a drive enabled.
@@ -290,6 +305,11 @@ public sealed class MacDrives : IIwmDrives
     /// <param name="drive">The drive.</param>
     /// <returns>Whether it does.</returns>
     internal bool IsEnabled(MacFloppyDrive drive) => drive == Enabled;
+
+    /// <summary>
+    ///  Gets the chip that the drives and the external port are on, as a device's description says it.
+    /// </summary>
+    internal string Controller => _swim is null ? "IWM on the logic board" : "SWIM on the logic board";
 
     private MacFloppyDrive Create(SonyDriveKind kind, string id, string name, string shortName, string description) =>
         new(this, new SonyDrive(_clock, kind), id, name, shortName, description);

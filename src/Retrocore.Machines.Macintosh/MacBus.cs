@@ -12,9 +12,9 @@ using Retrocore.Machines.Chips.Scsi;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The logic board of the Macintosh 128K, 512K, 512K enhanced, Plus and SE: main memory, the ROM, the VIA, the serial
-///  controller, the disk controller and the clock on the 68000's bus, with the Plus's and the SE's SCSI controller, and
-///  the waits the board's PALs or gate array give each.
+///  The logic board of the Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD: main memory, the ROM, the VIA, the
+///  serial controller, the disk controller and the clock on the 68000's bus, with the Plus's and the SEs' SCSI
+///  controller, and the waits the board's PALs or gate array give each.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -234,7 +234,13 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Mouse = new(Adb?.Mouse);
         int iwmRate = (int)MacintoshMachine.ClocksPerSecond * (_isSE ? 2 : 1);
         int mostHardDisks = _isSE ? 2 : model.RamSize > MacModel.Mac128K.RamSize ? 4 : 0;
-        Drives = new(Iwm, () => IwmClock, iwmRate, model.HasDoubleSidedDrives, _isSE, mostHardDisks);
+        Swim = model.HasSuperDrives ? new() : null;
+        Iwm = Swim?.Iwm ?? new();
+        SonyDriveKind drives = model.HasSuperDrives
+            ? SonyDriveKind.SuperDrive
+            : model.HasDoubleSidedDrives ? SonyDriveKind.DoubleSided : SonyDriveKind.SingleSided;
+
+        Drives = new(Iwm, Swim, () => IwmClock, iwmRate, drives, _isSE, mostHardDisks);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
@@ -303,9 +309,14 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Gets the disk controller.
+    ///  Gets the disk controller, which on the Macintosh SE FDHD is the IWM half of the <see cref="Swim"/>.
     /// </summary>
-    public Iwm Iwm { get; } = new();
+    public Iwm Iwm { get; }
+
+    /// <summary>
+    ///  Gets the Macintosh SE FDHD's disk controller, or null on the others.
+    /// </summary>
+    public Swim? Swim { get; }
 
     /// <summary>
     ///  Gets the disk drives.
@@ -478,7 +489,9 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         Via.Reset();
         Scc.Reset();
-        Iwm.Reset();
+        if (Swim is not null) { Swim.Reset(); }
+        else { Iwm.Reset(); }
+
         Scsi?.Reset();
         Adb?.Reset();
         if (_isSE) { IsOverlaid = true; }
@@ -563,7 +576,8 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 break;
             case MacMemoryArea.Iwm:
                 Drives.SetSpeed(Video.DiskSpeed.Speed);
-                value = (ushort)(0xFF00 | Iwm.Read(Register(address), IwmClock));
+                byte read = Swim?.Read(Register(address), IwmClock) ?? Iwm.Read(Register(address), IwmClock);
+                value = (ushort)(0xFF00 | read);
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
             case MacMemoryArea.Via:
@@ -633,7 +647,9 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return SccResponse();
             case MacMemoryArea.Iwm:
                 Drives.SetSpeed(Video.DiskSpeed.Speed);
-                Iwm.Write(Register(address), low, IwmClock);
+                if (Swim is not null) { Swim.Write(Register(address), low, IwmClock); }
+                else { Iwm.Write(Register(address), low, IwmClock); }
+
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Scsi:
                 if (IsUnanswered(address))

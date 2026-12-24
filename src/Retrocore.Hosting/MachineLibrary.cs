@@ -75,7 +75,7 @@ internal sealed class MachineLibrary
     /// </param>
     /// <returns>
     ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
-    ///  (a folder <c>locations.json</c> names that is not there, as a NAS offline) and its <c>machines</c>;
+    ///  (not there, as a NAS offline; never the built-in one, made with its first machine) and its <c>machines</c>;
     ///  <c>files</c>; <c>recent</c>; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
     ///  as <see cref="Entry"/> gives it.
     /// </returns>
@@ -94,9 +94,9 @@ internal sealed class MachineLibrary
             if (!folders.Any(folder => PathComparer.Equals(folder.Path, full))) { folders.Add((full, false)); }
         }
 
-        // The folders locations.json names, so a default it names that is not there, as a NAS offline, is missing too;
-        // the built-in default is made with its first machine.
-        HashSet<string> named = [with(PathComparer), .. locations.DataFolders.Select(location => Path.GetFullPath(location.Path))];
+        // The built-in folder is made with its first machine, so it isn't missing before it, even where locations.json
+        // names it; any other that is not there, as a NAS offline, is.
+        string builtIn = Path.GetFullPath(_places.DataFolder);
         JsonArray dataFolders = [];
         foreach ((string folder, bool isDefault) in folders)
         {
@@ -116,7 +116,7 @@ internal sealed class MachineLibrary
             {
                 ["path"] = folder,
                 ["default"] = isDefault,
-                ["missing"] = (!isDefault || named.Contains(folder)) && !Directory.Exists(folder),
+                ["missing"] = !PathComparer.Equals(folder, builtIn) && !Directory.Exists(folder),
                 ["machines"] = machines,
             });
         }

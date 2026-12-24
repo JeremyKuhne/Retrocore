@@ -325,6 +325,12 @@ internal sealed partial class MachinePane
         });
 
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
+        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
+        {
+            _window.Notify($"{folder} is already one of the ROM folders.", "info");
+            return false;
+        }
+
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
         if (found.Count == 0)
         {

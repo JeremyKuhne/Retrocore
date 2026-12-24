@@ -22,14 +22,14 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
     ///  Gets the disks that can be made for a drive.
     /// </summary>
     /// <param name="machine">The machine option, such as <c>apple2</c>.</param>
-    /// <param name="model">The model option, or null when the machine has none.</param>
+    /// <param name="model">The model, as <see cref="MachineCatalog.Model"/> gives it.</param>
     /// <param name="card">The card the drive is on, as its hardware row says it, or null.</param>
     /// <param name="drive">The drive.</param>
     /// <returns>
     ///  The disks its machine's systems use, the usual first; none for a drive that makes its own
     ///  (<see cref="DeviceInfo.Blanks"/>), or whose systems' disks <see cref="NewImage"/> doesn't make.
     /// </returns>
-    internal static IReadOnlyList<BlankDisk> For(string machine, string? model, string? card, DeviceState drive)
+    internal static IReadOnlyList<BlankDisk> For(string machine, string model, string? card, DeviceState drive)
     {
         DeviceInfo info = drive.Info;
         if (info.Blanks.Count != 0 || !drive.Can(MediaOperations.Insert) || drive.Kind == DeviceKind.Cartridge)

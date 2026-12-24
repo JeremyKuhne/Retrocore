@@ -108,6 +108,21 @@ public sealed class DesktopBlankDiskTests
     }
 
     /// <summary>
+    ///  A Model 4 gets its own systems' disks however a launch configuration names it.
+    /// </summary>
+    /// <param name="machine">The machine option.</param>
+    /// <param name="model">The model option, or null.</param>
+    /// <param name="read">The model it is.</param>
+    [TestMethod]
+    [DataRow("trs80-model3", "model4", "4")]
+    [DataRow("trs80-model3", "4P", "4p")]
+    [DataRow("trs80-model4", null, "4")]
+    [DataRow("trs80-model3", null, "3")]
+    [DataRow("lisa", null, "")]
+    public void AModelIsReadAsTheHostReadsIt(string machine, string? model, string read) =>
+        MachineCatalog.Model(new JsonObject { ["machine"] = machine, ["model"] = model }).Should().Be(read);
+
+    /// <summary>
     ///  A volume is named after its image, as far as its system's names go.
     /// </summary>
     [TestMethod]
@@ -125,7 +140,7 @@ public sealed class DesktopBlankDiskTests
 
     private static IReadOnlyList<BlankDisk> For(MachineSession session, DeviceState drive) => BlankDisk.For(
         session.Host.KeyMapName,
-        session.Configuration["model"]?.ToString(),
+        MachineCatalog.Model(session.Configuration),
         session.Host.Hardware().FirstOrDefault(row => row.Devices?.Contains(drive.Id) == true)?.Value,
         drive);
 

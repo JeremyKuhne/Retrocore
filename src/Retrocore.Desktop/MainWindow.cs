@@ -872,7 +872,7 @@ internal sealed class MainWindow : Window
 
         appearance.Children.Add(Options.Row("Theme", theme, "Match the system theme, or use Light or Dark"));
 
-        // Any percentage can be typed, and takes effect with Enter or on leaving the box; what isn't one goes back.
+        // Any whole percentage can be typed, and takes effect with Enter or on leaving the box; what isn't one goes back.
         _zoomChoice.IsEditable = true;
         _zoomChoice.TemplateApplied += (_, e) =>
         {
@@ -883,18 +883,15 @@ internal sealed class MainWindow : Window
             box.VerticalContentAlignment = VerticalAlignment.Center;
         };
 
-        _zoomChoice.SelectionChanged += (_, _) =>
-        {
-            int index = _zoomChoice.SelectedIndex;
-            if (index >= 0) { ZoomTo(DesktopSettings.Zooms[index]); }
-        };
-
         void Take(bool typed)
         {
             if (typed && DesktopSettings.ReadZoom(_zoomChoice.Text) is { } zoom) { ZoomTo(zoom); }
             _zoomChoice.Text = $"{_settings.Zoom}%";
         }
 
+        // One picked is taken as the list closes, not as it is selected: typing selects one too, as 175% with its 1
+        // deleted is 75%.
+        _zoomChoice.DropDownClosed += (_, _) => Take(typed: true);
         _zoomChoice.LostFocus += (_, _) => Take(typed: true);
         _zoomChoice.AddHandler(
             KeyDownEvent,
@@ -1021,7 +1018,7 @@ internal sealed class MainWindow : Window
         FolderList list = new("Folders of saved machines", "Add a folder of machines, such as one on a network drive");
 
         list.Add = () => _ = AddFolder();
-        list.Open = folder => _ = OpenFolder(Path.Join(folder.Path, "Machines"));
+        list.Open = folder => _ = OpenMachines(folder);
         list.Remove = folder => Change(library => library.RemoveDataFolder(folder.Path));
         list.MakeDefault = _session.PicksDefaultFolder ? folder => Change(library => library.SetDefaultDataFolder(folder.Path)) : null;
 
@@ -1050,6 +1047,14 @@ internal sealed class MainWindow : Window
             bool missing = folder["missing"]?.GetValue<bool>() == true;
             string? note = missing ? "unavailable" : usual && !only ? "default" : null;
             return new FolderItem(folder["path"]?.GetValue<string>() ?? "", missing, usual, note);
+        }
+
+        // The default folder is made with its first machine, so it may not be there yet.
+        Task OpenMachines(FolderItem folder)
+        {
+            string saved = Path.Join(folder.Path, "Machines");
+            bool make = folder.IsDefault && !folder.Missing;
+            return OpenFolder(make || Directory.Exists(saved) ? saved : folder.Path, make);
         }
 
         async Task AddFolder()
@@ -1132,11 +1137,18 @@ internal sealed class MainWindow : Window
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
-    private async Task OpenFolder(string folder)
+    private async Task OpenFolder(string folder, bool make = false)
     {
         try
         {
-            DirectoryInfo info = Directory.CreateDirectory(folder);
+            if (make) { Directory.CreateDirectory(folder); }
+            DirectoryInfo info = new(folder);
+            if (!info.Exists)
+            {
+                Notify($"{folder} is not there.");
+                return;
+            }
+
             if (!await Launcher.LaunchDirectoryInfoAsync(info)) { Notify($"Could not open {folder}."); }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

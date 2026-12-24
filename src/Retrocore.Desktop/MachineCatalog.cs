@@ -1404,17 +1404,31 @@ internal static class MachineCatalog
     };
 
     /// <summary>
+    ///  Gets the model a launch configuration's machine is, as the debug host reads it: <c>model4</c> is a Model III's
+    ///  <c>4</c>, as <c>trs80-model4</c> without a model is.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <returns>The model, or an empty string for a machine without one.</returns>
+    internal static string Model(JsonObject configuration)
+    {
+        string machine = Text(configuration["machine"]) ?? "";
+        string named = Text(configuration["model"])
+            ?? (s_aliases.TryGetValue(machine, out (string Machine, string Model) alias) ? alias.Model : "");
+
+        return s_models.TryGetValue(Kind(machine), out Dictionary<string, string>? models) && models.TryGetValue(named, out string? known)
+            ? known
+            : named;
+    }
+
+    /// <summary>
     ///  Gets the catalog machine a launch configuration starts, as the debug host reads its machine, model and rom.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <returns>The machine, or null for one the catalog lacks.</returns>
     internal static CatalogMachine? Find(JsonObject configuration)
     {
-        string machine = Text(configuration["machine"]) ?? "";
-        (string Machine, string Model)? alias = s_aliases.TryGetValue(machine, out (string, string) found) ? found : null;
-        string kind = alias?.Machine ?? machine;
-        string named = Text(configuration["model"]) ?? alias?.Model ?? "";
-        string model = s_models.TryGetValue(kind, out Dictionary<string, string>? models) && models.TryGetValue(named, out string? known) ? known : named;
+        string kind = Kind(Text(configuration["machine"]) ?? "");
+        string model = Model(configuration);
 
         // The Model I and the Model III choose Level I or Level II BASIC by their rom.
         bool roms = kind is "trs80-model1" or "trs80-model3";

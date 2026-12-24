@@ -68,7 +68,7 @@ internal static class Tour
                 TextBox search = MachineSearch(window);
                 search.Text = "apple-1";
                 search.Text = "";
-                for (int press = 0; press < 14; press++) { Press(search, Key.Down); }
+                for (int press = 0; press < 15; press++) { Press(search, Key.Down); }
                 Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
 
                 // Up goes back to the Apples' last, which is below what the list shows at first.

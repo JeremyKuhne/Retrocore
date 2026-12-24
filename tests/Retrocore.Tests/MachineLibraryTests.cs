@@ -324,6 +324,7 @@ public sealed class MachineLibraryTests
         Assert.AreEqual(work, library.AddDataFolder(Path.Join(work, "Machines")));
         library.AddDataFolder(work);
         CollectionAssert.AreEqual(new[] { $"{standard} True", $"{work} False" }, Listed());
+        Assert.IsFalse((bool?)library.List([])["dataFolders"]?[0]?["missing"], "the built-in folder is made with its first machine");
 
         library.SetDefaultDataFolder(work);
         CollectionAssert.AreEqual(new[] { $"{work} True", $"{standard} False" }, Listed());

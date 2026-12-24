@@ -248,7 +248,7 @@ A library is a folder of images, organized however its owner likes, with one `li
 {
   "media": { "history": { "enabled": true, "size": 1024 }, "checkpointInterval": 30, "onSessionEnd": "keep" },
   "display": { "monitor": "color" },
-  "desktop": { "theme": "system", "zoom": 0 }
+  "desktop": { "theme": "system", "zoom": 100 }
 }
 ```
 
@@ -395,7 +395,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    `dataFolder` (`RETROCORE_DATA_FOLDER`, else the one `locations.json` marks as the default, else the built-in one),
    `dataFolders` and
    `libraries`, and with `locationsError` for a `locations.json` it cannot read; `tools/Test-OffMachine.mjs` checks the
-   answer. Nothing writes `locations.json` yet, and the extension does not ask yet: later phases do. The `tools\`
+   answer. Nothing writes `locations.json` yet (Desktop's folder settings do since 2026-12-24), and the extension does not ask yet: later phases do. The `tools\`
    scripts still work out the cache themselves.
 2. **The machine file.** Its schema, ids, reading and writing; the launch's `machineFile` option, the file's id used as
    the recovery id; `retrocore/machine/describe` and `change` on files; the host writing it as the machine changes;

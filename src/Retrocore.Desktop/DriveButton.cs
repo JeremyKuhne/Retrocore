@@ -62,7 +62,7 @@ internal sealed class DriveButton : Button
             // An empty drive can take a new disk or its last one too, so its click offers them when there are any.
             if (Drive.Media is null && pane.DriveMenu(host, Drive.Id) is { ItemCount: > 1 } menu)
             {
-                menu.Open(this);
+                OpenMenu(menu);
             }
             else
             {
@@ -73,9 +73,16 @@ internal sealed class DriveButton : Button
         ContextRequested += (_, e) =>
         {
             // Made as it opens, as what a drive offers changes with its disk.
-            pane.DriveMenu(host, Drive.Id)?.Open(this);
+            if (pane.DriveMenu(host, Drive.Id) is { } menu) { OpenMenu(menu); }
             e.Handled = true;
         };
+
+        // The keyboard goes back to where it was as a menu closes, so to a running machine, not to this.
+        void OpenMenu(ContextMenu menu)
+        {
+            pane.BackToScreen();
+            menu.Open(this);
+        }
 
         // The window takes any drop, and asks what to do with it; one here is for this drive, so the window never sees it.
         DragDrop.SetAllowDrop(this, value: true);

@@ -462,8 +462,11 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (blanks)
         {
-            string blank = device.Kind == DeviceKind.TapeDrive ? "New Blank Tape..." : "New Blank Disk...";
-            media.Add(new("new-file", blank, () => _ = NewBlank(device)) { Blocked = blocked });
+            string blank = $"{NewBlankTitle(device)}...";
+
+            // Asked once a menu it is picked from has closed, so the dialogs give the keyboard back to what had it
+            // before the menu.
+            media.Add(new("new-file", blank, () => Dispatcher.Post(() => _ = NewBlank(device))) { Blocked = blocked });
         }
 
         if (device.Can(MediaOperations.Folder))
@@ -1472,6 +1475,8 @@ internal sealed partial class MachinePane : ScrollViewer
         _ => "disk"
     };
 
+    private static string NewBlankTitle(DeviceState device) => device.Kind == DeviceKind.TapeDrive ? "New Blank Tape" : "New Blank Disk";
+
     // A save's arguments for the mount an answer was about.
     private static JsonObject SaveOf(JsonNode? generation) => new() { ["generation"] = generation?.DeepClone() };
 
@@ -1818,7 +1823,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
         BlankMedium? kind = kinds.Length == 1
             ? kinds[0].Value
-            : (await _window.Pick(kinds, $"New Blank {name} Image", "Select image type"))?.Value;
+            : (await _window.Pick(kinds, $"{NewBlankTitle(device)} in {name}", "Select image type"))?.Value;
 
         if (kind is null) { return; }
         int? size = null;
@@ -1844,7 +1849,7 @@ internal sealed partial class MachinePane : ScrollViewer
             {
                 return await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
-                    Title = $"New Blank {name} Image",
+                    Title = NewBlankTitle(device),
                     SuggestedFileName = $"{name} {suggested}.{formats[0]}",
                     SuggestedStartLocation = start,
                     FileTypeChoices = Filters($"{name} images", formats),
@@ -1886,7 +1891,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private IReadOnlyList<BlankDisk> BlanksFor(DeviceState device) => BlankDisk.For(
         _session.Host.KeyMapName,
-        _session.Configuration["model"]?.ToString(),
+        MachineCatalog.Model(_session.Configuration),
         _session.Host.Hardware().FirstOrDefault(row => row.Devices?.Contains(device.Id) == true)?.Value,
         device);
 
@@ -1894,7 +1899,8 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task NewDisk(DeviceState device)
     {
         MachineHost host = _session.Host;
-        const string Title = "New Blank Disk";
+        string medium = Medium(device);
+        string title = NewBlankTitle(device);
         QuickPickItem<BlankDisk>[] kinds =
         [
             .. BlanksFor(device).Select(blank => new QuickPickItem<BlankDisk>
@@ -1907,15 +1913,15 @@ internal sealed partial class MachinePane : ScrollViewer
 
         BlankDisk? disk = kinds.Length == 1
             ? kinds[0].Value
-            : (await _window.Pick(kinds, $"{Title} in {device.Info.Name}", "Select the system the disk is for"))?.Value;
+            : (await _window.Pick(kinds, $"{title} in {device.Info.Name}", $"Select the system the {medium} is for"))?.Value;
 
         if (disk is null) { return; }
         int? kilobytes = disk.Kilobytes;
         if (disk.AsksSize && disk.Kind.Kilobytes is { } sizes)
         {
             string? entered = await _window.Input(
-                Title,
-                $"What the disk holds, in K ({sizes.Least} to {sizes.Most})",
+                title,
+                $"What the {medium} holds, in K ({sizes.Least} to {sizes.Most})",
                 sizes.Most.ToString(CultureInfo.InvariantCulture),
                 value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size >= sizes.Least && size <= sizes.Most
                     ? null
@@ -1929,8 +1935,8 @@ internal sealed partial class MachinePane : ScrollViewer
             BlankFolder(device),
             async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = Title,
-                SuggestedFileName = $"Blank Disk.{disk.Formats[0]}",
+                Title = title,
+                SuggestedFileName = $"{title["New ".Length..]}.{disk.Formats[0]}",
                 SuggestedStartLocation = start,
                 FileTypeChoices = Filters($"{disk.Kind.System} images", disk.Formats),
                 ShowOverwritePrompt = false,
@@ -1939,7 +1945,7 @@ internal sealed partial class MachinePane : ScrollViewer
         if (file is null) { return; }
         if (file.TryGetLocalPath() is not { } path)
         {
-            _window.Notify("Choose a local file path for the disk's image.");
+            _window.Notify($"Choose a local file path for the {medium}'s image.");
             return;
         }
 
@@ -1959,7 +1965,7 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (!ReferenceEquals(host, _session.Host) || WhyNotNow(device) is not null)
         {
-            _window.Notify("The machine changed while the file was chosen, so no disk was made.", "warning");
+            _window.Notify($"The machine changed while the file was chosen, so no {Medium(device)} was made.", "warning");
             return;
         }
 

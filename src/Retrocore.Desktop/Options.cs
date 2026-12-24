@@ -90,7 +90,7 @@ internal static class Options
 
     /// <summary>
     ///  Gets a folder's path, cut in the middle where it is long, so the pane is no wider for it: its start, and as much
-    ///  of its end as fits.
+    ///  of its end as fits. A network path's start is its server and share.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The path, as <c>C:\Users\...\Documents\Retrocore</c>.</returns>
@@ -100,9 +100,10 @@ internal static class Options
         if (path.Length <= Longest) { return path; }
         char separator = Path.DirectorySeparatorChar;
         string[] parts = path.Split(separator);
-        for (int kept = 2; kept > 0 && parts.Length > kept + 2; kept--)
+        int start = path.StartsWith(@"\\", StringComparison.Ordinal) ? 4 : 2;
+        for (int kept = 2; kept > 0 && parts.Length > kept + start; kept--)
         {
-            string cut = string.Join(separator, [parts[0], parts[1], "...", .. parts[^kept..]]);
+            string cut = string.Join(separator, [.. parts[..start], "...", .. parts[^kept..]]);
             if (cut.Length <= Longest) { return cut; }
         }
 

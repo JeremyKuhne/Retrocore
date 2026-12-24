@@ -367,6 +367,15 @@ internal sealed class FolderList : Border
     private void OnKey(object? sender, KeyEventArgs e)
     {
         if (!IsFocused) { return; }
+
+        // The folder being dragged stays the one selected, so while the button is down only Esc does anything.
+        if (_pressedAt is not null)
+        {
+            if (e.Key == Key.Escape) { EndDrag(); }
+            e.Handled = true;
+            return;
+        }
+
         int at = Selected;
         int by = e.Key switch
         {
@@ -375,11 +384,7 @@ internal sealed class FolderList : Border
             _ => 0,
         };
 
-        if (e.Key == Key.Escape && _pressedAt is not null)
-        {
-            EndDrag();
-        }
-        else if (by != 0 && e.KeyModifiers == KeyModifiers.Alt)
+        if (by != 0 && e.KeyModifiers == KeyModifiers.Alt)
         {
             MoveSelected(by);
         }

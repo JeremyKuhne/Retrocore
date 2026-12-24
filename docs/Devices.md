@@ -307,7 +307,8 @@ software formats), how it is made ready (`creation`, `insert` or `record`) and, 
 new image of the blank `blank` names, with `size` the whole units for one of a chosen size, to `path`, whose extension
 must be one of its `formats`, then inserts it or starts the machine's RECORD action as `creation` says. It needs the
 drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
-format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
+format that cannot hold the blank whole. **New Blank Image...** on a drive's row in VS Code
+sends it; Desktop's **New Blank Disk...** makes the same blanks itself. The Lisa's ProFile makes
 5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
 disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)). The Macintosh's drives make a 400K disk, and the 512K
 enhanced's, the Plus's and the SE's an 800K one too, and the SE FDHD's and the Classic's also a 1.4 MB one

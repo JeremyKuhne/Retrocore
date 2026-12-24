@@ -30,6 +30,17 @@ public sealed class DesktopFolderListTests
         FolderList.Places(from, y, count: 3).Should().Be(places);
 
     /// <summary>
+    ///  A long path keeps its start, which is the server and share of one on the network.
+    /// </summary>
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ALongPathIsCutInTheMiddle()
+    {
+        Options.Shorten(@"C:\Users\someone\OneDrive\Documents\Emulation\Retrocore").Should().Be(@"C:\Users\...\Emulation\Retrocore");
+        Options.Shorten(@"\\nas\share\computers\emulation\machines\retrocore").Should().Be(@"\\nas\share\...\machines\retrocore");
+    }
+
+    /// <summary>
     ///  A folder goes by the last part of its path, and a drive by all of it.
     /// </summary>
     [TestMethod]

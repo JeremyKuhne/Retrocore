@@ -206,7 +206,7 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
 7. **ROMs outside the repository, sources last.** Tests that need TOS read it from `RETROCORE_ATARIST_ROMS`, by default
    `<cache>\atarist-roms\extract`, and are Inconclusive without it, but for TOS 1.04 and the boot ROM, which the SDK builds; hardware tests use programs written here.
    Byte-identical SDK sources start with the keyboard's 4 KB ROM and the 16 KB boot ROM, which are small. TOS
-   itself, 192 KB and up of mostly compiled C, is the last and largest piece, and whether to do it is asked then.
+   itself, 192 KB and up of mostly compiled C, was the last and largest piece: 1.04 is done.
 8. **Media.** Floppies as `.ST` (plain sectors) and `.MSA` (compressed) images first, then `.STX` for protected disks
    if its format can be found documented apart from copyleft code. Hard disks are plain block images with Atari's
    partitions, as ACSI targets. A FAT12 and FAT16 volume reader lists and extracts files, and any later MS-DOS machine

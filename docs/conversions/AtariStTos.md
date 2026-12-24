@@ -81,7 +81,7 @@ there is no dump.
 | `Tos.Fonts.asm` | The three fonts | `$FE87EA` to `$FEA97B` |
 | `Tos.VdiData.asm` | The VDI's patterns, markers, sines and tables | `$FEA97C` to `$FEB02F` |
 | `Tos.DesktopTables.asm` | The Desktop's short texts and tables | `$FEB030` to `$FEB2D7` |
-| `Tos.AesTables.asm` | The AES's, and those of `Tos.TypeFile.asm` and `Tos.FormatDisk.asm` | `$FEB2D8` to `$FEBA0F` |
+| `Tos.AesTables.asm` | The AES's, and those of `Tos.TypeFile.asm`, `Tos.FormatDisk.asm` and `Tos.GemSystem.asm` | `$FEB2D8` to `$FEBA0F` |
 | `Tos.AesDialogTrees.asm` | The AES's resource: the file selector, the alerts and their texts | `$FEBA10` to `$FECDC9` |
 | `Tos.DesktopDialogTrees.asm` | The Desktop's: its menu, dialogs, icons and texts, then the usual DESKTOP.INF, and the ROM's end | `$FECDCA` to `$FEFFFF` |
 | `Tos.ResourceMacros.asm` | The macros for the resources' records | |

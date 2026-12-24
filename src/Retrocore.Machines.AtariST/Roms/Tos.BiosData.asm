@@ -67,7 +67,7 @@ AtariGraphics:
 SmallStep:
     .byte ESCAPE, "3", 1, $FF, 0
 
-;; The same, for the step in place of the second pass.
+;; The same, for a draft: the step in place of the second pass, and one more on an Epson.
 SmallStep2:
     .byte ESCAPE, "3", 1, $FF, 0
 

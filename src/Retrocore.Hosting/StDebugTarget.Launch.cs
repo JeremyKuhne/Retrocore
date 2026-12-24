@@ -127,7 +127,8 @@ internal sealed partial class StDebugTarget
     ///   The ROMs are TOS's and the keyboard's, from MAME's <c>st</c> set, <c>ste</c> for the STE or <c>megaste</c> for
     ///   the Mega STE, in <c>romDirectory</c>, <c>RETROCORE_ATARIST_ROMS</c> or the cache's <c>atarist-roms/extract</c>
     ///   folder, in the folder or its set's. The SDK builds TOS 1.04, the boot ROM and the keyboard's ROM when there is
-    ///   no dump of them, unless <c>roms</c> is <c>dumps</c>, so an ST, a Mega ST and a STacy start without any.
+    ///   no dump of them, unless <c>roms</c> is <c>dumps</c>, so an ST, a Mega ST and a STacy start with 1.04
+    ///   without any.
     ///  </para>
     ///  <para>
     ///   Game controllers are the joysticks unless <c>controllers</c> is false: the first in port 1, the second in port

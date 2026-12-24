@@ -4,8 +4,8 @@
 ;; What <CopyResources> copies to memory: how far it is to the Desktop's resource, to the text for DESKTOP.INF and to
 ;; the end, and then the AES's resource. A resource is what Atari's resource editors write: a header with the distances
 ;; of the parts, then texts, pictures and the records that belong together, <ResourceHeader>. All addresses are
-;; distances from the resource's start, <AesParts::Start>, until <FixPlace> has made addresses of them, and places and
-;; sizes are characters until <FixObject> has made dots of them. The records are written with the macros of
+;; distances from the resource's start, <AesParts::Start>, until <FixPlace> has made addresses of them, and an object's
+;; place and size are characters until <FixObject> has made dots of them. The records are written with the macros of
 ;; Tos.ResourceMacros.asm.
 
 ;; The ROM's <RomResources>.

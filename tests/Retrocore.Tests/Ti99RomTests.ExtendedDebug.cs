@@ -410,9 +410,12 @@ public partial class Ti99RomTests
     ///  An Extended BASIC file launched with the cartridge stops at a breakpoint in a subprogram, with a frame for each
     ///  call, and its own function, steps out and over, and stops at an error with its code.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
     [Timeout(300000)]
-    public void LaunchedExtendedFileStopsInItsSubprogram()
+    public void LaunchedExtendedFileStopsInItsSubprogram(string model)
     {
         RequireDumps(s_extendedCartridge);
         string folder = Directory.CreateTempSubdirectory("retrocore-tixb-").FullName;
@@ -421,7 +424,7 @@ public partial class Ti99RomTests
             string program = Path.Join(folder, "program.bas");
             File.WriteAllText(program, SubprogramText + "\n");
             using DapTestClient client = new();
-            LaunchExtended(client, folder, program, stopOnEntry: false);
+            LaunchExtended(client, folder, program, stopOnEntry: false, model);
 
             int column = SubprogramText.Split('\n')[7].IndexOf("K=J", StringComparison.Ordinal) + 1;
             JsonArray lines = [new JsonObject { ["line"] = 8, ["column"] = column }];
@@ -522,7 +525,12 @@ public partial class Ti99RomTests
     }
 
     // Launches a file with the cartridge, packed for it in the folder.
-    private static void LaunchExtended(DapTestClient client, string folder, string program, bool stopOnEntry)
+    private static void LaunchExtended(
+        DapTestClient client,
+        string folder,
+        string program,
+        bool stopOnEntry,
+        string model = "99-4a")
     {
         string cartridge = Path.Join(folder, "xb.rpk");
         using (ZipArchive archive = new(File.Create(cartridge), ZipArchiveMode.Create))
@@ -545,6 +553,7 @@ public partial class Ti99RomTests
         client.Request("launch", new()
         {
             ["machine"] = "ti99-4a",
+            ["model"] = model,
             ["roms"] = "sdk",
             ["cartridge"] = cartridge,
             ["memoryExpansion"] = true,

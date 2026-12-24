@@ -1,9 +1,10 @@
-# The TI-99/4A's console ROM: naming log
+# The TI-99/4A's and the TI-99/4's console ROM: naming log
 
 `src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`: the TI-99/4A's 8K console ROM (`$0000`-`$1FFF`). It assembles byte
 for byte to MAME's `ti99_4a` set's `994a_rom_hb.u610` and `994a_rom_lb.u611`, a byte of each in turn
-(`Ti99RomSourceTests`). It has been in the maintained style ([AssemblyStyle.md](../AssemblyStyle.md)) since its first
-version.
+(`Ti99RomSourceTests`). With the symbol `TI99_4` 1 it assembles to the TI-99/4's ROM, `994_rom_hb.u610` and
+`994_rom_lb.u611` of the `ti99_4` set, with `Ti994Keyboard.asm` for its keyboard. It has been in the maintained style
+([AssemblyStyle.md](../AssemblyStyle.md)) since its first version.
 
 ## Sources and citations
 
@@ -44,8 +45,19 @@ The IDs are TI99.
   Some have a second use as a constant, and then a label.
 - TI99-8. The card at CRU `$1B00`, where XOP 0 and the opcodes GPL doesn't have go, is the debugger's: TI's training
   manual for the expansion system lists the address as "99/4 Debugger" (section 1, the CRU map).
+- TI99-9. The TI-99/4's ROM has most of the 99/4A's routines, with `.if TI99_4` where they differ, and a routine that is
+  in another place in it is there twice. Its keyboard scan shares nothing with the 99/4A's and has a file of its own.
+  Constants made of an instruction's bytes come from other instructions in it.
+- TI99-10. The TI-99/4 takes keys and joysticks from four remote handsets, which the GPL guide's appendix D describes,
+  and whose bytes at `$83C2` the Editor/Assembler manual's 24.3.1 lists. The names around them are ours, from the code:
+  the interrupt 12, which has nothing on it in the 99/4A, says that one sends, and twelve bits come four at a time through the
+  keyboard's rows.
+- TI99-11. GPL's `IO` that reads the CRU doesn't work on the TI-99/4: its routine makes the opcode of `MPY` where the
+  99/4A's makes `STCR`'s (`ReadCru`).
 
 ## Open questions
 
-- What the last two words (`$2A61`, `$A38A`) are. Nothing in the ROM reads them. They match no sum of the ROM's words or
-  of either chip's bytes, nor any of the common 16-bit CRCs.
+- What the word `$001F` at `Unused0454` in the TI-99/4's ROM is. Nothing in the ROM reads it.
+
+- What the TI-99/4A's last two words (`$2A61`, `$A38A`) are. Nothing in the ROM reads them. They match no sum of the
+  ROM's words or of either chip's bytes, nor any of the common 16-bit CRCs.

@@ -1459,24 +1459,7 @@ internal sealed class MachineSession : DisposableBase
     private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
 
     /// <summary>
-    ///  Gets the ROM files a machine still needs, which the SDK can't build and no folder has.
-    /// </summary>
-    /// <param name="configuration">The machine's launch configuration.</param>
-    /// <returns>The files, for a sentence, or null when it has them all.</returns>
-    internal string? MissingRoms(JsonObject configuration) =>
-        MachineRoms.Missing(configuration) is not null && RomFolder(configuration) is null && MachineCatalog.Find(configuration) is { } machine
-            ? MachineRoms.Needed(machine)
-            : null;
-
-    /// <summary>
-    ///  Gets whether a machine of the catalog still needs ROM files.
-    /// </summary>
-    /// <param name="machine">The machine.</param>
-    /// <returns>True when it does.</returns>
-    internal bool NeedsRoms(CatalogMachine machine) => MissingRoms(MachineCatalog.Configuration(machine)) is not null;
-
-    /// <summary>
-    ///  Keeps a folder for the ROM files the SDK can't build, once it has a machine's.
+    ///  Keeps a folder of ROM files to use in place of the SDK's, once it has a machine's.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>
     /// <param name="folder">The folder.</param>
@@ -1492,8 +1475,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the folders kept for the ROM files the SDK can't build, in the order they are looked in: a machine takes its
-    ///  ROMs from the first that has them.
+    ///  Gets the folders kept for ROM files to use in place of the SDK's, in the order they are looked in: a machine that
+    ///  takes its ROMs from them does from the first that has them.
     /// </summary>
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
@@ -1508,13 +1491,13 @@ internal sealed class MachineSession : DisposableBase
     internal bool PicksDefaultFolder => !Places.DefaultDataFolderIsSet;
 
     /// <summary>
-    ///  Keeps a folder for the ROM files the SDK can't build, once it has those of a machine that needs them.
+    ///  Keeps a folder of ROM files to use in place of the SDK's, once it has those of a machine that takes them.
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The machines whose ROMs it has; it is kept unless there are none.</returns>
     internal IReadOnlyList<CatalogMachine> AddRomFolder(string folder)
     {
-        CatalogMachine[] found = [.. MachineCatalog.Machines.Where(machine => MachineRoms.IsUnbuilt(machine)
+        CatalogMachine[] found = [.. MachineCatalog.Machines.Where(machine => MachineRoms.Uses(machine)
             && MachineRoms.Missing(MachineCatalog.Configuration(machine), folder) is null)];
 
         if (found.Length != 0) { AddRomFolder(MachineCatalog.Configuration(found[0]), folder); }
@@ -1546,10 +1529,14 @@ internal sealed class MachineSession : DisposableBase
         SaveMachines();
     }
 
-    // The first folder kept that has a machine's ROMs, or null when it finds its own or none has them.
-    private string? RomFolder(JsonObject configuration) => MachineRoms.Missing(configuration) is null
-        ? null
-        : (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null);
+    /// <summary>
+    ///  Gets the first folder kept that has a machine's ROMs.
+    /// </summary>
+    /// <param name="configuration">The machine's launch configuration.</param>
+    /// <returns>The folder, or null when none has them or the configuration chooses its own.</returns>
+    internal string? RomFolder(JsonObject configuration) => configuration["roms"] is null && configuration["romDirectory"] is null
+        ? (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null)
+        : null;
 
     /// <summary>
     ///  Gets the folder the images opened from .zip files are copied to, in local data.

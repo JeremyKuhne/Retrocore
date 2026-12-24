@@ -21,9 +21,6 @@ internal sealed class MachinePickerRow
     /// </summary>
     internal const double Height = 44;
 
-    private const string NeedsRoms = "needs ROMs";
-
-    private readonly HashSet<CatalogMachine> _needRoms;
     private readonly CatalogMachine? _current;
     private readonly Action<CatalogMachine?> _pick;
     private readonly Action<CatalogMachine?> _describe;
@@ -41,7 +38,6 @@ internal sealed class MachinePickerRow
     /// <param name="current">The machine shown now, whose row has a check, or null.</param>
     /// <param name="showMaker">Whether to say the maker, where several makers' machines are listed together.</param>
     /// <param name="narrow">Whether the versions go under the machine, as there is no room beside it.</param>
-    /// <param name="needRoms">The machines that need ROM files that aren't there.</param>
     /// <param name="pick">Picks a machine.</param>
     /// <param name="describe">Describes the machine under the pointer, or, given null, the selected one.</param>
     internal MachinePickerRow(
@@ -50,7 +46,6 @@ internal sealed class MachinePickerRow
         CatalogMachine? current,
         bool showMaker,
         bool narrow,
-        HashSet<CatalogMachine> needRoms,
         Action<CatalogMachine?> pick,
         Action<CatalogMachine?> describe)
     {
@@ -59,7 +54,6 @@ internal sealed class MachinePickerRow
         _pick = pick;
         _describe = describe;
         _variant = variant;
-        _needRoms = needRoms;
 
         StackPanel line = new() { Orientation = Orientation.Horizontal };
         line.Children.Add(Block(machine.Label, 13, 1));
@@ -78,22 +72,6 @@ internal sealed class MachinePickerRow
             TextBlock maker = Block(machine.Maker, 12, 0.7);
             maker.Margin = new Thickness(8, 0, 0, 0);
             line.Children.Add(maker);
-        }
-
-        if (machine.Variants.All(version => needRoms.Contains(version.Machine)))
-        {
-            line.Children.Add(new Border
-            {
-                Padding = new Thickness(6, 0),
-                Margin = new Thickness(8, 0, 0, 0),
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = NeedsRoms,
-                    FontSize = 11
-                }.Themed(TextBlock.ForegroundProperty, Palette.Seeking),
-            }.Themed(Border.BorderBrushProperty, Palette.Seeking));
         }
 
         bool several = machine.Variants.Count > 1;
@@ -237,7 +215,7 @@ internal sealed class MachinePickerRow
             CornerRadius = new CornerRadius(11),
             BorderThickness = new Thickness(1),
             Background = Brushes.Transparent,
-            Child = Block(_needRoms.Contains(variant.Machine) ? $"{variant.Label} ({NeedsRoms})" : variant.Label, 11, 1),
+            Child = Block(variant.Label, 11, 1),
         };
 
         AutomationProperties.SetName(button, $"{_machine.Label}, {variant.Label}");

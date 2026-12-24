@@ -8,30 +8,36 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machines whose ROMs the SDK can't build, and whether a folder has them: the TI-99/4 (docs/Ti99.md).
+///  The machines that take their ROM files from the person's folders in place of the SDK's build, and whether a folder
+///  has them: the TI-99/4 (docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {
-    private static readonly string[] s_unbuilt = ["ti99-4"];
+    private static readonly string[] s_machines = ["ti99-4"];
 
     /// <summary>
-    ///  Gets whether a machine's ROMs are ones the SDK can't build.
+    ///  Gets whether a machine takes its ROM files from the person's folders.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <returns>True when they are.</returns>
-    internal static bool IsUnbuilt(CatalogMachine machine) => s_unbuilt.Contains(machine.Id);
+    /// <returns>True when it does.</returns>
+    internal static bool Uses(CatalogMachine machine) => s_machines.Contains(machine.Id);
 
     /// <summary>
-    ///  Gets why a machine would find no ROMs, or can't use those it finds.
+    ///  Gets why a machine can't take its ROM files from a folder.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>
-    /// <param name="folder">A folder to look in, or null for where a launch looks by itself.</param>
-    /// <returns>The reason, without its full stop, or null when it has its ROMs or the SDK builds them.</returns>
-    internal static string? Missing(JsonObject configuration, string? folder = null)
+    /// <param name="folder">The folder to look in.</param>
+    /// <returns>The reason, without its full stop, or null when the folder has them.</returns>
+    internal static string? Missing(JsonObject configuration, string folder)
     {
-        if (MachineCatalog.Find(configuration) is not { } machine || !s_unbuilt.Contains(machine.Id)) { return null; }
+        if (MachineCatalog.Find(configuration) is not { } machine || !Uses(machine))
+        {
+            return "the machine takes no ROM files from a folder";
+        }
+
         JsonObject args = (JsonObject)configuration.DeepClone();
-        if (folder is not null) { args["romDirectory"] = folder; }
+        args["roms"] = "dumps";
+        args["romDirectory"] = folder;
         try
         {
             return Ti99DebugTarget.MissingRoms(args);
@@ -41,11 +47,4 @@ internal static class MachineRoms
             return exception.Message.TrimEnd('.');
         }
     }
-
-    /// <summary>
-    ///  Gets the ROM files a machine needs, for a sentence that asks for their folder.
-    /// </summary>
-    /// <param name="machine">The machine.</param>
-    /// <returns>The files, such as <c>MAME's ti99_4 set, unzipped</c>.</returns>
-    internal static string Needed(CatalogMachine machine) => "MAME's ti99_4 set, unzipped";
 }

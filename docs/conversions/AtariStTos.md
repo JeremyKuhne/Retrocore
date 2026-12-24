@@ -139,22 +139,23 @@ one share.
   the calls is part of it.
 - TOS-3. GEMDOS's own records, for disks, directories, open files and handles, have no names in a document, but the
   layouts (`Tos.Types.asm`) say what their fields hold.
-- TOS-4. The AES and the Desktop call their routines, and return from them, with line-F instructions, two bytes instead
-  of six for a call and eight for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a member of
-  `GemCall`, whose value is the routine's place in a table at `$FE788E`, `GemCalls`.
+- TOS-4. In TOS 1.04 the AES and the Desktop call their routines, and return from them, with line-F instructions, two
+  bytes instead of six for a call and ten for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a
+  member of `GemCall`, whose value is the routine's place in a table at `$FE788E`, `GemCalls`. From TOS 1.06 on, the
+  macros make usual calls and returns, and there is no table.
 - TOS-5. The Desktop's dialogs are trees of objects in its resource, and the code has their addresses as displacements
   from the tree. They are written as the object's name times the size of a `ScreenObject` and the field.
 - TOS-6. Faults are documented where they are, not fixed.
 - TOS-7. The code takes the addresses in two of its own `move.l` instructions for variables (`NoAreaAddress` and
-  `ScreenAreaAddress`), and changes a third instruction while it runs (`GemCallTrap`). These instructions are written as
+  `ScreenAreaAddress`), and TOS 1.04 changes a third instruction while it runs (`GemCallTrap`). These instructions are written as
   data.
 - TOS-8. The resources are written as they would be in a resource editor's list, a macro for each record, and all
   distances in them are computed. A few bytes behind them and the text for DESKTOP.INF are what the build left there,
   and are written as they are.
 - TOS-9. The fonts are written a character's row at a time, eight characters side by side, though the ROM has a whole
   font's first rows, then its second ones.
-- TOS-10. What a version has differently is where it is in the code, under `.if TOS_VERSION`, with the later version's
-  first. A routine of which little is left the same is there twice, as `LoadProgram` is. A comment without a version is
+- TOS-10. What a version has differently is where it is in the code, under `.if TOS_VERSION`, mostly with the later
+  version's first. A routine of which little is left the same is there twice, as `LoadProgram` is. A comment without a version is
   true for all of them. The macros `BranchOver`, `CallNear` and `CallNearest` give the size that a branch or call has in
   each version, as the later ones were assembled with other settings.
 - TOS-11. TOS 1.06 has its variables higher up, past the cookies: `LOW_MEMORY` and `HIGH_MEMORY` are the distances from

@@ -89,7 +89,8 @@ PATTERN_STEP = $FA54
 ;; How far on the pattern shows again in the smallest bank, of 128 KB.
 SMALLEST_REPEAT = $0200
 
-;; How far on the pattern shows again in the STE's smallest bank, of 256 KB, though it is looked for in 128 KB steps.
+;; How far on <SizeMemory> looks for the pattern in the smallest bank of an STE, of 256 KB. The configuration for 128 KB
+;; stands for it, and <FindMemoryEnd> then finds how much there is.
 STE_SMALLEST_REPEAT = $040000
 
 ;; What <FindMemoryEnd>'s pattern goes up by from each word to the next.
@@ -1610,7 +1611,7 @@ GemData = HIGH_MEMORY + $745E
 ;; Where nothing is kept: its address and that of <EventBlock::NEXT> after it only give their distance.
 LinkPlaces = HIGH_MEMORY + $A79A
 
-;; The vector of the instructions that start with %1111, which call the AES's routines.
+;; The vector of the instructions that start with %1111, which up to TOS 1.04 call the AES's routines.
 LineFVector = 11 * 4
 
 ;; The XBIOS's call `Vsync`.

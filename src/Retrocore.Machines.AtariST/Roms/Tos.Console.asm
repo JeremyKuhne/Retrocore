@@ -135,7 +135,8 @@
 ;; Takes what has come from a device, at most <KEYS_AT_ONCE> characters up to TOS 1.04, and acts on the control
 ;; characters: Control-C ends the program, Control-S holds the output until Control-Q, and Control-X forgets what was
 ;; typed ahead. The first three keys aren't kept for the program; Control-X itself is, and so are all others. More
-;; characters are taken while the output is held. The printer has no input, and is never asked.
+;; characters are taken while the output is held. The printer has no input. Up to TOS 1.04 it is never
+;; asked, so a program that waits for it waits for ever; later it is asked only when a program waits.
 .proc WatchKeys
     .enum Frame
         LOCALS = -2

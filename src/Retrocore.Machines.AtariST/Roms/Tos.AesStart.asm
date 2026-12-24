@@ -611,7 +611,9 @@
     cmpi.b #'E',[a5]
     bne TestEnd
 
-    ; The second byte of the line `#E`: the blitter in the high digit, and the resolution, from 1 on, in the low one.
+    ; The second byte of the line `#E`: the blitter in the high digit, and the resolution in the low one, 1 to 3 as the
+    ; Desktop saves it. A fault of TOS 1.06: the digit is taken here as the number in <NextResolution>, without the 1
+    ; that <KeepSettings> took off, so a saved medium resolution starts as the low one.
     addq.l #5,a5
     pea [Frame::SETTING,a6]
     move.l a5,-[a7]

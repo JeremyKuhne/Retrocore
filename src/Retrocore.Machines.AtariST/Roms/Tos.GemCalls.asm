@@ -5,7 +5,7 @@
 ;; instruction of a coprocessor that it doesn't have. It then goes to the routine at <LineFVector>, a copy of
 ;; <GemCallTrap> that the AES makes when it starts, and that jumps through a table, <GemCalls>. An odd word is the end
 ;; of a routine: it takes back the registers, gives up the room for the variables, and returns. A call takes two bytes
-;; in place of six, and an end two in place of eight. From TOS 1.06 on, the macros below make usual calls and ends.
+;; in place of six, and an end two in place of up to ten. From TOS 1.06 on, the macros below make usual calls and ends.
 ;; Tos.asm describes the system as a whole.
 
 ;; The routines that <CallGem> calls, up to TOS 1.04 through <GemCalls>, by the places of their entries in it, as

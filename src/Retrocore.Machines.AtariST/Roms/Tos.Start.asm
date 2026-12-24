@@ -538,7 +538,7 @@ Header:
 .endproc
 
 .if TOS_VERSION >= $106
-;; Empties the caches of a 68030, once a program has been loaded over what they have.
+;; Empties the caches of a 68030's data and instructions. Nothing calls it.
 ;; Out: d0 = the caches' control register
 ;; Keeps: d1-d7, a0-a6
 .proc EmptyCaches

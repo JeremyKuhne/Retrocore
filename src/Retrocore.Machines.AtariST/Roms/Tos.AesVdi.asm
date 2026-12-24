@@ -147,7 +147,8 @@
     move.w #1,[a1]+
     dbf d0,SetNextWord
 
-    ; The words are 1 but for the last, which says that the coordinates are pixels, and the first, the resolution.
+    ; The words are 1 but for the last, which says that the coordinates are pixels, and the first, the device's number,
+    ; which stands for the resolution.
     move.w #2,[a1]
     .if TOS_VERSION >= $162
     lea [DeviceNumbers],a0

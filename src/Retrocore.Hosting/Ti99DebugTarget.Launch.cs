@@ -229,7 +229,7 @@ internal sealed partial class Ti99DebugTarget
         List<Ti99PeripheralCard> cards = [];
 
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
-        string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
+        List<string> deviceRoms = LaunchRoms.Folders(args, RomVariable, RomFolder, romDirectory);
         bool buildCards = args.String("roms") != "dumps";
         string? sources = args.FullPath("sdkRoms");
         bool pcodeCard = args.Bool("pcodeCard") == true;
@@ -280,27 +280,16 @@ internal sealed partial class Ti99DebugTarget
             Ti99DiskCard card = controllerName switch
             {
                 CorCompController => new Ti99CorCompController(
-                    LoadControllerDsr(
-                        deviceRoms,
-                        "CorComp's",
-                        s_corCompDsr,
-                        Ti99CorCompController.RomSize,
-                        buildCards ? () => Ti99SdkModules.BuildCorComp(sources) : null)),
+                    Controller("CorComp's", s_corCompDsr, Ti99CorCompController.RomSize, Ti99SdkModules.BuildCorComp)),
                 MyarcController => new Ti99MyarcController(
-                    LoadControllerDsr(
-                        deviceRoms,
-                        "Myarc's",
-                        s_myarcDsr,
-                        Ti99MyarcController.RomSize,
-                        buildCards ? () => Ti99SdkModules.BuildMyarc(sources) : null)),
+                    Controller("Myarc's", s_myarcDsr, Ti99MyarcController.RomSize, Ti99SdkModules.BuildMyarc)),
                 HfdcController => new Ti99HfdcController(
-                    LoadControllerDsr(
-                        deviceRoms,
-                        "Myarc's hard",
-                        s_hfdcDsr,
-                        Ti99HfdcController.RomSize,
-                        buildCards ? () => Ti99SdkModules.BuildHfdc(sources) : null)),
-                _ => new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, sources))
+                    Controller("Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize, Ti99SdkModules.BuildHfdc)),
+                _ => new Ti99DiskController(FromFirst(
+                    args,
+                    deviceRoms,
+                    buildCards,
+                    (folder, build) => LoadDiskDsr(folder, build, sources)))
             };
 
             if (disks.Length > card.Drives.Count)
@@ -318,7 +307,13 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("rs232Card") ?? LaunchPrinter.IsWanted(args))
         {
-            Ti99Rs232Card rs232 = new(LoadRs232Dsr(deviceRoms, buildCards, sources));
+            byte[] dsr = FromFirst(
+                args,
+                deviceRoms,
+                buildCards,
+                (folder, build) => LoadRs232Dsr(folder, build, sources));
+
+            Ti99Rs232Card rs232 = new(dsr);
             LaunchPrinter.ConnectSerial(
                 args,
                 ClockRate.FromHertz((int)Ti99Console.ProcessorHz),
@@ -334,7 +329,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (pcodeCard)
         {
-            cards.Add(LoadPcodeCard(deviceRoms));
+            cards.Add(FromFirst(args, deviceRoms, build: false, (folder, _) => LoadPcodeCard(folder)));
         }
 
         if (cards.Count > 0)
@@ -344,7 +339,13 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(deviceRoms, buildCards, sources)));
+            byte[] speech = FromFirst(
+                args,
+                deviceRoms,
+                buildCards,
+                (folder, build) => LoadSpeechRoms(folder, build, sources));
+
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(speech));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -380,6 +381,13 @@ internal sealed partial class Ti99DebugTarget
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
         target.StartControllers(args);
         return target;
+
+        // Another maker's controller's ROM.
+        byte[] Controller(string maker, (string Set, string[] Chips)[] sets, int size, Func<string?, byte[]> sdk) => FromFirst(
+            args,
+            deviceRoms,
+            buildCards,
+            (folder, build) => LoadControllerDsr(folder, maker, sets, size, build ? () => sdk(sources) : null));
     }
 
     /// <summary>
@@ -432,23 +440,25 @@ internal sealed partial class Ti99DebugTarget
         }
     }
 
-    /// <summary>
-    ///  Says why a launch would find no console ROMs. Another fault, such as a ROM of the wrong size, is still an exception.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    internal static string? MissingRoms(JsonObject args)
+    // A card's ROMs from the first folder that has them; else the SDK's build where it may take their place, unless the
+    // last folder's chips can't be read and the launch names it; else what is wrong with the last folder.
+    private static T FromFirst<T>(JsonObject args, List<string> folders, bool build, Func<string?, bool, T> load)
     {
-        try
+        for (int index = 0; index < folders.Count; index++)
         {
-            ChooseRoms(args, ModelOf(args));
-            return null;
+            bool last = index == folders.Count - 1;
+            try
+            {
+                return load(folders[index], last && build);
+            }
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception)
+                && (!last || (build && !LaunchRoms.IsNamed(args, RomVariable, folders[index]))))
+            {
+                // The next may have them, or the build does.
+            }
         }
-        catch (MissingRomsException exception)
-        {
-            return exception.Message.TrimEnd('.');
-        }
+
+        return load(arg1: null, build);
     }
 
     private static Ti99Model ModelOf(JsonObject args) => (args.String("model") ?? "99-4a") switch

@@ -69,13 +69,12 @@ internal sealed partial class Trs80Model3DebugTarget
 
         // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
         string sdk = Trs80DebugTarget.SdkDirectory(args.FullPath("sdkRoms"));
-        bool named = Trs80DebugTarget.NamesDumps(args);
         ((byte[] system, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(
             args,
             Trs80DebugTarget.RomVariable,
             Trs80DebugTarget.RomFolder,
             folder => LaunchRoms.Load(
-                () => (SystemRom(folder, variant, level1, named), DumpCharacters(folder, variant)),
+                () => (SystemRom(folder, variant, level1, LaunchRoms.IsNamed(args, Trs80DebugTarget.RomVariable, folder)), DumpCharacters(folder, variant)),
                 RomsNeeded),
             () => (SdkSystemRom(sdk, variant, level1), (byte[]?)null));
 

@@ -151,7 +151,8 @@ internal sealed partial class Ti99DebugTarget
     ///   the console's ROM folder, its <c>ti99_4a</c> folder or folders of their names in it. <c>myarc-hfdc</c> is
     ///   Myarc's Hard and Floppy Disk Controller (<see cref="Ti99HfdcController"/>), with its <c>ti99_hfdc</c>, which
     ///   takes the images in <c>hardDisks</c> (<see cref="Ti99HardDisk"/>) too, and is the controller when they are
-    ///   given without one.
+    ///   given without one. Without its dumps, each has the SDK's build of its ROM, CorComp's being the
+    ///   <c>ti99_ccdcc</c> set's version, which <c>roms</c> <c>dumps</c> refuses.
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
@@ -173,8 +174,9 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
-    ///   <c>cd2326a.u2b</c>, in the console's ROM folder or its <c>ti99_speech</c> or <c>ti99_4a</c> folder. It plugs
-    ///   into the console with the expansion box, if any, behind it (<see cref="Ti99SpeechSynthesizer"/>).
+    ///   <c>cd2326a.u2b</c>, in the console's ROM folder or its <c>ti99_speech</c> or <c>ti99_4a</c> folder, else the
+    ///   SDK's build of it, which <c>roms</c> <c>dumps</c> refuses. It plugs into the console with the expansion box, if
+    ///   any, behind it (<see cref="Ti99SpeechSynthesizer"/>).
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
@@ -218,6 +220,7 @@ internal sealed partial class Ti99DebugTarget
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
         List<string> deviceRoms = LaunchRoms.Folders(args, RomVariable, RomFolder, romDirectory);
         bool buildCards = args.String("roms") != "dumps";
+        string? sources = args.FullPath("sdkRoms");
         bool pcodeCard = args.Bool("pcodeCard") == true;
         bool memoryExpansion = MemoryExpansion(args, out string? memoryName) ?? pcodeCard;
         if (pcodeCard && !memoryExpansion)
@@ -266,16 +269,16 @@ internal sealed partial class Ti99DebugTarget
             Ti99DiskCard card = controllerName switch
             {
                 CorCompController => new Ti99CorCompController(
-                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize))),
+                    Controller("CorComp's", s_corCompDsr, Ti99CorCompController.RomSize, Ti99SdkModules.BuildCorComp)),
                 MyarcController => new Ti99MyarcController(
-                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize))),
+                    Controller("Myarc's", s_myarcDsr, Ti99MyarcController.RomSize, Ti99SdkModules.BuildMyarc)),
                 HfdcController => new Ti99HfdcController(
-                    FromFirst(args, deviceRoms, build: false, (folder, _) => LoadControllerDsr(folder, "Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize))),
+                    Controller("Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize, Ti99SdkModules.BuildHfdc)),
                 _ => new Ti99DiskController(FromFirst(
                     args,
                     deviceRoms,
                     buildCards,
-                    (folder, build) => LoadDiskDsr(folder, build, args.FullPath("sdkRoms"))))
+                    (folder, build) => LoadDiskDsr(folder, build, sources)))
             };
 
             if (disks.Length > card.Drives.Count)
@@ -297,7 +300,7 @@ internal sealed partial class Ti99DebugTarget
                 args,
                 deviceRoms,
                 buildCards,
-                (folder, build) => LoadRs232Dsr(folder, build, args.FullPath("sdkRoms")));
+                (folder, build) => LoadRs232Dsr(folder, build, sources));
 
             Ti99Rs232Card rs232 = new(dsr);
             LaunchPrinter.ConnectSerial(
@@ -325,7 +328,13 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            machine.AttachSpeech(new Ti99SpeechSynthesizer(FromFirst(args, deviceRoms, build: false, (folder, _) => LoadSpeechRoms(folder))));
+            byte[] speech = FromFirst(
+                args,
+                deviceRoms,
+                buildCards,
+                (folder, build) => LoadSpeechRoms(folder, build, sources));
+
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(speech));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -361,6 +370,13 @@ internal sealed partial class Ti99DebugTarget
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
         target.StartControllers(args);
         return target;
+
+        // Another maker's controller's ROM.
+        byte[] Controller(string maker, (string Set, string[] Chips)[] sets, int size, Func<string?, byte[]> sdk) => FromFirst(
+            args,
+            deviceRoms,
+            buildCards,
+            (folder, build) => LoadControllerDsr(folder, maker, sets, size, build ? () => sdk(sources) : null));
     }
 
     /// <summary>
@@ -542,20 +558,26 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Loads another maker's disk controller's DSR ROM from the console's ROM folder, or from its set's folder or the
-    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  <c>ti99_4a</c> folder the console's dumps may be in; without a chip there, builds it from the SDK's source.
     /// </summary>
     /// <param name="directory">The folder, or null when there is none.</param>
     /// <param name="maker">The maker, as <c>CorComp's</c>.</param>
     /// <param name="sets">The MAME sets the ROM is in, any of which will do, with their chips in address order.</param>
     /// <param name="size">The ROM's size, all chips.</param>
+    /// <param name="build">Builds the ROM in the missing dump's place, or null when only a dump will do.</param>
     /// <returns>The ROM.</returns>
-    /// <exception cref="ArgumentException">No set is whole, or one is the wrong size.</exception>
+    /// <exception cref="ArgumentException">
+    ///  A set is the wrong size, or lacks a chip with no other set whole, or none is there with no build to take its
+    ///  place.
+    /// </exception>
     internal static byte[] LoadControllerDsr(
         string? directory,
         string maker,
         (string Set, string[] Chips)[] sets,
-        int size)
+        int size,
+        Func<byte[]>? build)
     {
+        bool partial = false;
         string needed = string.Join(" or ", sets.Select(set => $"{set.Set} set ({string.Join(" and ", set.Chips)})"));
         if (directory is not null)
         {
@@ -565,7 +587,12 @@ internal sealed partial class Ti99DebugTarget
                 string? folder = folders.FirstOrDefault(
                     candidate => chips.All(chip => File.Exists(Path.Join(candidate, chip))));
 
-                if (folder is null) { continue; }
+                if (folder is null)
+                {
+                    partial |= folders.Any(candidate => chips.Any(chip => File.Exists(Path.Join(candidate, chip))));
+                    continue;
+                }
+
                 byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(folder, chip)))];
                 return rom.Length == size
                     ? rom
@@ -573,31 +600,44 @@ internal sealed partial class Ti99DebugTarget
             }
         }
 
-        throw new ArgumentException(
-            $"{maker} disk controller needs its DSR ROM, MAME's {needed}: set romDirectory to its folder, and roms to "
-                + "sdk if the console's set isn't there too.");
+        if (!partial && build is not null) { return build(); }
+        throw new ArgumentException(partial
+            ? $"{maker} disk controller needs its DSR ROM, MAME's whole {needed}: no folder in {directory} has both of its chips."
+            : $"{maker} disk controller needs its DSR ROM, MAME's {needed}: set romDirectory to its folder.");
     }
 
     /// <summary>
     ///  Loads the Speech Synthesizer's speech ROMs from the console's ROM folder, or from its <c>ti99_speech</c> folder
-    ///  or the <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  or the <c>ti99_4a</c> folder the console's dumps may be in; with neither chip there, builds them from the SDK's
+    ///  source.
     /// </summary>
     /// <param name="directory">The folder, or null when there is none.</param>
+    /// <param name="build">Whether the SDK's build may take the missing dumps' place.</param>
+    /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The vocabulary's 32 KB, the first chip's first.</returns>
-    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
-    internal static byte[] LoadSpeechRoms(string? directory)
+    /// <exception cref="ArgumentException">
+    ///  A chip is the wrong size, or only one is there, or neither with no build to take their place.
+    /// </exception>
+    internal static byte[] LoadSpeechRoms(string? directory, bool build, string? sources = null)
     {
         string needed = $"its speech ROMs, MAME's {SpeechSet} set ({string.Join(" and ", s_speechRoms)})";
         if (directory is null)
         {
-            throw new ArgumentException(
-                $"The Speech Synthesizer needs {needed}: set romDirectory to their folder, and roms to sdk if the "
-                    + "console's aren't there.");
+            return build
+                ? Ti99SdkModules.BuildSpeech(sources)
+                : throw new ArgumentException($"The Speech Synthesizer needs {needed}: set romDirectory to their folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, SpeechSet), Path.Join(directory, "ti99_4a")];
-        string folder = folders.FirstOrDefault(candidate => File.Exists(Path.Join(candidate, s_speechRoms[0])))
-            ?? directory;
+        string? found = folders.FirstOrDefault(
+            candidate => s_speechRoms.All(chip => File.Exists(Path.Join(candidate, chip))));
+
+        // One with only one chip gives the error for the other.
+        found ??= folders.FirstOrDefault(
+            candidate => s_speechRoms.Any(chip => File.Exists(Path.Join(candidate, chip))));
+
+        if (found is null && build) { return Ti99SdkModules.BuildSpeech(sources); }
+        string folder = found ?? directory;
 
         List<byte> vocabulary = [];
         foreach (string name in s_speechRoms)

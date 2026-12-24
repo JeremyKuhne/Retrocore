@@ -391,13 +391,13 @@ public partial class Ti99RomTests
     {
         string[] cartridge = ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];
         Ti99Machine machine = Start(
-            ["ti99_speech/cd2325a.u2a", "ti99_speech/cd2326a.u2b", .. cartridge],
+            cartridge,
             new JsonObject
             {
                 ["memoryExpansion"] = expansion,
                 ["speech"] = true
             },
-            chips => new Ti99Cartridge(chips[2], chips[3], chips[4]));
+            chips => new Ti99Cartridge(chips[0], chips[1], chips[2]));
 
         Type(machine, "CALL INIT\rCALL LOAD(-24576,85)\rCALL PEEK(-24576,A)\rPRINT A\r");
         machine.Run(Second);

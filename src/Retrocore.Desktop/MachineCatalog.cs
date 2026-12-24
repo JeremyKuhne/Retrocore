@@ -177,6 +177,9 @@ internal static class MachineCatalog
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
             new("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
+            new("Okidata Microline 80", "ml80", "Seven pins, with block graphics"),
+            new("Okidata Microline 82A", "ml82a", "Nine pins, with block graphics and form lengths"),
+            new("Okidata Microline 83A", "ml83a", "The 82A for wide paper, 136 characters to the line"),
             new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
             new("Radio Shack DMP-100", "dmp100", "The TRS-80s' and Color Computers' own, for their programs that print pictures"),
         ], "none"),
@@ -303,9 +306,9 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3"),
-        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
-        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
-        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set"),
+        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -332,7 +335,7 @@ internal static class MachineCatalog
         new(
             "Speech Synthesizer",
             Value: true,
-            "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs"),
+            "The TMS 5220 module on the side port"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",

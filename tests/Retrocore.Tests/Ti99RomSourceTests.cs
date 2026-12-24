@@ -11,8 +11,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and GROMs, the disk controller's ROM and the RS232
-///  card's, and the debugger shows the ROMs' where the machine runs them.
+///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and GROMs, the disk controllers' ROMs, the RS232
+///  card's and the Speech Synthesizer's, and the debugger shows the ROMs' where the machine runs them.
 /// </summary>
 [TestClass]
 public sealed class Ti99RomSourceTests
@@ -49,6 +49,21 @@ public sealed class Ti99RomSourceTests
 
     // Of MAME's 994_grom2.u502.
     private const string OriginalBasicSecondHash = "84FBF94DD443DAF98B3F190BBDE067DAC57ED9B2A667B509F33A6DEF41B0C029";
+
+    // Of MAME's cd2325a.u2a and then cd2326a.u2b.
+    private const string SpeechHash = "AE133FF9C238A3D26C68FE875925C5FDD132B0138DF0BBDA55798336289441D0";
+
+    // Of MAME's ccdcc_v89.u3 and then ccdcc_v89.u4.
+    private const string CorComp1989Hash = "A196F1B76CF06B9B3EC95523303F660AE1BA6A423EE2C0C39456A5052CE2092D";
+
+    // Of MAME's ccfdc_v89mg.u1 and then ccfdc_v89mg.u2.
+    private const string CorComp1986Hash = "5BD5D9C2FFB92970654B912291BC31BA747FE245EE1DA33A54CC0532F186E257";
+
+    // Of MAME's ddcc1.u3.
+    private const string MyarcHash = "125F84A721C270C7C068A32E1D372070461DF0A80E2336A886BD9BD0AE725613";
+
+    // Of MAME's hfdc_dsr.u34.
+    private const string HfdcHash = "140A8890F566BF5C555AF5342CEEF77EC3B57F48F276368BACD09E395D7DBC43";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
@@ -109,6 +124,67 @@ public sealed class Ti99RomSourceTests
         ReadOnlySpan<byte> rom = Disk().Sections[0].Bytes.Span;
         rom.Length.Should().Be(Ti99PeripheralCard.DsrSpace);
         Convert.ToHexString(SHA256.HashData(rom)).Should().Be(DiskHash);
+    }
+
+    /// <summary>
+    ///  The other makers' disk controllers' sources assemble to their ROMs, CorComp's to both of its versions, and the
+    ///  debugger adds them for a card with that ROM.
+    /// </summary>
+    /// <param name="name">The card.</param>
+    /// <param name="hash">The ROM's SHA-256.</param>
+    [TestMethod]
+    [DataRow("corcomp-1989", CorComp1989Hash)]
+    [DataRow("corcomp-1986", CorComp1986Hash)]
+    [DataRow("myarc", MyarcHash)]
+    [DataRow("myarc-hfdc", HfdcHash)]
+    public void OtherMakersDiskSourcesMatchTheRoms(string name, string hash)
+    {
+        AssemblyResult source = name switch
+        {
+            "corcomp-1989" => Ti99SdkModules.AssembleCorComp(Path.Join(Inputs, Ti99SdkModules.CorCompSource)),
+            "corcomp-1986" => Ti99SdkModules.AssembleCorComp(Path.Join(Inputs, Ti99SdkModules.CorCompSource), 1986),
+            "myarc" => Ti99SdkModules.AssembleMyarc(Path.Join(Inputs, Ti99SdkModules.MyarcSource)),
+            _ => Ti99SdkModules.AssembleHfdc(Path.Join(Inputs, Ti99SdkModules.HfdcSource))
+        };
+
+        byte[] rom = source.Sections[0].Bytes.ToArray();
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(hash);
+
+        Ti99DiskCard card = name switch
+        {
+            "myarc" => new Ti99MyarcController(rom),
+            "myarc-hfdc" => new Ti99HfdcController(rom),
+            _ => new Ti99CorCompController(rom)
+        };
+
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[0x4800]));
+        Ti99ExpansionBox box = new(card);
+        machine.Attach(box);
+        using Ti99DebugTarget target = new(machine);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().ContainSingle();
+        uint powerUp = (uint)source.Symbols["PowerUp"];
+        debug.Modules[0].Position(target, powerUp).Should().BeNull("the card isn't paged in");
+        box.WriteCru(Ti99DiskCard.CruAddress >> 1, value: true);
+        debug.Modules[0].Position(target, powerUp).Should().NotBeNull();
+
+        rom[^1] ^= 0xFF;
+        debug = new();
+        Ti99SdkModules.AddDisk(debug, Inputs, card);
+        debug.Modules.Should().BeEmpty("the ROM isn't one a source assembles to");
+    }
+
+    /// <summary>
+    ///  The Speech Synthesizer's vocabulary assembles to its two ROMs' 32K.
+    /// </summary>
+    [TestMethod]
+    public void SpeechSourceMatchesTheRoms()
+    {
+        AssemblyResult speech = Ti99SdkModules.AssembleSpeech(Path.Join(Inputs, Ti99SdkModules.SpeechSource));
+        ReadOnlySpan<byte> roms = speech.Sections[0].Bytes.Span;
+        roms.Length.Should().Be(2 * Ti99SpeechSynthesizer.RomSize);
+        Convert.ToHexString(SHA256.HashData(roms)).Should().Be(SpeechHash);
     }
 
     /// <summary>

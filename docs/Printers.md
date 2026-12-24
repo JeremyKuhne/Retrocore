@@ -10,6 +10,9 @@ on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
+| [Okidata Microline 80](#the-microline-80), 1980 | `ml80` |
+| [Okidata Microline 82A](#the-microline-82a-and-83a) | `ml82a` |
+| [Okidata Microline 83A](#the-microline-82a-and-83a), for wide paper | `ml83a` |
 | [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
 | [Radio Shack DMP-100](#the-dmp-100), 1982, for programs of the TRS-80s and Color Computers | `dmp100` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
@@ -22,10 +25,10 @@ Apple IIgs them or any of the others. The first ImageWriter also goes on an Appl
 ([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a
-Star or a Gemini. The Centronics 779 is for plain text in capitals, as
-a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio Shack printer: its codes are
-others than Epson's.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a Star or a
+Gemini. The Microlines have commands of their own, and suit programs that ask for an Okidata. The Centronics 779 is for
+plain text in capitals, as a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio
+Shack printer: its codes are others than Epson's.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -131,8 +134,8 @@ What prints from each:
   With a DMP-100, `PRINT CHR$(9);"K";` leaves out the card's line feeds after the lines that a program prints, though
   not after the text screen's.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson
-  and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, and the
-  DMP-100 passes over such characters.
+  and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, the
+  DMP-100 passes over such characters, and the Microlines print block graphics for them.
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
@@ -209,6 +212,49 @@ other countries that the Gemini's manual names but doesn't chart. The countries'
 its x, N and n with a bar above, and its T with a small x, but Unicode has no characters for them, so a text file has
 codes for private use there. The text behind a PDF's dots has only Latin-1 and the lines: the other symbols are
 in the picture, but can't be searched.
+
+## The Microline 80
+
+It has the commands of the *Microline 80 Maintenance Manual*:
+
+| Code | What it does |
+| --- | --- |
+| `CHR$(30)`, `CHR$(29)`, `CHR$(31)` | 10, 16.5 or 5 characters to the inch, for the whole line |
+| `ESC 6`, `ESC 8` | 6 or 8 lines to the inch |
+| `ESC A`, `ESC B` | long lines of 80, 132 or 40 characters, or short ones of 64, 105 or 32 in the middle of the paper |
+| 128 to 255 | block graphics, two blocks by three, one for each of the lower six bits, as on a TRS-80's screen |
+
+- Its head has seven pins, so no letter hangs below the line. The codes of `[`, `\`, `]` and `^` print arrows, up, down,
+  left and right.
+- 80 characters a second, from left to right only, and the computer waits until the head is back.
+- It has no form feed. **Eject** takes the paper out.
+
+The manual shows no character's dots. The capital letters and digits were drawn from a page that a Microline 80 printed
+in 1980, and the others from Oki's charts for the 82A's character generator.
+
+## The Microline 82A and 83A
+
+They have the commands of their maintenance manuals, the same for both. Beyond the Microline 80's:
+
+- Wide characters anywhere in a line (`CHR$(31)`, until `CHR$(30)` or `CHR$(29)`), 5 or 8.3 to the inch.
+- Form feeds, pages of up to 99 lines (`ESC F` and two digits) that start where the paper is (`ESC 5`), and lines to
+  skip (`ESC`, `CHR$(11)` and two digits).
+- A vertical format: `CHR$(20)`, a space for each line, a channel from `1` to `<` after the spaces that lead to it, and
+  `?` at the end. `CHR$(11)` and a channel then go to its next line.
+- `CHR$(24)` clears the line, and `CHR$(19)` takes the printer off line until `CHR$(17)`. While it is off line, what
+  comes is lost, unless the program looks at the printer's select line and waits; **Eject** selects it again.
+- Nine pins, letters that hang below the line, and brackets instead of the arrows. The characters were drawn from the
+  manuals' charts.
+- 120 characters a second in both directions, and the next line is taken while one is printed.
+
+The 83A prints on paper 14 7/8 inches wide, which comes out without its holes as pages of 13 7/8 by 11 inches: 136
+characters to the line, or 224 at 16.5 to the inch. Its short lines have 80 or 132.
+
+A line of block graphics moves the paper on by itself, on all three printers. The line feed after its carriage return
+does nothing more, but a program that ends graphics with a carriage return alone needs no line feed.
+
+The switches are as for the USA: a slash through the zero and pages of 11 inches. The other languages' characters are
+left out.
 
 ## The Centronics 779
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Hosting;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
@@ -28,8 +29,7 @@ public partial class Ti99RomTests
     public void DoubleDensityCardsFormatAndSave(string dumps, int sectorsPerTrack)
     {
         string[] chips = dumps.Split(' ');
-        RequireDumps([.. s_console, .. chips]);
-        byte[] rom = [.. chips.SelectMany(chip => File.ReadAllBytes(Path.Join(RomRoot, chip)))];
+        byte[] rom = ControllerRom(chips);
         Ti99DiskCard card = chips switch
         {
             [HfdcRom] => new Ti99HfdcController(rom),
@@ -103,8 +103,7 @@ public partial class Ti99RomTests
     [DataRow(615)]
     public void HfdcSavesOnAHardDisk(int cylinders)
     {
-        RequireDumps([.. s_console, HfdcRom]);
-        Ti99HfdcController card = new(File.ReadAllBytes(Path.Join(RomRoot, HfdcRom)));
+        Ti99HfdcController card = new(ControllerRom([HfdcRom]));
         MemoryBlockDevice disk = new(Ti99HardDisk.CreateBlank(cylinders, "TESTDISK"), isReadOnly: false);
         card.HardDrives[0].Insert(disk);
         Ti99Machine machine = Launch([]).Machine;
@@ -135,8 +134,7 @@ public partial class Ti99RomTests
     [TestMethod]
     public void HfdcKeepsTheTime()
     {
-        RequireDumps([.. s_console, HfdcRom]);
-        Ti99HfdcController card = new(File.ReadAllBytes(Path.Join(RomRoot, HfdcRom)));
+        Ti99HfdcController card = new(ControllerRom([HfdcRom]));
         DateTime now = new(1987, 12, 23, 17, 45, 6);
         card.Clock.Now = () => now;
         Ti99Machine machine = Launch([]).Machine;
@@ -155,6 +153,22 @@ public partial class Ti99RomTests
         Type(machine, "20 PRINT #1:\"01\",\"02\",\"03\",\"29\",\"02\",\"88\"\r30\rRUN\r");
         machine.Run(2 * Second);
         card.Clock.Time.Should().Be(new DateTime(1988, 2, 29, 3, 2, 1));
+    }
+
+    // A card's DSR ROM: its dump's, or without that the SDK's build of the same version.
+    private static byte[] ControllerRom(string[] chips)
+    {
+        string[] paths = [.. chips.Select(chip => Path.Join(RomRoot, chip))];
+        if (paths.All(File.Exists)) { return [.. paths.SelectMany(File.ReadAllBytes)]; }
+        string source = Path.Join(Ti99SdkModules.SourceDirectory(directory: null), Ti99SdkModules.CorCompSource);
+        return chips[0] switch
+        {
+            HfdcRom => Ti99SdkModules.BuildHfdc(),
+            "ti99_ddcc1/ddcc1.u3" => Ti99SdkModules.BuildMyarc(),
+            "ti99_ccfdc/ccfdc_v89mg.u1" =>
+                Ti99SdkModules.AssembleCorComp(source, version: 1986).Sections[0].Bytes.ToArray(),
+            _ => Ti99SdkModules.BuildCorComp()
+        };
     }
 
     // Formats the disk in drive 1, 40 tracks on two sides, by the selected card's subprogram >11 (Disk Peripheral

@@ -211,8 +211,9 @@ only by code that uses `Apple2SuperSerialCard`. Removing the card closes the fil
 still in an ImageWriter.
 
 **The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
-commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`,
-`fx850`, `gemini10x`, `centronics779` or `dmp100`, the pages go to a file that **Record** names, as PDF, Word or text:
+commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`, `fx850`,
+`gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, the pages go to a file that **Record** names, as
+PDF, Word or text:
 
 ```json
 "grapplerCards": [{ "slot": 1, "printer": "fx80" }]
@@ -229,9 +230,11 @@ for Word documents as printed.
 A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the
 printer's own commands and the columns of dots, as a printer would get them. The card's switches 2 to 4 choose the kind,
 whose graphics commands it sends: `epson` (the default, and what a connected Epson has), `cItoh` (and the NEC 8023),
-`star` (which a connected Gemini-10X has), `anadex`, `okidata`, `appleDotMatrix`, `okidata84`, or `transparent`, which
-passes everything on, for a letter quality printer. `sevenBits` is switch 1, which holds bit 7 of the data low. The card's
-row in the hardware list has the four switches as checkboxes.
+`star` (which a connected Gemini-10X has), `anadex`, `okidata` (which a connected Microline has), `appleDotMatrix`,
+`okidata84`, or `transparent`, which passes everything on, for a letter quality printer. `sevenBits` is switch 1, which
+holds bit 7 of the data low. The card's row in the hardware list has the four switches as checkboxes. The pictures for
+an Okidata need Oki's Step II graphics, which the Microlines here don't have, so they print text but no pictures of the
+screen.
 
 `PR#1` prints, and a command is Control-I, a number if it takes one, and a letter: `PRINT CHR$(9);"80N"` sets lines of 80
 characters, and `PRINT CHR$(9);"GD"` prints the hi-res screen at double size. The firmware is the SDK's own, in
@@ -479,8 +482,8 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
-| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `fx850`, `gemini10x`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
-| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `fx850`, `gemini10x`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
+| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
+| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |

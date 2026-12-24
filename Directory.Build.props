@@ -17,7 +17,8 @@
     <!-- Input Directories -->
     <PackagesDir Condition="'$(PackagesDir)'==''">$(RepoDir)packages\</PackagesDir>
 
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(RetrocoreSingleTargetFramework)' != 'true'">net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(RetrocoreSingleTargetFramework)' == 'true'">net11.0</TargetFrameworks>
     <RootNamespace>Retrocore</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

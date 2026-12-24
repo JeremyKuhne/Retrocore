@@ -1315,8 +1315,8 @@ SettingsText:
     .byte "#G 03 FF   *.PRG@ @ ", RETURN, LINE_FEED
     .byte "#P 03 FF   *.TTP@ @ ", RETURN, LINE_FEED
     .byte "#F 03 04   *.TOS@ @ ", RETURN, LINE_FEED
-    .byte END_OF_TEXT
-    .byte 0, $05, 0, $14, 0, 0 ; what was behind it in memory, which nothing uses
+    .byte END_OF_TEXT, 0 ; <ReadDesktopFile> stops at the 0
+    .byte $05, 0, $14, 0, 0 ; what was behind it in memory, which nothing uses
 
 ;; The rest of the ROM, which nothing uses.
 ResourcesEnd:

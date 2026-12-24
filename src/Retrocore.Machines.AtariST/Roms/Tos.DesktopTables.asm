@@ -218,7 +218,8 @@ FolderSeparator:
 OffForHardDisk:
     .byte MenuItem::FORMAT, MenuItem::INSTALL_PROGRAM, 0, 0
 
-;; The lines in the menus, which can't be chosen.
+;; The lines between <MenuItem::OPEN> and <MenuItem::PREFERENCES>, which <UpdateMenu> makes ones that can't be chosen
+;; again.
 MenuLines:
     .byte 20, 24, 29, 37, 0, 0
 

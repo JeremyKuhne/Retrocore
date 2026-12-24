@@ -183,7 +183,8 @@
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
 
-;; Draws the line at the top with a text, without the line's box. The AES doesn't use this.
+;; Draws the line at the top with a text, its box included, but not what is behind the windows. The AES doesn't use
+;; this.
 ;; In: a7 = the stack, with the return address and the text's address
 ;; Uses: d0-d2, a0-a2
 .proc DrawTitleText

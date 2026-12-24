@@ -1532,10 +1532,10 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware, or without them an ST, Mega ST or STacy on the SDK's build of TOS 1.04.
+dumps of TOS and the keyboard's firmware, or without them runs an ST, Mega ST or STacy on the SDK's build of TOS 1.04.
 `model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for the first
-520STs' boot ROM, which starts a disk,
-`ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
+520STs' boot ROM, which starts a disk, `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the
+images in drives A and B, and
 `cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
 at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
 Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to F10 and

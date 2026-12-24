@@ -2,9 +2,9 @@
 ;; TOS 1.04: THE AES'S DATA
 ;;
 ;; The short texts of the AES and the addresses for its choices by numbers. Behind them come those of the parts that
-;; follow the AES's code: Tos.TypeFile.asm and Tos.FormatDisk.asm.
+;; follow the AES's code: Tos.TypeFile.asm, Tos.FormatDisk.asm and Tos.GemSystem.asm.
 
-;; For GEMDOS's answers from -1 on down, the numbers of the alerts: bytes.
+;; For a device's errors from -1 down to -18, the places of their alerts in <ErrorTexts>: bytes.
 ErrorAlerts:
     .byte 4, 1, 1, 2, 1, 1, 2, 2, 4, 2, 2, 2, 0, 3, 4, 2, 6, 0
 
@@ -22,7 +22,8 @@ EventRoutines:
 AccessoryPattern:
     .byte "\*.ACC", 0, 0
 
-;; The path of a drive's root, for the first search for accessories: on drive C, or without one on the current drive.
+;; The path of a drive's root, for the first search for accessories: on drive C, or on the current drive if there is no
+;; drive C.
 DriveCFolder:
     .byte "\", 0
 
@@ -189,7 +190,7 @@ ClickTimes:
 NoLinks:
     .dbyt $FFFF, $FFFF, $FFFF
 
-;; The texts of <ShowErrorAlert> for GEMDOS's errors.
+;; The numbers of the texts that <ShowErrorAlert> shows for the errors of devices.
 ErrorTexts:
     .dbyt 14, 15, 16, 17, 18, 19, 27
 
@@ -205,7 +206,7 @@ ErrorButtons:
 
 ;; The keys that <HandleDialogKey> has a routine for.
 DialogKeys:
-    Long $0F00 ; Shift with Tab on a PC, but the ST's gives $0F09 too
+    Long $0F00 ; Shift with Tab on a PC. The ST's gives $0F09, so there it goes forward too
     Long $0F09 ; Tab
     Long $1C0D ; Return
     Long $4800 ; the arrow up

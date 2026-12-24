@@ -37,7 +37,8 @@ internal static class StRoms
     public static byte[] Keyboard => (byte[])s_keyboard.Value.Clone();
 
     /// <summary>
-    ///  Makes an ST with one of Atari's ROMs, which <see cref="LoadOrSkip"/> loads, and the keyboard's.
+    ///  Makes an ST with one of Atari's ROMs, and the keyboard's, or ends the test inconclusive when
+    ///  <see cref="LoadOrSkip"/> does.
     /// </summary>
     /// <param name="tos">
     ///  The ROM: <c>tos100.bin</c>, <c>tos102.bin</c>, <c>tos104.bin</c> or the boot ROM's, or for the STE

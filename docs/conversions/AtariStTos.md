@@ -120,8 +120,8 @@ one share.
 ## Decisions
 
 - TOS-1. The ROM is TOS 1.04, which runs on the ST, the Mega ST and the STacy, and in its American edition. The British
-  one differs in this part in how the Desktop writes a date (`PutDate`, the day first), in the header's country, and in
-  two bytes of a text that nothing reads.
+  one differs in how the Desktop writes a date (`PutDate`, the day first), in the header's country, in the characters of
+  a few keys (`PlainKeys`, `ShiftedKeys` and `CapsLockKeys`), and in two bytes of a text that nothing reads.
 - TOS-2. The C's routines have an `.enum Frame` each, with their arguments and local variables as displacements from A6,
   or from A7 in a routine without LINK. `UNUSED` is room that the compiler reserved. The room for the last argument of
   the calls is part of it.

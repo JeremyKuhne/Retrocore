@@ -241,7 +241,8 @@ GemdosCalls:
     Long GetOrSetTime ; $57
     .dbyt 1
 
-;; What a program's six standard handles stand for at first.
+;; What the six standard handles stand for in the first base page, and again once a program has closed one. A program
+;; that another starts has its caller's.
 StandardHandles:
     .byte -1 & $FF, -1 & $FF, -2 & $FF, -3 & $FF, -1 & $FF, -1 & $FF
 

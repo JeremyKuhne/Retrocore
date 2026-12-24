@@ -462,7 +462,7 @@ DeviceDetailsAtFirst:
     .dbyt 4 ; the modes of writing
     .dbyt 2 ; the modes of input
     .dbyt 1 ; text can be aligned
-    .dbyt 0, 0 ; no pens, and no rubber bands
+    .dbyt 0, 0 ; no inking, and no rubber bands
     .dbyt 0 ; <DeviceMostPoints>, which a start sets
     .dbyt -1 & $FFFF ; the most words of a call, -1 for any number
     .dbyt 2 ; the mouse's buttons

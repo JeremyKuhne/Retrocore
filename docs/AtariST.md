@@ -25,8 +25,9 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
 `tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
 
-The ST, the Mega ST and the STacy need no dumps for TOS 1.04. Where one isn't there, the SDK builds it from its source, byte for byte
-the same: TOS 1.04 from [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
+The ST, the Mega ST and the STacy need no dumps for TOS 1.04. Where one isn't there, the SDK builds
+it from its source, byte for byte the same: TOS 1.04 from
+[`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), and the boot ROM of the
 first 520STs from [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). `roms` set to `sdk` builds them
 whether there are dumps or not, and set to `dumps` never does. The other versions of TOS, and so the STE and the Mega

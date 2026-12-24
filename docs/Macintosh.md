@@ -14,7 +14,8 @@ Apple's ROMs, from dumps you supply or from the SDK's sources, and start the Fin
 disk's image, the Plus and the later ones from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This
 guide covers launching them, what debugging them shows and what is not modeled. What it says of the SE is so of the SE
 FDHD and the Classic too, and what it says of the SE FDHD is so of the Classic, except where that is named.
-[The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
+[Its hardware](MacintoshHardware.md) has the documents it was designed from, what they leave open, and what was
+compared.
 
 ## Launching
 
@@ -236,7 +237,9 @@ shows it all the same.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - The format of a disk that the SE FDHD initializes as another kind than it is, such as a 720K disk as an 800K one: what
   is written so is lost as the disk comes out, and the image keeps what it had.
-- Cards in the SE's processor-direct slot, which is empty; the Classic has none.
+- Cards in the SE's processor-direct slot, which is empty; the Classic has no slot.
+- The keyboards' own processors: the keyboards are modeled from their protocols and don't run Apple's firmware. The SE's
+  Apple Desktop Bus transceiver runs its own.
 - What the Classic's VIA line PA4 does, which selects one of the SE's internal drives: two calls of its screen driver
   set and clear it, and nothing in the documents or the rest of the ROM says for what.
 - LocalTalk on the modem port, which Apple's drivers don't use.

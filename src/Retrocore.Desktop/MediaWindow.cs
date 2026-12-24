@@ -1160,12 +1160,12 @@ internal sealed partial class MediaWindow : Window
         const string Title = "New Image";
         QuickPickItem<NewImageKind>? picked = await QuickPick.Show<NewImageKind>(
             _overlay,
-            [.. NewImage.Kinds.Concat(NewImage.Unformatted).Select(kind => new QuickPickItem<NewImageKind>
+            [.. NewImage.All.Select(kind => new QuickPickItem<NewImageKind>
             {
                 Label = kind.System, Description = string.Join(" ", kind.Extensions), Value = kind
             })],
             Title,
-            "Select the kind of disk");
+            "Select the kind of disk or tape");
 
         if (picked?.Value is not { } kind) { return; }
         int? kilobytes = null;

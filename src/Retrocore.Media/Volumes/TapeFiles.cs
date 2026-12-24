@@ -12,16 +12,22 @@ internal abstract class TapeFiles : ITapeVolume
 {
     private readonly byte[] _tape;
     private readonly FlatVolume _files;
+    private readonly int _end;
 
     /// <summary>
     ///  Creates the volume.
     /// </summary>
     /// <param name="fileSystem">What the tape is of, such as <c>TRS-80 tape</c>.</param>
     /// <param name="tape">The image.</param>
-    /// <param name="recordings">The files on it, in order, at least one.</param>
-    protected TapeFiles(string fileSystem, byte[] tape, IReadOnlyList<TapeRecording> recordings)
+    /// <param name="recordings">The files on it, in order, at least one unless <see cref="CanBeEmpty"/>.</param>
+    /// <param name="end">
+    ///  Where the last file's part ends, before a mark of the tape's end that stays after every file, or null for the
+    ///  image's end.
+    /// </param>
+    protected TapeFiles(string fileSystem, byte[] tape, IReadOnlyList<TapeRecording> recordings, int? end = null)
     {
         _tape = tape;
+        _end = end ?? tape.Length;
         Recordings = recordings;
         _files = new(fileSystem, "", space: null) { Listing = path => OnTape(path).ToUpperInvariant() };
         foreach (TapeRecording recording in recordings)
@@ -46,6 +52,11 @@ internal abstract class TapeFiles : ITapeVolume
     ///  Gets the files as they are on the tape.
     /// </summary>
     protected IReadOnlyList<TapeRecording> Recordings { get; }
+
+    /// <summary>
+    ///  Gets whether the image says what kind of tape it is without any file on it.
+    /// </summary>
+    protected virtual bool CanBeEmpty => false;
 
     /// <summary>
     ///  Gets how many bytes of the image play in a second.
@@ -141,7 +152,7 @@ internal abstract class TapeFiles : ITapeVolume
 
         // A new file goes after the last one.
         List<byte[]> parts = Pieces();
-        if (there is null) { parts.Add(recording); }
+        if (there is null) { parts.Add(Recordings.Count == 0 ? [.. _tape.AsSpan(0, _end), .. recording] : recording); }
         else { parts[index] = recording; }
         return Joined(parts);
     }
@@ -153,12 +164,12 @@ internal abstract class TapeFiles : ITapeVolume
     // the tape ends in would take what follows it as its own, and so would one before a file with a short leader.
     private byte[] Joined(List<byte[]> parts)
     {
-        if (parts.Sum(part => (long)part.Length) > Array.MaxLength)
+        if (parts.Sum(part => (long)part.Length) + _tape.Length - _end > Array.MaxLength)
         {
             throw new InvalidDataException("The tape would be larger than one can be here.");
         }
 
-        byte[] tape = [.. parts.SelectMany(part => part)];
+        byte[] tape = [.. parts.SelectMany(part => part), .. _tape.AsSpan(_end)];
         return AreApart(tape, parts)
             ? ToImage(tape)
             : throw new IOException(
@@ -221,7 +232,7 @@ internal abstract class TapeFiles : ITapeVolume
         int index = _files.Require(path);
         List<byte[]> parts = Pieces();
         parts.RemoveAt(index);
-        return Reads([.. parts.SelectMany(part => part)]).Count == 0
+        return !CanBeEmpty && Reads([.. parts.SelectMany(part => part)]).Count == 0
             ? throw new IOException("Nothing left on the tape would say which machine it is for, so its last file is not deleted.")
             : Joined(parts);
     }

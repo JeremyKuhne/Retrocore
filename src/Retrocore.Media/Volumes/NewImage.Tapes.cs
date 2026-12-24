@@ -1,0 +1,34 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Commodore;
+
+namespace Retrocore.Media.Volumes;
+
+public static partial class NewImage
+{
+    /// <summary>
+    ///  Gets the kinds of tape that it makes, with no files on them.
+    /// </summary>
+    public static IReadOnlyList<NewImageKind> Tapes { get; } =
+    [
+        new("tape-c64", "Commodore 64 tape", [".tap", ".t64"], Boots: false) { IsTape = true },
+        new("tape-vic20", "Commodore VIC-20 tape", [".tap"], Boots: false) { IsTape = true },
+        new("tape-pet", "Commodore PET tape", [".tap"], Boots: false) { IsTape = true }
+    ];
+
+    /// <summary>
+    ///  Gets every kind of disk and tape that it makes.
+    /// </summary>
+    public static IReadOnlyList<NewImageKind> All { get; } = [.. Kinds, .. Tapes, .. Unformatted];
+
+    private static byte[] Tape(NewImageKind kind, string extension) => (kind.Id, extension) switch
+    {
+        ("tape-c64", ".t64") => T64Format.Write([], []),
+        ("tape-c64", _) => TapFormat.Write([], TapFormat.C64Machine),
+        ("tape-vic20", _) => TapFormat.Write([], TapFormat.Vic20Machine),
+        ("tape-pet", _) => TapFormat.Write([], TapFormat.PetMachine),
+        _ => throw new ArgumentException($"'{kind.Id}' is not a kind of tape it makes.", nameof(kind))
+    };
+}

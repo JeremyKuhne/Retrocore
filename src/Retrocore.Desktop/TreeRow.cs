@@ -184,17 +184,10 @@ internal sealed class TreeRow : Border
 
         // The ellipsis is for what no button of the row's does.
         bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
-        if (node.ShowsActions && hasMore)
+        if (node.ShowsActions && hasMore && !node.Inline.Any(action => action.OpensMenu))
         {
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
-            more.Click += (_, _) =>
-            {
-                _tree.Select(this);
-
-                // The row's own menu opens only on the row, so the button has one like it.
-                MoreMenu ??= ViewTree.Menu(actions);
-                MoreMenu.Open(more);
-            };
+            more.Click += (_, _) => OpenMore(more);
 
             // An empty drive's stays out of the way, before its Insert.
             if (node.Dim)
@@ -361,12 +354,26 @@ internal sealed class TreeRow : Border
         return box;
     }
 
+    // The row's own menu opens only on the row, so its button has one like it.
+    private void OpenMore(FlatButton button)
+    {
+        _tree.Select(this);
+        MoreMenu ??= ViewTree.Menu(Node.AllActions);
+        MoreMenu.Open(button);
+    }
+
     private FlatButton ActionButton(TreeAction action)
     {
         FlatButton button = FlatButton.Icon(action.Icon ?? "ellipsis", action.Title);
         button.Blocked = action.Blocked;
         button.Click += (_, _) =>
         {
+            if (action.OpensMenu)
+            {
+                OpenMore(button);
+                return;
+            }
+
             _tree.Select(this);
             action.Run();
         };

@@ -392,7 +392,8 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         bool blanks = device.Info.Blanks.Count > 0
-            && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
+            ? running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record)
+            : BlanksFor(device).Count != 0;
 
         if (running && cartridge && device.ResetRequired)
         {
@@ -447,7 +448,6 @@ internal sealed partial class MachinePane : ScrollViewer
             string medium = cartridge ? "Cartridge" : device.Kind == DeviceKind.TapeDrive ? "Tape" : "Disk";
             string title = $"Insert {(filled ? "Another" : "a")} {medium}...";
             TreeAction insert = new("add", title, () => _ = Insert(device)) { Blocked = blocked };
-            if (!filled && missing is null) { inline.Add(insert); }
             media.Add(insert);
 
             // What an empty drive held last, as after an Eject that wasn't meant.
@@ -462,7 +462,8 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (blanks)
         {
-            media.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)) { Blocked = blocked });
+            string blank = device.Kind == DeviceKind.TapeDrive ? "New Blank Tape..." : "New Blank Disk...";
+            media.Add(new("new-file", blank, () => _ = NewBlank(device)) { Blocked = blocked });
         }
 
         if (device.Can(MediaOperations.Folder))
@@ -499,6 +500,14 @@ internal sealed partial class MachinePane : ScrollViewer
             {
                 ["writeProtected"] = !mounted.WriteProtected,
             })));
+        }
+
+        // An empty drive's one button inserts, or lists the ways to when there are several.
+        if (!filled && missing is null && device.Can(MediaOperations.Insert))
+        {
+            TreeAction only = media.First(action => action.Icon == "add");
+            bool several = new[] { media, keys, image, other }.Sum(group => group.Count) > 1;
+            inline.Add(several ? only with { Title = "Insert...", OpensMenu = true } : only);
         }
 
         string label = cartridge ? "No cartridge" : device.Kind == DeviceKind.TapeDrive ? "No tape" : "Empty";
@@ -1780,6 +1789,12 @@ internal sealed partial class MachinePane : ScrollViewer
     // (before each request Send makes), not after each dialog; the host checks the drive's mount by its generation.
     private async Task NewBlank(DeviceState device)
     {
+        if (device.Info.Blanks.Count == 0)
+        {
+            await NewDisk(device);
+            return;
+        }
+
         MachineHost host = _session.Host;
         bool running = _session.Running;
         string name = device.Info.Name;
@@ -1867,6 +1882,98 @@ internal sealed partial class MachinePane : ScrollViewer
                     if (Still()) { Act(device, "undo", new JsonObject { ["medium"] = undo }); }
                 })]);
         }
+    }
+
+    private IReadOnlyList<BlankDisk> BlanksFor(DeviceState device) => BlankDisk.For(
+        _session.Host.KeyMapName,
+        _session.Configuration["model"]?.ToString(),
+        _session.Host.Hardware().FirstOrDefault(row => row.Devices?.Contains(device.Id) == true)?.Value,
+        device);
+
+    // A formatted disk of a system the drive's machine runs, made as a new image and inserted.
+    private async Task NewDisk(DeviceState device)
+    {
+        MachineHost host = _session.Host;
+        const string Title = "New Blank Disk";
+        QuickPickItem<BlankDisk>[] kinds =
+        [
+            .. BlanksFor(device).Select(blank => new QuickPickItem<BlankDisk>
+            {
+                Label = blank.Kind.System,
+                Description = string.Join(" ", blank.Formats.Select(format => $".{format}")),
+                Value = blank,
+            })
+        ];
+
+        BlankDisk? disk = kinds.Length == 1
+            ? kinds[0].Value
+            : (await _window.Pick(kinds, $"{Title} in {device.Info.Name}", "Select the system the disk is for"))?.Value;
+
+        if (disk is null) { return; }
+        int? kilobytes = disk.Kilobytes;
+        if (disk.AsksSize && disk.Kind.Kilobytes is { } sizes)
+        {
+            string? entered = await _window.Input(
+                Title,
+                $"What the disk holds, in K ({sizes.Least} to {sizes.Most})",
+                sizes.Most.ToString(CultureInfo.InvariantCulture),
+                value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size >= sizes.Least && size <= sizes.Most
+                    ? null
+                    : $"Enter a whole number from {sizes.Least} to {sizes.Most}.");
+
+            if (entered is null) { return; }
+            kilobytes = int.Parse(entered, NumberStyles.None, CultureInfo.InvariantCulture);
+        }
+
+        IStorageFile? file = await InMediaFolder(
+            BlankFolder(device),
+            async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Title,
+                SuggestedFileName = $"Blank Disk.{disk.Formats[0]}",
+                SuggestedStartLocation = start,
+                FileTypeChoices = Filters($"{disk.Kind.System} images", disk.Formats),
+                ShowOverwritePrompt = false,
+            }));
+
+        if (file is null) { return; }
+        if (file.TryGetLocalPath() is not { } path)
+        {
+            _window.Notify("Choose a local file path for the disk's image.");
+            return;
+        }
+
+        await MakeDisk(host, device, disk, path, kilobytes);
+    }
+
+    /// <summary>
+    ///  Makes a formatted disk's image, which must be a new file, and puts it in a drive.
+    /// </summary>
+    /// <param name="host">The machine the drive was shown for.</param>
+    /// <param name="device">The drive.</param>
+    /// <param name="disk">The disk.</param>
+    /// <param name="path">The image's path.</param>
+    /// <param name="kilobytes">What it holds, in K, or null for the usual.</param>
+    /// <returns>A task that completes once it is in or refused.</returns>
+    internal async Task MakeDisk(MachineHost host, DeviceState device, BlankDisk disk, string path, int? kilobytes)
+    {
+        if (!ReferenceEquals(host, _session.Host) || WhyNotNow(device) is not null)
+        {
+            _window.Notify("The machine changed while the file was chosen, so no disk was made.", "warning");
+            return;
+        }
+
+        try
+        {
+            NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            _window.Notify($"Retrocore: {exception.Message}", "error");
+            return;
+        }
+
+        await InsertFile(host, device, path);
     }
 
     // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.

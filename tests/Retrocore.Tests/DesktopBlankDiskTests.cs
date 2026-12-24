@@ -1,0 +1,152 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Desktop;
+using Retrocore.Hosting;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The formatted, empty disks Retrocore Desktop makes for a machine's drives.
+/// </summary>
+[TestClass]
+public sealed class DesktopBlankDiskTests
+{
+    private static string s_root = "";
+
+    /// <summary>
+    ///  Makes the tests' folder.
+    /// </summary>
+    /// <param name="context">The test context.</param>
+    [ClassInitialize]
+    public static void Initialize(TestContext context)
+    {
+        _ = context;
+        s_root = Path.Join(Path.GetTempPath(), $"retrocore-desktop-blanks-{Environment.ProcessId}");
+        Directory.CreateDirectory(s_root);
+    }
+
+    /// <summary>
+    ///  Removes the tests' folder.
+    /// </summary>
+    [ClassCleanup]
+    public static void Cleanup() => Directory.Delete(s_root, recursive: true);
+
+    /// <summary>
+    ///  Each disk offered for a machine's drives is made in every format named, and goes in the drive.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    /// <param name="setting">A setting that gives it drives, with its value, or null.</param>
+    /// <param name="card">A card that gives it drives, with the row it goes in, or null.</param>
+    /// <param name="kinds">The disks its drives take, all together.</param>
+    [TestMethod]
+    [DataRow("apple2-iie", null, "slot6 addDiskII 16", "cpm-softcard dos33 pascal prodos")]
+    [DataRow("apple2-iie", null, "slot5 addDisk35", "prodos")]
+    [DataRow("apple2-iie", null, "slot7 addProFile", "prodos")]
+    [DataRow("apple2gs", null, null, "dos33 pascal prodos")]
+    [DataRow("apple3", null, null, "pascal prodos")]
+    [DataRow("trs80-model1-level2", "expansionInterface true", null, "")]
+    [DataRow("trs80-model3", "diskController true", null, "ldos")]
+    [DataRow("trs80-model4", null, null, "cpm-model4 ldos lsdos trsdos6")]
+    [DataRow("trs80-model2", null, null, "cpm-8inch")]
+    [DataRow("trs80-model100", null, null, "tpdd tpdd2")]
+    [DataRow("coco2", "diskController true", null, "rsdos")]
+    [DataRow("dragon64", "diskController true", null, "")]
+    [DataRow("pet4032", null, null, "commodore")]
+    [DataRow("pet2001-basic2", null, "ieee8 add2040", "")]
+    [DataRow("c64", null, "serial8 add1541", "commodore")]
+    [DataRow("c128", null, "serial8 add1571", "commodore")]
+    [DataRow("bbcb", null, null, "acorn")]
+    [DataRow("atari800", "diskDrives 1", null, "atari")]
+    [DataRow("atarist", null, null, "atarist atarist-360")]
+    [DataRow("altair", "diskController true", null, "cpm-altair")]
+    [DataRow("imsai", "diskController true", null, "cpm-8inch")]
+    [DataRow("kaypro2", null, null, "cpm-kaypro2")]
+    [DataRow("kaypro4", null, null, "cpm-kaypro4")]
+    [DataRow("adam", null, null, "adam")]
+    [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double")]
+    public void EachDiskOfferedGoesIn(string id, string? setting, string? card, string kinds)
+    {
+        using MachineSession session = Session(id, setting, card);
+        List<string> made = [];
+        HashSet<string> tried = [];
+        foreach (DeviceState drive in session.Host.DeviceStates())
+        {
+            foreach (BlankDisk disk in For(session, drive))
+            {
+                made.Add(disk.Kind.Id);
+                foreach (string format in disk.Formats)
+                {
+                    // The drives of a pair are alike.
+                    if (!tried.Add($"{drive.Info.Description} {disk.Kind.Id} {format}")) { continue; }
+                    string path = Path.Join(s_root, $"{id} {card} {disk.Kind.Id} {tried.Count}.{format}");
+                    int? kilobytes = disk.AsksSize ? disk.Kind.Kilobytes?.Most : disk.Kilobytes;
+                    NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
+                    session.Device(drive.Id, "insert", new JsonObject { ["path"] = path });
+                    DeviceState now = session.Host.DeviceStates().First(state => state.Id == drive.Id);
+                    now.Media?.Label.Should().Be(path);
+                    now.Media.Should().NotBeNull();
+                    session.Device(drive.Id, "eject", []);
+                }
+            }
+        }
+
+        string.Join(" ", made.Distinct().Order(StringComparer.Ordinal)).Should().Be(kinds);
+    }
+
+    /// <summary>
+    ///  A 13-sector controller's drives are offered no disk, as none made could be saved.
+    /// </summary>
+    [TestMethod]
+    public void AThirteenSectorDriveIsOfferedNone()
+    {
+        using MachineSession session = Session("apple2-iie", setting: null, "slot6 addDiskII 13");
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Id == "disk1");
+        For(session, drive).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A volume is named after its image, as far as its system's names go.
+    /// </summary>
+    [TestMethod]
+    public void AVolumeIsNamedAfterItsImage()
+    {
+        using MachineSession session = Session("apple2-iie", setting: null, "slot6 addDiskII 16");
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Id == "disk1");
+        IReadOnlyList<BlankDisk> disks = For(session, drive);
+        BlankDisk proDos = disks.First(disk => disk.Kind.Id == "prodos");
+        proDos.VolumeName("My Work 2.po").Should().Be("MyWork2");
+        proDos.VolumeName("2027 budget and more letters.po").Should().Be("budgetandmorele");
+        proDos.VolumeName("1234.po").Should().BeNull();
+        disks.First(disk => disk.Kind.Id == "dos33").VolumeName("Work.dsk").Should().BeNull();
+    }
+
+    private static IReadOnlyList<BlankDisk> For(MachineSession session, DeviceState drive) => BlankDisk.For(
+        session.Host.KeyMapName,
+        session.Configuration["model"]?.ToString(),
+        session.Host.Hardware().FirstOrDefault(row => row.Devices?.Contains(drive.Id) == true)?.Value,
+        drive);
+
+    // An off machine with the SDK's ROMs and the drives asked for.
+    private static MachineSession Session(string id, string? setting, string? card)
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        JsonObject configuration = MachineCatalog.Configuration(
+            MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
+
+        configuration["roms"] = "sdk";
+        if (setting?.Split(' ') is [string option, string value]) { configuration[option] = JsonNode.Parse(value); }
+        MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        session.Host.SoundOn = false;
+        if (card?.Split(' ') is [string row, string action, .. string[] sectors])
+        {
+            JsonObject args = new() { ["action"] = action };
+            if (sectors is [string count]) { args["sectors"] = JsonNode.Parse(count); }
+            session.Hardware(row, args);
+        }
+
+        return session;
+    }
+}

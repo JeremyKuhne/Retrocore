@@ -9,6 +9,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
+using Retrocore.Machines.Devices;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -55,7 +57,19 @@ internal sealed class DriveButton : Button
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
 
-        Click += (_, _) => _ = pane.InsertInDrive(host, Drive.Id);
+        Click += (_, _) =>
+        {
+            // An empty drive can take a new disk or its last one too, so its click offers them when there are any.
+            if (Drive.Media is null && pane.DriveMenu(host, Drive.Id) is { ItemCount: > 1 } menu)
+            {
+                menu.Open(this);
+            }
+            else
+            {
+                _ = pane.InsertInDrive(host, Drive.Id);
+            }
+        };
+
         ContextRequested += (_, e) =>
         {
             // Made as it opens, as what a drive offers changes with its disk.
@@ -106,6 +120,6 @@ internal sealed class DriveButton : Button
         if (_said == said) { return; }
         _said = said;
         AutomationProperties.SetName(this, said);
-        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick to choose an image, or drop one here.");
+        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick to insert {(Drive.Kind == DeviceKind.TapeDrive ? "a tape" : "a disk")}, or drop an image here.");
     }
 }

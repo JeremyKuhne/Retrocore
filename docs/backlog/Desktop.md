@@ -81,8 +81,8 @@ closing or dragging it never moves or resizes the machine's picture.
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch floppy (for
   8-inch drives as well), a 3½-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click inserts, as **Insert a Disk...** does; an image dropped on one goes in
-  that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click on an
+  empty one offers what its row's **+** does, and on another inserts; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
   there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
@@ -102,8 +102,11 @@ closing or dragging it never moves or resizes the machine's picture.
 - **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
   and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
   - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, and the same
-    insert, eject, lock and save actions as the extension's Drives view. An empty drive's menu offers what it held last
-    (**Insert game.dsk Again**), remembered by machine and drive in local data's `desktop.json`;
+    insert, eject, lock and save actions as the extension's Drives view. An empty drive's
+    **+** lists the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk Again**), remembered by
+    machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a formatted disk of a system
+    the machine runs, as the media window's New Image does, or one of the drive's own blanks. None is offered where no
+    disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place;
   - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.

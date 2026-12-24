@@ -54,9 +54,9 @@ internal static class DosCommand
     /// <returns>The files, in catalog order.</returns>
     internal static IReadOnlyList<DosFile> Files(string disk)
     {
-        if (disk.EndsWith(".woz", StringComparison.OrdinalIgnoreCase))
+        if (Path.GetExtension(disk).ToUpperInvariant() is ".WOZ" or ".NIB")
         {
-            throw new InvalidDataException("A WOZ image holds the disk's bits, not its sectors; use a .dsk, .do, .po or .d13 image.");
+            throw new InvalidDataException("A WOZ or NIB image holds the disk's bits, not its sectors; use a .dsk, .do, .po or .d13 image.");
         }
 
         return DosDisk.ReadFiles(File.ReadAllBytes(disk), disk.EndsWith(".po", StringComparison.OrdinalIgnoreCase));

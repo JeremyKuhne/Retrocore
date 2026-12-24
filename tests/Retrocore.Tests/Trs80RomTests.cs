@@ -292,10 +292,10 @@ public class Trs80RomTests
         string image = Path.Join(ExternalTestData.Root, "trs80-disks", "ldos531-model1", "LDOS531-Model1.a2r");
         if (!File.Exists(image)) { Assert.Inconclusive($"{image} is missing."); }
 
-        (Media.Floppy.FloppyDisk disk, IReadOnlyList<Media.Floppy.A2rTrack> tracks) =
+        (Media.Floppy.FloppyDisk disk, IReadOnlyList<Media.Floppy.FluxTrack> tracks) =
             Media.Floppy.A2rFormat.Decode(File.ReadAllBytes(image));
 
-        tracks.Should().Equal(Enumerable.Range(0, 35).Select(cylinder => new Media.Floppy.A2rTrack(cylinder, 0, 10, 0, 0, 0)));
+        tracks.Should().Equal(Enumerable.Range(0, 35).Select(cylinder => new Media.Floppy.FluxTrack(cylinder, 0, 10, 0, 0, 0)));
         disk.Tracks().SelectMany(track => track.Sectors).Should().AllSatisfy(sector => sector.DoubleDensity.Should().BeFalse());
 
         byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];

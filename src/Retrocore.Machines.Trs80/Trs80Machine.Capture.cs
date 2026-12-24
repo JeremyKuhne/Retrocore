@@ -9,7 +9,9 @@ namespace Retrocore.Machines.Trs80;
 public sealed partial class Trs80Machine
 {
     /// <inheritdoc/>
-    public MachineState Capture() => new Captured(this);
+    public MachineState Capture() => Bus.PrinterPort.Printer is { } printer
+        ? throw new NotSupportedException($"The state of {printer.Device.Info.Name} can't be captured.")
+        : new Captured(this);
 
     /// <inheritdoc/>
     public void Restore(MachineState state)

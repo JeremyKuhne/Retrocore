@@ -46,7 +46,6 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
         }
 
         Drives = drives;
-        Devices = [.. drives, Bus.Printer, Bus.Serial];
     }
 
     private static DeviceInfo DriveInfo(int drive, bool doubleSided) => new()
@@ -76,7 +75,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     /// <summary>
     ///  Gets the devices that take media.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices => [.. Drives, Bus.Printer, Bus.Serial];
 
     /// <summary>
     ///  Gets the memory and I/O.

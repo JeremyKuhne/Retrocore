@@ -21,9 +21,10 @@ internal sealed partial class C128DebugTarget
 
     /// <summary>
     ///  Gets or sets the folders MAME's drive ROMs are looked for in, in order: the launch's
-    ///  <c>driveRomDirectory</c>, then the 128's dumps' folder and its set's folder.
+    ///  <c>driveRomDirectory</c>, then those of the 128's dumps; and whether the launch names each
+    ///  (<see cref="LaunchRoms.IsNamed"/>).
     /// </summary>
-    internal string?[] DriveRomDirectories { get; set; } = [];
+    internal (string Folder, bool Named)[] DriveRomDirectories { get; set; } = [];
 
     /// <summary>
     ///  Gets or sets the directory of the drives' DOS sources the drives run from when MAME's sets are missing, or null
@@ -78,32 +79,26 @@ internal sealed partial class C128DebugTarget
     // The 1571's ROM: MAME's chip where a folder has it, else the SDK's build of 310654-05.
     private Cbm1571Roms Roms1571()
     {
-        foreach (string? directory in DriveRomDirectories)
-        {
-            if (directory is null) { continue; }
+        return Dumped(Load) ?? C128SdkModules.BuildDriveRoms(directory: SdkDosDirectory);
 
-            // The folder, its c1571 set's folder, or the set beside it, as beside the 128's c128 folder.
-            string[] folders = [directory, Path.Join(directory, "c1571"), Path.Join(directory, "..", "c1571")];
-            foreach (string folder in folders)
-            {
-                if (File.Exists(Path.Join(folder, "310654-05.u2")))
-                {
-                    return Cbm1571Roms.LoadFromDirectory(folder);
-                }
-            }
-        }
-
-        return C128SdkModules.BuildDriveRoms(directory: SdkDosDirectory);
+        // The folder, its c1571 set's folder, or the set beside it, as beside the 128's c128 folder.
+        static Cbm1571Roms? Load(string directory) =>
+            ((string[])[directory, Path.Join(directory, "c1571"), Path.Join(directory, "..", "c1571")])
+                .FirstOrDefault(folder => File.Exists(Path.Join(folder, "310654-05.u2"))) is { } found
+                    ? Cbm1571Roms.LoadFromDirectory(found)
+                    : null;
     }
+
+    // A drive's dumps from the first folder, or its 128 set's folder, that has them, or null.
+    private TRoms? Dumped<TRoms>(Func<string, TRoms?> load) where TRoms : class => DriveRomDirectories
+        .Select(directory => LaunchRoms.LoadFrom(directory.Folder, directory.Named, from => load(from) ?? load(DumpFolder(from))))
+        .FirstOrDefault(roms => roms is not null);
 
     // The 1541's ROMs: MAME's set where a folder has it, searched as the VIC-20 searches, else the SDK's build.
     private Cbm1541Roms Roms1541()
     {
-        Cbm1541Roms? dumped = DriveRomDirectories
-            .Select(directory => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(Model1541))
-            .FirstOrDefault(roms => roms is not null);
-
-        return dumped ?? Cbm1541SdkModules.BuildRoms(Model1541, directory: SdkDosDirectory);
+        return Dumped(directory => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(Model1541))
+            ?? Cbm1541SdkModules.BuildRoms(Model1541, directory: SdkDosDirectory);
     }
 
     // The model of a drive on the bus.

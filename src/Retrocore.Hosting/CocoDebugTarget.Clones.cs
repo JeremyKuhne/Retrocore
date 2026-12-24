@@ -48,11 +48,10 @@ internal sealed partial class CocoDebugTarget
     // runs.
     private static byte[]? CloneDiskBasic(JsonObject args, CocoModel model, string sdk)
     {
-        string? folder = LaunchRoms.Folder(args, CloneRomVariable, CloneRomFolder);
-        bool named = Named(args, CloneRomVariable);
         byte[]? dump = CartridgeDump(
-            folder,
-            named,
+            args,
+            CloneRomVariable,
+            LaunchRoms.Folders(args, CloneRomVariable, CloneRomFolder),
             dumps => CocoRoms.LoadCloneDiskBasic(model, dumps),
             DiskBasicSize,
             "The disk controller's dump");

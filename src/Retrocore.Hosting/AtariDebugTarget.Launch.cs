@@ -28,7 +28,7 @@ internal sealed partial class AtariDebugTarget
     ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the dumps' folder or its <c>basic</c> folder when it
     ///   is there, else the SDK's build. The 810's or 1050's firmware, which is the drive's and not the machine's, is
     ///   MAME's <c>atari810</c> or <c>atari1050</c> set beside the dumps, or in a folder of that name in the folder the
-    ///   dumps are looked for in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A
+    ///   dumps are looked for in whatever <c>roms</c> says (<see cref="LaunchRoms.Folders"/>), else the SDK's build. A
     ///   BASIC or drive dump that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
     ///   <c>RETROCORE_ATARI_ROMS</c>), and is passed over for the SDK's build in the cache's folder.
     ///  </para>
@@ -486,13 +486,15 @@ internal sealed partial class AtariDebugTarget
             ? [.. "LKJH".Select(Atari1050Firmware.File)]
             : [Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile];
 
-        string? folder = dumps ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
-        if (folder is null) { return null; }
-        bool named = NamesDumps(args);
+        List<(string Candidate, bool Named)> candidates = [];
+        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder, dumps))
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
+            candidates.AddRange([(Path.Join(folder, set), named), (Path.Join(parent, set), named), (folder, named)]);
+        }
 
-        string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
-        string[] folders = [Path.Join(folder, set), Path.Join(parent, set), folder];
-        foreach (string candidate in folders)
+        foreach ((string candidate, bool named) in candidates)
         {
             foreach (string name in names)
             {
@@ -522,19 +524,12 @@ internal sealed partial class AtariDebugTarget
         return null;
     }
 
-    // Whether the launch names a folder of dumps, in romDirectory or RETROCORE_ATARI_ROMS, rather than the cache's.
-    private static bool NamesDumps(JsonObject args)
-    {
-        string? variable = Environment.GetEnvironmentVariable(RomVariable);
-        return !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
-    }
-
     // Atari BASIC's dump for a revision, in the directory or its basic folder, or null for its build. One that is not
     // 8 KB or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's. The
     // XL and XE's sets hold it as a chip of their own, rev. B or C.
     private static byte[]? BasicDump(JsonObject args, string directory, int revision, bool xl)
     {
-        bool named = NamesDumps(args);
+        bool named = LaunchRoms.IsNamed(args, RomVariable, directory);
         string file = $"basic-rev{(char)('a' + revision - 1)}.rom";
         List<string> candidates = [Path.Join(directory, file), Path.Join(directory, "basic", file)];
         if (xl && revision != AtariSdkModules.BasicRevisionA)

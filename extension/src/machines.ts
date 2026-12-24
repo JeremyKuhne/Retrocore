@@ -325,7 +325,9 @@ const printer: MachineChoice = {
     label: "Printer",
     values: [
         { label: "None", detail: "What is printed goes to a file as it is", value: "none" },
-        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF, Word or text file", value: "mx80" }
+        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF, Word or text file", value: "mx80" },
+        { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
+        { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
     ],
     default: "none"
 };

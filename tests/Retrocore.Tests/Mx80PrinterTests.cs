@@ -63,8 +63,7 @@ public class Mx80PrinterTests
         List<int> codes = [];
         for (int code = 0; code < 256; code++)
         {
-            ReadOnlySpan<ushort> columns = Mx80Font.Columns((byte)code);
-            if (columns.IsEmpty)
+            if (Mx80Font.Character((byte)code)?.Columns is not { } columns)
             {
                 continue;
             }
@@ -88,7 +87,7 @@ public class Mx80PrinterTests
             {
                 65, 97, 126, 32, 129, 130, 131, 132, 133, 134, 149, 150, 151, 152, 153, 154, 156, 157, 158, 159, 193, 225,
                 254, 160
-            }.Select(Mx80Font.Unicode)));
+            }.Select(code => Mx80Font.Character(code)?.Unicode)));
     }
 
     /// <summary>

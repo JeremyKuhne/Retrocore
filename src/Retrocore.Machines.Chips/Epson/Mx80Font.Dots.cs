@@ -235,4 +235,7 @@ internal static partial class Mx80Font
         [0x00, 0x00, 0x40, 0x01, 0x40, 0x31, 0x06, 0x08, 0x00], // italic }
         [0x02, 0x01, 0x00, 0x01, 0x02, 0x04, 0x00, 0x04, 0x02], // italic ~
     ];
+
+    // The same as characters; after the dots, which it is made of.
+    private static readonly EpsonCharacter?[] s_struck = [.. s_characters.Select(Character)];
 }

@@ -37,34 +37,33 @@ internal static partial class Mx80Font
         [.. Glyphs(Italic, Last + 1)]);
 
     /// <summary>
-    ///  Gets a character's dots.
+    ///  Gets a character.
     /// </summary>
-    /// <param name="character">The character.</param>
-    /// <returns>
-    ///  Its columns of dots from the left, bit 0 the head's top pin, or nothing for a code without a character.
-    /// </returns>
-    internal static ReadOnlySpan<ushort> Columns(byte character) =>
-        character is >= First and <= Last ? s_characters[character - First] : [];
+    /// <param name="code">The code that prints it.</param>
+    /// <returns>The character, or null for a code without one.</returns>
+    internal static EpsonCharacter? Character(byte code) =>
+        code is >= First and <= Last ? s_struck[code - First] : null;
 
-    /// <summary>
-    ///  Gets a character in Unicode.
-    /// </summary>
-    /// <param name="character">A character that has dots.</param>
-    /// <returns>The Unicode character, an italic one's upright.</returns>
-    internal static char Unicode(byte character) => character switch
+    private static EpsonCharacter? Character(ushort[]? columns, int index)
     {
-        >= Italic => (char)(character & 0x7F),
-        >= FirstSymbol => Symbols[character - FirstSymbol],
-        _ => (char)character
+        int code = First + index;
+        return columns is null ? null : new(Unicode(code), columns, isItalic: code >= Italic);
+    }
+
+    private static char Unicode(int code) => code switch
+    {
+        >= Italic => (char)(code & 0x7F),
+        >= FirstSymbol => Symbols[code - FirstSymbol],
+        _ => (char)code
     };
 
     private static IEnumerable<PrinterGlyph> Glyphs(int first, int end)
     {
-        for (int character = first; character < end; character++)
+        for (int code = first; code < end; code++)
         {
-            if (s_characters[character - First] is { Length: > 0 } columns)
+            if (s_struck[code - First] is { } character)
             {
-                yield return new(Unicode((byte)character), columns);
+                yield return new(character.Unicode, [.. character.Columns.Select(pins => (uint)pins)]);
             }
         }
     }

@@ -12,12 +12,23 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <param name="Italic">Its slanted ones.</param>
 /// <remarks>
 ///  <para>
-///   A character's space is twelve half dots, a tenth of an inch, wide and the pins are 1/72 inch apart, as on Epson's
-///   printers with nine.
+///   A character's space is twelve half dots, a tenth of an inch, wide, unless the font is proportional and each has
+///   its own. The pins are 1/72 inch apart, as on Epson's printers with nine.
 ///  </para>
 /// </remarks>
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
 {
+    /// <summary>
+    ///  Gets whether the characters are printed in two passes, the second 1/216 inch lower, with columns a quarter of a
+    ///  dot apart.
+    /// </summary>
+    public bool IsFine { get; init; }
+
+    /// <summary>
+    ///  Gets whether each character has a width of its own.
+    /// </summary>
+    public bool IsProportional { get; init; }
+
     /// <summary>
     ///  Makes a TrueType font file.
     /// </summary>

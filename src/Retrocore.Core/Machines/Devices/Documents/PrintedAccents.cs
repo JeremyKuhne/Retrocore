@@ -66,14 +66,14 @@ internal static class PrintedAccents
                 if (Compose(letter.Character, sign) is { } composed && all.TryGetValue(sign, out PrinterGlyph over))
                 {
                     int count = Math.Max(letter.Columns.Count, over.Columns.Count);
-                    ushort[] columns = new ushort[count];
+                    uint[] columns = new uint[count];
                     for (int column = 0; column < count; column++)
                     {
-                        columns[column] = (ushort)(
-                            letter.Columns.ElementAtOrDefault(column) | over.Columns.ElementAtOrDefault(column));
+                        columns[column] = letter.Columns.ElementAtOrDefault(column)
+                            | over.Columns.ElementAtOrDefault(column);
                     }
 
-                    all.TryAdd(composed, new(composed, columns));
+                    all.TryAdd(composed, letter with { Character = composed, Columns = columns });
                 }
             }
         }

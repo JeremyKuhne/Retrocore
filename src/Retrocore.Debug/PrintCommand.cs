@@ -12,16 +12,19 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer mx80] [--layout flowing|printed] [--auto-lf]</c> writes the output in the form
-///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--auto-lf</c> feeds the paper after each
-///   carriage return, for a computer that leaves line feeds to the printer. <c>--print font output.ttf [--printer mx80]
-///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font.
+///   <c>--print input output [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]</c> writes the output
+///   in the form that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--auto-lf</c> feeds the paper
+///   after each carriage return, for a computer that leaves line feeds to the printer. <c>--print font output.ttf
+///   [--printer mx80|fx80|fx850] [--face name] [--bold] [--italic]</c> writes the printer's
+///   characters as a TrueType font. The FX printers have several faces: <c>draft</c>, <c>roman</c> and
+///   <c>sans-serif</c>, and with <c>-ps</c> after it each is
+///   proportionally spaced.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
 {
-    private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer mx80] [--layout flowing|printed]"
-        + " [--auto-lf] | --print font output.ttf [--printer mx80] [--bold] [--italic]";
+    private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed]"
+        + " [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
 
     /// <summary>
     ///  Runs the command.
@@ -34,14 +37,16 @@ internal static class PrintCommand
         HashSet<string> options = [with(StringComparer.Ordinal)];
         string printer = PrinterModel.All[0].Id;
         string? layout = null;
+        string? face = null;
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument is "--printer" or "--layout")
+            if (argument is "--printer" or "--layout" or "--face")
             {
                 if (++index == args.Length) { return Fail(Usage, code: 2); }
                 if (argument == "--printer") { printer = args[index]; }
-                else { layout = args[index]; }
+                else if (argument == "--layout") { layout = args[index]; }
+                else { face = args[index]; }
                 options.Add(argument);
             }
             else if (argument.StartsWith("--", StringComparison.Ordinal))
@@ -68,8 +73,9 @@ internal static class PrintCommand
         {
             return operands switch
             {
-                ["font", string output] when IsFont(output) && options.IsSubsetOf(["--printer", "--bold", "--italic"]) =>
-                    WriteFont(model, output, options.Contains("--bold"), options.Contains("--italic")),
+                ["font", string output] when IsFont(output)
+                    && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
+                    WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
                 [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--auto-lf"]) =>
                     Print(model, input, output, keepsLines, options.Contains("--auto-lf")),
                 _ => Fail(Usage, code: 2)
@@ -84,10 +90,15 @@ internal static class PrintCommand
     private static bool IsFont(string output) =>
         Path.GetExtension(output).Equals(".ttf", StringComparison.OrdinalIgnoreCase);
 
-    private static int WriteFont(PrinterModel model, string output, bool isBold, bool isItalic)
+    private static int WriteFont(PrinterModel model, string output, string? face, bool isBold, bool isItalic)
     {
-        File.WriteAllBytes(output, model.Font.ToTrueType(isBold, isItalic));
-        Console.WriteLine($"Wrote the font {model.Font.Family} to {output}.");
+        if ((face is null ? model.Fonts[0] : model.FindFont(face)) is not { } font)
+        {
+            return Fail($"The face must be {string.Join(", ", model.Fonts.Select(PrinterModel.FaceId))}.", code: 2);
+        }
+
+        File.WriteAllBytes(output, font.ToTrueType(isBold, isItalic));
+        Console.WriteLine($"Wrote the font {font.Family} to {output}.");
         return 0;
     }
 
@@ -98,7 +109,7 @@ internal static class PrintCommand
         byte[] document = PrinterJob.Convert(
             File.ReadAllBytes(input),
             format,
-            model.Font,
+            model.Fonts,
             keepsLines,
             takeSheet => model.Create(feedsAfterReturn, takeSheet));
 

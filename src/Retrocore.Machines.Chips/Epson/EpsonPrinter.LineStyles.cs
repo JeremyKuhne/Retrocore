@@ -4,13 +4,13 @@
 
 namespace Retrocore.Machines.Chips;
 
-public sealed partial class Mx80Printer
+public abstract partial class EpsonPrinter
 {
     /// <summary>
     ///  How a <see cref="LineItem"/> is struck.
     /// </summary>
     [Flags]
-    private enum LineStyles : byte
+    private protected enum LineStyles : byte
     {
         /// <summary>
         ///  Once.
@@ -45,6 +45,11 @@ public sealed partial class Mx80Printer
         /// <summary>
         ///  Small, with the head's lower pins.
         /// </summary>
-        Subscript = 0x20
+        Subscript = 0x20,
+
+        /// <summary>
+        ///  Twice as high.
+        /// </summary>
+        Tall = 0x40
     }
 }

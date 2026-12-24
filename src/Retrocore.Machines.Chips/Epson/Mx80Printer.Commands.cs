@@ -6,9 +6,6 @@ namespace Retrocore.Machines.Chips;
 
 public sealed partial class Mx80Printer
 {
-    private const int DefaultLineSteps = EpsonPaper.StepsPerInch / 6;
-    private const int StepsPerDot = EpsonPaper.StepsPerInch / 72;
-    private const int DefaultPageSteps = 11 * EpsonPaper.StepsPerInch;
     private const int MaximumTabs = 28;
     private const int LongestLineSpacing = 85;
     private const int LongestPageInches = 22;
@@ -24,10 +21,6 @@ public sealed partial class Mx80Printer
 
     private bool _isOneWay;
     private bool _isLineOneWay;
-    private int _lineSteps;
-    private int _pageSteps;
-    private int _pagePlace;
-    private int _skippedLines;
 
     // Everything as the printer is when it is turned on, with the top of the page where the paper is. What is gathered
     // is lost.
@@ -48,10 +41,7 @@ public sealed partial class Mx80Printer
         _eighthBit = null;
         _isOneWay = false;
         _isLineOneWay = false;
-        _lineSteps = DefaultLineSteps;
-        _pageSteps = DefaultPageSteps;
-        _pagePlace = 0;
-        _skippedLines = 0;
+        ResetPage();
         _tabs.Clear();
         for (int tab = 8; tab < CompressedColumns; tab += 8)
         {
@@ -59,7 +49,8 @@ public sealed partial class Mx80Printer
         }
     }
 
-    private void Take(byte value)
+    /// <inheritdoc/>
+    private protected override void Take(byte value)
     {
         if (_phase == InputPhase.Picture)
         {
@@ -271,40 +262,5 @@ public sealed partial class Mx80Printer
                 _isWide = value != 0;
                 break;
         }
-    }
-
-    private void SetPage(int steps)
-    {
-        if (steps > 0)
-        {
-            _pageSteps = steps;
-            _pagePlace = 0;
-        }
-    }
-
-    private void FeedLine() => FeedPast(_lineSteps);
-
-    private void FeedPage() => FeedOn(_pageSteps - _pagePlace);
-
-    // Feeds the paper, and past the end of the page from the lines that ESC N skips.
-    private void FeedPast(int steps)
-    {
-        FeedOn(steps);
-        int skipped = _skippedLines * _lineSteps;
-        if (skipped > 0 && skipped < _pageSteps && _pagePlace >= _pageSteps - skipped) { FeedPage(); }
-    }
-
-    // Feeds the paper by steps, less those that double strikes have made already.
-    private void FeedOn(int steps)
-    {
-        _pagePlace = (_pagePlace + steps) % _pageSteps;
-        Feed(Math.Max(0, steps - _sag));
-        _sag = Math.Max(0, _sag - steps);
-    }
-
-    private void Feed(int steps)
-    {
-        _paper.Feed(steps);
-        Work(steps, StepsPerSecond);
     }
 }

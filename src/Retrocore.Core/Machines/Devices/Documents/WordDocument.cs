@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Devices.Documents;
 ///   text looks as printed where the font isn't installed.
 ///  </para>
 /// </remarks>
-internal static class WordDocument
+internal static partial class WordDocument
 {
     private const string Main = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private const string Relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -33,6 +33,19 @@ internal static class WordDocument
     private const int TwipsPerInch = 1440;
     private const int UnitsPerInch = 914_400;
 
+    // The height of a line of the characters, 12 points, in twips.
+    private const int SingleLine = 240;
+
+    // The size of the characters, 12 points, in halves.
+    private const int HalfPoints = 24;
+
+    private static readonly (string Name, bool IsBold, bool IsItalic)[] s_otherFaces =
+    [
+        ("embedBold", IsBold: true, IsItalic: false),
+        ("embedItalic", IsBold: false, IsItalic: true),
+        ("embedBoldItalic", IsBold: true, IsItalic: true)
+    ];
+
     // How many of a font file's bytes are hidden.
     private const int HiddenBytes = 32;
 
@@ -43,23 +56,27 @@ internal static class WordDocument
     ///  Writes a document.
     /// </summary>
     /// <param name="layout">The document.</param>
-    /// <param name="font">The printer's characters.</param>
+    /// <param name="fonts">The printer's characters, by the numbers of its faces.</param>
     /// <returns>The file.</returns>
-    internal static byte[] Write(DocumentLayout layout, PrinterFont font)
+    internal static byte[] Write(DocumentLayout layout, IReadOnlyList<PrinterFont> fonts)
     {
         List<PrintedPicture> pictures = [];
-        (string Name, bool IsBold, bool IsItalic)[] faces = [.. Faces(layout)];
+        DocumentRun[] runs = [.. layout.Paragraphs.SelectMany(paragraph => paragraph.Runs)];
+
+        // The face that most of the text is in is the document's, and other text names its own.
+        int usual = runs.GroupBy(run => run.Face).MaxBy(face => face.Sum(run => run.Text.Length))?.Key ?? 0;
+        FontFace[] faces = [.. Faces(runs, fonts, usual)];
         using MemoryStream file = new();
         using (ZipArchive package = new(file, ZipArchiveMode.Create, leaveOpen: true))
         {
             // The pictures are numbered as the text is written.
-            byte[] body = Part(writer => WriteBody(writer, layout, pictures));
+            byte[] body = Part(writer => WriteBody(writer, layout, pictures, run => run.Face == usual ? null : fonts[run.Face].Family));
             Add(package, "[Content_Types].xml", Part(WriteContentTypes));
             Add(package, "_rels/.rels", Part(writer => WriteRelationships(writer, [("officeDocument", "word/document.xml")])));
             Add(package, "word/document.xml", body);
-            Add(package, "word/styles.xml", Part(writer => WriteStyles(writer, font.Family)));
+            Add(package, "word/styles.xml", Part(writer => WriteStyles(writer, fonts[usual].Family)));
             Add(package, "word/settings.xml", Part(WriteSettings));
-            Add(package, "word/fontTable.xml", Part(writer => WriteFontTable(writer, font.Family, faces)));
+            Add(package, "word/fontTable.xml", Part(writer => WriteFontTable(writer, faces)));
             Add(package, "word/_rels/document.xml.rels", Part(writer => WriteRelationships(
                 writer,
                 [
@@ -80,7 +97,7 @@ internal static class WordDocument
 
             for (int index = 0; index < faces.Length; index++)
             {
-                byte[] face = TrueTypeFont.Write(font, faces[index].IsBold, faces[index].IsItalic);
+                byte[] face = TrueTypeFont.Write(faces[index].Font, faces[index].IsBold, faces[index].IsItalic);
                 Hide(face, Key(index));
                 Add(package, $"word/fonts/font{index + 1}.odttf", face);
             }
@@ -89,16 +106,21 @@ internal static class WordDocument
         return file.ToArray();
     }
 
-    // The faces of the font that the text needs, by what the font table calls them.
-    private static IEnumerable<(string Name, bool IsBold, bool IsItalic)> Faces(DocumentLayout layout)
+    // The faces that the text needs, by what the font table calls them. The regular one of each font is always there.
+    private static IEnumerable<FontFace> Faces(DocumentRun[] runs, IReadOnlyList<PrinterFont> fonts, int usual)
     {
-        yield return ("embedRegular", IsBold: false, IsItalic: false);
-        HashSet<(bool, bool)> used = [.. layout.Paragraphs.SelectMany(paragraph => paragraph.Runs).Select(
-            run => ((run.Styles & PrintedStyles.Bold) != 0, (run.Styles & PrintedStyles.Italic) != 0))];
+        HashSet<(int, bool, bool)> used = [.. runs.Select(
+            run => (run.Face, (run.Styles & PrintedStyles.Bold) != 0, (run.Styles & PrintedStyles.Italic) != 0))];
 
-        if (used.Contains((true, false))) { yield return ("embedBold", IsBold: true, IsItalic: false); }
-        if (used.Contains((false, true))) { yield return ("embedItalic", IsBold: false, IsItalic: true); }
-        if (used.Contains((true, true))) { yield return ("embedBoldItalic", IsBold: true, IsItalic: true); }
+        foreach (int face in runs.Select(run => run.Face).Append(usual).Distinct().Order())
+        {
+            PrinterFont font = fonts[face];
+            yield return new(font, "embedRegular", IsBold: false, IsItalic: false);
+            foreach ((string name, bool isBold, bool isItalic) in s_otherFaces)
+            {
+                if (used.Contains((face, isBold, isItalic))) { yield return new(font, name, isBold, isItalic); }
+            }
+        }
     }
 
     // Any keys do: they only have to be in the font table as well.
@@ -190,8 +212,8 @@ internal static class WordDocument
         Start(writer, "rPrDefault");
         Start(writer, "rPr");
         Element(writer, "rFonts", ("ascii", family), ("eastAsia", family), ("hAnsi", family), ("cs", family));
-        Element(writer, "sz", ("val", "24"));
-        Element(writer, "szCs", ("val", "24"));
+        Element(writer, "sz", ("val", Number(HalfPoints)));
+        Element(writer, "szCs", ("val", Number(HalfPoints)));
         writer.WriteEndElement();
         writer.WriteEndElement();
         Start(writer, "pPrDefault");
@@ -224,35 +246,42 @@ internal static class WordDocument
         writer.WriteEndElement();
     }
 
-    private static void WriteFontTable(
-        XmlWriter writer,
-        string family,
-        (string Name, bool IsBold, bool IsItalic)[] faces)
+    private static void WriteFontTable(XmlWriter writer, FontFace[] faces)
     {
         Start(writer, "fonts");
         writer.WriteAttributeString("xmlns", "r", ns: null, Relationships);
-        Start(writer, "font");
-        Attribute(writer, "name", family);
-
-        // A program that can't use the font in the file takes one whose characters are as wide.
-        Element(writer, "altName", ("val", "Courier New"));
-        Element(writer, "panose1", ("val", "02000509000000000000"));
-        Element(writer, "charset", ("val", "00"));
-        Element(writer, "family", ("val", "modern"));
-        Element(writer, "pitch", ("val", "fixed"));
         for (int index = 0; index < faces.Length; index++)
         {
+            PrinterFont font = faces[index].Font;
+            if (index == 0 || faces[index - 1].Font != font)
+            {
+                Start(writer, "font");
+                Attribute(writer, "name", font.Family);
+
+                // A program that can't use the font in the file takes one whose characters are about as wide.
+                bool isFixed = !font.IsProportional;
+                Element(writer, "altName", ("val", isFixed ? "Courier New" : "Times New Roman"));
+                Element(writer, "panose1", ("val", isFixed ? "02000509000000000000" : "02000503000000000000"));
+                Element(writer, "charset", ("val", "00"));
+                Element(writer, "family", ("val", isFixed ? "modern" : "auto"));
+                Element(writer, "pitch", ("val", isFixed ? "fixed" : "variable"));
+            }
+
             Start(writer, faces[index].Name);
             writer.WriteAttributeString("id", Relationships, $"rId{index + 1}");
             Attribute(writer, "fontKey", Key(index).ToString("B").ToUpperInvariant());
             writer.WriteEndElement();
+            if (index == faces.Length - 1 || faces[index + 1].Font != font) { writer.WriteEndElement(); }
         }
 
         writer.WriteEndElement();
-        writer.WriteEndElement();
     }
 
-    private static void WriteBody(XmlWriter writer, DocumentLayout layout, List<PrintedPicture> pictures)
+    private static void WriteBody(
+        XmlWriter writer,
+        DocumentLayout layout,
+        List<PrintedPicture> pictures,
+        Func<DocumentRun, string?> family)
     {
         PaperFormat format = layout.Format;
         Start(writer, "document");
@@ -260,7 +289,7 @@ internal static class WordDocument
         Start(writer, "body");
         foreach (DocumentParagraph paragraph in layout.Paragraphs)
         {
-            WriteParagraph(writer, layout, paragraph, pictures);
+            WriteParagraph(writer, layout, paragraph, pictures, family);
         }
 
         Start(writer, "sectPr");
@@ -293,7 +322,8 @@ internal static class WordDocument
         XmlWriter writer,
         DocumentLayout layout,
         DocumentParagraph paragraph,
-        List<PrintedPicture> pictures)
+        List<PrintedPicture> pictures,
+        Func<DocumentRun, string?> family)
     {
         PaperFormat format = layout.Format;
         Start(writer, "p");
@@ -311,11 +341,26 @@ internal static class WordDocument
             writer.WriteEndElement();
         }
 
+        // Characters twice as high reach into the space above, and so their line has it. With none above, where the
+        // printer has them go into the line before, an exact line doesn't show their tops.
+        bool isTall = paragraph.Runs.Any(IsTall);
+        int above = isTall ? Math.Min(paragraph.SpaceBefore, format.RowsPerInch / 6) : 0;
+        int line = Down(paragraph.LineHeight + (paragraph.IsLineExact ? above : 0));
+        int after = 0;
+        if (isTall && !paragraph.IsLineExact)
+        {
+            // A line that isn't exact is in 240ths of what its characters take, which is twice as much for these. What
+            // the lines are higher than printed is taken from the space, and what is left of that is below them.
+            after = Math.Max(0, Down(above) - Math.Max(0, (2 * SingleLine) - line));
+            line = Math.Max(SingleLine, line / 2);
+        }
+
         Element(
             writer,
             "spacing",
-            ("before", Number(Down(paragraph.SpaceBefore))),
-            ("line", Number(Down(paragraph.LineHeight))),
+            ("before", Number(Down(paragraph.SpaceBefore - above))),
+            ("after", Number(after)),
+            ("line", Number(line)),
             ("lineRule", paragraph.IsLineExact ? "exact" : "auto"));
 
         int first = Across(paragraph.First - paragraph.Left);
@@ -350,7 +395,7 @@ internal static class WordDocument
 
         foreach (DocumentRun run in paragraph.Runs)
         {
-            WriteRun(writer, format, run);
+            WriteRun(writer, format, run, family(run));
         }
 
         writer.WriteEndElement();
@@ -359,15 +404,23 @@ internal static class WordDocument
         int Down(int rows) => Scale(rows, TwipsPerInch, format.RowsPerInch);
     }
 
-    private static void WriteRun(XmlWriter writer, PaperFormat format, DocumentRun run)
+    private static bool IsTall(DocumentRun run) => (run.Styles & PrintedStyles.Tall) != 0;
+
+    private static void WriteRun(XmlWriter writer, PaperFormat format, DocumentRun run, string? family)
     {
         Start(writer, "r");
         Start(writer, "rPr");
+        if (family is not null)
+        {
+            Element(writer, "rFonts", ("ascii", family), ("eastAsia", family), ("hAnsi", family), ("cs", family));
+        }
+
         if ((run.Styles & PrintedStyles.Bold) != 0) { Element(writer, "b"); }
         if ((run.Styles & PrintedStyles.Italic) != 0) { Element(writer, "i"); }
         if ((run.Styles & PrintedStyles.Strikethrough) != 0) { Element(writer, "strike"); }
-        int percent = Scale(run.Width, 100 * CharactersPerInch, format.ColumnsPerInch);
+        int percent = Scale(run.Width, 100 * CharactersPerInch, format.ColumnsPerInch) / (IsTall(run) ? 2 : 1);
         if (percent is not (0 or 100)) { Element(writer, "w", ("val", Number(percent))); }
+        if (IsTall(run)) { Element(writer, "sz", ("val", Number(2 * HalfPoints))); }
         if ((run.Styles & PrintedStyles.Underline) != 0) { Element(writer, "u", ("val", "single")); }
         if ((run.Styles & PrintedStyles.Superscript) != 0) { Element(writer, "vertAlign", ("val", "superscript")); }
         else if ((run.Styles & PrintedStyles.Subscript) != 0) { Element(writer, "vertAlign", ("val", "subscript")); }

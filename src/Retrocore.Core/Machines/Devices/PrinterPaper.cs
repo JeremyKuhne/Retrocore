@@ -95,7 +95,11 @@ public sealed class PrinterPaper
     /// <param name="width">The width of the character's space, in columns.</param>
     /// <param name="character">The character, in Unicode.</param>
     /// <param name="styles">How it looks.</param>
-    public void Mark(int column, int width, char character, PrintedStyles styles)
+    /// <param name="face">Which of the printer's faces it is in.</param>
+    /// <param name="pitch">
+    ///  The width of a blank beside it, in columns, or 0 when that is <paramref name="width"/>.
+    /// </param>
+    public void Mark(int column, int width, char character, PrintedStyles styles, int face = 0, int pitch = 0)
     {
         // Over the edge between two sheets, it is text of the one that has its middle.
         long row = Position * _rowsPerStep;
@@ -103,7 +107,11 @@ public sealed class PrinterPaper
         if (row >= 0 && number >= _tornOff)
         {
             int top = (int)(row - (number * _format.Height));
-            Sheet(number).Add(new PrintedText(_format.LeftEdge + column, top, width, character, styles));
+            Sheet(number).Add(new PrintedText(_format.LeftEdge + column, top, width, character, styles)
+            {
+                Face = face,
+                Pitch = pitch
+            });
         }
     }
 

@@ -22,7 +22,7 @@ namespace Retrocore.Machines.Devices.Documents;
 public sealed class PrinterJob : IPrintJob
 {
     private readonly OutputDevice _device;
-    private readonly PrinterFont _font;
+    private readonly IReadOnlyList<PrinterFont> _fonts;
     private readonly IPagePrinter _printer;
     private readonly Func<Action<PrintedSheet>, IPagePrinter> _create;
     private readonly List<byte> _characters = [];
@@ -41,21 +41,21 @@ public sealed class PrinterJob : IPrintJob
     ///  Creates the first job of a printer.
     /// </summary>
     /// <param name="device">The printer's device.</param>
-    /// <param name="font">Its characters.</param>
+    /// <param name="fonts">Its characters, by the numbers of its faces.</param>
     /// <param name="printer">The printer.</param>
     /// <param name="create">Makes a printer like it, just turned on, whose sheets go where it is told.</param>
     public PrinterJob(
         OutputDevice device,
-        PrinterFont font,
+        IReadOnlyList<PrinterFont> fonts,
         IPagePrinter printer,
         Func<Action<PrintedSheet>, IPagePrinter> create)
     {
         ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(printer);
         ArgumentNullException.ThrowIfNull(create);
         _device = device;
-        _font = font;
+        _fonts = fonts;
         _printer = printer;
         _create = create;
     }
@@ -78,23 +78,23 @@ public sealed class PrinterJob : IPrintJob
     /// </summary>
     /// <param name="characters">The characters.</param>
     /// <param name="format">The file's format.</param>
-    /// <param name="font">The printer's characters.</param>
+    /// <param name="fonts">The printer's characters, by the numbers of its faces.</param>
     /// <param name="keepsLines">Whether a document has every line where it was printed.</param>
     /// <param name="create">Makes the printer, whose sheets go where it is told.</param>
     /// <returns>The file.</returns>
     public static byte[] Convert(
         ReadOnlySpan<byte> characters,
         string format,
-        PrinterFont font,
+        IReadOnlyList<PrinterFont> fonts,
         bool keepsLines,
         Func<Action<PrintedSheet>, IPagePrinter> create)
     {
         ArgumentNullException.ThrowIfNull(format);
-        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(create);
         List<PrintedSheet> sheets = [];
         IPagePrinter printer = create(sheets.Add);
-        if (Form(format, printer.Paper, font, keepsLines) is not { } form) { return characters.ToArray(); }
+        if (Form(format, printer.Paper, fonts, keepsLines) is not { } form) { return characters.ToArray(); }
         printer.Print(characters);
         printer.TakePaper();
         return form.TakeWith(sheets);
@@ -127,12 +127,12 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <inheritdoc/>
-    public bool IsRewritten(string format) => Form(format, _printer.Paper, _font, KeepsLines) is { IsRewritten: true };
+    public bool IsRewritten(string format) => Form(format, _printer.Paper, _fonts, KeepsLines) is { IsRewritten: true };
 
     /// <inheritdoc/>
     public byte[] Save(string format)
     {
-        _next = Form(format, _printer.Paper, _font, KeepsLines);
+        _next = Form(format, _printer.Paper, _fonts, KeepsLines);
         if (_next is not { } form) { return CollectionsMarshal.AsSpan(_characters)[_start..].ToArray(); }
 
         // The sheets that haven't come out are still to be added.
@@ -203,11 +203,11 @@ public sealed class PrinterJob : IPrintJob
         return sheets;
     }
 
-    private static IPageForm? Form(string format, PaperFormat paper, PrinterFont font, bool keepsLines) =>
+    private static IPageForm? Form(string format, PaperFormat paper, IReadOnlyList<PrinterFont> fonts, bool keepsLines) =>
         format.ToUpperInvariant() switch
         {
             "PDF" => new PdfForm(),
-            "DOCX" => new WordForm(paper, font, keepsLines),
+            "DOCX" => new WordForm(paper, fonts, keepsLines),
             "TXT" => new TextForm(),
             _ => null
         };

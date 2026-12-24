@@ -1110,20 +1110,36 @@ internal sealed class MainWindow : Window
 
         void Show()
         {
-            note.Text = $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. "
-                + (_session.RomFolders.Count == 0 ? "Add the folder you have them in." : "It looks for them in every folder here.");
+            IReadOnlyList<string> folders = _session.RomFolders;
+            note.Text = $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. " + folders.Count switch
+            {
+                0 => "Add the folder you have them in.",
+                1 => "It looks for them in this folder.",
+                _ => "It looks in these folders in order, and uses the first that has them.",
+            };
 
-            tree.Show([.. _session.RomFolders.Select(folder => FolderRow(
+            tree.Show([.. folders.Select((folder, index) => FolderRow(
                 folder,
                 Directory.Exists(folder) ? null : "unavailable",
                 folder,
                 missing: !Directory.Exists(folder),
-                [new(Icon: null, "Remove from List", () => Remove(folder))]))]);
+                Changes(folder, first: index == 0, last: index == folders.Count - 1)))]);
         }
 
-        void Remove(string folder)
+        List<TreeAction> Changes(string folder, bool first, bool last)
         {
-            _session.RemoveRomFolder(folder);
+            List<TreeAction> changes = [];
+            if (!first) { changes.Add(new(Icon: null, "Move Up", () => Move(folder, by: -1))); }
+            if (!last) { changes.Add(new(Icon: null, "Move Down", () => Move(folder, by: 1))); }
+            changes.Add(new(Icon: null, "Remove from List", () => Change(() => _session.RemoveRomFolder(folder))));
+            return changes;
+        }
+
+        void Move(string folder, int by) => Change(() => _session.MoveRomFolder(folder, by));
+
+        void Change(Action change)
+        {
+            change();
             Show();
         }
     }

@@ -402,7 +402,8 @@ starting with one, whose ROM would wait for a disk.
 saved machine's name, and that screen no longer keeps another machine's picture. The same notice said again takes the
 last one's place, and one that says what went wrong closes after 30 seconds with the window in front, unless it asks
 something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
-read, the folders of saved machines, with the one new machines go in, and the folders of ROM files.
+read, the folders of saved machines, with the one new machines go in, and the folders of ROM files, in
+the order they are looked in.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

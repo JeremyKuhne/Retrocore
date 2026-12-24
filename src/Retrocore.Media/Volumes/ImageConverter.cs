@@ -135,8 +135,8 @@ public static class ImageConverter
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(image),
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
-            "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image, reading.Format),
-            "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image, reading.Format),
+            "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
+            "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "WAV" => Recording(image, reading),
             "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)

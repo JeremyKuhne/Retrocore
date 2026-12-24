@@ -310,7 +310,7 @@ internal static class MediaCommand
         : exception.Message;
 
     /// <summary>
-    ///  Finds a kind of disk by what the command line calls it.
+    ///  Finds a kind of disk or tape by what the command line calls it.
     /// </summary>
     /// <param name="id">Its <see cref="NewImageKind.Id"/>, in any case.</param>
     /// <returns>The kind.</returns>
@@ -322,7 +322,7 @@ internal static class MediaCommand
             ?? throw new ArgumentException($"'{id}' is no kind of disk or tape. The kinds are {string.Join(", ", kinds.Select(kind => kind.Id))}.");
     }
 
-    // The disks that new makes, with the formats of each and what else it takes.
+    // The disks and tapes that new makes, with the formats of each and what else it takes.
     private static void ListKinds(TextWriter output)
     {
         foreach (NewImageKind kind in NewImage.All)

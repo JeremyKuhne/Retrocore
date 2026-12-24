@@ -40,18 +40,13 @@ public static class T64Format
     ///  Reads a T64 image, preserving its programs' names, load addresses and bytes.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
-    /// <returns>A tape with the programs in directory order.</returns>
+    /// <returns>A tape with the programs in directory order, blank for an image whose directory is empty.</returns>
     /// <exception cref="InvalidDataException">
     ///  The image is invalid, holds an unsupported entry, or is too large to expand into cassette pulses.
     /// </exception>
     public static CommodoreTape Read(ReadOnlySpan<byte> image)
     {
         List<T64Program> programs = Programs(image);
-        if (programs.Count == 0)
-        {
-            throw new InvalidDataException("The T64 image has no programs or its used entry count is incorrect.");
-        }
-
         long pulseCount = programs.Sum(program => (long)CommodoreTapeBuilder.ProgramPulseCount(program.Bytes.Length));
         if (pulseCount > MaximumPulses)
         {

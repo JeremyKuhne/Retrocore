@@ -24,8 +24,8 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
-///   the machine's follows. A Model 100's is a recording of its sound, and other machines' can be. Formats with a
-///   signature, as a Commodore tape's have, say that they are tapes without any file on them.
+///   the machine's follows. A Model 100's is a recording of its sound, and other machines' can be. A
+///   Commodore's TAP or T64 image has a signature, so it is a tape also when no file is on it.
 ///  </para>
 /// </remarks>
 public static class MediaRecognizer

@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   A pulse is from one fall of the sound to the next, as the Datasette gives it to the machine, or from one rise to the
 ///   next in a recording that is upside down. A new file is made as the machine records it, in the format of the
-///   recording and as loud.
+///   recording and about as loud, though never very quiet.
 ///  </para>
 /// </remarks>
 internal sealed class CommodoreWaveFiles : CommodoreTapeFiles
@@ -46,7 +46,7 @@ internal sealed class CommodoreWaveFiles : CommodoreTapeFiles
         int frame = WaveFile.Read(wave).FrameLength;
         CommodoreTapeContents upright = Find(tape, levels, frame, isInverted: false);
         CommodoreTapeContents inverted = Find(tape, levels, frame, isInverted: true);
-        bool isInverted = Good(inverted) > Good(upright);
+        bool isInverted = (Good(inverted), inverted.Recordings.Count).CompareTo((Good(upright), upright.Recordings.Count)) > 0;
         CommodoreTapeContents found = isInverted ? inverted : upright;
         return found.Recordings.Count == 0 ? null : new(wave, WaveFile.Read(wave), found, isInverted);
 

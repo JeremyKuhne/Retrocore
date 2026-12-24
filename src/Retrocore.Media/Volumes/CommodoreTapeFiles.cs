@@ -38,10 +38,10 @@ internal abstract class CommodoreTapeFiles : TapeFiles
         for (int index = 0; index < files.Count; index++)
         {
             if (!found.Recordings[index].HasOthers) { continue; }
-            Report($"Beside '{files[index].Path}' is a recording that the kernal does not read, such as a fast loader's, which is moved or deleted with it.");
+            Report($"Beside '{files[index].Path}' is a recording that the kernal does not read, such as a fast loader's, which is moved, replaced or deleted with it.");
         }
 
-        if (files.Count == 0 && CommodoreTapeReader.HasOthers(found.Pulses))
+        if (found.HasOthers)
         {
             Report("The tape has a recording, but no file that the kernal reads.");
         }
@@ -53,6 +53,11 @@ internal abstract class CommodoreTapeFiles : TapeFiles
     internal int[] Pulses { get; }
 
     /// <summary>
+    ///  Gets the files as the kernal has them, in the order that they are listed.
+    /// </summary>
+    internal IReadOnlyList<CommodoreTapeEntry> Entries => _entries;
+
+    /// <summary>
     ///  Finds the files in a tape's pulses.
     /// </summary>
     /// <param name="pulses">The pulses, in microseconds.</param>
@@ -61,7 +66,7 @@ internal abstract class CommodoreTapeFiles : TapeFiles
     /// <returns>The files.</returns>
     protected static CommodoreTapeContents Find(int[] pulses, IReadOnlyList<int> places, int length)
     {
-        (List<CommodoreTapeEntry> entries, int? mark) = CommodoreTapeReader.Files(pulses);
+        (List<CommodoreTapeEntry> entries, int? mark, List<CommodoreTapeBlock> marks) = CommodoreTapeReader.Files(pulses);
         int last = mark ?? pulses.Length;
         List<TapeRecording> recordings = [];
         for (int index = 0; index < entries.Count; index++)
@@ -79,12 +84,13 @@ internal abstract class CommodoreTapeFiles : TapeFiles
                 CommodoreTapeNames.HostName(file))
             {
                 HeaderEnd = places[entry.HeaderEnd],
-                HasOthers = CommodoreTapeReader.HasOthers(pulses.AsSpan(entry.End, next - entry.End))
-                    || (index == 0 && CommodoreTapeReader.HasOthers(pulses.AsSpan(0, entry.Start)))
+                HasOthers = CommodoreTapeReader.HasOthers(pulses, entry.End, next, marks)
+                    || (index == 0 && CommodoreTapeReader.HasOthers(pulses, 0, entry.Start, marks))
             });
         }
 
-        return new(pulses, entries, recordings, mark is { } end ? places[end] : length);
+        bool hasOthers = entries.Count == 0 && CommodoreTapeReader.HasOthers(pulses, 0, pulses.Length, marks);
+        return new(pulses, entries, recordings, mark is { } end ? places[end] : length, hasOthers);
     }
 
     /// <summary>
@@ -160,6 +166,14 @@ internal abstract class CommodoreTapeFiles : TapeFiles
         }
 
         CommodoreTapeEntry? old = there is null ? null : _entries[IndexOf(there)];
+
+        // Nothing is kept of a header that did not read whole.
+        if (old is { IsHeaderWhole: false })
+        {
+            old = null;
+            name = FitName(name);
+        }
+
         byte[] label = old is null
             ? CommodoreTapeNames.Bytes(name)
             : old.Header[CommodoreTapeReader.NameAt..(CommodoreTapeReader.NameAt + CommodoreTapeNames.Length)];
@@ -231,6 +245,11 @@ internal abstract class CommodoreTapeFiles : TapeFiles
     {
         // Its own blocks follow a header with the rest of what the old one had, which can be a program's code.
         int index = IndexOf(recording);
+        if (!_entries[index].IsHeaderWhole)
+        {
+            throw new IOException("The file's header did not read whole. Write the file again to give it a name.");
+        }
+
         byte[] header = [.. _entries[index].Header];
         CommodoreTapeNames.Bytes(name).CopyTo(header, CommodoreTapeReader.NameAt);
         List<int> pulses = [];

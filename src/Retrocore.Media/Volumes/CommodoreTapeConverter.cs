@@ -19,13 +19,12 @@ internal static class CommodoreTapeConverter
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="image">Its image.</param>
-    /// <param name="format">The image's format.</param>
     /// <returns>The formats.</returns>
-    internal static IReadOnlyList<ConversionTarget> Targets(TapeFiles tape, byte[] image, string format) =>
+    internal static IReadOnlyList<ConversionTarget> Targets(TapeFiles tape, byte[] image) =>
     [
         new("TAP", "tap", () => Tap(tape, image)),
         new("WAV", "wav", () => Wave(tape, image)),
-        .. format == "T64" ? (ConversionTarget[])[] : [new("T64", "t64", () => T64(tape))]
+        .. tape is CommodoreTapeFiles recorded ? (ConversionTarget[])[new("T64", "t64", () => T64(recorded))] : []
     ];
 
     // An image of programs alone plays as SAVE records them.
@@ -38,7 +37,7 @@ internal static class CommodoreTapeConverter
     {
         CommodoreTape pulses = new(Pulses(tape, image));
         EncodedImage encoded = new CommodoreTapeCodec("TAP", TapFormat.C64Machine).Encode(pulses.Snapshot());
-        const string Machine = "The TAP says that it is a Commodore 64's, as nothing in the image says which machine's it is.";
+        const string Machine = "The TAP says that it is a PAL Commodore 64's, as nothing in the image says which machine's it is.";
         return encoded with { Notes = [.. encoded.Notes, Machine] };
     }
 
@@ -55,11 +54,11 @@ internal static class CommodoreTapeConverter
         return new(encoded.Bytes, []) { Notes = [.. encoded.Losses] };
     }
 
-    private static EncodedImage T64(TapeFiles tape)
+    private static EncodedImage T64(CommodoreTapeFiles tape)
     {
         List<T64Program> programs = [];
         List<string> lost = [];
-        foreach (MediaFile file in tape.List())
+        foreach ((MediaFile file, CommodoreTapeEntry entry) in tape.List().Zip(tape.Entries))
         {
             if (file is not { Type: "PRG", Problem: null })
             {
@@ -68,7 +67,8 @@ internal static class CommodoreTapeConverter
             }
 
             byte[] contents = tape.Read(file.Path);
-            programs.Add(new(CommodoreTapeNames.Stored(file.Name), CommodoreTapeNames.Address(contents), contents[2..]));
+            byte[] name = entry.Header[CommodoreTapeReader.NameAt..(CommodoreTapeReader.NameAt + CommodoreTapeNames.Length)];
+            programs.Add(new(name, CommodoreTapeNames.Address(contents), contents[2..]));
         }
 
         return new(T64Format.Write(programs, []), ["The recording itself: only the programs that read from it are kept.", .. lost]);

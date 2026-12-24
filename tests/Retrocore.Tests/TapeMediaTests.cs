@@ -755,6 +755,7 @@ public sealed class TapeMediaTests
         });
 
         CommodoreDatasette deck = target.Machine.Cassette;
+        DeviceState.Of(deck).CanBrowse.Should().BeTrue();
         DriveImage read = Image(deck);
         (read.Extension, read.IsWhole).Should().Be(("tap", true));
         byte[] changed = TapeOf(read).Rename("ONE", "TWO");

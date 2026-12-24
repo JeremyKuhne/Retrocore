@@ -21,7 +21,7 @@ public static partial class NewImage
     /// <summary>
     ///  Gets every kind of disk and tape that it makes.
     /// </summary>
-    public static IReadOnlyList<NewImageKind> All { get; } = [.. Kinds, .. Tapes, .. Unformatted];
+    public static IReadOnlyList<NewImageKind> All => [.. Kinds, .. Tapes, .. Unformatted];
 
     private static byte[] Tape(NewImageKind kind, string extension) => (kind.Id, extension) switch
     {

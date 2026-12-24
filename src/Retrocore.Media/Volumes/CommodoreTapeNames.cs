@@ -51,14 +51,6 @@ internal static class CommodoreTapeNames
     }
 
     /// <summary>
-    ///  Gives the bytes of a name that <see cref="Text"/> gave, which need not be one that a new file can have.
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <returns>Its 16 bytes.</returns>
-    internal static byte[] Stored(string name) =>
-        [.. (name == "_" ? "" : name).PadRight(Length).Select(character => (byte)character)];
-
-    /// <summary>
     ///  Gives the name in a header.
     /// </summary>
     /// <param name="bytes">Its bytes.</param>

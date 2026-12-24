@@ -146,7 +146,14 @@ public class CommodoreTapeVolumeTests
         Names(Open(changed)).Should().Equal("MENU", "BORDER");
         byte[] mark = TapFormat.Write([.. pulses.Skip(start)], TapFormat.C64Machine)[TapFormat.HeaderLength..];
         changed[^mark.Length..].Should().Equal(mark);
-        Open(volume.Delete("MENU")).List().Should().BeEmpty();
+        volume = Open(volume.Delete("MENU"));
+        volume.List().Should().BeEmpty();
+        volume.Problems.Should().BeEmpty();
+
+        // One between two files is no recording of another program's.
+        volume = Open(TapFormat.Write([.. pulses, .. CommodoreTapeBuilder.FromPrg("BORDER", s_code).Pulses]));
+        Names(volume).Should().Equal("MENU", "BORDER");
+        volume.Problems.Should().BeEmpty();
     }
 
     /// <summary>
@@ -175,6 +182,24 @@ public class CommodoreTapeVolumeTests
             volume.Read("BORDER").Should().Equal(s_code);
         }
 
+        // Two pulses that ran together, in either copy, take only their byte with them, and a silence the copy's rest.
+        for (int at = 0; at < Byte; at++)
+        {
+            foreach (int copy in (int[])[first, second])
+            {
+                int place = copy + (10 * Byte) + at;
+                int[] merged = [.. pulses[..place], pulses[place] + pulses[place + 1], .. pulses[(place + 2)..]];
+                int[] silent = [.. pulses[..place], 9000, .. pulses[(place + (3 * Byte))..]];
+                foreach (int[] each in (int[][])[merged, silent])
+                {
+                    volume = Open(TapFormat.Write([.. each, .. pulses]));
+                    volume.List().Select(file => file.Problem).Should().Equal([null, null], $"{at}");
+                    volume.Read("BORDER").Should().Equal(s_code);
+                    volume.Problems.Should().BeEmpty();
+                }
+            }
+        }
+
         int[] lost = [.. pulses];
         Spoil(lost, first + (11 * Byte) + 4);
         Spoil(lost, second + (11 * Byte) + 4);
@@ -183,6 +208,19 @@ public class CommodoreTapeVolumeTests
 
         // It is copied out with a warning, and takes no other file's place in the list.
         Names(Open(volume.Write("AFTER", s_code))).Should().Equal("BORDER", "AFTER");
+
+        // A header that does not read whole is not recorded again as if it did.
+        const int Header = (9 + 192 + 1) * Byte;
+        int[] unnamed = [.. pulses];
+        int start = CommodoreTapeBuilder.HeaderLeader;
+        Spoil(unnamed, start + (10 * Byte) + 4);
+        Spoil(unnamed, start + Header + 2 + 79 + (10 * Byte) + 4);
+        volume = Open(TapFormat.Write(unnamed));
+        volume.List().Should().ContainSingle().Which.Problem.Should().Contain("Its header");
+        FluentActions.Invoking(() => volume.Rename("BORDER", "OTHER")).Should().Throw<IOException>().WithMessage("*did not read whole*");
+        volume = Open(volume.Write("BORDER", s_code, overwrite: true));
+        volume.List().Should().ContainSingle().Which.Problem.Should().BeNull();
+        volume.Read("BORDER").Should().Equal(s_code);
 
         static void Spoil(int[] pulses, int at) => pulses.AsSpan(at, 8).Fill(CommodoreTapeBuilder.Short);
     }
@@ -261,7 +299,9 @@ public class CommodoreTapeVolumeTests
         byte[] changed = volume.Delete("BORDER");
         Encoding.ASCII.GetString(changed.AsSpan(0x28, 11)).Should().Be("MY PROGRAMS");
         T64Format.Read(changed).Pulses.Should().Equal(CommodoreTapeBuilder.FromPrg("START", s_basic).Pulses);
-        Open(Open(changed).Delete("START")).List().Should().BeEmpty();
+        byte[] empty = Open(changed).Delete("START");
+        Open(empty).List().Should().BeEmpty();
+        T64Format.Read(empty).Pulses.Should().BeEmpty("it goes in a Datasette as a blank tape");
     }
 
     /// <summary>
@@ -278,6 +318,10 @@ public class CommodoreTapeVolumeTests
         ConvertedImage back = Convert(wave.Image.Bytes, "wav", "tap");
         back.Image.Notes.Should().ContainSingle(note => note.Contains("Commodore 64", StringComparison.Ordinal));
         Open(back.Image.Bytes).Read("NOTES").Should().Equal("HELLO"u8.ToArray());
+
+        // A name keeps the characters that are shown as others.
+        byte[] slash = Convert(volume.Rename("MENU", "A/B"), "tap", "t64").Image.Bytes;
+        T64Format.Programs(slash).Should().ContainSingle().Which.Name.Should().StartWith("A/B "u8.ToArray());
 
         ConvertedImage programs = Convert(tap, "tap", "t64");
         programs.Image.Losses.Should().HaveCount(2).And.Contain("'NOTES' is a data file.");
@@ -366,6 +410,7 @@ public class CommodoreTapeVolumeTests
             Run(0, "put", tape, notes);
             Run(0, "ls", tape).Should().Contain("MENU").And.Contain("SEQ").And.Contain("NOTES");
             Run(0, "view", tape, "MENU").Should().Contain("10 PRINT \"TAPE\";6*7");
+            Run(1, "format", tape, "dos33");
             Run(0, "map", tape).Should().Contain("Commodore tape").And.Contain("0:00");
             Run(0, "get", tape, "MENU", folder);
             File.ReadAllBytes(Path.Join(folder, "MENU.prg")).Should().Equal(s_basic);

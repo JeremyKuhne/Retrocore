@@ -42,7 +42,7 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
    Adapter, and the Dover Printer* (April 14, 1978); no schematics of these are known.
 9. In `docs/mesa`: *Mesa 6.0 Bytecodes*, *Mesa Processor Principles of Operation* and the *Mesa 4.0 Microcode Update*.
 10. The PROM dumps: Bitsavers' `Alto_II_XM_Firmware.zip` and `Alto_I_Firmware.zip`, and the Salto simulator's PROM
-    folder.
+    folder. The first also has a second ROM1 (`XM652.41` to `XM675.41`), Mesa 6.0's version 41, which isn't built here.
 
 ## The processor
 
@@ -51,11 +51,11 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - DNS stores R whatever BS is, unless IR[12] is set [1 3.4].
 - Left open by [1] and chosen here: ALUF 16B and 17B give the bus, as the ALU PROM's image has it; BS 4's own source in
   a RAM-related task is nothing, so the bus is the constant; the clock stops of `RDRAM` and `WRTRAM` aren't modeled.
-- The 2K board's PROM table has U3, U38 and U51 in each other's places; the drawings and dumps have U3 the dispatch on
-  IR, U38 the task counter and U51 the bank switch.
+- The 2K board's PROM table has U38 and U51 in each other's places; the drawings and dumps have U38 the task counter and
+  U51 the bank switch. U3 is the dispatch on IR.
 - The Alto II's U3 sends ACSOURCE's S-group IR[3-7] = 1, 3 and 4 to 16B, not 5, 6 and 7 as [1 3.4] says, whose
   appendix G lists the bug. The Alto I's `DP14` follows the table. `MadTest` calls the one "old" and the other "new".
-- Only the emulator switches banks of the control store [1 8.4].
+- On the Alto II only the emulator switches banks of the control store [1 8.4]; on the Alto I any RAM-related task can.
 
 ## Memory
 
@@ -99,7 +99,8 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - **Trident.** The outputs' names on sheet 16's decoder are in another order than its pins; the pins are right, as
   Xerox's microcode shows. The time a drive takes to turn up to speed, and reading with the heads off the track's
   center, aren't modeled. No dump of the board's PROMs is known, so a read's delay is only short enough to start in the
-  preamble.
+  preamble. The manual's correction equation [8, section 6] comes out 2,047 bits short with the remainders as sheet 15
+  gives them; `TFU` corrects the right bit from them all the same.
 
 ## The Ethernet
 
@@ -107,7 +108,8 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
   is there and tested.
 - The datagrams are ContrAlto 2's, which only its source describes. IFS takes only those sent from port 42424, so the
   cable sends from the port that it listens on.
-- Not yet tried: multicast on the loopback interface on Windows and macOS, for `ethernet` `computer`.
+- Not yet tried: multicast on the loopback interface on Windows and macOS, for `ethernet` `computer`, and a running
+  ContrAlto on one network with Retrocore's Altos.
 
 ## The printer and the music
 
@@ -126,9 +128,9 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - `WRTRAM` returns as [1 9.2.1]'s PC call does, though the list there leaves it out.
 - The Alto I's ROM0 has a task 6 that no document describes and nothing here wakes: it moves words between a device and
   a list of blocks at 520B.
-- ContrAlto 2's ROM1 lacks a bit at 1022B, where Mesa's bounds check returns, without any effect. ROM1 isn't all of
-  Mesa: RunMesa loads the double-precision codes, block transfers, `RR` and `WR` into the control RAM, and `MUL`, `DIV`,
-  `BITBLT` and field cycles are in ROM0.
+- ContrAlto 2's ROM1 lacks a bit at 1022B, where Mesa's bounds check returns, so there the difference it tests never
+  reaches L; the dump's is right. ROM1 isn't all of Mesa: RunMesa loads the double-precision codes, block transfers,
+  `RR` and `WR` into the control RAM, and `MUL`, `DIV`, `BITBLT` and field cycles are in ROM0.
 - Mesa's `LADRB` and `GADRB` take their operand from the next byte, though the memo calls them aligned; `RBL` (137B),
   `WBL` (140B) and `BLTL` (353B) aren't in the documents' table.
 - Mesa's microcode starts a byte code at one of the same four microinstructions in ROM1 and in the control RAM, which is
@@ -145,4 +147,5 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - The first 2,600 words of the music.
 
 The runner is in the plans repository, `RetroCore/tools/contralto-oracle`, and `RetroCore/tools/ifs-server` runs IFS.
-Xerox's own diagnostics find nothing wrong either: `MadTest`, `DiEx`, `KeyTest`, `TRIEX`, `OrbitTest` and the Scavenger.
+Xerox's own diagnostics find nothing wrong either: `MadTest`, `DiEx`, `KeyTest`, `TRIEX`, the Scavenger and `OrbitTest`,
+whose test 3 isn't run, as it wants jumpers on the cable.

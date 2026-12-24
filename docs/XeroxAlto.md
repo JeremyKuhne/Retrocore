@@ -63,8 +63,9 @@ Run and Debug, Start Machine and the Desktop start it with a pack or without one
 **Packs.** Bitsavers has [images of packs](https://bitsavers.trailing-edge.com/bits/Xerox/Alto/disk_images/): the
 operating system with Bravo, Laurel, Draw and Sil, Smalltalk-72 and Smalltalk-76, the games, BCPL and the diagnostics. A
 `.dsk` image is a Model 31's pack and a `.dsk44` a Model 44's. Drives' Save writes a changed pack back, and New makes a
-blank one, which CopyDisk can write. `retrocore media` and the Desktop's media window read and write the Alto's file
-system on both ([disk images](DiskImages.md)), and Xerox's own Scavenger finds nothing wrong with a pack they changed.
+blank one, which CopyDisk can write; without the Ethernet board it stops in Swat, where Ctrl+P goes on. `retrocore
+media` and the Desktop's media window read and write the Alto's file system on both ([disk images](DiskImages.md)), and
+Xerox's own Scavenger finds nothing wrong with a pack they changed.
 
 **The Executive.** An Alto that has booted shows the Executive's prompt. Type a program's name and Return. `?` lists the
 pack's files after part of a name.
@@ -79,7 +80,8 @@ the keyboard.
 | --- | --- |
 | Othello, on `allgames.dsk` | `controlStore` `1kRom`: it jumps to an address of its RAM microcode that the 2K ROM's board takes to ROM1. |
 | BravoX | The Ethernet board, and `controlStore` `2kRom` or `3kRam`. |
-| Chat, `FTP`, Maze War, BattleShip, Invaders, the Mesa Chess | The Ethernet board. |
+| Chat | The Ethernet board, and a server to talk to. |
+| `FTP`, Maze War, BattleShip, Invaders, the Mesa Chess | The Ethernet board. |
 | `TRIEX` and `TFU`, for the Trident disks; `OrbitTest` and `Orbit`, for the printer | The Ethernet board, as well as what they are for. |
 | Smalltalk-72's music | `model` `alto1`, `musicHardware` and the Ethernet board. |
 
@@ -98,10 +100,10 @@ address: `0#2#` is host 2 on net 0, with the numbers in octal.
 - **The Mesa Chess** (`chess`) opens after about a minute, when no server has answered its name lookups. Its
   **Opponent** box takes no typing, here or on ContrAlto 2, so two can't be connected.
 
-The cable carries ContrAlto 2's datagrams, on UDP port 42424, so an Alto on it and one here can share a network, as can
-LCM+L's IFS, the file server. With `bootKeys` `BS` an Alto boots from IFS, with `BS '` it starts the server's Executive,
-and `FTP` lists and retrieves IFS's files. IFS and ContrAlto drop the datagrams from their own computer's address, so
-they run on another computer or in a network namespace.
+With `ethernet` `network` the cable carries ContrAlto 2's datagrams, on UDP port 42424, so that its Altos can share a
+network with these, which hasn't been tried. LCM+L's IFS, the file server, has: with `bootKeys` `BS` an Alto boots from
+IFS, with `BS '` it starts the server's Executive, and `FTP` lists and retrieves IFS's files. IFS and ContrAlto drop the
+datagrams from their own computer's address, so they run on another computer or in a network namespace.
 
 ### Printing on the Dover
 
@@ -138,8 +140,8 @@ stack** has `JSR`'s callers and the interrupts. Those leave nothing on a stack, 
 run, and for programs written in BCPL, which most of the Alto's are, it knows a return from the procedure's stack frame.
 Nothing is known of the calls made before the debugger was there.
 
-BCPL programs built with `retrocore bcpl` or a launch's `bcpl` have source lines, local variables and names
-([debugging them](AltoBcpl.md#debugging)). One's load map alone, as `debugFile`, gives the names.
+A BCPL program that a launch's `bcpl` builds has source lines, local variables and names ([debugging
+it](AltoBcpl.md#debugging)). One on a pack that `retrocore bcpl` made has the names, with its load map as `debugFile`.
 
 A program in **Mesa**, such as Laurel or the Mesa Chess, has its byte codes on a thread of their own, **Mesa**,
 on every model and control store. It breaks, pauses and steps there, with the callers from the local frames in memory,

@@ -19,7 +19,7 @@ public class AltoAssemblyListingTests
     [TestMethod]
     public void FindsEachLinesCode()
     {
-        // The assembler's own, where a | is a tab.
+        // As the assembler writes it, where a | is a tab.
         const string Listing = """
                                    1|.bext AddUp, Count
                                    2|.zrel
@@ -38,9 +38,11 @@ public class AltoAssemblyListingTests
                  3  153000         4||add 2,2
                  4    5570        11|zork:|.txt "x .srel ; y"
                                   12|.getnolist "two.d"
-                16    1401        13||jmp 1,3
+                13    1401        13||jmp 1,3
                          5        14|five=5
-                                  15|.end
+                                  15|last: .srel ; not .nrel
+                 2       7        16||7
+                                  17|.end
             """;
 
         string folder = Directory.CreateTempSubdirectory("retrocore-asm-").FullName;
@@ -62,6 +64,8 @@ public class AltoAssemblyListingTests
                 .getnolist "two.d"
                 	jmp 1,3
                 five=5
+                last: .srel ; not .nrel
+                	7
                 .end
                 """);
 
@@ -74,7 +78,7 @@ public class AltoAssemblyListingTests
                 (3, "one.d", 4),
                 (4, "a.asm", 11),
                 (5, null, null),
-                (14, "a.asm", 13));
+                (11, "a.asm", 13));
 
             IEnumerable<(string Name, string? Path, string[] Text)> Gets(string? from, string line)
             {

@@ -124,9 +124,10 @@ by line, in the files that a source gets too.
 - VS Code takes breakpoints in the files it knows as BCPL, by their type `.bcpl`. For another, such as a `.d`, choose
   BCPL as its language.
 - VS Code takes an `.asm` file for Retrocore's own assembly, so it can show errors that the Alto's assembler doesn't
-  find. Plain Text as the file's language shows none, and takes breakpoints too.
-- In assembly every line that makes a word can have a breakpoint, but only one on an instruction stops. A file that
-  `.getnolist` takes has no lines.
+  find. They don't matter to the launch. With Plain Text as the file's language there are none, but it takes breakpoints
+  only with VS Code's setting `debug.allowBreakpointsEverywhere`.
+- In assembly every line that makes a word of code, after `.nrel`, can have a breakpoint, but only one on an instruction
+  stops. A file that `.getnolist` takes has no lines.
 - A source whose listing, which the compiler or the assembler makes for this, is more than the pack has room for has no
   lines.
 

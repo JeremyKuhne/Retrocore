@@ -315,7 +315,7 @@ internal static partial class EmulatedBcplTools
     }
 
     // Compiles and assembles the sources, adding what is wrong with them to the errors, and gives the pack with the
-    // compiled files. The compiler's listings go in listings, or it makes none where that is null.
+    // compiled files. Their listings go in listings, or they make none where that is null.
     private static byte[] Translate(
         byte[] pack,
         string[] translated,

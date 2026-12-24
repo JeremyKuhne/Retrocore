@@ -51,7 +51,8 @@ internal static partial class AltoAssemblyListing
 
             if (!listed)
             {
-                // Code that isn't listed is after the word before it, if there is any.
+                // Code that isn't listed goes up to the next listed line. The listing doesn't say how many words the
+                // line before it has, so all but its first count as this: they are data, of a .TXT or a .BLK.
                 if (isCode) { places.TryAdd(next, new(next, Line: null, Begins: false)); }
                 continue;
             }

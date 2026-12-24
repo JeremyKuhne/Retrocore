@@ -428,6 +428,9 @@ MEMORY_VALID = $752019F3
 ;; <memval2>'s value.
 MEMORY_VALID_2 = $237698AA
 
+;; <ramvalid>, from TOS 1.06 on: <ramtop> is right.
+RAM_VALID = $1357BD13
+
 ;; The size of the screen.
 SCREEN_BYTES = $8000
 

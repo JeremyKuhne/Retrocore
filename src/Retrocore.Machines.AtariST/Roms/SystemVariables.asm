@@ -230,14 +230,11 @@ longframe = $059E
 p_cookies = $05A0
 
 ;; The end of the TT's fast memory, from TOS 1.06 on, or zero when there is none: a long, right when <ramvalid> is
-;; <RAM_VALID>.
+;; $1357BD13.
 ramtop = $05A4
 
-;; <RAM_VALID> when <ramtop> is right: a long.
+;; $1357BD13 when <ramtop> is right: a long.
 ramvalid = $05A8
-
-;; <ramvalid>: <ramtop> is right.
-RAM_VALID = $1357BD13
 
 ;; The address of the routine that rings the bell, from TOS 1.06 on: a long. It may use D0 to D2 and A0 to A2.
 bell_hook = $05AC

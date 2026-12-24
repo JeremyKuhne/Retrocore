@@ -802,6 +802,21 @@ public sealed class Apple2GrapplerTests
         quiet.Should().Be(15, "the program ends");
     }
 
+    /// <summary>
+    ///  A Centronics 779 on the card prints what BASIC does too, with one line feed for each line.
+    /// </summary>
+    [TestMethod]
+    public void PrintsTextOnACentronics()
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, "centronics779", speed: "full");
+        Prompt(machine);
+        Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PR#0\rRUN\r");
+        Drain(machine, card);
+        Text(card).Should().Be("HELLO\r\n42\r\n");
+        Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
+    }
+
     // Takes the paper out of a card's printer, and gets everything it has printed.
     private static byte[] TakePages(Apple2GrapplerCard card, string format)
     {

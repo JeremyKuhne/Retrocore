@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     /// <summary>
-    ///  The option puts an MX-80, FX-80 or FX-850 on the port, at its own speed or at once, and its row in the
+    ///  The option puts an MX-80, FX-80, FX-850 or Centronics 779 on the port, at its own speed or at once, and its row in the
     ///  hardware list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -52,10 +52,27 @@ public partial class LaunchPrinterTests
         fx.IsInstant.Should().BeTrue();
         fx.KeepsLines.Should().BeTrue();
         Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
+        (row, port) = Launch(new() { ["printer"] = "centronics779" });
+        row.Value.Should().Be("Centronics 779");
+        port.Printer.Should().BeOfType<Centronics779Printer>().Which.Density.Should().Be(10);
+        (_, port) = Launch(new()
+        {
+            ["printer"] = "centronics779",
+            ["printerDensity"] = 16.5,
+            ["printerSpeed"] = "full",
+            ["printerLayout"] = "printed"
+        });
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80 or fx850.");
+        Centronics779Printer centronics = port.Printer.Should().BeOfType<Centronics779Printer>().Which;
+        centronics.Density.Should().Be(16.5);
+        centronics.IsInstant.Should().BeTrue();
+        centronics.KeepsLines.Should().BeTrue();
+
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, fx850 or centronics779.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
+        Refuses(new() { ["printerDensity"] = 17 }, "printerDensity must be from 10 to 16.5.");
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });
         port.Printer.Should().BeOfType<Mx80Printer>().Which.KeepsLines.Should().BeTrue();
 
@@ -106,7 +123,7 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80 or fx850.");
+            .WithMessage("printer must be none, mx80, fx80, fx850 or centronics779.");
 
         string Value(JsonObject args)
         {
@@ -202,6 +219,51 @@ public partial class LaunchPrinterTests
                 match => Encoding.Latin1.GetString(Convert.FromHexString(match.Groups["codes"].Value)))));
 
         lines.Should().Equal("10 LPRINT \"MX\"", "MX");
+
+        void Type(string keys)
+        {
+            foreach (char key in keys) { machine.Bus.Keyboard.Type((byte)key); }
+            while (machine.Bus.Keyboard.IsTyping) { machine.Run(1000); }
+        }
+    }
+
+    /// <summary>
+    ///  Level II prints on the printer that Radio Shack sold for it, at the printer's own speed, as its manual says: a
+    ///  line feed is sent as a carriage return, so one at the start of the list is ignored, as an <c>LPRINT</c> of
+    ///  nothing is, and code 11 is as many line feeds as the page has left.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoPrintsOnItsLinePrinter()
+    {
+        Trs80DebugTarget target = Trs80DebugTarget.Launch(new()
+        {
+            ["diskController"] = false,
+            ["printer"] = "centronics779"
+        });
+
+        Trs80Machine machine = target.Machine;
+        machine.Run(Trs80Timing.ClockHertz);
+        Type("\r");
+        machine.Run(3 * Trs80Timing.ClockHertz);
+
+        // Keys pressed while BASIC waits for the printer are lost.
+        Print("LPRINT \"LINE ONE\";CHR$(10);\"LINE TWO\"");
+        Print("LPRINT");
+        Print("LPRINT CHR$(10);\"THREE\"");
+        Print("LPRINT CHR$(11);\"TOP OF FORM\"");
+        machine.Bus.PrinterPort.Printer.Should().BeAssignableTo<IPagePrinter>().Which.TakePaper();
+        string[] pages = Encoding.UTF8.GetString(machine.Bus.Printer.TakeContents("TXT")).Split('\f');
+        pages[0].Trim('\n').Should().Be("LINE ONE\nLINE TWO\nTHREE");
+        pages[1].Trim('\n').Should().Be("TOP OF FORM");
+
+        // Of the page's 67 lines, BASIC has counted five carriage returns, the two ignored ones among them.
+        machine.Bus.Printer.TakeContents("PRN").Count(character => character == '\n').Should().Be(62);
+
+        void Print(string command)
+        {
+            Type(command + "\r");
+            machine.Run(6 * Trs80Timing.ClockHertz);
+        }
 
         void Type(string keys)
         {

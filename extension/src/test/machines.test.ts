@@ -22,7 +22,7 @@ function allows(schema: OptionSchema, value: unknown): boolean {
 }
 
 /** The settings of a machine's printer port, as the launch defaults them. */
-const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"]];
+const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"], ["printerDensity", 10]];
 
 test("each machine's configuration is launch options package.json declares, with values it allows", () => {
     for (const machine of machines) {
@@ -260,7 +260,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);
         assert.deepEqual(atari?.cartridgeFormats, ["rom", "car"]);
-        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "printer", "printerSpeed", "printerLayout", "sound"]);
+        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "printer", "printerSpeed", "printerLayout", "printerDensity", "sound"]);
     }
     const basicOf = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "basicCartridge")?.default;
     assert.deepEqual(["atari800", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"].map(basicOf), ["c", "c", "b", "b", "c", "c"],
@@ -454,7 +454,7 @@ test("the Model I and the Model III choose their ROM, each Level's entry the sam
     for (const id of ["trs80-model3", "trs80-model3-level1"]) {
         const { choice } = choiceOf(id, "rom");
         assert.deepEqual(choice.values.map(value => value.label), ["Model III ROM", "Level I BASIC"]);
-        assert.deepEqual(machineById(id)?.choices.map(candidate => candidate.option), ["rom", "ramKilobytes", "printer", "printerSpeed", "printerLayout"],
+        assert.deepEqual(machineById(id)?.choices.map(candidate => candidate.option), ["rom", "ramKilobytes", "printer", "printerSpeed", "printerLayout", "printerDensity"],
             "the Model III's memory is 16, 32 or 48 KB under either ROM");
     }
     assert.equal(machineById("trs80-model4")?.choices.some(candidate => candidate.option === "rom"), false, "only the Model III has Level I");
@@ -557,8 +557,25 @@ test("a printer's speed and documents show and stay only with a printer", () => 
     const { machine: gs, choice: port } = choiceOf("apple2gs", "printer");
     const card = { ...launchConfiguration(gs), grapplerCards: [{ slot: 1, printer: "mx80" }], printerSpeed: "full" };
     assert.deepEqual(withSetting({ ...card, printer: "fx80" }, port, "none"), card);
+    const centronics = { ...launchConfiguration(gs), grapplerCards: [{ slot: 1, printer: "centronics779" }], printerDensity: 12 };
+    assert.deepEqual(withSetting({ ...centronics, printer: "fx80" }, port, "none"), centronics);
+    assert.deepEqual(withSetting({ ...card, printerDensity: 12 }, port, "none"), card);
     const kind = { ...launchConfiguration(gs), grapplerCards: [{ slot: 1, printer: "epson" }] };
     assert.deepEqual(withSetting({ ...kind, printer: "fx80", printerSpeed: "full" }, port, "none"), kind);
+});
+
+test("a setting that one printer has shows and stays only with that printer", () => {
+    const { machine, choice: printer } = choiceOf("coco2", "printer");
+    const density = choiceOf("coco2", "printerDensity").choice;
+    const plain = launchConfiguration(machine);
+    const printing = withSetting(plain, printer, "centronics779");
+    assert.equal(shownChoices(machine.choices, printing).includes(density), true);
+    const narrow = withSetting(printing, density, 16.5);
+    assert.deepEqual(narrow, { ...plain, printer: "centronics779", printerDensity: 16.5 });
+    assert.deepEqual(withSetting(narrow, density, 10), printing);
+    const epson = withSetting(narrow, printer, "mx80");
+    assert.deepEqual(epson, { ...plain, printer: "mx80" });
+    assert.equal(shownChoices(machine.choices, epson).includes(density), false);
 });
 
 test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {

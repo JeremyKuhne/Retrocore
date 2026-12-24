@@ -36,10 +36,10 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media compare <image> <other image>` | Lists what differs between two images; see [Comparing two images](#comparing-two-images) |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
-A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
-volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in place of an
-address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which no such name
-has, since `/` divides directories here.
+A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a hard disk's blocks, a SCSI one's with its
+partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in
+place of an address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which
+no such name has, since `/` divides directories here.
 
 ```text
 > retrocore media ls "System Tools.img"
@@ -106,7 +106,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 | Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST | ST, MSA, DMK, IMD; a hard disk's blocks |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -336,7 +336,8 @@ format. `media new` alone lists the kinds:
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
   slash. It is empty as the Macintosh's own initialization leaves one: Apple's Installer makes it a disk that starts. A
-  hard disk is made as [a blank one](Macintosh.md#scsi-hard-disks), which Apple's program initializes with its driver.
+  hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
+  with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 ## Another format
@@ -639,7 +640,7 @@ only first   NOTES  T, 600 bytes.
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, a hard disk's blocks |

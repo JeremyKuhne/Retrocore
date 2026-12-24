@@ -89,7 +89,7 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 15. `swim-chip-spec-1987-07` and `swim-chip-users-ref-1988-01`: the SWIM's specification and user's reference
     (Apple, 1987-1988), for the SE FDHD, later.
 16. `hd20-directly-connected-disks-spec-1.2a` and `hd20-software-protocol-1985-03`: the Hard Disk 20 on the floppy
-    port (Apple, 1985), later.
+    port (Apple, 1985). The first is the one that was followed.
 17. `ncr5380-53c80-design-manual-1986-03`: *NCR 5380-53C80 SCSI Interface Chip Design Manual* (NCR, March 1986).
 18. `z8530-scc-technical-manual-1986-09`: *Z8030/Z8530 SCC Technical Manual* (Zilog, September 1986).
 19. `r6522`: Rockwell's R6522 data sheet (the 128K's VIA is a Synertek SY6522 by [2], a Rockwell or VTI
@@ -271,9 +271,13 @@ What it reuses:
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
-  `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `upperDrive`,
-  `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM and RAM, and
-  programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+  `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `hd20Disks`, `disks`, `externalDrive`,
+  `upperDrive`, `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM
+  and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The Hard Disk 20** (phase 8): `MacHardDisk20`, on the external drive port of all but the 128K, with others and the
+  floppy drive after it, from [16] and the driver in the Plus's ROM. The Finder initializes it, the 512K enhanced, the
+  Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
+  (`MacHardDisk20Tests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
   whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
   System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
@@ -463,8 +467,8 @@ revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
-- The SE FDHD with the SWIM [15] and 1.4 MB disks, the Hard Disk 20 on the floppy port [16], the Macintosh Classic,
-  LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
+- The SE FDHD with the SWIM [15] and 1.4 MB disks, the Macintosh Classic, LocalTalk and AppleTalk on the
+  SCC, and the 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

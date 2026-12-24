@@ -240,6 +240,25 @@ internal sealed partial class MacManagerCalls
     }
 
     /// <summary>
+    ///  Writes to a Hard Disk 20 with the disks' driver, reads that back, has the disk check itself, and fails to read
+    ///  past its end. It must come before <see cref="UseDisks"/>, which closes the driver.
+    /// </summary>
+    /// <param name="drive">The disk's drive number.</param>
+    /// <param name="blocks">How many blocks the disk has.</param>
+    public void UseHardDisk(int drive, uint blocks)
+    {
+        byte[] data = [.. Enumerable.Range(0, 1024).Select(index => (byte)(index * 3))];
+        uint first = _calls.Bytes(data);
+        uint second = _calls.Bytes(new byte[1024]);
+        Drive("Write", DiskDriver, buffer: first, count: 1024, position: 40 * 512, drive: drive).Should().Be(0);
+        Drive("Read", DiskDriver, buffer: second, count: 1024, position: 40 * 512, drive: drive).Should().Be(0);
+        _calls.BytesAt(second, 1024).Should().Equal(data);
+        Control(DiskDriver, 5, [], drive: drive).Should().Be(0, "it checks itself");
+        int error = Drive("Read", DiskDriver, buffer: second, count: 1024, position: (blocks - 1) * 512, drive: drive);
+        error.Should().Be(-19, "that is readErr: the second block isn't there");
+    }
+
+    /// <summary>
     ///  Removes the disks' driver, which <see cref="UseDisks"/> has closed.
     /// </summary>
     public void RemoveDisks() => System("DrvrRemove", d0: Error(DiskDriver)).D0.Should().Be(0);

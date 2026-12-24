@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Media;
 
 namespace Retrocore.Machines.Macintosh;
 
@@ -18,34 +19,59 @@ namespace Retrocore.Machines.Macintosh;
 ///   upper internal drive, by the VIA's PA4 (<em>Guide to the Macintosh Family Hardware</em>, second edition, table
 ///   4-3).
 ///  </para>
+///  <para>
+///   Hard disks of the Hard Disk 20's kind (<see cref="HardDisks"/>) come before the external drive on its port, each
+///   with a way through to what is after it: the first one answers when the port is enabled, and each pulse on phase 3
+///   passes the port on to the next (<em>Rigid Disk Interface Spec</em>, version 1.2a, figure 2).
+///  </para>
 /// </remarks>
 public sealed class MacDrives : IIwmDrives
 {
+    private const int ExternalPort = 2;
+    private const int Phase3 = 0x08;
+    private const int NoDevice = int.MaxValue;
+
     // The least change of speed, in revolutions a minute, passed on to the drives.
     private const double SpeedStep = 0.1;
 
     private readonly ClockRate _clock;
+    private readonly int _clocksPerSecond;
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
     private readonly MacFloppyDrive[] _drives;
+    private readonly List<MacHardDisk20Slot> _hardDisks = [];
     private int _phases;
     private int _enabled;
     private bool _select;
     private bool _selectsUpper;
+
+    // How many of the hard disks have passed the external drive port on, or NoDevice when what had it is gone.
+    private int _passed;
+
+    // The hard disk that has the port, if it is enabled and not passed on by them all.
+    private MacHardDisk20? _enabledHardDisk;
 
     /// <summary>
     ///  Creates the drives, empty, and puts them on the IWM.
     /// </summary>
     /// <param name="iwm">The IWM.</param>
     /// <param name="now">Gets the IWM's clock.</param>
-    /// <param name="clock">The rate of the IWM's clock.</param>
+    /// <param name="clocksPerSecond">The rate of the IWM's clock.</param>
     /// <param name="isDoubleSided">Whether they are the 800K drives, else the 400K ones.</param>
     /// <param name="hasUpper">Whether there is a place for a second internal drive, as in the Macintosh SE.</param>
-    internal MacDrives(Iwm iwm, Func<ulong> now, ClockRate clock, bool isDoubleSided, bool hasUpper)
+    /// <param name="mostHardDisks">The most hard disks on the external drive port.</param>
+    internal MacDrives(
+        Iwm iwm,
+        Func<ulong> now,
+        int clocksPerSecond,
+        bool isDoubleSided,
+        bool hasUpper,
+        int mostHardDisks)
     {
         _iwm = iwm;
         _now = now;
-        _clock = clock;
+        _clock = ClockRate.FromHertz(clocksPerSecond);
+        _clocksPerSecond = clocksPerSecond;
         string inside = isDoubleSided
             ? "3½-inch 800K floppy drive, two sides, 80 tracks"
             : "3½-inch 400K floppy drive, one side, 80 tracks";
@@ -64,6 +90,8 @@ public sealed class MacDrives : IIwmDrives
         if (hasUpper) { _drives = [.. _drives, Create(kind, "disk3", "Upper internal drive", "3", inside)]; }
 
         iwm.Drives = this;
+        MostHardDisks = mostHardDisks;
+        SetHardDiskCount(Math.Min(mostHardDisks, 1));
     }
 
     /// <summary>
@@ -118,12 +146,47 @@ public sealed class MacDrives : IIwmDrives
         }
     }
 
+    /// <summary>
+    ///  Gets the most hard disks on the external drive port: as many as the driver looks for, four, or two on the
+    ///  Macintosh SE, and none on the Macintosh 128K, where Apple's startup disk was seen not to load the driver.
+    /// </summary>
+    public int MostHardDisks { get; }
+
+    /// <summary>
+    ///  Gets the places for hard disks on the external drive port, in their order there: one at first, if it takes any.
+    /// </summary>
+    public IReadOnlyList<MacHardDisk20Slot> HardDisks => _hardDisks;
+
+    /// <summary>
+    ///  Sets how many places for hard disks the external drive port has.
+    /// </summary>
+    /// <param name="count">From 0 to <see cref="MostHardDisks"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is another number.</exception>
+    public void SetHardDiskCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MostHardDisks);
+        const int CellsPerSecond = 489_600;
+        int cell = (int)Math.Round((double)_clocksPerSecond / CellsPerSecond);
+        Change(() =>
+        {
+            if (count < _hardDisks.Count) { _hardDisks.RemoveRange(count, _hardDisks.Count - count); }
+            while (_hardDisks.Count < count)
+            {
+                _hardDisks.Add(new(this, _hardDisks.Count, cell, (ulong)_clocksPerSecond, _now));
+            }
+        });
+    }
+
     /// <inheritdoc/>
-    public bool Sense => Enabled?.Drive.Sense ?? true;
+    public bool Sense => _enabledHardDisk?.Sense ?? Enabled?.Drive.Sense ?? true;
 
     /// <inheritdoc/>
     public void SetLines(int phases, int drive)
     {
+        // The end of the pulse passes the port on, so that what answers next doesn't see the pulse as its own.
+        if (drive != ExternalPort) { _passed = 0; }
+        else if ((_phases & ~phases & Phase3) != 0 && _enabledHardDisk is not null) { _passed++; }
         _phases = phases;
         _enabled = drive;
         SetLines();
@@ -133,22 +196,30 @@ public sealed class MacDrives : IIwmDrives
     public int Read(int clocks, out bool pulse)
     {
         pulse = false;
+        if (_enabledHardDisk is { } disk)
+        {
+            int passed = disk.Read(clocks, out pulse);
+            WaitOthers(enabled: null, disk, (ulong)passed);
+            return passed;
+        }
+
         SonyDrive? enabled = Enabled?.Drive;
         int turned = enabled?.Read(clocks, out pulse) ?? clocks;
-        WaitOthers(enabled, (ulong)turned);
+        WaitOthers(enabled, hardDisk: null, (ulong)turned);
         return turned;
     }
 
     /// <inheritdoc/>
     public void Write(int clocks, bool transition)
     {
+        _enabledHardDisk?.Write(clocks, transition);
         SonyDrive? enabled = Enabled?.Drive;
         enabled?.Write(clocks, transition);
-        WaitOthers(enabled, (ulong)clocks);
+        WaitOthers(enabled, _enabledHardDisk, (ulong)clocks);
     }
 
     /// <inheritdoc/>
-    public void Wait(ulong clocks) => WaitOthers(enabled: null, clocks);
+    public void Wait(ulong clocks) => WaitOthers(enabled: null, hardDisk: null, clocks);
 
     /// <summary>
     ///  Sets the SEL line.
@@ -186,6 +257,29 @@ public sealed class MacDrives : IIwmDrives
     }
 
     /// <summary>
+    ///  Changes which hard disks are connected, at the present. What has the external drive port keeps it. When that
+    ///  is taken out or has another disk now, nothing has the port until it is enabled anew: a write that is under way
+    ///  must not go on to another disk.
+    /// </summary>
+    /// <param name="change">What makes the change.</param>
+    internal void Change(Action change)
+    {
+        Run();
+        MacHardDisk20? holder = _enabledHardDisk;
+        IBlockDevice? blocks = holder?.Blocks;
+        bool isPassedByAll = _enabled == ExternalPort && _passed == Connected.Count();
+        change();
+        if (holder is not null)
+        {
+            int place = Connected.ToList().IndexOf(holder);
+            _passed = place >= 0 && holder.Blocks == blocks ? place : NoDevice;
+        }
+        else if (isPassedByAll) { _passed = Connected.Count(); }
+
+        SetLines();
+    }
+
+    /// <summary>
     ///  Turns the disks to the present.
     /// </summary>
     internal void Run() => _iwm.Run(_now());
@@ -204,12 +298,22 @@ public sealed class MacDrives : IIwmDrives
     {
         1 when _selectsUpper => HasUpper ? Upper : null,
         1 => Internal,
-        2 when HasExternal => External,
+        ExternalPort when HasExternal && _passed == Connected.Count() => External,
         _ => null
     };
 
+    // The hard disks that are there, in their order.
+    private IEnumerable<MacHardDisk20> Connected =>
+        _hardDisks.Select(place => place.Drive).Where(disk => disk.Blocks is not null);
+
     private void SetLines()
     {
+        _enabledHardDisk = _enabled == ExternalPort ? Connected.ElementAtOrDefault(_passed) : null;
+        foreach (MacHardDisk20Slot place in _hardDisks)
+        {
+            place.Drive.SetLines(_phases, enabled: place.Drive == _enabledHardDisk);
+        }
+
         MacFloppyDrive? enabled = Enabled;
         foreach (MacFloppyDrive drive in _drives)
         {
@@ -218,8 +322,13 @@ public sealed class MacDrives : IIwmDrives
         }
     }
 
-    private void WaitOthers(SonyDrive? enabled, ulong clocks)
+    private void WaitOthers(SonyDrive? enabled, MacHardDisk20? hardDisk, ulong clocks)
     {
+        foreach (MacHardDisk20Slot place in _hardDisks)
+        {
+            if (place.Drive != hardDisk) { place.Drive.Wait(clocks); }
+        }
+
         foreach (MacFloppyDrive drive in _drives)
         {
             if (drive.Drive != enabled) { drive.Drive.Wait(clocks); }

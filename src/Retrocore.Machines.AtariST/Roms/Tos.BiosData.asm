@@ -63,7 +63,7 @@ EpsonGraphics:
 AtariGraphics:
     .byte ESCAPE, "Y", $FF, 0
 
-;; Sets the paper's step to its smallest, for the step between two passes.
+;; Sets the paper's step to its smallest, for the step after each pass.
 SmallStep:
     .byte ESCAPE, "3", 1, $FF, 0
 
@@ -71,7 +71,7 @@ SmallStep:
 SmallStep2:
     .byte ESCAPE, "3", 1, $FF, 0
 
-;; Sets the paper's step to that of a band.
+;; Sets the paper's step to what is left of a band after the small steps.
 BandStep:
     .byte ESCAPE, "1", $FF, 0
 

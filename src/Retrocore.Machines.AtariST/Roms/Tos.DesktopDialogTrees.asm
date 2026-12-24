@@ -1256,7 +1256,7 @@ FormatTree:
     ; 24: <FormatDialog::CANCEL>
     Object 0, -1, -1, BUTTON, DEFAULT_BUTTON | LAST_ONE, 0, FormatCancel - Start, 22, 16, 8, 1
 
-;; <DesktopDialog::ICONS>.
+;; <DesktopDialog::ICONS>. The number of an object is its <IconNumber> plus 1.
 IconsTree:
     Object -1, 1, 5, BOX, 0, ObjectState::OUTLINED, 2 << 16 | $1100, 0, 0, 60, 6 ; 0
     Object 2, -1, -1, ICON, 0, 0, IconDrive - Start, 2, 1, 9, 8 << 8 | 2 ; 1: <IconNumber::DRIVE>

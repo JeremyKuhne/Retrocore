@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; TOS 1.04: THE TABLE OF GEM'S CALLS
 ;;
-;; The table that the instructions $F000 to $FFFF go through, <GemCallTrap>, and the block that tells the BIOS where the
-;; AES is.
+;; The table that <GemCallTrap> goes through for the even instructions from $F000 on, and the block that tells the BIOS
+;; where the AES is.
 
-;; The addresses of the routines that the instructions $F000 to $FFFF call: the lower 12 bits are the place in the
+;; The addresses of the routines that the even instructions from $F000 on call: the lower 12 bits are the place in the
 ;; table, which <GemCall> has names for.
 GemCalls:
     Long CallVdiWithWord

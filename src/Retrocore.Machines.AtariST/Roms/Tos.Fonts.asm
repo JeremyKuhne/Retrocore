@@ -3,7 +3,7 @@
 ;;
 ;; The three fonts of the VDI, whose headers are <FontHeader>. Each picture has all characters side by side, so that a
 ;; line of it has a line of each. Here the rows have eight characters side by side, the first row at the top, and
-;; <EmitFont8> puts them into the ROM's order.
+;; <EmitFont6> and <EmitFont8> put them into the ROM's order.
 
 ;; The number of <FontRow6> and <FontRow8> lines up to here.
 FontRows .set 0

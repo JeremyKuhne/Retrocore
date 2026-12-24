@@ -143,11 +143,11 @@ AlertButton2:
     .byte "1234567890", 0
 AlertButton3:
     .byte "1234567890", 0
-DeskText:
+TitleLineText:
     .byte "TEXT", 0
-DeskTextTemplate:
+TitleLineTextTemplate:
     .byte 0
-DeskTextLetters:
+TitleLineTextLetters:
     .byte 0
 PathVariable:
     .byte "PATH=", 0
@@ -687,8 +687,8 @@ SelectorLine8Field:
     Edited SelectorLine8, SelectorLine8Template, SelectorLine8Letters, 3, 1, 0, $1100, 0
 SelectorLine9Field:
     Edited SelectorLine9, SelectorLine9Template, SelectorLine9Letters, 3, 1, 0, $1100, 0
-DeskTextField:
-    Edited DeskText, DeskTextTemplate, DeskTextLetters, 3, 6, 2, $1180, -1 & $FFFF
+TitleLineTextField:
+    Edited TitleLineText, TitleLineTextTemplate, TitleLineTextLetters, 3, 6, 2, $1180, -1 & $FFFF
 
 ; The dialogs.
 Objects:
@@ -747,7 +747,8 @@ FileSelectorTree:
     ; 42: <FileSelector::CANCEL>
     Object 0, -1, -1, BUTTON, EXIT_BUTTON | LAST_ONE, 0, SelectorCancel - Start, 27, 17, 9, 1
 
-;; An alert: the box, the picture, five lines of text and three buttons. <LayOutAlert> fills them in.
+;; An alert: the box, the picture, five lines of text and three buttons. <ParseAlert> fills in the texts, and
+;; <LayOutAlert> gives the objects their places.
 AlertTree:
     Object -1, 1, 9, BOX, 0, ObjectState::OUTLINED, 1 << 16 | $1100, 12, 6 << 8 | 2, 57, 15 ; 0
     Object 2, -1, -1, LABEL, 0, 0, AlertText - Start, 4 << 8 | 3, 8 << 8 | 1, 6, 1 ; 1
@@ -760,17 +761,18 @@ AlertTree:
     Object 9, -1, -1, BUTTON, DEFAULT_BUTTON, 0, AlertButton2 - Start, 3, 11, 10, 1 ; 8
     Object 0, -1, -1, BUTTON, DEFAULT_BUTTON | LAST_ONE, 0, AlertButton3 - Start, 3, 13, 10, 1 ; 9
 
-;; What is behind the windows, and a line of text that nothing uses.
-DeskTree:
+;; The line at the top with a program's name: what is behind the windows, the line's box, and the name, which
+;; <DrawTitleObject> puts in place of the text here.
+TitleLineTree:
     Object -1, 1, 2, BOX, 0, 0, $1143, 0, 0, 84, 23 ; 0
     Object 2, -1, -1, BOX, 0, 0, OUTLINE | $1100, 0, 0, 5, 1 ; 1
-    Object 0, -1, -1, TEXT, LAST_ONE, 0, DeskTextField - Start, 0, 0, 5, 1 ; 2
+    Object 0, -1, -1, TEXT, LAST_ONE, 0, TitleLineTextField - Start, 0, 0, 5, 1 ; 2
 
 ; Where the dialogs are.
 Trees:
     Long FileSelectorTree - Start
     Long AlertTree - Start
-    Long DeskTree - Start
+    Long TitleLineTree - Start
 End:
 .endscope
 

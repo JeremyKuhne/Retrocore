@@ -400,7 +400,7 @@ used.
   Not kept: that a track a Mega STE formats on a protected disk is high density, unless its sectors are in order.
 - **Done:** the keyboard's ROM ([log](../conversions/IntelligentKeyboard.md)) and the first 520STs' boot ROM
   ([log](../conversions/AtariStBootRom.md)) as SDK sources, and TOS 1.04 whole ([log](../conversions/AtariStTos.md)),
-  so an ST, a Mega ST and a STacy need no dumps.
+  so an ST, a Mega ST and a STacy need no dumps for it.
 
 ### 8. Later
 

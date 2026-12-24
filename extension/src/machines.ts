@@ -1827,8 +1827,8 @@ export const machines: readonly Machine[] = [
         choices: atariXeChoices
     },
     // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
-    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds the
-    // keyboard's and the ST's boot ROM, which an ST with no dumps starts with, but not TOS.
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds
+    // TOS 1.04, the ST's boot ROM and the keyboard's where there is no dump, so only the STE and Mega STE need any.
     {
         id: "atarist",
         label: "Atari ST",

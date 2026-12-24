@@ -8,7 +8,8 @@
 MostPoints:
     .dbyt 512
 
-;; The lines' first word, solid, and with it the patterns of the six line styles. Words, the first dot in bit 15.
+;; The patterns of the six line styles, the first of them solid, and a seventh that nothing uses. Words, the first dot
+;; in bit 15.
 LineStyles:
     .dbyt %1111111111111111
     .dbyt %1111111111110000
@@ -41,7 +42,7 @@ OwnPatternAtFirst:
 LaterPatternsMask:
     .dbyt 7
 
-;; The fill patterns from 8 on, of 8 words each.
+;; The fill patterns behind the first eight, of 8 words each: <Workstation::FILL_INDEX> from 8 on.
 LaterPatterns:
     .dbyt %1111111111111111
     .dbyt %1000000010000000
@@ -416,7 +417,7 @@ PlaneMasks:
 ;; What <DeviceTable> starts out with: 45 words, for the low resolution.
 DeviceTableAtFirst:
     .dbyt 319, 199 ; the last column and the last line
-    .dbyt 0 ; pictures can't be scaled to an exact size
+    .dbyt 0 ; 0: pictures can be scaled to an exact size
     .dbyt 338, 372 ; the width and the height of a pixel, in thousandths of a millimeter
     .dbyt 1 ; the sizes of text
     .dbyt 7 ; the styles of lines

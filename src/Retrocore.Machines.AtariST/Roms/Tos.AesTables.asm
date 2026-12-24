@@ -22,11 +22,12 @@ EventRoutines:
 AccessoryPattern:
     .byte "\*.ACC", 0, 0
 
-;; The path of a drive's root, for drive C.
+;; The path of a drive's root, for the first search for accessories: on drive C, or without one on the current drive.
 DriveCFolder:
     .byte "\", 0
 
-;; The path of a drive's root, for the drive from before.
+;; The path of a drive's root, for the search that loads the accessories: on drive C if it has some, else on the drive
+;; from before.
 AccessoryFolder:
     .byte "\", 0
 
@@ -192,7 +193,7 @@ NoLinks:
 ErrorTexts:
     .dbyt 14, 15, 16, 17, 18, 19, 27
 
-;; The default button of each, and whether the text takes the drive's letter.
+;; For each, whether the text takes the drive's letter, and the default button: two bytes.
 ErrorButtons:
     .byte 1, 2
     .byte 1, 2
@@ -204,7 +205,7 @@ ErrorButtons:
 
 ;; The keys that <HandleDialogKey> has a routine for.
 DialogKeys:
-    Long $0F00 ; Shift with Tab
+    Long $0F00 ; Shift with Tab on a PC, but the ST's gives $0F09 too
     Long $0F09 ; Tab
     Long $1C0D ; Return
     Long $4800 ; the arrow up
@@ -603,7 +604,8 @@ FormatButtons:
     .dbyt FormatDialog::CANCEL, FormatDialog::COPY, FormatDialog::FORMAT, FormatDialog::FROM_A
     .dbyt FormatDialog::FROM_B, FormatDialog::FORMAT_A, FormatDialog::FORMAT_B
 
-;; The order of a track's sectors: nine words.
+;; What the order of the first side's sectors is made from: nine words. Each side has the order before it moved on by
+;; two places, or by three on a disk with one side.
 SectorOrder:
     .dbyt 3, 4, 5, 6, 7, 8, 9, 1, 2
 

@@ -10,8 +10,8 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The FX-80's and FX-850's commands, characters and speeds: what the manuals say of each, by the dots on the pages
-///  and by the text of documents.
+///  The FX-80's, JX-80's and FX-850's commands, characters and speeds: what the manuals say of each, by the dots on
+///  the pages and by the text of documents.
 /// </summary>
 [TestClass]
 public class FxPrinterTests
@@ -22,6 +22,7 @@ public class FxPrinterTests
     private const int Line = 36;
 
     private const FxPrinterModel Fx80 = FxPrinterModel.Fx80;
+    private const FxPrinterModel Jx80 = FxPrinterModel.Jx80;
     private const FxPrinterModel Fx850 = FxPrinterModel.Fx850;
 
     /// <summary>
@@ -55,6 +56,7 @@ public class FxPrinterTests
             string text = $"\eR{(char)language}{Codes}\r\n";
             Text(Fx850, text).Should().Be(languages[language], $"of {language}");
             Text(Fx80, text).Should().Be(language < 9 ? languages[language] : Codes, $"of {language}");
+            Text(Jx80, text).Should().Be(language < 11 ? languages[language] : Codes, $"of {language}");
         }
     }
 
@@ -542,6 +544,13 @@ public class FxPrinterTests
         Time(Fx80, $"\eE{line}\r").Should().BeInRange(1.01, 1.03);
         Time(Fx80, $"\eG{line}\r").Should().BeInRange(1.01, 1.04);
         Time(Fx80, $"\es1{line}\r").Should().BeInRange(1.01, 1.03);
+        Time(Fx80, $"\e-1{new string(' ', 80)}\r").Should().BeInRange(1.01, 1.05, "the underline has its own pass");
+        Time(Jx80, line + "\r").Should().BeInRange(0.51, 0.53);
+        Time(Jx80, $"\er\u0004{line}\r").Should().BeInRange(0.51, 0.53);
+        Time(Jx80, $"\er\u0006{line}\r").Should().BeInRange(1.01, 1.03, "green is yellow and cyan");
+        Time(Jx80, $"{line[40..]}\er\u0003{line[40..]}\r").Should().BeInRange(1.52, 1.54);
+        Time(Jx80, $"\er\u0003{line[40..]}\er\u0001{line[40..]}\r").Should().BeInRange(1.01, 1.03, "magenta is in both");
+        Time(Jx80, $"{line[1..]}\er\u0001 \r").Should().BeInRange(0.51, 0.53, "a blank has no ink");
         Time(Fx850, line + "\r").Should().BeInRange(0.37, 0.39);
         Time(Fx850, line + "\r\n").Should().BeInRange(0.42, 0.45);
         Time(Fx850, $"\ex1{line}\r").Should().BeInRange(1.78, 1.82);
@@ -566,6 +575,67 @@ public class FxPrinterTests
 
             return (double)ticks / TicksPerSecond;
         }
+    }
+
+    /// <summary>
+    ///  The JX-80's <c>ESC r</c> has the quick reference card's seven colors, each one of the ribbon's four inks or two
+    ///  of them, for text and pictures, until another or the reset. An unknown one changes nothing.
+    /// </summary>
+    [TestMethod]
+    public void RibbonHasFourInks()
+    {
+        PrinterInk[] inks =
+        [
+            PrinterInk.Black,
+            PrinterInk.Magenta,
+            PrinterInk.Cyan,
+            PrinterInk.Magenta | PrinterInk.Cyan,
+            PrinterInk.Yellow,
+            PrinterInk.Yellow | PrinterInk.Magenta,
+            PrinterInk.Yellow | PrinterInk.Cyan
+        ];
+
+        string colors = string.Concat(Enumerable.Range(0, 7).Select(color => $"\er{(char)color}A"));
+        PrintedSheet sheet = Sheet(Jx80, $"{colors}\er\u0007A\n\e@A\n");
+        sheet.Text.Select(text => text.Ink).Should().Equal([.. inks, inks[6], inks[0]]);
+
+        // Each kind of dots is in its color, and the lightest ink is on the paper first.
+        sheet = Sheet(Jx80, "\eK\u0001\0\u0001\er\u0005\eK\u0001\0\u0001\n");
+        sheet.Strikes.Select(strike => (strike.Ink, strike.IsPicture)).Should().Equal((inks[5], true), (inks[0], true));
+        foreach (string styles in (string[])["\e-1", "\eS0", "\eG", "\eE\eW1"])
+        {
+            sheet = Sheet(Jx80, $"\er\u0003{styles}A\n");
+            sheet.Strikes.Should().NotBeEmpty().And.OnlyContain(strike => strike.Ink == inks[3]);
+        }
+
+        // What is printed over something else mixes with it.
+        sheet = Sheet(Jx80, "\er\u0004\eK\u0001\0\u0080\r\er\u0002\eK\u0001\0\u0080\n");
+        PaperFormat format = sheet.Format;
+        byte[] dots = sheet.DrawInks();
+        int place = ((sheet.Strikes.First().Row + 2) * ((format.Width + 1) / 2)) + ((format.LeftEdge + 2) / 2);
+        dots[place].Should().Be(0x55, "yellow and cyan are green");
+    }
+
+    /// <summary>
+    ///  Only the JX-80 has colors. The files of what it prints have them.
+    /// </summary>
+    [TestMethod]
+    public void DocumentsHaveTheColors()
+    {
+        const string Colored = "Black \er\u0005orange\er\0\r\n";
+        Sheet(Jx80, "\er\0Black\n").HasColor.Should().BeFalse();
+        Sheet(Fx80, Colored).HasColor.Should().BeFalse();
+        Sheet(Fx850, Colored).HasColor.Should().BeFalse();
+        Text(Jx80, Colored).Should().Be("Black orange");
+        Latin(Convert("pdf")).Should().Contain("/Indexed /DeviceRGB");
+        WordText.Part(Convert("docx"), "word/document.xml").Should().MatchRegex("<w:color [^>]*/>.*orange");
+
+        static byte[] Convert(string format) => PrinterJob.Convert(
+            Encoding.Latin1.GetBytes(Colored),
+            format,
+            FxPrinter.Fonts,
+            keepsLines: false,
+            takeSheet => FxPrinter.Create(Jx80, feedsAfterReturn: false, takeSheet));
     }
 
     /// <summary>
@@ -617,6 +687,15 @@ public class FxPrinterTests
             takeSheet => FxPrinter.Create(model, feedsAfterReturn: false, takeSheet));
 
         return Encoding.UTF8.GetString(document).TrimStart('\uFEFF').ReplaceLineEndings("\n").TrimEnd('\n', '\f');
+    }
+
+    private static PrintedSheet Sheet(FxPrinterModel model, string text)
+    {
+        List<PrintedSheet> sheets = [];
+        IPagePrinter printer = FxPrinter.Create(model, feedsAfterReturn: false, sheets.Add);
+        printer.Print(Encoding.Latin1.GetBytes(text));
+        printer.TakePaper();
+        return sheets.Should().ContainSingle().Which;
     }
 
     private static EpsonPage Print(FxPrinterModel model, string text)

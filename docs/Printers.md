@@ -9,6 +9,7 @@ Commodore's.
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
+| [Epson JX-80](#the-jx-80), 1983, an FX-80 with color | `jx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 | [Okidata Microline 80](#the-microline-80), 1980 | `ml80` |
@@ -29,11 +30,11 @@ Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's
 ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only Commodore's.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a Star or a
-Gemini. The Microlines have commands of their own, and suit programs that ask for an Okidata. The Centronics 779 is for
-plain text in capitals, as a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio
-Shack printer: its codes are others than Epson's. Programs for the 64 and the VIC-20 that draw pictures on the
-printer want an MPS-801 or MPS-803; the MPS-802 can't print them.
+FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters. The
+Gemini-10X is for programs that ask for a Star or a Gemini. The Microlines have commands of their own, and suit programs
+that ask for an Okidata. The Centronics 779 is for plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
+The DMP-100 is for programs that ask for a Radio Shack printer: its codes are others than Epson's. Programs for the 64
+and the VIC-20 that draw pictures on the printer want an MPS-801 or MPS-803; the MPS-802 can't print them.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 On Commodore's serial bus there is then nothing at the printer's address, and BASIC says `?DEVICE NOT PRESENT`.
@@ -187,6 +188,19 @@ MX-80's:
 - 160 characters a second.
 
 Like the MX-80's, its characters were drawn again from the manual's charts.
+
+## The JX-80
+
+It is an FX-80 with a color ribbon, from its *Quick Reference* card and Epson's *ESC/P Reference Manual*. Beyond the
+FX-80's commands:
+
+- Seven colors, with `ESC r` and a number, for text and pictures: 0 black, 1 magenta, 2 blue, 3 violet, 4 yellow, 5
+  orange and 6 green. In BASIC, `LPRINT CHR$(27);"r";CHR$(1);"MAGENTA"`.
+- The characters of two more countries: Norway, and a second set for Denmark.
+
+The ribbon has black, magenta, blue and yellow. The other colors are two of them on top of each other, and so are
+others that a program makes by printing over a line, which the manual says to do with the yellow first. The head
+passes over a line once for each of the ribbon's colors in it, so a line in green takes twice as long as one in black.
 
 ## The FX-850
 

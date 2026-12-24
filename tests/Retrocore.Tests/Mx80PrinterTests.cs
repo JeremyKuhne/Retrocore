@@ -262,6 +262,7 @@ public class Mx80PrinterTests
         page.HasDot(2, 0, 144 + 24).Should().BeTrue();
         page.HasDot(2, 0, 216 + 24).Should().BeTrue();
         page.HasDot(3, 0, 216 + 24).Should().BeFalse();
+        Print("!\eG \eH!\n").HasDot(1, 0, 144 + 24).Should().BeTrue("a blank is struck twice too");
         page.Row(Line, 0).Should().Be("....#");
 
         // A picture after the characters changes nothing, and what a feed is too short for is left to the next.

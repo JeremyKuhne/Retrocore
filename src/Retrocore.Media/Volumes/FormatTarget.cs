@@ -26,7 +26,7 @@ internal sealed record FormatTarget(
     // The formats with something around the sectors.
     private static readonly string[] s_containers =
     [
-        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX"
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX", NibImage.Name
     ];
 
     /// <summary>

@@ -119,7 +119,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
 WOZ, DMK, JV3 or ATR, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors,
-as DOS 3.2's are not; [converted](#another-format) to D13 it is. Only the changed sectors' data is written, into the
+as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB is only read, so convert it first. Only the changed sectors' data is written, into the
 image as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80,
 RS-DOS, DragonDOS or Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is
 not given to a new file.
@@ -334,7 +334,7 @@ out. Where a track has two sectors of one number, the second is `17/0#2`.
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's or D71's error codes mark damaged is good again.
 
-ATX, Teledisk, A2R and STX images, and WOZ images with 13 sectors a track, are only read.
+ATX, Teledisk, A2R, STX and NIB images, and WOZ images with 13 sectors a track, are only read.
 
 ## A new image
 
@@ -451,7 +451,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 
 | Disk | Formats |
 | --- | --- |
-| Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2 |
+| Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2; from [NIB](#apple-nib-images) |
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
@@ -479,6 +479,15 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   recordings. A tape that plays for more than 45 minutes is not written as one.
 - A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's hard
   disks have no other format here.
+
+### Apple NIB images
+
+A `.nib` image is an Apple II 5.25-inch disk's 35 tracks as a program reads them, 6,656 bytes each, so it keeps some
+copy-protected disks that a sector image cannot. It is only read. An Apple II's, IIgs's or III's drive takes one, and a
+changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The format does not say which `$FF` bytes
+synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
+fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
+start.
 
 ## The media window
 
@@ -740,9 +749,9 @@ only first   NOTES  T, 600 bytes.
 
 | File system | Images |
 | --- | --- |
-| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13 |
-| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
-| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
+| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB, which is only read |
+| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
@@ -753,7 +762,7 @@ only first   NOTES  T, 600 bytes.
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R |
-| CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
+| CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |

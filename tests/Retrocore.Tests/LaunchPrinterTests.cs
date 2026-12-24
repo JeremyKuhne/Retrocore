@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     // What the message for a printer that isn't one names, on a machine with a parallel port.
-    private const string Parallel = "mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
+    private const string Parallel = "mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
 
     /// <summary>
     ///  The option puts one of the printers on the port, at its own speed or at once, and its row in the
@@ -54,6 +54,7 @@ public partial class LaunchPrinterTests
         FxPrinter fx = port.Printer.Should().BeOfType<FxPrinter>().Which;
         fx.IsInstant.Should().BeTrue();
         fx.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "jx80" }).Row.Value.Should().Be("Epson JX-80");
         Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
         (row, port) = Launch(new() { ["printer"] = "centronics779" });
         row.Value.Should().Be("Centronics 779");
@@ -155,7 +156,7 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80, fx850*");
+            .WithMessage("printer must be none, mx80, fx80, jx80, fx850*");
 
         // Only an Apple's port is for an ImageWriter.
         Func<string> imageWriter = () => Value(new() { ["printer"] = "imagewriter2", ["printerLayout"] = "printed" });
@@ -195,6 +196,52 @@ public partial class LaunchPrinterTests
             }
 
             return printer.Value;
+        }
+    }
+
+    /// <summary>
+    ///  Commodore's machines take Commodore's printers, on the serial bus as device 4 or 5, and the others don't.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("vic20")]
+    [DataRow("c64")]
+    [DataRow("c128")]
+    public void CommodoresTakeTheSerialBusPrinters(string machine)
+    {
+        Launch([]).Row.Value.Should().Be("none");
+        JsonObject options = new() { ["printer"] = "mps801", ["printerLayout"] = "printed" };
+        (HardwareRow row, OutputDevice? device) = Launch(options);
+        row.Value.Should().Be("Commodore MPS-801");
+        row.Description.Should().StartWith("On the serial bus as device 4.");
+        row.Devices.Should().Equal("printer");
+        device?.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "mps802" }).Row.Value.Should().Be("Commodore MPS-802");
+        row = Launch(new() { ["printer"] = "mps803", ["printerUnit"] = 5, ["printerSpeed"] = "full" }).Row;
+        row.Value.Should().Be("Commodore MPS-803");
+        row.Description.Should().StartWith("On the serial bus as device 5.");
+
+        Refuses(new() { ["printer"] = "mx80" }, "printer must be none, mps801, mps802 or mps803.");
+        Refuses(new() { ["printer"] = "mps801", ["printerUnit"] = 8 }, "printerUnit must be 4 or 5.");
+
+        void Refuses(JsonObject args, string message) =>
+            ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
+
+        (HardwareRow Row, OutputDevice? Device) Launch(JsonObject args)
+        {
+            args["machine"] = machine;
+            args["roms"] = "sdk";
+            args["sound"] = "off";
+            using DebugTargetBase target = machine switch
+            {
+                "vic20" => Vic20DebugTarget.Launch(args),
+                "c64" => C64DebugTarget.Launch(args),
+                _ => C128DebugTarget.Launch(args)
+            };
+
+            return (
+                target.Hardware().Single(row => row.Id == "printer"),
+                target.Devices.Installed.OfType<OutputDevice>().SingleOrDefault(candidate => candidate.Id == "printer"));
         }
     }
 

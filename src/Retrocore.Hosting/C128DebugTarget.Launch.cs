@@ -21,7 +21,7 @@ internal sealed partial class C128DebugTarget
     ///   cache's <c>c128-roms/extract</c>, each holding MAME's <c>c128</c> set in the folder or its <c>c128</c>
     ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
     ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
-    ///   <c>off</c>.
+    ///   <c>off</c>. <c>printer</c> connects a printer to the serial bus; see <see cref="LaunchPrinter"/>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -79,6 +79,7 @@ internal sealed partial class C128DebugTarget
         try
         {
             target.LaunchDisks(args);
+            LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         }
         catch
         {

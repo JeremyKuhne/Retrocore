@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Machines.Devices.Documents;
 
 /// <summary>
@@ -16,4 +18,16 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <param name="Width">
 ///  The width of its space, which counts half dots but in a font with another <see cref="PrinterFont.WidthsPerInch"/>.
 /// </param>
-public readonly record struct PrinterGlyph(char Character, IReadOnlyList<uint> Columns, int Width = 12);
+public readonly record struct PrinterGlyph(Rune Character, IReadOnlyList<uint> Columns, int Width = 12)
+{
+    /// <summary>
+    ///  Creates a character that one UTF-16 unit has.
+    /// </summary>
+    /// <param name="character">The character.</param>
+    /// <param name="columns">Its <see cref="Columns"/>.</param>
+    /// <param name="width">Its <see cref="Width"/>.</param>
+    public PrinterGlyph(char character, IReadOnlyList<uint> columns, int width = 12)
+        : this(new Rune(character), columns, width)
+    {
+    }
+}

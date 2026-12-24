@@ -40,15 +40,31 @@ internal sealed class Ti99Files(FlatVolume files, Ti99Directory directory, Func<
     {
         ArgumentNullException.ThrowIfNull(path);
         options ??= new();
-        if (options.Address is not null || options.ExecutionAddress is not null)
-        {
-            throw new ArgumentException("The address of a TI-99/4A's program is in its contents.", nameof(options));
-        }
-
         int index = Files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
         Ti99File? there = index < 0 ? null : directory.Files[index];
         byte[] data = contents.ToArray();
+
+        Ti99FileType type = TypeOf(there, options, data);
+        return Changed(changed => changed.Write(path, type, options.Locked, data, there));
+    }
+
+    /// <summary>
+    ///  Gets the type that a file is written with.
+    /// </summary>
+    /// <param name="there">The file that it replaces, or null for a new file.</param>
+    /// <param name="options">What is said of it.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The type.</returns>
+    /// <exception cref="ArgumentException">
+    ///  It is no type, or the contents are not its records, or an address is given.
+    /// </exception>
+    internal static Ti99FileType TypeOf(Ti99File? there, MediaFileOptions options, byte[] contents)
+    {
+        if (options.Address is not null || options.ExecutionAddress is not null)
+        {
+            throw new ArgumentException("The address of a TI-99/4A's program is in its contents.", nameof(options));
+        }
 
         // The type that a file has already can be one that no new file is given.
         Ti99FileType type = there?.Type ?? Ti99FileType.Program;
@@ -57,12 +73,9 @@ internal sealed class Ti99Files(FlatVolume files, Ti99Directory directory, Func<
             type = Ti99FileType.Parse(options.Type);
         }
 
-        if (!type.IsProgram && Ti99Records.Read(type, data) is null)
-        {
-            throw new ArgumentException($"The contents are not records of {type}, as a disk's sectors have them.", nameof(contents));
-        }
-
-        return Changed(changed => changed.Write(path, type, options.Locked, data, there));
+        return type.IsProgram || Ti99Records.Read(type, contents) is not null
+            ? type
+            : throw new ArgumentException($"The contents are not records of {type}, as a disk's sectors have them.", nameof(contents));
     }
 
     /// <inheritdoc/>

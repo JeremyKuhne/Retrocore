@@ -60,7 +60,7 @@ internal sealed record BcplLaunch(string Source, byte[] Image, BcplMapModule Nam
         byte[] image = File.ReadAllBytes(pack);
         BcplProgram program = EmulatedBcplTools.Build(image, name, files, lines: true, poll);
         return program.Errors.Count == 0
-            ? new(files[0], program.PutOn(image, name, start: true), new(program.Map, program.Lines))
+            ? new(files[0], program.PutOn(image, name, start: true), new(program.Map, program.Code))
             : throw new InvalidDataException(string.Join('\n', program.Errors));
     }
 }

@@ -102,8 +102,12 @@ internal sealed partial class DebugSession
     /// </remarks>
     /// <param name="reference">The reference.</param>
     /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
+    /// <param name="locals">Gives the local variables that an expression can name, or null for none.</param>
     /// <returns>The address, which may be outside the CPU's addresses.</returns>
-    private long MemoryReference(string reference, out DebugMemoryBank? bank)
+    private long MemoryReference(
+        string reference,
+        out DebugMemoryBank? bank,
+        Func<IReadOnlyList<DebugLocal>>? locals = null)
     {
         string address = ExpressionEvaluator.SplitBank(Target, reference.Trim(), out bank).Trim();
         if (HexReference().Match(address) is { Success: true } hex)
@@ -111,7 +115,7 @@ internal sealed partial class DebugSession
             return long.Parse(hex.Groups["digits"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
 
-        return new ExpressionEvaluator(Target, Target.Processor, _debug, address, bank: bank).Evaluate();
+        return new ExpressionEvaluator(Target, Target.Processor, _debug, address, bank: bank, locals: locals).Evaluate();
     }
 
     /// <summary>

@@ -12,6 +12,11 @@ namespace Retrocore.Debug;
 /// </summary>
 internal sealed partial class BcplListingReader
 {
+    // The words with which a procedure gets its stack frame and stores its arguments there: it keeps AC3, calls
+    // GETFRAME, which takes the frame's size from the next word, and has a call for when there are more than three
+    // arguments.
+    private const int EntryWords = 4;
+
     private readonly (string Text, SourceLine? Line)[] _lines;
 
     // The source lines without strings, characters and comments.
@@ -43,12 +48,12 @@ internal sealed partial class BcplListingReader
     }
 
     /// <summary>
-    ///  Gives the places.
+    ///  Reads the listing.
     /// </summary>
-    /// <returns>The places, in order.</returns>
-    internal IReadOnlyList<BcplPlace> Places()
+    /// <returns>The lines' places and the procedures.</returns>
+    internal BcplCode Read()
     {
-        List<(BcplListingWord Word, int Line, bool Begins)> all = [];
+        List<(BcplListingWord Word, int Line, bool Begins, bool Ends)> all = [];
         Stack<int> procedures = [];
         for (int block = 0; block < _blocks.Count; block++)
         {
@@ -72,35 +77,88 @@ internal sealed partial class BcplListingReader
                 }
 
                 // A line's own returns come first, and then the one at the end of the procedure.
-                if (word.Returns
-                    && returns-- <= 0
-                    && procedures.TryPop(out int procedure)
-                    && Closing(procedure, own) is { } closing)
+                bool ends = word.Returns && returns-- <= 0;
+                if (ends && procedures.TryPop(out int procedure) && Closing(procedure, own) is { } closing)
                 {
                     current = closing;
                     begins = true;
                 }
 
-                all.Add((word, current, begins));
+                all.Add((word, current, begins, ends));
             }
         }
 
         // A far jump is the line's that goes through it.
         Dictionary<int, int> through = [];
-        foreach ((BcplListingWord word, int line, _) in all)
+        foreach ((BcplListingWord word, int line, _, _) in all)
         {
             if (word.JumpsThrough is { } place) { through.TryAdd(place, line); }
         }
 
         List<BcplPlace> places = [];
-        foreach ((BcplListingWord word, int line, bool begins) in all)
+        foreach ((BcplListingWord word, int line, bool begins, _) in all)
         {
             int own = word.FarJump ? through.GetValueOrDefault(word.Place, line) : line;
             SourceLine? place = _lines[own].Line;
             if (begins || place != places[^1].Line) { places.Add(new(word.Place, place, begins)); }
         }
 
-        return places;
+        return new(places, Procedures(all));
+    }
+
+    // The procedures. One inside another has its code in the middle of that one's.
+    private List<BcplProcedure> Procedures(List<(BcplListingWord Word, int Line, bool Begins, bool Ends)> code)
+    {
+        List<BcplProcedure> procedures = [];
+        Stack<(List<(int First, int Last)> Parts, List<BcplUse> Uses)> open = [];
+        int first = 0;
+        int last = 0;
+        int own = -1;
+        int before = 0;
+        foreach ((BcplListingWord word, int line, _, bool ends) in code)
+        {
+            if (word.Enters)
+            {
+                AddPart(word.Place - 1);
+                before = line == own ? before + 1 : 0;
+                own = line;
+                List<(int First, int Last)> parts = [];
+                List<BcplUse> uses = [];
+                open.Push((parts, uses));
+                procedures.Add(new(parts, Parameters(line, before), uses));
+                first = word.Place + EntryWords;
+            }
+
+            last = word.Place;
+            if (word.Use is { } use && open.TryPeek(out var current)) { current.Uses.Add(use); }
+            if (!ends) { continue; }
+            AddPart(last);
+            open.TryPop(out _);
+            first = last + 1;
+        }
+
+        AddPart(last);
+        return procedures;
+
+        void AddPart(int end)
+        {
+            if (open.TryPeek(out var current) && first <= end) { current.Parts.Add((first, end)); }
+        }
+    }
+
+    // The parameters of a procedure that begins on a line, after others there. Their list can go on after the line.
+    private string?[] Parameters(int line, int before)
+    {
+        const int MostLines = 20;
+        string header = string.Join(' ', _code.Skip(line).Take(MostLines));
+        return Parameter().Matches(header).ElementAtOrDefault(before) is { } list && list.Index < _code[line].Length
+            ? [.. list.Groups["names"].Value.Split(',', ';').Select(name => name.Trim()).TakeWhile(IsName).Select(Named)]
+            : [];
+
+        static bool IsName(string name) => name.Length != 0 && name.All(char.IsAsciiLetterOrDigit);
+
+        // A parameter can be nil, which has a place and no name.
+        static string? Named(string name) => name.Equals("nil", StringComparison.OrdinalIgnoreCase) ? null : name;
     }
 
     private void AddBlocks(string listing)
@@ -406,6 +464,11 @@ internal sealed partial class BcplListingReader
 
     [GeneratedRegex(@"[\[\]](?<tag>[A-Za-z0-9]*)", RegexOptions.CultureInvariant)]
     private static partial Regex Bracket();
+
+    [GeneratedRegex(
+        @"\b(let|and)\s+[A-Za-z0-9]+\s*\((?<names>[^)]*)\)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Parameter();
 
     // An empty line, or brackets that close.
     [GeneratedRegex(@"^\s*(\][A-Za-z0-9]*\s*)*$", RegexOptions.CultureInvariant)]

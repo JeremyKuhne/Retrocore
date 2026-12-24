@@ -18,6 +18,7 @@ namespace Retrocore.Debug;
 /// <param name="Returns">Whether it returns from a procedure.</param>
 /// <param name="Results">Whether it jumps to the end of a <c>valof</c>, with the value.</param>
 /// <param name="Chooses">Whether it chooses a case of a switch.</param>
+/// <param name="Use">The place in the stack frame it uses, or null.</param>
 internal sealed partial record BcplListingWord(
     int Place,
     bool Labeled,
@@ -27,7 +28,8 @@ internal sealed partial record BcplListingWord(
     bool Enters,
     bool Returns,
     bool Results,
-    bool Chooses)
+    bool Chooses,
+    BcplUse? Use)
 {
     /// <summary>
     ///  Reads a line of the listing.
@@ -47,6 +49,14 @@ internal sealed partial record BcplListingWord(
             through = jump.Groups["back"].Success ? place - distance : place + distance;
         }
 
+        BcplUse? use = null;
+        if (Local().Match(rest) is { Success: true } local)
+        {
+            string name = local.Groups["name"].Value;
+            int offset = Convert.ToInt32(local.Groups["offset"].Value, fromBase: 8);
+            use = new(place, Temporary().IsMatch(name) ? null : name, offset);
+        }
+
         return new(
             place,
             code.Groups["label"].Success,
@@ -56,7 +66,8 @@ internal sealed partial record BcplListingWord(
             rest.Contains("(TEMP1) of last frame", StringComparison.Ordinal),
             rest.Contains("(RETURN)", StringComparison.Ordinal),
             rest.EndsWith("(RESULT IN AC0)", StringComparison.Ordinal),
-            Choice().IsMatch(rest));
+            Choice().IsMatch(rest),
+            use);
     }
 
     [GeneratedRegex(@"^ *[0-7]{1,6}\t(?<label>LAB)? +(?<place>[0-7]{1,6})\t(?<rest>.*)$", RegexOptions.CultureInvariant)]
@@ -67,4 +78,14 @@ internal sealed partial record BcplListingWord(
 
     [GeneratedRegex(@"\((BRANCH|LOOKUP)\)", RegexOptions.CultureInvariant)]
     private static partial Regex Choice();
+
+    // An instruction on a word of the stack frame, or through it, with the name of what is there.
+    [GeneratedRegex(
+        @"^[a-z]+\s.*?(?<offset>[0-7]+),P\s+@?\((?<name>[A-Za-z][A-Za-z0-9]*)\)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex Local();
+
+    // The compiler's own.
+    [GeneratedRegex("^TEMP[0-9]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex Temporary();
 }

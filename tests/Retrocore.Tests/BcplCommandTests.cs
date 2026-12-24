@@ -192,7 +192,8 @@ public class BcplCommandTests
             ["bcpl"] = new JsonArray(main)
         });
 
-        Break(main, 9);
+        Break(main, 9, "sum == 5");
+        Break(adds, 4, "a == 5 && b == 6");
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");
         Place().Should().Be((main, 4));
@@ -204,6 +205,15 @@ public class BcplCommandTests
         Place().Should().Be((adds, 4));
         Go("next", "step");
         Place().Should().Be((adds, 5));
+        int[] frames = [.. Frames().Select(frame => frame.Int("id") ?? 0)];
+        Locals(frames[0]).Should().Equal("a = $0005 (5)", "b = $0005 (5)", "c = $000A (10)");
+        Locals(frames[1]).Should().Equal("sum = $0005 (5)");
+        Value("sum", frames[1]).Should().Be("$0005 (5)");
+        Value("c + a", frames[0]).Should().Be("$F (15)");
+        Value("a - 6 & $FFFF", frames[0]).Should().Be("$FFFF (65535)");
+        Watched("sum", frames[1]).Should().EndWith(":2");
+        Watched("[sum * 2].w", frames[1]).Should().Be("mem:000A:2");
+        Watched("[$0400]", 40000).Should().Be("mem:0400:1", "a frame that isn't a CPU's has no variables");
         Go("stepOut", "step");
         Place().Should().Be((main, 9));
         Go("next", "step");
@@ -211,10 +221,10 @@ public class BcplCommandTests
         Go("next", "step");
         Place().Should().Be((main, 12));
 
-        void Break(string path, int line)
+        void Break(string path, int line, string condition)
         {
             JsonObject source = new() { ["path"] = path };
-            JsonObject breakpoint = new() { ["line"] = line };
+            JsonObject breakpoint = new() { ["line"] = line, ["condition"] = condition };
             client.Request("setBreakpoints", new() { ["source"] = source, ["breakpoints"] = new JsonArray(breakpoint) })
                 .ToJsonString().Should().Contain("\"verified\":true");
         }
@@ -227,10 +237,43 @@ public class BcplCommandTests
 
         (string? Path, int? Line) Place()
         {
-            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
-            JsonNode? frame = (trace["stackFrames"] as JsonArray)?[0];
-            return (frame?["source"]?["path"]?.GetValue<string>(), frame?["line"]?.GetValue<int>());
+            JsonObject frame = Frames().First();
+            return (frame["source"]?["path"]?.GetValue<string>(), frame["line"]?.GetValue<int>());
         }
+
+        IEnumerable<JsonObject> Frames()
+        {
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            return Items(trace, "stackFrames");
+        }
+
+        IEnumerable<string> Locals(int frame)
+        {
+            JsonObject scope = Items(client.Request("scopes", new() { ["frameId"] = frame }), "scopes").First();
+            scope.String("name").Should().Be("Locals");
+            JsonObject variables = client.Request(
+                "variables",
+                new() { ["variablesReference"] = scope.Int("variablesReference") });
+
+            return Items(variables, "variables").Select(variable => $"{variable.String("name")} = {variable.String("value")}");
+        }
+
+        string? Watched(string name, int frame)
+        {
+            JsonObject arguments = new()
+            {
+                ["name"] = name,
+                ["frameId"] = frame
+            };
+
+            return client.Request("dataBreakpointInfo", arguments).String("dataId");
+        }
+
+        string? Value(string expression, int frame) =>
+            client.Request("evaluate", new() { ["expression"] = expression, ["frameId"] = frame }).String("result");
+
+        static IEnumerable<JsonObject> Items(JsonObject reply, string name) =>
+            (reply[name] as JsonArray ?? []).OfType<JsonObject>();
     }
 
     /// <summary>

@@ -126,6 +126,18 @@ files that a source gets too.
 - A source in assembly has no lines yet, nor has a source whose listing, which the compiler makes for this, is more than
   the pack has room for.
 
+The Variables view has the local variables of each call in the call stack, under Locals, and their names can be used in
+watches, hovers, conditions and log messages. A data breakpoint can be set on one there or on a watch. BCPL's values
+have no types: each is a word, shown in hexadecimal and as a signed number.
+
+- In an expression the word has no sign, as a register hasn't, so -1 is `$FFFF`, and `n > $7FFF` is true for a negative
+  `n`. An address in BCPL is a word's, and the debugger's are bytes': what `p` points to is `[p * 2].w`.
+- A procedure has its variables from its first statement on. A condition on a parameter goes there, not on the
+  procedure's own line or name, where the stack frame is still the caller's.
+- The compiler doesn't say where a block ends, so a variable stays until another takes its place in the stack frame. One
+  that begins with `nil` is there after the first line that reads or sets it, for which `lv x` doesn't count.
+- A register's name, such as `PC`, is the register's.
+
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)
 shows the procedures by name, and the disassembly and the memory view name the procedures and the static variables while
 the program is in memory.

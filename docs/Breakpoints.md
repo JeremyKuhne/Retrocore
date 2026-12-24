@@ -99,6 +99,7 @@ What a data breakpoint watches depends on where it is set:
 | --- | --- |
 | A byte in the Variables view's memory scope (zero page on 6502 machines, direct page on the 6809, or the `$4000-$40FF` communication region on the Model I) | that byte |
 | A watch expression `[address]`, `[address].w` or `[address].l` | the byte, or each byte of the word or long |
+| A local variable of a [BCPL program's](AltoBcpl.md), in the Variables view or as a watch | its word |
 | A watch expression that is a label, such as `COUNT` | the byte at the label |
 | A watch expression `port N` (Z80 and 8080/8085 machines) | I/O port N |
 | A watch expression `[bank:$0400]`, or `bank:$0400` at an address (machines with banked memory) | the byte in that memory bank, only when the memory map reaches it ([Memory.md](Memory.md)) |

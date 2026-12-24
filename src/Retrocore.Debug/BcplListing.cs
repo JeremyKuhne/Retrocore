@@ -68,7 +68,7 @@ internal static class BcplListing
     /// </summary>
     /// <param name="listing">The listing's text.</param>
     /// <param name="source">The source's lines as the compiler reads them.</param>
-    /// <returns>The places, in order: a file's code from 1, up to the next place, is for one line.</returns>
-    internal static IReadOnlyList<BcplPlace> Read(string listing, IEnumerable<(string Text, SourceLine? Line)> source) =>
-        new BcplListingReader(listing, source).Places();
+    /// <returns>What it tells of the code.</returns>
+    internal static BcplCode Read(string listing, IEnumerable<(string Text, SourceLine? Line)> source) =>
+        new BcplListingReader(listing, source).Read();
 }

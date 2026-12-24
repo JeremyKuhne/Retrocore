@@ -92,5 +92,10 @@ internal enum TextFamily
     /// <summary>
     ///  The TI-99/4A: ASCII in records, each a line.
     /// </summary>
-    Ti99
+    Ti99,
+
+    /// <summary>
+    ///  The Macintosh: its own characters, and a carriage return after each line.
+    /// </summary>
+    Macintosh
 }

@@ -12,4 +12,13 @@ namespace Retrocore.Media;
 /// <param name="Address">A load address or ProDOS auxiliary type.</param>
 /// <param name="ExecutionAddress">A DFS execution address.</param>
 /// <param name="Locked">Whether to lock the file, when the filesystem supports it.</param>
-public sealed record MediaFileOptions(string? Type = null, long? Address = null, long? ExecutionAddress = null, bool Locked = false);
+/// <param name="Macintosh">
+///  The rest of a Macintosh file, which only a Macintosh volume takes. Its type and creator give way to
+///  <paramref name="Type"/>.
+/// </param>
+public sealed record MediaFileOptions(
+    string? Type = null,
+    long? Address = null,
+    long? ExecutionAddress = null,
+    bool Locked = false,
+    MacFileAttributes? Macintosh = null);

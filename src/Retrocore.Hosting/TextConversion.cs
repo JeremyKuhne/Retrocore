@@ -5,6 +5,7 @@
 using System.Text;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 using Touki.Text;
@@ -43,8 +44,9 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(file);
         HostFile copy = volume.Export(file.Path);
         if (copy.Problem is not null) { return copy; }
-        byte[] contents = FilePreview.IsTi99(volume.FileSystem) ? volume.Read(file.Path) : copy.Contents;
-        (string name, string? type, _) = HostFile.ParseName(copy.Name);
+        bool macintosh = FilePreview.IsMacintosh(volume.FileSystem);
+        byte[] contents = macintosh || FilePreview.IsTi99(volume.FileSystem) ? volume.Read(file.Path) : copy.Contents;
+        (string name, string? type, _) = macintosh ? (HostFile.SafeName(file.Name), null, null) : HostFile.ParseName(copy.Name);
         if (FilePreview.IsCommodore(volume.FileSystem) || FilePreview.IsAdam(volume.FileSystem) || FilePreview.IsTi99(volume.FileSystem))
         {
             // Its type, such as .prg or .A, or what a TI's copy ends in.
@@ -81,6 +83,7 @@ public static class TextConversion
             problem = problem is null ? inverse : $"{inverse} {problem}";
         }
 
+        if (LeavesOut(file) is { } less) { problem = problem is null ? less : $"{less} {problem}"; }
         return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", shown.ToString(), problem);
 
         // An Apple II file's own name can be one that is refused here without its type.
@@ -116,6 +119,7 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(contents);
         TextFamily to = FamilyOf(fileSystem);
         if (to == TextFamily.None || Utf8(contents) is not { } text) { return null; }
+        if (to == TextFamily.Macintosh) { name = MacBinaryFile.NameOfLocal(name); }
         if (!EndsWith(name, ".bas")) { return AsText(fileSystem, to, name, text); }
 
         if (to == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
@@ -123,11 +127,11 @@ public static class TextConversion
         // The dialect that the name has before its extension is the program's, not a part of its name.
         string stem = name[..^".bas".Length];
         BasicDialect? named = BasicDialect.FromName(BasicText.DialectOfPath(name));
-        if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
+        if (named is not null) { stem = stem[..stem.LastIndexOf('.')]; }
         name = to switch
         {
             TextFamily.Dos or TextFamily.ProDos or TextFamily.Commodore or TextFamily.Acorn or TextFamily.Adam or TextFamily.Ti99 => stem,
-            TextFamily.Alto => $"{stem}.bas",
+            TextFamily.Alto or TextFamily.Macintosh => $"{stem}.bas",
             TextFamily.Model100 => $"{stem}.BA",
             _ => $"{stem}.BAS"
         };
@@ -228,7 +232,7 @@ public static class TextConversion
 
         // ProDOS keeps Pascal's text files as Pascal does.
         if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
-        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents)) : null;
+        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents) ?? LeavesOut(file)) : null;
     }
 
     // A listing that names no dialect for the TI: in Extended BASIC when TI BASIC does not take it or has no room for it,
@@ -257,6 +261,9 @@ public static class TextConversion
         static int FirstError(BasicParseResult result) =>
             result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error).Line;
     }
+
+    // What a Macintosh's text file has that is no text, or null.
+    private static string? LeavesOut(MediaFile file) => file.ResourceLength is > 0 ? "Its resource fork is left out." : null;
 
     // What an Atari's text loses anywhere else, or null.
     private static string? Inverse(string fileSystem, ReadOnlySpan<byte> contents)
@@ -319,6 +326,7 @@ public static class TextConversion
         "Apple Pascal" => TextFamily.Pascal,
         "Alto" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
+        "MFS" or "HFS" => TextFamily.Macintosh,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
         _ when FilePreview.IsCommodore(fileSystem) => TextFamily.Commodore,
@@ -460,7 +468,7 @@ public static class TextConversion
         char[] characters = text.ToCharArray();
         for (int index = 0; index < characters.Length; index++)
         {
-            bool kept = commodore
+            bool kept = family == TextFamily.Macintosh ? MacText.Code(characters[index]) is not null : commodore
                 ? characters[index] == '\n' || PetsciiText.Stored(characters[index], cased) is not null
                 : atari ? characters[index] == '\n' || AtasciiText.Stored(characters[index]) is not null : characters[index] < 0x80 && !(hasEnd && characters[index] == EndOfText);
 
@@ -505,6 +513,15 @@ public static class TextConversion
             if (EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
             (byte[] records, string kind) = Ti99Lines(text);
             return new(name, records, kind, Problem: problem);
+        }
+
+        if (family == TextFamily.Macintosh)
+        {
+            return new(
+                EndsWith(name, ".txt") ? name[..^".txt".Length] : name,
+                MacText.Write(text.Replace('\n', '\r')) ?? [],
+                FilePreview.MacintoshText,
+                Problem: problem);
         }
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;

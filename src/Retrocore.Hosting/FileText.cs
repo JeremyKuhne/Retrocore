@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Text;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 using Touki.Text;
@@ -281,6 +282,10 @@ internal sealed class FileText
                 {
                     bytes.Add(atascii);
                 }
+                else if (_family == TextFamily.Macintosh && character >= 0x80 && MacText.Code(character) is { } code)
+                {
+                    bytes.Add(code);
+                }
                 else if (_family == TextFamily.Acorn && character == FilePreview.Pound)
                 {
                     bytes.Add((byte)'`');
@@ -490,6 +495,12 @@ internal sealed class FileText
             if (_atascii && value != '\\' && AtasciiText.Shown(value) is { } atascii)
             {
                 text.Append(atascii);
+                continue;
+            }
+
+            if (_family == TextFamily.Macintosh && value >= 0x80)
+            {
+                text.Append(MacText.Read([value]));
                 continue;
             }
 

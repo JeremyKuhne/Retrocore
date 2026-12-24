@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
@@ -125,7 +126,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         if (System.IO.Directory.Exists(path))
         {
-            if (Directory(path, Cased(name), directory) is not { } inside) { return false; }
+            // A Macintosh's directory, as its files, has the name that its copy was made of.
+            string own = FilePreview.IsMacintosh(editor.Volume.FileSystem) ? MacBinaryFile.NameOfLocal(name) : Cased(name);
+            if (Directory(path, own, directory) is not { } inside) { return false; }
 
             // A link to a folder may lead back over this one.
             bool all = true;
@@ -155,7 +158,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             }
         }
 
-        (string own, string? type, int? address) = HostFile.ParseName(name);
+        (string stemmed, string? type, int? address) = HostFile.ParseName(name);
         bool apple = editor.Volume.HasAppleTypes;
 
         byte[] contents = System.IO.File.ReadAllBytes(path);
@@ -185,33 +188,49 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return File(path, kept.Name, kept.Contents, new(kept.Type, Locked: kept.IsLocked), directory);
         }
 
+        if (FilePreview.IsMacintosh(editor.Volume.FileSystem))
+        {
+            MacBinaryFile kept = MacBinaryFile.FromLocal(name, contents);
+            return File(path, kept.Name, kept.Contents, MacintoshOptions(kept), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
         if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
         // A type in the name says that the file came from an Apple, with its name in the case it had there.
         return File(
             path,
-            own == name ? Cased(name) : apple ? own : name,
+            stemmed == name ? Cased(name) : apple ? stemmed : name,
             contents,
             apple ? new(type, address) : FilePreview.IsLevel1Tape(editor.Volume.FileSystem) ? new(Address: address) : new(),
             directory);
     }
+
+    /// <summary>
+    ///  Gets the options that write a Macintosh's file with all that is known of it.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The options.</returns>
+    internal static MediaFileOptions MacintoshOptions(MacBinaryFile file) => new(Locked: file.IsLocked, Macintosh: file.Attributes);
 
     // A local file's name as the volume's own names are: in capitals on most.
     private string Cased(string name) => editor.Volume.KeepsCase ? name : name.ToUpperInvariant();
 
     private bool On(IMediaVolume from, MediaFile file, string directory)
     {
+        // A slash in a Macintosh's name shows as the colon that it doesn't allow.
+        bool toMacintosh = FilePreview.IsMacintosh(editor.Volume.FileSystem);
+        string own = toMacintosh && FilePreview.IsMacintosh(from.FileSystem) ? file.Name.Replace('/', ':') : file.Name;
         if (file.IsDirectory)
         {
-            if (Directory(file.Path, file.Name, directory) is not { } inside) { return false; }
+            if (Directory(file.Path, own, directory) is not { } inside) { return false; }
             bool all = true;
             foreach (MediaFile each in from.List(file.Path)) { all &= Try(each.Path, () => On(from, each, inside)); }
             return all;
         }
 
         // CP/M's user number is in a file's path, not its name, and only CP/M has them.
-        string name = file.Name;
+        string name = own;
 
         // The directory that an Acorn starts with says nothing elsewhere.
         const string Root = "$.";
@@ -242,13 +261,23 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             copy = copy with { Contents = from.Read(file.Path) };
         }
 
+        // A Macintosh's file is whole between two of its volumes. Elsewhere it is text, or a MacBinary file.
+        MacBinaryFile? whole = MacBinaryFile.From(from, file.Path);
+        if (toMacintosh && (whole ?? MacBinaryFile.Read(copy.Contents)) is { } macintosh)
+        {
+            if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
+            return File(file.Path, name, macintosh.Contents, MacintoshOptions(macintosh), directory) && copy.Problem is null;
+        }
+
+        byte[] text = whole is not null && FilePreview.IsPlainText(from.FileSystem, file, whole.Contents) ? whole.Contents : copy.Contents;
+
         ConvertedFile? converted = null;
         string? refused = null;
         if (convert is not null)
         {
             try
             {
-                converted = TextConversion.Between(from.FileSystem, file, copy.Contents, editor.Volume.FileSystem, name);
+                converted = TextConversion.Between(from.FileSystem, file, text, editor.Volume.FileSystem, name);
             }
             catch (InvalidDataException exception)
             {

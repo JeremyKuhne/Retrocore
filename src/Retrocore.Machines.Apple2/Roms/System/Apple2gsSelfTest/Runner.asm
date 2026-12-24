@@ -14,14 +14,19 @@
 SelfTestTable:
     .byte 2 * (TEST_COUNT - 1)
     .word RomTest, MemoryTest, SwitchTest, AddressTest, SpeedTest, SerialTest
+.if ROM_VERSION = 0
+    .word ClockTest, BatteryTest, AdbTest, ShadowTest, InterruptTest
+.else
     .word ClockTest, BatteryTest, AdbTest, ShadowTest, InterruptTest, SoundTest
+.endif
 
 ;; The count of tests.
 TEST_COUNT = (* - SelfTestTable - 1) / 2
     .word StartSelfTest::SetMask
 
 ;; Fills banks $E0 and $E1 from $0800 to $C000 with what A has, sets the machine up, and chooses the tests to run: all
-;; twelve, or in a burn-in the ones that the battery RAM names. Falls into <NextTest>.
+;; of them, or in a burn-in the ones that the battery RAM names. With Open Apple down, the first pass of ROM 00's
+;; burn-in takes `BURN_IN_FIRST_TESTS`. ROM 00 does not fill the banks. Falls into <NextTest>.
 ;;
 ;; A burn-in is the factory's use of the self-test, with a machine that has bit 7 of <MegaInterruptFlags> set. It runs
 ;; the tests as many times as <BurnInWanted> says, does not stop for a failure, and keeps a record of the passes in the
@@ -32,6 +37,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     rep #%00110000
     .a16
     .i16
+.if ROM_VERSION != 0
     ldx #$0800
 
     ;; The next byte of both banks.
@@ -41,6 +47,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     inx
     cpx #$C000
     bcc ClearNext
+.endif
 
     ; A fatal error of the system ends the test.
     lda #FailOnSystemDeath
@@ -102,6 +109,20 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     .i8
     brl NextTest::ShowFailure
 
+.if ROM_VERSION = 0
+    ; Nothing comes here.
+    rep #%00110000
+    .a16
+    .i16
+    lda #$FFFF
+    bra SetMask
+
+    ;; Open Apple is down: the tests but the clock's and the battery RAM's, with any mark.
+    NoCheck:
+    rep #%00110000
+    stz PassFailed
+    lda #BURN_IN_FIRST_TESTS
+.else
     ;; Open Apple is down: the record's tests, with any mark.
     NoCheck:
     rep #%00110000
@@ -109,6 +130,7 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     .i16
     stz PassFailed
     lda BurnInTests
+.endif
     bra SetMask
 
     ;; All the tests.
@@ -147,8 +169,12 @@ TEST_COUNT = (* - SelfTestTable - 1) / 2
     stz TestNumber
     stz TestDetail
     inc TestPointer
+.if ROM_VERSION = 0
+    jsr SetRomBank
+.else
     phk
     plb
+.endif
     lda (TestPointer)
     jsr SetBank0
     sta TestAddress
@@ -309,14 +335,16 @@ FailureMessage:
     beq EndBurnIn
     brl StartSelfTest::NextPass
 
-    ;; The burn-in is done: saves the record, and gives the second signal. Open Apple starts it again.
+    ;; The burn-in is done: saves the record, and gives the second signal. After ROM 00, Open Apple starts it again.
     EndBurnIn:
     jsr SaveBurnInRecord
     stz Annunciator1Off
     stz Phase2On + SLOT_6
+.if ROM_VERSION != 0
     lda Button0
     bpl Halt
     brl StartSelfTest
+.endif
 
     ;; Stops until the next reset.
     Halt:
@@ -365,8 +393,8 @@ FailureMessage:
 
 ;; Shows a test's number and runs it, when its bit of <TestMask> is set. The border's color changes.
 ;;
-;; A test starts with 8-bit registers. It ends with RTL (ROM 01's <ShadowTest> with RTS), in native mode, with the carry
-;; set when it fails.
+;; A test starts with 8-bit registers. It ends with RTL (ROM 00's and ROM 01's <ShadowTest> with RTS), in native mode,
+;; with the carry set when it fails.
 ;; In: TestAddress = the test, A, X, Y = 16 bits wide
 ;; Out: carry = set when the test failed
 ;; Out: TestCode, TestDetail, TestDetail2 = the failure's codes
@@ -426,17 +454,45 @@ BurnInMarkBytes:
 
     ;; Beeps with the count in X and the delay in A.
     Beep:
+.if ROM_VERSION = 0
+
+    ; The slow speed. The delay is counted here, as <Delay> does it.
+    stz SpeedRegister
+    pha
+
+    ;; A half cycle.
+    Turn:
+    pla
+    pha
+    sec
+
+    ;; Counts down from A, then from A - 1 and so on.
+    NextCount:
+    pha
+
+    ;; Counts down to 0.
+    CountDown:
+    sbc #1
+    bne CountDown
+    pla
+    sbc #1
+    bne NextCount
+.else
     tay
 
     ;; A half cycle.
     Turn:
     tya
     jsr Delay
+.endif
 
     ; Toggles the speaker.
     bit Speaker
     dex
     bne Turn
+.if ROM_VERSION = 0
+    pla
+.endif
     lda TestFailed
     beq Wait
     stp

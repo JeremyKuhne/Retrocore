@@ -226,6 +226,17 @@ test("each kind of setup becomes the launch options that run it, which package.j
     }
 });
 
+test("a Macintosh's former option for its ImageWriter stays its printer in a setup", () => {
+    const plus = machineById("macplus");
+    assert.ok(plus);
+    const kept = setupFromConfiguration({ machine: "macplus", imageWriter: true, printerSpeed: "full" });
+    assert.deepEqual(kept?.options, { printer: "imagewriter", printerSpeed: "full" });
+    const saved: Setup = { kind: "machine", machineId: "macplus", options: { imageWriter: true } };
+    assert.match(describeSetup(saved), /Printer: ImageWriter$/);
+    assert.deepEqual(withOption(plus, saved, "ramKilobytes", 4096).options, { printer: "imagewriter", ramKilobytes: 4096 });
+    assert.deepEqual(withOption(plus, saved, "printer", "none").options, {});
+});
+
 test("cartridge setups round trip without adding a BASIC cartridge to CoCo or Coleco", () => {
     for (const [id, path] of [["coco1", "game.ccc"], ["coco2", "game.rom"], ["coco3", "game.ccc"], ["dragon32", "game.dgn"], ["vic20", "game.b0"], ["colecovision", "game.col"]]) {
         const setup: Setup = { machineId: id, kind: "cartridge", path, options: {} };

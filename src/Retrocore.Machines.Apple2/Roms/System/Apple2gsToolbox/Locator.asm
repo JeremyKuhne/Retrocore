@@ -31,13 +31,35 @@
     lda [Tools]
     asl a
     asl a
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pha
+    pea LOCATOR_OWNER
+    pea ATTRIBUTE_LOCKED | ATTRIBUTE_NO_SPECIAL
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc HaveTable
+    plx
+    plx
+    jmp Finish
+.else
     jsr MakeTable
     bcc HaveTable
     brl Finish
+.endif
 
     ;; The handle of the table is there.
     HaveTable:
-.if ROM_VERSION = 3
+.if ROM_VERSION = 0
+    pla
+    sta Table
+    pla
+    sta Table + 2
+.elseif ROM_VERSION = 3
     sta Table
     stx Table + 2
 .else
@@ -67,6 +89,9 @@
     dey
     dey
     bpl ClearNext
+.if ROM_VERSION = 0
+    jsr DropUserTools
+.endif
     jsr MakeUserWorkAreas
     bcs Finish
 
@@ -102,7 +127,7 @@
     Ended:
     pla
 
-    ;; Ends with the error in X. A bug of Apple's: after <MakeTable> and <MakeUserWorkAreas> the error is in A, and X
+    ;; Ends with the error in X. A bug of Apple's: after `MakeTable` and <MakeUserWorkAreas> the error is in A, and X
     ;; has something else.
     Finish:
     pld
@@ -136,6 +161,25 @@
     ;; The table's handle, and then its address.
     Table = $03
 
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pea 4
+    pea LOCATOR_OWNER
+    pea ATTRIBUTE_LOCKED | ATTRIBUTE_NO_SPECIAL
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc HaveTable
+    plx
+    plx
+    rts
+
+    ;; The handle is still on the stack.
+    HaveTable:
+.else
     lda #4
     jsr MakeTable
     bcs Return
@@ -145,6 +189,7 @@
 .else
     phy
     phx
+.endif
 .endif
     phd
     tsc
@@ -187,6 +232,30 @@
 ; Falls into <DropUserTools>.
 .endproc
 .else
+.if ROM_VERSION = 0
+;; TLStartUp: drops the user's tool sets.
+;; Out: A = 0, carry = clear
+.proc TLStartUp
+    jsr DropUserTools
+    jmp Return0
+.endproc
+
+;; TLShutDown: ends the program's use of the Toolbox, which drops the user's tool sets.
+;; Out: A = 0, carry = clear
+.proc TLShutDown
+    jsr DropUserTools
+    jmp Return0
+.endproc
+
+;; TLVersion: means to put the version, <LOCATOR_VERSION>, in the caller's result. A bug of Apple's: it stores one byte
+;; too low, so the version's high byte is in the result's low byte, and its low byte in the bank of the return address.
+;; Out: A = 0, carry = clear
+.proc TLVersion
+    lda #LOCATOR_VERSION
+    sta 6,s
+    jmp Return0
+.endproc
+.else
 ;; TLShutDown: ends the program's use of the Toolbox, which drops the user's tool sets. The function at the start of a
 ;; program, `TLStartUp`, does the same.
 ;; Out: A = 0, carry = clear
@@ -194,6 +263,7 @@
     jsr DropUserTools
     jmp Return0
 .endproc
+.endif
 
 ;; TLReset: resets the tool sets. When one has an error the Toolbox boots again, and the machine stops with
 ;; <ResetFailed>.
@@ -253,7 +323,8 @@
 ResetFailed:
     .byte 14, "Cannot Reset $"
 
-;; TLStatus: puts "true" in the caller's result, as the Tool Locator is always active.
+;; TLStatus: puts "true" in the caller's result, as the Tool Locator is always active. A bug of Apple's in ROM 00: it
+;; goes a byte too low, over the bank of the return address, so the return goes to bank $FF.
 ;; Out: A = 0, carry = clear
 ;; Entry:
 ;;   SetResult = puts A there
@@ -262,9 +333,16 @@ ResetFailed:
 
     ;; Puts A in the caller's result.
     SetResult:
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: this is a byte below the caller's result.
+    sta 6,s
+.else
     sta 7,s
+.endif
     jmp Return0
 .endproc
+.if ROM_VERSION = 1
 
 ;; TLVersion: puts the version, <LOCATOR_VERSION>, in the caller's result.
 ;; Out: A = 0, carry = clear
@@ -272,6 +350,7 @@ ResetFailed:
     lda #LOCATOR_VERSION
     bra TLStatus::SetResult
 .endproc
+.endif
 .endif
 
 ;; Forgets the user's tool sets: frees their tool pointer table, and cuts their work area pointer table to one entry.
@@ -295,6 +374,78 @@ ResetFailed:
 
     ;; There is a table to free.
     FreeTables:
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    lda UserTools + 2
+    and #$00FF
+    pha
+    lda UserTools
+    pha
+    ldx #TOOL_FIND_HANDLE
+    jsl ToolDispatcher
+    bcs NoToolTable
+
+    ; HUnlock gets a copy of the handle, and DisposeHandle the one that is on the stack.
+    lda 3,s
+    pha
+    lda 3,s
+    pha
+    ldx #TOOL_H_UNLOCK
+    jsl ToolDispatcher
+    ldx #TOOL_DISPOSE_HANDLE
+    jsl ToolDispatcher
+    bra UseEmptyTable
+
+    ;; The table is not in a block of its own.
+    NoToolTable:
+    pla
+    pla
+
+    ;; The user has no tool sets now.
+    UseEmptyTable:
+    lda #NoUserTools
+    sta UserTools
+    lda #FIRMWARE_BANK >> 16
+    sta UserTools + 2
+    pea 0
+    pea 0
+    lda UserWorkAreas + 2
+    and #$00FF
+    pha
+    lda UserWorkAreas
+    pha
+    ldx #TOOL_FIND_HANDLE
+    jsl ToolDispatcher
+    bcs Finish
+
+    ; Unlocks the block, cuts it to an entry, and locks it again. <UserWorkAreas> stays as it was.
+    lda 3,s
+    pha
+    lda 3,s
+    pha
+    ldx #TOOL_H_UNLOCK
+    jsl ToolDispatcher
+    bcs Finish
+    pea 0
+    pea 4
+    lda 7,s
+    pha
+    lda 7,s
+    pha
+    ldx #TOOL_SET_HANDLE_SIZE
+    jsl ToolDispatcher
+    bcs Finish
+    ldx #TOOL_H_LOCK
+    jsl ToolDispatcher
+    rts
+
+    ;; Drops the handle.
+    Finish:
+    plx
+    plx
+    rts
+.else
     pha
     pha
     lda UserTools + 2
@@ -355,6 +506,7 @@ ResetFailed:
     jmp Return0
 .else
     rts
+.endif
 .endif
 .endproc
 
@@ -567,6 +719,33 @@ ResetFailed:
     ;; Looks whether the tool pointer table is in the ROM.
     HaveTables:
     sta WorkAreas + 2
+.if ROM_VERSION = 0
+    bit UserOrSystem
+    bpl CheckSystemTable
+    lda OldTools
+    cmp #NoUserTools
+    bne InRam
+    lda OldTools + 1
+    cmp #(FIRMWARE_BANK + NoUserTools) >> 8
+    beq CopyTable
+    bra InRam
+
+    ;; The system's table: is it <RomToolSets>?
+    CheckSystemTable:
+    lda OldTools
+    cmp #RomToolSets
+    bne InRam
+    lda OldTools + 1
+    cmp #(FIRMWARE_BANK + RomToolSets) >> 8
+    beq CopyTable
+
+    ;; The table is in RAM already.
+    InRam:
+    lda OldTools
+    sta Tools
+    lda OldTools + 1
+    sta Tools + 1
+.else
     lda OldTools + 2
     and #$00FF
     cmp #FIRMWARE_BANK >> 16
@@ -587,6 +766,7 @@ ResetFailed:
     sta Tools
     lda OldTools + 2
     sta Tools + 2
+.endif
     bra CheckSet
 
     ;; Copies the ROM's table to a block of its own.
@@ -594,6 +774,22 @@ ResetFailed:
     lda [OldTools]
     asl a
     asl a
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pha
+    pea LOCATOR_OWNER
+    pea ATTRIBUTE_LOCKED | ATTRIBUTE_NO_SPECIAL
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    pla
+    sta Handle
+    pla
+    sta Handle + 2
+.else
     jsr MakeTable
 .if ROM_VERSION = 3
     sta Handle
@@ -601,6 +797,7 @@ ResetFailed:
 .else
     stx Handle
     sty Handle + 2
+.endif
 .endif
     lda [Handle]
     sta Tools
@@ -741,16 +938,26 @@ ResetFailed:
     bmi UserTable
     lda SetTSPtr::Tools
     sta SystemTools
+.if ROM_VERSION = 0
+    lda SetTSPtr::Tools + 1
+    sta SystemTools + 1
+.else
     lda SetTSPtr::Tools + 2
     sta SystemTools + 2
+.endif
     bra Return
 
     ;; Sets the user's.
     UserTable:
     lda SetTSPtr::Tools
     sta UserTools
+.if ROM_VERSION = 0
+    lda SetTSPtr::Tools + 1
+    sta UserTools + 1
+.else
     lda SetTSPtr::Tools + 2
     sta UserTools + 2
+.endif
 
     ;; Returns.
     Return:
@@ -760,8 +967,13 @@ ResetFailed:
 ;; Makes both of <SetTSPtr>'s tables large enough for its tool set. The new entries have <NoFunctions> and no work
 ;; area.
 .proc GrowTables
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+.else
     pha
     pha
+.endif
     pei (SetTSPtr::Tools + 2)
     pei (SetTSPtr::Tools)
     ldx #TOOL_FIND_HANDLE
@@ -795,8 +1007,13 @@ ResetFailed:
     lda [SetTSPtr::Handle],y
     sta SetTSPtr::Tools + 2
     jsr SetToolTable
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+.else
     pha
     pha
+.endif
     pei (SetTSPtr::WorkAreas + 2)
     pei (SetTSPtr::WorkAreas)
     ldx #TOOL_FIND_HANDLE
@@ -833,16 +1050,26 @@ ResetFailed:
     bmi UserTable
     lda SetTSPtr::WorkAreas
     sta SystemWorkAreas
+.if ROM_VERSION = 0
+    lda SetTSPtr::WorkAreas + 1
+    sta SystemWorkAreas + 1
+.else
     lda SetTSPtr::WorkAreas + 2
     sta SystemWorkAreas + 2
+.endif
     bra FillTables
 
     ;; Sets the user's.
     UserTable:
     lda SetTSPtr::WorkAreas
     sta UserWorkAreas
+.if ROM_VERSION = 0
+    lda SetTSPtr::WorkAreas + 1
+    sta UserWorkAreas + 1
+.else
     lda SetTSPtr::WorkAreas + 2
     sta UserWorkAreas + 2
+.endif
 
     ;; Fills the new entries, from the first one past the count.
     FillTables:
@@ -1095,6 +1322,7 @@ ResetFailed:
     jmp Return8::PullPage
 .endproc
 
+.if ROM_VERSION != 0
 ;; Asks the Memory Manager for a locked block for a table.
 ;; In: A = its size
 ;; Out: carry = set for an error, A = the error then. In ROM 01 X = the handle's low word and Y = its high word, and in
@@ -1144,3 +1372,4 @@ ResetFailed:
     rts
 .endif
 .endproc
+.endif

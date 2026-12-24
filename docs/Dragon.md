@@ -100,7 +100,7 @@ the first blink after the cursor moves overwrites. In capitals it types the vowe
 
 **The printer.** PIA 0's port B, which strobes the keyboard's columns, carries the character, PIA 1's PA1 strobes it,
 inverted, PB0 is busy and CA1 the acknowledge. `LLIST` and `PRINT #-2` go to the `printer` device: name its file with
-**Record to...** in Retro Devices, or connect a dot matrix printer with the launch's `printer` ([Printers.md](Printers.md)), for
+**Record to...** in Retro Devices, or connect a printer with the launch's `printer` ([Printers.md](Printers.md)), for
 which BASIC waits while it is busy. PA1 shares its port with the DAC, on PA2 to PA7, so on a Dragon 32 `SOUND` and
 `PLAY`, whose middle level sets PA1, print stray characters. The later ROMs keep PA1 low, but for `PLAY` after a `V`
 command, whose high level sets it. So the board's drawing and the ROM have it, with nothing between them to stop it.

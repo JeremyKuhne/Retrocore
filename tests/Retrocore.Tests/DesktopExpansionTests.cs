@@ -115,20 +115,46 @@ public sealed class DesktopExpansionTests
     public void APrinterPortTakesOneThing()
     {
         using MachineSession session = Session("macplus");
-        Of("imageWriter").Unavailable.Should().BeNull();
+        Of("printer").Unavailable.Should().BeNull();
         Of("localTalk").Unavailable.Should().BeNull();
 
-        Set("imageWriter", value: true);
+        Set("printer", "imagewriter2");
         Of("localTalk").Unavailable.Should().Be("port in use");
-        Set("imageWriter", value: false);
+        Set("printer", "none");
         Set("localTalk", "computer");
-        Of("imageWriter").Unavailable.Should().Be("port in use");
+        Of("printer").Unavailable.Should().Be("port in use");
         Of("localTalk").Unavailable.Should().BeNull("it can change to the network's");
+
+        // The option that a machine file from before had for the ImageWriter.
+        JsonObject former = new() { ["imageWriter"] = true, ["printerSpeed"] = "full" };
+        MachineChoice printer = Of("printer").Choice ?? throw new InvalidOperationException("No setting.");
+        MachineCatalog.Value(printer, former).Should().Be("imagewriter");
+        MachineCatalog.HasPrinter(former).Should().BeTrue();
+        MachineCatalog.WithSetting(former, printer, "none").Should().BeEmpty();
 
         Expansion Of(string option) => For(session).Single(expansion => expansion.Choice?.Option == option);
 
         void Set(string option, object value) =>
             session.SetSetting(Of(option).Choice ?? throw new InvalidOperationException("No setting."), value);
+    }
+
+    /// <summary>
+    ///  Each of a machine's printers has its own paper to look at, and one whose card comes out has none.
+    /// </summary>
+    [TestMethod]
+    public void EachPrinterHasItsPaper()
+    {
+        using MachineSession session = Session("apple2-iie");
+        PrinterIds().Should().BeEmpty();
+        JsonObject add = new() { ["action"] = "addSuperSerialImageWriter" };
+        session.Hardware("slot1", (JsonObject)add.DeepClone());
+        session.Hardware("slot2", add);
+        PrinterIds().Should().Equal("slot1printer", "slot2printer");
+
+        session.Hardware("slot1", new() { ["action"] = "removeCard" });
+        PrinterIds().Should().Equal("slot2printer");
+
+        IEnumerable<string> PrinterIds() => session.Host.PagePrinters.Select(printer => printer.Id);
     }
 
     /// <summary>

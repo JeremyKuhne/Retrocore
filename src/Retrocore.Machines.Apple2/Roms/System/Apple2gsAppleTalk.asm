@@ -34,7 +34,7 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` is 1 or 3. ROM 00 has another version of this code, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. ROM 00 has this at ROM 01's addresses, an early version.
 ;;
 ;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
 
@@ -42,7 +42,7 @@
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest test checks.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The calls run in native mode with 16-bit registers.

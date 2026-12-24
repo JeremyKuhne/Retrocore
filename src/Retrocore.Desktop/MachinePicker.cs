@@ -38,7 +38,6 @@ internal sealed class MachinePicker
     private readonly IInputElement? _before;
     private readonly bool _narrow;
     private readonly CatalogMachine? _current;
-    private readonly HashSet<CatalogMachine> _needRoms;
     private readonly IReadOnlyList<(PickerMachine Machine, int Variant)> _recent;
     private readonly TextBox _filter;
     private readonly StackPanel _makers = new() { Margin = new Thickness(0, 6) };
@@ -50,10 +49,9 @@ internal sealed class MachinePicker
     private string _maker;
     private int _focused = -1;
 
-    private MachinePicker(Panel layer, string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent, Func<CatalogMachine, bool> needsRoms)
+    private MachinePicker(Panel layer, string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent)
     {
         _layer = layer;
-        _needRoms = [.. MachineCatalog.Machines.Where(needsRoms)];
         _current = current;
         _recent = MachineDirectory.Recent(recent);
         _before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
@@ -187,16 +185,14 @@ internal sealed class MachinePicker
     /// <param name="title">The title.</param>
     /// <param name="current">The machine shown, which has a check, or null.</param>
     /// <param name="recent">The machines used lately, the latest first.</param>
-    /// <param name="needsRoms">Whether a machine needs ROM files that aren't there, which its row says.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal static Task<CatalogMachine?> Show(
         Panel layer,
         string title,
         CatalogMachine? current,
-        IReadOnlyList<CatalogMachine> recent,
-        Func<CatalogMachine, bool> needsRoms)
+        IReadOnlyList<CatalogMachine> recent)
     {
-        MachinePicker picker = new(layer, title, current, recent, needsRoms);
+        MachinePicker picker = new(layer, title, current, recent);
         layer.Children.Add(picker._host);
         picker.Fill();
         Dispatcher.UIThread.Post(() => picker._filter.Focus(), DispatcherPriority.Input);
@@ -294,7 +290,7 @@ internal sealed class MachinePicker
         _scroller.Offset = default;
         foreach ((PickerMachine machine, int variant) in rows)
         {
-            MachinePickerRow row = new(machine, variant, _current, showMaker: searching || _maker == Lately, _narrow, _needRoms, Close, Describe);
+            MachinePickerRow row = new(machine, variant, _current, showMaker: searching || _maker == Lately, _narrow, Close, Describe);
             _shown.Add(row);
             _list.Children.Add(row.View);
         }
@@ -329,7 +325,7 @@ internal sealed class MachinePicker
     // The machine under the pointer, or the selected one, in full at the bottom.
     private void Describe(CatalogMachine? machine) =>
         _detail.Text = (machine ?? (_focused >= 0 ? _shown[_focused].Chosen : null)) is { } described
-            ? $"{described.Label}: {described.Detail}" + (_needRoms.Contains(described) ? ". Needs its ROM files, whose folder is asked for" : "")
+            ? $"{described.Label}: {described.Detail}"
             : "No machine matches.";
 
     private void PaintMakers()

@@ -180,8 +180,8 @@ serial card for a printer, a modem or a terminal, with a 6551 and Apple's own fi
 [`SuperSerial/`](../src/Retrocore.Machines.Apple2/Roms/SuperSerial/SuperSerialCard.asm). What it sends goes to a file that
 **Record** names, held until then, and it takes what the host **sends**. The firmware sends text as the Apple keeps it,
 with bit 7 set; a `.txt` file has it clear, and a `.bin` file has the bytes as they were sent. With an ImageWriter on it
-(`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf` file for the
-pages. The printer's handshake holds the firmware up while it prints.
+(`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
+`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints.
 
 ```json
 "superSerialCards": [{ "slot": 1, "imageWriter": true }, { "slot": 2, "baud": 1200 }]
@@ -207,21 +207,24 @@ last one, but in communications mode its firmware, looking for a Control-S from 
 one other character that comes then. To send a program's lines into BASIC without losing any, turn that off first:
 Control-A `X D` at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which choose the pin for the carrier, are not
 there, since what is on the line drives it either way. The switches of its Serial Interface Card emulations can be set
-only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, without a sheet an
-ImageWriter hasn't finished.
+only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, with the sheet that is
+still in an ImageWriter.
 
 **The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
-commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`, `fx850` or
-`gemini10x`, the pages go to a file that **Record** names, as PDF, Word or text:
+commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`,
+`fx850`, `gemini10x`, `centronics779` or `dmp100`, the pages go to a file that **Record** names, as PDF, Word or text:
 
 ```json
 "grapplerCards": [{ "slot": 1, "printer": "fx80" }]
 ```
 
 `"printer": "fx80"` in the launch itself does the same: it brings a Grappler+ in slot 1, or, with `grapplerCards`, goes on
-the first card that names no `printer`. `printerSpeed` and `printerLayout` count for the printers on every card the
-launch puts in. Add Card has the card with each printer too. The card's row has two checkboxes for its
-printer, for full speed and for Word documents as printed.
+the first card that names no `printer`. `printerSpeed`, `printerLayout` and `printerDensity` count for the printers on
+every card the launch puts in. The Centronics and the DMP-100 print only text: the card has no pictures for
+them. The DMP-100 feeds the paper after the card's carriage return and again after its line feed, so lines are twice as
+far apart. `PRINT CHR$(9);"K";` leaves the line feeds out of what a program prints, but not out of the text screen that
+the `S` commands print. Add Card has the card with each printer too. The card's row has two checkboxes for its printer, for full speed and
+for Word documents as printed.
 
 A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the
 printer's own commands and the columns of dots, as a printer would get them. The card's switches 2 to 4 choose the kind,
@@ -476,8 +479,8 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
-| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
-| `printer`, `printerSpeed`, `printerLayout` | all | [One of the printers](Printers.md), `mx80`, `fx80`, `fx850` or `gemini10x`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, and `flowing` (the default) or `printed` Word documents |
+| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `fx850`, `gemini10x`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
+| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `fx850`, `gemini10x`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |

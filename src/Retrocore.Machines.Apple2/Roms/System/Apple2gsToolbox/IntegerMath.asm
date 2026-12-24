@@ -20,6 +20,11 @@ MathFunctionTable:
     .dword FIRMWARE_BANK + LongDivide - 1
     .dword FIRMWARE_BANK + FixRatio - 1
     .dword FIRMWARE_BANK + FixMul - 1
+.if ROM_VERSION = 0
+.repeat 18
+    .dword FIRMWARE_BANK + IgnoreMathCall - 1
+.endrepeat
+.else
     .dword FIRMWARE_BANK + FracMul - 1
     .dword FIRMWARE_BANK + FixDiv - 1
     .dword FIRMWARE_BANK + FracDiv - 1
@@ -38,6 +43,7 @@ MathFunctionTable:
     .dword FIRMWARE_BANK + Frac2X - 1
     .dword FIRMWARE_BANK + X2Fix - 1
     .dword FIRMWARE_BANK + X2Frac - 1
+.endif
     .dword FIRMWARE_BANK + Int2Hex - 1
     .dword FIRMWARE_BANK + Long2Hex - 1
     .dword FIRMWARE_BANK + Hex2Int - 1
@@ -51,14 +57,14 @@ MathFunctionTable:
 ;; The byte after <MathFunctionTable>.
 MathFunctionTableEnd:
 
-;; Ends a function that the set does not have, with the error $FFFF, as <IgnoreCall>. Nothing in the ROM comes here.
+;; Ends a function that the set does not have, with the error $FFFF, as <IgnoreCall>. Only ROM 00's table has it.
 ;; Out: A = $FFFF, carry = set
 .proc IgnoreMathCall
     ldx #65535
     jmp Return0::WithError
 .endproc
 
-;; IMVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
+;; IMVersion: puts the version in the caller's result: 1.0 in ROM 00, 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc IMVersion
     lda #MATH_VERSION
@@ -89,25 +95,42 @@ MathFunctionTableEnd:
     phd
     tsc
     tcd
+.if ROM_VERSION = 0
+    stz Product + 2
+.endif
     lda Multiplier
     sta Product
+.if ROM_VERSION != 0
     lda #0
+.endif
     ldy #17
     clc
 
     ;; Shifts the product down, and takes the next bit of the multiplier.
     NextBit:
+.if ROM_VERSION = 0
+    ror Product + 2
+.else
     ror a
+.endif
     ror Product
     bcc CountBit
     clc
+.if ROM_VERSION = 0
+    lda Multiplicand
+    adc Product + 2
+    sta Product + 2
+.else
     adc Multiplicand
+.endif
 
     ;; Goes on with the next bit.
     CountBit:
     dey
     bne NextBit
+.if ROM_VERSION != 0
     sta Product + 2
+.endif
     jmp Return4::PullPage
 .endproc
 
@@ -140,8 +163,8 @@ MathFunctionTableEnd:
     jmp Return4::PullPageWithError
 .endproc
 
-;; SDivide: divides an integer by another, with signs. The quotient goes toward 0, and the remainder has the
-;; dividend's sign.
+;; SDivide: divides an integer by another, with signs. The quotient goes toward 0, and the remainder has the dividend's
+;; sign. A bug of Apple's in ROM 00: for a divisor of 0 the two signs stay on the stack, so the return goes wrong.
 ;; Out: A = 0 or <ERROR_BAD_INPUT> for a divisor of 0, carry = set for an error
 .proc SDivide
     phd
@@ -193,8 +216,10 @@ MathFunctionTableEnd:
 
     ;; The divisor is 0.
     Fail:
+.if ROM_VERSION != 0
     pla
     pla
+.endif
     ldx #ERROR_BAD_INPUT
     jmp Return4::PullPageWithError
 .endproc
@@ -426,7 +451,13 @@ MathFunctionTableEnd:
     pla
     pla
     bpl Finish
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: a negative quotient becomes one too high.
+    lda #1
+.else
     lda #0
+.endif
     sec
     sbc Quotient
     sta Quotient
@@ -439,6 +470,45 @@ MathFunctionTableEnd:
     jmp Return4::PullPage
 .endproc
 
+.if ROM_VERSION = 0
+;; FixMul: multiplies two 32-bit numbers, and puts the product without its low and high 16 bits in the caller's result.
+;; Two Fixed numbers so give a Fixed.
+;;
+;; A bug of Apple's: <LongMul> takes them as positive numbers, so for a negative one the result's high word is too high
+;; by the other's low word, its fraction.
+;; Out: A = 0, carry = clear
+.proc FixMul
+    ;; The first number.
+    First = $09
+
+    ;; The second number.
+    Second = $0D
+
+    ;; The caller's result.
+    Result = $11
+
+    phd
+    tsc
+    tcd
+    pea 0
+    pea 0
+    pea 0
+    pea 0
+    pei (First + 2)
+    pei (First)
+    pei (Second + 2)
+    pei (Second)
+    ldx #TOOL_LONG_MUL
+    jsl ToolDispatcher
+    pla
+    pla
+    sta Result
+    pla
+    sta Result + 2
+    pla
+    jmp Return8::PullPage
+.endproc
+.else
 ;; FixDiv: divides a 32-bit number by another of the same kind, with signs, and puts the rounded quotient as a Fixed
 ;; in the caller's result. One that does not fit, and a divisor of 0, give the highest or the lowest Fixed.
 ;; Out: A = 0, carry = clear
@@ -691,3 +761,4 @@ MathFunctionTableEnd:
     bcs RoundUp
     bcc SetSign
 .endproc
+.endif

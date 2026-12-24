@@ -84,6 +84,14 @@ internal sealed class DiskMapPanel : DockPanel
     internal (int Index, string Name) Selected => (View.Selected, _map?.NameOf(View.Selected) ?? "");
 
     /// <summary>
+    ///  Gets whether the sectors are the disk's own (<see cref="RawDisk"/>), and not a volume's.
+    /// </summary>
+    internal bool IsRaw => _volume is RawDisk;
+
+    // Whether the selected sector is one that did not read.
+    private bool IsLost => _volume is RawDisk disk && !disk.Sectors[View.Selected].HasData;
+
+    /// <summary>
     ///  Gets what is said of the selected sector, for the tour.
     /// </summary>
     internal string Said => _said.Text ?? "";
@@ -142,12 +150,16 @@ internal sealed class DiskMapPanel : DockPanel
             SectorKind.Used => "in use, by no file",
             SectorKind.Directory => "the directory's",
             SectorKind.System => "the system's",
+            SectorKind.Blank when IsLost => "not read",
+            SectorKind.Blank => "one byte throughout",
+            SectorKind.Written => "written",
             _ => "outside the volume"
         };
 
         string name = _map.NameOf(View.Selected);
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}  ·  Enter edits it";
+        string edits = IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
+        _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {
             _bytes.Text = FilePreview.Bytes("", new MediaFile("", "", ""), _volume.ReadSector(View.Selected)).Text;

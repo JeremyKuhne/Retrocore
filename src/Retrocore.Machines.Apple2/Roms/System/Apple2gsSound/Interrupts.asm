@@ -26,10 +26,12 @@
     ror a
     and #OSCILLATORS - 1
     sta Oscillator
+.if ROM_VERSION != 0
     cmp #2 * GENERATOR_COUNT
     bcc FindGenerator
     jsl l:FIRMWARE_BANK + CallUnclaimedVector
     bra CheckInterrupt
+.endif
 
     ;; A generator has the oscillator.
     FindGenerator:
@@ -59,12 +61,14 @@
 .a16
 .i16
 
+.if ROM_VERSION != 0
 ;; Goes to <UnclaimedVector>, for the oscillators that no generator has.
 .proc CallUnclaimedVector
     .a8
     .i8
     jml UnclaimedVector
 .endproc
+.endif
 .a16
 .i16
 

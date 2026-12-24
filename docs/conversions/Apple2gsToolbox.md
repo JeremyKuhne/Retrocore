@@ -1,9 +1,9 @@
 # The Apple IIgs's Toolbox in bank $FE: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm` and its folder: all of bank `$FE` of ROMs 01 and 03. It
-has the Tool Locator, QuickDraw II, the Desk Manager, the Event Manager and the Miscellaneous, Integer Math and Text tool
-sets, and in ROM 01 SANE. ROM 03 has more of the Toolbox in other banks, each part with a source of its own. The
-Scheduler is in bank `$FF` in ROM 01, in `Apple2gsFunctions.asm`.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm` and its folder: all of bank `$FE`. It has the Tool
+Locator, QuickDraw II, the Desk Manager, the Event Manager and the Miscellaneous, Integer Math and Text tool sets, and
+in ROMs 00 and 01 SANE. ROM 03 has more of the Toolbox in other banks, each part with a source of its own. The Scheduler
+is in bank `$FF` in ROM 01, in `Apple2gsFunctions.asm`, and in ROM 00 here.
 
 | Source | What it has | Bank | Addresses |
 | --- | --- | --- | --- |
@@ -22,9 +22,9 @@ parameters, errors and records; the *Apple Numerics Manual*, second edition (198
 
 ## Decisions
 
-- N1. `ROM_VERSION` chooses between ROM 01, the default, and ROM 03. Where the two differ in a few instructions, a file
-  has both. A part that only ROM 03 has, or that it has written anew, is a file with `Rom03` in its name, or one for the
-  fast fonts. The root refuses ROM 00, which has another revision of the code.
+- N1. `ROM_VERSION` chooses ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3). Where they differ in a few instructions,
+  a file has both. A part that only ROM 03 has, or that it has written anew, is a file with `Rom03` in its name, or one
+  for the fast fonts, and ROM 00's own parts are files with `Rom00`.
 - N2. A function has the guide's name. Other routines have Retrocore's.
 - N3. A function's parameters are constants of its procedure, as their offsets on the stack or in the direct page that
   it makes of its stack frame. In QuickDraw II, which has a direct page of its own, an operand adds the bytes that the
@@ -35,8 +35,8 @@ parameters, errors and records; the *Apple Numerics Manual*, second edition (198
 ## Found in the code
 
 The ROMs in brackets are those seen to do it when the call was run, most of them in `Apple2gsToolboxTests`, and the
-others do what the documents say. The rest is from reading ROM 01's code, and what ROM 03 does otherwise is under
-[ROM 03](#rom-03).
+others do what the documents say. The rest is from reading ROM 01's code, and what the others do otherwise
+is under [ROM 00](#rom-00) and [ROM 03](#rom-03).
 
 The Tool Locator:
 
@@ -52,9 +52,9 @@ The Text tools:
 - An empty string gives the call's number as an error, such as `$1C0C`: `WriteString` and `TextWriteBlock` in ROMs 01
   and 03, and `WriteCString` in ROM 01.
 - `InitTextDev` and `CtlTextDev` with a device that does not exist do not return (ROMs 00 and 01): the first leaves a
-  word on the stack, and the second has 8-bit index registers where it needs 16-bit ones. `CtlTextDev` does the same for
-  a device with BASIC's entries. ROM 03 gives the guide's `$0C01`, but its `CtlTextDev` leaves 2 of its 4 bytes on the
-  stack.
+  word on the stack in ROM 01 and has 8-bit registers in ROM 00, and the second has 8-bit index registers where it needs
+  16-bit ones. `CtlTextDev` does the same for a device with BASIC's entries. ROM 03 gives the guide's `$0C01`, but its
+  `CtlTextDev` leaves 2 of its 4 bytes on the stack.
 - `TextReadBlock` with the count 0 reads 65,536 characters.
 - `PutCharacter` and `GetCharacter`, which all the reading and writing goes through, lose the carry of the device's
   driver, so its errors do not reach the program.
@@ -100,7 +100,7 @@ The Desk Manager:
 
 The Event Manager:
 
-- With a full queue `PostEvent` loses the oldest event (all). ROM 00 does not check the kind of the event (ROM 00).
+- With a full queue `PostEvent` loses the oldest event (all).
 - `TickCount` with a journal writes four bytes to the caller's direct page, from `$14` on.
 
 SANE:
@@ -138,6 +138,50 @@ QuickDraw II:
   high word to test its sign and does not shift it back, and the test of the low word in its negation is the wrong way
   about.
 - The error paths `SizeRegionC`, and those at `$60DA` in `InsetRgn` and at `$6330` in `MapRgn`, are never reached.
+
+### ROM 00
+
+- The drawing of ovals, arcs and rounded rectangles is not there. Their calls draw plain rectangles: `StdArc`'s vector
+  has the rectangle's routine. Only an open region gets the oval's shape. `PaintArc` and the other calls for arcs do the
+  same, `FillArc` takes its pattern's address for the rectangle's, and reads the angles there, and `FillRRect` draws the
+  frame.
+- `FillRect` and `FillPoly` take 4 bytes off the stack in place of 8 when QuickDraw II is not started. The functions
+  that need it give `$0403` then.
+- `ScrollRect` keeps no page of its own for its work. `SetSysFont` loses the direct page, and `TextBounds` reads the
+  length and the text one byte too low.
+- `CopyPixels` takes only two regions to clip with. With different modes it returns wrongly, and lines past a bank's end
+  stay in the first bank.
+- Images that cross the end of a bank are drawn wrongly.
+- `MapRgn` of a region that is a rectangle uses the pointer of the region before, and writes to `$0100`-`$0105` of the
+  program's data bank. `RectInRgn` takes its table of bits from the data bank and loses the column.
+- The cursor's width in pixels is half of the right one with 640 pixels a line, and twice as much with 320, which counts
+  for the box that shields it. The arrow takes any bit of the scan line's control byte for 640 pixels.
+- A call of the Toolbox in emulation mode is refused, with the error `$FFFF`. `TLVersion` and `TLStatus` put their
+  result one byte too low.
+- `WriteBRam` and `ReadBRam` use the program's data bank in place of the one in the pointer. `GetAbsClamp` drops its
+  results, and there is no `SysBeep`. The error for a wrong date or time is `$0001`.
+- `GetNewID` goes on from the last ID, and `DeleteID` removes all that match.
+- `PostEvent` with a kind that does not exist does not return to the program.
+- `FixMul` takes its numbers without their signs, so a negative one gets a wrong high word. `FixRatio` with a negative
+  result is 1 too high. The 18 functions after `FixMul` in the table give `$FFFF`. `SDivide` with the divisor 0 does not
+  return to the program.
+- `Munger` without new bytes leaves two addresses on the stack, and with an empty target it loses the size of the text.
+  It compares what follows the byte when a target has only one.
+- `InitTextDev` for the error output changes the hook of the normal output, and with a device that does not exist it
+  runs into a brk. The text tools write to BASIC's devices by the slot, and not by the hook.
+- SANE calls the address `$000018` itself for a halt, where the handler's address is, and not the handler. It does take
+  the exceptions from what comes back in A.
+- The Scheduler is here, `$C7B9`-`$C8F2`, with the version 1.0. A task that uses the busy word starts the queue again,
+  and one that returns with 8-bit index registers runs into the middle of an instruction.
+- The font has the version `$0100` of the record, the family 0 and no reach.
+- `FramePoly` gives half of the polygon's handle as an error when there is none.
+- `SANEStatus` gives the error `$FFFF`, and SANE's calls come back with the address of the caller's direct page in A.
+- The shift of the pen's mask turns only its first two lines, and to the wrong side. It takes each pixel as two bits
+  with 320 pixels a line too.
+- The keyboard's interrupt does not turn that of vertical blanking on.
+- `WriteString` and `TextWriteBlock` return without an error for an empty string.
+- `WriteBParam` does not return to the program after an error of the read.
+- Bold text loses the pixel right of the last one when that is in the next word.
 
 ### ROM 03
 

@@ -26,10 +26,13 @@ internal static class FloppyChanges
     /// <param name="image">The image, which is not changed.</param>
     /// <param name="format">Its format, one that <see cref="Takes"/> has.</param>
     /// <param name="change">Writes the sectors.</param>
+    /// <param name="mends">
+    ///  Whether a sector with a bad checksum may be written, which makes it a good one: only when all of its bytes are given.
+    /// </param>
     /// <returns>The new image.</returns>
     /// <exception cref="IOException">The image says that its disk is locked.</exception>
     /// <exception cref="InvalidDataException">The image cannot be written with only the change.</exception>
-    internal static byte[] Make(byte[] image, string format, Action<FloppyDisk> change)
+    internal static byte[] Make(byte[] image, string format, Action<FloppyDisk> change, bool mends = false)
     {
         FloppyDisk disk = Read(image, format);
         if (disk.IsWriteProtected) { throw new IOException($"The {format} image is locked, so it is not changed."); }
@@ -43,7 +46,7 @@ internal static class FloppyChanges
         }
 
         // A write would mark a sector with a bad checksum good, though what was read from it, such as a table, may not be.
-        List<(int Cylinder, int Side, FloppySector Sector)> bad = [.. Sectors(disk).Where(sector => sector.Sector.CrcError)];
+        List<(int Cylinder, int Side, FloppySector Sector)> bad = mends ? [] : [.. Sectors(disk).Where(sector => sector.Sector.CrcError)];
         change(disk);
         foreach ((int cylinder, int side, FloppySector sector) in bad.Where(sector => !sector.Sector.CrcError))
         {
@@ -52,8 +55,8 @@ internal static class FloppyChanges
 
         byte[] changed = format switch
         {
-            "DMK" => DmkFormat.Patch(disk, image),
-            "JV3" => Jv3Format.Patch(disk, image),
+            "DMK" => DmkFormat.Patch(disk, image, mends),
+            "JV3" => Jv3Format.Patch(disk, image, mends),
             _ => Encode(disk, image, format)
         };
 

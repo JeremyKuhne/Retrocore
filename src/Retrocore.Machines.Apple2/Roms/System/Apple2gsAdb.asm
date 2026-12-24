@@ -16,17 +16,17 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
-;; ROM 03 has this at $D6B2-$DBDE of bank $FC, without Apple2gsAdb/Reset.asm. ROM 00 has another version, which this
-;; source does not build.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. The address ranges here and at the top of the files are ROM
+;; 01's. ROM 00 has this at $8000-$86CB of bank $FF, and ROM 03 at $D6B2-$DBDE of bank $FC, without
+;; Apple2gsAdb/Reset.asm.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that every build assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest test checks.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The firmware runs in native mode with 8-bit registers.

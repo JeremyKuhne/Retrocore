@@ -115,6 +115,14 @@
     jsl ClearForMessage
     plp
     xce
+.if ROM_VERSION = 0
+
+    ; Puts the switches back.
+    pla
+    sta StateRegister
+    pla
+    sta SlotRomSelect
+.endif
     ldx #MESSAGE_IO_ERROR
     lda DiskError
     bne CheckNoDrive
@@ -132,14 +140,18 @@
     bne Print
     ldx #MESSAGE_CHECK_STARTUP
 
-    ;; Prints the message, and puts the switches back.
+    ;; Prints the message.
     Print:
     txa
     jsr PrintMessage
+.if ROM_VERSION != 0
+
+    ; Puts the switches back.
     pla
     sta StateRegister
     pla
     sta SlotRomSelect
+.endif
 
     ;; The caller's mode, and the carry.
     Return:
@@ -170,8 +182,12 @@ START_CALL_SIZE = * - StartCall
     jsr SaveZeroPage
     lda l:SpeedRegister
     pha
+.if ROM_VERSION = 0
+    lda #SPEED_FAST | SPEED_MOTORS & ~SPEED_SLOT_6_MOTOR
+.else
     and #<(~SPEED_SLOT_6_MOTOR)
     ora #SPEED_FAST
+.endif
     sta SpeedRegister
     phb
 .if ROM_VERSION = 3

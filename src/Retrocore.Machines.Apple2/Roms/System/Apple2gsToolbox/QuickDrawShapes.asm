@@ -1,6 +1,9 @@
 ; retrocore: style=strict
 ;; Rectangles and lines ($224B-$26A8).
 
+.if ROM_VERSION = 0
+.include "QuickDrawRectanglesRom00.asm"
+.else
 ;; FrameRect: draws the frame of a rectangle with the pen.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc FrameRect
@@ -398,6 +401,7 @@
 .if ROM_VERSION = 3
 .include "QuickDrawBoxRom03.asm"
 .endif
+.endif
 
 ;; Returns to the caller's caller when the pen is hidden.
 .proc ReturnIfPenHidden
@@ -441,6 +445,7 @@
     rtl
 .endproc
 
+.if ROM_VERSION != 0
 ;; Finds the address of the line <ShapeTop> in the image, and makes its bank the data bank, which the caller keeps.
 ;; Out: LineNumber = the line, LinePlace = the address of the line
 .proc FindFirstLine
@@ -614,6 +619,7 @@
     plb
     rts
 .endproc
+.endif
 
 ;; LineTo: draws a line from the pen to a point, and leaves the pen there.
 ;; Out: A = 0 or the error, carry = set for an error
@@ -624,7 +630,7 @@
     ;; The column of the end.
     NewColumn = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
     jsr ReadPenPlace
     lda NewLine,s
     sta ShapeBottom
@@ -650,7 +656,7 @@
     ;; The distance to the right.
     Across = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
     jsr ReadPenPlace
     lda ShapeTop
     clc
@@ -809,8 +815,7 @@
     clc
     adc PenWidth
     sta SpanRight + 2
-    pha
-    pha
+    PushRoom
     lda EndLeft
     sec
     sbc StartLeft
@@ -842,8 +847,7 @@
     pha
     pha
 .else
-    pha
-    pha
+    PushRoom
     lda PenHeight
 .endif
     pha
@@ -1023,8 +1027,7 @@
 
     ; Moves the edges by the lines that do not show.
     sbc StartTop
-    pha
-    pha
+    PushRoom
     pha
     pea 0
     pei (LineSlope + 2)
@@ -1050,16 +1053,48 @@
 
     ;; The part that shows becomes the limits.
     DrawLines:
+.if ROM_VERSION = 0
+    ; <FindFirstOffset> in line.
+    lda ShapeTop
+    sta LineNumber
+    sec
+    sbc BoundsTop
+    PushRoom
+    pha
+    lda PortRowBytes
+    pha
+    ldx #TOOL_MULTIPLY
+    jsl ToolDispatcher
+    plx
+    pla
+    lda PortImage
+    sta LinePlace
+    phb
+    lda PortImage + 1
+    sta 0,s
+    plb
+.else
     jsr FindFirstLine
+.endif
     lda ShapeLeft
     sta StartLeft
     lda ShapeBottom
     sta EndTop
     lda ShapeRight
     sta EndLeft
+.if ROM_VERSION = 0
+    txa
+
+    ;; Goes to the line's address, by the bytes in A.
+    MoveDown:
+    clc
+    adc LinePlace
+    sta LinePlace
+.else
 
     ; Nothing uses this.
     txa
+.endif
 
 .if ROM_VERSION = 3
     plp
@@ -1087,7 +1122,11 @@
     cmp ShapeRight
     bpl LineDone
     jsl FindEdgesVector
+.if ROM_VERSION = 0
+    PickPattern
+.else
     jsr PickPatternLine
+.endif
     jsl NextTwoScansVector
     jsl DrawSlabVector
 
@@ -1112,8 +1151,13 @@
     lda SpanRight + 2
     adc LineSlope + 2
     sta SpanRight + 2
+.if ROM_VERSION = 0
+    lda PortRowBytes
+    jmp MoveDown
+.else
     jsr NextImageLine
     jmp NextLine
+.endif
 
     ;; Has all lines.
     Finish:

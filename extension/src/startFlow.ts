@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
+import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -373,7 +373,8 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
     const options: Setup["options"] = {};
     for (const choice of machine.choices) {
         const option = choice.option === "rom" ? "revision" : choice.option;
-        const value = configuration[option];
+        // A Macintosh's printer can be in its former option, imageWriter.
+        const value = option === "printer" && hasPrinter(configuration) ? settingValue(choice, configuration) : configuration[option];
         if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") continue;
         // A setup's default is the choice's, except the Model I's memory and Expansion Interface, which follow its ROM,
         // an Atari's BASIC, which an XL's or XE's executable leaves off, and an IMSAI's caps lock, which its software
@@ -436,8 +437,9 @@ export function describeSetup(setup: Setup): string {
     if (setup.path !== undefined) parts.push(fileName(setup.path));
     if (setup.dos !== undefined) parts.push(`DOS ${setup.dos}`);
     for (const [option, value] of Object.entries(setup.options)) {
-        // The ROM's revision is the ROM choice's.
-        const choice = machine.choices.find(candidate => candidate.option === (option === "revision" ? "rom" : option));
+        // The ROM's revision is the ROM choice's, and a Macintosh's former imageWriter the printer's.
+        const name = option === "revision" ? "rom" : option === "imageWriter" ? "printer" : option;
+        const choice = machine.choices.find(candidate => candidate.option === name);
         const shown = choice === undefined ? value : settingValue(choice, setupConfiguration(setup));
         const label = choice?.values.find(candidate => candidate.value === shown)?.label ?? String(value);
         parts.push(`${choice?.label ?? option}: ${label}`);

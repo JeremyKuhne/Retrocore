@@ -27,8 +27,8 @@ public class MacPrintingTests
     public void HandshakeReachesThePort()
     {
         MacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
-        bus.ConnectImageWriter();
-        Action again = bus.ConnectImageWriter;
+        bus.ConnectPrinter(Printer());
+        Action again = () => bus.ConnectPrinter(Printer());
         again.Should().Throw<InvalidOperationException>();
         bus.PrinterPort.Send((byte)'!');
         for (int count = 0; count < ImageWriter.BufferSize; count++)
@@ -48,14 +48,18 @@ public class MacPrintingTests
 
     /// <summary>
     ///  System 4.1's TeachText prints its Read Me with the ImageWriter driver, version 2.6, in Draft quality: the
-    ///  printer's own characters, at the places of the screen's words.
+    ///  printer's own characters, at the places of the screen's words. Both printers put them there.
     /// </summary>
+    /// <param name="model">The printer.</param>
     [TestMethod]
     [TestCategory("Conformance")]
-    public void TeachTextPrintsItsReadMe()
+    [DataRow(ImageWriterModel.ImageWriter)]
+    [DataRow(ImageWriterModel.ImageWriter2)]
+    public void TeachTextPrintsItsReadMe(ImageWriterModel model)
     {
         MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
-        machine.Bus.ConnectImageWriter();
+        ImageWriter printer = Printer(model);
+        machine.Bus.ConnectPrinter(printer);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-tools-2.0.img"));
         RunFor(machine, 35);
 
@@ -79,8 +83,7 @@ public class MacPrintingTests
         RunFor(machine, 0.5);
         Click(machine, 450, 64);
 
-        ImageWriter printer = machine.Bus.ImageWriter ?? throw new InvalidOperationException("No printer.");
-        for (int second = 0; second < 90 && printer.Device.Held.IsEmpty; second++)
+        for (int second = 0; second < 90 && printer.Device.TakeContents("PDF").Length == 0; second++)
         {
             RunFor(machine, 1);
         }
@@ -88,12 +91,26 @@ public class MacPrintingTests
         // The document's first line of text, "When you find", is a line of 34/144 inch and two of 32 down. Each word
         // starts at a place at 10 to the inch, in characters at 15: here the W and the h.
         ImageWriterPage page = ImageWriterPage.Read(printer, 0);
+        if (model == ImageWriterModel.ImageWriter2)
+        {
+            // The driver knows the printer by its answer, and first rolls the paper back by 76/144 inch and on by 18. The
+            // characters are the draft's, with 12 columns in the width of 8 dots.
+            const int SecondLine = 34 + 32 + 32 - 76 + 18;
+            const int HalfColumns = 2880;
+            page.Starts(SecondLine, 0, HalfColumns).Should().StartWith([27, 27 + 16, 27 + 24]);
+            page.Starts(SecondLine, 6, HalfColumns).Should().StartWith([27 + 2, 27 + 14, 27 + 24, 27 + 38]);
+            return;
+        }
+
         const int Line = 34 + 32 + 32;
         const int Condensed = 960;
         List<int> top = page.Starts(Line, 0, Condensed);
         top.Should().StartWith([9, 15, 18], "the W has a dot on each side, and the h one");
         page.Starts(Line, 6, Condensed).Should().StartWith([10, 14, 18, 22]);
     }
+
+    private static ImageWriter Printer(ImageWriterModel model = ImageWriterModel.ImageWriter) =>
+        new((long)MacintoshMachine.ClocksPerSecond, model);
 
     private static void RunFor(MacintoshMachine machine, double seconds) =>
         machine.Run((ulong)(seconds * MacintoshMachine.ClocksPerSecond));

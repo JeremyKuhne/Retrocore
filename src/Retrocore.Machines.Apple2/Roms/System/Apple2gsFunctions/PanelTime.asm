@@ -5,9 +5,24 @@
 ;; Panel runs.
 ;; Out: carry = clear, as the interrupt is dealt with
 .proc ShowTimeEachSecond
+.if ROM_VERSION = 0
+    sep #%01000000
+    jsr RestoreScreenHoles::Copy
+    rep #%00110000
+    .a16
+    .i16
+    lda TextBase
+    pha
+    lda CursorColumn
+    pha
+    sep #%00110000
+    .a8
+    .i8
+.else
     jsr SaveScreenHoles
     pei (TextBase)
     pei (CursorColumn)
+.endif
     ldx Panel::Screen
 .if ROM_VERSION = 3
     bmi RestoreCursor
@@ -37,12 +52,18 @@
     sep #%00110000
     .a8
     .i8
+.if ROM_VERSION = 0
+    clv
+    jsr RestoreScreenHoles::Copy
+.else
     jsr RestoreScreenHoles
+.endif
     stz VgcInterruptsOff
     clc
     rtl
 .endproc
 
+.if ROM_VERSION != 0
 ;; Saves sixteen of text page one's screen holes in page zero, slot 0's and slot 3's: $0478, $04F8 and the same in the
 ;; pages up to $07F8, and the four pairs that start at $047B.
 ;;
@@ -52,12 +73,16 @@
     .byte BVC_OPCODE
     ; Falls into RestoreScreenHoles.
 .endproc
+.endif
 
-;; Puts back the screen holes that <SaveScreenHoles> saved.
+;; Puts back the saved screen holes: sixteen of text page one's, slot 0's and slot 3's. They are at $0478, $04F8 and the
+;; same places in the pages up to $07F8, and in the four pairs that start at $047B. ROM 00 always comes in at `Copy`.
 ;; Entry:
 ;;   Copy = saves them with the overflow flag set, and puts them back with it clear
 .proc RestoreScreenHoles
+.if ROM_VERSION != 0
     clv
+.endif
 
     ;; Saves them with the overflow flag set, and puts them back with it clear.
     Copy:

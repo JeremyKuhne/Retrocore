@@ -1,10 +1,10 @@
 # The Apple IIgs's AppleTalk code: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm` and its folder: the protocols of the network, in ROM
-01's bank `$FF`, `$1C00`-`$3DFF`, and in ROM 03's bank `$FD`, `$D8F0`-`$FFFF`. It is written by the SDK from the ROM's
-bytes; no Apple listing of it is known.
-`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsAppleTalkTests` makes most
-of the calls in the ROMs, reads the packets that go out, and puts other nodes' packets in the firmware's queue.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm` and its folder: the protocols of the network, in bank
+`$FF` of ROMs 00 and 01, `$1C00`-`$3DFF`, and in ROM 03's bank `$FD`, `$D8F0`-`$FFFF`. It is written by the SDK from the
+ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it
+is there. `Apple2gsAppleTalkTests` makes most of the calls in the ROMs, reads the packets that go out, and puts other
+nodes' packets in the firmware's queue.
 
 Documents: the *AppleShare Programmer's Guide for the Apple II* (1990), chapter 3, for the calls, their lists and the
 errors; *Inside AppleTalk* for the protocols and their packets; Apple's *AppleTalk* paper for the Apple II (preliminary,
@@ -12,8 +12,8 @@ errors; *Inside AppleTalk* for the protocols and their packets; Apple's *AppleTa
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code. ROM 03 has the datagrams and the names first.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`. ROM 03 has the datagrams and the names first.
 - N2. The routines have Retrocore's names. A call's comment starts with Apple's.
 - N3. A list is an entry of the firmware's own linked lists while its call runs, so the offsets in a list are named once
   for the calls that share them: `RequestSocket` is a request's, a listener's, a response's and a transaction's.
@@ -21,7 +21,8 @@ errors; *Inside AppleTalk* for the protocols and their packets; Apple's *AppleTa
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 What differs from the guide:
 
@@ -88,6 +89,12 @@ ROM 03:
 - `LAPWrite` refuses a kind of packet that is 0 or one of the link's own, but leaves the network's work held then.
 - `StartFromNetwork` takes the wrong byte for the slot when no server answers: 0, and not the slot's page.
 - A packet of the link's own that answers another goes out without the pulse and the wait that start a frame.
+
+### ROM 00
+
+- The packets that wait are at `$E1F880`, and not at `$E1E000`.
+- An enquiry for a node's number looks before each frame whether the number is known to be another node's; the later
+  ROMs look after it.
 
 ## Not checked
 

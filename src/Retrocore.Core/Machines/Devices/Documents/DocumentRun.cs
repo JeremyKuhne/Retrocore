@@ -13,4 +13,5 @@ namespace Retrocore.Machines.Devices.Documents;
 ///  How wide the space of each character is, or a blank's when they have their own, in the paper's columns.
 /// </param>
 /// <param name="Face">Which of the printer's faces it is in.</param>
-internal readonly record struct DocumentRun(string Text, PrintedStyles Styles, int Width, int Face);
+/// <param name="Ink">The inks it is printed in.</param>
+internal readonly record struct DocumentRun(string Text, PrintedStyles Styles, int Width, int Face, PrinterInk Ink);

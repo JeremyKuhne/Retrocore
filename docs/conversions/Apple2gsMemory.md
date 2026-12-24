@@ -1,8 +1,8 @@
 # The Apple IIgs's Memory Manager, RAM disk and Memory Peeker: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm` and its folder: the Toolbox's tool set 2, the disk in RAM
-that SmartPort uses, and the Memory Peeker desk accessory: ROM 01's bank `$FF`, `$0000`-`$1BFF`, and ROM 03's bank
-`$FC`, `$0000`-`$1AE6`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
+that SmartPort uses, and the Memory Peeker desk accessory: bank `$FF` of ROMs 00 and 01, `$0000`-`$1BFF`, and ROM 03's
+bank `$FC`, `$0000`-`$1AE6`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
 `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsMemoryToolTests` calls the
 tools in the ROMs, through the Toolbox's dispatcher, and `Apple2gsSmartPortFirmwareTests` reads the RAM disk's
 directories.
@@ -14,14 +14,15 @@ routines that run when memory is short.
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`.
 - N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
 - N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last part has what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 The Memory Manager:
 
@@ -76,3 +77,14 @@ ROM 03:
   there. It keeps the same for blocks that cannot move, but no search uses it.
 - The Memory Peeker prints the gaps between blocks on lines of their own. A key stops the list and starts it again, and
   Escape ends it.
+
+### ROM 00
+
+- The reset puts no handle in the free list as `DropHandles` unlinks it, so the handles of the programs before are lost.
+- The reset's test of a handle that `MarkHandles` marked looks at the wrong half of its owner. When a table of handles
+  has none of the system's, the table should go too, but the code marks its second handle in place of its own. So it
+  goes only when its own owner is a program's, and one that was made for a block of the system's stays.
+- A handle's purge level stays on while `SetHandleSize` looks for room. As nothing is purged for that, it does no harm.
+- A new table of handles has the owner of the block that needed it.
+- A call to the RAM disk clears the low byte of the count of bytes that it gives.
+- `MMShutDown` does nothing.

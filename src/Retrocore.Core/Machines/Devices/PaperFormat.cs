@@ -51,6 +51,15 @@ public sealed class PaperFormat
     public required int LeftEdge { get; init; }
 
     /// <summary>
+    ///  Gets the row of the first line on a sheet that is loaded or fed to: half an inch down, unless it is given.
+    /// </summary>
+    public int FirstRow
+    {
+        get => field != 0 ? field : RowsPerInch / 2;
+        init;
+    }
+
+    /// <summary>
     ///  Gets how many rows below a pin the next one is.
     /// </summary>
     public required int PinRows { get; init; }

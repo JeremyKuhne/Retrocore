@@ -1582,7 +1582,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task StartMachine()
     {
         CatalogMachine? picked = await _window.PickMachine("Start Machine", _session.CatalogMachine, RecentMachines());
-        if (picked is not { } chosen || !await RomsFor(MachineCatalog.Configuration(chosen))) { return; }
+        if (picked is not { } chosen) { return; }
 
         // What it starts with: itself, or a file of the kind it takes, as the extension's second quick pick asks.
         IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(chosen);

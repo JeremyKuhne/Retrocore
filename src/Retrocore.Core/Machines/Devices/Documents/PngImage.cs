@@ -8,7 +8,7 @@ using System.IO.Compression;
 namespace Retrocore.Machines.Devices.Documents;
 
 /// <summary>
-///  Writes a black and white picture as a PNG file, from the <i>PNG Specification</i>, third edition (W3C).
+///  Writes a printer's picture as a PNG file, from the <i>PNG Specification</i>, third edition (W3C).
 /// </summary>
 internal static class PngImage
 {
@@ -23,32 +23,46 @@ internal static class PngImage
     /// <param name="width">Its width in pixels.</param>
     /// <param name="height">Its height in pixels.</param>
     /// <returns>The file.</returns>
-    internal static byte[] Write(ReadOnlySpan<byte> dots, int width, int height)
+    internal static byte[] Write(ReadOnlySpan<byte> dots, int width, int height) =>
+        Write(dots, width, height, bits: 1, palette: [0xFF, 0xFF, 0xFF, 0, 0, 0]);
+
+    /// <summary>
+    ///  Writes a picture in the ribbon's colors.
+    /// </summary>
+    /// <param name="inks">
+    ///  Its rows from the top, two pixels to a byte, the left one the high half: the <see cref="PrinterInk"/> there.
+    /// </param>
+    /// <param name="width">Its width in pixels.</param>
+    /// <param name="height">Its height in pixels.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] WriteInks(ReadOnlySpan<byte> inks, int width, int height) =>
+        Write(inks, width, height, bits: 4, PrinterInks.Palette);
+
+    private static byte[] Write(ReadOnlySpan<byte> pixels, int width, int height, int bits, ReadOnlySpan<byte> palette)
     {
         using MemoryStream file = new();
         file.Write([0x89, .. "PNG\r\n"u8, 0x1A, 0x0A]);
 
-        // One bit a pixel, in two colors: white, which is clear so that a picture doesn't hide characters under it, and
-        // black.
+        // The palette's first color is the paper's, which is clear so that a picture doesn't hide characters under it.
         Span<byte> header = stackalloc byte[HeaderLength];
         header.Clear();
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
-        header[8] = 1;
+        header[8] = (byte)bits;
         header[9] = 3;
         WriteChunk(file, "IHDR"u8, header);
-        WriteChunk(file, "PLTE"u8, [0xFF, 0xFF, 0xFF, 0, 0, 0]);
+        WriteChunk(file, "PLTE"u8, palette);
         WriteChunk(file, "tRNS"u8, [0]);
 
         // Each row starts with its filter, none.
-        int stride = (width + 7) / 8;
+        int stride = ((width * bits) + 7) / 8;
         using MemoryStream data = new();
         using (ZLibStream deflater = new(data, CompressionLevel.Optimal, leaveOpen: true))
         {
             for (int row = 0; row < height; row++)
             {
                 deflater.WriteByte(0);
-                deflater.Write(dots.Slice(row * stride, stride));
+                deflater.Write(pixels.Slice(row * stride, stride));
             }
         }
 

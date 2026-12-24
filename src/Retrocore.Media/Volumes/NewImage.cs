@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
@@ -17,7 +18,8 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  Makes images of formatted disks: empty, or with the system of another disk, so that they start their machine.
+///  Makes images of formatted disks: empty, or with the system of another disk, so that they start their machine; and of
+///  disks for a machine to format.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,7 +41,7 @@ public static class NewImage
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
-    ///  Gets the kinds of disk that it makes.
+    ///  Gets the kinds of formatted disk that it makes.
     /// </summary>
     public static IReadOnlyList<NewImageKind> Kinds { get; } =
     [
@@ -75,6 +77,17 @@ public static class NewImage
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
         new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
+    ];
+
+    /// <summary>
+    ///  Gets the kinds of disk that it makes with nothing written on them, for their machines to format.
+    /// </summary>
+    public static IReadOnlyList<NewImageKind> Unformatted { get; } =
+    [
+        new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
+        new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64"], Boots: false),
+        new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
+        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -124,6 +137,7 @@ public static class NewImage
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
+                    _ when Unformatted.Contains(kind) => "An unformatted disk has no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
                 },
                 nameof(system));
@@ -163,6 +177,10 @@ public static class NewImage
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
+            "blank-apple2" => WozDisk.CreateBlank().Export(),
+            "blank-commodore" => G64Format.Write(CommodoreDisk.Blank()),
+            "blank-floppy" => UnformattedDmk(),
+            "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
 
@@ -365,6 +383,24 @@ public static class NewImage
         ".imd" => ImdFormat.Encode(disk).Bytes,
         _ => DmkFormat.Write(disk)
     };
+
+    // Two sides of 80 tracks, each as long as a double-density one, with no sectors.
+    private static byte[] UnformattedDmk()
+    {
+        const int Header = 16;
+        const int Tracks = 80;
+        const int TrackLength = 0x1900;
+        byte[] image = new byte[Header + (Tracks * 2 * TrackLength)];
+        image[1] = Tracks;
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(2), TrackLength);
+        return image;
+    }
+
+    private static byte[] EmptyBlocks(int kilobytes, string extension)
+    {
+        byte[] blocks = new byte[kilobytes * 1024];
+        return extension == ".2mg" ? TwoMg(blocks) : blocks;
+    }
 
     private static string OneOf(IReadOnlyList<string> names) =>
         names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} or {names[^1]}";

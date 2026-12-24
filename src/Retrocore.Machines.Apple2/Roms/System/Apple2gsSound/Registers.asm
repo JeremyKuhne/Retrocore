@@ -14,7 +14,9 @@ SoundRoutines:
     .dword FIRMWARE_BANK + GeneratorOscillators
     .dword FIRMWARE_BANK + OscillatorGenerators
     .dword FIRMWARE_BANK + GeneratorBlocks
+.if ROM_VERSION != 0
     .dword FIRMWARE_BANK + StopAddressStep
+.endif
 
 ;; Reads a register of the sound chip. A program calls it by <SoundRoutines>. <SoundData> gives what the read before it
 ;; asked for, so it reads twice.
@@ -72,11 +74,17 @@ SoundRoutines:
 .proc SelectSoundMemory
     .a8
     pha
+.if ROM_VERSION != 0
     rep #%00100000
     .a16
+.endif
     txa
+
+    ; In ROM 00 A is 8 bits wide, so the address's high byte stays as it was.
     sta l:SLOW_BANK + SoundAddress
+.if ROM_VERSION != 0
     sep #%00100000
+.endif
     .a8
     lda #SOUND_MEMORY | SOUND_ADDRESS_STEP
     bra SetControl
@@ -97,6 +105,7 @@ SoundRoutines:
 .endproc
 .a16
 
+.if ROM_VERSION != 0
 ;; Has <SoundAddress> stay where it is after a byte.
 .proc StopAddressStep
     .a8
@@ -106,6 +115,7 @@ SoundRoutines:
     sta l:SLOW_BANK + SoundControl
     rtl
 .endproc
+.endif
 .a16
 
 ;; The first oscillator of each generator; the second comes after it. The last one is of the system's two oscillators.
@@ -121,6 +131,7 @@ OscillatorGenerators:
 GeneratorBlocks:
     .byte $00, $10, $20, $30, $40, $50, $60, $70, $80, $90, $A0, $B0, $C0, $D0, $E0
 
+.if ROM_VERSION != 0
 ;; Fills the sound RAM with <SOUND_ZERO>, from address 0. The count of bytes comes from X, which <BootSoundTools> does
 ;; not set: X is 0 for all 64 KB, and otherwise the last X bytes stay.
 ;; In: X = 0 less the count of bytes
@@ -145,6 +156,7 @@ GeneratorBlocks:
     .a16
     rts
 .endproc
+.endif
 
 ;; `ReadRamBlock`: copies bytes of the sound RAM to the machine's memory.
 ;; The stack has the memory's address, the sound RAM's address and the count of bytes. The page zero is on the stack

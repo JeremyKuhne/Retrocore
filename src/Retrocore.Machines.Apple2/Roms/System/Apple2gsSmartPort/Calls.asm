@@ -8,8 +8,23 @@
 ;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
 ;; Out: DBR = $E1, or 0 after a start's message
 .proc SmartPortCall
+.if ROM_VERSION = 0
+
+    ; The direct page is page zero. A and the flags stay.
+    php
+    xba
     phk
     plb
+    pea 0
+    pld
+    lda #SMARTPORT_TRIES
+    sta SmartPortTries
+    xba
+    plp
+.else
+    phk
+    plb
+.endif
     bcc RunCall
     jmp StartFromDisk
 .endproc
@@ -18,8 +33,8 @@
 ;; on to <ControllerCall> for unit 0 and to <UnitCall> for a device.
 ;;
 ;; A SmartPort call has its command after the jsr, then the address of its list, 2 bytes or an extended call's 4. ProDOS
-;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but in ROM 01
-;; a SmartPort call has changed <ListPointer>'s 4 bytes before it is saved.
+;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but in ROM 00 and
+;; ROM 01 a SmartPort call has changed <ListPointer>'s 4 bytes before it is saved.
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error
 ;; Out: X, Y = the count of bytes given, or of blocks for ProDOS's status, low byte first
@@ -33,7 +48,7 @@
     ; The return address is the last byte of the jsr. It goes on by 3 bytes, or by 5 for an extended call.
     rep #%00100000
     .a16
-    lda 7,s
+    lda CALLER_RETURN,s
     sta ReturnedCounts
     sta ListPointer
     stz ListPointer + 2
@@ -52,8 +67,8 @@
     eor #STATUS_ZERO
     clc
     adc #3
-    adc 7,s
-    sta 7,s
+    adc CALLER_RETURN,s
+    sta CALLER_RETURN,s
     sep #%00100000
     .a8
 .endif
@@ -714,11 +729,13 @@
 ;; In: Parameters = the list from its third byte
 ;; Out: BufferPointer = the buffer, with bank 0, and the rest from <DeviceParameters>, with zeros after them
 .proc MoveParameters
+.if ROM_VERSION != 0
     lda Command
     cmp #COMMAND_READ
     bcs Move
     stz DeviceParameters + 4
     stz DeviceParameters + 5
+.endif
 
     ;; The buffer goes back by 5 bytes, and the rest by 1.
     Move:
@@ -728,15 +745,25 @@
     sta BufferPointer
     lda Parameters + 2
     sta DeviceParameters
+.if ROM_VERSION = 0
+    sep #%00110000
+    .a8
+    lda Parameters + 4
+    sta DeviceParameters + 2
+    stz DeviceParameters + 3
+.else
     lda Parameters + 4
     sta DeviceParameters + 2
     lda Parameters + 5
     sta DeviceParameters + 3
     sep #%00110000
     .a8
+.endif
     stz BufferTop
     stz BufferPointer + 2
+.if ROM_VERSION != 0
     stz DeviceParameters + 5
+.endif
     rts
 .endproc
 

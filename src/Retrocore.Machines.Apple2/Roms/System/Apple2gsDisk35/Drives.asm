@@ -4,7 +4,7 @@
 ;; A drive has sixteen registers, chosen by the phase lines CA0 to CA2 and the head line. A command is a register
 ;; strobed with LSTRB, phase 3; a sense line is a register read as bit 7 of the IWM's status.
 
-;; Moves the head to a track. In ROM 01 nothing calls this. Falls into <MoveHead>.
+;; Moves the head to a track. In ROM 00 and ROM 01 nothing calls this. Falls into <MoveHead>.
 ;; In: A = the track
 .proc SeekTrack
     sta a:Track
@@ -16,7 +16,8 @@
     jml SeekHook
 .endproc
 
-;; Moves the head to <Track>, from track 0 when the drive's track is not known. ROM 01 starts the motor for it.
+;; Moves the head to <Track>, from track 0 when the drive's track is not known. ROM 00 and ROM 01 start the motor for
+;; it.
 ;; Out: TrackSectors = the count of sectors on the track
 ;; Out: carry = set when the head did not get to track 0
 .proc SeekDefault
@@ -369,10 +370,10 @@
 
 ;; Checks that the drive has a disk, that it is the same one, and that it can be written.
 ;; In: carry = set to write
-;; Out: SenseLines = the three lines of <DiskLines>: bit 7 set when the disk can be written, bit 6 without a disk, and
-;;   bit 5 when it was switched
-;; Out: carry = set for an error, with <ERROR_OFFLINE>, <ERROR_DISK_SWITCHED> for an extended call but Status, or
-;;   <ERROR_WRITE_PROTECTED>
+;; Out: SenseLines = the lines of <DiskLines>: bit 7 set when the disk can be written, bit 6 without a disk, and after
+;;   ROM 00 bit 5 when it was switched
+;; Out: carry = set for an error, with <ERROR_OFFLINE>, <ERROR_DISK_SWITCHED> for an extended call but, after ROM 00,
+;;   Status, or <ERROR_WRITE_PROTECTED>
 .proc CheckDisk
     php
     ldx #DISK_LINES - 1
@@ -388,7 +389,16 @@
     plp
     lda #ERROR_OFFLINE
     bit SenseLines
+.if ROM_VERSION = 0
+    bvc CheckSwitch
+    brl SetError
+
+    ;; There is a disk.
+    CheckSwitch:
+    jsr CheckSwitched
+.endif
     bvs Failed
+.if ROM_VERSION != 0
     php
     lda Command
     beq CheckProtection
@@ -406,6 +416,7 @@
     ;; A read has no more to check.
     CheckProtection:
     plp
+.endif
     bcc Return
     bmi Good
     lda #ERROR_WRITE_PROTECTED
@@ -425,8 +436,12 @@
 
 ;; The lines that <CheckDisk> reads, last first.
 DiskLines:
+.if ROM_VERSION = 0
+    .byte SENSE_WRITE_ENABLED, SENSE_NO_DISK
+.else
     .byte SENSE_WRITE_ENABLED, SENSE_NO_DISK, SENSE_SWITCHED
-.assert * - DiskLines = DISK_LINES, "There are three lines."
+.endif
+.assert * - DiskLines = DISK_LINES, "There is a byte for each line."
 .endif
 
 .if ROM_VERSION = 3
@@ -465,6 +480,12 @@ DiskLines:
 ;; In: Drive = the drive
 ;; Out: X = the drive, if the motor was off
 .proc StartMotor
+.if ROM_VERSION = 0
+    lda #UNREAD_TIME_1
+    sta a:UnreadTimes
+    lda #UNREAD_TIME_2
+    sta a:UnreadTimes + 1
+.endif
     lda #SENSE_MOTOR_OFF
     jsr SenseLine
     bpl Return

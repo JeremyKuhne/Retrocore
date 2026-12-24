@@ -11,7 +11,8 @@ namespace Retrocore.Tests;
 ///  A language client that keeps the diagnostics the workspace publishes, by document, with the hints that fade the
 ///  lines conditional assembly left out kept apart (<see cref="Inactive"/>).
 /// </summary>
-internal sealed class RecordingLanguageClient : ILanguageClient
+/// <param name="published">What to call as each document's diagnostics are published, or null.</param>
+internal sealed class RecordingLanguageClient(Action? published = null) : ILanguageClient
 {
     private readonly ConcurrentDictionary<string, List<Diagnostic>> _published = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, List<Diagnostic>> _inactive = new(StringComparer.OrdinalIgnoreCase);
@@ -22,6 +23,7 @@ internal sealed class RecordingLanguageClient : ILanguageClient
         List<Diagnostic> all = [.. diagnostics];
         _inactive[uri.Text] = [.. all.Where(IsInactive)];
         _published[uri.Text] = [.. all.Where(diagnostic => !IsInactive(diagnostic))];
+        published?.Invoke();
     }
 
     /// <summary>

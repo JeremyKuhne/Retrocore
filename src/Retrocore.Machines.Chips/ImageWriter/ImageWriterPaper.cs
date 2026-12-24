@@ -12,9 +12,10 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   The paper starts with its first sheet's top edge half an inch above the head's top wire: the three lines below the
-///   perforation that the manual has its pages of 60 lines start at, and where the Macintosh's pages expect it. The 8
-///   inches that the head prints on are in the middle of the paper's 8.5. A sheet is torn off, and goes into the file,
-///   once it has passed the head and either something is printed on a later one or the printer is idle.
+///   perforation that the manual has its pages of 60 lines start at, and where the Macintosh's pages expect it. The
+///   ImageWriter II's starts an inch above, with its edge under the paper bail, as the <i>ImageWriter II Owner's Guide</i>
+///   has it loaded for tearing sheets off; the Macintosh first rolls it back by about half an inch. The 8 inches that the head prints on are in the middle of
+///   the paper's 8.5. A sheet is torn off, and goes into the file, once it has passed the head and either something is printed on a later one or the printer is idle.
 ///  </para>
 ///  <para>
 ///   The grid has 432 rows and columns to the inch, so that the paper's steps, 1/144 inch, are 3 of them and the wires,
@@ -35,14 +36,10 @@ internal static class ImageWriterPaper
     internal const int Wires = 9;
 
     /// <summary>
-    ///  How far down the first sheet the head's top wire starts, in the paper's steps.
+    ///  How many parts the head's 8 inches have, for the places of dots: a whole number for each pitch's, and for a half
+    ///  and two thirds of one, which the ImageWriter II's near letter quality and draft are apart.
     /// </summary>
-    internal const int Start = StepsPerInch / 2;
-
-    /// <summary>
-    ///  How many parts the head's 8 inches have, for the places of dots: a whole number for each pitch's.
-    /// </summary>
-    internal const int LineLength = 576 * 340 * 107;
+    internal const int LineLength = 6 * 576 * 340 * 107;
 
     /// <summary>
     ///  How many of the grid's columns the head's 8 inches have.
@@ -51,10 +48,26 @@ internal static class ImageWriterPaper
 
     private const int DotsPerInch = 432;
 
+    private static readonly PaperFormat s_format = Create(ImageWriterModel.ImageWriter);
+    private static readonly PaperFormat s_secondFormat = Create(ImageWriterModel.ImageWriter2);
+
     /// <summary>
-    ///  Gets what the sheets are.
+    ///  Gets how far down the first sheet the head's top wire starts, in the paper's steps.
     /// </summary>
-    internal static PaperFormat Format { get; } = new()
+    /// <param name="model">The printer.</param>
+    /// <returns>The steps.</returns>
+    internal static int Start(ImageWriterModel model) =>
+        model == ImageWriterModel.ImageWriter2 ? StepsPerInch : StepsPerInch / 2;
+
+    /// <summary>
+    ///  Gets what a printer's sheets are.
+    /// </summary>
+    /// <param name="model">The printer.</param>
+    /// <returns>Their format.</returns>
+    internal static PaperFormat Format(ImageWriterModel model) =>
+        model == ImageWriterModel.ImageWriter2 ? s_secondFormat : s_format;
+
+    private static PaperFormat Create(ImageWriterModel model) => new()
     {
         WidthPoints = 612,
         HeightPoints = 792,
@@ -62,6 +75,7 @@ internal static class ImageWriterPaper
         RowsPerInch = DotsPerInch,
         StepsPerInch = StepsPerInch,
         LeftEdge = DotsPerInch / 4,
+        FirstRow = Start(model) * (DotsPerInch / StepsPerInch),
         PinRows = DotsPerInch / 72,
         Dot = [0x7800, 0xFC00, 0xFC00, 0xFC00, 0xFC00, 0x7800]
     };

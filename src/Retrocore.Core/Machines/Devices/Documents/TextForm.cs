@@ -30,8 +30,7 @@ internal sealed class TextForm : IPageForm
         int usual = sheet.Format.RowsPerInch / 6;
         if (pitch % usual == 0) { pitch = usual; }
 
-        // The first line of a sheet that is loaded or fed to is half an inch from its top.
-        int row = page.Lines.Count == 0 ? 0 : Math.Min(page.Lines[0].Row, sheet.Format.RowsPerInch / 2) - pitch;
+        int row = page.Lines.Count == 0 ? 0 : Math.Min(page.Lines[0].Row, sheet.Format.FirstRow) - pitch;
         foreach (PrintedLine line in page.Lines)
         {
             _added.Append('\n', Math.Max(0, ((line.Row - row + (pitch / 2)) / pitch) - 1));

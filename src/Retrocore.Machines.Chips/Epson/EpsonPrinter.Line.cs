@@ -152,8 +152,8 @@ public abstract partial class EpsonPrinter
         {
             int shift = drop + ((styles & LineStyles.Subscript) != 0 ? SubscriptPin : 0);
             int rows = (pins | secondPins) >> drop;
-            AddPins(Passes(0), place, EveryOther(rows) << shift);
-            AddPins(Passes(1), place, EveryOther(rows >> 1) << shift);
+            AddPins(Passes(0), place, (int)DotColumns.EveryOther((uint)rows) << shift);
+            AddPins(Passes(1), place, (int)DotColumns.EveryOther((uint)rows >> 1) << shift);
             return;
         }
 
@@ -199,18 +199,6 @@ public abstract partial class EpsonPrinter
         // The last character's second dots can be past the end of the head's way.
         int column = EpsonPaper.Column(place);
         if (column >= 0 && column < pass.Length) { pass[column] |= (ushort)pins; }
-    }
-
-    // The rows of a character that one pass of a small one has, by the pins that strike them.
-    private static int EveryOther(int rows)
-    {
-        int pins = 0;
-        for (int pin = 0; pin < (EpsonPaper.Pins + 1) / 2; pin++)
-        {
-            pins |= (rows >> pin) & (1 << pin);
-        }
-
-        return pins;
     }
 
     // Gets the pins of the pass that is so many of the paper's steps below the line.

@@ -15,8 +15,8 @@ namespace Retrocore.Media;
 ///   systems write and don't need them, so images of the data alone are for the Macintosh.
 ///  </para>
 ///  <para>
-///   The Macintosh SE FDHD's MFM disks, 720K and 1440K, are <see cref="Disk35Disk"/>s, which it writes in the same
-///   formats. They have no tags, and the name that DiskCopy gave the image is the codec's to keep.
+///   The Macintosh SE FDHD's and Classic's MFM disks, 720K and 1440K, are <see cref="Disk35Disk"/>s, which it writes
+///   in the same formats. They have no tags, and the name that DiskCopy gave the image is the codec's to keep.
 ///  </para>
 /// </remarks>
 public sealed class DiskCopyCodec : IImageCodec

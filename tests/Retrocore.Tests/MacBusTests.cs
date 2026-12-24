@@ -464,7 +464,13 @@ public class MacBusTests
 
     private static void WriteWord(MacBus bus, uint address, ushort value) => bus.Write(address, s_word, value);
 
-    private static byte ReadByte(MacBus bus, uint address)
+    /// <summary>
+    ///  Reads a byte, from its half of the bus.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    internal static byte ReadByte(MacBus bus, uint address)
     {
         bus.Read(address & ~1u, M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address), out ushort value);
         return (byte)((address & 1) == 0 ? value >> 8 : value);

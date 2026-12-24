@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 
@@ -133,16 +134,16 @@ internal sealed class C64Machine
             throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
         }
 
-        // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept,
-        // all stamped no later than the shared clock, which stands still while no drive runs.
-        if (_disks.Length == 0)
+        // The first device starts its cycles afresh, so its first sample comes after every change the bus has kept,
+        // all stamped no later than the shared clock, which stands still while nothing else is on the bus.
+        if (!HasSerialDevice)
         {
             _driveTime = 0;
         }
 
         Cbm1541 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+        UpdateDevices();
         return added;
     }
 
@@ -160,16 +161,47 @@ internal sealed class C64Machine
 
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
-        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+        UpdateDevices();
 
-        // With no drive left the 64 runs alone, and reads the bus as it is.
-        if (_disks.Length == 0)
+        // With nothing left on it the 64 runs alone, and reads the bus as it is.
+        if (!HasSerialDevice)
         {
             Bus.Serial.ReadTime = long.MaxValue;
         }
 
         return true;
     }
+
+    /// <summary>
+    ///  Gets the printer on the serial bus, or null.
+    /// </summary>
+    public CommodorePrinterPort? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to the serial bus.
+    /// </summary>
+    /// <param name="printer">The printer.</param>
+    /// <param name="address">Its device number, 4 or 5.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void AddPrinter(CommodorePrinter printer, int address = 4)
+    {
+        if (Printer is not null) { throw new InvalidOperationException("A printer is already on the bus."); }
+        // The first device starts its cycles afresh, as in AddDisk.
+        if (!HasSerialDevice) { _driveTime = 0; }
+
+        Printer = new(printer, Bus.Serial, address);
+        UpdateDevices();
+    }
+
+    // Whether anything on the serial bus runs beside the computer.
+    private bool HasSerialDevice => _disks.Length != 0 || Printer is not null;
+
+    private void UpdateDevices() => Devices =
+    [
+        Bus.Cassette,
+        .. _disks.Select(unit => unit.Drive),
+        .. Printer is { } port ? (IDevice[])[port.Printer.Device] : []
+    ];
 
     /// <summary>
     ///  Gets the VIC-II's model.
@@ -245,18 +277,20 @@ internal sealed class C64Machine
     public Sid Sid => Bus.Sid;
 
     /// <summary>
-    ///  Resets the 6510, the CIAs, the SID and the drives on the serial bus, keeping RAM, as the reset line does.
+    ///  Resets the 6510, the CIAs, the SID and what is on the serial bus, keeping RAM, as the reset line does.
     /// </summary>
     public void Reset()
     {
         Bus.ResetDevices();
         Processor.Reset();
 
-        // The reset line is on the serial bus too, and resets the drives.
+        // The reset line is on the serial bus too, and resets the drives and the printer.
         foreach (Cbm1541 unit in _disks)
         {
             unit.Reset();
         }
+
+        Printer?.Reset();
 
         // The lines as the devices now drive them, so a reset makes no edge on a line still held.
         _irqBefore = Bus.InterruptRequested;
@@ -304,9 +338,9 @@ internal sealed class C64Machine
         // A drive's cycle whose bus access falls at or before the 64's in this cycle runs first, so neither sees the
         // other's access before it happens: each drive access lands at the end of its microsecond, the 64's at the end
         // of its cycle, and the drive cycles due by this cycle's end are those whose access comes first.
-        if (_disks.Length != 0)
+        if (HasSerialDevice)
         {
-            StepDisks();
+            StepSerialDevices();
         }
 
         Processor.StepCycle();
@@ -315,7 +349,7 @@ internal sealed class C64Machine
 
     // Runs the drives' cycles due by this one of the 64's, telling the bus when each drive's access lands and when its
     // port samples the lines, then sets the bus to the 64's own cycle, whose CIA 2 reads the lines as it reads them.
-    private void StepDisks()
+    private void StepSerialDevices()
     {
         SerialBus serial = Bus.Serial;
         if (_time > 1L << 60)
@@ -338,6 +372,8 @@ internal sealed class C64Machine
             {
                 unit.StepCycle();
             }
+
+            Printer?.StepCycle();
         }
 
         serial.Time = _time;

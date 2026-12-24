@@ -142,7 +142,7 @@ internal sealed class DocumentParagraph
                 if (IsMultiple(gap, width))
                 {
                     PrintedStyles both = last is { } styled
-                        ? styled.Styles & character.Styles & ~PrintedStyles.Underline
+                        ? styled.Styles & character.Styles & ~(PrintedStyles.Underline | PrintedStyles.Reversed)
                         : PrintedStyles.None;
 
                     Add(new string(' ', (gap + (width / 2)) / width), both, like);
@@ -153,7 +153,7 @@ internal sealed class DocumentParagraph
                 }
             }
 
-            Add([character.Character], character.Styles, character);
+            Add(character.Character.ToString(), character.Styles, character);
             from = character.Column + character.Width;
             last = character;
         }

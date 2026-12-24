@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
@@ -123,7 +125,11 @@ public sealed class PrinterPaper
     /// <param name="pitch">
     ///  The width of a blank beside it, in columns, or 0 when that is <paramref name="width"/>.
     /// </param>
-    public void Mark(int column, int width, char character, PrintedStyles styles, int face = 0, int pitch = 0)
+    public void Mark(int column, int width, char character, PrintedStyles styles, int face = 0, int pitch = 0) =>
+        Mark(column, width, new Rune(character), styles, face, pitch);
+
+    /// <inheritdoc cref="Mark(int, int, char, PrintedStyles, int, int)"/>
+    public void Mark(int column, int width, Rune character, PrintedStyles styles, int face = 0, int pitch = 0)
     {
         // Over the edge between two sheets, it is text of the one that has its middle.
         long row = Position * _rowsPerStep;

@@ -1,7 +1,7 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
+parallel port, to its serial port or to Commodore's serial bus, and what it prints comes out as pages. The Macintosh's own printer, on its serial
 port, is in the [Macintosh guide](Macintosh.md#printing).
 
 | Printer | Option |
@@ -9,13 +9,17 @@ port, is in the [Macintosh guide](Macintosh.md#printing).
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Commodore MPS-801](#the-mps-801-and-the-mps-803) | `mps801` |
+| [Commodore MPS-802](#the-mps-802), sold as the 1526 before | `mps802` |
+| [Commodore MPS-803](#the-mps-801-and-the-mps-803) | `mps803` |
 
-[The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
+[The machines](#the-machines) that take one of Epson's are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
-and the TI-99/4A.
+and the TI-99/4A. The VIC-20, the 64 and the 128 take Commodore's.
 
 Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. Programs for the 64 and the VIC-20 that draw pictures on the printer want an MPS-801 or
+MPS-803; the MPS-802 has none.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -40,8 +44,8 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away.
 
-**The speed.** The printer takes the time that Epson's did, 80 characters a second and a fifth of a second for a line
-feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
+**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
+line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
 come.
 
 ## Word documents
@@ -67,12 +71,12 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer mx80|mps801|...] [--layout flowing|printed] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
 The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
-Model I needs. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
+Model I needs. The printer is an MX-80 unless `--printer` names another by its option. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
 `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
 
 ## The machines
@@ -93,6 +97,7 @@ return.
 | Apple IIgs | Port 1, the printer port | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
+| VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
 
 A printer on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
 its busy line stops the computer before it is full. Without the option, the port writes what is sent to a file as it
@@ -116,6 +121,9 @@ What prints from each:
 - **Atari ST.** TOS prints for Atari's own printer until it is told otherwise. For Alternate-Help's picture of the
   screen, set 960 pixels per line, which is TOS's word for an Epson, in the *Install Printer* accessory. TOS sends about
   800 characters a second, so a picture takes a minute even at full speed.
+
+- **VIC-20, 64 and 128.** `OPEN 4,4` and `PRINT#4,"HELLO"`. `OPEN 4,4:CMD 4:LIST` lists the program, and
+  `PRINT#4:CLOSE 4` ends it. `OPEN 4,4,7` prints upper and lower case instead of upper case and graphics.
 
 ## The MX-80
 
@@ -161,3 +169,40 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The MPS-801 and the MPS-803
+
+Both have the commands of the *MPS-801 Dot Matrix Printer User's Manual*:
+
+- Characters of 6 dots by 7, 80 to a line, in PETSCII's two sets: upper case and graphics, or upper and lower case with
+  secondary address 7 or `CHR$(17)`. `CHR$(145)` goes back to the first.
+- Double width (`CHR$(14)`, off with `CHR$(15)`) and white on black (`CHR$(18)`, off with `CHR$(146)`).
+- After a quotation mark, codes that do something print as reversed characters, as a listing on the screen shows them.
+- Pictures of 60 dots to the inch, seven high (`CHR$(8)`), with a repeated column (`CHR$(26)`).
+- Places to go to on a line, by character (`CHR$(16)`) or by dot (`CHR$(27)CHR$(16)`).
+
+The MPS-801 prints 50 characters a second in one direction. The MPS-803 prints 60 in both, and its dots are a little
+closer from top to bottom, so a picture is an eighth shorter.
+
+## The MPS-802
+
+From the *MPS-802 Dot Matrix Printer User's Guide*. Its characters have 8 dots by 8, in the same two sets. It has no
+command for pictures, and these secondary addresses, each opened as a file of its own:
+
+| Address | What it does |
+| --- | --- |
+| 0, 7 | Prints upper case and graphics, or upper and lower case. |
+| 1, 2 | Prints data by a format, and stores the format: `$$$$.99` for money, `999` and `ZZZ` for numbers, `AAAA` for text. `CHR$(29)` stands between one field's data and the next's. |
+| 3 | Sets the lines of a page. |
+| 4, 9 | Prints a message, such as `*PE:M*`, for what it can't take, or doesn't, which is the default. |
+| 5 | Stores a character of the program's own, eight columns, that `CHR$(254)` prints. |
+| 6 | Sets the space between lines, in 1/144 inch. |
+| 10 | Resets the printer. |
+
+`CHR$(147)` leaves three blank lines at the top and the bottom of each page, and `CHR$(19)` goes to the next page and
+stops that. Each `CHR$(14)` makes characters one usual width wider.
+
+**Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's box drawing, block and
+*Symbols for Legacy Computing* characters, and reversed ones white on black. The characters were drawn from the manuals'
+charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
+address, so that it prints the same again.

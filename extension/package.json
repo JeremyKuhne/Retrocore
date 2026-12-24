@@ -3151,16 +3151,31 @@
                   "none",
                   "mx80",
                   "fx80",
-                  "fx850"
+                  "fx850",
+                  "mps801",
+                  "mps802",
+                  "mps803"
                 ],
                 "enumDescriptions": [
                   "Nothing but a file, which takes what is printed as it is.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
-                  "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters."
+                  "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
+                  "Commodore's MPS-801 on a VIC-20's, 64's or 128's serial bus, with their graphics characters and pictures of 60 dots to the inch.",
+                  "Commodore's MPS-802 (the 1526) on the same bus, which lays numbers and text out by a format and has a character that programs define, but no pictures.",
+                  "Commodore's MPS-803 on the same bus: the MPS-801's commands, printed in both directions."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, or an IMSAI's LIF, and through a serial interface on a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF and the RS232 card come with it."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, or an IMSAI's LIF, and through a serial interface on a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF and the RS232 card come with it. A VIC-20, 64 and 128 take Commodore's printers (mps801, mps802 and mps803) on the serial bus, and the others Epson's."
+              },
+              "printerUnit": {
+                "type": "integer",
+                "enum": [
+                  4,
+                  5
+                ],
+                "default": 4,
+                "description": "VIC-20, 64 and 128: the printer's device number on the serial bus."
               },
               "printerSpeed": {
                 "type": "string",

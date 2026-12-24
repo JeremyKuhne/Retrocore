@@ -362,6 +362,20 @@ const printing = [printerOn("What is printed goes to a file as it is", "On the p
 const serialPrinting = [printerOn("Nothing on the serial port but its file or terminal", "On the serial port, through a serial interface"), ...printerSettings];
 const cardPrinting = [printerOn("Nothing on the card's serial ports but their files", "On the RS232 card's first port, through a serial interface, with the card"), ...printerSettings];
 const lifPrinting = [printerOn("No printer on the LIF", "On the LIF's cable"), ...printerSettings];
+const serialBusPrinting: MachineChoice[] = [
+    {
+        option: "printer",
+        label: "Printer",
+        values: [
+            { label: "None", detail: "Nothing on the serial bus as device 4", value: "none" },
+            { label: "MPS-801", detail: "On the serial bus as device 4; its pages go into a PDF, Word or text file", value: "mps801" },
+            { label: "MPS-802", detail: "Also with formatted columns and a character of a program's own, but no pictures", value: "mps802" },
+            { label: "MPS-803", detail: "As the MPS-801, printing both ways", value: "mps803" }
+        ],
+        default: "none"
+    },
+    ...printerSettings
+];
 
 const kayproSound: MachineChoice = {
     option: "sound",
@@ -1752,7 +1766,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
-        choices: [vic20Video, vic20Ram, vic20Sound]
+        choices: [vic20Video, vic20Ram, ...serialBusPrinting, vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
@@ -1767,7 +1781,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, c64Sound]
+        choices: [c64Video, c64Sid, ...serialBusPrinting, c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -1781,7 +1795,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, c128Sound]
+        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

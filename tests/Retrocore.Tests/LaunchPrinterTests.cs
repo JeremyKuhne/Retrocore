@@ -139,6 +139,52 @@ public partial class LaunchPrinterTests
     }
 
     /// <summary>
+    ///  Commodore's machines take Commodore's printers, on the serial bus as device 4 or 5, and the others don't.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("vic20")]
+    [DataRow("c64")]
+    [DataRow("c128")]
+    public void CommodoresTakeTheSerialBusPrinters(string machine)
+    {
+        Launch([]).Row.Value.Should().Be("none");
+        JsonObject options = new() { ["printer"] = "mps801", ["printerLayout"] = "printed" };
+        (HardwareRow row, OutputDevice? device) = Launch(options);
+        row.Value.Should().Be("Commodore MPS-801");
+        row.Description.Should().StartWith("On the serial bus as device 4.");
+        row.Devices.Should().Equal("printer");
+        device?.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "mps802" }).Row.Value.Should().Be("Commodore MPS-802");
+        row = Launch(new() { ["printer"] = "mps803", ["printerUnit"] = 5, ["printerSpeed"] = "full" }).Row;
+        row.Value.Should().Be("Commodore MPS-803");
+        row.Description.Should().StartWith("On the serial bus as device 5.");
+
+        Refuses(new() { ["printer"] = "mx80" }, "printer must be none, mps801, mps802 or mps803.");
+        Refuses(new() { ["printer"] = "mps801", ["printerUnit"] = 8 }, "printerUnit must be 4 or 5.");
+
+        void Refuses(JsonObject args, string message) =>
+            ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
+
+        (HardwareRow Row, OutputDevice? Device) Launch(JsonObject args)
+        {
+            args["machine"] = machine;
+            args["roms"] = "sdk";
+            args["sound"] = "off";
+            using DebugTargetBase target = machine switch
+            {
+                "vic20" => Vic20DebugTarget.Launch(args),
+                "c64" => C64DebugTarget.Launch(args),
+                _ => C128DebugTarget.Launch(args)
+            };
+
+            return (
+                target.Hardware().Single(row => row.Id == "printer"),
+                target.Devices.Installed.OfType<OutputDevice>().SingleOrDefault(candidate => candidate.Id == "printer"));
+        }
+    }
+
+    /// <summary>
     ///  A launch that has no port for the printer says what it needs.
     /// </summary>
     [TestMethod]

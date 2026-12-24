@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
 
@@ -13,7 +14,9 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Id">What the <c>printer</c> option calls it.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
-/// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
+/// <param name="Connect">
+///  Creates it for a Centronics port, with the switches that a launch sets, or null when it isn't for one.
+/// </param>
 /// <param name="Create">
 ///  Creates one that no computer drives, which feeds the paper after a carriage return or not, and whose sheets go
 ///  where they are told.
@@ -21,9 +24,14 @@ namespace Retrocore.Hosting;
 internal sealed record PrinterModel(
     string Id,
     IReadOnlyList<PrinterFont> Fonts,
-    Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
+    Func<ParallelPort, PrinterSwitches, IParallelPrinter>? Connect,
     Func<bool, Action<PrintedSheet>, IPagePrinter> Create)
 {
+    /// <summary>
+    ///  Creates it for Commodore's serial bus, with the switches that a launch sets, or null when it isn't for that.
+    /// </summary>
+    internal Func<PrinterSwitches, CommodorePrinter>? ConnectSerialBus { get; private init; }
+
     /// <summary>
     ///  Gets the printers.
     /// </summary>
@@ -40,7 +48,21 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        Mps801("mps801", Mps801Model.Mps801),
+        new(
+            "mps802",
+            [Mps802Printer.Font],
+            Connect: null,
+            (_, takeSheet) => Mps802Printer.Create(takeSheet))
+        {
+            ConnectSerialBus = switches => new Mps802Printer
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            }
+        },
+        Mps801("mps803", Mps801Model.Mps803)
     ];
 
     /// <summary>
@@ -75,4 +97,17 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+
+    private static PrinterModel Mps801(string id, Mps801Model model) => new(
+        id,
+        [model.Font],
+        Connect: null,
+        (_, takeSheet) => Mps801Printer.Create(model, takeSheet))
+    {
+        ConnectSerialBus = switches => new Mps801Printer(model)
+        {
+            IsInstant = switches.IsInstant,
+            KeepsLines = switches.KeepsLines
+        }
+    };
 }

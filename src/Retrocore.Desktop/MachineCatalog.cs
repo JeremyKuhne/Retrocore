@@ -143,6 +143,19 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice[] s_lifPrinting = Printing("No printer on the LIF", "On the LIF's cable");
 
+    private static readonly MachineChoice[] s_serialBusPrinting =
+    [
+        new("printer", "Printer",
+        [
+            new("None", "none", "Nothing on the serial bus as device 4"),
+            new("MPS-801", "mps801", "On the serial bus as device 4; its pages go into a PDF, Word or text file"),
+            new("MPS-802", "mps802", "Also with formatted columns and a character of a program's own, but no pictures"),
+            new("MPS-803", "mps803", "As the MPS-801, printing both ways"),
+        ], "none"),
+        s_printerSpeed,
+        s_printerLayout,
+    ];
+
     // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card and an IMSAI's LIF.
     private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
 
@@ -746,14 +759,14 @@ internal static class MachineCatalog
             [s_pet4032Ram, s_basic4Revision, s_petSound]),
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
-            [s_vic20Video, s_vic20Ram, s_vic20Sound]),
+            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, s_c64Sound]),
+            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_c128DiskModel, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [

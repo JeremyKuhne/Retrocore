@@ -49,5 +49,10 @@ public enum PrintedStyles
     /// <summary>
     ///  Twice as high, upward from the line.
     /// </summary>
-    Tall = 0x40
+    Tall = 0x40,
+
+    /// <summary>
+    ///  White on black: the dots around it are struck, and not its own.
+    /// </summary>
+    Reversed = 0x80
 }

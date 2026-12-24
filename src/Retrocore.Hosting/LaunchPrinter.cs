@@ -4,13 +4,15 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Machines;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface:
-///  its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
+///  The printer that a launch connects to a machine's Centronics port, to a serial port through a serial interface, or
+///  to Commodore's serial bus: its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>, and
+///  <c>printerUnit</c> on the bus.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -20,8 +22,7 @@ internal static class LaunchPrinter
     /// <summary>
     ///  Gets the printers' names, for a message.
     /// </summary>
-    internal static string Ids =>
-        $"{string.Join(", ", PrinterModel.All.SkipLast(1).Select(model => model.Id))} or {PrinterModel.All[^1].Id}";
+    internal static string Ids => Names(PrinterModel.All);
 
     /// <summary>
     ///  Gets whether a launch asks for a printer.
@@ -55,26 +56,26 @@ internal static class LaunchPrinter
     /// <exception cref="ArgumentException">An option is invalid.</exception>
     internal static void Connect(JsonObject args, ParallelPort port, bool feedsAfterReturn = false)
     {
-        bool isInstant = (args.String("printerSpeed") ?? "real") switch
+        if (Read(args, model => model.Connect is not null, feedsAfterReturn) is ({ Connect: { } create }, { } switches))
         {
-            "real" => false,
-            "full" => true,
-            _ => throw new ArgumentException("printerSpeed must be real or full.")
-        };
-
-        bool keepsLines = KeepsLines(args.String("printerLayout"))
-            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
-
-        string printer = args.String("printer") ?? "none";
-        if (printer == "none")
-        {
-            return;
+            port.Connect(create(port, switches));
         }
+    }
 
-        PrinterModel model = PrinterModel.Find(printer)
-            ?? throw new ArgumentException($"printer must be none, {Ids}.");
-
-        port.Connect(model.Connect(port, new(feedsAfterReturn, isInstant, keepsLines)));
+    /// <summary>
+    ///  Connects the printer that a launch asks for to Commodore's serial bus.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="connect">Connects the printer to the bus, given its device number.</param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void ConnectSerialBus(JsonObject args, Action<CommodorePrinter, int> connect)
+    {
+        int unit = args.Int("printerUnit") ?? 4;
+        if (unit is not (4 or 5)) { throw new ArgumentException("printerUnit must be 4 or 5."); }
+        if (Read(args, model => model.ConnectSerialBus is not null) is ({ ConnectSerialBus: { } create }, { } switches))
+        {
+            connect(create(switches), unit);
+        }
     }
 
     /// <summary>
@@ -134,4 +135,47 @@ internal static class LaunchPrinter
             port.Device.Info.Name,
             $"On {where}. {PagesHeld}",
             [port.Device.Id]);
+
+    /// <summary>
+    ///  Gets the printer's row among the hardware of a machine with Commodore's serial bus.
+    /// </summary>
+    /// <param name="printer">The printer on the bus, or null without one.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow Row(CommodorePrinterPort? printer) => printer is null
+        ? new("printer", "Printer", "none", "The launch's printer option connects one to the serial bus.")
+        : new(
+            "printer",
+            "Printer",
+            printer.Printer.Device.Info.Name,
+            $"On the serial bus as device {printer.Address}. {PagesHeld}",
+            [printer.Printer.Device.Id]);
+
+    // Reads the options, for a machine that some of the printers can be connected to.
+    private static (PrinterModel? Model, PrinterSwitches? Switches) Read(
+        JsonObject args,
+        Func<PrinterModel, bool> canConnect,
+        bool feedsAfterReturn = false)
+    {
+        bool isInstant = (args.String("printerSpeed") ?? "real") switch
+        {
+            "real" => false,
+            "full" => true,
+            _ => throw new ArgumentException("printerSpeed must be real or full.")
+        };
+
+        bool keepsLines = KeepsLines(args.String("printerLayout"))
+            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
+
+        string printer = args.String("printer") ?? "none";
+        if (printer == "none") { return default; }
+        if (PrinterModel.Find(printer) is not { } model || !canConnect(model))
+        {
+            throw new ArgumentException($"printer must be none, {Names([.. PrinterModel.All.Where(canConnect)])}.");
+        }
+
+        return (model, new(feedsAfterReturn, isInstant, keepsLines));
+    }
+
+    private static string Names(IReadOnlyList<PrinterModel> models) =>
+        $"{string.Join(", ", models.SkipLast(1).Select(model => model.Id))} or {models[^1].Id}";
 }

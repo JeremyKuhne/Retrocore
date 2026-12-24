@@ -12,13 +12,13 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]</c> writes the output
-///   in the form that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--auto-lf</c> feeds the paper
-///   after each carriage return, for a computer that leaves line feeds to the printer. <c>--print font output.ttf
-///   [--printer mx80|fx80|fx850] [--face name] [--bold] [--italic]</c> writes the printer's
-///   characters as a TrueType font. The FX printers have several faces: <c>draft</c>, <c>roman</c> and
-///   <c>sans-serif</c>, and with <c>-ps</c> after it each is
-///   proportionally spaced.
+///   <c>--print input output [--printer name] [--layout flowing|printed] [--auto-lf]</c>, where the name is one that
+///   the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form that its
+///   extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--auto-lf</c> feeds the paper after each carriage
+///   return, for a computer that leaves line feeds to the printer; Commodore's always feed it. <c>--print font
+///   output.ttf [--printer name] [--face name] [--bold] [--italic]</c> writes the printer's characters as a TrueType
+///   font. The FX printers have several faces: <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c>
+///   after it each is proportionally spaced.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand

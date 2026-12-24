@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Retrocore.Machines.Devices.Documents;
 
@@ -23,6 +24,8 @@ namespace Retrocore.Machines.Devices.Documents;
 /// </remarks>
 internal sealed class PrintedLine
 {
+    private static readonly Rune s_blank = new(' ');
+
     private readonly List<PrintedText> _characters;
     private List<List<PrintedText>>? _fields;
 
@@ -113,7 +116,7 @@ internal sealed class PrintedLine
             if (fields[^1] is [.., { } last])
             {
                 int gap = character.Column - last.Column - last.Width;
-                int most = last.Character is '.' or '!' or '?' or ':' ? 5 : 3;
+                int most = last.Character.Value is '.' or '!' or '?' or ':' ? 5 : 3;
                 if (2 * gap > most * character.Pitch) { fields.Add([]); }
             }
 
@@ -129,8 +132,8 @@ internal sealed class PrintedLine
         List<PrintedText> characters = [];
         foreach (PrintedText text in printed.OrderBy(text => text.Column))
         {
-            PrintedText next = text with { Character = text.Character == '\u00A0' ? ' ' : text.Character };
-            if (next.Character == ' ' && (next.Styles & PrintedStyles.Underline) == 0)
+            PrintedText next = text.Character.Value == '\u00A0' ? text with { Character = s_blank } : text;
+            if (next.Character == s_blank && (next.Styles & (PrintedStyles.Underline | PrintedStyles.Reversed)) == 0)
             {
                 continue;
             }
@@ -155,7 +158,7 @@ internal sealed class PrintedLine
         PrintedStyles styles = first.Styles | second.Styles;
         if (first.Character == second.Character)
         {
-            return first with { Styles = first.Character is ' ' or '_' ? styles : styles | PrintedStyles.Bold };
+            return first with { Styles = first.Character.Value is ' ' or '_' ? styles : styles | PrintedStyles.Bold };
         }
 
         // A second pass has the letter again, and then its accent.
@@ -165,20 +168,20 @@ internal sealed class PrintedLine
         }
 
         // What is on top of a blank is as if it were alone. The other way around is the same to look at.
-        if (first.Character == ' ') { return second with { Styles = styles }; }
-        if (second.Character == ' ') { return first with { Styles = styles }; }
+        if (first.Character == s_blank) { return second with { Styles = styles }; }
+        if (second.Character == s_blank) { return first with { Styles = styles }; }
         return Over(first, second.Character, styles) ?? Over(second, first.Character, styles);
     }
 
-    private static PrintedText? Over(PrintedText text, char mark, PrintedStyles styles)
+    private static PrintedText? Over(PrintedText text, Rune mark, PrintedStyles styles)
     {
-        if (mark == '_') { return text with { Styles = styles | PrintedStyles.Underline }; }
+        if (mark.Value == '_') { return text with { Styles = styles | PrintedStyles.Underline }; }
         if (PrintedAccents.Compose(text.Character, mark) is { } composed)
         {
             return text with { Character = composed, Styles = styles };
         }
 
-        return mark is '-' or '/' or 'X' or 'x' && char.IsLetterOrDigit(text.Character)
+        return mark.Value is '-' or '/' or 'X' or 'x' && Rune.IsLetterOrDigit(text.Character)
             ? text with { Styles = styles | PrintedStyles.Strikethrough }
             : null;
     }

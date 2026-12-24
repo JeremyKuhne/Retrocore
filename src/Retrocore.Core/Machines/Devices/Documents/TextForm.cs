@@ -40,7 +40,7 @@ internal sealed class TextForm : IPageForm
             foreach (PrintedText character in line.Characters)
             {
                 _added.Append(' ', Math.Max(0, (character.Column - column + (character.Pitch / 2)) / character.Pitch));
-                _added.Append(character.Character);
+                _added.Append(character.Character.ToString());
                 column = character.Column + character.Width;
             }
 

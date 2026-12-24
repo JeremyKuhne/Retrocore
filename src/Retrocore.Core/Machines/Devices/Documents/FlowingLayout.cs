@@ -205,19 +205,19 @@ internal sealed partial class FlowingLayout
                 if (last is { } before)
                 {
                     int gap = character == line.Characters[0]
-                        ? before.Character == '-' ? 0 : 1
+                        ? before.Character.Value == '-' ? 0 : 1
                         : (character.Column - before.Column - before.Width + (character.Pitch / 2)) / character.Pitch;
 
                     // The space that fills a line up is the program's, and the document fills its own.
                     if (paragraph.IsJustified) { gap = Math.Min(gap, 1); }
                     if (gap > 0)
                     {
-                        PrintedStyles both = before.Styles & character.Styles & ~PrintedStyles.Underline;
+                        PrintedStyles both = before.Styles & character.Styles & ~(PrintedStyles.Underline | PrintedStyles.Reversed);
                         result.Add(new string(' ', gap), both, character);
                     }
                 }
 
-                result.Add([character.Character], character.Styles, character);
+                result.Add(character.Character.ToString(), character.Styles, character);
                 last = character;
             }
         }

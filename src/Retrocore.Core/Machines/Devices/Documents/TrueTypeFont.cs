@@ -23,6 +23,7 @@ internal static partial class TrueTypeFont
 {
     // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and the space between two pins 180.
     private const int UnitsPerEm = 2160;
+    private const int UnitsPerInch = 6 * UnitsPerEm;
     private const int HalfDot = UnitsPerEm / 20;
     private const int PinPitch = UnitsPerEm / 12;
     private const int PassPitch = PinPitch / 3;
@@ -66,7 +67,7 @@ internal static partial class TrueTypeFont
         Close(-Radius, Advance);
         foreach (PrinterGlyph character in characters)
         {
-            List<(int X, int Y)> dots = Dots(character.Columns, font.IsFine, isBold);
+            List<(int X, int Y)> dots = Dots(character.Columns, font, isBold);
             if (dots.Count != 0)
             {
                 int end = dots.Max(dot => dot.X) + Radius;
@@ -84,7 +85,7 @@ internal static partial class TrueTypeFont
             ("OS/2", Os2(font, characters, isBold, isItalic)),
             ("cmap", CharacterMap(characters)),
             ("glyf", glyphs.ToArray()),
-            ("head", Head(right, font.IsFine, isBold, isItalic)),
+            ("head", Head(right, font, isBold, isItalic)),
             ("hhea", HorizontalHeader(lefts, right, leastRight, characters.Length)),
             ("hmtx", metrics.ToArray()),
             ("loca", locations.ToArray()),
@@ -110,18 +111,20 @@ internal static partial class TrueTypeFont
     }
 
     // The middles of a character's dots, each once.
-    private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, bool isFine, bool isBold)
+    private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, PrinterFont font, bool isBold)
     {
+        bool isFine = font.IsFine;
+        int pinPitch = UnitsPerInch / font.PinsPerInch;
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < columns.Count; column++)
         {
             for (uint pins = columns[column]; pins != 0; pins &= pins - 1)
             {
                 int pin = BitOperations.TrailingZeroCount(pins);
-                int x = Radius + (column * HalfDot / (isFine ? 2 : 1));
+                int x = Radius + (column * UnitsPerInch / font.ColumnsPerInch);
                 int y = Radius + (isFine
-                    ? ((BaselinePin - (pin / 2)) * PinPitch) - (pin % 2 * PassPitch)
-                    : (BaselinePin - pin) * PinPitch);
+                    ? ((BaselinePin - (pin / 2)) * pinPitch) - (pin % 2 * PassPitch)
+                    : (BaselinePin - pin) * pinPitch);
 
                 dots.Add((x, y));
                 if (isBold) { dots.Add((x + HalfDot, y)); }
@@ -184,7 +187,7 @@ internal static partial class TrueTypeFont
         }
     }
 
-    private static byte[] Head(int right, bool isFine, bool isBold, bool isItalic)
+    private static byte[] Head(int right, PrinterFont font, bool isBold, bool isItalic)
     {
         TableData table = new();
         table.Long(0x0001_0000);
@@ -205,9 +208,9 @@ internal static partial class TrueTypeFont
         table.Word(-Radius);
 
         // The lowest dot is the ninth pin's, in the second pass if there is one.
-        table.Word(((BaselinePin - 8) * PinPitch) - (isFine ? PassPitch : 0));
+        table.Word(((BaselinePin - 8) * UnitsPerInch / font.PinsPerInch) - (font.IsFine ? PassPitch : 0));
         table.Word(right);
-        table.Word((BaselinePin * PinPitch) + (2 * Radius));
+        table.Word((BaselinePin * UnitsPerInch / font.PinsPerInch) + (2 * Radius));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
         table.Word(6);
         table.Word(2);
@@ -285,8 +288,8 @@ internal static partial class TrueTypeFont
 
         table.Bytes("RTRO"u8);
         table.Word((isItalic ? 1 : 0) | (isBold ? 0x20 : 0) | (isItalic || isBold ? 0 : 0x40));
-        table.Word(characters[0].Character);
-        table.Word(characters[^1].Character);
+        table.Word(characters[0].Character.Value);
+        table.Word(Math.Min(characters[^1].Character.Value, 0xFFFF));
         table.Word(Ascent);
         table.Word(-Descent);
         table.Word(0);
@@ -326,7 +329,7 @@ internal static partial class TrueTypeFont
         uint[] ranges = new uint[4];
         foreach (PrinterGlyph character in characters)
         {
-            int bit = character.Character switch
+            int bit = character.Character.Value switch
             {
                 < '\u0080' => 0,
                 < '\u0100' => 1,
@@ -343,6 +346,8 @@ internal static partial class TrueTypeFont
                 >= '\u2580' and < '\u25A0' => 44,
                 >= '\u25A0' and < '\u2600' => 45,
                 >= '\u2600' and < '\u2700' => 46,
+                >= '\u2700' and < '\u27C0' => 47,
+                > '\uFFFF' => 57,
                 _ => -1
             };
 
@@ -352,32 +357,64 @@ internal static partial class TrueTypeFont
         return ranges;
     }
 
-    // Format 4: segments of codes that follow each other, and one for the end.
+    // Format 4 for the characters of two bytes and, for a font with others too, format 12 for all of them.
     private static byte[] CharacterMap(PrinterGlyph[] characters)
     {
-        List<(int First, int Last, int Glyph)> segments = [];
+        List<(int First, int Last, int Glyph)> groups = [];
         for (int index = 0; index < characters.Length; index++)
         {
-            int code = characters[index].Character;
-            if (segments is [.., (int first, int last, int glyph)] && last == code - 1)
+            int code = characters[index].Character.Value;
+            if (groups is [.., (int first, int last, int glyph)] && last == code - 1)
             {
-                segments[^1] = (first, code, glyph);
+                groups[^1] = (first, code, glyph);
             }
             else
             {
-                segments.Add((code, code, FirstCharacter + index));
+                groups.Add((code, code, FirstCharacter + index));
             }
         }
 
-        segments.Add((0xFFFF, 0xFFFF, 0));
-        int count = segments.Count;
-        int search = (int)BitOperations.RoundUpToPowerOf2((uint)count + 1) / 2;
+        byte[] segments = Segments([.. groups.Where(group => group.Last <= 0xFFFF), (0xFFFF, 0xFFFF, 0)]);
+        bool hasOthers = groups[^1].Last > 0xFFFF;
+        int offset = hasOthers ? 20 : 12;
         TableData table = new();
         table.Word(0);
-        table.Word(1);
+        table.Word(hasOthers ? 2 : 1);
         table.Word(3);
         table.Word(1);
-        table.Long(12);
+        table.Long((uint)offset);
+        if (hasOthers)
+        {
+            table.Word(3);
+            table.Word(10);
+            table.Long((uint)(offset + segments.Length));
+        }
+
+        table.Bytes(segments);
+        if (hasOthers)
+        {
+            table.Word(12);
+            table.Word(0);
+            table.Long((uint)(16 + (12 * groups.Count)));
+            table.Long(0);
+            table.Long((uint)groups.Count);
+            foreach ((int first, int last, int glyph) in groups)
+            {
+                table.Long((uint)first);
+                table.Long((uint)last);
+                table.Long((uint)glyph);
+            }
+        }
+
+        return table.ToArray();
+    }
+
+    // Format 4: segments of codes that follow each other, and one for the end.
+    private static byte[] Segments((int First, int Last, int Glyph)[] segments)
+    {
+        int count = segments.Length;
+        int search = (int)BitOperations.RoundUpToPowerOf2((uint)count + 1) / 2;
+        TableData table = new();
         table.Word(4);
         table.Word(16 + (8 * count));
         table.Word(0);
@@ -385,27 +422,15 @@ internal static partial class TrueTypeFont
         table.Word(2 * search);
         table.Word(BitOperations.Log2((uint)search));
         table.Word(2 * (count - search));
-        foreach ((_, int last, _) in segments)
-        {
-            table.Word(last);
-        }
-
+        foreach ((_, int last, _) in segments) { table.Word(last); }
         table.Word(0);
-        foreach ((int first, _, _) in segments)
-        {
-            table.Word(first);
-        }
-
+        foreach ((int first, _, _) in segments) { table.Word(first); }
         foreach ((int first, _, int glyph) in segments)
         {
             table.Word(first == 0xFFFF ? 1 : glyph - first);
         }
 
-        for (int index = 0; index < count; index++)
-        {
-            table.Word(0);
-        }
-
+        for (int index = 0; index < count; index++) { table.Word(0); }
         return table.ToArray();
     }
 

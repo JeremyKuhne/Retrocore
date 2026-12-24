@@ -418,10 +418,13 @@ internal static partial class WordDocument
         if ((run.Styles & PrintedStyles.Bold) != 0) { Element(writer, "b"); }
         if ((run.Styles & PrintedStyles.Italic) != 0) { Element(writer, "i"); }
         if ((run.Styles & PrintedStyles.Strikethrough) != 0) { Element(writer, "strike"); }
+        bool isReversed = (run.Styles & PrintedStyles.Reversed) != 0;
+        if (isReversed) { Element(writer, "color", ("val", "FFFFFF")); }
         int percent = Scale(run.Width, 100 * CharactersPerInch, format.ColumnsPerInch) / (IsTall(run) ? 2 : 1);
         if (percent is not (0 or 100)) { Element(writer, "w", ("val", Number(percent))); }
         if (IsTall(run)) { Element(writer, "sz", ("val", Number(2 * HalfPoints))); }
         if ((run.Styles & PrintedStyles.Underline) != 0) { Element(writer, "u", ("val", "single")); }
+        if (isReversed) { Element(writer, "shd", ("val", "clear"), ("color", "auto"), ("fill", "000000")); }
         if ((run.Styles & PrintedStyles.Superscript) != 0) { Element(writer, "vertAlign", ("val", "superscript")); }
         else if ((run.Styles & PrintedStyles.Subscript) != 0) { Element(writer, "vertAlign", ("val", "subscript")); }
         writer.WriteEndElement();

@@ -366,6 +366,22 @@ internal sealed class MachineControls : StackPanel
         };
 
         panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Authentic is the picture's original shape on a period screen, as large as fits with even scan lines."));
+        if (PictureShape.HasBeam(host.KeyMapName))
+        {
+            string machine = host.KeyMapName;
+            ComboBox effect = Options.Choice(["None", "Scanlines"], _settings.ScanLines.Contains(machine) ? 1 : 0);
+            effect.SelectionChanged += (_, _) =>
+            {
+                if (effect.SelectedIndex == 1) { _settings.ScanLines.Add(machine); }
+                else { _settings.ScanLines.Remove(machine); }
+
+                _settings.Save();
+                _window.Screen.InvalidateVisual();
+            };
+
+            panel.Children.Add(Row("Effect", effect, "Scanlines draws each line as a period screen's beam did, soft, with a faint glow. Kept for each kind of machine."));
+        }
+
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {

@@ -24,16 +24,27 @@ internal sealed class PictureFrame
     ///  Copies a frame, held once.
     /// </summary>
     /// <param name="buffer">The frame's pixels, four bytes each with alpha last.</param>
-    internal PictureFrame(ILockedFramebuffer buffer)
+    /// <param name="glowing">Whether to make its glow, for its scan lines.</param>
+    internal PictureFrame(ILockedFramebuffer buffer, bool glowing)
     {
         SKImageInfo info = new(buffer.Size.Width, buffer.Size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
         Image = SKImage.FromPixelCopy(info, buffer.Address, buffer.RowBytes);
+        if (!glowing) { return; }
+        int stride = buffer.RowBytes / 4;
+        ReadOnlySpan<uint> pixels;
+        unsafe { pixels = new ReadOnlySpan<uint>((void*)buffer.Address, stride * buffer.Size.Height); }
+        Glow = PictureGlow.Of(pixels, buffer.Size.Width, buffer.Size.Height, stride);
     }
 
     /// <summary>
     ///  Gets the frame.
     /// </summary>
     internal SKImage Image { get; }
+
+    /// <summary>
+    ///  Gets the frame's glow, or null where it was not asked for.
+    /// </summary>
+    internal SKImage? Glow { get; }
 
     /// <summary>
     ///  Holds the frame once more. The caller must know it is held now.
@@ -50,6 +61,8 @@ internal sealed class PictureFrame
     /// </summary>
     internal void Release()
     {
-        if (Interlocked.Decrement(ref _holders) == 0) { Image.Dispose(); }
+        if (Interlocked.Decrement(ref _holders) != 0) { return; }
+        Image.Dispose();
+        Glow?.Dispose();
     }
 }

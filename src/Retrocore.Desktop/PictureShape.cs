@@ -86,6 +86,13 @@ internal static class PictureShape
     };
 
     /// <summary>
+    ///  Gets whether a machine's picture is drawn by a beam, as every one's is but the Model 100's liquid crystals.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <returns>True when it has scan lines to show.</returns>
+    internal static bool HasBeam(string machine) => machine != "trs80-model100";
+
+    /// <summary>
     ///  Gets the largest size for a picture of a shape: each scan line a whole number of pixels tall once there is room
     ///  for two, so lines are alike and never blurred, and each dot a whole number across where that keeps the shape.
     /// </summary>

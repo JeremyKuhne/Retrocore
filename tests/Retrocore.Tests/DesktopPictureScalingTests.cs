@@ -177,6 +177,80 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
+    ///  Scan lines darken between the beam's passes without changing how bright an even picture is, at two pixels a line
+    ///  too, and where the picture has fewer pixels than dots.
+    /// </summary>
+    /// <param name="pixelsPerLine">The pixels to a line.</param>
+    /// <param name="width">The picture's width, of 64 dots.</param>
+    /// <param name="rowsPerLine">The frame's rows to a line.</param>
+    [TestMethod]
+    [DataRow(2, 64, 1)]
+    [DataRow(3, 144, 1)]
+    [DataRow(5, 240, 1)]
+    [DataRow(4, 50, 1)]
+    [DataRow(4, 192, 2)]
+    public void ScanLinesKeepThePicturesLight(int pixelsPerLine, int width, int rowsPerLine)
+    {
+        const int dots = 64;
+        const int lines = 48;
+        const byte gray = 128;
+        int rows = lines * rowsPerLine;
+        uint[] source = [.. Enumerable.Repeat(Black | (gray * 0x01_0101u), dots * rows)];
+        using SKImage glow = PictureGlow.Of(source, dots, rows, dots);
+        SKImageInfo frame = new(dots, rows, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKImage image = SKImage.FromPixelCopy(frame, MemoryMarshal.AsBytes<uint>(source));
+        PixelSize size = new(width, lines * pixelsPerLine);
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, size, opacity: 1, glow, lines).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+
+        // Ten lines from the middle, clear of the edges, where the glow fades.
+        double[] light = [.. Enumerable.Range(20 * pixelsPerLine, 10 * pixelsPerLine)
+            .Select(y => (double)PictureScaler.LightOf(pixels.GetPixelColor(width / 2, y).Green))];
+
+        light.Average().Should().BeApproximately(PictureScaler.LightOf(gray), PictureScaler.LightOf(gray) * 0.04);
+        light.Min().Should().BeLessThan(light.Max() * 0.8);
+        for (int y = pixelsPerLine; y < light.Length; y++)
+        {
+            light[y].Should().BeApproximately(light[y - pixelsPerLine], light.Max() * 0.03, "every line is alike");
+        }
+    }
+
+    /// <summary>
+    ///  The scaling and the machines with scan lines are kept, and a scaling a trial build kept by another name reads as
+    ///  Sharp.
+    /// </summary>
+    [TestMethod]
+    public void ThePictureIsKept()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.json");
+        try
+        {
+            DesktopSettings settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.ScanLines.Should().BeEmpty();
+            settings.Scaling = PictureScaling.Authentic;
+            settings.ScanLines.Add("c64");
+            settings.Save().Should().BeTrue();
+
+            settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Authentic);
+            settings.ScanLines.Should().Equal("c64");
+
+            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "volume": 40 } }""");
+            settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.ScanLines.Should().Equal("apple2");
+            settings.Volume.Should().Be(40);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".lock");
+        }
+    }
+
+    /// <summary>
     ///  The scaling is named the same on the command line and in the settings, and an unknown name is none.
     /// </summary>
     [TestMethod]

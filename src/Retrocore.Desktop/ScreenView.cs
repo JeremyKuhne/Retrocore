@@ -129,6 +129,15 @@ internal sealed class ScreenView : Control
     internal PictureScaling Scaling { get; set; }
 
     /// <summary>
+    ///  Gets the machines, by key map name, whose pictures show their scan lines.
+    /// </summary>
+    internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
+
+    // Whether the picture shows its scan lines now.
+    private bool ShowsScanLines =>
+        PictureDrawing.Available && PictureShape.HasBeam(_host.KeyMapName) && ScanLineMachines.Contains(_host.KeyMapName);
+
+    /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
     /// </summary>
     internal Size SharpMinimum => Scaling == PictureScaling.Sharp && _bitmap is { } bitmap ? SharpUnit(bitmap.PixelSize) : default;
@@ -296,20 +305,32 @@ internal sealed class ScreenView : Control
 
     private void DrawPicture(DrawingContext context, WriteableBitmap bitmap, Rect destination)
     {
-        if (Scaling == PictureScaling.Authentic && PictureDrawing.Available)
+        if (ShowsScanLines || (Scaling == PictureScaling.Authentic && PictureDrawing.Available))
         {
-            if (_frame is null)
-            {
-                using ILockedFramebuffer buffer = bitmap.Lock();
-                _frame = new PictureFrame(buffer);
-            }
-
-            context.Custom(new PictureDrawing(_frame, destination, InPixels(destination), _drawingFailed));
+            // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines are too.
+            double device = Device;
+            PixelSize size = InPixels(destination);
+            Point corner = new(Math.Floor(destination.X * device) / device, Math.Floor(destination.Y * device) / device);
+            DrawFrame(context, bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size);
             return;
         }
 
         WriteableBitmap picture = Scaling == PictureScaling.Authentic ? Scaled(bitmap) : bitmap;
         context.DrawImage(picture, new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height), destination);
+    }
+
+    private void DrawFrame(DrawingContext context, WriteableBitmap bitmap, Rect destination, PixelSize size)
+    {
+        bool lines = ShowsScanLines;
+        if (_frame is null || (lines && _frame.Glow is null))
+        {
+            ForgetFrame();
+            using ILockedFramebuffer buffer = bitmap.Lock();
+            _frame = new PictureFrame(buffer, lines);
+        }
+
+        int shown = lines ? PictureShape.Lines(_host.KeyMapName, bitmap.PixelSize.Height) : 0;
+        context.Custom(new PictureDrawing(_frame, destination, size, shown, _drawingFailed));
     }
 
     private PixelSize InPixels(Rect picture) => new(
@@ -386,6 +407,12 @@ internal sealed class ScreenView : Control
         PixelSize size = InPixels(PictureRect(bitmap));
         RenderTargetBitmap picture = new(size);
         using DrawingContext context = picture.CreateDrawingContext();
+        if (ShowsScanLines)
+        {
+            DrawFrame(context, bitmap, new Rect(0, 0, size.Width, size.Height), size);
+            return picture;
+        }
+
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
         {
             context.DrawImage(

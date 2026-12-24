@@ -44,6 +44,7 @@ internal static class Program
         string? theme = null;
         int? zoom = null;
         PictureScaling? scaling = null;
+        bool scanLines = false;
         double? benchmarkSeconds = null;
         double? speed = null;
         bool? fastDrives = null;
@@ -108,11 +109,14 @@ internal static class Program
                     scaling = scale;
                     index++;
                     break;
+                case "--scanlines":
+                    scanLines = true;
+                    break;
                 case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -137,6 +141,11 @@ internal static class Program
         }
 
         if (scaling is { } pictureScaling) { settings.Scaling = pictureScaling; }
+        if (scanLines)
+        {
+            settings.ScanLines.Add(MachineCatalog.Kind(configuration["machine"]?.GetValue<string>() ?? "apple2"));
+        }
+
         if (!trial) { FileAssociation.RegisterPublished(); }
 
         // The media history's settings are the ones the hosts share, in settings.json, which owns them.

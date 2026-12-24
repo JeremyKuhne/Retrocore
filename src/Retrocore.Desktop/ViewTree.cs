@@ -363,9 +363,7 @@ internal sealed class ViewTree : Border
                 {
                     Header = action.Title,
                     IsEnabled = action.Blocked is null,
-                    InputGesture = action.Keys,
-                    ToggleType = action.Checked ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
-                    IsChecked = action.Checked
+                    InputGesture = action.Keys
                 };
 
                 if (action.Keys is { Key: Key.Enter }) { item.TemplateApplied += (_, e) => NameEnter(e.NameScope); }

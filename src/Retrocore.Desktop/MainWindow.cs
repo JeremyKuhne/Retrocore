@@ -141,6 +141,7 @@ internal sealed class MainWindow : Window
     private readonly StackPanel _keys = new() { Orientation = Orientation.Horizontal };
     private readonly FlatButton _keyboardStatus;
     private readonly KeysPanel _keysPanel;
+    private readonly ComboBox _zoomChoice = Options.Choice([.. DesktopSettings.Zooms.Select(zoom => $"{zoom}%")], selected: -1);
     private readonly MachineControls _controls;
 
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -599,7 +600,7 @@ internal sealed class MainWindow : Window
         MediaWindow media = _media = new MediaWindow(_session, _settings);
         media.Closed += (_, _) => _media = null;
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
-        media.ZoomAsked += (_, level) => ZoomTo(level);
+        media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();
         return media;
     }
@@ -670,20 +671,14 @@ internal sealed class MainWindow : Window
     internal void CloseOverlays() => _overlay.Children.Clear();
 
     /// <summary>
-    ///  Zooms the window's chrome by levels.
+    ///  Zooms the window's chrome.
     /// </summary>
-    /// <param name="steps">The steps, in or out.</param>
-    internal void ZoomBy(int steps) => ZoomTo(_settings.Zoom + steps);
-
-    /// <summary>
-    ///  Zooms the window's chrome to a level.
-    /// </summary>
-    /// <param name="level">The level, 0 for 100%.</param>
-    internal void ZoomTo(int level)
+    /// <param name="percent">The zoom, in percent.</param>
+    internal void ZoomTo(int percent)
     {
-        level = Math.Clamp(level, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
-        if (level == _settings.Zoom) { return; }
-        _settings.Zoom = level;
+        percent = Math.Clamp(percent, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
+        if (percent == _settings.Zoom) { return; }
+        _settings.Zoom = percent;
         ApplyZoom();
         _media?.ApplyZoom();
         _settings.Save();
@@ -766,7 +761,8 @@ internal sealed class MainWindow : Window
         _overlayZoom.LayoutTransform = transform;
         _offZoom.LayoutTransform = transform;
         _crashZoom.LayoutTransform = transform;
-        _controls.ShowZoom();
+        _zoomChoice.SelectedIndex = DesktopSettings.Zooms.IndexOf(_settings.Zoom);
+        _zoomChoice.Text = $"{_settings.Zoom}%";
     }
 
     private void OnZoomKey(object? sender, KeyEventArgs e)
@@ -798,8 +794,8 @@ internal sealed class MainWindow : Window
         }
 
         if (FocusManager?.GetFocusedElement() == _screen) { return; }
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
-        ZoomTo(level);
+        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } zoom) { return; }
+        ZoomTo(zoom);
         e.Handled = true;
     }
 
@@ -818,7 +814,7 @@ internal sealed class MainWindow : Window
     private void OnZoomWheel(object? sender, PointerWheelEventArgs e)
     {
         if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
-        ZoomBy(Math.Sign(e.Delta.Y));
+        ZoomTo(_settings.NextZoom(larger: e.Delta.Y > 0));
         e.Handled = true;
     }
 
@@ -875,6 +871,43 @@ internal sealed class MainWindow : Window
         };
 
         appearance.Children.Add(Options.Row("Theme", theme, "Match the system theme, or use Light or Dark"));
+
+        // Any percentage can be typed, and takes effect with Enter or on leaving the box; what isn't one goes back.
+        _zoomChoice.IsEditable = true;
+        _zoomChoice.TemplateApplied += (_, e) =>
+        {
+            // The theme's box puts its text at the top.
+            if (e.NameScope.Find<TextBox>("PART_EditableTextBox") is not { } box) { return; }
+            box.MinHeight = 0;
+            box.VerticalAlignment = VerticalAlignment.Stretch;
+            box.VerticalContentAlignment = VerticalAlignment.Center;
+        };
+
+        _zoomChoice.SelectionChanged += (_, _) =>
+        {
+            int index = _zoomChoice.SelectedIndex;
+            if (index >= 0) { ZoomTo(DesktopSettings.Zooms[index]); }
+        };
+
+        void Take(bool typed)
+        {
+            if (typed && DesktopSettings.ReadZoom(_zoomChoice.Text) is { } zoom) { ZoomTo(zoom); }
+            _zoomChoice.Text = $"{_settings.Zoom}%";
+        }
+
+        _zoomChoice.LostFocus += (_, _) => Take(typed: true);
+        _zoomChoice.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (_zoomChoice.IsDropDownOpen || e.Key is not (Key.Enter or Key.Escape)) { return; }
+                Take(typed: e.Key == Key.Enter);
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
+        appearance.Children.Add(Options.Row("Zoom", _zoomChoice, $"Pick a size, or type one from {DesktopSettings.MinimumZoom}% to {DesktopSettings.MaximumZoom}%"));
+        appearance.Children.Add(Options.Hint("Ctrl+Mouse Wheel also zooms."));
 
         TextBlock opacityText = new TextBlock
         {

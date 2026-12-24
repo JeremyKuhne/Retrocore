@@ -5,7 +5,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -17,7 +16,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The status bar's controls: start, pause, stop and restart, then the speed, the sound and the display, each a button
-///  with a panel of its options, then the zoom and full screen.
+///  with a panel of its options, and full screen.
 /// </summary>
 internal sealed class MachineControls : StackPanel
 {
@@ -36,14 +35,6 @@ internal sealed class MachineControls : StackPanel
     private readonly FlatButton _speed;
     private readonly FlatButton _sound;
     private readonly FlatButton _display;
-    private readonly TextBlock _zoomText = new TextBlock
-    {
-        FontSize = 12,
-        VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(4, 0, 0, 0),
-    }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
-
-    private readonly FlatButton _zoom;
     private readonly FlatButton _fullScreen;
     private readonly StatusPanel _speedPanel;
     private readonly StatusPanel _soundPanel;
@@ -90,23 +81,6 @@ internal sealed class MachineControls : StackPanel
 
         _sound = Item(new Border(), "Sound");
         _display = Item(Codicon.Create("device-desktop", Palette.StatusText), "Display");
-        _zoom = Item(
-            new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children = { Codicon.Create("zoom-in", Palette.StatusText), _zoomText }
-            },
-            "Interface Zoom (Ctrl+Mouse Wheel)");
-
-        _zoom.Click += (_, _) =>
-        {
-            ContextMenu menu = ViewTree.Menu(ZoomLevels());
-            menu.Placement = PlacementMode.Top;
-            menu.Closed += (_, _) => window.Screen.Focus();
-            menu.Open(_zoom);
-            ZoomMenu = menu;
-        };
-
         _fullScreen = Item(Codicon.Create("screen-full", Palette.StatusText), "Full Screen (Alt+Enter)");
         _fullScreen.Click += (_, _) => window.ToggleFullScreen();
         _speedPanel = new(_speed, width: 330, "Speed");
@@ -120,46 +94,8 @@ internal sealed class MachineControls : StackPanel
 
         _mute.Focusable = true;
         _mute.Click += (_, _) => ToggleMute();
-        Children.AddRange([_power, Divider(), _speed, _speedPanel, _sound, _soundPanel, _display, _displayPanel, _zoom, _fullScreen]);
+        Children.AddRange([_power, Divider(), _speed, _speedPanel, _sound, _soundPanel, _display, _displayPanel, _fullScreen]);
     }
-
-    /// <summary>
-    ///  Gets the button that opens the zoom's menu, for the tour.
-    /// </summary>
-    internal FlatButton Zoom => _zoom;
-
-    /// <summary>
-    ///  Gets the zoom's menu as last opened, for the tour.
-    /// </summary>
-    internal ContextMenu? ZoomMenu { get; private set; }
-
-    /// <summary>
-    ///  Shows the zoom beside its icon while it is not 100%.
-    /// </summary>
-    internal void ShowZoom()
-    {
-        _zoomText.Text = Percent(_settings.Zoom);
-        _zoomText.IsVisible = _settings.Zoom != 0;
-    }
-
-    private static string Percent(int level) => $"{DesktopSettings.PercentOf(level)}%";
-
-    // The largest is at the top, as the menu opens upward from the bar.
-    private IReadOnlyList<IReadOnlyList<TreeAction>> ZoomLevels() =>
-    [
-        [
-            .. Enumerable.Range(DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom - DesktopSettings.MinimumZoom + 1)
-                .Reverse()
-                .Select(level => new TreeAction(
-                    Icon: null,
-                    Percent(level),
-                    () => _window.ZoomTo(level),
-                    level == 0 ? new(Key.D0, KeyModifiers.Control) : null)
-                {
-                    Checked = level == _settings.Zoom
-                })
-        ]
-    ];
 
     /// <summary>
     ///  Sets how loud the machine is, and every one after it.

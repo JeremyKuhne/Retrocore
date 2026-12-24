@@ -75,6 +75,13 @@ internal static class Options
     }
 
     /// <summary>
+    ///  Makes a line of small text under a row's control, about it.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The line.</returns>
+    internal static TextBlock Hint(string text) => Small(text, new Thickness(20 + LabelWidth, 0, 12, 4), Width);
+
+    /// <summary>
     ///  Makes a sentence or two on what a section's settings are for.
     /// </summary>
     /// <param name="text">The text.</param>

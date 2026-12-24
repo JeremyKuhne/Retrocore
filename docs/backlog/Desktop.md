@@ -119,7 +119,7 @@ closing or dragging it never moves or resizes the machine's picture.
   sets a width of the user's own, and double-clicking the edge fits it to its contents again.
 - **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and
   on the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
-  its zoom and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and
+  and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and
   locking keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what
   the person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
   Restore, and for reset. A click elsewhere or Esc closes it.
@@ -134,8 +134,8 @@ closing or dragging it never moves or resizes the machine's picture.
     keyboard: while it does, those keys go to the machine;
   - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard, as no
     machine takes the wheel;
-  - the magnifier on the status bar, beside full screen, opens a menu of the levels with the one in force checked,
-    and has the level beside it while that is not 100%. The settings have no zoom of their own.
+  - **Settings → Appearance → Zoom** is a drop-down of those sizes, which also takes any other from 50 to 300%
+    typed in it. The keys and the wheel go from a typed one to the next of the list.
   - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
     their corners, as the low-latency swap chain has no transparency for them to draw their own.
   - The media window has the same zoom, with its dialogs and notifications; the keys and the wheel in either window change
@@ -148,7 +148,7 @@ closing or dragging it never moves or resizes the machine's picture.
   so opening or resizing it does not change either mode's sizing. The pane keeps its width, scrolling when its
   zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
-  VS Code's activity bar switches views. Appearance has the theme and a **Pane opacity** slider (50% to
+  VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to
   100%) for how much of the machine shows through the pane. They are kept in Retrocore's roaming `settings.json`
   ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom.
 

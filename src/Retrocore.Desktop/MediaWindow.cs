@@ -161,7 +161,7 @@ internal sealed class MediaWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         // The icon of the activity bar's button that opens it.
-        TitleIcon.Follow(this, "files");
+        TitleIcon.Follow(this, "folder-disk");
 
         foreach (MediaPane pane in new[] { _left, _right })
         {

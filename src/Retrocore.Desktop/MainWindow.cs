@@ -221,13 +221,13 @@ internal sealed class MainWindow : Window
         BuildOff();
         BuildCrash();
 
-        _libraryButton = new ActivityButton(Codicon.Create("library", Palette.ActivityInactive, 24), "Machine Library")
+        _libraryButton = new ActivityButton(Codicon.Create("library-computer", Palette.ActivityInactive, 24), "Machine Library")
         {
             IsVisible = session.KeepsMachines
         };
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
-        _mediaButton = new ActivityButton(Codicon.Create("files", Palette.ActivityInactive, 24), "Media Window");
+        _mediaButton = new ActivityButton(Codicon.Create("folder-disk", Palette.ActivityInactive, 24), "Media Window");
         _driveBar = new DriveBar(_machinePane);
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);

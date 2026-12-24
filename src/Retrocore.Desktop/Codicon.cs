@@ -105,6 +105,16 @@ internal static class Codicon
         // The shell with its label, and the edge connector's contacts.
         ["cartridge"] = "M2.5,1.5 H13.5 V11.5 H11.5 V14.5 H4.5 V11.5 H2.5 Z M4.5,4.5 H11.5 V8.5 H4.5 Z M6.5,12.5 V14.5 M9.5,12.5 V14.5",
 
+        // Files and the disks they are on: a folder, with a disk over its corner.
+        ["folder-disk"] = "M6.5,12.5 H2.5 A1,1 0 0 1 1.5,11.5 V3.5 A1,1 0 0 1 2.5,2.5 H6 L7.5,4.5 H13.5 A1,1 0 0 1 14.5,5.5 V6.5 "
+            + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
+            + "M10.5,8.5 V10.5 H13.5 V8.5 M10.5,15.5 V13.5 H13.5 V15.5",
+
+        // A library of machines: two books and one that leans, with a computer over their corner.
+        ["library-computer"] = "M1.5,2.5 H6.5 V13.5 H1.5 Z M4,2.5 V13.5 M9.4,6.5 L8.6,3.4 L11.4,2.6 L12.4,6.5 "
+            + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V12.5 A1,1 0 0 1 14.5,13.5 H9.5 A1,1 0 0 1 8.5,12.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
+            + "M12,13.5 V15.5 M10.5,15.5 H13.5",
+
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "
             + "M4,6.5 H5.5 M7.25,6.5 H8.75 M10.5,6.5 H12 M4.5,9.5 H11.5",
@@ -177,6 +187,34 @@ internal static class Codicon
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
         }.Themed(TextBlock.ForegroundProperty, colour);
+    }
+
+    /// <summary>
+    ///  Draws an icon to fill a square.
+    /// </summary>
+    /// <param name="context">Where to draw it, from its origin.</param>
+    /// <param name="name">The icon's name, one of the font's or the outlines'.</param>
+    /// <param name="brush">Its colour.</param>
+    /// <param name="size">Its size.</param>
+    internal static void Draw(DrawingContext context, string name, IBrush brush, double size)
+    {
+        if (s_outlines.TryGetValue(name, out string? outline))
+        {
+            Pen pen = new(brush, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            using (context.PushTransform(Matrix.CreateScale(size / 16, size / 16)))
+            {
+                context.DrawGeometry(brush: null, pen, StreamGeometry.Parse(outline));
+            }
+
+            return;
+        }
+
+        // As a shape: text would be smoothed for a screen's subpixels, which leaves black where the icon is clear.
+        FormattedText glyph = Text(name, brush, size);
+        if (glyph.BuildGeometry(new Point((size - glyph.Width) / 2, (size - glyph.Height) / 2)) is { } shape)
+        {
+            context.DrawGeometry(brush, pen: null, shape);
+        }
     }
 
     /// <summary>

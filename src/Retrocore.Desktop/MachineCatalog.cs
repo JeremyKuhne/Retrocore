@@ -303,9 +303,9 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3"),
-        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
-        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
-        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set"),
+        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -332,7 +332,7 @@ internal static class MachineCatalog
         new(
             "Speech Synthesizer",
             Value: true,
-            "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs"),
+            "The TMS 5220 module on the side port"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",

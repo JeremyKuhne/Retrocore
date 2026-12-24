@@ -1044,17 +1044,17 @@ const ti99DiskController: MachineChoice = {
         },
         {
             label: "CorComp disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "corcomp"
         },
         {
             label: "Myarc disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "myarc"
         },
         {
             label: "Myarc hard disk controller",
-            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4",
             value: "myarc-hfdc"
         }
     ],
@@ -1096,7 +1096,7 @@ const ti99Speech: MachineChoice = {
         { label: "None", detail: "No speech", value: false },
         {
             label: "Speech Synthesizer",
-            detail: "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs",
+            detail: "The TMS 5220 module on the side port",
             value: true
         }
     ],

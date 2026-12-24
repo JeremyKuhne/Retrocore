@@ -175,14 +175,14 @@ put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti9
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
 double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or a folder of the set's name in it. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, with
-MAME's `ti99_hfdc` set, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
+`ti99_4a` folder or a folder of the set's name in it, or else the SDK's build, whose source it shows too. `myarc-hfdc` is
+Myarc's Hard and Floppy Disk Controller, with MAME's `ti99_hfdc` set or the SDK's build in the same way, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
 (their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
 `rs232Card`, or its `printer`, puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in
 `romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its
 serial ports RS232/1 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech`
-plugs in the Speech Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
-`romDirectory` or its `ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with
+plugs in the Speech Synthesizer, with MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
+`romDirectory` or its `ti99_speech` or `ti99_4a` folder, or else the SDK's build of them. A launch's `pcodeCard` puts TI's P-Code card in the box, with
 the 32K of memory it needs, given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the
 console then starts the UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its
 p-code ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a

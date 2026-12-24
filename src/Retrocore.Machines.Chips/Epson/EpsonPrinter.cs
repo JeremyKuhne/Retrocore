@@ -8,25 +8,16 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  What Epson's dot matrix printers with nine pins have in common: the head and the paper's lines and pages.
+///  What Epson's dot matrix printers with nine pins, and Star's after them, have in common: the head and the paper's
+///  lines and pages.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The paper's place and the page's are counted here, in steps of 1/216 inch.
+///   The paper's place and the page's are counted here, in the paper's steps: 1/216 inch on Epson's printers.
 ///  </para>
 /// </remarks>
 public abstract partial class EpsonPrinter : ParallelPagePrinter
 {
-    /// <summary>
-    ///  How far apart lines are at first: 1/6 inch.
-    /// </summary>
-    private protected const int DefaultLineSteps = EpsonPaper.StepsPerInch / 6;
-
-    /// <summary>
-    ///  How many of the paper's steps the head's pins are apart.
-    /// </summary>
-    private protected const int StepsPerDot = EpsonPaper.StepsPerInch / 72;
-
     // The page's length, how far down it the line is, and how far a second pass has the paper below that.
     private int _pageSteps;
     private int _pagePlace;
@@ -43,6 +34,11 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     private protected int _skippedLines;
 
     /// <summary>
+    ///  How far down the next pages their first line is.
+    /// </summary>
+    private protected int _headerSteps;
+
+    /// <summary>
     ///  Creates the printer, with its paper loaded.
     /// </summary>
     /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
@@ -50,6 +46,7 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     /// <param name="id">The device's identifier.</param>
     /// <param name="name">What the device is called.</param>
     /// <param name="description">What the device is.</param>
+    /// <param name="format">What its sheets are.</param>
     /// <param name="fonts">Its characters, by the numbers of its faces.</param>
     /// <param name="takeSheet">What takes each sheet, or null for the device's file.</param>
     private protected EpsonPrinter(
@@ -58,6 +55,7 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
         string id,
         string name,
         string description,
+        PaperFormat format,
         IReadOnlyList<PrinterFont> fonts,
         Action<PrintedSheet>? takeSheet)
         : base(
@@ -67,8 +65,8 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
             name,
             description,
             fonts,
-            EpsonPaper.Format,
-            EpsonPaper.Start,
+            format,
+            format.StepsPerInch / 2,
             EpsonPaper.Pins,
             takeSheet)
     {
@@ -79,6 +77,21 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     ///  <c>AUTO FEED XT</c>, for a computer that doesn't send line feeds.
     /// </summary>
     public bool FeedsAfterReturn { get; init; }
+
+    /// <summary>
+    ///  Gets how many of the paper's steps an inch has.
+    /// </summary>
+    private protected int StepsPerInch => _paper.Format.StepsPerInch;
+
+    /// <summary>
+    ///  Gets how far apart lines are at first: 1/6 inch.
+    /// </summary>
+    private protected int DefaultLineSteps => StepsPerInch / 6;
+
+    /// <summary>
+    ///  Gets how many of the paper's steps the head's pins are apart.
+    /// </summary>
+    private protected int StepsPerDot => StepsPerInch / 72;
 
     /// <summary>
     ///  Gets how many of the paper's steps a second has.
@@ -108,7 +121,8 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     {
         _lineSteps = DefaultLineSteps;
         _skippedLines = 0;
-        SetPage(11 * EpsonPaper.StepsPerInch);
+        _headerSteps = 0;
+        SetPage(11 * StepsPerInch);
     }
 
     /// <summary>
@@ -130,9 +144,9 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     private protected int PageSteps => _pageSteps;
 
     /// <summary>
-    ///  Gets whether the paper is where a page starts.
+    ///  Gets how far down the page the line is, in the paper's steps.
     /// </summary>
-    private protected bool IsAtTop => _pagePlace == 0;
+    private protected int PagePlace => _pagePlace;
 
     /// <summary>
     ///  Gets how many times the paper was fed, to tell whether it still is where it was.
@@ -148,9 +162,9 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     private protected void FeedLine() => FeedPast(_lineSteps);
 
     /// <summary>
-    ///  Feeds the paper to the next page.
+    ///  Feeds the paper to the first line of the next page.
     /// </summary>
-    private protected void FeedPage() => FeedOn(_pageSteps - _pagePlace);
+    private protected void FeedPage() => FeedOn(_pageSteps - _pagePlace + _headerSteps);
 
     /// <summary>
     ///  Feeds the paper to the first of some places on the page that is below the line, or to the next page when it
@@ -159,16 +173,26 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     /// <param name="places">How far down the page they are, in the paper's steps, in order.</param>
     private protected void FeedTo(List<int> places)
     {
+        if (!TryFeedTo(places)) { FeedPage(); }
+    }
+
+    /// <summary>
+    ///  Feeds the paper to the first of some places on the page that is below the line, if it is printed on there.
+    /// </summary>
+    /// <param name="places">How far down the page they are, in the paper's steps, in order.</param>
+    /// <returns>Whether there is one.</returns>
+    private protected bool TryFeedTo(List<int> places)
+    {
         foreach (int place in places)
         {
             if (place > _pagePlace && place < _pageSteps - SkippedSteps)
             {
                 FeedOn(place - _pagePlace);
-                return;
+                return true;
             }
         }
 
-        FeedPage();
+        return false;
     }
 
     /// <summary>

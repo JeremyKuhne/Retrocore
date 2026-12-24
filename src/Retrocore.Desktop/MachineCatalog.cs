@@ -176,6 +176,7 @@ internal static class MachineCatalog
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
             new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
             new("Radio Shack DMP-100", "dmp100", "The TRS-80s' and Color Computers' own, for their programs that print pictures"),
         ], "none"),

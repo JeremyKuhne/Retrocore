@@ -102,6 +102,10 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks",
+        args: { action: "addGrappler", printer: "gemini10x" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
         args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
     },

@@ -125,7 +125,8 @@ public sealed class Apple2GrapplerTests
     [DataRow("mx80", "full")]
     [DataRow("fx80", "real")]
     [DataRow("fx850", "full")]
-    public void PrintsTextOnAnEpson(string id, string speed)
+    [DataRow("gemini10x", "real")]
+    public void PrintsTextOnAPrinter(string id, string speed)
     {
         Apple2Machine machine = Machine();
         Apple2GrapplerCard card = Install(machine, id, speed);
@@ -134,14 +135,15 @@ public sealed class Apple2GrapplerTests
         Drain(machine, card);
         Text(card).Should().Be("HELLO\r\n42\r\n");
         Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
-        EpsonPage page = new(PdfPages.Read(TakePages(card, "PDF"))[0]);
+        int inch = StepsPerInch(id);
+        EpsonPage page = new(PdfPages.Read(TakePages(card, "PDF"))[0], inch);
 
         // The H's sides are straight, which italics' aren't.
         string[] letter = page.Character(steps: 0, column: 0);
         letter[..7].Should().OnlyContain(row => row[0] == '#');
         letter[3].Should().StartWith("#.#.#.#.#");
-        page.Character(steps: 36, column: 0)[..7].Should().Contain(row => row.Contains('#'));
-        page.Character(steps: 36, column: 2).Should().OnlyContain(row => !row.Contains('#'));
+        page.Character(steps: inch / 6, column: 0)[..7].Should().Contain(row => row.Contains('#'));
+        page.Character(steps: inch / 6, column: 2).Should().OnlyContain(row => !row.Contains('#'));
     }
 
     /// <summary>
@@ -152,16 +154,19 @@ public sealed class Apple2GrapplerTests
     [DataRow("mx80")]
     [DataRow("fx80")]
     [DataRow("fx850")]
-    public void PrintsTheHiResScreenOnAnEpson(string id)
+    [DataRow("gemini10x")]
+    public void PrintsTheHiResScreenOnAPrinter(string id)
     {
-        // The firmware goes to the picture by 16 spaces, each 6 of its columns wide.
-        const int Blank = 16 * 6;
+        // The firmware goes to the picture by 16 spaces, each 6 of its columns wide, or on a Star by blank
+        // columns: half of what 280 leaves of the line's 480.
+        int blank = id == "gemini10x" ? (480 - 280) / 2 : 16 * 6;
+        int inch = StepsPerInch(id);
         (byte[] printed, Func<int, int, bool> dot) = PrintPicture("G", GrapplerPrinter.Epson, id);
-        EpsonPage page = new(PdfPages.Read(printed)[0]);
+        EpsonPage page = new(PdfPages.Read(printed)[0], inch);
         for (int y = 0; y < Height; y++)
         {
             string expected = string.Concat(Enumerable.Range(0, Width).Select(x => dot(x, y) ? '#' : '.'));
-            page.Row(steps: y / 7 * 21, pin: (y % 7) + 1, dots: 480).Should().Be((new string('.', Blank) + expected).TrimEnd('.'), $"of row {y}");
+            page.Row(steps: y / 7 * 7 * inch / 72, pin: (y % 7) + 1, dots: 480).Should().Be((new string('.', blank) + expected).TrimEnd('.'), $"of row {y}");
         }
     }
 
@@ -628,10 +633,15 @@ public sealed class Apple2GrapplerTests
         machine.Bus.InstallGrappler(1, s_firmware.Value, printer);
 
     // With one of the launch's printers on the card.
-    private static Apple2GrapplerCard Install(Apple2Machine machine, string id, string speed) => machine.Bus.InstallGrappler(
-        1,
-        s_firmware.Value,
-        connect: GrapplerCards.Connector(new JsonObject { ["printer"] = id, ["printerSpeed"] = speed }));
+    private static Apple2GrapplerCard Install(Apple2Machine machine, string id, string speed)
+    {
+        JsonObject args = new() { ["printer"] = id, ["printerSpeed"] = speed };
+        return machine.Bus.InstallGrappler(
+            1,
+            s_firmware.Value,
+            GrapplerCards.Printer(args),
+            connect: GrapplerCards.Connector(args));
+    }
 
     // Prints from a program, which can start somewhere else to leave the second text page free.
     private static string Print(string statements, int start = 0)
@@ -838,6 +848,9 @@ public sealed class Apple2GrapplerTests
         (card.Port.Printer as IPagePrinter)?.TakePaper();
         return card.Port.Device.TakeContents(format);
     }
+
+    // The steps the printer's paper moves by, to the inch.
+    private static int StepsPerInch(string id) => id == "gemini10x" ? 144 : 216;
 
     private static string Text(Apple2GrapplerCard card) => Encoding.Latin1.GetString(card.Port.Device.Held);
 

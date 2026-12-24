@@ -19,9 +19,6 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
 {
-    // The 5 us that the acknowledge pulse lasts.
-    private const int AcknowledgesPerSecond = 200_000;
-
     private readonly long _ticksPerSecond;
     private readonly PrinterJob? _job;
 
@@ -127,6 +124,11 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     ///  Gets how many characters it takes in a second while it doesn't print.
     /// </summary>
     private protected abstract int CharactersPerSecond { get; }
+
+    /// <summary>
+    ///  Gets how many times the acknowledge pulse goes into a second: 5 us, unless the printer's is longer.
+    /// </summary>
+    private protected virtual int AcknowledgesPerSecond => 200_000;
 
     /// <inheritdoc/>
     public void Strobe(byte value)

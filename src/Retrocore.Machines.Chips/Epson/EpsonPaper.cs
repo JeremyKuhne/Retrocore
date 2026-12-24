@@ -26,19 +26,9 @@ namespace Retrocore.Machines.Chips;
 internal static class EpsonPaper
 {
     /// <summary>
-    ///  The paper's steps to the inch.
-    /// </summary>
-    internal const int StepsPerInch = 216;
-
-    /// <summary>
     ///  The head's pins.
     /// </summary>
     internal const int Pins = 9;
-
-    /// <summary>
-    ///  How far down the first sheet the head's top pin starts, in the paper's steps.
-    /// </summary>
-    internal const int Start = StepsPerInch / 2;
 
     /// <summary>
     ///  The places to the inch that the head's place on a line is counted in: a whole number for half a dot of each
@@ -56,8 +46,13 @@ internal static class EpsonPaper
     /// </summary>
     internal const int LineColumns = 8 * ColumnsPerInch;
 
-    private const int ColumnsPerInch = 720;
+    /// <summary>
+    ///  The grid's columns to the inch, on every printer that <see cref="EpsonPrinter"/> is the base of.
+    /// </summary>
+    internal const int ColumnsPerInch = 720;
+
     private const int RowsPerInch = 648;
+    private const int StepsPerInch = 216;
 
     /// <summary>
     ///  Gets what the sheets are.

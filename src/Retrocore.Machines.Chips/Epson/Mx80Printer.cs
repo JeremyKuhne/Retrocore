@@ -75,6 +75,7 @@ public sealed partial class Mx80Printer : EpsonPrinter
             id,
             "Epson MX-80",
             "Epson MX-80 dot matrix printer with Graftrax Plus",
+            EpsonPaper.Format,
             Fonts,
             takeSheet) => Reset();
 

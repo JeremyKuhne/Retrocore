@@ -53,6 +53,17 @@ internal sealed record PrinterModel(
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
+            "gemini10x",
+            "Star Gemini-10X",
+            GeminiPrinter.Fonts,
+            (port, switches) => new GeminiPrinter(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
+        new(
             "centronics779",
             "Centronics 779",
             Centronics779Printer.Fonts,

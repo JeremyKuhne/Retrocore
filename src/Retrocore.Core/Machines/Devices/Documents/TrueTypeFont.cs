@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Devices.Documents;
 ///   Built from Microsoft's <i>OpenType specification</i>, version 1.9.1: the tables that a font with TrueType outlines
 ///   needs. A dot is a glyph of its own, a circle of eight curves, and a character is a composite of it, so the files
 ///   are small. At 12 points a character is a tenth of an inch wide, but in a proportional font, and the dots have the
-///   size that they have on paper.
+///   size that an Epson's have on paper, whichever printer's font it is.
 ///  </para>
 /// </remarks>
 internal static partial class TrueTypeFont
@@ -29,7 +29,7 @@ internal static partial class TrueTypeFont
     private const int Ascent = 1620;
     private const int Descent = UnitsPerEm - Ascent;
 
-    // The seventh pin's dot stands on the baseline. A dot is 0.29 mm across.
+    // The seventh pin's dot stands on the baseline. A dot is 0.29 mm across, as Epson's are.
     private const int BaselinePin = 6;
     private const int Radius = 74;
 
@@ -338,6 +338,7 @@ internal static partial class TrueTypeFont
                 >= '\u2000' and < '\u2070' => 31,
                 >= '\u2070' and < '\u20A0' => 32,
                 >= '\u20A0' and < '\u20D0' => 33,
+                >= '\u2100' and < '\u2150' => 35,
                 >= '\u2190' and < '\u2200' => 37,
                 >= '\u2200' and < '\u2300' => 38,
                 >= '\u2300' and < '\u2400' => 39,
@@ -345,6 +346,7 @@ internal static partial class TrueTypeFont
                 >= '\u2580' and < '\u25A0' => 44,
                 >= '\u25A0' and < '\u2600' => 45,
                 >= '\u2600' and < '\u2700' => 46,
+                >= '\uE000' and < '\uF900' => 60,
                 _ => -1
             };
 

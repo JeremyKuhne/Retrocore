@@ -9,6 +9,7 @@ on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 | [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
 | [Radio Shack DMP-100](#the-dmp-100), 1982, for programs of the TRS-80s and Color Computers | `dmp100` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
@@ -21,7 +22,8 @@ Apple IIgs them or any of the others. The first ImageWriter also goes on an Appl
 ([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779 is for plain text in capitals, as
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a
+Star or a Gemini. The Centronics 779 is for plain text in capitals, as
 a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio Shack printer: its codes are
 others than Epson's.
 
@@ -128,8 +130,8 @@ What prints from each:
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
   With a DMP-100, `PRINT CHR$(9);"K";` leaves out the card's line feeds after the lines that a program prints, though
   not after the text screen's.
-- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
-  `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, and the
+- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson
+  and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, and the
   DMP-100 passes over such characters.
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
@@ -185,6 +187,28 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The Gemini-10X
+
+It has the commands and characters of the *Gemini-10X/15X User's Manual*. Many commands are the MX-80's, but not all, so
+a program should be set up for a Star:
+
+- 10, 12 or 17 characters to the inch (`ESC B`), either in double width; emphasized at 10 to the inch only, double
+  strike, italics, underlining, superscripts and subscripts.
+- Line feeds in steps of 1/144 inch, form lengths, a first line further down the page (`ESC R`), skipping the
+  perforation, margins (`ESC M`, `ESC Q`), and tabs both ways, which count columns and lines from 1.
+- Pictures of 60, 120 or 240 dots to the inch (`ESC K`, `ESC L`, `ESC y`, `ESC z`).
+- Symbols and accents from 160, and blocks, lines and triangles to draw with from 224. The codes from 128 to 159 are the
+  control codes again, not lines or italics.
+- The characters of eight countries (`ESC 7`), characters that a program defines (`ESC *`, `ESC $`), and a macro of up
+  to 16 codes (`ESC +`, `ESC !`).
+- 120 characters a second, and moves the paper ten lines a second.
+
+Its characters were drawn again from the manual's charts, and from those of its successor, the SG-10, for the letters of
+other countries that the Gemini's manual names but doesn't chart. The countries' letters are upright in italics too. A Word document has
+its x, N and n with a bar above, and its T with a small x, but Unicode has no characters for them, so a text file has
+codes for private use there. The text behind a PDF's dots has only Latin-1 and the lines: the other symbols are
+in the picture, but can't be searched.
 
 ## The Centronics 779
 

@@ -69,6 +69,7 @@ internal sealed record Card(
         Grappler("Epson MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
         Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
         Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+        Grappler("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
         Grappler("Centronics 779", "centronics779", "Capitals only, and no pictures"),
         Grappler("Radio Shack DMP-100", "dmp100", "Text alone, on every other line until Control-I K"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),

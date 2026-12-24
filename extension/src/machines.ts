@@ -329,6 +329,7 @@ const printerModels = [
     { label: "Epson MX-80", detail: "", value: "mx80" },
     { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
     { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
+    { label: "Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks", value: "gemini10x" },
     { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" },
     { label: "Radio Shack DMP-100", detail: "The TRS-80s' and Color Computers' own, for their programs that print pictures", value: "dmp100" }
 ];

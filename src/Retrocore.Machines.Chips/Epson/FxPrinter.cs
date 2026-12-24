@@ -69,7 +69,15 @@ public sealed partial class FxPrinter : EpsonPrinter
         string controller,
         string id,
         Action<PrintedSheet>? takeSheet)
-        : base(ticksPerSecond, controller, id, Name(model), $"{Name(model)} dot matrix printer", Fonts, takeSheet)
+        : base(
+            ticksPerSecond,
+            controller,
+            id,
+            Name(model),
+            $"{Name(model)} dot matrix printer",
+            EpsonPaper.Format,
+            Fonts,
+            takeSheet)
     {
         _model = model;
         Reset();

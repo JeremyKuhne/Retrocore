@@ -20,8 +20,9 @@ namespace Retrocore.Machines.Chips;
 ///   bits 0-2, channel A's in bits 3-5), and 0 on channel B. RR8 and WR8 are the data port's receive and transmit
 ///   buffers, RR12 and RR13 read the time constant in WR12 and WR13, and RR15 reads WR15 with its unused bits 0 and 2
 ///   clear; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13, RR10 and RR15 do on the NMOS part. WR0's commands 2
-///   (reset external/status interrupts), 4 (enable the interrupt on the next received character), 5 (reset the
-///   transmit interrupt pending) and 6 (error reset) are kept; the others, and the CRC resets, do nothing.
+///   (reset external/status interrupts), 3 (send abort), 4 (enable the interrupt on the next received character), 5
+///   (reset the transmit interrupt pending) and 6 (error reset) are kept, and in SDLC mode the reset of the transmit
+///   checksum and of the underrun latch; the others, and the reset of the receive checksum, do nothing.
 ///  </para>
 ///  <para>
 ///   Time runs in the host's ticks (<see cref="RunTo"/>). A character takes its bits' time at the transmit clock: a
@@ -29,7 +30,8 @@ namespace Retrocore.Machines.Chips;
 ///   the synchronous modes, the data and parity bits alone), each bit 1, 16, 32 or 64 clocks (WR4 bits 6-7). The
 ///   transmit clock (WR11 bits 3-4) is the RTxC pin, or the baud rate generator, enabled by WR14 bit 0, from PCLK or
 ///   RTxC (WR14 bit 1), whose output turns every <c>TC + 2</c> of its source's clocks (WR12 and WR13), a clock every
-///   <c>2 * (TC + 2)</c>. A clock the chip is given no rate for (the TRxC pin, the DPLL) sends a character at once.
+///   <c>2 * (TC + 2)</c>. A clock the chip is given no rate for (the TRxC pin, the DPLL) sends a character at once,
+///   but nothing in SDLC mode.
 ///  </para>
 ///  <para>
 ///   A character written to the data port with the transmitter enabled (WR5 bit 3) moves at once to the transmit shift
@@ -59,10 +61,25 @@ namespace Retrocore.Machines.Chips;
 ///   transmitter starts a character only while CTS is asserted, holding it in the buffer until then, and the receiver
 ///   takes characters from its line only while DCD is asserted; local loopback ignores both. The outputs DTR and RTS
 ///   are WR5's bits 7 and 1 (<see cref="DataTerminalReady"/>, <see cref="RequestToSend"/>); with auto enables in
-///   the asynchronous modes, clearing the RTS bit leaves the pin asserted until all is sent. SYNC reads 0. All sent
-///   (RR1 bit 0) is clear while a character waits in the buffer, too. A transmitter that is disabled holds what is in
-///   its buffer until it is enabled again. The W/REQ output is modeled as a request (<see cref="Requests"/>), but not
-///   as a wait, which would hold up the processor's access.
+///   the asynchronous modes, clearing the RTS bit leaves the pin asserted until all is sent. SYNC reads 0 except in
+///   SDLC mode. All sent (RR1 bit 0) is clear while a character waits in the buffer, too. A transmitter that is
+///   disabled holds what is in its buffer until it is enabled again. The W/REQ output is modeled as a request (<see
+///   cref="Requests"/>), but not as a wait, which would hold up the processor's access.
+///  </para>
+///  <para>
+///   In SDLC mode (WR4 bits 2-5 <c>1000</c>) the line carries flags, bytes and ones, each as a whole (<see
+///   cref="SdlcTransmitted"/>, <see cref="ReceiveSdlc"/>), with the time that the zeros put into a frame take. The
+///   enabled transmitter sends flags, or ones (WR10 bit 3), between frames; when a frame's data ends and the underrun
+///   latch (RR0 bit 6) was reset, it sends the checksum, if it is enabled (WR5 bit 0), and a flag, or an abort (WR10
+///   bit 2). The receiver hunts (RR0 bit 4) until a flag, takes the frames for its address or for all (WR3 bits 1 and
+///   2) with their checksums, the last byte with RR1's end of frame and CRC error bits, and hunts again after an abort
+///   (RR0 bit 7). The underrun, the hunt and the abort interrupt as the modem inputs do, but for the end of an
+///   underrun, and an abort that comes or ends while another interrupt is pending has its own after that. The checksum
+///   is always SDLC's (WR5 bit 2 clear); loop mode, residues, characters of fewer than 8 bits but for their time (WR3
+///   and WR5), and the receiver's hold on a frame's last character until command 6, in interrupt modes 1 and 3, aren't
+///   modeled, nor are the monosync and bisync modes. The phase-locked loop (WR14 bits 5-7) only counts as on or off,
+///   for the receiver's clock (WR11 bits 5-6), and, in the FM codes, for RR10's missing clocks (<see
+///   cref="LoseClock"/>).
 ///  </para>
 ///  <para>
 ///   The reset values are MAME's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual) but for WR3's and
@@ -132,6 +149,7 @@ public sealed partial class Scc8530
     private const byte TransmitInterruptEnable = 0x02;
     private const byte ZeroCountInterruptEnable = 0x02;
     private const byte ErrorBits = 0x70;
+    private const byte ExternalBits = 0xF8;
     private const byte AutoEnables = 0x20;
     private const byte StopBits = 0x0C;
     private const byte DataTerminalReadyBit = 0x80;
@@ -206,7 +224,7 @@ public sealed partial class Scc8530
             Channel channel = _channels[_channels[0].Pending != 0 ? 0 : 1];
             int pending = channel.Pending;
             int status = (pending & 4) != 0
-                ? (channel.Special & ErrorBits) != 0 ? 3 : 2
+                ? (channel.Special & ErrorBits) != 0 || channel.FrameEndPending ? 3 : 2
                 : (pending & 2) != 0 ? 0 : pending != 0 ? 1 : 3;
 
             if (channel == _channels[0]) { status |= 4; }
@@ -231,7 +249,8 @@ public sealed partial class Scc8530
                 Channel state = _channels[channel];
                 if (state.Shifting && state.ShiftEnd <= _now)
                 {
-                    EndCharacter(channel);
+                    if (IsSdlc(state)) { EndUnit(channel); }
+                    else { EndCharacter(channel); }
                 }
 
                 if (state.NextZeroCount <= _now)
@@ -293,12 +312,12 @@ public sealed partial class Scc8530
         return register switch
         {
             0 or 4 => (byte)(state.Status | (state.ZeroCountLatched ? ZeroCount : 0) | ModemStatus(state)),
-            1 or 5 => state.Special,
+            1 or 5 => (byte)(state.Special | state.FrameStatus),
             2 or 6 => channelB ? VectorWithStatus : _channels[0].Write[2],
             3 or 7 => channelB ? (byte)0 : InterruptPending,
             8 => ReadData(channelB),
             9 or 13 => state.Write[13],
-            10 or 14 => 0,
+            10 or 14 => state.ClockStatus,
             12 => state.Write[12],
             // Bits 0 and 2 of WR15 are unused and read 0.
             _ => (byte)(state.Write[15] & 0xFA)
@@ -362,7 +381,16 @@ public sealed partial class Scc8530
                         && (state.Special & AllSent) == 0;
                 }
 
+                byte old = state.Write[register];
                 state.Write[register] = value;
+                if (register == 1)
+                {
+                    // Turning the receive interrupts off forgets the end of a frame, and turning them on finds one that
+                    // is the next to read.
+                    if (ReceiveMode(state) == 0) { state.FrameEndPending = false; }
+                    else if (((old >> 3) & 3) == 0) { CheckFrameEnd(state); }
+                }
+
                 if (register is 12 or 13 || (register == 14 && !generatorWasOn))
                 {
                     // The generator counts from when it starts. Here a new time constant restarts the count too,
@@ -373,16 +401,16 @@ public sealed partial class Scc8530
                 if (register is 1 or 4 or 11 or 12 or 13 or 14 or 15)
                 {
                     ScheduleZeroCount(state);
-                    UpdateNextEvent();
                 }
 
-                if (register is 3 or 5 or 14 && state.BufferFull && !state.Shifting && MaySend(state))
+                SdlcChanged(channel, register, old, value);
+                if (register is 3 or 5 or 14 && state.BufferFull && !state.Shifting && MaySend(state) && !IsSdlc(state))
                 {
                     // The transmitter enabled, auto enables off or loopback on lets a held character go.
                     SendBuffer(channel);
-                    UpdateNextEvent();
                 }
 
+                UpdateNextEvent();
                 break;
         }
     }
@@ -401,7 +429,12 @@ public sealed partial class Scc8530
             state.LastReceived = state.Receive[0];
             state.Receive[0] = state.Receive[1];
             state.Receive[1] = state.Receive[2];
+            state.LastStatus = state.ReceiveStatus[0];
+            state.ReceiveStatus[0] = state.ReceiveStatus[1];
+            state.ReceiveStatus[1] = state.ReceiveStatus[2];
             state.Received--;
+            if (ReceiveMode(state) == 2) { state.FrameEndPending = false; }
+            CheckFrameEnd(state);
         }
 
         if (state.Received == 0)
@@ -425,11 +458,13 @@ public sealed partial class Scc8530
         Channel state = _channels[channel];
         if ((state.Write[5] & TransmitEnable) == 0) { return; }
         state.TransmitPending = false;
-        if (state.Shifting || !MaySend(state))
+        if (state.Shifting || !MaySend(state) || IsSdlc(state))
         {
             state.Buffer = value;
             state.BufferFull = true;
-            state.Special &= unchecked((byte)~AllSent);
+
+            // RR1's all sent is always set in SDLC mode.
+            if (!IsSdlc(state)) { state.Special &= unchecked((byte)~AllSent); }
             state.Status &= unchecked((byte)~TransmitBufferEmpty);
             return;
         }
@@ -512,17 +547,11 @@ public sealed partial class Scc8530
         int channel = channelB ? 1 : 0;
         Channel state = _channels[channel];
         byte modem = (byte)((carrierDetect ? CarrierDetect : 0) | (clearToSend ? ClearToSend : 0));
-        byte changed = (byte)(modem ^ state.Modem);
-        state.Modem = modem;
-        if ((changed & ModemChanges(state)) != 0 && !state.ExternalPending)
+        SetExternal(state, CarrierDetect | ClearToSend, modem);
+        if (!state.Shifting && MaySend(state))
         {
-            state.ExternalPending = true;
-            state.LatchedModem = modem;
-        }
-
-        if (state.BufferFull && !state.Shifting && MaySend(state))
-        {
-            SendBuffer(channel);
+            if (IsSdlc(state)) { StartIdle(channel); }
+            else if (state.BufferFull) { SendBuffer(channel); }
         }
 
         UpdateNextEvent();
@@ -553,6 +582,7 @@ public sealed partial class Scc8530
     // (WR3 bit 5) only while DCD is asserted.
     private static bool LineReceives(Channel state) =>
         (state.Write[3] & ReceiveEnable) != 0
+            && !IsSdlc(state)
             && (state.Write[14] & LocalLoopback) == 0
             && ((state.Write[3] & AutoEnables) == 0 || (state.Modem & CarrierDetect) != 0);
 
@@ -565,6 +595,17 @@ public sealed partial class Scc8530
     public ulong CharacterTicks(bool channelB)
     {
         Channel state = _channels[channelB ? 1 : 0];
+        int stopHalves = ((state.Write[4] >> 2) & 3) switch { 0 => 0, 1 => 2, 2 => 3, _ => 4 };
+        int start = stopHalves == 0 ? 0 : 1;
+        return TransmitTicks(state, (ulong)(2 * (start + DataBits(state) + (state.Write[4] & 1)) + stopHalves));
+    }
+
+    private static int DataBits(Channel state) =>
+        ((state.Write[5] >> 5) & 3) switch { 0 => 5, 1 => 7, 2 => 6, _ => 8 };
+
+    // The ticks a number of half bits takes at the transmit clock, rounded up, or 0 if that has no rate.
+    private ulong TransmitTicks(Channel state, ulong halfBits)
+    {
         byte[] write = state.Write;
         ulong clocksPerBit = (write[4] >> 6) switch { 0 => 1u, 1 => 16u, 2 => 32u, _ => 64u };
         ulong rate;
@@ -584,10 +625,6 @@ public sealed partial class Scc8530
 
         if (rate == 0 || _ticksPerSecond == 0) { return 0; }
 
-        int dataBits = ((write[5] >> 5) & 3) switch { 0 => 5, 1 => 7, 2 => 6, _ => 8 };
-        int stopHalves = ((write[4] >> 2) & 3) switch { 0 => 0, 1 => 2, 2 => 3, _ => 4 };
-        int start = stopHalves == 0 ? 0 : 1;
-        ulong halfBits = (ulong)(2 * (start + dataBits + (write[4] & 1)) + stopHalves);
         ulong cycles = halfBits * clocksPerBit * _ticksPerSecond;
         ulong divisor = 2 * rate;
         return (cycles + divisor - 1) / divisor;
@@ -601,6 +638,7 @@ public sealed partial class Scc8530
     private void Command(Channel state, byte value)
     {
         state.Pointer = value & 7;
+        ChecksumCommand(state, value >> 6);
         switch ((value >> 3) & 7)
         {
             case 1:
@@ -610,15 +648,22 @@ public sealed partial class Scc8530
                 bool wasPending = state.ExternalPending;
                 state.ExternalPending = false;
                 state.ZeroCountLatched = false;
-                if (wasPending && (ModemChanges(state) & (state.LatchedModem ^ state.Modem)) != 0)
+                int changed = ModemChanges(state) & (state.LatchedModem ^ state.Modem);
+                if ((state.Modem & TransmitUnderrun) == 0) { changed &= ~TransmitUnderrun; }
+                if (wasPending && (changed != 0 || state.AbortChanged))
                 {
                     // An enabled input that differs from its latched state interrupts again.
                     state.ExternalPending = true;
                     state.LatchedModem = state.Modem;
                 }
 
+                state.AbortChanged = false;
+
                 ScheduleZeroCount(state);
                 UpdateNextEvent();
+                break;
+            case 3:
+                SendAbort(state == _channels[0] ? 0 : 1);
                 break;
             case 4:
                 state.FirstCharacterArmed = true;
@@ -628,6 +673,11 @@ public sealed partial class Scc8530
                 break;
             case 6:
                 state.Special &= unchecked((byte)~ErrorBits);
+
+                // This resets the status of the frame's end that was read, or else of the character to read next.
+                if ((state.LastStatus & EndOfFrame) == 0) { state.ReceiveStatus[0] = 0; }
+                state.LastStatus = 0;
+                state.FrameEndPending = false;
                 break;
         }
     }
@@ -688,18 +738,18 @@ public sealed partial class Scc8530
                 || (state.Write[14] & LocalLoopback) != 0
                 || (state.Modem & ClearToSend) != 0);
 
-    // The modem inputs whose changes interrupt: those WR15 enables, while WR1 enables external/status interrupts.
+    // The bits of RR0 whose changes interrupt: those WR15 enables, while WR1 enables external/status interrupts.
     private static byte ModemChanges(Channel state) => (state.Write[1] & ExternalInterruptEnable) != 0
-        ? (byte)(state.Write[15] & (CarrierDetect | ClearToSend))
+        ? (byte)(state.Write[15] & ExternalBits)
         : (byte)0;
 
-    // RR0's DCD and CTS bits: while an external/status interrupt is pending, those WR15 enables as it latched them;
-    // otherwise, and the others, as the pins are.
+    // RR0's bits whose changes interrupt: while an external/status interrupt is pending, those WR15 enables as it
+    // latched them; otherwise, and the others, as they are now.
     private static byte ModemStatus(Channel state)
     {
         if (!state.ExternalPending) { return state.Modem; }
-        byte latched = (byte)(state.Write[15] & (CarrierDetect | ClearToSend));
-        return (byte)((state.LatchedModem & latched) | (state.Modem & ~latched & (CarrierDetect | ClearToSend)));
+        byte latched = (byte)(state.Write[15] & ExternalBits);
+        return (byte)((state.LatchedModem & latched) | (state.Modem & ~latched));
     }
 
     private static void BufferEmptied(Channel state)
@@ -710,25 +760,34 @@ public sealed partial class Scc8530
         }
     }
 
-    private static void Receive(Channel state, byte value)
+    private static void Receive(Channel state, byte value, byte frameStatus = 0)
     {
-        int mode = (state.Write[1] >> 3) & 3;
+        int mode = ReceiveMode(state);
         if (state.Received == ReceiveDepth)
         {
             state.Receive[ReceiveDepth - 1] = value;
+            state.ReceiveStatus[ReceiveDepth - 1] = frameStatus;
             state.Special |= ReceiveOverrun;
             state.ReceivePending |= mode != 0;
             return;
         }
 
+        state.ReceiveStatus[state.Received] = frameStatus;
         state.Receive[state.Received++] = value;
         state.Status |= ReceiveCharacterAvailable;
+        CheckFrameEnd(state);
         if (mode == 2 || (mode == 1 && state.FirstCharacterArmed))
         {
             state.ReceivePending = true;
             state.FirstCharacterArmed = false;
         }
     }
+
+    private static int ReceiveMode(Channel state) => (state.Write[1] >> 3) & 3;
+
+    // A frame's last character interrupts when it is the next to read.
+    private static void CheckFrameEnd(Channel state) => state.FrameEndPending |=
+        ReceiveMode(state) != 0 && state.Received > 0 && (state.ReceiveStatus[0] & EndOfFrame) != 0;
 
     // Plans the generator's next zero count, when its interrupt is enabled and RR0's zero count bit isn't already
     // latched; one that comes while a modem input's interrupt is pending latches the bit without interrupting again.
@@ -781,10 +840,13 @@ public sealed partial class Scc8530
         write[14] = (byte)((write[14] & 0xC3) | 0x20);
         write[15] = 0xF8;
         _masterControl &= 0xDF;
-        state.Status = TransmitBufferEmpty | TransmitUnderrun;
+        state.Status = TransmitBufferEmpty;
+        state.Modem = (byte)((state.Modem & (CarrierDetect | ClearToSend)) | TransmitUnderrun);
         state.Special = 0x06 | AllSent;
         state.Shifting = state.BufferFull = state.RequestToSendHeld = false;
-        state.Received = 0;
+        state.Received = state.ChecksumLeft = state.FrameLength = 0;
+        state.LastStatus = state.ClockStatus = 0;
+        state.FrameEndPending = state.FindsClock = state.ClockIsFm = state.FlagNext = state.AbortChanged = false;
         state.TransmitPending = state.ReceivePending = state.ExternalPending = false;
         state.ZeroCountLatched = state.FirstCharacterArmed = false;
         state.NextZeroCount = ulong.MaxValue;

@@ -54,6 +54,7 @@ the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
+| `localTalk` | `none` (the default), `computer` or `network`: LocalTalk on the printer port, and what it reaches; see [LocalTalk](#localtalk). Not with `imageWriter`. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
@@ -161,6 +162,23 @@ draft text takes about a minute, and one in Best or High quality several.
 The ImageWriter prints its own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
 It doesn't know the commands of the ImageWriter II, such as those for color.
 
+## LocalTalk
+
+The launch's `localTalk` option, or **LocalTalk** among the machine's choices, puts Apple's LocalTalk box on the printer
+port, with what its cable reaches: `computer` for the other Macintoshes that run on this computer, or `network` for
+those on the local network that say the same. AppleTalk's drivers are in the ROM of the 512K enhanced, the Plus and
+later; the others take them from the System disk. Turn AppleTalk on in the Chooser or the Control Panel, as the System
+has it. Each Macintosh finds its own node number. The Classic's ROM can start it from a server on the network, which is
+off as it leaves the factory; no server for that is here.
+
+`network` is LocalTalk over UDP (LToUDP), which other emulators, such as Mini vMac, and bridges to real LocalTalk
+networks have too: multicast datagrams to 239.192.76.84, port 1954. That should let them share a network with these, but
+hasn't been tried. Some wireless networks don't pass multicast on.
+
+On a real cable a computer has to answer another's request to send within a fifth of a millisecond, which programs over
+a network can't. So the box answers its own Macintosh's requests, and a packet for a computer that isn't there is lost
+without the driver's error; AppleTalk's protocols send such a packet again.
+
 ## The Classic's screen
 
 The Classic has no brightness knob on its case: its Brightness control panel sets the ROM's screen driver, which has 44
@@ -221,4 +239,4 @@ shows it all the same.
 - Cards in the SE's processor-direct slot, which is empty; the Classic has none.
 - What the Classic's VIA line PA4 does, which selects one of the SE's internal drives: two calls of its screen driver
   set and clear it, and nothing in the documents or the rest of the ROM says for what.
-- Starting the Classic from a server on the network, which its ROM can do: the serial ports have no LocalTalk.
+- LocalTalk on the modem port, which Apple's drivers don't use.

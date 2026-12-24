@@ -78,7 +78,8 @@ public sealed class MacDebugTargetTests
             string[] hardDisks = hasScsi ? ["hardDisk", "hd20Disk"] : id == "mac512k" ? ["hd20Disk"] : [];
             string[] rows =
             [
-                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "parameterMemory"
+                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "localTalk",
+                "parameterMemory"
             ];
 
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
@@ -1137,6 +1138,40 @@ public sealed class MacDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  <c>localTalk</c> puts the box on the printer port, which has no place for an ImageWriter too, and a machine
+    ///  that is off has it without a cable.
+    /// </summary>
+    [TestMethod]
+    public void LaunchConnectsLocalTalk()
+    {
+        JsonObject args = new() { ["machine"] = "macplus", ["roms"] = "sdk" };
+        using (MacDebugTarget none = MacDebugTarget.Launch(args)) { Value(none).Should().Be("None"); }
+
+        args["localTalk"] = "computer";
+        using (MacDebugTarget target = MacDebugTarget.Launch(args))
+        {
+            Value(target).Should().Be("This computer");
+            target.Machine.Bus.LocalTalk.Should().NotBeNull();
+        }
+
+        using (MacDebugTarget off = MacDebugTarget.Launch(args, connects: false))
+        {
+            Value(off).Should().Be("This computer");
+            off.Machine.Bus.LocalTalk.Should().BeNull();
+        }
+
+        Action launch = () => MacDebugTarget.Launch(args);
+        args["imageWriter"] = true;
+        launch.Should().Throw<ArgumentException>().WithMessage("*both go on the printer port*");
+        args["localTalk"] = "none";
+        launch.Should().NotThrow();
+        args["localTalk"] = "town";
+        launch.Should().Throw<ArgumentException>().WithMessage("localTalk is *not \"town\".");
+
+        static string Value(MacDebugTarget target) => target.Hardware().Single(row => row.Id == "localTalk").Value;
     }
 
     private static MacModel Model(string id) => id switch

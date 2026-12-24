@@ -201,9 +201,10 @@ brightness and the ROM's size, and *Inside Macintosh* what the C libraries' rout
 
 **How it was checked**, besides the bytes: the tests run the startup, the calls of `.Screen` and `.EDisk`, with the
 whole disk read from Apple's ROM, the digest and a round of the self-tests for burning in, and check what the routines
-say that they keep (`MacSeRomSourceTests`). The start from a server runs until it opens AppleTalk, which goes no further
-without SDLC in the serial chip. **What comes after that is only checked by its bytes and by reading**, and so are the C
-libraries' routines for it.
+say that they keep (`MacSeRomSourceTests`). The start from a server runs with a server that the tests have, up to the
+startup blocks that it sends (`MacLocalTalkTests`). **What comes after that, mounting the server's volume, and starting
+over a network card or a later AppleTalk's links are only checked by their bytes and by reading**, and so are the C
+libraries' routines for them.
 
 ## Sources and citations
 
@@ -236,7 +237,8 @@ every other name is this source's own.
    for neither. The transceiver's instructions have a test for each macro (`Pic1654MacroTests`).
 
    Nearly every routine that says what it keeps is checked there, but for those that the tests list with the reason.
-   **AppleTalk is only checked by its bytes and by reading**, as this project's serial chip has no SDLC, and so are the
+   AppleTalk's drivers open, find a node number, and look up and register names with another Macintosh's
+   (`MacLocalTalkTests`); **the rest of AppleTalk is only checked by its bytes and by reading**, and so are the
    printing, the makers' pictures and the testers' monitor.
 
 ## Decisions

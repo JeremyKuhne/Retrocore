@@ -436,6 +436,17 @@ const macPrinter: MachineChoice = {
     default: false
 };
 
+const macLocalTalk: MachineChoice = {
+    option: "localTalk",
+    label: "LocalTalk",
+    values: [
+        { label: "None", detail: "Leaves the printer port to a printer, a file or a terminal", value: "none" },
+        { label: "This computer", detail: "Reaches the other Macintoshes running on this computer", value: "computer" },
+        { label: "Local network", detail: "Reaches the network's Macintoshes set to this, and others over LToUDP", value: "network" }
+    ],
+    default: "none"
+};
+
 const altoDrives: MachineChoice = {
     option: "diabloModel",
     label: "Disk drives",
@@ -2190,7 +2201,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macPrinter, macSound]
+        choices: [macDrive, macPrinter, macLocalTalk, macSound]
     },
     {
         id: "mac512k",
@@ -2201,7 +2212,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macPrinter, macSound]
+        choices: [macDrive, macPrinter, macLocalTalk, macSound]
     },
     {
         id: "mac512ke",
@@ -2212,7 +2223,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusDrive, macPrinter, macSound]
+        choices: [macPlusDrive, macPrinter, macLocalTalk, macSound]
     },
     {
         id: "macplus",
@@ -2223,7 +2234,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macPlusDrive, macPrinter, macSound]
+        choices: [macPlusRam, macPlusDrive, macPrinter, macLocalTalk, macSound]
     },
     {
         id: "macse",
@@ -2234,7 +2245,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macSound]
+        choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macLocalTalk, macSound]
     },
     {
         id: "macsefdhd",
@@ -2245,7 +2256,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macFdhdUpperDrive, macFdhdDrive, macPrinter, macSound]
+        choices: [macPlusRam, macFdhdUpperDrive, macFdhdDrive, macPrinter, macLocalTalk, macSound]
     },
     // The SDK's build of the Macintosh Classic's ROM has no startup disk in it, which MAME's dump has.
     {
@@ -2257,7 +2268,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macFdhdDrive, macPrinter, macSound]
+        choices: [macPlusRam, macFdhdDrive, macPrinter, macLocalTalk, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in

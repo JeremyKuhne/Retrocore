@@ -3145,6 +3145,20 @@
                 "default": false,
                 "description": "Macintosh: connects an ImageWriter to the printer port. Its pages are held until Retro Devices' Record names a PDF file."
               },
+              "localTalk": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "computer",
+                  "network"
+                ],
+                "enumDescriptions": [
+                  "No LocalTalk.",
+                  "LocalTalk with the other Macintoshes running on this computer.",
+                  "LocalTalk with the local network's Macintoshes that say the same, and others that have LocalTalk over UDP (LToUDP): multicast to 239.192.76.84, UDP port 1954."
+                ],
+                "description": "Macintosh: connects the printer port to a LocalTalk network and picks what it reaches. Not with imageWriter, which has the same port. none by default."
+              },
               "diabloModel": {
                 "type": "string",
                 "enum": [

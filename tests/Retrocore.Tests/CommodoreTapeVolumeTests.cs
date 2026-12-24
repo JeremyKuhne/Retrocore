@@ -410,7 +410,7 @@ public class CommodoreTapeVolumeTests
             Run(0, "put", tape, notes);
             Run(0, "ls", tape).Should().Contain("MENU").And.Contain("SEQ").And.Contain("NOTES");
             Run(0, "view", tape, "MENU").Should().Contain("10 PRINT \"TAPE\";6*7");
-            Run(1, "format", tape, "dos33");
+            Run(1, "format", tape, "dos33").Should().Contain("is a tape's");
             Run(0, "map", tape).Should().Contain("Commodore tape").And.Contain("0:00");
             Run(0, "get", tape, "MENU", folder);
             File.ReadAllBytes(Path.Join(folder, "MENU.prg")).Should().Equal(s_basic);

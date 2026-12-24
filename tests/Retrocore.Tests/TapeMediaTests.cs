@@ -762,6 +762,14 @@ public sealed class TapeMediaTests
         Rewrite(target, deck, changed, read, path).String("outcome").Should().Be("rewritten");
         TapeOf(Image(deck)).List().Should().ContainSingle().Which.Name.Should().Be("TWO");
         deck.Media.Should().Match<MediaState>(media => media.Label == path && media.Changed);
+
+        // A T64 has no pulses to change, so the tape that was made of it is.
+        string programs = Path.ChangeExtension(path, ".t64");
+        File.WriteAllBytes(programs, T64Format.Write([new([.. "ONE             "u8], 0x0801, [0, 0])], []));
+        CommodoreTapeMedia.Insert(deck, programs);
+        read = Image(deck);
+        (read.Extension, read.IsWhole).Should().Be(("tap", true));
+        TapeOf(read).List().Should().ContainSingle().Which.Name.Should().Be("ONE");
     }
 
     /// <summary>

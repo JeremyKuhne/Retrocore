@@ -40,7 +40,7 @@ public static class T64Format
     ///  Reads a T64 image, preserving its programs' names, load addresses and bytes.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
-    /// <returns>A tape with the programs in directory order, blank for an image whose directory is empty.</returns>
+    /// <returns>A tape with the programs in directory order, blank for an image that says it has none.</returns>
     /// <exception cref="InvalidDataException">
     ///  The image is invalid, holds an unsupported entry, or is too large to expand into cassette pulses.
     /// </exception>

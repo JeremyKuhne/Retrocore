@@ -82,7 +82,7 @@ public static class ImageFormatter
         // would not be found where the image is used.
         if (target.Container.Length == 0
             && !kind.Extensions.Contains(target.Extension)
-            && NewImage.Kinds.Concat(NewImage.Tapes).Any(other => other.Extensions.Contains(target.Extension)))
+            && NewImage.Kinds.Any(other => other.Extensions.Contains(target.Extension)))
         {
             return null;
         }

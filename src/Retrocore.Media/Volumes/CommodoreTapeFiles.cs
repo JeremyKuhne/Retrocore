@@ -38,7 +38,7 @@ internal abstract class CommodoreTapeFiles : TapeFiles
         for (int index = 0; index < files.Count; index++)
         {
             if (!found.Recordings[index].HasOthers) { continue; }
-            Report($"Beside '{files[index].Path}' is a recording that the kernal does not read, such as a fast loader's, which is moved, replaced or deleted with it.");
+            Report($"Beside '{files[index].Path}' is a recording that the kernal does not read, such as a fast loader's, which is moved, replaced and deleted with it.");
         }
 
         if (found.HasOthers)

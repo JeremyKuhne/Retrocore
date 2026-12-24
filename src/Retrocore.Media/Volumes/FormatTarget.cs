@@ -26,7 +26,8 @@ internal sealed record FormatTarget(
     // The formats with something around the sectors.
     private static readonly string[] s_containers =
     [
-        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX", NibImage.Name
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX",
+        NibImage.Name
     ];
 
     /// <summary>
@@ -39,6 +40,11 @@ internal sealed record FormatTarget(
     internal static FormatTarget Of(byte[] image, string? extension)
     {
         IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(image, extension);
+        if (readings.Any(reading => reading.Volumes.Any(volume => volume is ITapeVolume)))
+        {
+            throw new InvalidDataException("The image is a tape's, which has no format. Delete its files, or make a new one.");
+        }
+
         RawDisk disk = RawDisk.Open(image, extension, readings[0]);
         string format = disk.Format;
         IMediaVolume[] volumes = [.. readings.SelectMany(reading => reading.Volumes)];

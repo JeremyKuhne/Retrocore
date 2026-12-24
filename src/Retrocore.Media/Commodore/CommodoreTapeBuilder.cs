@@ -38,9 +38,21 @@ public static class CommodoreTapeBuilder
     /// </summary>
     public const int Long = 672;
 
-    private const int HeaderLength = 192;
-    private const int HeaderLeader = 0x6A00;
-    private const int ProgramLeader = 0x1500;
+    /// <summary>
+    ///  The bytes in a header, and in a block of a data file: the cassette buffer's.
+    /// </summary>
+    internal const int HeaderLength = 192;
+
+    /// <summary>
+    ///  The short pulses before a header.
+    /// </summary>
+    internal const int HeaderLeader = 0x6A00;
+
+    /// <summary>
+    ///  The short pulses before a block that is no header.
+    /// </summary>
+    internal const int ProgramLeader = 0x1500;
+
     private const int SyncLength = 9;
     private const int GapLength = 80;
 
@@ -127,10 +139,30 @@ public static class CommodoreTapeBuilder
         Block(pulses, ProgramLeader, program);
     }
 
+    /// <summary>
+    ///  Gets how long a program's blocks take to play, as <see cref="AppendProgram"/> writes them.
+    /// </summary>
+    /// <param name="length">The number of program bytes.</param>
+    /// <returns>The time in microseconds.</returns>
+    internal static long ProgramDuration(int length) =>
+        BlockDuration(HeaderLeader, HeaderLength) + BlockDuration(ProgramLeader, length);
+
+    private static long BlockDuration(int leader, int length)
+    {
+        const long ByteDuration = Long + Medium + (9 * (Short + Medium));
+        return ((leader + GapLength - 1L + GapLength) * Short) + (2 * (length + SyncLength + 1) * ByteDuration) + Long + Short;
+    }
+
     private static int BlockPulseCount(int leader, int length) =>
         leader + (2 * (length + SyncLength + 1) * 20) + (2 + (GapLength - 1) + GapLength);
 
-    private static void Block(List<int> pulses, int leader, ReadOnlySpan<byte> data)
+    /// <summary>
+    ///  Appends a block: its leader, and both copies of its bytes.
+    /// </summary>
+    /// <param name="pulses">The tape's pulses.</param>
+    /// <param name="leader">The short pulses before it.</param>
+    /// <param name="data">Its bytes.</param>
+    internal static void Block(List<int> pulses, int leader, ReadOnlySpan<byte> data)
     {
         Shorts(pulses, leader);
         Copy(pulses, 0x80, data);

@@ -254,6 +254,9 @@ A Model 100's tape is a WAV recording, and a Color Computer's can be one. A reco
 sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
 made as the machine makes it, in the recording's own sample rate and format.
 
+A TAP image of a Commodore PET, VIC-20, C64 or C128 tape and a WAV recording of one are changed so too, and so is a T64
+image, which holds only programs. A [new](#a-new-image) TAP or T64 image is a blank tape.
+
 A WAV recording of a TRS-80's tape lists its files and copies them out, but is only read. [Convert](#another-format) it
 to CAS to change it, or to play it in a machine, and convert a CAS image to WAV for a real machine to load.
 
@@ -268,6 +271,8 @@ file copied from a tape gets the extension that a disk needs:
 | Level I | `BASIC` or `memory` | The bytes of memory from its address, which for a program is `$4200` | |
 | Color Computer | `BASIC`, `data` | As RS-DOS has them, also with ` ASCII` in the type, which BASIC wants of a data file, whatever is in it | `.BAS`, `.DAT` |
 | | `machine` | As `SAVEM` writes it, which must load in one piece | `.BIN` |
+| Commodore | `PRG` | As a Commodore disk has it, the address before the bytes | `.prg` |
+| | `SEQ` | The data, without the zero that ends it | `.seq` |
 | Model 100 | `BASIC` | The tokenized program, as a Portable Disk Drive has it, without the zero link at its end | `.BA` |
 | | `text` | The text, without its `$1A` | `.DO` |
 | | `machine` | Its load address, length and start, low bytes first, and its bytes | `.CO` |
@@ -290,7 +295,16 @@ file copied from a tape gets the extension that a disk needs:
   loud as the recording, and is made upside down too when it is.
 - A Model 100 tape takes no file of more than 64K, twice the machine's memory, and a Color Computer recording none of
   more than 256K.
-- Nothing on a tape without files would say which machine it is for, so the last one is not deleted.
+- Nothing on a tape without files would say which machine it is for, so the last one is not deleted, except from a TAP or
+  T64 image.
+- A Commodore file's name has up to 16 characters. Every block is on the tape twice, and a byte that does not read from
+  one copy is the other's. What a fast loader reads is not listed. It is moved, replaced and deleted with the program
+  before it, and a warning says so. A header that ends the tape stays at its end.
+- A Commodore tape takes no `USR` or `REL` file, and no data file with a zero in it, which would end it. A new program
+  loads where `LOAD` puts it if its address is that of a machine's BASIC, and otherwise always at its own address, but
+  for one on a PET's tape, which has no such programs, or on a recording, which does not say its machine. One that is replaced at the
+  same address keeps which it was. A file whose header did not read whole is not renamed.
+- A TAP image of a C16 or Plus/4, version 2, is not read.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
   more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start
@@ -326,7 +340,7 @@ out. Where a track has two sectors of one number, the second is `17/0#2`.
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's or D71's error codes mark damaged is good again.
 
-ATX, Teledisk, A2R, STX and NIB images, and WOZ images with 13 sectors a track, are only read.
+ATX, Teledisk, A2R, SCP, STX and NIB images, and WOZ images with 13 sectors a track, are only read.
 
 ## A new image
 
@@ -384,7 +398,7 @@ format. `media new` alone lists the kinds:
   are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
   controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro, an Adam and a TI-99/4A's disk controller have
   their own, and an Alto's operating system is installed for its own pack, so another that starts is a copy of the
-  pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is refused.
+  pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk, A2R or SCP, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -392,6 +406,13 @@ format. `media new` alone lists the kinds:
   hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
   with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
+
+A blank tape has no files. It has no name of its own, and `--system` is refused:
+
+| Kind | Tape | Images |
+| --- | --- | --- |
+| `tape-c64` | Commodore 64, and C128 | TAP, T64 |
+| `tape-vic20`, `tape-pet` | Commodore VIC-20, or PET | TAP |
 
 Four more kinds have no file system, for a machine to format as it would a disk from the box:
 
@@ -441,15 +462,16 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
-| TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and A2R |
-| Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
+| TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk, A2R and SCP |
+| Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari 8-bit | ATR, XFD; from ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD; from STX |
+| Atari ST, floppy | ST, MSA, DMK, IMD; from STX, A2R and SCP |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
+| Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
-  in a PO, and the recording itself in anything made from an A2R or in a CAS made from a WAV.
+  in a PO, and the recording itself in anything made from an A2R or SCP or in a CAS made from a WAV.
 - The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has
   only the ID of is lost in every format.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
@@ -522,10 +544,13 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
   - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
     move to or from the drive's disk, and what was changed on it after that.
-  - The tape in the recorder of a TRS-80, a Color Computer or a Model 100 is changed the same way, but not a Color
+  - The tape in the recorder of a TRS-80, a Color Computer, a Commodore or a Model 100 is changed the same way, but not a Color
     Computer's from a `.wav` file, nor another machine's. It is at its start once it is saved to the drive, so a program
     that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
     it: a recording is changed once it is saved to its file and inserted.
+  - A Commodore's tape that came from a T64 image or a `.prg` file opens as a TAP, and is saved as a TAP or a WAV.
+    One from a recording is not changed there when a pause on it has a length that a TAP only comes near to. Change the
+    recording itself.
   - A Model 100's tape opens as its recording, also when it came from a `.BA`, `.DO` or `.CO` file. That file holds one
     of the tape's: saving to it from the drive's row keeps the last of its kind. It asks first, and the tape stays
     changed, as the rest of it is in no file until it is saved as a `.wav`.
@@ -734,25 +759,26 @@ only first   NOTES  T, 600 bytes.
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB, which is only read |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
-| TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R |
-| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
-| DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, A2R |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R, SCP |
+| TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R, SCP |
+| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R, SCP |
+| DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, A2R, SCP |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
-| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
+| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R, SCP |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
-| TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R |
+| TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R, SCP |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
+| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk, A2R and SCP |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, a hard disk's blocks |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, A2R, SCP, a hard disk's blocks |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
+| [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
 The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `TRSDOS 2 or NEWDOS/80`, whatever tracks,
@@ -786,7 +812,7 @@ first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, a
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not
-decode from a WOZ, G64 or A2R image's tracks, are reported for the whole image, not for the files that use them.
+decode from a WOZ, G64, A2R or SCP image's tracks, are reported for the whole image, not for the files that use them.
 
 ## Copies
 

@@ -22,7 +22,7 @@ internal static class FloppyMedia
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
     /// <param name="family">
-    ///  Whose drive it is: a TRS-80's reads JV1, JV3, DMK, IMD, Teledisk and A2R, a Color Computer's or a Dragon's JVC,
+    ///  Whose drive it is. Each reads the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3, DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC,
     ///  VDK and DMK, a Kaypro's and an Adam's raw images, IMD and DMK, a TI-99/4A's sector dumps and DMK, and an Atari
     ///  ST's ST, MSA, STX, IMD and DMK.
     /// </param>
@@ -31,7 +31,12 @@ internal static class FloppyMedia
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
         string extension = Path.GetExtension(full);
-        (FloppyDisk disk, string format) = family switch
+        (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Sectors();
+        drive.Eject();
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        drive.Insert(disk, full, format);
+
+        (FloppyDisk, string) Sectors() => family switch
         {
             FloppyFamily.Coco => Trs80DiskImage.ReadCoco(bytes, extension),
             FloppyFamily.Kaypro => Trs80DiskImage.ReadKaypro(bytes, extension),
@@ -40,15 +45,11 @@ internal static class FloppyMedia
             FloppyFamily.AtariSt => Trs80DiskImage.ReadAtariSt(bytes, extension),
             _ => Trs80DiskImage.Read(bytes, extension)
         };
-
-        drive.Eject();
-        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
-        drive.Insert(disk, full, format);
     }
 
     /// <summary>
     ///  Inserts a disk image in an IMSAI's drive, as <see cref="Insert(FloppyDrive, string, FloppyFamily)"/> does: an
-    ///  8-inch disk's sectors, IMD, Teledisk or DMK.
+    ///  8-inch disk's sectors, IMD, Teledisk, DMK or flux.
     /// </summary>
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
@@ -56,7 +57,8 @@ internal static class FloppyMedia
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
-        (FloppyDisk disk, string format) = Trs80DiskImage.ReadIbm3740(bytes, Path.GetExtension(full));
+        string extension = Path.GetExtension(full);
+        (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Trs80DiskImage.ReadIbm3740(bytes, extension);
         drive.Eject();
         MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
         drive.Insert(disk, full, format);

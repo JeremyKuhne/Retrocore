@@ -24,7 +24,8 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
-///   the machine's follows. A Model 100's is a recording of its sound. Other machines' tapes are recognized by their formats, but their files are not listed yet.
+///   the machine's follows. A Model 100's is a recording of its sound, and other machines' can be. A
+///   Commodore's TAP or T64 image has a signature, so it is a tape also when no file is on it.
 ///  </para>
 /// </remarks>
 public static class MediaRecognizer
@@ -218,12 +219,12 @@ public static class MediaRecognizer
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
         }
 
-        if (A2rImage.IsA2r(image))
+        if (FluxImage.Find(image) is { } fluxFormat)
         {
-            (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(
-                () => A2rFormat.Decode(image));
+            (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, IReadOnlyList<string> Notes)? flux =
+                Attempt<(FloppyDisk, IReadOnlyList<FluxTrack>, IReadOnlyList<string>)?>(() => FluxImage.Decode(image, fluxFormat));
 
-            return flux is { } read ? Floppy(image, read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
+            return flux is { } read ? Floppy(image, read.Disk, fluxFormat, [.. read.Notes, .. LostSectors(read.Tracks)]) : Or(fluxFormat, []);
         }
 
         // These two start as an Acorn disk's title could, so one is its format only when it reads.
@@ -262,14 +263,15 @@ public static class MediaRecognizer
 
         if (AtariDisk.IsAtr(image)) { return Or("ATR", Atari(image, "ATR")); }
         if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
-        if (T64Format.IsT64(image)) { return Or("T64", []); }
-        if (TapFormat.IsTap(image)) { return Or("TAP", []); }
+        if (T64Format.IsT64(image)) { return Tape("T64", () => T64Files.Open(image)); }
+        if (TapFormat.IsTap(image)) { return Tape("TAP", () => CommodoreTapFiles.Open(image)); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
         if (image.AsSpan().StartsWith("RIFF"u8))
         {
             TapeFiles? recording = Attempt(() => Model100TapeFiles.Open(image));
             recording ??= Attempt(() => CocoWaveFiles.OpenWave(image));
             recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
+            recording ??= Attempt(() => CommodoreWaveFiles.Open(image));
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 
@@ -284,6 +286,10 @@ public static class MediaRecognizer
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
     }
+
+    // The reading of a tape whose format says what it is, or of its format alone when it is damaged.
+    private static List<MediaReading> Tape(string format, Func<ITapeVolume?> open) =>
+        Attempt(open) is { } tape ? [new(format, [tape], [])] : Or(format, []);
 
     // The readings of a disk of a Disk II's bits, of 13 sectors a track, which are only read, or 16.
     private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], byte[]> replace, string onlyRead)
@@ -521,10 +527,10 @@ public static class MediaRecognizer
     /// </summary>
     /// <param name="tracks">What read from each track.</param>
     /// <returns>A sentence for each track and kind of damage.</returns>
-    internal static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    internal static List<string> LostSectors(IReadOnlyList<FluxTrack> tracks)
     {
         List<string> notes = [];
-        foreach (A2rTrack track in tracks)
+        foreach (FluxTrack track in tracks)
         {
             string place = $"Track {track.Cylinder}, side {track.Side}, sectors";
             if (track.IdCrcErrors != 0)

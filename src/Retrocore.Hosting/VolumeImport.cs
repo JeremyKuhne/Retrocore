@@ -248,8 +248,9 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             name = name[Root.Length..];
         }
 
-        // A tape's names have no extensions, which a disk's need.
-        if (from is ITapeVolume && editor.Volume is not ITapeVolume)
+        // A tape's names have no extensions, which a disk's need, but for a Commodore's.
+        bool isCommodore = FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem);
+        if (from is ITapeVolume && editor.Volume is not ITapeVolume && !isCommodore)
         {
             name = HostFile.ParseName(from.Export(file.Path).Name).Name;
         }
@@ -312,7 +313,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
 
         // A Commodore's, an Adam's and a TI's are not in their names but in their copies' alone.
         if ((FilePreview.IsTi99(from.FileSystem) && FilePreview.IsTi99(editor.Volume.FileSystem))
-            || (FilePreview.IsCommodore(from.FileSystem) && FilePreview.IsCommodore(editor.Volume.FileSystem))
+            || isCommodore
             || (FilePreview.IsAdam(from.FileSystem) && FilePreview.IsAdam(editor.Volume.FileSystem)))
         {
             type = file.Type;

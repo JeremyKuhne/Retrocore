@@ -106,6 +106,18 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "gemini10x" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Okidata Microline 80", detail: "For text: it prints no pictures of the screen",
+        args: { action: "addGrappler", printer: "ml80" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Okidata Microline 82A", detail: "Also text alone, with nine pins and form lengths",
+        args: { action: "addGrappler", printer: "ml82a" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line",
+        args: { action: "addGrappler", printer: "ml83a" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
         args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
     },

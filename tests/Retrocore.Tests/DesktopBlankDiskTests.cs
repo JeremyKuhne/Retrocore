@@ -53,7 +53,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("trs80-model2", null, null, "cpm-8inch")]
     [DataRow("trs80-model100", null, null, "tpdd tpdd2")]
     [DataRow("coco2", "diskController true", null, "rsdos")]
-    [DataRow("dragon64", "diskController true", null, "")]
+    [DataRow("dragon64", "diskController true", null, "dragondos dragondos-360 dragondos-720")]
     [DataRow("pet4032", null, null, "commodore")]
     [DataRow("pet2001-basic2", null, "ieee8 add2040", "commodore-2040")]
     [DataRow("c64", null, "serial8 add1541", "commodore")]

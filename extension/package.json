@@ -3157,6 +3157,9 @@
                   "fx80",
                   "fx850",
                   "gemini10x",
+                  "ml80",
+                  "ml82a",
+                  "ml83a",
                   "centronics779",
                   "dmp100",
                   "imagewriter",
@@ -3168,6 +3171,9 @@
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
                   "Star's Gemini-10X, whose commands are like the MX-80's but not the same, with elite and condensed characters, symbols, lines and blocks, and characters that programs define.",
+                  "Okidata's Microline 80, with a head of seven pins and block graphics.",
+                  "Okidata's Microline 82A, with nine pins, block graphics, form lengths and a vertical format.",
+                  "Okidata's Microline 83A, the 82A for wide paper: 136 characters to the line.",
                   "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, as wide as printerDensity sets.",
                   "Radio Shack's DMP-100, with the control codes of TRS-80 and Color Computer programs. It feeds the paper after every carriage return and every line feed.",
                   "Apple's ImageWriter, on a Macintosh or an Apple IIgs only.",
@@ -3433,6 +3439,9 @@
                         "fx80",
                         "fx850",
                         "gemini10x",
+                        "ml80",
+                        "ml82a",
+                        "ml83a",
                         "centronics779",
                         "dmp100",
                         "epson",
@@ -3445,7 +3454,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "A printer on the card, mx80, fx80, fx850, gemini10x, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "A printer on the card, mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

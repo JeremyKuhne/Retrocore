@@ -37,6 +37,7 @@ public static class NewImage
 
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
+    private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
     private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
@@ -59,6 +60,9 @@ public static class NewImage
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
+        new("dragondos", "DragonDOS (180K)", s_dragon, Boots: false),
+        new("dragondos-360", "DragonDOS (360K)", s_dragon, Boots: false),
+        new("dragondos-720", "DragonDOS (720K)", s_dragon, Boots: false),
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-1571", "Commodore 1571 (two sides)", [".d71", ".g71"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-2040", "Commodore 2040 (DOS 1)", [".d67", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
@@ -129,6 +133,7 @@ public static class NewImage
                 kind.Id switch
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
+                    "dragondos" or "dragondos-360" or "dragondos-720" => "DragonDOS is in the Dragon's controller's ROM, so its disks need no system.",
                     "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
@@ -161,6 +166,9 @@ public static class NewImage
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
+            "dragondos" => Dragon(tracks: 40, sides: 1, extension),
+            "dragondos-360" => Dragon(tracks: 40, sides: 2, extension),
+            "dragondos-720" => Dragon(tracks: 80, sides: 2, extension),
             "commodore" => Commodore(label, extension, new(CommodoreDos.Dos2)),
             "commodore-1571" => Commodore(label, extension, new(CommodoreDos.Dos2, Sides: 2)),
             "commodore-2040" => Commodore(label, extension, new(CommodoreDos.Dos1)),
@@ -378,6 +386,19 @@ public static class NewImage
             ".st" => sectors,
             ".msa" => MsaFormat.Encode(StDiskFormat.Read(sectors)).Bytes,
             _ => Trs80(StDiskFormat.Read(sectors), extension)
+        };
+    }
+
+    // Bare sectors of two sides have a header that says so.
+    private static byte[] Dragon(int tracks, int sides, string extension)
+    {
+        byte[] header = sides == 1 ? [] : [JvcFormat.SectorsPerTrack, (byte)sides];
+        byte[] sectors = [.. header, .. DragonDosDisk.Create(tracks, sides)];
+        return extension switch
+        {
+            ".dsk" => sectors,
+            ".vdk" => VdkFormat.Encode(JvcFormat.Read(sectors)).Bytes,
+            _ => DmkFormat.Write(JvcFormat.Read(sectors))
         };
     }
 

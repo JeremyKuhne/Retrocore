@@ -25,6 +25,9 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     private PrinterLines _lines = PrinterLines.Selected;
     private long _now;
     private long _busyUntil;
+
+    // Until when it works on a line that it has taken while it can take the next.
+    private long _worksUntil;
     private long _acknowledgedUntil;
 
     /// <summary>
@@ -130,6 +133,15 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     /// </summary>
     private protected virtual int AcknowledgesPerSecond => 200_000;
 
+    /// <summary>
+    ///  Gets whether the printer is on line. When it isn't, it takes characters but only looks for the one that selects
+    ///  it.
+    /// </summary>
+    private protected virtual bool IsSelected => true;
+
+    // The lines that stay as they are while the printer is busy or acknowledges.
+    private PrinterLines Selection => IsSelected ? PrinterLines.Selected : PrinterLines.None;
+
     /// <inheritdoc/>
     public void Strobe(byte value)
     {
@@ -142,9 +154,9 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
         _job?.Add(value);
         Take(value);
         _acknowledgedUntil = 0;
-        if (IsInstant) { _busyUntil = _now; }
+        if (IsInstant) { _busyUntil = _worksUntil = _now; }
         Work(1, CharactersPerSecond);
-        Lines = PrinterLines.Selected | PrinterLines.Busy;
+        Lines = Selection | PrinterLines.Busy;
     }
 
     /// <inheritdoc/>
@@ -156,14 +168,14 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
             if (_now >= _busyUntil)
             {
                 _acknowledgedUntil = _now + Math.Max(1, _ticksPerSecond / AcknowledgesPerSecond);
-                Lines = PrinterLines.Selected | PrinterLines.Acknowledge;
+                Lines = Selection | PrinterLines.Acknowledge;
             }
         }
         else if ((_lines & PrinterLines.Acknowledge) != 0)
         {
-            if (_now >= _acknowledgedUntil) { Lines = PrinterLines.Selected; }
+            if (_now >= _acknowledgedUntil) { Lines = Selection; }
         }
-        else if (_paper.HasFinishedSheet && _now - _busyUntil >= _ticksPerSecond)
+        else if (_paper.HasFinishedSheet && _now - Math.Max(_busyUntil, _worksUntil) >= _ticksPerSecond)
         {
             _paper.TearOff();
         }
@@ -180,6 +192,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     {
         EndLine();
         _paper.Reload();
+        if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
     }
 
     /// <summary>
@@ -206,4 +219,17 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     /// <param name="count">How many of something it does.</param>
     /// <param name="perSecond">How many of them a second takes.</param>
     private protected void Work(long count, int perSecond) => _busyUntil += count * _ticksPerSecond / perSecond;
+
+    /// <summary>
+    ///  Has a printer with room for a second line work for a time, after what it works on. It is only busy when that is
+    ///  the second line, and until it starts with it.
+    /// </summary>
+    /// <param name="microseconds">The time.</param>
+    /// <param name="isNextLine">Whether it is for the next line, and not for the one that it works on.</param>
+    private protected void WorkAhead(long microseconds, bool isNextLine)
+    {
+        long start = Math.Max(_now, _worksUntil);
+        _worksUntil = start + (microseconds * _ticksPerSecond / 1_000_000);
+        if (isNextLine) { _busyUntil = start; }
+    }
 }

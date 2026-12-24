@@ -147,6 +147,25 @@ public sealed class Apple2GrapplerTests
     }
 
     /// <summary>
+    ///  What BASIC prints comes out on a Microline's page too, whose graphics are characters with the eighth bit set.
+    /// </summary>
+    /// <param name="id">What the launch calls the printer.</param>
+    [TestMethod]
+    [DataRow("ml80")]
+    [DataRow("ml82a")]
+    [DataRow("ml83a")]
+    public void PrintsTextOnAnOkidata(string id)
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, id, speed: "real");
+        card.Printer.Should().Be(GrapplerPrinter.Okidata);
+        Prompt(machine);
+        Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PR#0\rRUN\r");
+        Drain(machine, card);
+        Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
+    }
+
+    /// <summary>
     ///  The hi-res screen comes out dot for dot on a printer's page, its bands of seven rows without a gap.
     /// </summary>
     /// <param name="id">What the launch calls the printer.</param>

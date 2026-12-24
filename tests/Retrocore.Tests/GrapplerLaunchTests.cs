@@ -124,7 +124,7 @@ public sealed class GrapplerLaunchTests
         Refused("printerDensity", 17, arguments).Should().Contain("from 10 to 16.5");
 
         Refused("printer", "mx80", arguments).Should().Contain("names its own");
-        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, fx850, gemini10x, centronics779 or dmp100.");
+        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100.");
         Refused("printerSpeed", "fast", arguments).Should().Be("printerSpeed must be real or full.");
         arguments = Arguments(cards: null);
         arguments["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 1 });
@@ -171,7 +171,14 @@ public sealed class GrapplerLaunchTests
             Set("fullSpeed", value: true);
             Set("keepsLines", value: true);
             Set("switch4", value: false);
-            Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}, set for {(model.Id == "gemini10x" ? "an Anadex" : "a C.Itoh or NEC 8023")}");
+            string kind = model.Id switch
+            {
+                "gemini10x" => "an Anadex",
+                "ml80" or "ml82a" or "ml83a" => "an Apple Dot Matrix Printer",
+                _ => "a C.Itoh or NEC 8023"
+            };
+
+            Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}, set for {kind}");
             JsonObject saved = MachineConfiguration.Capture(target);
             saved.Object("cards").String("1").Should().BeEquivalentTo($"grappler{model.Id}");
 

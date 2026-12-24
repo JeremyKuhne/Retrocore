@@ -332,7 +332,7 @@ internal sealed partial class MediaImages : DisposableBase
 
         // A KryoFlux disk's tracks are a file each.
         IReadOnlyList<FileInfo> files = KryoFluxImage.Files(path);
-        (DateTime modified, long length) = (files.Max(file => file.LastWriteTimeUtc), files.Sum(file => file.Length));
+        (DateTime modified, long length) = (files.Max(track => track.LastWriteTimeUtc), files.Sum(track => track.Length));
         if (there is not null && there.Modified == modified && there.Length == length)
         {
             return there;

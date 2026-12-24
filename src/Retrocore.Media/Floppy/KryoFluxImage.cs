@@ -76,8 +76,8 @@ public sealed class KryoFluxImage
         return
         [
             .. folder.EnumerateFiles()
-                .Where(file => Track(file.Name) is { } other && other.Disk.Equals(track.Disk, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(other => Track(other.Name)?.Disk.Equals(track.Disk, StringComparison.OrdinalIgnoreCase) == true)
+                .OrderBy(other => other.Name, StringComparer.OrdinalIgnoreCase)
         ];
     }
 
@@ -157,7 +157,7 @@ public sealed class KryoFluxImage
     public static KryoFluxImage Read(byte[] image)
     {
         ArgumentNullException.ThrowIfNull(image);
-        if (KryoFluxStream.IsStream(image))
+        if (!image.AsSpan().StartsWith("PK"u8) && KryoFluxStream.IsNamedStream(image))
         {
             throw new InvalidDataException("The file is one track that a KryoFlux read, whose name doesn't say which, as track00.0.raw does.");
         }
@@ -220,15 +220,16 @@ public sealed class KryoFluxImage
         return contents[..from.ReadAtLeast(contents, contents.Length, throwOnEndOfStream: false)];
     }
 
-    // A Macintosh's archives have a second, hidden file for each, which only holds its Finder information.
     private static bool IsTrack(ZipArchiveEntry entry) => Track(entry.FullName) is not null
-        && !entry.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal)
-        && !entry.Name.StartsWith("._", StringComparison.Ordinal);
+        && !entry.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal);
 
     // What a stream's name says: "track" and any other words before the number, then the cylinder, a dot and the side.
     private static (string Disk, int Cylinder, int Side)? Track(string path)
     {
         if (!path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) { return null; }
+
+        // A Macintosh leaves a second, hidden file for each on other systems' disks, with only its Finder information.
+        if (Path.GetFileName(path).StartsWith("._", StringComparison.Ordinal)) { return null; }
         string name = path[..^Extension.Length];
         if (name is not [.., >= '0' and <= '9', >= '0' and <= '9', '.', '0' or '1']) { return null; }
         return (name[..^4], int.Parse(name.AsSpan(name.Length - 4, 2), CultureInfo.InvariantCulture), name[^1] - '0');

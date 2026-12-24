@@ -128,7 +128,7 @@ public class ImageWriter2Tests
     }
 
     /// <summary>
-    ///  Text of half the height prints in two passes with half as much between its rows: with wires 4 to 7 above the
+    ///  Text of half the height prints in two passes with half as much between its rows: from wire 4 on above the
     ///  line, with the top ones as a superscript and from the fifth on as a subscript. The underline is wire 7's or 9's.
     /// </summary>
     [TestMethod]
@@ -262,7 +262,8 @@ public class ImageWriter2Tests
 
     /// <summary>
     ///  A form feed goes to the next top of form, which is where the paper was at the start or at <c>ESC v</c>, and
-    ///  <c>ESC H</c> says how far apart they are. In reverse it goes back up.
+    ///  <c>ESC H</c> says how far apart they are. In reverse it goes back up here, of which the manual
+    ///  says nothing.
     /// </summary>
     [TestMethod]
     public void FormFeedsGoToTheTop()

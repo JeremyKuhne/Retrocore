@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   <b>The line.</b> What comes in waits in a buffer of 1K, or 2K on the ImageWriter II, (<see cref="Receive"/>) until
 ///   the printer is free to take it. Dots gather in a line, which a carriage return, a line feed, a form feed, a move to
-///   a vertical tab or a character that doesn't fit in its 8 inches prints. The printer is then busy for as long as the
+///   one of the first printer's vertical tabs or a character that doesn't fit in its 8 inches prints. The printer is then busy for as long as the
 ///   head takes to pass over them: the specifications' 120 characters a second at 10 to the inch, taken here as 960 columns of dots a second at every
 ///   pitch, and two passes for boldface. A line feed at 6 to the inch takes their 1/10 second. With it and the pause at
 ///   the line's end, a line of 80 characters takes the 1/72 minute that they give.
@@ -40,20 +40,28 @@ namespace Retrocore.Machines.Chips;
 ///   isn't given, and is the first printer's.
 ///  </para>
 ///  <para>
-///   <b>The handshake</b> (appendix F): <see cref="IsReady"/>, the printer's DTR, goes off when fewer than 30
-///   characters are free in the buffer, and comes back on with 100. The buffer drops what comes when it is full. The DTR
-///   is off, too, from a DC3 character, after which the printer passes over everything up to a DC1.
+///   <b>The handshake</b> (the first manual's appendix F, the second's E): <see cref="IsReady"/>, the printer's DTR,
+///   goes off when fewer than 30 characters are free in the buffer, and comes back on with 100. The buffer drops what
+///   comes when it is full. The DTR is off, too, from a DC3 character, after which the printer passes over everything
+///   up to a DC1; the ImageWriter II passes over a DC3 itself unless its switch A-5 is open, which it isn't at
+///   power-up.
 ///  </para>
 ///  <para>
 ///   <b>Where the manual doesn't say.</b> A character that ends exactly at the line's right end doesn't print it; the
 ///   next one does. Boldface's second strike is half a dot of a fixed pitch to the right, or a whole one of a
-///   proportional pitch, whose dots are half as far apart. Pictures get it, too: the manual only speaks of characters,
-///   but the driver of the Macintosh's System 4.1 turns it on for the pictures of its Faster quality. A
-///   custom character that isn't loaded is a blank 8 dots wide. With the eighth bit recognized, a character that has it
-///   and isn't a custom one prints nothing. <c>ESC 1</c> to <c>ESC 6</c> work in both proportional pitches, as a note
-///   of chapter 4 and appendix G have it, though the chapter's table names only the elite one, and tabs in either count
-///   10 to the inch on the first printer, as the text says and a table doesn't. What follows a mistake in a list of tabs
-///   is text.
+///   proportional pitch, whose dots are half as far apart. Pictures get it, too, as the second manual says; the first
+///   only speaks of characters, but the driver of the Macintosh's System 4.1 turns it on for the pictures of its Faster
+///   quality. A custom character that isn't loaded is a blank 8 dots wide. With the eighth bit recognized, a character
+///   that has it and is neither a custom one nor the ImageWriter II's MouseText prints nothing. <c>ESC 1</c> to
+///   <c>ESC 6</c> work in both proportional pitches, as a note of chapter 4 and appendix G have it, though the
+///   chapter's table names only the elite one, and tabs in either count 10 to the inch on the first printer, as the
+///   text says and a table doesn't. What follows a mistake in a list of tabs is text.
+///  </para>
+///  <para>
+///   The second manual has text of half the height use wires 4 to 7 only, but two passes of those have eight rows: the
+///   ninth row, which letters such as the g reach, is wire 8's here. While the paper feeds in reverse, a form feed goes
+///   back up to the top of the form, or of the one before; the manual has only line feeds in reverse. A form of an inch
+///   or less has nothing left once the perforation is skipped, so there it isn't.
 ///  </para>
 ///  <para>
 ///   MouseText has no proportional characters, and prints the fixed ones' dots as far apart as the proportional pitch

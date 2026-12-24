@@ -112,7 +112,6 @@ internal static partial class TrueTypeFont
     // The middles of a character's dots, each once.
     private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, PrinterFont font, bool isBold)
     {
-        bool isFine = font.IsFine;
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < columns.Count; column++)
         {

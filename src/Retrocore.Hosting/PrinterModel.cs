@@ -24,7 +24,7 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="ConnectSerial">
 ///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
-///  is driven by what the text says; null for one without.
+///  is driven by what the text says; null for one that <paramref name="Connect"/> creates.
 /// </param>
 internal sealed record PrinterModel(
     string Id,

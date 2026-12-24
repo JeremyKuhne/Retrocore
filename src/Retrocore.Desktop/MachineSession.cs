@@ -1328,7 +1328,12 @@ internal sealed class MachineSession : DisposableBase
     {
         string sound = Host.SoundMode;
         bool offered = Host.SoundModes.Contains("mockingboard");
-        JsonObject? answer = Host.HardwareAction(id, args["action"]?.GetValue<string>() ?? throw new ArgumentException("action is required."), args);
+        JsonObject? answer = Host.HardwareAction(
+            id,
+            args["action"]?.GetValue<string>() ?? throw new ArgumentException("action is required."),
+            args,
+            _outputNotes);
+
         Keep();
         bool offers = Host.SoundModes.Contains("mockingboard");
         if (offers != offered && sound != "off")

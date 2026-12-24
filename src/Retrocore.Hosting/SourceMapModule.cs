@@ -80,6 +80,10 @@ internal sealed partial class SourceMapModule : IDebugModule
     ///  globals, or null: with no code to use them, all of them are address constants while
     ///  <paramref name="condition"/>, asked of address 0, is true.
     /// </param>
+    /// <param name="range">
+    ///  The first and last assembled addresses that the module is for, or null for all of them: for one part of an image
+    ///  whose parts run from different places.
+    /// </param>
     internal SourceMapModule(
         AssemblyResult result,
         Enum? area,
@@ -87,7 +91,8 @@ internal sealed partial class SourceMapModule : IDebugModule
         int relocation = 0,
         bool wholeImage = false,
         Func<IDebugMemory, uint, bool>? condition = null,
-        IsaDescription? equates = null)
+        IsaDescription? equates = null,
+        (int First, int Last)? range = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         Area = area;
@@ -121,6 +126,7 @@ internal sealed partial class SourceMapModule : IDebugModule
             // Explicit origin gaps are linear even on a CPU whose program counter wraps.
             uint mask = entry.InstructionSet?.AddressMask ?? _addressMask;
             (AssemblyAddressRange first, AssemblyAddressRange second) = entry.RunRanges;
+            if (range is { } part && (first.Address < part.First || first.Address > part.Last)) { continue; }
             long at = (long)first.Address + relocation;
             if (at < 0 || at > mask) { throw new OverflowException($"${at:X} is beyond the CPU's addresses."); }
             uint secondAddress = (uint)(((long)second.Address + relocation) & mask);
@@ -188,6 +194,10 @@ internal sealed partial class SourceMapModule : IDebugModule
             }
         }
 
+        // Whether a symbol is a label in another part of the image.
+        bool IsOutside(AssemblySymbol symbol) =>
+            !symbol.IsConstant && range is { } part && (symbol.Value < part.First || symbol.Value > part.Last);
+
         Dictionary<string, string> sourceNames = [with(StringComparer.Ordinal)];
         foreach (KeyValuePair<string, string> alias in result.SymbolAliases) { sourceNames[alias.Value] = alias.Key; }
 
@@ -197,6 +207,8 @@ internal sealed partial class SourceMapModule : IDebugModule
         {
             string name = sourceNames.TryGetValue(symbol.Name, out string? source) ? source : symbol.Name;
             if (s_internalMarkers.Any(marker => name.Contains(marker, StringComparison.Ordinal))) { continue; }
+
+            if (IsOutside(symbol)) { continue; }
 
             // A scoped name resolves qualified, and by its plain name when that is unambiguous enough to be first.
             long value = symbol.IsConstant ? symbol.Value : symbol.Value + relocation;
@@ -210,6 +222,8 @@ internal sealed partial class SourceMapModule : IDebugModule
         // a scoped symbol's plain name, which code outside the scope does not reach.
         foreach ((string name, AssemblySymbol symbol) in result.HistoricalNames)
         {
+            if (IsOutside(symbol)) { continue; }
+
             // The target may be inside an anonymous scope, whose private name it carries; old names never reach a
             // scope's hidden labels.
             _symbols.TryAdd(name, symbol.IsConstant ? symbol.Value : symbol.Value + relocation);

@@ -451,9 +451,9 @@ internal static class MediaCommand
         return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
     }
 
-    // A TI's name for a local file, with a slash for its period. One that is too long is refused as it is, as shortened it
+    // A TI's name or an ADFS's for a local file, with a slash or a colon for its period. One that is too long is refused as it is, as shortened it
     // could be another file's.
-    private static string Ti99Name(IEditableVolume volume, string name) => name.Length <= 10 ? volume.FitName(name) : name;
+    private static string ShortName(IEditableVolume volume, string name) => name.Length <= 10 ? volume.FitName(name) : name;
 
     // Copies a file onto a volume, by the name, type and address given, or else by those in the file's name.
     private static int Put(
@@ -491,7 +491,7 @@ internal static class MediaCommand
             if (!text && FilePreview.IsTi99(volume.FileSystem))
             {
                 TiFilesFile kept = TiFilesFile.FromLocal(Path.GetFileName(file), contents);
-                if (!given) { name = Ti99Name(volume, kept.Name); }
+                if (!given) { name = ShortName(volume, kept.Name); }
                 contents = kept.Contents;
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
             }
@@ -527,11 +527,18 @@ internal static class MediaCommand
                 (contents, problem) = (converted.Contents, converted.Problem);
                 if (!given)
                 {
-                    name = FilePreview.IsTi99(volume.FileSystem) ? Ti99Name(volume, own) : own;
+                    name = FilePreview.IsTi99(volume.FileSystem) ? ShortName(volume, own) : own;
                 }
 
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
+            }
+
+            // Either Acorn file system's own names and local ones, as the ADFS takes them.
+            if (volume.FileSystem == "Acorn ADFS")
+            {
+                own = ShortName(volume, own.StartsWith("$.", StringComparison.Ordinal) ? own[2..] : own);
+                if (!given) { name = own; }
             }
 
             // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.

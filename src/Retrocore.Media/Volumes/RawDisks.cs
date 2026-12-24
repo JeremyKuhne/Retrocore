@@ -63,6 +63,10 @@ internal static class RawDisks
                 return Portable(format, image);
             case "SSD" or "DSD":
                 return Acorn(format, image);
+            case AdfsDiskFormat.Name or AdfsDiskFormat.InterleavedName:
+                return Floppy(format, image, () => AdfsDiskFormat.Read(image, format), disk => AdfsDiskFormat.Encode(disk, format).Bytes);
+            case AdfsVolumes.HardDisk:
+                return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
             case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
                 FloppyDisk disk = FloppyChanges.Read(image, format);
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
@@ -109,6 +113,8 @@ internal static class RawDisks
                 return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
+            case AdfsDiskFormat.InterleavedName when length == AdfsDiskFormat.LargestSectors * AdfsDiskFormat.SectorSize:
+                return kind;
             case "PO" or "HDV" when IsApple(length):
                 return "ProDOS order";
             case "DO" when IsApple(length):

@@ -39,7 +39,8 @@ as the MOS would save it.
 
 **Disks.** The 8271 at the level of commands and data bytes, with its timing and NMI-driven transfers, and two
 drives of 40 or 80 tracks. `.ssd` images are one side; a `.dsd` image's second side is drive 2 or 3. Changed disks
-and tapes save back to their images, or to another, from the Drives view.
+and tapes save back to their images, or to another, from the Drives view. There is no drive for the ADFS's disks, whose
+files [the disk tools](DiskImages.md) read and change.
 
 ## ROMs
 

@@ -390,7 +390,7 @@ public class MesaDebugProcessorTests
             StepCode(target.Mesa);
             places.Add(target.Mesa.ProgramCounter);
 
-            // ROM1's microcode sets the register as it starts, which the 1K RAM's doesn't.
+            // Another alternate bank than the primary, which ROM1's microcode set to 0 as it started.
             alto.Memory.Write(AltoTasks.Emulator, AltoMemory.BankRegisters + AltoTasks.Emulator, extended: false, value: 3);
         }
 

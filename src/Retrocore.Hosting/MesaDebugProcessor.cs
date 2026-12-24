@@ -76,7 +76,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     private byte _code;
 
     // Whether the microcode is the one for the 1K RAM, which has no XMAR_ and so reads the code from the primary bank,
-    // whatever the bank register's other bank is.
+    // whatever the alternate bank is.
     private bool _isShort;
     private bool _following;
     private bool _atStart;

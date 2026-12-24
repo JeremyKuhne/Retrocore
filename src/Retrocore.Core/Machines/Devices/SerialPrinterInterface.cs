@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
-///  A serial interface board in a printer that is made for a Centronics cable, for a computer that has only a serial
-///  port: its characters wait here until the printer takes them.
+///  A printer's serial port, for a computer that has only a serial port: an interface board in a printer that is made for
+///  a Centronics cable, whose characters wait here until the printer takes them, or the printer's own.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -14,6 +14,11 @@ namespace Retrocore.Machines.Devices;
 ///   printer is ready to accept data" (<i>MX Printer Manual</i>, appendix K). How full the buffer is then isn't said;
 ///   this one is busy from when fewer than 256 characters fit until it is half empty. A computer that sends on
 ///   regardless loses what doesn't fit.
+///  </para>
+///  <para>
+///   A printer's own port has no buffer, and is busy whenever the printer is: Radio Shack's DMP-100 (<i>Operation
+///   Manual</i>, "Time Chart of Serial Input"). A computer that sends on a little, as one whose serial chip has a
+///   character waiting does, loses nothing here all the same.
 ///  </para>
 /// </remarks>
 public sealed class SerialPrinterInterface
@@ -24,19 +29,29 @@ public sealed class SerialPrinterInterface
     private readonly Queue<byte> _waiting = new(Size);
 
     /// <summary>
-    ///  Creates the board, with no printer yet.
+    ///  Creates the port, with no printer yet.
     /// </summary>
     /// <param name="ticksPerSecond">How many of <see cref="Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the serial I/O port</c>.</param>
-    public SerialPrinterInterface(long ticksPerSecond, string controller) => Port = new(ticksPerSecond, controller);
+    /// <param name="isBuiltIn">Whether it is the printer's own port, and not a board with a buffer.</param>
+    public SerialPrinterInterface(long ticksPerSecond, string controller, bool isBuiltIn = false)
+    {
+        Port = new(ticksPerSecond, controller);
+        IsBuiltIn = isBuiltIn;
+    }
 
     /// <summary>
-    ///  Gets the printer's own port, which the board drives.
+    ///  Gets whether it is the printer's own port, and not a board with a buffer.
+    /// </summary>
+    public bool IsBuiltIn { get; }
+
+    /// <summary>
+    ///  Gets the printer's parallel port, which this drives.
     /// </summary>
     public ParallelPort Port { get; }
 
     /// <summary>
-    ///  Gets whether the board says that it can take characters.
+    ///  Gets whether it says that it can take characters.
     /// </summary>
     public bool IsReady { get; private set; } = true;
 
@@ -52,23 +67,30 @@ public sealed class SerialPrinterInterface
     public void Receive(byte value)
     {
         if (_waiting.Count < Size) { _waiting.Enqueue(value); }
-        if (IsReady && _waiting.Count > Size - Reserve) { SetReady(value: false); }
+        if (IsReady && _waiting.Count > (IsBuiltIn ? 0 : Size - Reserve)) { SetReady(value: false); }
     }
 
     /// <summary>
-    ///  Runs the board and the printer for a time.
+    ///  Runs the port and the printer for a time.
     /// </summary>
     /// <param name="ticks">The time.</param>
     public void Advance(long ticks)
     {
         Port.Advance(ticks);
-        if (_waiting.Count == 0 || (Port.Lines & PrinterLines.Busy) != 0)
+        if ((Port.Lines & PrinterLines.Busy) != 0)
         {
             return;
         }
 
-        Port.Strobe(_waiting.Dequeue());
-        if (!IsReady && _waiting.Count <= Size / 2) { SetReady(value: true); }
+        if (_waiting.TryDequeue(out byte value))
+        {
+            Port.Strobe(value);
+            if (!IsReady && !IsBuiltIn && _waiting.Count <= Size / 2) { SetReady(value: true); }
+        }
+        else if (!IsReady)
+        {
+            SetReady(value: true);
+        }
     }
 
     private void SetReady(bool value)

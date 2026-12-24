@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <remarks>
 ///  <para>
 ///   A character's space is twelve half dots, a tenth of an inch, wide, unless the font is proportional and each has
-///   its own. The pins are 1/72 inch apart, as on Epson's printers with nine.
+///   its own.
 ///  </para>
 /// </remarks>
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
@@ -23,6 +23,12 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     ///  dot apart.
     /// </summary>
     public bool IsFine { get; init; }
+
+    /// <summary>
+    ///  Gets how many of the head's pins an inch would have: 72, as on Epson's printers with nine, unless it says
+    ///  otherwise. The second pass of <see cref="IsFine"/> goes with 72.
+    /// </summary>
+    public int PinsPerInch { get; init; } = 72;
 
     /// <summary>
     ///  Gets whether each character has a width of its own.

@@ -15,8 +15,8 @@ namespace Retrocore.Hosting;
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
 /// <param name="Create">
-///  Creates one that no computer drives, which feeds the paper after a carriage return or not, and whose sheets go
-///  where they are told.
+///  Creates one that no computer drives, which feeds the paper after a carriage return or not, where the printer
+///  has a choice, and whose sheets go where they are told.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
@@ -40,8 +40,23 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        new(
+            "dmp100",
+            Dmp100Printer.Fonts,
+            (port, switches) => new Dmp100Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (_, takeSheet) => Dmp100Printer.Create(takeSheet))
+            { HasSerialPort = true }
     ];
+
+    /// <summary>
+    ///  Gets whether the printer has a serial port of its own, and needs no board for one.
+    /// </summary>
+    internal bool HasSerialPort { get; init; }
 
     /// <summary>
     ///  Finds a printer.

@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The serial interface board in a printer.
+///  A printer's serial port: the interface board in one, and one's own.
 /// </summary>
 [TestClass]
 public class SerialPrinterInterfaceTests
@@ -51,5 +51,34 @@ public class SerialPrinterInterfaceTests
         for (int tick = 0; tick < 5000; tick++) { board.Advance(1); }
         printer.Characters.Should().HaveCount(2048);
         changes.Should().Equal(false, true);
+    }
+
+    /// <summary>
+    ///  A printer's own port is busy from each character until the printer is done with it, and doesn't lose one that was
+    ///  on its way already.
+    /// </summary>
+    [TestMethod]
+    public void OwnPortIsBusyWithThePrinter()
+    {
+        SerialPrinterInterface port = new(1000, "a test", isBuiltIn: true);
+        SlowPrinter printer = new(10);
+        port.Port.Connect(printer);
+        port.IsReady.Should().BeTrue();
+        port.Receive((byte)'A');
+        port.IsReady.Should().BeFalse();
+        port.Receive((byte)'B');
+        port.Advance(1);
+        printer.Characters.Should().Equal("A"u8.ToArray());
+        port.IsReady.Should().BeFalse();
+        int ticks = 1;
+        while (!port.IsReady)
+        {
+            port.Advance(1);
+            ticks++;
+        }
+
+        ticks.Should().BeInRange(20, 24);
+        printer.Characters.Should().Equal("AB"u8.ToArray());
+        printer.Lost.Should().Be(0);
     }
 }

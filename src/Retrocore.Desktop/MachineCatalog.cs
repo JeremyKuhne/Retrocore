@@ -154,6 +154,7 @@ internal static class MachineCatalog
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Radio Shack DMP-100", "dmp100", "The TRS-80s' and Color Computers' own, for their programs that print pictures"),
         ], "none"),
         s_printerSpeed,
         s_printerLayout,

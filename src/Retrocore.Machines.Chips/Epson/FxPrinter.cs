@@ -55,7 +55,7 @@ public sealed partial class FxPrinter : EpsonPrinter
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
     /// <param name="model">Which printer it is.</param>
-    /// <param name="ticksPerSecond">How many of <see cref="EpsonPrinter.Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public FxPrinter(FxPrinterModel model, long ticksPerSecond, string controller, string id = "printer")

@@ -9,8 +9,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface:
-///  its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
+///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -83,7 +83,7 @@ internal static class LaunchPrinter
     /// <param name="args">The launch's arguments.</param>
     /// <param name="rate">How fast the port's time passes.</param>
     /// <param name="controller">What drives the port.</param>
-    /// <param name="connect">Connects the printer's serial interface to the port.</param>
+    /// <param name="connect">Connects the printer's serial port to the machine's.</param>
     /// <param name="feedsAfterReturn">
     ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
     /// </param>
@@ -95,7 +95,8 @@ internal static class LaunchPrinter
         Action<SerialPrinterInterface> connect,
         bool feedsAfterReturn = false)
     {
-        SerialPrinterInterface board = new((long)Math.Round(rate.Hertz), controller);
+        bool isBuiltIn = args.String("printer") is { } id && PrinterModel.Find(id) is { HasSerialPort: true };
+        SerialPrinterInterface board = new((long)Math.Round(rate.Hertz), controller, isBuiltIn);
         Connect(args, board.Port, feedsAfterReturn);
         if (board.Port.Printer is not null) { connect(board); }
     }
@@ -103,7 +104,7 @@ internal static class LaunchPrinter
     /// <summary>
     ///  Gets the printer's row among the hardware of a machine whose printer is on a serial port.
     /// </summary>
-    /// <param name="printer">The printer's serial interface, or null without one.</param>
+    /// <param name="printer">The printer's serial port, or null without a printer.</param>
     /// <param name="where">Which port it is on, such as <c>the serial I/O port</c>.</param>
     /// <returns>The row.</returns>
     internal static HardwareRow SerialRow(SerialPrinterInterface? printer, string where) => printer is null
@@ -112,7 +113,7 @@ internal static class LaunchPrinter
             "printer",
             "Printer",
             printer.Port.Device.Info.Name,
-            $"On {where}, through a serial interface. {PagesHeld}",
+            $"On {where}, {(printer.IsBuiltIn ? "by its own serial port" : "through a serial interface")}. {PagesHeld}",
             [printer.Port.Device.Id]);
 
     /// <summary>

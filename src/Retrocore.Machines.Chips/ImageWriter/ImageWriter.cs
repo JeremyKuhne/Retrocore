@@ -323,6 +323,11 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         }
     }
 
-    private static string Name(ImageWriterModel model) =>
+    /// <summary>
+    ///  Gets what a printer's device is called.
+    /// </summary>
+    /// <param name="model">The printer.</param>
+    /// <returns>Its name.</returns>
+    public static string Name(ImageWriterModel model) =>
         model == ImageWriterModel.ImageWriter2 ? "ImageWriter II" : "ImageWriter";
 }

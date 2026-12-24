@@ -636,9 +636,12 @@ internal sealed partial class MachineFile
             case JsonArray list:
                 for (int index = 0; index < list.Count; index++)
                 {
-                    if (list[index] is { } item)
+                    // An array, unlike an object, doesn't take an item it already has.
+                    if (list[index] is { } item
+                        && Substitute(item, folders, workspaceFolder) is { } substituted
+                        && substituted != item)
                     {
-                        list[index] = Substitute(item, folders, workspaceFolder);
+                        list[index] = substituted;
                     }
                 }
 

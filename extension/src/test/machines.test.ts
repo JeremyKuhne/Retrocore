@@ -563,6 +563,13 @@ test("a printer's speed and documents show and stay only with a printer", () => 
     assert.deepEqual(fast, { ...plain, printer: "fx80", printerSpeed: "full" });
     assert.deepEqual(options(fast).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerLayout"]);
     assert.deepEqual(withSetting(fast, printer, "none"), plain);
+
+    // A Grappler+'s own printer keeps them; one that only sets the card's switches doesn't.
+    const { machine: gs, choice: port } = choiceOf("apple2gs", "printer");
+    const card = { ...launchConfiguration(gs), grapplerCards: [{ slot: 1, printer: "mx80" }], printerSpeed: "full" };
+    assert.deepEqual(withSetting({ ...card, printer: "fx80" }, port, "none"), card);
+    const kind = { ...launchConfiguration(gs), grapplerCards: [{ slot: 1, printer: "epson" }] };
+    assert.deepEqual(withSetting({ ...kind, printer: "fx80", printerSpeed: "full" }, port, "none"), kind);
 });
 
 test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {

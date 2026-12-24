@@ -62,7 +62,7 @@ internal sealed class PaperWindow : Window
     internal PaperView View { get; private set; }
 
     /// <summary>
-    ///  Shows another printer's paper, as when the window's machine is started again.
+    ///  Shows another printer's paper, or that of a machine that is started again.
     /// </summary>
     /// <param name="host">The machine.</param>
     /// <param name="watch">Its printer's paper.</param>

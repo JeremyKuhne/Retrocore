@@ -251,7 +251,7 @@ internal sealed partial class MachinePane
     {
         string warning = device.Media?.Warning is { } text ? $"\n\n⚠ {Tip.Escape(text)}" : "";
         List<TreeAction> inline = [];
-        if (_session.Running && _session.Host.PagePrinter(device.Id) is not null)
+        if (_session.Running && _session.Host.PagePrinters.Any(printer => printer.Id == device.Id))
         {
             inline.Add(new("file", "Show the Paper", () => _window.ShowPaper(device.Id)));
         }

@@ -69,8 +69,11 @@ internal sealed partial class MachinePane
         return ViewTree.Menu(DriveRow(drive, snapshot).AllActions);
     }
 
-    // The keyboard goes back to a running machine: left on the icon, Space or Return typed to it would click the icon again.
-    private void BackToScreen()
+    /// <summary>
+    ///  Gives the keyboard back to a running machine: left on a drive's icon, Space or Return typed to it would click the
+    ///  icon again.
+    /// </summary>
+    internal void BackToScreen()
     {
         if (_session.Running) { _window.Screen.Focus(); }
     }

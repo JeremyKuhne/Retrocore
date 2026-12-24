@@ -11,11 +11,13 @@ namespace Retrocore.Machines.Devices.Documents;
 /// </summary>
 /// <param name="Character">The character, in Unicode.</param>
 /// <param name="Columns">
-///  Its columns of dots from the left, as far apart as
-///  <see cref="PrinterFont.ColumnsPerInch"/> says. Bit 0 is the head's top pin. In a fine font there are two bits for each pin, for
-///  what the head strikes in its first pass and in the second.
+///  Its columns of dots from the left, as far apart as <see cref="PrinterFont.ColumnsPerInch"/> says. Bit 0 is the head's
+///  top pin. In a fine font there are two bits for each pin, for what the head strikes in its first pass and in the
+///  second.
 /// </param>
-/// <param name="Width">The width of its space, in half dots.</param>
+/// <param name="Width">
+///  The width of its space, which counts half dots but in a font with another <see cref="PrinterFont.WidthsPerInch"/>.
+/// </param>
 public readonly record struct PrinterGlyph(Rune Character, IReadOnlyList<uint> Columns, int Width = 12)
 {
     /// <summary>

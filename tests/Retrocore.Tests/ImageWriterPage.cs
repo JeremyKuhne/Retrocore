@@ -10,13 +10,11 @@ namespace Retrocore.Tests;
 ///  A page of the ImageWriter's, read by the places its dots go.
 /// </summary>
 /// <param name="sheet">The page from the file.</param>
-internal sealed class ImageWriterPage((string Paper, int Width, int Height, byte[] Dots) sheet)
+/// <param name="top">The row of the first line's top wire.</param>
+internal sealed class ImageWriterPage((string Paper, int Width, int Height, byte[] Dots) sheet, int top)
 {
     private const int DotsPerInch = 432;
     private const int Left = DotsPerInch / 4;
-
-    // The first line's top wire, half an inch down.
-    private const int Top = DotsPerInch / 2;
     private const int LineInches = 8;
 
     /// <summary>
@@ -30,7 +28,9 @@ internal sealed class ImageWriterPage((string Paper, int Width, int Height, byte
     /// <param name="printer">The printer.</param>
     /// <param name="number">The page's number, from 0.</param>
     /// <returns>The page.</returns>
-    public static ImageWriterPage Read(ImageWriter printer, int number) => new(PdfPages.Read(printer.Device.Held)[number]);
+    public static ImageWriterPage Read(ImageWriter printer, int number) => new(
+        PdfPages.Read(printer.Device.TakeContents("PDF"))[number],
+        printer.Model == ImageWriterModel.ImageWriter2 ? DotsPerInch : DotsPerInch / 2);
 
     /// <summary>
     ///  Gets a wire's row of dots in a line, a number sign for each, up to the last.
@@ -58,7 +58,7 @@ internal sealed class ImageWriterPage((string Paper, int Width, int Height, byte
     public List<int> Starts(int steps, int wire, int dots = 640)
     {
         const int DotSize = 6;
-        int y = Top + (steps * 3) + (wire * DotSize) + (DotSize / 2);
+        int y = top + (steps * 3) + (wire * DotSize) + (DotSize / 2);
         List<int> starts = [];
         for (int dot = 0; dot < dots; dot++)
         {

@@ -2,6 +2,26 @@
 ;; The Event Manager, tool set 6: its tables, its start and its end ($BAA6-$BECF). The functions get the address of
 ;; the set's direct page in A, and 0 when it has not started.
 
+;; Gets the handler of a vector, whose number and the room for the address are on the stack.
+.macro GetHandler
+    .if ROM_VERSION = 0
+        ldx #TOOL_GET_VECTOR
+        jsl ToolDispatcher
+    .else
+        jsl FIRMWARE_BANK + GetVectorFromRom
+    .endif
+.endmacro
+
+;; Sets the handler of a vector. The vector's number and the address are on the stack.
+.macro SetHandler
+    .if ROM_VERSION = 0
+        ldx #TOOL_SET_VECTOR
+        jsl ToolDispatcher
+    .else
+        jsl FIRMWARE_BANK + SetVectorFromRom
+    .endif
+.endmacro
+
 .if ROM_VERSION = 3
 .include "EventFunctions.asm"
 .include "EventTables.asm"
@@ -17,7 +37,7 @@
 .endproc
 
 ;; EMStartUp: starts the Event Manager for a program, with its handlers for the interrupts of the mouse and the
-;; keyboard. In ROM 01 a mouse that gives no interrupts has a heartbeat task.
+;; keyboard. In ROM 00 and ROM 01 a mouse that gives no interrupts has a heartbeat task.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc EMStartUp
     cmp #0
@@ -74,17 +94,40 @@
     clc
     adc QueueCount
     asl a
+.if ROM_VERSION = 0
+    PushRoom
+    pea 0
+    pha
+    lda EventOwner
+    pha
+    pea ATTRIBUTE_PAGE
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc HaveQueue
+    pla
+    pla
+.else
     ldx EventOwner
     ldy #ATTRIBUTE_PAGE
     jsr MakeHandle
     bcc HaveQueue
+.endif
     ldx #ERROR_NO_QUEUE_MEMORY
     jmp Return14::PullPageWithError
 
     ;; Has the memory.
     HaveQueue:
+.if ROM_VERSION = 0
+    pla
+    sta QueueHandle
+    pla
+    sta QueueHandle + 2
+.else
     stx QueueHandle
     sty QueueHandle + 2
+.endif
     jsr LockQueue
     ldx QueueCount
     ldy #ENTRY_KIND
@@ -110,7 +153,11 @@
     pla
     sta OldStatus
     sei
+.if ROM_VERSION = 0
+    pea 0
+.else
     pha
+.endif
     ldx #TOOL_GET_IRQ_ENABLE
     jsl ToolDispatcher
     pla
@@ -121,42 +168,37 @@
     rol BlankWasOn
 
     ; The handlers of the program.
-    pha
-    pha
+    PushRoom
     pea VECTOR_MOUSE
-    jsl FIRMWARE_BANK + GetVectorFromRom
+    GetHandler
     pla
     sta OldMouseHandler
     pla
     sta OldMouseHandler + 2
-    pha
-    pha
+    PushRoom
     pea VECTOR_KEYBOARD
-    jsl FIRMWARE_BANK + GetVectorFromRom
+    GetHandler
     pla
     sta OldKeyboardHandler
     pla
     sta OldKeyboardHandler + 2
-    pha
-    pha
+    PushRoom
     pea DESK_MANAGER_VECTOR
-    jsl FIRMWARE_BANK + GetVectorFromRom
+    GetHandler
     pla
     sta OldDeskHandler
     pla
     sta OldDeskHandler + 2
-    pha
-    pha
+    PushRoom
     pea VECTOR_FLUSH
-    jsl FIRMWARE_BANK + GetVectorFromRom
+    GetHandler
     pla
     sta OldFlushHandler
     pla
     sta OldFlushHandler + 2
-    pha
-    pha
+    PushRoom
     pea VECTOR_VERTICAL_BLANK
-    jsl FIRMWARE_BANK + GetVectorFromRom
+    GetHandler
     pla
     sta OldBlankHandler
     pla
@@ -164,24 +206,28 @@
     pea VECTOR_MOUSE
     pea FIRMWARE_BANK >> 16
     pea MouseInterrupt
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_KEYBOARD
     pea FIRMWARE_BANK >> 16
     pea KeyboardInterrupt
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea DESK_MANAGER_VECTOR
     pea FIRMWARE_BANK >> 16
     pea DeskInterrupt
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_FLUSH
     pea FIRMWARE_BANK >> 16
     pea FlushInterrupt
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_VERTICAL_BLANK
     pea FIRMWARE_BANK >> 16
     pea HeartBeatInterrupt
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
+.if ROM_VERSION = 0
+    pea 0
+.else
     pha
+.endif
     pea SETTING_KEYBOARD_BUFFER
     ldx #TOOL_READ_B_PARAM
     jsl ToolDispatcher
@@ -314,9 +360,15 @@
     ldx #TOOL_HOME_MOUSE
     jsl ToolDispatcher
     bcs ShowCursor
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+.else
     pha
     pha
     pha
+.endif
 .if ROM_VERSION = 3
     ldx #TOOL_READ_MOUSE2
 .else
@@ -410,31 +462,31 @@
     pha
     lda OldMouseHandler
     pha
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_KEYBOARD
     lda OldKeyboardHandler + 2
     pha
     lda OldKeyboardHandler
     pha
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea DESK_MANAGER_VECTOR
     lda OldDeskHandler + 2
     pha
     lda OldDeskHandler
     pha
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_FLUSH
     lda OldFlushHandler + 2
     pha
     lda OldFlushHandler
     pha
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     pea VECTOR_VERTICAL_BLANK
     lda OldBlankHandler + 2
     pha
     lda OldBlankHandler
     pha
-    jsl FIRMWARE_BANK + SetVectorFromRom
+    SetHandler
     lda QueueHandle + 2
     pha
     lda QueueHandle
@@ -475,7 +527,7 @@
     jmp Return0::PullPage
 .endproc
 
-;; EMVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
+;; EMVersion: puts the version in the caller's result: 1.0 in ROM 00, 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc EMVersion
     lda #EVENT_VERSION

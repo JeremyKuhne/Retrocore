@@ -1,10 +1,10 @@
 # The Apple IIgs's Apple Desktop Bus tools: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm` and its folder: the Toolbox's tool set 9, with the
-microcontroller's reset in ROM 01's bank `$FF`, `$8000`-`$86BA`, and without it in ROM 03's bank `$FC`, `$D6B2`-`$DBDE`.
-It is written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by
-SHA-256, and against the dump when it is there. `Apple2gsAdbToolTests` calls the tools in the ROMs, through the
-Toolbox's dispatcher.
+microcontroller's reset in bank `$FF` of ROM 00, `$8000`-`$86CB`, and of ROM 01, `$8000`-`$86BA`, and without it in ROM
+03's bank `$FC`, `$D6B2`-`$DBDE`. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
+`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsAdbToolTests` calls the
+tools in the ROMs, through the Toolbox's dispatcher.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 9, for the microcontroller's commands and status
 bytes; the *Apple IIGS Toolbox Quick Reference* (1989) for the functions, their arguments and errors; the *Apple IIGS
@@ -13,15 +13,16 @@ leaves out.
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code. ROM 03 has the reset in bank `$FF`, with the functions.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`. ROM 03 has the reset in bank `$FF`, with the functions.
 - N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
 - N3. A function's page zero is on the stack, so its names in `Equates.asm` are offsets from the page. The arguments
   are above it, the last one first.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 - `SyncADBReceive` never works in ROMs 00 and 01. It says that a command waits, and then waits for that command's answer
   before it sends anything, so it gives up with `$0910`. ROM 03 sends the command, but does not wait for the answer
@@ -44,3 +45,11 @@ These are ROM 01's, unless a line names another ROM. The last ones say what ROM 
   does this too, and ROM 03 does not leave it there.
 - The date "March 17, 1987" is after the code. Nothing in the ROM uses it.
 - In ROM 03 function 12 of the table is a call that does nothing.
+
+### ROM 00
+
+- `AbsOn`, `AbsOff` and `ReadAbs` use the data bank `$C2`, and not `$E1`. Bank `$C2` has no memory.
+- The errors of `AsyncADBReceive` lack the tool set's number: `$10` and not `$0910`. While a command waits, `SRQRemove`
+  runs on into wrong instructions and gives no error. A fatal error has the code `$0400`.
+- `ADBStatus` gives 1 for running tools, and the version is `$8100`.
+- The text at the end is "18:00:00 June 18, 1986", and no March 17, 1987.

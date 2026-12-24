@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices.Documents;
 
@@ -12,19 +13,21 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer name] [--layout flowing|printed] [--auto-lf]</c>, where the name is one that
-///   the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form that its
-///   extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--auto-lf</c> feeds the paper after each carriage
-///   return, for a computer that leaves line feeds to the printer; Commodore's always feed it. <c>--print font
-///   output.ttf [--printer name] [--face name] [--bold] [--italic]</c> writes the printer's characters as a TrueType
-///   font. The FX printers have several faces: <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c>
-///   after it each is proportionally spaced.
+///   <c>--print input output [--printer name] [--layout flowing|printed] [--density number] [--auto-lf]</c>, where the
+///   name is one that the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form
+///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--density</c> is the Centronics 779's
+///   characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
+///   feeds to the printer; Commodore's always feed it. <c>--print font output.ttf [--printer name] [--face name]
+///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have several faces:
+///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
+///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>iw2-draft</c>,
+///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
 {
     private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed]"
-        + " [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
+        + " [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
 
     /// <summary>
     ///  Runs the command.
@@ -38,15 +41,17 @@ internal static class PrintCommand
         string printer = PrinterModel.All[0].Id;
         string? layout = null;
         string? face = null;
+        double? density = null;
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument is "--printer" or "--layout" or "--face")
+            if (argument is "--printer" or "--layout" or "--face" or "--density")
             {
                 if (++index == args.Length) { return Fail(Usage, code: 2); }
                 if (argument == "--printer") { printer = args[index]; }
                 else if (argument == "--layout") { layout = args[index]; }
-                else { face = args[index]; }
+                else if (argument == "--face") { face = args[index]; }
+                else { density = Number(args[index]); }
                 options.Add(argument);
             }
             else if (argument.StartsWith("--", StringComparison.Ordinal))
@@ -69,6 +74,12 @@ internal static class PrintCommand
             return Fail(Usage, code: 2);
         }
 
+        if (LaunchPrinter.Density(density) is not { } charactersPerInch)
+        {
+            return Fail("The density must be from 10 to 16.5 characters to the inch.", code: 2);
+        }
+
+        PrinterSwitches switches = new(options.Contains("--auto-lf"), IsInstant: true, keepsLines, charactersPerInch);
         try
         {
             return operands switch
@@ -76,8 +87,8 @@ internal static class PrintCommand
                 ["font", string output] when IsFont(output)
                     && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
                     WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
-                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--auto-lf"]) =>
-                    Print(model, input, output, keepsLines, options.Contains("--auto-lf")),
+                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--density", "--auto-lf"]) =>
+                    Print(model, input, output, switches),
                 _ => Fail(Usage, code: 2)
             };
         }
@@ -86,6 +97,10 @@ internal static class PrintCommand
             return Fail(exception.Message);
         }
     }
+
+    // A density that isn't a number is refused as one that the printer doesn't have.
+    private static double Number(string text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : double.NaN;
 
     private static bool IsFont(string output) =>
         Path.GetExtension(output).Equals(".ttf", StringComparison.OrdinalIgnoreCase);
@@ -102,7 +117,7 @@ internal static class PrintCommand
         return 0;
     }
 
-    private static int Print(PrinterModel model, string input, string output, bool keepsLines, bool feedsAfterReturn)
+    private static int Print(PrinterModel model, string input, string output, PrinterSwitches switches)
     {
         string format = Path.GetExtension(output).TrimStart('.').ToLowerInvariant();
         if (format is not ("pdf" or "docx" or "txt")) { return Fail(Usage, code: 2); }
@@ -110,8 +125,8 @@ internal static class PrintCommand
             File.ReadAllBytes(input),
             format,
             model.Fonts,
-            keepsLines,
-            takeSheet => model.Create(feedsAfterReturn, takeSheet));
+            switches.KeepsLines,
+            takeSheet => model.Create(switches, takeSheet));
 
         File.WriteAllBytes(output, document);
         Console.WriteLine($"Printed {input} to {output}.");

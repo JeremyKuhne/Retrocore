@@ -13,9 +13,9 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <remarks>
 ///  <para>
 ///   Programs print a line again to make it bold, and print hyphens, slashes and lines over characters. Of two
-///   characters in one place, the same one twice is bold, one with <c>_</c> is underlined, and one with <c>-</c>,
-///   <c>/</c> or <c>X</c> is struck through. An accent goes on its letter. Any others follow each other, so that none
-///   is lost.
+///   characters in one place, the same one twice is bold, or has the color of both when the inks differ, one with
+///   <c>_</c> is underlined, and one with <c>-</c>, <c>/</c> or <c>X</c> is struck through. An accent goes on its
+///   letter. Any others follow each other, so that none is lost.
 ///  </para>
 ///  <para>
 ///   Blanks aren't characters of the line, unless they are underlined: where the others are says how much space is
@@ -158,6 +158,8 @@ internal sealed class PrintedLine
         PrintedStyles styles = first.Styles | second.Styles;
         if (first.Character == second.Character)
         {
+            // Another ink over it makes another color, and not a darker one.
+            if (first.Ink != second.Ink) { return first with { Styles = styles, Ink = first.Ink | second.Ink }; }
             return first with { Styles = first.Character.Value is ' ' or '_' ? styles : styles | PrintedStyles.Bold };
         }
 

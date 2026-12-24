@@ -14,7 +14,8 @@ namespace Retrocore.Desktop;
 /// <param name="on">Where it is.</param>
 /// <param name="index">Its place in the volume's map.</param>
 /// <param name="name">Its name there.</param>
-internal sealed class SectorTarget(ImageLocation on, int index, string name) : EditTarget(on, index.ToString(CultureInfo.InvariantCulture))
+/// <param name="isRaw">Whether the map is of the disk's own sectors, and not of the volume's.</param>
+internal sealed class SectorTarget(ImageLocation on, int index, string name, bool isRaw = false) : EditTarget(on, string.Create(CultureInfo.InvariantCulture, $"{(isRaw ? "disk " : "")}{index}"))
 {
     // The volume that this last wrote to and what, by which it writes again while nothing else has changed the image, as the
     // volume may not read any more.
@@ -50,6 +51,12 @@ internal sealed class SectorTarget(ImageLocation on, int index, string name) : E
     {
         // The rest of that volume is as it was, so writing the sector to it gives the image with only that changed.
         if (Stored(edit) is { } stored) { return stored.Volume; }
+        if (isRaw)
+        {
+            MediaImage image = new(edit.Name, On.Image.Path, edit.Bytes, edit.Extension, () => On.Image);
+            return image.Sectors(On.Number);
+        }
+
         IMediaVolume? volume = MediaRecognizer.Read(edit.Bytes, edit.Extension)
             .SelectMany(reading => reading.Volumes)
             .ElementAtOrDefault(Number - 1);

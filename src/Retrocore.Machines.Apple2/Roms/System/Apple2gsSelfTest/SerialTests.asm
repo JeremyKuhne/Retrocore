@@ -94,7 +94,12 @@
     bne Bad
     dec SerialValue
     bne TestSccRegister
+.if ROM_VERSION = 0
+    lda #0
+    rts
+.else
     beq TestBothChannels::Good
+.endif
 
     ;; The register gave another value.
     Bad:

@@ -2,9 +2,10 @@
 ;; The names that the network's entries in a slot's page use, for the pages of the slots and the serial ports.
 
 ; AppleTalk. The start of the machine copies a table of jumps to $E11000: until the network's code is loaded, the first
-; two return at once, and the third goes to a page's `NoNetworkPascal` in ROM 01, and returns at once too in ROM 03.
+; two return at once, and the third goes to a page's `NoNetworkPascal` in ROM 00 and ROM 01, and returns at once too in
+; ROM 03.
 
-;; The jump for the page's call at $Cn14 in ROM 01. Nothing in ROM 03 uses it.
+;; The jump for the page's call at $Cn14 in ROM 00 and ROM 01. Nothing in ROM 03 uses it.
 NetworkControlVector = $E11000
 
 ;; The jump for BASIC's characters.
@@ -45,7 +46,7 @@ SerialBasic = $FF0000
 
 ;; Inherit: <Apple2gsSerial:SerialEntries::Pascal>
 SerialPascal = $FF0003
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsSerial:SerialEntries::Basic>
 SerialBasic = $FF4800
 

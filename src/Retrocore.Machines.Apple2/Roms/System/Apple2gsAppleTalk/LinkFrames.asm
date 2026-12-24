@@ -356,8 +356,26 @@
     ldx PacketTo
     lda #LINK_ENQUIRY
     cmp PacketKind
+.if ROM_VERSION = 0
+    bne ChangeKind
+
+    ; An enquiry stops here when another node has the number.
+    lda NodeSeen
+    beq NobodySeen
+    plp
+    rts
+
+    ;; Nobody has it yet: the enquiry goes out.
+    NobodySeen:
+    lda #LINK_REQUEST
+
+    ;; Makes one kind the other.
+    ChangeKind:
+    eor #LINK_ENQUIRY ^ LINK_REQUEST
+.else
     beq SendIt
     lda #LINK_REQUEST
+.endif
 
     ;; Sends the question.
     SendIt:
@@ -368,6 +386,7 @@
     inc a
     beq SendToAll
     jsr ReceivePacket
+.if ROM_VERSION != 0
     lda PacketKind
     cmp #LINK_ENQUIRY
     bne CheckAnswer
@@ -375,6 +394,7 @@
     beq Collision
     plp
     rts
+.endif
 
     ;; Sends the data when the node is ready.
     CheckAnswer:
@@ -406,7 +426,11 @@
 
     ;; A packet for all follows the question without an answer.
     SendToAll:
+.if ROM_VERSION = 0
+    ldy #2
+.else
     ldy #1
+.endif
     jsr WatchLine
     bcs Collision
 
@@ -723,10 +747,23 @@
 ;; Keeps: X, Y
 .proc StartReceiver
     .a8
-    ; Pulled as bytes: <SCC_RECEIVE> off, the errors cleared, an interrupt for the next byte, and <SCC_RECEIVE> on. The
-    ; 0 ends them.
     php
     sei
+.if ROM_VERSION = 0
+    ; <SCC_RECEIVE> off, the errors cleared, an interrupt for the next byte, and <SCC_RECEIVE> on.
+    lda #SCC_RECEIVE
+    sta (PortCommand)
+    lda #SCC_RECEIVE_OFF
+    sta (PortCommand)
+    lda #SCC_END_ERROR
+    sta (PortCommand)
+    lda #SCC_NEXT_INTERRUPT | SCC_RECEIVE
+    sta (PortCommand)
+    lda #SCC_LINK_RECEIVE
+    sta (PortCommand)
+.else
+    ; Pulled as bytes: <SCC_RECEIVE> off, the errors cleared, an interrupt for the next byte, and <SCC_RECEIVE> on. The
+    ; 0 ends them.
     pea SCC_LINK_RECEIVE
     pea SCC_END_ERROR | (SCC_NEXT_INTERRUPT | SCC_RECEIVE) << 8
     pea SCC_RECEIVE_OFF << 8 | SCC_RECEIVE
@@ -736,6 +773,7 @@
     pla
     sta (PortCommand)
     bne WriteNext
+.endif
     plp
     rts
 .endproc

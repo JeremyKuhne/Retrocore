@@ -58,7 +58,8 @@ internal static class PdfText
             if (last is not { } before
                 || text != before with { Column = before.Column + before.Width, Character = text.Character })
             {
-                bool isSmall = (text.Styles & (PrintedStyles.Superscript | PrintedStyles.Subscript)) != 0;
+                const PrintedStyles Small = PrintedStyles.Superscript | PrintedStyles.Subscript | PrintedStyles.Short;
+                bool isSmall = (text.Styles & Small) != 0;
                 int pins = (text.Styles & PrintedStyles.Superscript) != 0 ? SmallPinsAbove : PinsAbove;
                 double size = isSmall ? Size / 2 : Size;
                 double left = text.Column * 72.0 / format.ColumnsPerInch;

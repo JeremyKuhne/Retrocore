@@ -319,7 +319,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
+        AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom, _model);
         if (_machine.DiskController is { } disk)
         {
             Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);
@@ -478,8 +478,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
-            $"MAME's {DumpSets} from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder"
-                + (_model == Ti99Model.Ti994 ? "." : ", else the SDK's build of them.")),
+            $"MAME's {DumpSets} from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder, "
+                + "else the SDK's build of them."),
         new(
             "cartridge",
             "Cartridge",

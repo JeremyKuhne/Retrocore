@@ -551,8 +551,14 @@
     sta WorkHandle + 2
     jsr LinkHandle
 
+.if ROM_VERSION = 0
+    ; The block has the owner that its handles have, without the auxiliary number.
+    lda BlockOwner
+    and #~OWNER_AUXILIARY & $FFFF
+.else
     ; The block is the Memory Manager's. Its other handles have the one in <BlockOwner>.
     lda #OWNER_NONE
+.endif
     ldy #HandleOwner
     sta [WorkHandle],y
 

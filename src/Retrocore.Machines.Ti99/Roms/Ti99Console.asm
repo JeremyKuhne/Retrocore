@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TI-99/4A CONSOLE ROM ($0000-$1FFF)
+;; TI-99/4A AND TI-99/4 CONSOLE ROM ($0000-$1FFF)
 ;;
 ;; The 8K of machine code that the TMS 9900 starts in. Most of what the console does is in its three GROMs, in GPL
 ;; (Graphics Programming Language), and in TI BASIC's programs, so this ROM is mostly the GPL interpreter:
@@ -21,9 +21,20 @@
 ;; The names are TI's where its documents give one (the Editor/Assembler manual, sections 16.2.3 to 16.5 and 24.3 to
 ;; 24.4.8, and the GPL Programmer's Guide), as `Also:` lines, and otherwise our own, from what the code does.
 ;;
-;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the ROM.
+;; <TI99_4> 1 gives the ROM of the TI-99/4 of 1979, with addresses of its own from the start on. It has
+;; [another keyboard scan](Ti994Keyboard.asm), and remote handsets, but no debugger's card and no routine of a program's
+;; own at the interrupt.
+;;
+;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to each console's ROM.
 
 .cpu tms9900
+
+.ifndef TI99_4
+;; 1 assembles the TI-99/4's ROM, 0 (the default) the TI-99/4A's.
+TI99_4 = 0
+.endif
+.assert (TI99_4 = 0) | (TI99_4 = 1), "TI99_4 is 0 or 1."
+
 .org $0000
 
 ;; A jump to the next instruction, which gives the VDP or a GROM time between two accesses.
@@ -163,6 +174,12 @@ GromFlag = $8389
 InterruptWs = $83C0
 RandomSeed = $83C0
 
+.if TI99_4
+;; The four handsets' keys and joysticks, a word each: the key's place with <HANDSET_SHIFT> and
+;; $40 for a key of the keyboard's right half, or $C0 for none, and the joystick's place. <TakeKey> sets the first two
+;; bits of a key that it has taken, and tests the first. For SHIFT alone <ReadKeyboard> tests the whole byte.
+HandsetStates = $83C2
+.else
 ;; At the VDP's interrupt: $80 for no sprites, sound or QUIT, $40 no sprites, $20 no sound, $10 no QUIT.
 InterruptFlags = $83C2
 
@@ -175,6 +192,8 @@ ShiftKeys = $83C7
 
 ;; The keys the last scan found.
 LastKeys = $83C8
+.endif
+
 SearchPage = $83CB
 
 ;; The sound list's address.
@@ -250,14 +269,30 @@ PERIPHERAL_INTERRUPT = 1
 VDP_INTERRUPT = 2
 TIMER_INTERRUPT = 3
 
+.if TI99_4
+;; 0 when a remote handset has something to send.
+HANDSET_INTERRUPT = 26
+
+;; From <KEY_ROWS>: changes with each four bits from a remote handset, starting at 1.
+HANDSET_READY = 14
+
+;; From <KEY_ROWS>: the console's answer to <HANDSET_READY>.
+HANDSET_TAKEN = 13
+.endif
+
+.if TI99_4 = 0
 ;; From the CRU's base 0: the key row that the ALPHA LOCK key is in.
 ALPHA_LOCK_INPUT = 7
+.endif
 
-;; From the CRU's base 0: the interrupt mask of an input with nothing on it.
-UNUSED_INTERRUPT = 12
+;; From the CRU's base 0: the interrupt mask of an input with nothing on it, or on the TI-99/4 the remote handsets'.
+INTERRUPT_12 = 12
 
+.if TI99_4 = 0
 ;; The output that reads the ALPHA LOCK key.
 ALPHA_LOCK = 21
+.endif
+
 TAPE_INPUT = 27
 
 ;; The CRU base of the outputs that choose a key column.
@@ -277,7 +312,7 @@ PERIPHERALS = $1000
 PERIPHERALS_END = $2000
 PERIPHERAL_ROM = $4000
 
-;; The 99/4 Debugger's card, where XOP 0 and the opcodes GPL doesn't have go.
+;; The 99/4 Debugger's card, where the TI-99/4A's XOP 0 and the opcodes GPL doesn't have go.
 DEBUGGER_CARD = $1B00
 
 ; The VDP's addresses and registers.
@@ -336,6 +371,39 @@ LDCR_INDIRECT_R2 = $3012
 RANDOM_FACTOR = $6FE5
 RANDOM_STEP = $7AB9
 
+.if TI99_4
+; The keyboard scan's tables in GROM 0.
+;; A key's place in its half, with $40 for the right one, by eight times its column plus its row, the last row first.
+GROM_KEY_PLACES = $175C
+
+;; A key's code, by its place, $20 with SHIFT and $40 for the right half.
+GROM_KEYS = $1785
+
+;; The matrix' column for joystick 1; the next one is joystick 2's.
+JOYSTICK_COLUMN = 5
+
+;; SHIFT's row, in column 0 as <Scan> reads it.
+SHIFT_KEY = $1000
+
+;; The Q key's place in the left half, and Y's in the right one, which a joystick's button stands for.
+FIRE_PLACE = 2
+
+;; SHIFT in the first byte of the <HandsetStates>.
+HANDSET_SHIFT = $20
+
+;; In the same byte: <TakeKey> sets it with $80 for a key that it has taken. Only <ReadKeyboard>'s test for SHIFT alone
+;; depends on it.
+HANDSET_REPORTED = $40
+
+;; For the right one of two handsets, in what <TakeKey> gives.
+RIGHT_HANDSET = $40
+
+;; SHIFT's own place in the left half, with <HANDSET_SHIFT>: no other key is down there.
+SHIFT_ALONE = $24
+
+;; R14's flag for remote handsets, whose keys are in the first two <HandsetStates>.
+REMOTE_HANDSETS = 4
+.else
 ;; The Y and X of a joystick, in GROM 0, by twice its four directions' bits.
 GROM_JOYSTICKS = $16E0
 
@@ -361,6 +429,7 @@ FIRE_KEY_1 = $29
 ;; The Y key's place, which joystick 2's fire button stands for.
 FIRE_KEY_2 = $25
 DEBOUNCE_COUNT = 1250
+.endif
 
 ; TI BASIC's tokens.
 TOKEN_ELSE = $81
@@ -425,7 +494,11 @@ ResetVector:
 ;; The level 1 interrupt's vector: the 9901's interrupts, the VDP's among them.
 VdpInterruptVector:
     .dbyt InterruptWs
+.if TI99_4
+    .dbyt Interrupt::Start
+.else
     .dbyt Interrupt
+.endif
 
 ;; The level 2 interrupt's vector. The console's 9901 gives level 1 only, and this address is inside <Interrupt>.
 Level2Vector:
@@ -444,6 +517,7 @@ HeaderByte:
     b    @Scan
 .endproc
 
+.if TI99_4 = 0
 ;; 8, the constant the ROM's other routines read; its first byte is 0 and its second <GplStatus>' overflow bit.
 Eight:
     .dbyt 8
@@ -464,20 +538,37 @@ Eight:
 .proc ClearKeyEntry
     b    @TestClear
 .endproc
+.endif
 
-;; Starts the console: the registers GPL keeps, then the GPL program at <GPL_START> in GROM 0.
+;; Starts the console: the registers GPL keeps (on the TI-99/4 only R13, as GROM 0 sets the others), then the GPL
+;; program at <GPL_START> in GROM 0.
 ;;
 ;; It is where GPL's EXIT and QUIT go as well.
 .proc PowerUp
     li   R13, GromReadData
+.if TI99_4 = 0
     li   R14, $0100                 ; a byte 1, and no flags
     li   R15, VdpWriteAddress
+.endif
 
     LoadStart:
     li   R0, GPL_START
+.if TI99_4
+    jmp  StartGpl
+.else
     jmp  Interpreter
+.endif
 .endproc
 
+.if TI99_4
+;; GPL's B: goes to any GROM address.
+.proc OpBranch
+    movb *R13, R6
+    nop
+    movb *R13, @GplWs+13
+    jmp  Interpreter::GoTo
+.endproc
+.else
 ;; The bit of a key column that FCTN pulls in column 0, and 4 in column 3.
 FunctionKeyMask:
     .dbyt $1000
@@ -499,6 +590,7 @@ XopVectors:
 ;; The bits of key column 0 that FCTN and = pull: QUIT's, pressed together.
 QuitKeysMask:
     .dbyt $1100
+.endif
 
 ;; GPL's SWGR: goes to another GROM base, with the one in use kept on the subroutine stack.
 ;;
@@ -510,6 +602,45 @@ QuitKeysMask:
     mov  R2, R13
 .endproc
 
+.if TI99_4
+;; Starts GPL at an address in GROM.
+;;
+;; In: R0 = the address; R13 = the GROM read data port.
+.proc StartGpl
+    ; A dummy read, which makes the GROM take its address
+    movb *R13, R4
+    mov  R0, R6
+    jmp  Interpreter::GoTo
+.endproc
+
+;; GPL's BS: goes to an address in the same GROM when the condition is set, and clears the condition.
+.proc OpBranchOnSet
+    movb @GplStatus, R4
+    sla  R4, 2
+    jlt  OpBranchOnReset::Taken
+
+    NotTaken:
+    movb *R13, R4
+    jmp  Interpreter::ClearCondition
+.endproc
+
+;; GPL's BR: goes to an address in the same GROM when the condition is clear, and clears the condition.
+.proc OpBranchOnReset
+    movb @GplStatus, R4
+    sla  R4, 2
+    jlt  OpBranchOnSet::NotTaken
+
+    Taken:
+    movb *R13, @GplWs+19
+
+    SplitAddress:
+    andi R9, GROM_ADDRESS
+    movb @ResetVector+2(R13), R6
+    andi R6, GROM_NUMBER
+    soc  R9, R6
+.endproc
+.endif
+
 ;; The GPL interpreter. It reads a GPL instruction from GROM, whose address counter steps itself, and goes to the
 ;; routine for its opcode. The routines come back to one of the labels here.
 ;;
@@ -517,9 +648,11 @@ QuitKeysMask:
 ;; R15 = the VDP write address port. The CPU takes interrupts only between two GPL instructions,
 ;; but in EXEC, between two of TI BASIC's lines, and in the cassette's routines.
 .proc Interpreter
+.if TI99_4 = 0
     ; A dummy read, which makes the GROM take its address
     movb *R13, R4
     mov  R0, R6
+.endif
 
     ;; Goes on at the GROM address in R6.
     GoTo:
@@ -565,7 +698,11 @@ QuitKeysMask:
     jl   OneOperand
 
     ; The source: an immediate, whose second byte <ByteOperand::GetRest> reads from GROM as well
+.if TI99_4
+    coc  @HandsetKeys+11, R9        ; $0200
+.else
     coc  @PowerUp::LoadStart, R9    ; $0200
+.endif
     jne  GeneralSource
     mov  R13, R1
     movb *R1, R0
@@ -651,6 +788,7 @@ QuitKeysMask:
     jmp  Interpreter::ClearCondition
 .endproc
 
+.if TI99_4 = 0
 ;; GPL's B: goes to any GROM address.
 .proc OpBranch
     movb *R13, R6
@@ -686,6 +824,7 @@ QuitKeysMask:
     soc  R9, R6
     jmp  Interpreter::GoTo
 .endproc
+.endif
 
 ;; GPL's ABS.
 .proc OpAbsolute
@@ -712,7 +851,11 @@ QuitKeysMask:
 
 ;; GPL's FETCH: reads a byte that follows the CALL of the subroutine it is in, and steps the return address past it.
 .proc OpFetch
+.if TI99_4
+    mov  R4, R5
+.else
     mov  R4, R6
+.endif
     bl   @OpCall::PushGromAddress
     dect R4
     bl   @OpReturn::ReadNext
@@ -721,7 +864,11 @@ QuitKeysMask:
     inc  @Pad(R4)
     inct R4
     bl   @OpReturn::SetGromAddress
+.if TI99_4
+    mov  R5, R4
+.else
     mov  R6, R4
+.endif
     jmp  StoreResult::StoreAndNext
 .endproc
 
@@ -730,7 +877,9 @@ QuitKeysMask:
     dec  R2
     jnc  Interpreter::ClearCondition
     movb *R13, R5
+.if TI99_4 = 0
     nop
+.endif
     movb *R13, R5
     jmp  OpCase
 .endproc
@@ -741,7 +890,11 @@ QuitKeysMask:
     movb @DataStack, R6
     srl  R6, 8
     movb @GplWs+5, @Pad(R6)
+.if TI99_4
+    jmp  Interpreter::Next
+.else
     b    @Interpreter::Next
+.endif
 .endproc
 
 ;; GPL's DECT. This and the entries after it get what they add from the $FFFF that R0 has for one operand.
@@ -898,7 +1051,11 @@ QuitKeysMask:
     DivideWord:
     div  R2, R8
     jno  OpMultiply::StoreTwo
+.if TI99_4
+    socb @HandsetKeys+9, @GplStatus ; $08
+.else
     socb @Eight+1, @GplStatus       ; $08
+.endif
     jmp  OpMultiply::StoreTwo
 .endproc
 
@@ -996,6 +1153,9 @@ QuitKeysMask:
     li   R11, Interpreter::Next
 .endproc
 
+.if TI99_4
+.include "Ti994Keyboard.asm"
+.else
 ;; Reads the keyboard, and a joystick with a split keyboard.
 ;;
 ;; In: KeyboardNumber = 0 for the last keyboard chosen, 1 or 2 for the left or right half and its joystick, 3 for
@@ -1308,6 +1468,7 @@ QuitKeysMask:
     Return:
     b    *R11
 .endproc
+.endif
 
 ;; GPL's FMT: writes the screen as the instructions of its own that follow say, until its end.
 ;;
@@ -1499,15 +1660,22 @@ QuitKeysMask:
 
 ;; Reads CRU bits into the scratchpad. The parameters are the first bit, the count and the address, a word and two
 ;; bytes.
+;;
+;; The TI-99/4's has a mistake: the instruction that it makes is an MPY instead of an STCR, so it reads nothing, and
+;; changes two registers.
 .proc ReadCru
+.if TI99_4
+    inct R9
+.else
     inc  R9
+.endif
 
     ;; Writes CRU bits from the scratchpad, by the same parameters.
     WriteCru:
     mov  *R1+, R12
     a    R12, R12
 
-    ; LDCR or STCR with the count, made in R9
+    ; LDCR or STCR (on the TI-99/4 the MPY) with the count, made in R9
     clr  R2
     movb *R1+, R2
     sla  R2, 4
@@ -1611,7 +1779,11 @@ QuitKeysMask:
     ; interrupt
     cb   @GplWs+5, R14
     jne  WriteRegister
+.if TI99_4
+    coc  @ReadKeyboard::StepColumn+2, R14; $0008
+.else
     coc  @Eight, R14
+.endif
     jne  KeepRegister1
     ori  R11, VDP_16K
 
@@ -1967,12 +2139,14 @@ QuitKeysMask:
 .endproc
 
 ;; The console's interrupt: a peripheral's goes to the interrupt routines in the peripherals' ROMs, and the VDP's,
-;; 60 times a second (50 on a PAL console), moves the sprites, plays the sound list, tests for QUIT and calls the
-;; program's routine.
+;; 60 times a second (50 on a PAL console), moves the sprites, plays the sound list and tests for QUIT.
 ;;
-;; The first bit of <InterruptFlags> skips the sprites, the sound and QUIT together, and the next three one each. The
-;; VDP's status, the screen's timeout, <VdpTimer> and the program's routine always have their turn.
+;; The TI-99/4A's calls the program's own routine too. The first bit of its `InterruptFlags` skips the sprites, the
+;; sound and QUIT together, and the next three one each; the VDP's status, the screen's timeout, <VdpTimer> and the
+;; program's routine always have their turn. The TI-99/4's starts at `Start`, and does the status, the timeout and QUIT
+;; before the sprites. It also takes what a remote handset sends.
 .proc Interrupt
+.if TI99_4 = 0
     limi 0
     lwpi GplWs
     clr  R12
@@ -2023,6 +2197,7 @@ QuitKeysMask:
     Sprites:
     sla  R1, 1
     joc  Sound
+.endif
 
     ; The sprites: their places at $0300 and motions at $0780 in VDP RAM
     movb @MovingSprites, R12
@@ -2093,8 +2268,10 @@ QuitKeysMask:
     jgt  NextSprite
 
     Sound:
+.if TI99_4 = 0
     sla  R1, 1
     joc  Quit
+.endif
 
     ; A sound list plays its next block when the last one's time is over
     movb @SoundTimer, R2
@@ -2141,7 +2318,11 @@ QuitKeysMask:
 
     SwitchSoundMemory:
     ; $FF: the list goes on at an address in the other memory, and 0 in the same one
+.if TI99_4
+    xor  @HalfFound, R14            ; $0001
+.else
     xor  @Scan::LoadOne+2, R14      ; $0001
+.endif
 
     JumpInList:
     movb *R6, R3
@@ -2160,6 +2341,15 @@ QuitKeysMask:
     bl   @OpReturn::PopGromAddress
 
     Quit:
+.if TI99_4
+    ; Only the return: the test for QUIT is after <Timer>
+    clr  R8
+    lwpi InterruptWs
+    rtwp
+
+    Vdp:
+    sbo  VDP_INTERRUPT              ; enables it
+.else
     sla  R1, 1
     joc  Status
 
@@ -2172,6 +2362,7 @@ QuitKeysMask:
     czc  @QuitKeysMask, R5
     jne  Status
     blwp @ResetVector
+.endif
 
     Status:
     ; The VDP's status, whose reading ends its interrupt
@@ -2196,6 +2387,120 @@ QuitKeysMask:
     lwpi GplWs
     ab   R14, @VdpTimer
 
+.if TI99_4
+    ; SHIFT and Q together reset the console
+    li   R12, KEY_SELECT
+    ldcr @HalfFound, 3              ; column 0
+    li   R12, KEY_ROWS
+    stcr R5, 8
+    czc  @QuitKeysMask, R5
+    jne  MoveSprites
+    blwp @ResetVector
+
+    MoveSprites:
+    b    @Interrupt
+
+    ;; Where the CPU starts it.
+    Start:
+    limi 0
+    lwpi GplWs
+    clr  R12
+
+    ; The cassette routines take the timer's interrupt for themselves
+    coc  @TimerFlag, R14
+    jne  HandsetOrOther
+    b    @TapeInterrupt
+
+    HandsetOrOther:
+    tb   HANDSET_INTERRUPT
+    jne  Handset
+    tb   VDP_INTERRUPT
+    jne  Vdp
+
+    ; A peripheral's: each card's interrupt routines, by the list in its ROM's header
+    li   R12, PERIPHERALS - $100
+    sbo  1                          ; no card is on, so bit 1 of the block before the first
+
+    NextCard:
+    sbz  0
+    ai   R12, $0100
+    ci   R12, PERIPHERALS_END
+    jeq  Done
+    sbo  0
+    cb   @$4000, @HeaderByte+1      ; $AA
+    jne  NextCard
+    mov  @$400C, R2
+
+    NextRoutine:
+    jeq  NextCard
+    mov  R2, R0
+    mov  @ResetVector+2(R2), R2
+    bl   *R2
+    mov  *R0, R2
+    jmp  NextRoutine
+
+    Done:
+    jmp  Quit
+
+    Handset:
+    ; A remote handset's: twelve bits, the lowest four first, each four at a change of the ready bit
+    clr  @ScreenTimeout
+    li   R12, KEY_SELECT
+    seto R8
+    ldcr R8, 3                      ; no key column
+    li   R12, KEY_ROWS
+    soc  @Scan::RemoteKeyboard+2, R14; <REMOTE_HANDSETS>
+
+    WaitForFirst:
+    tb   HANDSET_READY
+    jne  WaitForFirst
+    stcr R10, 4
+    sbo  HANDSET_TAKEN
+    srl  R10, 4
+
+    WaitForSecond:
+    tb   HANDSET_READY
+    jeq  WaitForSecond
+    sbz  HANDSET_TAKEN
+    stcr R10, 4
+    srl  R10, 4
+
+    WaitForThird:
+    tb   HANDSET_READY
+    jne  WaitForThird
+    stcr R10, 4
+    inv  R10
+
+    ; The lowest three bits are the byte of <HandsetStates>: the handset, and 1 for its joystick
+    mov  R10, R1
+
+    GetHandset:
+    andi R1, 7
+    ai   R1, HandsetStates
+    src  R10, 1
+    jnc  HandsetKey
+
+    ; The joystick. <HANDSET_REPORTED> goes from its key's flags, but the one that is tested stays
+    sra  R10, 2
+    sla  R10, 8
+    mov  *R1, R8
+    andi R8, ~(HANDSET_REPORTED << 8)
+    mov  R8, *R1
+    jmp  KeepHandset
+
+    HandsetKey:
+    sla  R10, 5
+    andi R10, $3F00
+    ci   R10, (HANDSET_SHIFT | FIRE_PLACE) << 8; SHIFT and Q: QUIT
+    jne  KeepHandset
+    b    @PowerUp
+
+    KeepHandset:
+    movb R10, *R1
+    jne  Quit
+    movb @XmlTables+26, *R1         ; $C0
+    jmp  Done
+.else
     ; The program's own routine, when it has one
     mov  @UserInterrupt, R12
     jeq  Return
@@ -2205,6 +2510,7 @@ QuitKeysMask:
     clr  R8
     lwpi InterruptWs
     rtwp
+.endif
 .endproc
 
 ;; Searches the peripherals' ROMs for a name in one of their headers' lists, and calls what it finds. A routine that
@@ -2218,7 +2524,13 @@ QuitKeysMask:
     mov  @SearchPlace, R12
     jne  NextName
     li   R12, PERIPHERALS - $100
+.if TI99_4
+    jmp  NextCard
 
+    TryCard:
+    cb   *R2, @HeaderByte+1         ; $AA
+    jne  NextCard
+.else
     NextCard:
     mov  R12, R12
     jeq  TryCard
@@ -2234,6 +2546,7 @@ QuitKeysMask:
     li   R2, PERIPHERAL_ROM
     cb   *R2, @HeaderByte+1         ; $AA
     jne  NextCard
+.endif
     ab   @DsrListOffset, @GplWs+5
     jmp  ReadLink
 
@@ -2258,6 +2571,39 @@ QuitKeysMask:
     jmp  NextName
 .endproc
 
+.if TI99_4
+;; Ends <SearchCards> after a routine that did the work, which returned past the jump.
+.proc FoundInCard
+    sbz  0
+    jmp  EndGromSearch::RestoreGrom
+.endproc
+
+;; Goes on with the next card for <SearchCards>.
+.proc NextCard
+    bl   @TurnOnNextCard
+    li   R2, PERIPHERAL_ROM
+    jmp  SearchCards::TryCard
+.endproc
+
+;; Turns off the ROM of the card that is on, and turns on the next one's.
+;;
+;; In: R12 = the card's CRU base, or 0 for none.
+;; Out: R12 = the next one's; SearchPlace = the same, or 0 after the last, when it ends the search instead of returning.
+.proc TurnOnNextCard
+    mov  R12, R12
+    jeq  Step
+    sbz  0
+
+    Step:
+    ai   R12, $0100
+    clr  @SearchPlace
+    ci   R12, PERIPHERALS_END
+    jeq  EndGromSearch::EndSearch
+    mov  R12, @SearchPlace
+    sbo  0
+    b    *R11
+.endproc
+.else
 ;; Ends <SearchCards>, and <SearchGroms> when it finds nothing.
 ;;
 ;; Both take a GROM address off the subroutine stack. <SearchGroms> put its own there, and GPL goes on after the XML.
@@ -2276,6 +2622,7 @@ QuitKeysMask:
     EndSearch:
     b    @Interpreter::ClearCondition
 .endproc
+.endif
 
 ;; Searches the GROMs' headers for a name, or for any item, and leaves what it finds on the data stack.
 ;;
@@ -2297,7 +2644,11 @@ QuitKeysMask:
     li   R1, LAST_GROM
 
     NextPlace:
+.if TI99_4
+    czc  @GromAddressStart, R1      ; $1FFF
+.else
     czc  @OpBranchOnReset::SplitAddress+2, R1; $1FFF
+.endif
     jne  ReadLink
 
     ; A GROM's start: its header has the list at the offset
@@ -2331,7 +2682,11 @@ QuitKeysMask:
     jmp  GoOn
 
     ; Found: its address, or the item's for the programs' list, goes on the data stack
+.if TI99_4
+    ab   @LastGrom, @DataStack; $02
+.else
     ab   @PowerUp::LoadStart, @DataStack; $02
+.endif
     ab   R14, @DsrMatches
     movb @DataStack, R4
     srl  R4, 8
@@ -2351,18 +2706,47 @@ QuitKeysMask:
     ; The next GROM down, then the next base
     clr  R1
     movb @SearchPage, R1
+.if TI99_4
+    s    @TakeKey::LoadCondition+2, R1; $2000
+.else
     ai   R1, -$2000
+.endif
     mov  R1, *R7
     ci   R1, LAST_GROM
     jne  NextPlace
     c    *R2+, *R2+
     mov  R2, *R8
     ci   R2, GromReadData + GROM_BASES * GROM_BASE_STEP
+.if TI99_4
+    jeq  EndGromSearch
+.else
     jeq  FoundInCard::NotFound
+.endif
     movb @NameLength, R5
     jne  LastGrom
+.if TI99_4
+    jmp  EndGromSearch::RestoreGrom
+.else
     jmp  FoundInCard::RestoreGrom
+.endif
 .endproc
+
+.if TI99_4
+;; Ends <SearchGroms> when it finds nothing, and <SearchCards>.
+;;
+;; Both take a GROM address off the subroutine stack. <SearchGroms> put its own there, and GPL goes on after the XML.
+;; <SearchCards> put none, so after a routine that did the work, GPL goes on after the CALL of the GPL subroutine that
+;; has the XML. When <SearchCards> finds none, it leaves the stack alone, and GPL goes on after the XML.
+.proc EndGromSearch
+    clr  *R8
+
+    RestoreGrom:
+    bl   @OpReturn::PopGromAddress
+
+    EndSearch:
+    b    @Interpreter::ClearCondition
+.endproc
+.endif
 
 ;; Compares a list item's name with the one looked for.
 ;;
@@ -2397,6 +2781,15 @@ QuitKeysMask:
     b    *R11
 .endproc
 
+.if TI99_4
+;; R14's flag for the timer's interrupt, which the cassette's routines wait for.
+TimerFlag:
+    .dbyt $0020
+
+;; The bits of key column 0 that SHIFT and Q pull: QUIT's, pressed together.
+QuitKeysMask:
+    .dbyt $5000
+.else
 ;; The opcodes GPL doesn't have go to the card at <DEBUGGER_CARD>.
 .proc OpUnused
     bl   @SelectDebuggerCard
@@ -2425,6 +2818,7 @@ QuitKeysMask:
 
 Unused0C30:
     .dbyt $0000, $0000, $0000
+.endif
 
 ;; The GPL interpreter's routines for the format instructions, by the opcode's second and third bits.
 FormatTable:
@@ -2433,7 +2827,7 @@ FormatTable:
     .dbyt OpBranchOnReset                   ; $40-$5F: BR
     .dbyt OpBranchOnSet                     ; $60-$7F: BS
 
-;; The routines for the opcodes $00-$1F.
+;; The routines for the opcodes $00-$1F. The TI-99/4's stops at RTGR.
 Format0Table:
     .dbyt OpReturn                          ; RTN
     .dbyt OpReturn::KeepCondition           ; RTNC
@@ -2455,6 +2849,7 @@ Format0Table:
     .dbyt ExecuteProgram                    ; EXEC
     .dbyt ReturnForGpl                      ; RTNB
     .dbyt OpReturnGrom                      ; RTGR
+.if TI99_4 = 0
     .dbyt OpUnused
     .dbyt OpUnused
     .dbyt OpUnused
@@ -2467,8 +2862,10 @@ Format0Table:
     .dbyt OpUnused
     .dbyt OpUnused
     .dbyt OpUnused1F
+.endif
 
-;; The routines for the instructions with one operand, the opcodes $80-$9F, two opcodes each.
+;; The routines for the instructions with one operand, the opcodes $80-$9F, two opcodes each. The TI-99/4's stops at
+;; DECT.
 OneOperandTable:
     .dbyt OpAbsolute                        ; ABS
     .dbyt OpNegate                          ; NEG
@@ -2482,12 +2879,15 @@ OneOperandTable:
     .dbyt OpAdd                             ; DEC
     .dbyt OpIncrementByTwo                  ; INCT
     .dbyt OpDecrementByTwo                  ; DECT
+.if TI99_4 = 0
     .dbyt OpUnused
     .dbyt OpUnused
     .dbyt OpUnused
     .dbyt OpUnused
+.endif
 
-;; The routines for the instructions with two operands, the opcodes $A0-$FF, four opcodes each.
+;; The routines for the instructions with two operands, the opcodes $A0-$FF, four opcodes each. The TI-99/4's
+;; stops at SWGR.
 TwoOperandTable:
     .dbyt OpAdd                             ; ADD
     .dbyt OpSubtract                        ; SUB
@@ -2509,10 +2909,16 @@ TwoOperandTable:
     .dbyt OpShiftRight                      ; SRL
     .dbyt OpRotate                          ; SRC
     .dbyt OpCoincidence                     ; COINC
+.if TI99_4
+    .dbyt MoveOperand                       ; no instruction, and this is no routine for one
+.else
     .dbyt OpUnused
+.endif
     .dbyt OpInputOutput                     ; I/O
     .dbyt OpSwitchGrom                      ; SWGR
+.if TI99_4 = 0
     .dbyt OpUnused
+.endif
 
 ;; <OpMove>'s routines that read a byte, from CPU memory, GROM and VDP RAM.
 MoveReadTable:
@@ -3625,9 +4031,13 @@ VerifyFlag:
     clr  R1
     clr  R12
     movb R0, *R15
+.if TI99_4
+    soc  @TimerFlag, R14
+.else
     soc  @PowerUp::LoadStart+2, R14 ; $0020
+.endif
     sbz  VDP_INTERRUPT
-    sbz  UNUSED_INTERRUPT
+    sbz  INTERRUPT_12
     ldcr R3, 15
     sbz  TIMER_MODE
     sbz  PERIPHERAL_INTERRUPT
@@ -3877,9 +4287,13 @@ TapeFoundStatus:
 ;; Ends the cassette's routines, with the interrupts back as they were.
 .proc EndTape
     szc  @VerifyFlag, R14
+.if TI99_4
+    szc  @TimerFlag, R14
+.else
     szc  @PowerUp::LoadStart+2, R14 ; $0020
+.endif
     sbz  TIMER_INTERRUPT
-    sbo  UNUSED_INTERRUPT
+    sbo  INTERRUPT_12
     sbo  PERIPHERAL_INTERRUPT
     sbo  VDP_INTERRUPT
     b    @Interpreter::Next
@@ -4086,7 +4500,12 @@ StringMark:
     mov  R11, *R9
     mov  @Fac, @Fac+4
     a    @AssignValue::SymbolHeaderSize, @Fac+4; $0006
+.if TI99_4
+    bl   @ReadVdpIndirect
+    .dbyt Fac
+.else
     bl   @ReadSymbolFlags
+.endif
     jlt  String
     clr  @Fac+2
 
@@ -4124,8 +4543,10 @@ StringMark:
     mov  R1, @Fac+6
     jmp  Return
 
+.if TI99_4 = 0
     StringSpaceRequest:
     .dbyt REQUEST_STRING_SPACE
+.endif
 
     Array:
     ; The number of dimensions, from the flags
@@ -4231,10 +4652,17 @@ StringMark:
     bl   @PopArgument
     bl   @ReadVdpIndirect
     .dbyt Arg
+.if TI99_4
+    movb R1, R5
+.endif
     cb   @Arg+2, @StringMark
     jeq  AssignString
     cb   @Fac+2, @StringMark
     jhe  Mismatch
+.if TI99_4
+    sla  R5, 2
+    joc  FindValue::GoSyntaxError
+.endif
     li   R2, 8
     jmp  AssignNumber
 
@@ -4249,8 +4677,10 @@ StringMark:
     .dbyt Arg
     movb @VdpReadData, @GplWs+3
     mov  R1, @Arg+4
+.if TI99_4 = 0
     c    R1, @Fac+4
     jeq  Return
+.endif
     clr  R6
     bl   @SetStringOwner
 
@@ -4280,7 +4710,11 @@ StringMark:
     CopyString:
     ; Another variable's string is copied, to space that <BasicServices> finds
     mov  @Fac+6, @StringSize
+.if TI99_4
+    mov  @Interrupt::GetHandset+2, @BasicError; $0007
+.else
     mov  @FindValue::StringSpaceRequest, @BasicError; $0007
+.endif
     bl   @PushValue
     mov  R10, @Fac
     bl   @CallServices
@@ -4499,8 +4933,29 @@ AfterStatement:
     limi 3
     limi 0
     clr  @ScreenTimeout
+.if TI99_4
+    cb   @HandsetStates, @StatementLet::Level+1; <HANDSET_SHIFT>, and C's place
+    jeq  LineBreakpoint::Break
+
+    ; SHIFT and C on the keyboard
+    li   R12, KEY_SELECT
+    ldcr @ExecuteProgram::NextLine+6, 3; column 0
+    li   R12, KEY_ROWS
+    stcr R0, 8
+    czc  @ReadKeyboard::LoadShiftKey+2, R0; <SHIFT_KEY>
+    jne  TestTrace
+    li   R12, KEY_SELECT
+    ldcr @ExecuteProgram::NextLine+3, 3; column 3
+    li   R12, KEY_ROWS
+    stcr R0, 8
+    czc  @ReadKeyboard::LoadShiftKey+2, R0; C is in the same row
+    jeq  LineBreakpoint::Break
+
+    TestTrace:
+.else
     bl   @ClearKeyEntry
     jeq  LineBreakpoint::Break
+.endif
 
     ; TRACE
     movb @BasicFlags, R0
@@ -4568,6 +5023,7 @@ AfterStatement:
     jmp  EndStatement::Return
 .endproc
 
+.if TI99_4 = 0
 ;; Reads a symbol's flags, and stops with an error for a function of the program.
 ;;
 ;; In: Fac = the symbol's address.
@@ -4586,6 +5042,7 @@ AfterStatement:
 Unused1A08:
     .dbyt $0000, $0000, $0000, $0000, $0000, $0000
     .dbyt $0000, $0000, $0000, $0000, $0000, $0000
+.endif
 
 ;; Stops at a line with a breakpoint, or for CLEAR.
 .proc LineBreakpoint
@@ -4635,7 +5092,11 @@ Unused1A08:
 
 ;; Has a line's number shown.
 .proc Trace
+.if TI99_4
+    mov  @HalfFound+2, @BasicError; <REQUEST_TRACE>
+.else
     mov  @Interpreter::Next+2, @BasicError; <REQUEST_TRACE>
+.endif
     li   R11, ExecuteProgram::AfterTrace - 2
     jmp  CallServices
 .endproc
@@ -4850,18 +5311,28 @@ Unused1A08:
 ;; TI BASIC's LET, and an assignment without it.
 .proc StatementLet
     bl   @ReadName
+.if TI99_4
+    bl   @ReadVdpIndirect
+    .dbyt Fac
+    sla  R1, 1
+    jlt  StatementGoto::GoSyntaxError
+.endif
     bl   @FindValue
     ci   R8, TOKEN_EQUAL << 8
     jne  StatementGoto::GoSyntaxError
     bl   @GetCharacter
     bl   @PushAndParse
+
+    Level:
     .dbyt $8D30                     ; a level below any operator
     bl   @AssignValue
     b    @ContinueForGpl::Continue
 .endproc
 
+.if TI99_4 = 0
 Unused1C0A:
     .dbyt $0000, $0000, $0000, $0000, $0000
+.endif
 
 ;; TI BASIC's NEXT. A FOR has three entries on the value stack: the limit, the step, and the variable with
 ;; <StatementIf::LoopMark> and the line.
@@ -5385,14 +5856,25 @@ ComparisonTable:
 ;; Takes a value off the value stack to <Arg>.
 .proc PopArgument
     li   R5, -8
+.if TI99_4
+    mov  @ValueStack, R7
+    movb @GplWs+15, *R15
+    li   R6, Arg
+    movb R7, *R15
+.else
     li   R6, Arg
     movb @ValueStack+1, *R15
     li   R7, VdpReadData
     movb @ValueStack, *R15
+.endif
     a    R5, @ValueStack
 
     NextByte:
+.if TI99_4
+    movb @VdpReadData, *R6+
+.else
     movb *R7, *R6+
+.endif
     inc  R5
     jne  NextByte
     b    *R11
@@ -5426,9 +5908,14 @@ ComparisonTable:
     jmp  GetVdpCharacter::MoveToLow
 .endproc
 
+.if TI99_4
+Unused1FEA:
+    .res 22, $FF
+.else
 Unused1FEA:
     .dbyt $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
 
 ;; Two words that nothing in this ROM reads.
 LastWords:
     .dbyt $2A61, $A38A
+.endif

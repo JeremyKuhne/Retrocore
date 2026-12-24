@@ -99,7 +99,8 @@ public sealed class PrinterPaper
     /// </param>
     /// <param name="pins">The pins, bit 0 the top one.</param>
     /// <param name="isPicture">Whether the dots are a picture's and not a character's.</param>
-    public void Strike(int column, uint pins, bool isPicture = false)
+    /// <param name="ink">The ribbon's inks that they are struck through.</param>
+    public void Strike(int column, uint pins, bool isPicture = false, PrinterInk ink = PrinterInk.Black)
     {
         // The head can reach over the edge between two sheets, and then marks both. Above the paper's top edge, or on a
         // sheet that is gone, there is nothing to print on.
@@ -107,8 +108,8 @@ public sealed class PrinterPaper
         long last = Math.DivRem(row + _strikeRows - 1, _format.Height).Quotient;
         for (long number = Math.Max(_tornOff, row / _format.Height); number <= last; number++)
         {
-            Sheet(number).Add(
-                new PrinterStrike(_format.LeftEdge + column, (int)(row - (number * _format.Height)), pins, isPicture));
+            int top = (int)(row - (number * _format.Height));
+            Sheet(number).Add(new PrinterStrike(_format.LeftEdge + column, top, pins, isPicture, ink));
         }
     }
 
@@ -125,11 +126,25 @@ public sealed class PrinterPaper
     /// <param name="pitch">
     ///  The width of a blank beside it, in columns, or 0 when that is <paramref name="width"/>.
     /// </param>
-    public void Mark(int column, int width, char character, PrintedStyles styles, int face = 0, int pitch = 0) =>
-        Mark(column, width, new Rune(character), styles, face, pitch);
+    /// <param name="ink">The ribbon's inks that it is printed in.</param>
+    public void Mark(
+        int column,
+        int width,
+        char character,
+        PrintedStyles styles,
+        int face = 0,
+        int pitch = 0,
+        PrinterInk ink = PrinterInk.Black) => Mark(column, width, new Rune(character), styles, face, pitch, ink);
 
-    /// <inheritdoc cref="Mark(int, int, char, PrintedStyles, int, int)"/>
-    public void Mark(int column, int width, Rune character, PrintedStyles styles, int face = 0, int pitch = 0)
+    /// <inheritdoc cref="Mark(int, int, char, PrintedStyles, int, int, PrinterInk)"/>
+    public void Mark(
+        int column,
+        int width,
+        Rune character,
+        PrintedStyles styles,
+        int face = 0,
+        int pitch = 0,
+        PrinterInk ink = PrinterInk.Black)
     {
         // Over the edge between two sheets, it is text of the one that has its middle.
         long row = Position * _rowsPerStep;
@@ -140,7 +155,8 @@ public sealed class PrinterPaper
             Sheet(number).Add(new PrintedText(_format.LeftEdge + column, top, width, character, styles)
             {
                 Face = face,
-                Pitch = pitch
+                Pitch = pitch,
+                Ink = ink
             });
         }
     }

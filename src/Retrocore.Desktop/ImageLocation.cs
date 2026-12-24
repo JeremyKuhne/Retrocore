@@ -11,7 +11,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <param name="image">The image.</param>
 /// <param name="volume">
-///  The volume's number, from 1, or null for the list of them, or a recording no files read from.
+///  The volume's number, from 1, or null for the list of them, or an image no files read from.
 /// </param>
 /// <param name="directory">The directory's path on the volume, empty for its root.</param>
 internal sealed class ImageLocation(MediaImage image, int? volume, string directory = "") : MediaLocation
@@ -22,7 +22,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal MediaImage Image => image;
 
     /// <summary>
-    ///  Gets the volume's number, from 1, or null when this is the list of them, or a recording no files read from.
+    ///  Gets the volume's number, from 1, or null when this is the list of them, or an image no files read from.
     /// </summary>
     internal int? Number => volume;
 
@@ -32,7 +32,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal string Directory => directory;
 
     /// <summary>
-    ///  Gets the volume, or null when this is the list of them, or a recording no files read from.
+    ///  Gets the volume, or null when this is the list of them, or an image no files read from.
     /// </summary>
     internal IMediaVolume? Volume => volume is { } number ? image.Volumes[number - 1] : null;
 
@@ -94,14 +94,23 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// </summary>
     /// <param name="image">The image.</param>
     /// <returns>The place.</returns>
-    /// <exception cref="InvalidDataException">It has no volume Retrocore reads, and is no recording.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  It has no volume Retrocore reads, and is no recording and no disk whose sectors do.
+    /// </exception>
     internal static ImageLocation Of(MediaImage image)
     {
-        // A recording's sound shows, whatever it is of.
+        // A recording's sound shows, whatever it is of, and a disk's sectors do though its files don't.
         if (image.Volumes.Count == 0 && !image.IsRecording)
         {
-            string notes = string.Concat(image.Readings.SelectMany(reading => reading.Notes).Select(note => $" {note}"));
-            throw new InvalidDataException($"{image.Name} holds no file system that Retrocore reads.{notes}");
+            try
+            {
+                _ = image.Sectors(volume: null);
+            }
+            catch (InvalidDataException exception)
+            {
+                string notes = string.Concat(image.Readings.SelectMany(reading => reading.Notes).Select(note => $" {note}"));
+                throw new InvalidDataException($"{image.Name} holds no file system that Retrocore reads.{notes} {exception.Message}", exception);
+            }
         }
 
         return new(image, image.Volumes.Count == 1 ? 1 : null);
@@ -114,7 +123,19 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
         {
             if (image.Volumes.Count == 0)
             {
-                return new([], "A recording", [$"No files read from {image.Name}. Map shows its sound."]);
+                if (image.IsRecording)
+                {
+                    return new([], "A recording", [$"No files read from {image.Name}. Map shows its sound."]);
+                }
+
+                RawDisk disk = image.Sectors(volume: null);
+                if (disk.Sectors.Count == 0)
+                {
+                    return new([], $"{disk.Format} · not formatted", [$"{image.Name} is not formatted. Format Disk… in the menu formats it."]);
+                }
+
+                string what = $"{image.Name} has no file system that Retrocore reads. Sectors shows what it holds.";
+                return new([], $"{disk.Format} · {disk.Sectors.Count:N0} {disk.Unit}s", [what, .. image.Readings[0].Notes]);
             }
 
             MediaItem[] volumes =
@@ -149,7 +170,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// </summary>
     /// <param name="now">The image as it is now.</param>
     /// <returns>The place, or the nearest one over it that is there.</returns>
-    /// <exception cref="InvalidDataException">The image has no volumes now, and is no recording.</exception>
+    /// <exception cref="InvalidDataException">The image has nothing to show now.</exception>
     internal ImageLocation On(MediaImage now)
     {
         if (volume is not { } number || number > now.Volumes.Count) { return Of(now); }

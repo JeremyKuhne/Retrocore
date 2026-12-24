@@ -77,7 +77,7 @@ OWNER_NUMBER = $00FF
 ;; The type with the auxiliary number: 0 for the blocks that stay after a reset.
 OWNER_NUMBER_HIGH = $FF00
 
-;; The owner of a handle in a table that nobody has, and of the tables themselves.
+;; The owner of a handle in a table that nobody has, and after ROM 00 of the tables themselves.
 OWNER_NONE = $00FF
 
 ;; The RAM disk's.
@@ -256,6 +256,19 @@ FreeList = $E11608
 ;; The marker above the free memory of bank 0. The blocks of <Markers> are in the used list like others.
 Bank0Marker = $E1160C
 
+.if ROM_VERSION = 0
+;; The marker above the free memory of the banks from 2 up: the banks without RAM.
+TopMarker = $E11610
+
+;; The marker above the free memory of bank $E1.
+LastMarker = $E11614
+
+;; The bank after the last one below $80 that has RAM.
+TopBank = $E1161A
+
+;; The count of the addresses in <FirstLists>.
+FIRST_LISTS = 6
+.else
 ;; The marker above the free memory of bank 1.
 Bank1Marker = $E11610
 
@@ -267,6 +280,10 @@ LastMarker = $E1161C
 
 ;; The bank after the last one below $80 that has RAM.
 TopBank = $E11624
+
+;; The count of the addresses in <FirstLists>.
+FIRST_LISTS = 8
+.endif
 
 .if ROM_VERSION = 3
 ;; The handle that the last search from below gave a place to, or 0. Only <LeavePlaces> reads it.
@@ -291,7 +308,7 @@ RamDiskBlocks = $E11640
 ;; The bytes of memory that it has, 4 bytes.
 RamDiskBytes = $E11642
 
-;; The address of its first handle. In ROM 01 the others come after it, and in ROM 03 there is no other.
+;; The address of its first handle. In ROM 00 and ROM 01 the others come after it, and in ROM 03 there is no other.
 RamDiskHandles = $E11646
 
 ;; Bit 15: whether it has a directory.
@@ -334,7 +351,8 @@ CompactRegionVector = $E116AC
 PurgeRegionVector = $E116B0
 
 ;; A jump that a program can change: a routine that frees memory when purging did not, and in ROM 03 before that too.
-;; Returns with the carry set when it did. A has the pass in ROM 01, and ROM 03's routine takes it from <PurgePass>.
+;; Returns with the carry set when it did. A has the pass in ROM 00 and ROM 01, and ROM 03's routine takes it from
+;; <PurgePass>.
 NoRoomVector = $E116B4
 
 ;; The jump to <KeepSystemBlocks>.
@@ -368,6 +386,9 @@ NEW_HANDLES = 50
 .if ROM_VERSION = 3
 ;; The version of the tool set.
 MEMORY_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the tool set.
+MEMORY_VERSION = $0100
 .else
 ;; The version of the tool set.
 MEMORY_VERSION = $0200
@@ -384,7 +405,7 @@ MVN_OPCODE = $54
 
 ; The RAM disk.
 
-;; The bytes that a handle of the RAM disk has in ROM 01.
+;; The bytes that a handle of the RAM disk has in ROM 00 and ROM 01.
 RAM_DISK_PART = $4000
 
 ;; The blocks there.

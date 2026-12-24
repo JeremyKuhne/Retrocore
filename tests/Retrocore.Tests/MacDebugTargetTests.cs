@@ -387,7 +387,8 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  The launch's <c>imageWriter</c> connects the printer, which is a device beside its port.
+    ///  The launch's <c>printer</c> connects an ImageWriter, which is a device beside its port. The older
+    ///  <c>imageWriter</c> does too, and no other printer goes there.
     /// </summary>
     [TestMethod]
     public void ImageWriterIsOnThePrinterPort()
@@ -397,7 +398,17 @@ public sealed class MacDebugTargetTests
         {
             JsonObject args = new() { ["machine"] = "macplus", ["romDirectory"] = folder };
             MacDebugTarget target = MacDebugTarget.Launch(args);
-            Row(target).Value.Should().Be("None");
+            Row(target).Value.Should().Be("none");
+            args["printer"] = "fx80";
+            ((Action)(() => MacDebugTarget.Launch(args))).Should().Throw<ArgumentException>()
+                .WithMessage("printer must be none, imagewriter or imagewriter2.");
+
+            args["printer"] = "imagewriter2";
+            args["printerSpeed"] = "full";
+            target = MacDebugTarget.Launch(args);
+            Row(target).Value.Should().Be("ImageWriter II");
+            target.Machine.Bus.Printer.Should().BeOfType<Machines.Chips.ImageWriter>().Which.IsInstant.Should().BeTrue();
+            args.Remove("printer");
             args["imageWriter"] = true;
             target = MacDebugTarget.Launch(args);
             Row(target).Value.Should().Be("ImageWriter");

@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 ;
-; TI-99/4A console GROMs 1 and 2: TI BASIC
+; TI-99/4A and TI-99/4 console GROMs 1 and 2: TI BASIC
 ;
 ;; TI BASIC in GPL: the console's second GROM, G$2000-$37FF, and its third, G$4000-$57FF. The first has the
 ;; commands, the line editor, the change of a line to tokens and back, the scan of a program before it runs, and
@@ -24,9 +24,19 @@
 ;; No document of TI's describes these GROMs' insides, so that the names are our own, from what the code does, but for
 ;; those of the scratchpad's bytes which the GPL Programmer's Guide and the Editor/Assembler manual give.
 ;;
-;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the GROMs.
+;; <TI99_4> 1 gives the GROMs of the TI-99/4 of 1979. It has no small letters and no keys that repeat, and its
+;; [Equation Calculator](Ti994Calculator.asm) uses the line editor, the change to tokens, the scan and the scrolling.
+;;
+;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to each console's GROMs.
 
 .cpu GPL
+
+.ifndef TI99_4
+;; 1 assembles the TI-99/4's GROMs 1 and 2, 0 (the default) the TI-99/4A's.
+TI99_4 = 0
+.endif
+.assert (TI99_4 = 0) | (TI99_4 = 1), "TI99_4 is 0 or 1."
+
 .org $2000
 
 ; FMT's instructions, which the interpreter reads after the opcode until fend. A count is 1 to 32, for hstr 1 to 27.
@@ -222,8 +232,13 @@ ScreenRow = $7E
 ;; Also: XPT (TIGPL)
 ScreenColumn = $7F
 
+.if TI99_4
+;; Not 0 while the [Equation Calculator](Ti994Calculator.asm) runs: its work area is the screen's last six rows.
+CalculatorRuns = $82
+.else
 ;; Not 0 for <CrunchUnquoted> to make small letters capitals, as in the name after CALL.
 MakesCapitals = $82
+.endif
 
 ;; The FLAG_ bits.
 BasicFlags = $88
@@ -277,7 +292,11 @@ ContinuePlace = $03EC
 CursorPattern = $03F0
 
 ;; The first address of the value stack, until CALL CHAR needs patterns there.
+.if TI99_4
+ValueStackStart = $05F8
+.else
 ValueStackStart = $06F8
+.endif
 
 ;; A file for the commands on programs.
 ProgramFile = ValueStackStart + 8
@@ -438,7 +457,11 @@ Tangent = $0030
 Arctangent = $0032
 AcceptTone = $0034
 BadTone = $0036
+.if TI99_4
+EquationCalculator = $1158
+.else
 LoadLowerCase = $004A
+.endif
 
 ;; <CallDevice>'s list of the subprograms.
 LIST_SUBPROGRAMS = 10
@@ -559,8 +582,13 @@ END_OF_WORDS = $FF
 ;; subprograms.
 Grom1Header:
     .byte $AA                               ; the mark
+.if TI99_4
+    .byte 1                                 ; the version
+    .byte 2, 0                              ; the count of programs
+.else
     .byte 2                                 ; the version
     .byte 1, 0                              ; the count of programs
+.endif
     .dbyt 0                                 ; at power on
     .dbyt ProgramItem                       ; programs
     .dbyt 0                                 ; devices
@@ -673,6 +701,23 @@ MessageDataError:
 MessageLineTooLong:
     messagetext "LINE TOO LONG"
 
+.if TI99_4
+;; <CrunchLine>, for the Equation Calculator.
+.proc CrunchCalculatorLine
+    BR CrunchLine
+.endproc
+
+;; The items for the console's menu.
+ProgramItem:
+    .dbyt BasicItem                         ; the next item
+    .dbyt EquationCalculator               ; the start
+    .byte .strlen("EQUATION CALCULATOR"), "EQUATION CALCULATOR"
+
+BasicItem:
+    .dbyt 0                                 ; no other item
+    .dbyt CommandNew                        ; the start
+    .byte .strlen("TI BASIC         "), "TI BASIC         "
+.else
 ;; The item for the console's menu.
 ProgramItem:
     .dbyt 0                                 ; no other item
@@ -683,10 +728,15 @@ ProgramItem:
 .proc ForgetVariables
     BR ClearVariables
 .endproc
+.endif
 
 ;; The patterns of <CURSOR> and <EDGE>.
 CursorPatterns:
+.if TI99_4
+    .byte $7E, $42, $42, $42, $42, $42, $42, $7E
+.else
     .byte $00, $7C, $7C, $7C, $7C, $7C, $7C, $7C
+.endif
     .byte $00, $00, $00, $00, $00, $00, $00, $00
 
 ;; The VDP's registers 2 to 4: the screen is at 0, the colors at <ColorTable>, and the patterns at 0.
@@ -716,8 +766,10 @@ ScreenRegisters:
 .proc ReadCommands
     AND .lobyte(~FLAG_PARAMETER),@BasicFlags
     OR FLAG_COMMAND,@BasicFlags
+.if TI99_4 = 0
     ST 5,@KeyboardNumber
     SCAN
+.endif
 
     NextCommand:
     ST EMPTY_STACK,@SubroutineStack
@@ -829,8 +881,13 @@ ScreenRegisters:
     BS CantDoThat
     CALL ProgramEntries::ReadRun
     DCLR @ProgramRuns
+.if TI99_4
+    CALL FileEntries::CloseFiles
+    ST 1,@ProgramRuns
+.else
     CALL FileEntries::CloseFiles
     INC @ProgramRuns
+.endif
 
     Start:
     DCLR RAM(ContinuePlace)
@@ -849,9 +906,15 @@ ScreenRegisters:
     BS Impossible
     AND .lobyte(~FLAG_COMMAND),@BasicFlags
     CALL ProgramEntries::Scroll
+.if TI99_4
+    DST RAM(ContinuePlace),@LinePointer
+    ST $FF,@ProgramRuns
+    DCLR RAM(ContinuePlace)
+.else
     DCLR @LinePointer
     DEX @LinePointer,RAM(ContinuePlace)
     ST $FF,@ProgramRuns
+.endif
     B ProgramEntries::GoOn
 
     Impossible:
@@ -1191,6 +1254,10 @@ DisplayRegister:
     ; A line number first
     CALL EditorEntries::NextCharacter
     BS EndCrunch
+.if TI99_4
+    CZ @CalculatorRuns
+    BR NextItem
+.endif
     CH '9',@CurrentToken
     BS NextItem
     CHE '0',@CurrentToken
@@ -1452,8 +1519,12 @@ LineNumberWords:
 
     Unquoted:
     ST ',',@Terminator
+.if TI99_4
+    CALL EditorEntries::Unquoted
+.else
     CLR @MakesCapitals
     CALL EditorEntries::Unquoted
+.endif
     CEQ ',',@CurrentToken
     BS AfterItem
     BR EndCrunch
@@ -1468,7 +1539,9 @@ LineNumberWords:
     CALL EditorEntries::SkipBlanks
     ST 1,@Fac
     ST '(',@Terminator
+.if TI99_4 = 0
     ST 1,@MakesCapitals
+.endif
     CALL EditorEntries::Unquoted
     BS EndCrunch
     DDEC @ScreenPlace
@@ -1492,6 +1565,10 @@ LineNumberWords:
 .proc IncorrectStatement
     SavedStack = $00
 
+.if TI99_4
+    CZ @CalculatorRuns
+    BR ShowStatement
+.endif
     CLOG FLAG_COMMAND,@BasicFlags
     BR Show
     ST @SavedStack,@SubroutineStack
@@ -1601,8 +1678,13 @@ LineNumberWords:
     Shorten:
     DADD 4,@FirstLine
     DCH @MemoryTop,@FirstLine
+.if TI99_4
+    BS CommandNew::NoProgram
+    RTN
+.else
     BS CommandNew::NoProgram
     BR ClearVariables
+.endif
 
     Insert:
     DST @ProgramRuns,@TableEntry
@@ -1660,6 +1742,12 @@ LineNumberWords:
     DDEC @TextSize
     ST @TextSize+1,RAM(-1(TextPlace))
     MOVE @TextSize,RAM(CrunchBuffer),RAM(@TextPlace)
+.if TI99_4
+    RTN
+
+    Replace:
+    CALL GetOldSize
+.else
     BR ClearVariables
 
     Replace:
@@ -1668,6 +1756,7 @@ LineNumberWords:
     DDEC @MovedCount
     CLR @OldSize
     ST RAM(@MovedCount),@OldSize+1
+.endif
     DST @OldSize,@TableRoom
     DNEG @TableRoom
     CALL MakeRoom
@@ -1676,6 +1765,17 @@ LineNumberWords:
     DDECT @LinePointer
     DST @LastLine,@TextPlace
     BR PutText
+
+.if TI99_4
+    GetOldSize:
+    ; The length of the line's text, from the byte before it
+    DST RAM(2(LinePointer)),@MovedCount
+    AND $7F,@MovedCount
+    DDEC @MovedCount
+    CLR @OldSize
+    ST RAM(@MovedCount),@OldSize+1
+    RTN
+.endif
 .endproc
 
 ;; Crunches a number's characters after <TOKEN_UNQUOTED> and their count. <CrunchNumber::Digits> are what it takes, with
@@ -1718,15 +1818,24 @@ LineNumberWords:
     ALL BLANK
 
     LoadCharacters:
+.if TI99_4
+    CLR @CalculatorRuns
+.endif
     DST RANDOM_START,@RandomSeed
     MOVE 16,ROM(CursorPatterns),RAM(CursorPattern)
 
     LoadPatterns:
+.if TI99_4
+    ; The patterns of the space to _, with the small capitals
+    DST CharacterPatterns + ' ' * 8,@Fac
+    CALL LoadSmallCapitals
+.else
     ; The patterns of the space to _, with the small capitals, and then of the lower case
     DST CharacterPatterns + ' ' * 8,@Fac
     CALL LoadSmallCapitals
     DST CharacterPatterns + '`' * 8,@Fac
     CALL LoadLowerCase
+.endif
     BACK 7
 
     ; The first color set, and those of the characters without patterns
@@ -1738,8 +1847,13 @@ LineNumberWords:
     RTN
 .endproc
 
+.if TI99_4
+Unused283F:
+    .byte $00
+.else
 Unused281F:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00
+.endif
 
 ;; More of this GROM's routines for the other one, at fixed addresses.
 .proc EditorEntries
@@ -1843,9 +1957,13 @@ Unused281F:
     EditMore:
     BR ReadLine::EditUnchanged
 
-    ;; <ReadLine::EditHere>.
+    ;; <ReadLine>, with the cursor at a place in a line that has been edited.
     EditFrom:
+.if TI99_4
+    BR ReadLine::EndInsert
+.else
     BR ReadLine::EditHere
+.endif
 .endproc
 
 ;; TI BASIC's words by their length, from one character to ten. A word is before its token.
@@ -2002,8 +2120,19 @@ Words10:
     EditFromPlace:
     DST @ScreenPlace,@CursorPlace
 
+.if TI99_4
+    LeftKey:
+    ; The left arrow, but not before the line
+    DCH @ScreenPlace,@CursorPlace
+    BR EndInsert
+    DDEC @CursorPlace
+    CEQ EDGE,RAM(@CursorPlace)
+    BR EndInsert
+    DSUB 4,@CursorPlace
+.else
     EditHere:
     CLR @RepeatDelay
+.endif
 
     EndInsert:
     CLR @Inserts
@@ -2017,6 +2146,10 @@ Words10:
     CLR @VdpTimer
 
     Scan:
+.if TI99_4
+    SCAN
+    BS HaveKey
+.else
     SCAN
     BS NewKey
     INC @RepeatDelay
@@ -2030,12 +2163,15 @@ Words10:
     B HaveKey
 
     Wait:
+.endif
     CH 14,@VdpTimer
     BR Scan
     BR Swap
 
+.if TI99_4 = 0
     NewKey:
     CLR @RepeatDelay
+.endif
 
     HaveKey:
     CEQ CURSOR,@HiddenCharacter
@@ -2048,16 +2184,25 @@ Words10:
     CEQ KEY_CLEAR,@KeyCode
     BR NotClear
 
-    ; CLEAR: the next line, or for a program that runs a break
+    ; CLEAR: the next line, or for a program that runs a break. In the TI-99/4's Equation Calculator it erases the line
     AND .lobyte(~FLAG_NUMBER),@BasicFlags
+.if TI99_4
+    CZ @CalculatorRuns
+    BR EraseNext
+.endif
     CZ @GromFlag
     BR Swap
     CLOG FLAG_COMMAND,@BasicFlags
     BR Clear
     B ProgramEntries::Break
 
+.if TI99_4
+    Clear:
+    B BasicEntries::NextLine
+.else
     Clear:
     BR BasicEntries::NextLine
+.endif
 
     NotClear:
     CEQ KEY_LEFT,@KeyCode
@@ -2074,11 +2219,13 @@ Words10:
     CLR @LineUnchanged
     DCEQ @CursorPlace,@InputEnd
     BS BlankEnd
+.if TI99_4 = 0
     CEQ EDGE,RAM(@InputEnd)
     BR ShiftBack
     DDEC @InputEnd
 
     ShiftBack:
+.endif
     ; The rest of the line moves back
     DST @InputEnd,@ShiftedPlace
     DSUB @CursorPlace,@ShiftedPlace
@@ -2151,6 +2298,7 @@ Words10:
     BS Replace
 
     ; INSERT: the rest of the line moves on by one, over the edges
+.if TI99_4 = 0
     DCEQ @InputLimit,@InputEnd
     BS ShiftOn
     CEQ EDGE,RAM(@InputEnd)
@@ -2158,6 +2306,7 @@ Words10:
     DADD 4,@InputEnd
 
     ShiftOn:
+.endif
     DST @InputEnd,@ShiftedPlace
 
     NextShifted:
@@ -2218,6 +2367,7 @@ Words10:
     CLR @Inserts
     BR Right
 
+.if TI99_4 = 0
     LeftKey:
     DCH @ScreenPlace,@CursorPlace
     BR MovedLeft
@@ -2228,6 +2378,7 @@ Words10:
 
     MovedLeft:
     BR EndInsert
+.endif
 .endproc
 
 ;; Takes a line's text out of the program: the texts below it, and the table, move up.
@@ -2254,8 +2405,12 @@ Words10:
 
     NextEntry:
     DDECT @MoveFrom
+.if TI99_4
+    DST RAM(@MoveFrom),@MoveTo
+.else
     DST RAM(@MoveFrom),@MoveTo
     AND $7F,@MoveTo
+.endif
     DDEC @MoveTo
     DCH @MoveTo,@MoveCount
     BR AfterEntry
@@ -2398,9 +2553,10 @@ Words10:
     BR GetCharacter
 .endproc
 
-;; Crunches a string without quotes, up to a character or the line's end, without the spaces after it.
+;; Crunches a string without quotes, up to a character or the line's end, without the spaces after it. The TI-99/4A's
+;; makes small letters capitals when `MakesCapitals` isn't 0.
 ;;
-;; In: CrunchUnquoted::Terminator = the character; MakesCapitals = not 0 to make small letters capitals.
+;; In: CrunchUnquoted::Terminator = the character.
 .proc CrunchUnquoted
     WordStart = $02
     Terminator = $13
@@ -2410,17 +2566,24 @@ Words10:
     CALL BasicEntries::NewToken
 
     NextCharacter:
+.if TI99_4
+    DCH CrunchBufferEnd,@CrunchPlace
+    BR Put
+.else
     DCH CrunchBufferEnd,@CrunchPlace
     BR CheckCharacter
+.endif
     CALL SkipSpaces::Check
     BS DropSpaces
     CEQ @Terminator,@CurrentToken
     BS DropSpaces
 
+.if TI99_4 = 0
     CheckCharacter:
     CZ @MakesCapitals
     BS Put
     CALL CheckNameCharacter
+.endif
 
     Put:
     CALL PutCharacter
@@ -2442,9 +2605,15 @@ Words10:
 
 ;; Reads digits of the program.
 ;;
-;; Out: Fac = the number, in a word; GplStatus = the condition, set if it is more than 32767.
+;; Out: Fac = the number, in a word; GplStatus = the condition, set if it is more than 32767. A mistake
+;; of the TI-99/4's: it takes 65536 to 65539 for 0 to 3, as it misses the last digit's carry.
 .proc ReadInteger
     ProductLow = $4C
+
+.if TI99_4
+    ;; The digit, in a word.
+    Digit = $00
+.endif
 
     DCLR @Fac
 
@@ -2453,6 +2622,15 @@ Words10:
     SUB '0',@CurrentToken
     CHE 9 + 1,@CurrentToken
     BS Done
+.if TI99_4
+    CLR @Digit
+    ST @CurrentToken,@Digit+1
+    DMUL $A,@Fac
+    CZ @Fac+1
+    BR SkipSpaces::LineEnds
+    DST @ProductLow,@Fac
+    DADD @Digit,@Fac
+.else
     DMUL $A,@Fac
     DCZ @Fac
     BR SkipSpaces::LineEnds
@@ -2460,6 +2638,7 @@ Words10:
     DADD @ProductLow,@Fac
     CARRY
     BS SkipSpaces::LineEnds
+.endif
     CGE 0,@Fac
     BR SkipSpaces::LineEnds
     BR NextDigit
@@ -2477,7 +2656,16 @@ Words10:
     ErrorDigits = $5E
     SavedToken = $76
 
+.if TI99_4
+    ; The Equation Calculator has an empty line already
+    CZ @CalculatorRuns
+    BR ShowText
     CALL ProgramEntries::Scroll
+
+    ShowText:
+.else
+    CALL ProgramEntries::Scroll
+.endif
     MOVE 10,ROM(TextWarning),RAM(InputRow+2)
     FETCH @MessageAddress
     FETCH @MessageAddress+1
@@ -2525,7 +2713,8 @@ Words10:
 .endproc
 
 ;; Shows an error's message, whose address follows the call. For a command that is all. A statement also ends, and
-;; the functions' items leave the value stack. A program's files are closed, and its loops leave the stack too.
+;; the functions' items leave the value stack. A program's files are closed, and its loops leave the stack too. In the
+;; TI-99/4's Equation Calculator it returns to the caller of what failed, with <BasicError> set.
 .proc ShowError
     FETCH @MessageAddress
     FETCH @MessageAddress+1
@@ -2541,9 +2730,25 @@ Words10:
     ST EMPTY_STACK + 2,@SubroutineStack
 
     Star:
+.if TI99_4
+    CZ @CalculatorRuns
+    BR LineOnly
     CALL ProgramEntries::Scroll
+    BR PutStar
+
+    LineOnly:
+    CALL ToClearRow
+
+    PutStar:
+.else
+    CALL ProgramEntries::Scroll
+.endif
     ST '*' + SCREEN_OFFSET,RAM(InputRow+2)
     CALL ShowWarning::ShowMessage
+.if TI99_4
+    CZ @CalculatorRuns
+    BR NextItem
+.endif
     CLOG FLAG_COMMAND,@BasicFlags
     BR ReadInteger::Return
     CALL BasicEntries::Screen
@@ -2574,6 +2779,14 @@ Words10:
     BR NextItem
 
     Emptied:
+.if TI99_4
+    CZ @CalculatorRuns
+    BS InBasic
+    ST $FF,@BasicError
+    RTN
+
+    InBasic:
+.endif
     DCZ @ProgramRuns
     BS Return
     DST @ValueStackBase,@ValueStack
@@ -2684,9 +2897,14 @@ Words10:
     TextEnds:
     CZ @AfterWord
     BR NoSpace
+.if TI99_4
+    CALL PutListedQuote
+    BR NoSpace
+.else
     CALL PutListedQuote
     ST ' ',@AfterWord
     BR NoSpace
+.endif
 
     MaybeNumber:
     CEQ TOKEN_LINE_NUMBER,@CurrentToken
@@ -2766,7 +2984,8 @@ Words10:
     RTN
 .endproc
 
-;; Reads a line's number, or shows BAD LINE NUMBER for 0 or more than 32767.
+;; Reads a line's number, or shows BAD LINE NUMBER for 0 or more than 32767. A mistake: it takes 65537 to 65539 for 1 to
+;; 3, as it misses the last digit's carry.
 ;;
 ;; In: CurrentToken = the first digit.
 ;; Out: ProgramRuns = the number; Fac = the same.
@@ -2829,6 +3048,12 @@ Words10:
     XML GET_TOKEN
     CZ @CurrentToken
     RTNC
+
+.if TI99_4
+    ; Nothing comes here
+    DCEQ @FirstLine,@LastLine
+    BS BasicEntries::CommandLoop
+.endif
 .endproc
 
 ;; Finds a line in the line number table.
@@ -2990,7 +3215,15 @@ Unused2FAB:
     ; A statement that was typed
     DST CrunchBuffer,@ProgramPointer
     XML GET_TOKEN
+.if TI99_4
+    CZ @CalculatorRuns
+    BR ScanTyped
     CALL ProgramEntries::Scroll
+
+    ScanTyped:
+.else
+    CALL ProgramEntries::Scroll
+.endif
     ST SCAN_COMMAND,@ScanFlags
     CALL Statement
     BR Run
@@ -3006,22 +3239,42 @@ Unused2FAB:
     B ProgramEntries::Start
 
     ScanLines:
+.if TI99_4
+    CLR @LoopDepth
+    DST @LastLine,@LinePointer
+.else
     DCLR @ScanFlags
     DST @LastLine,@LinePointer
+.endif
     DADD 3,@LinePointer
     DCLR @SymbolTable
+.if TI99_4
+    CZ @GromFlag
+    BR InGrom
+    DST @FirstLine,@FreeEnd
+    BR HaveEnd
+
+    InGrom:
+    DST @MemoryTop,@FreeEnd
+
+    HaveEnd:
+.else
     DST @FirstLine,@FreeEnd
     CZ @GromFlag
     BS NoGrom
     DST @MemoryTop,@FreeEnd
 
     NoGrom:
+.endif
     CLR @OptionBase
     DDEC @FreeEnd
     DST @FreeEnd,@StringTop
     DDEC @StringTop
     DST @StringTop,@ValueStackLimit
     OR FLAG_SCAN,@BasicFlags
+.if TI99_4
+    CLR @ScanFlags
+.endif
     DST @FirstLine,@LastEntry
     DINCT @LastEntry
 
@@ -3309,9 +3562,19 @@ Unused2FAB:
     INC @NameLength
     ST @CurrentToken,*NameLength
     XML GET_TOKEN
+.if TI99_4
+    CZ @CurrentToken
+    BS HaveName
+    CLOG $80,@CurrentToken
+    BS NextCharacter
+
+    HaveName:
+    DST @ProgramPointer,@FunctionPlace
+.else
     CGT 0,@CurrentToken
     BS NextCharacter
     DST @ProgramPointer,@FunctionPlace
+.endif
     DDEC @FunctionPlace
     CEQ '$',*NameLength
     BR NameEnds
@@ -3462,8 +3725,13 @@ Unused2FAB:
 
     ; The product of the subscripts, each with 1 more for a base of 0
     ST @DataStack,@SubscriptEnd
+.if TI99_4
+    ST *GplStatus,@Fac
+    ST *GplStatus,@Fac
+.else
     DEC @DataStack
     ST *GplStatus,@Fac
+.endif
     ST *GplStatus,@Fac+1
     DINC @Fac
     CLR @Base
@@ -3526,9 +3794,15 @@ Unused2FAB:
     DST @CopiedLength,@Fac
     CALL GetMemory
     DSUB @CopiedLength,@FreeEnd
+.if TI99_4
+    MOVE @CopiedLength,@Arg,RAM(1(FreeEnd))
+    DST @FreeEnd,@NameStart
+    DINC @NameStart
+.else
     DST @FreeEnd,@NameStart
     DINC @NameStart
     MOVE @CopiedLength,@Arg,RAM(@NameStart)
+.endif
 
     NameReady:
     DST @SymbolSize,@Fac
@@ -3582,9 +3856,15 @@ Unused2FAB:
     ST *DataStack,RAM(1(FreeEnd))
     INC @DataStack
     ST *DataStack,RAM(@FreeEnd)
+.if TI99_4
+    DINCT @FreeEnd
+    DDECT @SymbolSize
+    B NextStored
+.else
     DDECT @SymbolSize
     DINCT @FreeEnd
     BR NextStored
+.endif
 
     FunctionText:
     DST @FunctionPlace,RAM(@FreeEnd)
@@ -3613,18 +3893,34 @@ Unused2FAB:
     .dbyt MessageMemoryFull
 .endproc
 
-;; Checks whether a character may be in a name: a digit, a letter, @, [, \, ] or _. A small letter becomes a capital.
+;; Checks whether a character may be in a name: a digit, a capital, @, [, \, ] or _. The TI-99/4A's takes a small letter
+;; too, and makes it a capital.
 ;;
 ;; In: CurrentToken = the character.
-;; Out: CurrentToken = the character, a capital for a small letter; GplStatus = the condition, set if it may.
+;; Out: CurrentToken = the character, on the TI-99/4A a capital for a small letter; GplStatus = the condition,
+;; set if it may.
 .proc CheckNameCharacter
     CHE '0',@CurrentToken
     BR NotDigit
+.if TI99_4
+    CGT '9',@CurrentToken
+    BR SkipSpaces::LineEnds
+.else
     CHE '9' + 1,@CurrentToken
     BR SkipSpaces::LineEnds
+.endif
 
     NotDigit:
     CHE '@',@CurrentToken
+.if TI99_4
+    BR MaybeUnderline
+    CGT ']',@CurrentToken
+    BR SkipSpaces::LineEnds
+
+    MaybeUnderline:
+    CEQ '_',@CurrentToken
+    BS SkipSpaces::LineEnds
+.else
     BR MaybeSmall
     CHE '^',@CurrentToken
     BR SkipSpaces::LineEnds
@@ -3643,6 +3939,7 @@ Unused2FAB:
     BS NotInName
     CHE 'z' + 1,@CurrentToken
     BR SkipSpaces::LineEnds
+.endif
 
     NotInName:
     RTN
@@ -3684,7 +3981,11 @@ Unused2FAB:
     DST @FreeEnd,@Available
     DSUB @StringTop,@Available
     DCGE @Fac,@Available
+.if TI99_4
+    BS Done
+.else
     BS SkipText::Done
+.endif
     DSUB @Available,@Fac
 
     ; The value stack keeps 64 bytes. The strings that aren't used any more go first if there is no room
@@ -3718,7 +4019,11 @@ Unused2FAB:
     NextString:
     ST RAM(@StringEnd),@StringBytes+1
     DCHE @StringEnd,@ValueStackLimit
+.if TI99_4
+    BS Done
+.else
     BS SkipText::Done
+.endif
 
     ; The variables of the strings get the new addresses
     DSUB @StringBytes,@StringEnd
@@ -3730,11 +4035,20 @@ Unused2FAB:
     Free:
     DSUB 4,@StringEnd
     BR NextString
+
+.if TI99_4
+    Done:
+.endif
     RTN
 .endproc
 
+.if TI99_4
+Unused350B:
+    .byte $00, $00, $00, $00, $00
+.else
 Unused350C:
     .byte $00, $00, $00, $00
+.endif
 
 .proc ToIncorrectStatement
     B ReportError::Incorrect
@@ -3772,9 +4086,14 @@ SilentList:
 .proc CallSound
     ToneBytes = $00
     NoiseControl = $09
+.if TI99_4
+    VolumePlace = $0B
+    TonePlace = $0C
+.else
     TonePlace = $0A
     VolumePlace = $0B
     AfterVolumes = $0C
+.endif
     LargestArgument = $10
     SentByte = $10
 
@@ -3798,7 +4117,11 @@ SilentList:
 
     PutDuration:
     ST @Fac+1,RAM(SoundList+2)
+.if TI99_4
+    MOVE 13,ROM(SoundBytes),@ToneBytes
+.else
     MOVE 12,ROM(SoundBytes),@ToneBytes
+.endif
 
     NextTone:
     CALL ReadArgument
@@ -3827,8 +4150,10 @@ SilentList:
     CEQ TOKEN_COMMA,@CurrentToken
     BR ToIncorrectStatement
     XML GET_TOKEN
+.if TI99_4 = 0
     SRL @Fac,4
     CEQ 6,@AfterVolumes                     ; no use: the next compare sets the condition
+.endif
     CEQ 6,@TonePlace                        ; all three tones are given?
     BR NextTone
 
@@ -3871,8 +4196,13 @@ SilentList:
     CEQ 10,@SentByte
     BR Send
     DST $3E2,@Fac
+.if TI99_4
+    IO @Fac,1
+    B EndCall
+.else
     IO @Fac,1
     BR EndCall
+.endif
 .endproc
 
 ;; CALL HCHAR: a character repeated to the right.
@@ -3927,15 +4257,19 @@ SilentList:
     B NextCharacter
 .endproc
 
-;; CALL CHAR: a character's pattern, as text of hexadecimal digits. The characters from 128 on have their patterns where
-;; the value stack is, which moves up for them.
+;; CALL CHAR: a character's pattern, as text of hexadecimal digits. The characters from 128 on (the TI-99/4's from 96
+;; on) have their patterns where the value stack is, which moves up for them.
 .proc CallChar
     MoveFrom = $00
     PatternPlace = $04
     MoveTo = $06
     PatternByte = $0C
     LargestArgument = $10
+.if TI99_4
+    ByteNumber = $10
+.else
     BytesLeft = $10
+.endif
     DigitPlace = $11
     MoveCount = $5C
     Digit = $5C
@@ -3997,9 +4331,21 @@ SilentList:
 
     Convert:
     ST Fac,@DigitPlace
+.if TI99_4
+    ST 1,@ByteNumber
+    B TestByte
+
+    NextByte:
+    INC @ByteNumber
+
+    TestByte:
+    CGT 8,@ByteNumber
+    BS PatternDone
+.else
     ST 8,@BytesLeft
 
     NextByte:
+.endif
     CLR @PatternByte
 
     NextDigit:
@@ -4027,9 +4373,16 @@ SilentList:
     BR NextDigit
     ST @PatternByte,RAM(@PatternPlace)
     DINC @PatternPlace
+.if TI99_4
+    B NextByte
+
+    PatternDone:
+    BR EndCall
+.else
     DEC @BytesLeft
     BR NextByte
     BR EndCall
+.endif
 .endproc
 
 ;; CALL KEY: scans a part of the keyboard, for a key's code and a status: 1 for a new key, -1 for the one before, and 0
@@ -4055,6 +4408,12 @@ SilentList:
 
     ; A number's first byte and its first digit: $4001 is 1
     DST $4001,@Fac
+.if TI99_4
+    CZ @KeyCode
+    BS CodeZero
+    CH 99,@KeyCode
+    BS NoKey
+.else
     CEQ NO_KEY,@KeyCode
     BS NoKey
     CHE 100,@KeyCode
@@ -4065,13 +4424,25 @@ SilentList:
     B PutCode
 
     OneDigit:
+.endif
     ST @KeyCode,@Fac+1
 
+.if TI99_4
+    BR Put
+
+    NoKey:
+    DNEG @Fac
+    BR Put
+
+    CodeZero:
+    DCLR @Fac
+.else
     PutCode:
     BR Put
 
     NoKey:
     DNEG @Fac
+.endif
 
     Put:
     XML ASSIGN_VALUE
@@ -4158,8 +4529,10 @@ SilentList:
     RTN
 .endproc
 
+.if TI99_4 = 0
 Unused37B0:
     .byte $20, $20, $20, $20
+.endif
 
 ;; Gets the token after a subprogram's name.
 .proc GetCallToken
@@ -4206,9 +4579,14 @@ Unused37B0:
     RTN
 .endproc
 
+.if TI99_4
+Unused37F2:
+    .res $4000 - $37F2
+.else
 Unused37FA:
     .byte $00, $00, $00, $00, $C9, $45
     .res $4000 - $3800
+.endif
 
 ;; The routines' entries, at fixed addresses.
 .proc FileEntries
@@ -4590,7 +4968,11 @@ Unused37FA:
 
     Data:
     DCEQ @LastLine,@FirstLine
+.if TI99_4
+    BS ReportError::CantDoThat
+.else
     BS ToCantDoThat
+.endif
     DST @LastLine,@DataLine
     DSUB 3,@DataLine
 
@@ -4828,7 +5210,12 @@ Unused37FA:
     DADD @RecordPlace,@ItemPlace
 
     NextVariable:
+.if TI99_4
+    XML READ_NAME
+    XML FIND_VALUE
+.else
     CALL ReadVariable
+.endif
     XML PUSH_VALUE
     DCLR @StringSize
     CHE RAM(FILE_COUNT(FileBlock)),@RecordPlace+1
@@ -5120,7 +5507,12 @@ Unused37FA:
     XML GET_TOKEN
     CZ @CurrentToken
     BS Done
+.if TI99_4
+    XML READ_NAME
+    XML FIND_VALUE
+.else
     CALL ReadVariable
+.endif
     XML PUSH_VALUE
     CALL GetDataToken::FromRam
     CEQ TYPE_STRING,@ValueType
@@ -5178,7 +5570,12 @@ Unused37FA:
     XML GET_TOKEN
 
     Start:
+.if TI99_4
+    XML READ_NAME
+    XML FIND_VALUE
+.else
     CALL ReadVariable
+.endif
     XML PUSH_VALUE
     CEQ $FF,@DataPointer                    ; no more DATA?
     BS FileError::DataError
@@ -5280,7 +5677,11 @@ Unused37FA:
     DDEC @LoadedPlace
     DDEC @Distance
     BR MoveUp
+.if TI99_4
+    CALL ClearVariables
+.else
     CALL ForgetVariables
+.endif
     DDEC @ImagePlace
     DST RAM(@ImagePlace),@Distance
     DSUB @MemoryTop,@Distance
@@ -5297,14 +5698,25 @@ Unused37FA:
     BR NextEntry
 
     Bad:
+.if TI99_4
+    DST @MemoryTop,@LastLine
+    DST @MemoryTop,@FirstLine
+.else
     CALL EditorEntries::Warning
     .dbyt MessageCheckProgram
+.endif
+.if TI99_4
+    CALL ClearVariables
+.else
     CALL ForgetVariables
+.endif
     BR IoError
 .endproc
 
+.if TI99_4 = 0
 MessageCheckProgram:
     messagetext "CHECK PROGRAM IN MEMORY"
+.endif
 
 ;; SAVE: writes the line number table and the lines' texts, after a header: the exclusive or of the next two words, the
 ;; table's end, its start, and the memory's end.
@@ -5536,7 +5948,11 @@ FloatOneForEof:
     CALL CloseAll::Start
     DST ValueStackStart,@ValueStack
     DST @ValueStack,@ValueStackBase
+.if TI99_4
+    CALL ClearVariables
+.else
     CALL ForgetVariables
+.endif
     DST ProgramFile,@FileBlock
     CLR RAM(@FileBlock)
     MOVE 9,RAM(@FileBlock),RAM(1(FileBlock))
@@ -5568,10 +5984,15 @@ FloatOneForEof:
     DST @ValueStack,@OldValueStack
 
     NextVariable:
+.if TI99_4
+    XML READ_NAME
+    CLR @Parentheses
+.else
     CHE $80,@CurrentToken
     BS IncorrectFileStatement
     XML READ_NAME
     CLR @Parentheses
+.endif
 
     Subscripts:
     CEQ TOKEN_LEFT_PARENTHESIS,@CurrentToken
@@ -6189,6 +6610,7 @@ FloatOneForEof:
     OutputPlace = $08
     CharacterOffset = $17
 
+.if TI99_4 = 0
     CZ @ToColumn
     BR MaybeSome
     CZ @OutputColumn
@@ -6196,6 +6618,7 @@ FloatOneForEof:
     BR Done
 
     MaybeSome:
+.endif
     CH @OutputColumn,@ToColumn
     BR Done
 
@@ -6307,12 +6730,20 @@ FloatOneForEof:
     FileBlock = $04
 
     ST SCREEN_OFFSET,RAM(FILE_OFFSET(FileBlock))
+.if TI99_4
+    MOVE 29,@Fac,RAM(SavedScratchpad)
+.else
     MOVE 30,@Fac,RAM(SavedScratchpad)
+.endif
     DST @FileBlock,@NamePointer
     DADD FILE_NAME_LENGTH,@NamePointer
     CALL CallDevice
     .byte LIST_DEVICES
+.if TI99_4
+    MOVE 29,RAM(SavedScratchpad),@Fac
+.else
     MOVE 30,RAM(SavedScratchpad),@Fac
+.endif
     BS Return
     CLOG PAB_ERROR,RAM(FILE_FLAGS(FileBlock))
 
@@ -6320,6 +6751,46 @@ FloatOneForEof:
     RTNC
 .endproc
 
+.if TI99_4
+;; I/O ERROR for an OPEN.
+.proc OpenError
+    CALL DropFileBlock
+.endproc
+
+;; Shows I/O ERROR, or the warning for a file that <CloseAll> closes.
+.proc IoError
+    SUB 2 * 2,@SubroutineStack
+    DCEQ CloseAll::CloseLast,*SubroutineStack
+    BR Error
+    CALL EditorEntries::Warning
+    .dbyt MessageIoError
+    RTN
+
+    Error:
+    ADD 2 * 2,@SubroutineStack
+
+    Show:
+    CALL EditorEntries::Error
+    .dbyt MessageIoError
+    B BasicEntries::ForgetAndRead
+.endproc
+
+.proc FileError
+    CALL EditorEntries::Error
+    .dbyt MessageFileError
+
+    InputError:
+    CALL EditorEntries::Error
+    .dbyt MessageInputError
+
+    DataError:
+    CALL EditorEntries::Error
+    .dbyt MessageDataError
+.endproc
+
+Unused4CF4:
+    .res 12, 0
+.else
 ;; Reads a variable's name and subscripts, for its address and its value.
 .proc ReadVariable
     CHE $80,@CurrentToken
@@ -6331,6 +6802,7 @@ FloatOneForEof:
 
 Unused4CF4:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+.endif
 
 ;; More of this GROM's routines, at fixed addresses.
 .proc ProgramEntries
@@ -6438,12 +6910,21 @@ ItemScreen:
     .dbyt MessageStringNumberMismatch
 .endproc
 
+.if TI99_4
+;; <ScrollScreen::ClearRow>, for the other GROM.
+.proc ToClearRow
+    BR ScrollScreen::ClearRow
+.endproc
+.else
 Unused4D86:
     .byte $56, $D4
+.endif
 
+.if TI99_4 = 0
 .proc ToCantDoThat
     BR ReportError::CantDoThat
 .endproc
+.endif
 
 ;; Reads the number after RUN.
 ;;
@@ -6577,7 +7058,12 @@ Unused4D86:
     B BasicEntries::CommandLoop
 
     ;; The program's end: ** DONE **, and the files are closed. A program in GROM goes back to what started it.
+    ;; The TI-99/4's Equation Calculator only goes on.
     End:
+.if TI99_4
+    CZ @CalculatorRuns
+    BR Return
+.endif
     DCZ @ProgramRuns
     BS ToCommands
     CALL ScrollScreen
@@ -6592,6 +7078,10 @@ Unused4D86:
     CALL ScrollScreen
     CZ @GromFlag
     BS ToCommands
+
+.if TI99_4
+    Return:
+.endif
     RTN
 .endproc
 
@@ -7012,11 +7502,21 @@ FloatOne:
     CEQ TOKEN_UNQUOTED,@CurrentToken
     BR ReportError::Incorrect
     CLR @StringSize
+.if TI99_4
+    CZ @GromFlag
+    BR InGrom
+    DST @ProgramPointer,@NamePointer
+    BR Call
+
+    InGrom:
+    ; The name is copied out of GROM
+.else
     DST @ProgramPointer,@NamePointer
 
     ; The name is copied out of GROM
     CZ @GromFlag
     BS Call
+.endif
     MOVE 1,ROM(0(ProgramPointer)),@StringSize+1
     INC @StringSize+1
     MOVE @StringSize,ROM(0(ProgramPointer)),RAM(CrunchBuffer)
@@ -7220,6 +7720,9 @@ FloatOne:
     MOVE 8,@Fac,@Arg
     XML POP_VALUE
     DST @StringAddress,@StringSource
+.if TI99_4
+    CALL FreeTemporary
+.endif
     DST @StringLength,@StringSize
     CLR @SourceInGrom
     CALL CopyString::SetValue
@@ -7235,6 +7738,9 @@ FloatOne:
 
     Done:
     DST @SecondString,@StringSource
+.if TI99_4
+    CALL FreeTemporary
+.endif
     CONT
 .endproc
 
@@ -7287,6 +7793,9 @@ FloatOne:
     CALL GetStringSpace
     XML POP_VALUE
     DST @StringAddress,@StringSource
+.if TI99_4
+    CALL FreeTemporary
+.endif
     DADD @PartStart,@StringSource
     DDEC @StringSource
     DST @StringSize,@StringLength
@@ -7463,16 +7972,26 @@ FloatOne:
     XML POP_VALUE
     CZ @StringLength+1
     BS NotFound
+.if TI99_4
+    CGT @Position,@StringLength+1
+    BR NotFound
+.else
     CH @Position,@StringLength+1
     BR NotFound
+.endif
     CZ @SearchedLength
     BS Found
     DADD @Offset,@StringAddress
     SUB @Position,@StringLength+1
 
     NextPlace:
+.if TI99_4
+    CGE @SearchedLength,@StringLength+1
+    BR NotFound
+.else
     CHE @SearchedLength,@StringLength+1
     BR NotFound
+.endif
     DST @StringAddress,@Fac
     DST @SearchedString,@ComparedPlace
     ST @SearchedLength,@CharactersLeft
@@ -7518,8 +8037,10 @@ FloatOne:
     DST @NewPlace,@PartSize
     DSUB @OldString,@PartSize
     DSUB @StringBytes,@PartSize
+.if TI99_4 = 0
     DINC @PartSize
     BS InPlace
+.endif
     DCHE @StringBytes,@PartSize
     BR MovePart
     DST @StringBytes,@PartSize
@@ -7530,12 +8051,18 @@ FloatOne:
     DSUB @PartSize,@PartPlace
     DSUB @PartSize,@NewPlace
     MOVE @PartSize,RAM(@PartPlace),RAM(1(NewPlace))
+.if TI99_4
+    DSUB @PartSize,@StringBytes
+    DCZ @StringBytes
+    BR NextPart
+.else
     DSUB @PartSize,@StringBytes
     BR NextPart
     RTN
 
     InPlace:
     DSUB @StringBytes,@NewPlace
+.endif
     RTN
 .endproc
 
@@ -7588,10 +8115,20 @@ FloatOne:
 
     Mark:
     DINCT @LineEntry
+.if TI99_4
+    CZ @SetsBreaks
+    BR SetMark
+    AND $7F,RAM(@LineEntry)
+    BR MoreNumbers
+
+    SetMark:
+    OR $80,RAM(@LineEntry)
+.else
     AND $7F,RAM(@LineEntry)
     CZ @SetsBreaks
     BS MoreNumbers
     OR $80,RAM(@LineEntry)
+.endif
 
     MoreNumbers:
     CZ @CurrentToken
@@ -7730,6 +8267,11 @@ FloatOne:
     CONT
 .endproc
 
+.if TI99_4
+Unused55C5:
+    .byte $20, $20, $20
+.endif
+
 ;; Takes a function's parameter out of the symbols again.
 .proc DropParameter
     VariableOfString = $56
@@ -7737,8 +8279,13 @@ FloatOne:
 
     DST @SymbolTable,@ParameterSymbol
     MOVE 4,RAM(4(ValueStack)),@SymbolTable
+.if TI99_4
+    CZ RAM(@ParameterSymbol)
+    BS Drop
+.else
     CGE 0,RAM(@ParameterSymbol)
     BS Drop
+.endif
     DST RAM(SYMBOL_VALUE(ParameterSymbol)),@ParameterSymbol
     DCZ @ParameterSymbol
     BS Result
@@ -7749,9 +8296,13 @@ FloatOne:
 
     Result:
     ; A string that the parameter has belongs to no variable any more
+.if TI99_4
+    DCHE @SymbolTable,@Fac
+.else
     CEQ TYPE_STRING,@ValueType
     BR Drop
     DCHE @SymbolTable,@Fac
+.endif
     BS Drop
     DCZ @StringAddress
     BS Temporary
@@ -7779,6 +8330,25 @@ FloatOne:
     OR $F0,@Fac+1
     RTN
 .endproc
+
+.if TI99_4
+;; Frees a string that belongs to no variable.
+;;
+;; In: StringSource = the string's address, or 0 for an empty one.
+.proc FreeTemporary
+    VariableOfString = $56
+
+    DCZ @StringSource
+    BS Done
+    DST RAM(-3(StringSource)),@VariableOfString
+    DCH @VariableOfString,@SymbolTable
+    BR Done
+    DCLR RAM(-3(StringSource))
+
+    Done:
+    RTN
+.endproc
+.endif
 
 ;; Finds the next line with DATA.
 ;;
@@ -7914,9 +8484,23 @@ FloatOne:
     RTN
 .endproc
 
-;; Moves the screen up by a row, and clears the last one between its edges.
+;; Moves the screen up by a row, and clears the last one between its edges. In the TI-99/4's Equation Calculator only
+;; the last six rows move.
 .proc ScrollScreen
+.if TI99_4
+    CZ @CalculatorRuns
+    BR WorkArea
     MOVE 23 * SCREEN_COLUMNS,RAM(SCREEN_COLUMNS),RAM(0)
+    BR ClearRow
+
+    WorkArea:
+    ; The Equation Calculator's rows 18 to 23
+    MOVE 5 * SCREEN_COLUMNS,RAM(19 * SCREEN_COLUMNS),RAM(18 * SCREEN_COLUMNS)
+
+    ClearRow:
+.else
+    MOVE 23 * SCREEN_COLUMNS,RAM(SCREEN_COLUMNS),RAM(0)
+.endif
     FMT
     col 0
     row 23
@@ -8054,10 +8638,14 @@ FloatOne:
 .endproc
 
 ;; <CallSound>'s first values: the three tones' bytes, their volumes, a byte for no noise yet, and the places of the
-;; first tone and volume.
+;; first tone and volume. The TI-99/4's have a byte more, and the volume's place first.
 SoundBytes:
     .byte $80, $00, $A0, $00, $C0, $00
+.if TI99_4
+    .byte $9F, $BF, $DF, $FF, $00, $06, $00
+.else
     .byte $9F, $BF, $DF, $FF, $00, $06
+.endif
 
 ;; Checks for a left parenthesis.
 .proc CheckParenthesis
@@ -8066,6 +8654,17 @@ SoundBytes:
     RTN
 .endproc
 
+.if TI99_4
+;; The patterns of the Equation Calculator's lines, from the middle of the first character: across, down, and the
+;; corners at the top's left and right and the bottom's right and left.
+FramePatterns:
+    .byte $FF, $00, $00, $00
+    .byte $08, $08, $08, $08, $08, $08, $08, $08
+    .byte $00, $00, $00, $00, $0F, $08, $08, $08
+    .byte $00, $00, $00, $00, $F8, $08, $08, $08
+    .byte $08, $08, $08, $08, $F8, $00, $00, $00
+    .byte $08, $08, $08, $08, $0F
+.else
 Unused57AC:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -8110,3 +8709,4 @@ Unused57AC:
 Unused57EE:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $5F, $2E
+.endif

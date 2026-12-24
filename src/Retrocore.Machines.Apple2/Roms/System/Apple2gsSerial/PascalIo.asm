@@ -60,21 +60,29 @@
     ;; Without buffers: not while an XOFF stops the output, else whether the chip and the handshake inputs are ready.
     ChipStatus:
     bcs ReceiveStatus
+.if ROM_VERSION = 0
+    lda l:LineModes,x
+.else
     lda LineModes,x
+.endif
     bit #LINE_STOPPED
     bne Return
     jsr CheckCanSend
     bra Return
 
-    ;; A character that was kept, or one in the chip. With XON and XOFF on, that one is read and kept, as it may be
-    ;; one of them.
+    ;; A character that was kept, or one in the chip. With XON and XOFF on, that one is read and kept, as it may be one
+    ;; of them. ROM 00 looks only at the chip.
     ReceiveStatus:
+.if ROM_VERSION != 0
     bit #FLOW_KEPT
     bne Return
+.endif
     jsr ReadStatus
     lsr a
+.if ROM_VERSION != 0
     bcc Return
     jsr LookAtReceived
+.endif
     bra Return
 
     ;; Writes the character.

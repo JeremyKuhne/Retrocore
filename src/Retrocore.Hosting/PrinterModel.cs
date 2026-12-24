@@ -6,6 +6,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
+using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
 
 namespace Retrocore.Hosting;
 
@@ -16,18 +17,24 @@ namespace Retrocore.Hosting;
 /// <param name="Name">What its device is called.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">
-///  Creates it for a Centronics port, with the switches that a launch sets, or null when it isn't for one.
+///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface
+///  or is for Commodore's serial bus.
 /// </param>
 /// <param name="Create">
-///  Creates one that no computer drives, which feeds the paper after a carriage return or not, and whose sheets go
-///  where they are told.
+///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
+///  told.
+/// </param>
+/// <param name="ConnectSerial">
+///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
+///  is driven by what the text says; null for one without.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
     string Name,
     IReadOnlyList<PrinterFont> Fonts,
     Func<ParallelPort, PrinterSwitches, IParallelPrinter>? Connect,
-    Func<bool, Action<PrintedSheet>, IPagePrinter> Create)
+    Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create,
+    Func<long, string, PrinterSwitches, ISerialPrinter>? ConnectSerial = null)
 {
     /// <summary>
     ///  Creates it for Commodore's serial bus, with the switches that a launch sets, or null when it isn't for that.
@@ -49,9 +56,26 @@ internal sealed record PrinterModel(
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines
             },
-            Mx80Printer.Create),
+            (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
+        new(
+            "centronics779",
+            "Centronics 779",
+            Centronics779Printer.Fonts,
+            (port, switches) => new Centronics779Printer(
+                port.TicksPerSecond,
+                port.Device.Info.Controller,
+                port.Device.Id,
+                switches.Density)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
+        Apple("imagewriter", ImageWriterModel.ImageWriter),
+        Apple("imagewriter2", ImageWriterModel.ImageWriter2),
         Mps801("mps801", "Commodore MPS-801", Mps801Model.Mps801),
         new(
             "mps802",
@@ -70,7 +94,7 @@ internal sealed record PrinterModel(
     ];
 
     /// <summary>
-    ///  Gets the printers for a Centronics port.
+    ///  Gets the printers that a parallel port takes.
     /// </summary>
     internal static IReadOnlyList<PrinterModel> Parallel { get; } = [.. All.Where(model => model.Connect is not null)];
 
@@ -82,7 +106,7 @@ internal sealed record PrinterModel(
     internal static PrinterModel? Find(string id) => All.FirstOrDefault(model => model.Id == id);
 
     /// <summary>
-    ///  Finds a printer for a Centronics port.
+    ///  Finds a printer that a parallel port takes.
     /// </summary>
     /// <param name="id">Its <see cref="Id"/>.</param>
     /// <returns>The printer, or null when there is none.</returns>
@@ -121,7 +145,20 @@ internal sealed record PrinterModel(
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines
         },
-        (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+        (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
+
+    private static PrinterModel Apple(string id, ImageWriterModel model) => new(
+        id,
+        AppleImageWriter.Name(model),
+        AppleImageWriter.Fonts(model),
+        Connect: null,
+        (switches, takeSheet) => AppleImageWriter.Create(model, switches.FeedsAfterReturn, takeSheet),
+        (ticksPerSecond, controller, switches) => new AppleImageWriter(ticksPerSecond, model, controller: controller)
+        {
+            FeedsAfterReturn = switches.FeedsAfterReturn,
+            IsInstant = switches.IsInstant,
+            KeepsLines = switches.KeepsLines
+        });
 
     private static PrinterModel Mps801(string id, string name, Mps801Model model) => new(
         id,

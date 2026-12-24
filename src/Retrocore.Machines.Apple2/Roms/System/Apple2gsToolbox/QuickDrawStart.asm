@@ -1,232 +1,117 @@
 ; retrocore: style=strict
-;; QuickDraw II, tool set 4: its functions, its start and its end, and what a new port has ($06FD-$1134). A function
-;; in progress has the set's work area as its direct page, and <StartCall> makes it so.
+;; QuickDraw II, tool set 4: its functions, its start and its end, and what a new port has ($06FD-$1134). A function in
+;; progress has the set's work area as its direct page: in ROM 00 the macro `StartQuickDrawCall` makes it so, and in the
+;; later ROMs <StartCall>.
 
-.if ROM_VERSION != 3
-;; The functions of QuickDraw II: the count of entries with this one, and each function's address less one. Those of
-;; pictures are vectors, which tool set 18 sets, the auxiliary part of QuickDraw II.
-QuickDrawFunctions:
-    .dword (QuickDrawFunctionsEnd - QuickDrawFunctions) / 4
-    .dword FIRMWARE_BANK + QDBootInit - 1
-    .dword FIRMWARE_BANK + QDStartUp - 1
-    .dword FIRMWARE_BANK + QDShutDown - 1
-    .dword FIRMWARE_BANK + QDVersion - 1
-    .dword FIRMWARE_BANK + QDReset - 1
-    .dword FIRMWARE_BANK + QDStatus - 1
-    .dword FIRMWARE_BANK + Return0 - 1
-    .dword FIRMWARE_BANK + Return0 - 1
-    .dword FIRMWARE_BANK + GetAddress - 1
-    .dword FIRMWARE_BANK + GrafOn - 1
-    .dword FIRMWARE_BANK + GrafOff - 1
-    .dword FIRMWARE_BANK + GetStandardSCB - 1
-    .dword FIRMWARE_BANK + InitColorTable - 1
-    .dword FIRMWARE_BANK + SetColorTable - 1
-    .dword FIRMWARE_BANK + GetColorTable - 1
-    .dword FIRMWARE_BANK + SetColorEntry - 1
-    .dword FIRMWARE_BANK + GetColorEntry - 1
-    .dword FIRMWARE_BANK + SetSCB - 1
-    .dword FIRMWARE_BANK + GetSCB - 1
-    .dword FIRMWARE_BANK + SetAllSCBs - 1
-    .dword FIRMWARE_BANK + ClearScreen - 1
-    .dword FIRMWARE_BANK + SetMasterSCB - 1
-    .dword FIRMWARE_BANK + GetMasterSCB - 1
-    .dword FIRMWARE_BANK + OpenPort - 1
-    .dword FIRMWARE_BANK + InitPort - 1
-    .dword FIRMWARE_BANK + ClosePort - 1
-    .dword FIRMWARE_BANK + SetPort - 1
-    .dword FIRMWARE_BANK + GetPort - 1
-    .dword FIRMWARE_BANK + SetPortLoc - 1
-    .dword FIRMWARE_BANK + GetPortLoc - 1
-    .dword FIRMWARE_BANK + SetPortRect - 1
-    .dword FIRMWARE_BANK + GetPortRect - 1
-    .dword FIRMWARE_BANK + SetPortSize - 1
-    .dword FIRMWARE_BANK + MovePortTo - 1
-    .dword FIRMWARE_BANK + SetOrigin - 1
-    .dword FIRMWARE_BANK + SetClip - 1
-    .dword FIRMWARE_BANK + GetClip - 1
-    .dword FIRMWARE_BANK + ClipRect - 1
-    .dword FIRMWARE_BANK + HidePen - 1
-    .dword FIRMWARE_BANK + ShowPen - 1
-    .dword FIRMWARE_BANK + GetPen - 1
-    .dword FIRMWARE_BANK + SetPenState - 1
-    .dword FIRMWARE_BANK + GetPenState - 1
-    .dword FIRMWARE_BANK + SetPenSize - 1
-    .dword FIRMWARE_BANK + GetPenSize - 1
-    .dword FIRMWARE_BANK + SetPenMode - 1
-    .dword FIRMWARE_BANK + GetPenMode - 1
-    .dword FIRMWARE_BANK + SetPenPat - 1
-    .dword FIRMWARE_BANK + GetPenPat - 1
-    .dword FIRMWARE_BANK + SetPenMask - 1
-    .dword FIRMWARE_BANK + GetPenMask - 1
-    .dword FIRMWARE_BANK + SetBackPat - 1
-    .dword FIRMWARE_BANK + GetBackPat - 1
-    .dword FIRMWARE_BANK + PenNormal - 1
-    .dword FIRMWARE_BANK + SetSolidPenPat - 1
-    .dword FIRMWARE_BANK + SetSolidBackPat - 1
-    .dword FIRMWARE_BANK + SolidPattern - 1
-    .dword FIRMWARE_BANK + MoveTo - 1
-    .dword FIRMWARE_BANK + Move - 1
-    .dword FIRMWARE_BANK + LineTo - 1
-    .dword FIRMWARE_BANK + Line - 1
-    .dword FIRMWARE_BANK + SetPicSave - 1
-    .dword FIRMWARE_BANK + GetPicSave - 1
-    .dword FIRMWARE_BANK + SetRgnSave - 1
-    .dword FIRMWARE_BANK + GetRgnSave - 1
-    .dword FIRMWARE_BANK + SetPolySave - 1
-    .dword FIRMWARE_BANK + GetPolySave - 1
-    .dword FIRMWARE_BANK + SetGrafProcs - 1
-    .dword FIRMWARE_BANK + GetGrafProcs - 1
-    .dword FIRMWARE_BANK + SetUserField - 1
-    .dword FIRMWARE_BANK + GetUserField - 1
-    .dword FIRMWARE_BANK + SetSysField - 1
-    .dword FIRMWARE_BANK + GetSysField - 1
-    .dword FIRMWARE_BANK + SetRect - 1
-    .dword FIRMWARE_BANK + OffsetRect - 1
-    .dword FIRMWARE_BANK + InsetRect - 1
-    .dword FIRMWARE_BANK + SectRect - 1
-    .dword FIRMWARE_BANK + UnionRect - 1
-    .dword FIRMWARE_BANK + PtInRect - 1
-    .dword FIRMWARE_BANK + Pt2Rect - 1
-    .dword FIRMWARE_BANK + EqualRect - 1
-    .dword FIRMWARE_BANK + NotEmptyRect - 1
-    .dword FIRMWARE_BANK + FrameRect - 1
-    .dword FIRMWARE_BANK + PaintRect - 1
-    .dword FIRMWARE_BANK + EraseRect - 1
-    .dword FIRMWARE_BANK + InvertRect - 1
-    .dword FIRMWARE_BANK + FillRect - 1
-    .dword FIRMWARE_BANK + FrameOval - 1
-    .dword FIRMWARE_BANK + PaintOval - 1
-    .dword FIRMWARE_BANK + EraseOval - 1
-    .dword FIRMWARE_BANK + InvertOval - 1
-    .dword FIRMWARE_BANK + FillOval - 1
-    .dword FIRMWARE_BANK + FrameRRect - 1
-    .dword FIRMWARE_BANK + PaintRRect - 1
-    .dword FIRMWARE_BANK + EraseRRect - 1
-    .dword FIRMWARE_BANK + InvertRRect - 1
-    .dword FIRMWARE_BANK + FillRRect - 1
-    .dword FIRMWARE_BANK + FrameArc - 1
-    .dword FIRMWARE_BANK + PaintArc - 1
-    .dword FIRMWARE_BANK + EraseArc - 1
-    .dword FIRMWARE_BANK + InvertArc - 1
-    .dword FIRMWARE_BANK + FillArc - 1
-    .dword FIRMWARE_BANK + NewRgn - 1
-    .dword FIRMWARE_BANK + DisposeRgn - 1
-    .dword FIRMWARE_BANK + CopyRgn - 1
-    .dword FIRMWARE_BANK + SetEmptyRgn - 1
-    .dword FIRMWARE_BANK + SetRectRgn - 1
-    .dword FIRMWARE_BANK + RectRgn - 1
-    .dword FIRMWARE_BANK + OpenRgn - 1
-    .dword FIRMWARE_BANK + CloseRgn - 1
-    .dword FIRMWARE_BANK + OffsetRgn - 1
-    .dword FIRMWARE_BANK + InsetRgn - 1
-    .dword FIRMWARE_BANK + SectRgn - 1
-    .dword FIRMWARE_BANK + UnionRgn - 1
-    .dword FIRMWARE_BANK + DiffRgn - 1
-    .dword FIRMWARE_BANK + XorRgn - 1
-    .dword FIRMWARE_BANK + PtInRgn - 1
-    .dword FIRMWARE_BANK + RectInRgn - 1
-    .dword FIRMWARE_BANK + EqualRgn - 1
-    .dword FIRMWARE_BANK + EmptyRgn - 1
-    .dword FIRMWARE_BANK + FrameRgn - 1
-    .dword FIRMWARE_BANK + PaintRgn - 1
-    .dword FIRMWARE_BANK + EraseRgn - 1
-    .dword FIRMWARE_BANK + InvertRgn - 1
-    .dword FIRMWARE_BANK + FillRgn - 1
-    .dword FIRMWARE_BANK + ScrollRect - 1
-    .dword FIRMWARE_BANK + PaintPixels - 1
-    .dword FIRMWARE_BANK + AddPt - 1
-    .dword FIRMWARE_BANK + SubPt - 1
-    .dword FIRMWARE_BANK + SetPt - 1
-    .dword FIRMWARE_BANK + EqualPt - 1
-    .dword FIRMWARE_BANK + LocalToGlobal - 1
-    .dword FIRMWARE_BANK + GlobalToLocal - 1
-    .dword FIRMWARE_BANK + Random - 1
-    .dword FIRMWARE_BANK + SetRandSeed - 1
-    .dword FIRMWARE_BANK + GetPixel - 1
-    .dword FIRMWARE_BANK + ScalePt - 1
-    .dword FIRMWARE_BANK + MapPt - 1
-    .dword FIRMWARE_BANK + MapRect - 1
-    .dword FIRMWARE_BANK + MapRgn - 1
-    .dword FIRMWARE_BANK + SetStdProcs - 1
-    .dword FIRMWARE_BANK + SetCursor - 1
-    .dword FIRMWARE_BANK + GetCursorAdr - 1
-    .dword FIRMWARE_BANK + HideCursor - 1
-    .dword FIRMWARE_BANK + ShowCursor - 1
-    .dword FIRMWARE_BANK + ObscureCursor - 1
-    .dword FIRMWARE_BANK + MoveCursor - 1
-    .dword FIRMWARE_BANK + SetFont - 1
-    .dword FIRMWARE_BANK + GetFont - 1
-    .dword FIRMWARE_BANK + GetFontInfo - 1
-    .dword FIRMWARE_BANK + GetFontGlobals - 1
-    .dword FIRMWARE_BANK + SetFontFlags - 1
-    .dword FIRMWARE_BANK + GetFontFlags - 1
-    .dword FIRMWARE_BANK + SetTextFace - 1
-    .dword FIRMWARE_BANK + GetTextFace - 1
-    .dword FIRMWARE_BANK + SetTextMode - 1
-    .dword FIRMWARE_BANK + GetTextMode - 1
-    .dword FIRMWARE_BANK + SetSpaceExtra - 1
-    .dword FIRMWARE_BANK + GetSpaceExtra - 1
-    .dword FIRMWARE_BANK + SetForeColor - 1
-    .dword FIRMWARE_BANK + GetForeColor - 1
-    .dword FIRMWARE_BANK + SetBackColor - 1
-    .dword FIRMWARE_BANK + GetBackColor - 1
-    .dword FIRMWARE_BANK + DrawChar - 1
-    .dword FIRMWARE_BANK + DrawString - 1
-    .dword FIRMWARE_BANK + DrawCString - 1
-    .dword FIRMWARE_BANK + DrawText - 1
-    .dword FIRMWARE_BANK + CharWidth - 1
-    .dword FIRMWARE_BANK + StringWidth - 1
-    .dword FIRMWARE_BANK + CStringWidth - 1
-    .dword FIRMWARE_BANK + TextWidth - 1
-    .dword FIRMWARE_BANK + CharBounds - 1
-    .dword FIRMWARE_BANK + StringBounds - 1
-    .dword FIRMWARE_BANK + CStringBounds - 1
-    .dword FIRMWARE_BANK + TextBounds - 1
-    .dword FIRMWARE_BANK + SetArcRot - 1
-    .dword FIRMWARE_BANK + GetArcRot - 1
-    .dword FIRMWARE_BANK + SetSysFont - 1
-    .dword FIRMWARE_BANK + GetSysFont - 1
-    .dword FIRMWARE_BANK + SetVisRgn - 1
-    .dword FIRMWARE_BANK + GetVisRgn - 1
-    .dword FIRMWARE_BANK + SetIntUse - 1
-    .dword OpenPictureVector - 1
-    .dword PicCommentVector - 1
-    .dword ClosePictureVector - 1
-    .dword DrawPictureVector - 1
-    .dword KillPictureVector - 1
-    .dword FIRMWARE_BANK + FramePoly - 1
-    .dword FIRMWARE_BANK + PaintPoly - 1
-    .dword FIRMWARE_BANK + ErasePoly - 1
-    .dword FIRMWARE_BANK + InvertPoly - 1
-    .dword FIRMWARE_BANK + FillPoly - 1
-    .dword FIRMWARE_BANK + OpenPoly - 1
-    .dword FIRMWARE_BANK + ClosePoly - 1
-    .dword FIRMWARE_BANK + KillPoly - 1
-    .dword FIRMWARE_BANK + OffsetPoly - 1
-    .dword FIRMWARE_BANK + MapPoly - 1
-    .dword FIRMWARE_BANK + SetClipHandle - 1
-    .dword FIRMWARE_BANK + GetClipHandle - 1
-    .dword FIRMWARE_BANK + SetVisHandle - 1
-    .dword FIRMWARE_BANK + GetVisHandle - 1
-    .dword FIRMWARE_BANK + InitCursor - 1
-    .dword FIRMWARE_BANK + SetBufDims - 1
-    .dword FIRMWARE_BANK + ForceBufDims - 1
-    .dword FIRMWARE_BANK + SaveBufDims - 1
-    .dword FIRMWARE_BANK + RestoreBufDims - 1
-    .dword FIRMWARE_BANK + GetFGSize - 1
-    .dword FIRMWARE_BANK + SetFontID - 1
-    .dword FIRMWARE_BANK + GetFontID - 1
-    .dword FIRMWARE_BANK + SetTextSize - 1
-    .dword FIRMWARE_BANK + GetTextSize - 1
-    .dword FIRMWARE_BANK + SetCharExtra - 1
-    .dword FIRMWARE_BANK + GetCharExtra - 1
-    .dword FIRMWARE_BANK + PPToPort - 1
-    .dword FIRMWARE_BANK + InflateTextBuffer - 1
-    .dword FIRMWARE_BANK + GetROMFont - 1
-    .dword FIRMWARE_BANK + GetFontLore - 1
+;; Starts a function of QuickDraw II, with <StartCall>: D and A are the work area then, and the caller's D is on the
+;; stack over the return address of the function. In ROM 00, when QuickDraw II has not started, the function ends here
+;; with the error $0403, also where its description names no error.
+;; Parameters:
+;;   parameterBytes = the bytes of the function's parameters, which <StartCall> removes in ROM 00 when QuickDraw II has
+;;     not started
+.macro StartQuickDrawCall parameterBytes
+    .if ROM_VERSION = 0
+        ldx #parameterBytes
+        jsr StartCall
+        phd
+        tcd
+    .else
+        jsr StartCall
+    .endif
+.endmacro
 
-;; The byte after <QuickDrawFunctions>.
-QuickDrawFunctionsEnd:
+;; Starts a function of QuickDraw II as <StartQuickDrawCall> does, but with the second page of the work area as the
+;; direct page.
+;; Parameters:
+;;   parameterBytes = the bytes of the function's parameters
+.macro StartCursorCall parameterBytes
+    .if ROM_VERSION = 0
+        ldx #parameterBytes
+        jsr StartCall
+        phd
+    .else
+        jsr StartCall
+    .endif
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+.endmacro
+
+;; Calls <PutCursor>: ROM 00 has no vector for it.
+.macro CallPutCursor
+    .if ROM_VERSION = 0
+        jsl FIRMWARE_BANK + PutCursor
+    .else
+        jsl PutCursorVector
+    .endif
+.endmacro
+
+;; Calls <TakeCursorAway>: ROM 00 has no vector for it.
+.macro CallTakeCursorAway
+    .if ROM_VERSION = 0
+        jsl FIRMWARE_BANK + TakeCursorAway
+    .else
+        jsl TakeCursorAwayVector
+    .endif
+.endmacro
+
+;; Makes room on the stack for a function's result of two words. ROM 00 pushes 0.
+.macro PushRoom
+    .if ROM_VERSION = 0
+        pea 0
+        pea 0
+    .else
+        pha
+        pha
+    .endif
+.endmacro
+
+;; Locks the region whose handle is in <RegionA>, and puts the address of its data in <RegionAData>.
+.macro LockA
+    .if ROM_VERSION = 0
+        ldx #RegionA
+        jsr LockRegion
+        sta RegionAData
+        stx RegionAData + 2
+    .else
+        jsr LockRegionA
+    .endif
+.endmacro
+
+;; Locks the region whose handle is in <RegionB>, and puts the address of its data in <RegionBData>.
+.macro LockB
+    .if ROM_VERSION = 0
+        ldx #RegionB
+        jsr LockRegion
+        sta RegionBData
+        stx RegionBData + 2
+    .else
+        jsr LockRegionB
+    .endif
+.endmacro
+
+;; Unlocks the region whose handle is in <RegionA>.
+.macro UnlockA
+    .if ROM_VERSION = 0
+        ldx #RegionA
+        jsr UnlockRegion
+    .else
+        jsr UnlockRegionA
+    .endif
+.endmacro
+
+;; Disposes of the block whose handle is on the stack.
+.macro FreeHandle
+    .if ROM_VERSION = 0
+        ldx #TOOL_DISPOSE_HANDLE
+        jsl ToolDispatcher
+    .else
+        jsl FIRMWARE_BANK + DisposeHandleFromRom
+    .endif
+.endmacro
+
+.if ROM_VERSION = 1
+.include "QuickDrawFunctions.asm"
 .endif
 
 ;; QDBootInit: sets the vector of the cursor's update, and copies <VectorImage> to <QuickDrawVectors>.
@@ -268,7 +153,11 @@ QuickDrawFunctionsEnd:
     cmp #0
     beq SetPage
     ldx #ERROR_QUICKDRAW_STARTED
+.if ROM_VERSION = 0
+    jmp ReturnBusy8Here::WithError
+.else
     jmp ReturnBusy8::WithError
+.endif
 
     ;; Makes the caller's three pages the work area.
     SetPage:
@@ -283,10 +172,13 @@ QuickDrawFunctionsEnd:
     ldx #TOOL_SET_WAP
     jsl ToolDispatcher
     lda WorkArea,s
+.if ROM_VERSION = 0
+    sta QuickDrawWorkArea
+.endif
     tcd
     ldx #0
 
-    ;; Clears the pages. In ROM 01 the third one keeps what it has.
+    ;; Clears the pages. In ROM 00 and ROM 01 the third one keeps what it has.
     NextWord:
     stz DrawTop,x
     inx
@@ -313,15 +205,25 @@ QuickDrawFunctionsEnd:
     sta QuickDrawOwner
 
     ; Room for a handle.
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+.else
     pha
     pha
+.endif
     pea 0
     pea SCREEN_SIZE
     pei (QuickDrawOwner)
     pea ATTRIBUTE_SCREEN
     pea Screen >> 16
     pea Screen & $FFFF
+.if ROM_VERSION = 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+.else
     jsl FIRMWARE_BANK + NewHandleFromRom
+.endif
     bcc KeepScreen
     pla
     pla
@@ -461,6 +363,31 @@ QuickDrawFunctionsEnd:
     ;; Makes the port.
     MakeDefaultPort:
 .endif
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pea PORT_SIZE
+    pei (QuickDrawOwner)
+    pea ATTRIBUTE_LOCKED
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc KeepPort
+    plx
+    plx
+    jmp Failed
+
+    ;; Keeps the port's handle.
+    KeepPort:
+    pla
+    sta Work
+    ldx #QUICKDRAW_PAGE_1
+    sta <DefaultPortHandle,x
+    pla
+    sta Work + 2
+.else
     lda #PORT_SIZE
     ldx QuickDrawOwner
 .if ROM_VERSION = 3
@@ -480,6 +407,7 @@ QuickDrawFunctionsEnd:
     ldx #QUICKDRAW_PAGE_1
     sta <DefaultPortHandle,x
     tya
+.endif
     sta <DefaultPortHandle + 2,x
 
     ; The address in the handle is the port's.
@@ -508,6 +436,29 @@ QuickDrawFunctionsEnd:
     MakeMasks:
     lda MaximumWidth
     jsr FindMaskSize
+.if ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pha
+    pei (QuickDrawOwner)
+    pea 0
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc Finish
+    plx
+    plx
+    jmp Failed
+
+    ;; The seed of <Random> is 1.
+    Finish:
+    pla
+    sta MaskHandle
+    pla
+    sta MaskHandle + 2
+.else
     ldx QuickDrawOwner
     ldy #0
     jsr MakeHandle
@@ -518,6 +469,7 @@ QuickDrawFunctionsEnd:
     Finish:
     stx MaskHandle
     sty MaskHandle + 2
+.endif
     ldx #QUICKDRAW_PAGE_1
     lda #1
     sta <RandomSeed,x
@@ -556,16 +508,19 @@ QuickDrawFunctionsEnd:
 .endproc
 
 ;; QDShutDown: disposes of all that <QDStartUp> made, and turns the super high-resolution screen off. In ROM
-;; 03 the fast font stays for the next start, but it may be purged.
+;; 03 the fast font stays for the next start, but it may be purged. When QuickDraw II has not started, there is no error
+;; after ROM 00.
 ;; Out: A = 0, carry = clear
 .proc QDShutDown
+.if ROM_VERSION != 0
     cmp #0
     bne Stop
     jmp Return0
 
     ;; Closes the first port.
     Stop:
-    jsr StartCall
+.endif
+    StartQuickDrawCall 0
 .if ROM_VERSION = 3
     pea 2
     ldx #QUICKDRAW_PAGE_2
@@ -581,7 +536,7 @@ QuickDrawFunctionsEnd:
     pha
     lda 0,x
     pha
-    jsl FIRMWARE_BANK + DisposeHandleFromRom
+    FreeHandle
 .endif
     ldx #QUICKDRAW_PAGE_1
     lda <DefaultPortHandle + 2,x
@@ -598,17 +553,17 @@ QuickDrawFunctionsEnd:
     phx
     ldx #TOOL_CLOSE_PORT
     jsl ToolDispatcher
-    jsl FIRMWARE_BANK + DisposeHandleFromRom
+    FreeHandle
     lda TextBufferHandle + 2
     pha
     lda TextBufferHandle
     pha
 
     ; The text buffer, the masks and the screen.
-    jsl FIRMWARE_BANK + DisposeHandleFromRom
+    FreeHandle
     pei (MaskHandle + 2)
     pei (MaskHandle)
-    jsl FIRMWARE_BANK + DisposeHandleFromRom
+    FreeHandle
 .if ROM_VERSION = 3
     sep #%00100000
     .a8
@@ -638,17 +593,28 @@ QuickDrawFunctionsEnd:
     pha
     lda <ScreenHandle,x
     pha
-    jsl FIRMWARE_BANK + DisposeHandleFromRom
+    FreeHandle
     jsr StopCursor
 
     ; The set has no work area.
+.if ROM_VERSION = 0
+    pea 0
+    pea QUICKDRAW
+    pea 0
+    pea 0
+.else
     lda #0
     pha
     pea QUICKDRAW
     pha
     pha
+.endif
     ldx #TOOL_SET_WAP
     jsl ToolDispatcher
+.if ROM_VERSION = 0
+    lda #0
+    sta QuickDrawWorkArea
+.endif
     sep #%00110000
     .a8
     .i8
@@ -719,6 +685,35 @@ QuickDrawFunctionsEnd:
     lda #0
     bra SetResult
 .endproc
+.if ROM_VERSION = 0
+
+;; Looks whether QuickDraw II has started, for a function: the system is busy then. Otherwise the function ends with
+;; <ERROR_QUICKDRAW_NOT_STARTED>. <StartQuickDrawCall> has the call.
+;; In: A = the address of the work area, or 0, X = the bytes of the function's parameters
+;; Keeps: A
+.proc StartCall
+    cmp #0
+    beq NotStarted
+    jsl IncrementBusyVector
+    rts
+
+    ;; Goes to the end of the function in place of the function.
+    NotStarted:
+    pla
+    lda FIRMWARE_BANK + ReturnsWithError,x
+    pha
+    ldx #ERROR_QUICKDRAW_NOT_STARTED
+    rts
+.endproc
+
+;; Where <StartCall> goes for 0 to 16 bytes of parameters: addresses less one, for its rts.
+ReturnsWithError:
+    .word Return0::WithError - 1, Return2::WithError - 1, Return4::WithError - 1, Return6::WithError - 1
+    .word Return8::WithError - 1, Return10::WithError - 1, Return12::WithError - 1, Return14::WithError - 1
+    .word Return16::WithError - 1
+
+.include "QuickDrawFunctions.asm"
+.endif
 
 ;; A new port for a screen with 320 pixels a line, as <InitPort> makes it. The image is the screen, the pen is one
 ;; pixel and black, the background is white, the clipping region is the largest rectangle and the visible region is
@@ -768,6 +763,7 @@ StandardProcedures:
     .dword StdPixelsVector - 1, StdCommentVector - 1, StdTxMeasVector - 1, StdTxBndsVector - 1
     .dword StdGetPicVector - 1, StdPutPicVector - 1
 
+.if ROM_VERSION != 0
 ;; Starts a function: the system is busy, and the direct page is the work area. The caller's D goes under the return
 ;; address of this call, so the function's parameters start at 9,s.
 ;; In: A = the address of the work area
@@ -793,6 +789,7 @@ StandardProcedures:
     tdc
     rts
 .endproc
+.endif
 
 .if ROM_VERSION = 3
 ;; Finds the program's own standard procedures. When there are none <PortKnown> says so.
@@ -895,7 +892,11 @@ EverywhereRegion:
 
 ;; The region that is the largest rectangle.
 EverywhereData:
+.if ROM_VERSION = 0
+    .word REGION_RECTANGLE_SIZE, LOWEST_COORDINATE - 1, LOWEST_COORDINATE - 1, HIGHEST_COORDINATE, HIGHEST_COORDINATE
+.else
     .word REGION_RECTANGLE_SIZE, LOWEST_COORDINATE, LOWEST_COORDINATE, HIGHEST_COORDINATE, HIGHEST_COORDINATE
+.endif
 
 ;; GetAddress: gives the address of a table of QuickDraw II: 1 for the addresses of the screen's lines, 2 for
 ;; <PixelMasks320> and 3 for <PixelMasks640>. The number is not checked.
@@ -919,6 +920,11 @@ EverywhereData:
     jmp Return2
 .endproc
 
+.if ROM_VERSION = 0
+    ; There is an entry for the number 0 too.
+    .dword 0
+.endif
+
 ;; The tables of <GetAddress>.
 TableAddresses:
     .dword SuperHiResLines, FIRMWARE_BANK + PixelMasks320, FIRMWARE_BANK + PixelMasks640
@@ -929,7 +935,15 @@ TableAddresses:
     ;; The handle of the font.
     NewFont = $09
 
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: D does not go on the stack, nor is it set. So the font goes to a wrong place, and the return
+    ; goes wrong.
+    ldx #4
     jsr StartCall
+.else
+    StartQuickDrawCall 4
+.endif
     ldx #QUICKDRAW_PAGE_1
     lda NewFont,s
     sta <SystemFont,x
@@ -944,7 +958,9 @@ TableAddresses:
     ;; The handle of the font.
     Result = $09
 
-    jsr StartCall
+    ; A bug of Apple's in ROM 00: this has no parameters, so when QuickDraw II has not started, the room for the result
+    ; goes from the stack.
+    StartQuickDrawCall 4
     ldx #QUICKDRAW_PAGE_1
     lda <SystemFont,x
     sta Result,s
@@ -965,7 +981,7 @@ TableAddresses:
     ;; The bytes of the widest line of an image.
     NewWidth = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 6
     stz NewBufferForced
 
     ;; Gives the masks room for the widest image.
@@ -1006,7 +1022,7 @@ TableAddresses:
 ;; that reaches out.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc ForceBufDims
-    jsr StartCall
+    StartQuickDrawCall 6
     lda #$8000
     sta NewBufferForced
     bra SetBufDims::SetSizes
@@ -1018,7 +1034,7 @@ TableAddresses:
     ;; The address of the caller's record.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Record,s
     sta Work
     lda Record + 2,s
@@ -1046,7 +1062,7 @@ TableAddresses:
     ;; The address of the caller's record.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Record,s
     sta Work
     lda Record + 2,s
@@ -1096,7 +1112,13 @@ VectorImage:
     jml FIRMWARE_BANK + StdRect
     jml FIRMWARE_BANK + StdRRect
     jml FIRMWARE_BANK + StdOval
+.if ROM_VERSION = 0
+
+    ; This ROM has no `StdArc`.
+    jml FIRMWARE_BANK + StdRect
+.else
     jml FIRMWARE_BANK + StdArc
+.endif
     jml FIRMWARE_BANK + StdPoly
     jml FIRMWARE_BANK + StdRgn
     jml FIRMWARE_BANK + StdPixels
@@ -1144,7 +1166,11 @@ VectorImage:
     jml FIRMWARE_BANK + UnlockAllRegions::ClipRegion
     jml FIRMWARE_BANK + UnlockAllRegions::PortRegions
     jml FIRMWARE_BANK + UnlockAllRegions
+.if ROM_VERSION = 0
+    jml FIRMWARE_BANK + UnlockMasks
+.else
     jml FIRMWARE_BANK + FontGlobalsSize
+.endif
     jml FIRMWARE_BANK + StartScan
     jml FIRMWARE_BANK + StartTwoScans
     jml FIRMWARE_BANK + StartThreeScans
@@ -1168,6 +1194,18 @@ VectorImage:
     jml FIRMWARE_BANK + DrawPicture
     jml FIRMWARE_BANK + KillPicture
     jml FIRMWARE_BANK + ReadVersion
+.if ROM_VERSION = 0
+    jml FIRMWARE_BANK + FrameRegion
+    jml FIRMWARE_BANK + PaintRegion
+    jml FIRMWARE_BANK + EraseRegion
+    jml FIRMWARE_BANK + InvertRegion
+    jml FIRMWARE_BANK + FillRegion
+    jml FIRMWARE_BANK + FrameRectangle
+    jml FIRMWARE_BANK + PaintRectangle
+    jml FIRMWARE_BANK + EraseRectangle
+    jml FIRMWARE_BANK + InvertRectangle
+    jml FIRMWARE_BANK + FillRectangle
+.else
     jml FIRMWARE_BANK + FrameRegion
     jml FIRMWARE_BANK + FillOneRegion
     jml FIRMWARE_BANK + FillOneRegion
@@ -1178,6 +1216,7 @@ VectorImage:
     jml FIRMWARE_BANK + FillOneRectangle
     jml FIRMWARE_BANK + FillOneRectangle
     jml FIRMWARE_BANK + FillOneRectangle
+.endif
     jml FIRMWARE_BANK + DrawOneCharacter
     jml FIRMWARE_BANK + DrawCharacters
     jml FIRMWARE_BANK + OneCharacterBounds
@@ -1210,6 +1249,7 @@ VectorImage:
     jml FIRMWARE_BANK + StyleBounds
     jml FIRMWARE_BANK + EmboldenText
     jml FIRMWARE_BANK + UnderlineText
+.if ROM_VERSION != 0
     jml FIRMWARE_BANK + DrawArcShape
     jml FIRMWARE_BANK + FillArcShape
     jml FIRMWARE_BANK + FindMapSizes
@@ -1225,6 +1265,7 @@ VectorImage:
     jml FIRMWARE_BANK + AddExtraWidth
     jml FIRMWARE_BANK + FindTextReach
     jml FIRMWARE_BANK + ReadFontInfo
+.endif
 
 ;; The byte after <VectorImage>.
 VectorImageEnd:
@@ -1259,6 +1300,7 @@ VectorImageEnd:
     jmp Return4
 .endproc
 
+.if ROM_VERSION != 0
 ;; Calls NewHandle with the dispatcher's entry for a caller that has its return address on the stack too.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc NewHandleFromRom
@@ -1315,3 +1357,4 @@ VectorImageEnd:
     ply
     rts
 .endproc
+.endif

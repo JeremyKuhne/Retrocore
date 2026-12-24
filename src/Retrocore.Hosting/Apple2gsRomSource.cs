@@ -8,8 +8,7 @@ using Retrocore.Machines.Apple2gs;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  One of the SDK's sources of an Apple IIgs ROM, but for AppleSoft's: together they are the rest of ROM 01 or 03, and
-///  of ROM 00 its Monitor and 80-column firmware.
+///  One of the SDK's sources of an Apple IIgs ROM, but for AppleSoft's: together they are the rest of a ROM.
 /// </summary>
 /// <param name="Path">The source's root.</param>
 /// <param name="Assemble">Assembles it for a ROM, at its addresses in bank <c>$00</c>.</param>
@@ -47,25 +46,12 @@ internal sealed record Apple2gsRomSource(
     /// <returns>The sources, each of which may be missing from the directory.</returns>
     internal static Apple2gsRomSource[] For(Apple2gsRomVersion version, string? directory)
     {
-        Apple2gsRomSource monitor = new(
-            SdkModules.Apple2gsMonitorPath(directory),
-            SdkModules.AssembleApple2gsMonitor,
-            FirmwareBank,
-            RunsInBank0: true);
-
-        Apple2gsRomSource firmware = new(
-            SdkModules.Apple2gsFirmwarePath(directory),
-            SdkModules.AssembleApple2gsFirmware,
-            FirmwareBank,
-            RunsInBank0: true);
-
-        if (version is not (Apple2gsRomVersion.Rom01 or Apple2gsRomVersion.Rom03)) { return [monitor, firmware]; }
         bool isRom03 = version == Apple2gsRomVersion.Rom03;
         int toolBank = isRom03 ? Rom03ToolBank : FirmwareBank;
         return
         [
-            monitor,
-            firmware,
+            new(SdkModules.Apple2gsMonitorPath(directory), SdkModules.AssembleApple2gsMonitor, FirmwareBank, RunsInBank0: true),
+            new(SdkModules.Apple2gsFirmwarePath(directory), SdkModules.AssembleApple2gsFirmware, FirmwareBank, RunsInBank0: true),
             new(SdkModules.Apple2gsSerialPath(directory), SdkModules.AssembleApple2gsSerial, FirmwareBank, RunsInBank0: true),
             new(SdkModules.Apple2gsSlotsPath(directory), SdkModules.AssembleApple2gsSlots, FirmwareBank, RunsInBank0: true),
             new(SdkModules.Apple2gsDisk35Path(directory), SdkModules.AssembleApple2gsDisk35, FirmwareBank),

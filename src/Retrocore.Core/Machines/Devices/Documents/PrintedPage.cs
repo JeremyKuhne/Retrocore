@@ -58,8 +58,11 @@ internal sealed record PrintedPage(
             int height = Math.Min(bottom, format.Height) - top;
             if (width > 0 && height > 0)
             {
-                byte[] dots = sheet.Draw(gathered, left, top, width, height);
-                pictures.Add(new(left, top, width, height, PngImage.Write(dots, width, height)));
+                byte[] image = gathered.Any(strike => strike.Ink != PrinterInk.Black)
+                    ? PngImage.WriteInks(sheet.DrawInks(gathered, left, top, width, height), width, height)
+                    : PngImage.Write(sheet.Draw(gathered, left, top, width, height), width, height);
+
+                pictures.Add(new(left, top, width, height, image));
             }
 
             gathered.Clear();

@@ -58,7 +58,7 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         new(
             "Super Serial Card and ImageWriter",
-            "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
+            "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
             "addSuperSerialImageWriter",
             Machines: ["apple2", "apple2gs"]),
         new(
@@ -66,9 +66,10 @@ internal sealed record Card(
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
             "addGrappler",
             Machines: ["apple2", "apple2gs"]),
-        Grappler("MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
-        Grappler("FX-80", "fx80", "Also with proportional letters and finer pictures"),
-        Grappler("FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+        Grappler("Epson MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
+        Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+        Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+        Grappler("Centronics 779", "centronics779", "Capitals only, and no pictures"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),
@@ -105,8 +106,8 @@ internal sealed record Card(
     ];
 
     // A Grappler+ with one of the printers that can be connected.
-    private static Card Grappler(string model, string id, string detail) => new(
-        $"Grappler+ and Epson {model}",
+    private static Card Grappler(string printer, string id, string detail) => new(
+        $"Grappler+ and {printer}",
         detail,
         "addGrappler",
         new Dictionary<string, object>

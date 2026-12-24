@@ -17,6 +17,7 @@ internal sealed class DocumentParagraph
     private PrintedStyles _styles;
     private int _width;
     private int _face;
+    private PrinterInk _ink = PrinterInk.Black;
 
     /// <summary>
     ///  Gets the text, by how it looks. A tab goes to the next of <see cref="Tabs"/>.
@@ -96,18 +97,19 @@ internal sealed class DocumentParagraph
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="styles">How it looks.</param>
-    /// <param name="like">A character whose pitch and face it has.</param>
+    /// <param name="like">A character whose pitch, face and ink it has.</param>
     internal void Add(ReadOnlySpan<char> text, PrintedStyles styles, PrintedText like) =>
-        Add(text, styles, like.Pitch, like.Face);
+        Add(text, styles, like.Pitch, like.Face, like.Ink);
 
-    private void Add(ReadOnlySpan<char> text, PrintedStyles styles, int width, int face)
+    private void Add(ReadOnlySpan<char> text, PrintedStyles styles, int width, int face, PrinterInk ink)
     {
-        if (styles != _styles || width != _width || face != _face)
+        if (styles != _styles || width != _width || face != _face || ink != _ink)
         {
             EndRun();
             _styles = styles;
             _width = width;
             _face = face;
+            _ink = ink;
         }
 
         _text.Append(text);
@@ -120,7 +122,7 @@ internal sealed class DocumentParagraph
     internal void Add(DocumentTab tab)
     {
         _tabs.Add(tab);
-        Add("\t", PrintedStyles.None, _width, _face);
+        Add("\t", PrintedStyles.None, _width, _face, _ink);
     }
 
     /// <summary>
@@ -167,7 +169,7 @@ internal sealed class DocumentParagraph
 
     private void EndRun()
     {
-        if (_text.Length != 0) { _runs.Add(new(_text.ToString(), _styles, _width, _face)); }
+        if (_text.Length != 0) { _runs.Add(new(_text.ToString(), _styles, _width, _face, _ink)); }
         _text.Clear();
     }
 }

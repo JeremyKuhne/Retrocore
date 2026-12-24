@@ -52,7 +52,12 @@ public enum PrintedStyles
     Tall = 0x40,
 
     /// <summary>
+    ///  Half as high, in the middle of the line.
+    /// </summary>
+    Short = 0x80,
+
+    /// <summary>
     ///  White on black: the dots around it are struck, and not its own.
     /// </summary>
-    Reversed = 0x80
+    Reversed = 0x100
 }

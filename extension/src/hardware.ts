@@ -81,7 +81,7 @@ export const cards: Card[] = [
     },
     {
         label: "Super Serial Card and ImageWriter",
-        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
+        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
         args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
     },
     {
@@ -100,6 +100,10 @@ export const cards: Card[] = [
     {
         label: "Grappler+ and Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif",
         args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
+        args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
     },
     {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
@@ -185,7 +189,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "superSerialCards", "printerUnit"
+    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit"
 ] as const;
 
 /**

@@ -24,6 +24,11 @@ public sealed partial class ImageWriter
         /// <summary>
         ///  The custom ones that were loaded for the characters with the eighth bit, by those without it.
         /// </summary>
-        CustomHigh
+        CustomHigh,
+
+        /// <summary>
+        ///  The printer's own, with MouseText in place of the capital letters.
+        /// </summary>
+        MouseText
     }
 }

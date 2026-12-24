@@ -246,7 +246,7 @@ public sealed class MacSeRomSourceTests
         ulong limit = machine.Clock + 60UL * MacintoshMachine.ClocksPerSecond;
         while (machine.Processor.Registers.ProgramCounter >= RomStart)
         {
-            machine.Clock.Should().BeLessThan(limit);
+            if (machine.Clock >= limit) { Assert.Fail("The disk's program did not start within a minute."); }
             checker.Step();
         }
     }

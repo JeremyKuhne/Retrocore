@@ -112,13 +112,6 @@ internal static class MachineCatalog
         [new("None", Value: false), new("1.4 MB", Value: true, "Above the first, where a hard disk could be fitted")],
         Default: false);
 
-    // The Macintosh's printer, on its printer port.
-    private static readonly MachineChoice s_macPrinter = new("imageWriter", "Printer",
-    [
-        new("None", Value: false, "Nothing on the printer port but its file or terminal"),
-        new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
-    ], Default: false);
-
     private static readonly MachineChoice s_printerSpeed = new("printerSpeed", "Printer speed",
     [
         new("Its own", "real", "The computer waits while it prints"),
@@ -131,11 +124,40 @@ internal static class MachineCatalog
         new("As printed", "printed", "Every line of a Word document stays where it was printed"),
     ], "flowing") { NeedsPrinter = true };
 
+    private static readonly MachineChoice s_printerDensity = new("printerDensity", "Print density",
+    [
+        new("10 to the inch", 10, "80 characters on a line"),
+        new("12 to the inch", 12, "96 characters on a line"),
+        new("15 to the inch", 15, "120 characters on a line"),
+        new("16.5 to the inch", 16.5, "132 characters on a line, all that the printer holds"),
+    ], 10) { NeedsPrinter = true, OnlyPrinter = "centronics779" };
+
+    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerDensity];
+
     // What a machine's port can have at the end of its cable, and how that prints.
     private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
     private static readonly MachineChoice[] s_serialPrinting = Printing(
         "Nothing on the serial port but its file or terminal",
         "On the serial port, through a serial interface");
+
+    // Apple's printers, for the serial ports of its computers.
+    private static readonly ChoiceValue[] s_imageWriters =
+    [
+        new("ImageWriter", "imagewriter", "Apple's own; its pages go into a PDF, Word or text file"),
+        new("ImageWriter II", "imagewriter2", "Also with near letter quality, MouseText and a four-color ribbon"),
+    ];
+
+    private static readonly MachineChoice[] s_iigsPrinting =
+    [
+        s_serialPrinting[0] with { Values = [.. s_serialPrinting[0].Values, .. s_imageWriters] },
+        .. s_printerSettings,
+    ];
+
+    private static readonly MachineChoice[] s_macPrinting =
+    [
+        new("printer", "Printer", [new("None", "none", "Nothing on the printer port but its file or terminal"), .. s_imageWriters], "none"),
+        .. s_printerSettings.Where(setting => setting.OnlyPrinter is null),
+    ];
 
     private static readonly MachineChoice[] s_cardPrinting = Printing(
         "Nothing on the card's serial ports but their files",
@@ -167,9 +189,9 @@ internal static class MachineCatalog
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
         ], "none"),
-        s_printerSpeed,
-        s_printerLayout,
+        .. s_printerSettings,
     ];
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.
@@ -898,33 +920,33 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_serialPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_serialPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "mac128k")), [s_macDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "mac512k")), [s_macDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
             Options(("machine", "mac512k"), ("model", "512ke")),
-            [s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
-            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
             Options(("machine", "macse")),
-            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
-            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macclassic", "Macintosh Classic",
             "The 1990 model with a 1.4 MB floppy drive and, in Apple's own ROM, a startup disk",
             Options(("machine", "macse"), ("model", "classic")),
-            [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macFdhdDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -947,7 +969,7 @@ internal static class MachineCatalog
             Options(("machine", "ti99-4a"), ("model", "99-4qi")),
             [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
         new("ti99-4", "TI-99/4",
-            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];
@@ -1547,16 +1569,15 @@ internal static class MachineCatalog
         // So does a printer the board that its port is on, and its own settings leave with it.
         if (choice.Option == "printer")
         {
-            if (Equals(value, objB: "none"))
+            changed.Remove(FormerImageWriter);
+            changed["printer"] = Node(value);
+            foreach (MachineChoice setting in s_printerSettings)
             {
                 // A Grappler+'s own printer keeps them.
-                if (!HasCardPrinter(changed))
-                {
-                    changed.Remove(s_printerSpeed.Option);
-                    changed.Remove(s_printerLayout.Option);
-                }
+                if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }
             }
-            else
+
+            if (!Equals(value, objB: "none"))
             {
                 foreach (string board in s_printerBoards)
                 {
@@ -1615,6 +1636,7 @@ internal static class MachineCatalog
     {
         bool flag => JsonValue.Create(flag),
         int number => JsonValue.Create(number),
+        double real => JsonValue.Create(real),
         _ => JsonValue.Create(value.ToString() ?? ""),
     };
 
@@ -1628,7 +1650,7 @@ internal static class MachineCatalog
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
-    ///  caps lock on.
+    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -1636,6 +1658,7 @@ internal static class MachineCatalog
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
+        if (choice.Option == "printer" && HasFormerImageWriter(configuration)) { return "imagewriter"; }
         if (choice.Option == "rs232Card" && HasPrinter(configuration)) { return true; }
         if (choice.Option == "diskDrives") { return DrivesNeeded(configuration); }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
@@ -1670,13 +1693,37 @@ internal static class MachineCatalog
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it does.</returns>
-    internal static bool HasPrinter(JsonObject configuration) =>
-        Text(configuration["printer"]) is not (null or "none") || HasCardPrinter(configuration);
+    internal static bool HasPrinter(JsonObject configuration) => Printers(configuration).Any();
 
-    // Whether one of the launch's Grappler+ cards names a printer of its own, and not only a kind of printer.
-    private static bool HasCardPrinter(JsonObject configuration) =>
-        configuration["grapplerCards"] is JsonArray cards
-            && cards.OfType<JsonObject>().Any(card => Text(card["printer"]) is { } id && PrinterModel.FindParallel(id) is not null);
+    // The option that connected a Macintosh's ImageWriter before printer did, which the debug host still takes.
+    private const string FormerImageWriter = "imageWriter";
+
+    private static bool HasFormerImageWriter(JsonObject configuration) =>
+        configuration[FormerImageWriter] is JsonValue value && value.TryGetValue(out bool has) && has;
+
+    // The printers that a launch configuration connects, to the machine and to its Grappler+ cards, which can also name
+    // only a kind of printer.
+    private static IEnumerable<string> Printers(JsonObject configuration)
+    {
+        string? own = Text(configuration["printer"]) ?? (HasFormerImageWriter(configuration) ? "imagewriter" : null);
+        if (own is not (null or "none")) { yield return own; }
+        if (configuration["grapplerCards"] is not JsonArray cards) { yield break; }
+        foreach (JsonObject card in cards.OfType<JsonObject>())
+        {
+            if (Text(card["printer"]) is { } id && PrinterModel.FindParallel(id) is not null) { yield return id; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a setting matters with the printers that a launch configuration connects: one of a printer's own
+    ///  only with a printer that has it.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
+        !choice.NeedsPrinter
+            || Printers(configuration).Any(printer => choice.OnlyPrinter is null || choice.OnlyPrinter == printer);
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>
@@ -1693,9 +1740,9 @@ internal static class MachineCatalog
     {
         if (value.TryGetValue(out bool flag)) { return flag; }
         if (value.TryGetValue(out int number)) { return number; }
-        if (value.TryGetValue(out double real) && real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue)
+        if (value.TryGetValue(out double real))
         {
-            return (int)real;
+            return real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue ? (int)real : real;
         }
 
         return value.TryGetValue(out string? text) ? text : null;

@@ -15,6 +15,7 @@ PAGE = PRINTER_PORT
 
 .endscope
 
+.if ROM_VERSION != 0
 ;; Reads the serial chip's register 0 for a port, or has the network give the same bits.
 ;; In: X = the port's page
 ;; Out: A = the bits
@@ -32,6 +33,7 @@ PAGE = PRINTER_PORT
     lda SccControl,y
     rts
 .endproc
+.endif
 
 .if ROM_VERSION = 3
     .res $C196 - *, 0
@@ -48,7 +50,12 @@ PAGE = PRINTER_PORT
 .include "SendQueue.asm"
 
     ; Unused.
+.if ROM_VERSION = 0
+    .res $C1FF - *, 0
+    .byte $10
+.else
     .byte 0, 0, $10, $10
+.endif
 .endif
 
 ;; Slot 2's page, the modem port's.
@@ -61,6 +68,7 @@ PAGE = MODEM_PORT
 
 .endscope
 
+.if ROM_VERSION != 0
 ;; Gives the serial chip the port's registers, and turns the interrupts on again when the port has buffers.
 ;; In: X = the port's page
 ;; In: Y = the port's chip
@@ -78,6 +86,7 @@ PAGE = MODEM_PORT
     Return:
     rts
 .endproc
+.endif
 
 .if ROM_VERSION = 3
     .res $C296 - *, 0
@@ -94,5 +103,10 @@ PAGE = MODEM_PORT
 .include "PortCalls.asm"
 
     ; Unused.
+.if ROM_VERSION = 0
+    .res $C2FF - *, 0
+    .byte $10
+.else
     .byte 0, 0, 0, 0, 0, 0, 0, $10, $10
+.endif
 .endif

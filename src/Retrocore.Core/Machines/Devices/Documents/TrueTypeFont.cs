@@ -25,10 +25,9 @@ internal static partial class TrueTypeFont
     // space between two pins 180 where an inch has 72.
     private const int UnitsPerEm = 2160;
     private const int UnitsPerInch = 6 * UnitsPerEm;
-    private const int HalfDot = UnitsPerEm / 20;
-    private const int PinPitch = UnitsPerEm / 12;
-    private const int PassPitch = PinPitch / 3;
-    private const int Advance = 12 * HalfDot;
+    private const int HalfDot = UnitsPerInch / 120;
+    private const int PinPitch = UnitsPerInch / 72;
+    private const int Advance = UnitsPerInch / 10;
     private const int Ascent = 1620;
     private const int Descent = UnitsPerEm - Ascent;
 
@@ -61,6 +60,7 @@ internal static partial class TrueTypeFont
         List<int> lefts = [];
         int right = 0;
         int mostDots = 1;
+        int widthUnit = UnitsPerInch / font.WidthsPerInch;
         locations.Long(0);
         int leastRight = Advance;
         Close(left: 0, Advance);
@@ -73,12 +73,12 @@ internal static partial class TrueTypeFont
             {
                 int end = dots.Max(dot => dot.X) + Radius;
                 right = Math.Max(right, end);
-                leastRight = Math.Min(leastRight, (character.Width * HalfDot) - end);
+                leastRight = Math.Min(leastRight, (character.Width * widthUnit) - end);
                 mostDots = Math.Max(mostDots, dots.Count);
                 AddCharacter(glyphs, dots);
             }
 
-            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - Radius, character.Width * HalfDot);
+            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - Radius, character.Width * widthUnit);
         }
 
         (string Tag, byte[] Data)[] tables =
@@ -87,7 +87,7 @@ internal static partial class TrueTypeFont
             ("cmap", CharacterMap(characters)),
             ("glyf", glyphs.ToArray()),
             ("head", Head(right, font, isBold, isItalic)),
-            ("hhea", HorizontalHeader(lefts, right, leastRight, characters.Length)),
+            ("hhea", HorizontalHeader(lefts, characters.Max(character => character.Width) * widthUnit, right, leastRight, characters.Length)),
             ("hmtx", metrics.ToArray()),
             ("loca", locations.ToArray()),
             ("maxp", MaximumProfile(characters.Length, mostDots)),
@@ -114,7 +114,6 @@ internal static partial class TrueTypeFont
     // The middles of a character's dots, each once.
     private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, PrinterFont font, bool isBold)
     {
-        bool isFine = font.IsFine;
         int pinPitch = UnitsPerInch / font.PinsPerInch;
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < columns.Count; column++)
@@ -123,8 +122,8 @@ internal static partial class TrueTypeFont
             {
                 int pin = BitOperations.TrailingZeroCount(pins);
                 int x = Radius + (column * UnitsPerInch / font.ColumnsPerInch);
-                int y = Radius + (isFine
-                    ? ((BaselinePin - (pin / 2)) * pinPitch) - (pin % 2 * PassPitch)
+                int y = Radius + (font.IsFine
+                    ? ((BaselinePin - (pin / 2)) * pinPitch) - (pin % 2 * UnitsPerInch / font.StepsPerInch)
                     : (BaselinePin - pin) * pinPitch);
 
                 dots.Add((x, y));
@@ -209,7 +208,7 @@ internal static partial class TrueTypeFont
         table.Word(-Radius);
 
         // The lowest dot is the ninth pin's, in the second pass if there is one.
-        table.Word(((BaselinePin - 8) * UnitsPerInch / font.PinsPerInch) - (font.IsFine ? PassPitch : 0));
+        table.Word(((BaselinePin - 8) * UnitsPerInch / font.PinsPerInch) - (font.IsFine ? UnitsPerInch / font.StepsPerInch : 0));
         table.Word(right);
         table.Word((BaselinePin * UnitsPerInch / font.PinsPerInch) + (2 * Radius));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
@@ -220,14 +219,14 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
-    private static byte[] HorizontalHeader(List<int> lefts, int right, int leastRight, int characters)
+    private static byte[] HorizontalHeader(List<int> lefts, int widest, int right, int leastRight, int characters)
     {
         TableData table = new();
         table.Long(0x0001_0000);
         table.Word(Ascent);
         table.Word(-Descent);
         table.Word(0);
-        table.Word(Advance);
+        table.Word(Math.Max(Advance, widest));
         table.Word(lefts.Min());
         table.Word(leastRight);
         table.Word(right);
@@ -265,7 +264,7 @@ internal static partial class TrueTypeFont
     {
         TableData table = new();
         table.Word(4);
-        table.Word((int)characters.Average(character => character.Width * HalfDot));
+        table.Word((int)characters.Average(character => character.Width * UnitsPerInch / font.WidthsPerInch));
         table.Word(isBold ? 700 : 400);
         table.Word(5);
 

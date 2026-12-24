@@ -25,12 +25,25 @@ internal sealed partial class MacDebugTarget
                 throw new ArgumentException($"localTalk is \"none\", \"computer\" or \"network\", not \"{other}\".")
         };
 
-        if (network is not null && args.Bool("imageWriter") == true)
+        if (network is not null && LaunchPrinter.IsWanted(PrinterArguments(args)))
         {
-            throw new ArgumentException("LocalTalk and the ImageWriter both go on the printer port: leave one out.");
+            throw new ArgumentException("LocalTalk and a printer both go on the printer port: leave one out.");
         }
 
         return network;
+    }
+
+    // Before there was more than one printer, the option for the ImageWriter was imageWriter.
+    private static JsonObject PrinterArguments(JsonObject args)
+    {
+        if (args.String("printer") is not null || args.Bool("imageWriter") != true)
+        {
+            return args;
+        }
+
+        JsonObject named = (JsonObject)args.DeepClone();
+        named["printer"] = "imagewriter";
+        return named;
     }
 
     // Puts a LocalTalk box on the printer port and connects it to a cable.

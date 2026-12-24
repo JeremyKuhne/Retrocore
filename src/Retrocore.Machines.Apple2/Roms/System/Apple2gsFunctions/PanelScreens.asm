@@ -38,13 +38,16 @@ WARNING_LINE = 16
 WARNING_LINE = 15
 .endif
 
-;; Moves the cursor to the start of a line of a screen of 40 columns, or of 40 in the middle of 80.
+;; Moves the cursor to the start of a line of a screen of 40 columns, or of 40 in the middle of 80. In ROM 00 it goes to
+;; column X, as from `Column`.
 ;; In: Y = the line
 ;; Keeps: A
 ;; Entry:
 ;;   Column = moves it to column X of the 40
 .proc MoveToLine
+.if ROM_VERSION != 0
     ldx #0
+.endif
 
     ;; Moves it to column X of the 40.
     Column:
@@ -113,6 +116,9 @@ WARNING_LINE = 15
     ;; Prints a line's two sides.
     NextLine:
     phy
+.if ROM_VERSION = 0
+    ldx #0
+.endif
     jsr MoveToLine
     lda #MOUSETEXT_RIGHT_BAR
     jsr CallCharacterOut
@@ -469,8 +475,12 @@ RAM_DISK_UNIT = $8000
     ;; Adds the unit once more.
     NextUnit:
     dey
+.if ROM_VERSION = 0
+    bmi PullPages
+.else
     cpy #$FF
     beq PullPages
+.endif
     lda 1,s
     adc Panel::Bytes
     sta 1,s
@@ -578,9 +588,9 @@ DECIMAL_DIGITS = 5
 .endproc
 
 ;; Finds whether the slots' screen may not be left, and prints a warning for that, or clears its lines. The AppleTalk
-;; network, slot 7's, needs one of the ports: in ROM 01 slots 1, 2 and 7 may not all have their built-in firmware. In
-;; ROM 03 slot 7 or the startup slot may not have AppleTalk without slot 1 or 2, nor may both of those. There this also
-;; clears the flag of a port on the port's own screen.
+;; network, slot 7's, needs one of the ports: in ROM 00 and ROM 01 slots 1, 2 and 7 may not all have their built-in
+;; firmware. In ROM 03 slot 7 or the startup slot may not have AppleTalk without slot 1 or 2, nor may both of those.
+;; There this also clears the flag of a port on the port's own screen.
 ;; Out: carry = set when it may not be left
 .proc CheckPorts
     lda Panel::Screen

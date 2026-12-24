@@ -9,6 +9,7 @@ using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Touki.Text;
 
+using Retrocore.Media.Trs80;
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -220,6 +221,17 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
                 : file with { Address = BinaryPrimitives.ReadUInt16BigEndian(contents[(Ti99Header - 2)..]) };
         }
 
+        if (IsDragonDos(fileSystem))
+        {
+            return contents.Length < DragonDosProgram.HeaderLength
+                ? file
+                : file with
+                {
+                    Address = BinaryPrimitives.ReadUInt16BigEndian(contents[2..]),
+                    ExecutionAddress = BinaryPrimitives.ReadUInt16BigEndian(contents[6..])
+                };
+        }
+
         return IsPrg(file) && contents.Length >= 2
             ? file with { Address = BinaryPrimitives.ReadUInt16LittleEndian(contents) }
             : file;
@@ -244,8 +256,15 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         };
 
         // A Commodore program's contents start with its address, so its bytes load two places before their offsets, and an
-        // Adam's and a TI's with a header.
-        int before = IsAdam(fileSystem) ? AdamHeader : IsTi99(fileSystem) ? Ti99Header : IsPrg(file) ? 2 : 0;
+        // Adam's, a TI's and DragonDOS's with a header.
+        int before = fileSystem switch
+        {
+            _ when IsAdam(fileSystem) => AdamHeader,
+            _ when IsTi99(fileSystem) => Ti99Header,
+            _ when IsDragonDos(fileSystem) => DragonDosProgram.HeaderLength,
+            _ => IsPrg(file) ? 2 : 0
+        };
+
         return loads ? (file.Address ?? 0) - before : 0;
     }
 
@@ -391,6 +410,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsRsDos(string fileSystem) => fileSystem is "RS-DOS" or "Color Computer tape";
 
     /// <summary>
+    ///  Tells whether a file system is the Dragon's DragonDOS, whose programs have a header.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsDragonDos(string fileSystem) => fileSystem == "DragonDOS";
+
+    /// <summary>
     ///  Tells whether a file system keeps the files of a Model 100, whose kinds are their names' extensions.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -434,6 +460,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "Apple Pascal" => IsPascalText(fileSystem, file),
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
+        _ when IsDragonDos(fileSystem) && file.Type is "BASIC" or "machine" => false,
         _ when IsTi99(fileSystem) && !file.Type.StartsWith("DIS/", StringComparison.Ordinal) => false,
         _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
         _ when IsMacintosh(fileSystem) && file.Type.StartsWith("TEXT", StringComparison.Ordinal) => true,
@@ -481,6 +508,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     {
         // Disk BASIC's file starts with $FF and the program's length.
         _ when IsRsDos(fileSystem) => 3,
+        _ when IsDragonDos(fileSystem) => DragonDosProgram.HeaderLength,
 
         // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
         _ when IsLevel2(fileSystem) || IsCpm(fileSystem) => 1,
@@ -514,6 +542,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
             // Disk BASIC's file starts with $FF and the program's length.
             _ when IsRsDos(fileSystem) && file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
+            _ when IsDragonDos(fileSystem) && file.Type == "BASIC" => (BasicDialect.DragonBasic, DragonDosProgram.HeaderLength),
             _ when IsAcorn(fileSystem) && contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
             _ when IsAtari(fileSystem) => (BasicDialect.AtariBasic, 0),
             _ when IsModel100(fileSystem) && file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),

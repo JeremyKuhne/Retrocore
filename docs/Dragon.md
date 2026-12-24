@@ -161,6 +161,9 @@ such a write would run over in the next sector is kept, which a real drive would
 changed disk saves to its image with the header it had, its tracks and sides grown to the disk's, or as `.dsk`, `.jvc` or
 `.dmk` ([`VdkFormat`](../src/Retrocore.Media/Trs80/VdkFormat.cs)). The Color Computer reads and saves them too.
 
+The files of its disks are listed, copied, changed and recovered, and blank ones made, [without the
+machine](DiskImages.md).
+
 ## The ROM sources
 
 The Dragons' ROMs are SDK sources, maintained by hand and byte-identical to the ROMs, which
@@ -192,6 +195,8 @@ list of names of DragonDOS was found, so most of its labels are our own.
 - A disk with two sides that has files on track 20's second side can spoil the first open file's control block.
 - The directory goes wrong past 128 entries: those from the 129th on are read from the wrong place, and the search for
   a free one goes wrong once 130 are in use.
+- `KILL`, `RENAME`, `PROTECT` and `COPY` take a name with no period to have an extension of three spaces, and one that
+  ends in a period to have none. The other commands use `BAS`, `BIN` or `DAT`.
 - `VERIFY ON` reads back only the last track of a write that spans several.
 - `DSKINIT` and a reset spoil `USR9`'s address.
 - `ERL` of a line past 32767 is negative.

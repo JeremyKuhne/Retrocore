@@ -272,7 +272,7 @@ internal static class CodeListing
             "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
-            _ when FilePreview.IsRsDos(fileSystem) => ("M6809", "6809"),
+            _ when FilePreview.IsRsDos(fileSystem) || FilePreview.IsDragonDos(fileSystem) => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
             "FAT12" or "FAT16" => ("M68000", Motorola),
             "CP/M (Altair)" or "CP/M (8-inch)" => ("I8080", "8080"),
@@ -338,6 +338,11 @@ internal static class CodeListing
         if (FilePreview.IsAdam(fileSystem) && file.Address is { } loads && contents.Length > FilePreview.AdamHeader)
         {
             return ([After(FilePreview.AdamHeader, (int)loads)], (int)loads);
+        }
+
+        if (FilePreview.IsDragonDos(fileSystem) && file.Address is { } dragon && contents.Length > DragonDosProgram.HeaderLength)
+        {
+            return ([After(DragonDosProgram.HeaderLength, (int)dragon)], (int?)file.ExecutionAddress);
         }
 
         // The Editor/Assembler's programs have their address in a header too, and start at their first byte.

@@ -79,6 +79,9 @@ internal sealed class FileText
             _dialect = program.Dialect;
             _type = file.Type;
 
+            // Where the program was, which its links are for.
+            if (_family == TextFamily.DragonDos) { _address = (contents[2] << 8) | contents[3]; }
+
             // A TI's has where the console's memory ended in its header.
             if (_family == TextFamily.Ti99 && Ti99Programs.Image(file.Type, contents) is { } image)
             {
@@ -113,7 +116,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Ti99 or TextFamily.Gemdos;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.DragonDos or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Ti99 or TextFamily.Gemdos;
 
         if (!isText)
         {

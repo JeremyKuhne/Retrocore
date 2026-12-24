@@ -424,6 +424,11 @@ public sealed class DesktopOpenFileTests
             session.Host.RomFolders.Should().Equal(ti, mac);
             session.Host.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("MAME's", "it runs the dumps");
             session.Stop();
+
+            // Its settings can change though it runs only on that folder's dumps.
+            MachineChoice roms = new("roms", "ROMs", [new("Dumps", Value: "dumps"), new("Any", Value: "auto")], Default: "auto");
+            session.SetSetting(roms, "dumps");
+            session.SetSetting(roms, "auto");
             session.RemoveRomFolder(ti);
             session.RomFolders.Should().Equal(mac);
         }

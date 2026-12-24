@@ -48,7 +48,7 @@ internal static class LaunchRoms
         args[UserFoldersKey] = new JsonArray([.. folders.Select(folder => (JsonNode)folder)]);
 
     /// <summary>
-    ///  Gets whether a folder holds a machine's dumps, all that a launch would use in place of the SDK's build.
+    ///  Gets whether a folder holds the dumps a launch must have to use it in place of the SDK's build.
     /// </summary>
     /// <param name="args">The machine's launch configuration.</param>
     /// <param name="folder">The folder.</param>
@@ -250,12 +250,11 @@ internal static class LaunchRoms
     /// <param name="args">The launch's arguments.</param>
     /// <param name="variable">The machine's variable, such as <c>RETROCORE_PET_ROMS</c>.</param>
     /// <param name="folder">The folder, as <see cref="Choose"/> or <see cref="Folders"/> gives it.</param>
-    /// <returns>Whether it is named, rather than one of the user's or the cache's.</returns>
+    /// <returns>Whether it is named, rather than only one of the user's or the cache's.</returns>
     internal static bool IsNamed(JsonObject args, string variable, string folder) =>
         NonBlank(args.String("romDirectory")) is not null
             || (NonBlank(Environment.GetEnvironmentVariable(variable)) is { } named
-                && string.Equals(Path.GetFullPath(named), folder, LaunchMedia.PathComparison)
-                && !UserFolders(args).Contains(folder, PathComparer));
+                && string.Equals(Path.GetFullPath(named), folder, LaunchMedia.PathComparison));
 
     /// <summary>
     ///  Loads dumps, turning a chip that is missing or cannot be read into the <see cref="ArgumentException"/> that

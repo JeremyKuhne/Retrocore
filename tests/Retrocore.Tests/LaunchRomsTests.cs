@@ -127,6 +127,8 @@ public sealed class LaunchRomsTests
             Folders(from: null).Should().Equal(empty, first);
             LaunchRoms.IsNamed(args, variable, first).Should().BeTrue();
             LaunchRoms.IsNamed(args, variable, empty).Should().BeFalse();
+            LaunchRoms.WithFolders(args, [first]);
+            LaunchRoms.IsNamed(args, variable, first).Should().BeTrue("the variable names it whether or not the user keeps it");
 
             LaunchRoms.WithFolders(args, [second]);
             args["romDirectory"] = first;

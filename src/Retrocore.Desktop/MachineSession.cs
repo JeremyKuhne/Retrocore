@@ -1172,8 +1172,8 @@ internal sealed class MachineSession : DisposableBase
         HashSet<string> ejected = [.. Host.UnsavedEjected().Select(disk => disk.Drive.Id)];
         List<DeviceState> held = [.. devices.Where(device => device.Media is not null || ejected.Contains(device.Id))];
         if (held.Count == 0) { return []; }
-        using MachineHost now = new(Configuration);
-        using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value));
+        using MachineHost now = new(Configuration, romFolders: RomFolders);
+        using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value), romFolders: RomFolders);
         HashSet<string> gone = [.. now.DeviceStates().Select(device => device.Id)];
         gone.ExceptWith(next.DeviceStates().Select(device => device.Id));
         return [.. held.Where(device => gone.Contains(device.Id))];
@@ -1224,7 +1224,7 @@ internal sealed class MachineSession : DisposableBase
     {
         JsonObject saved = Host.Capture();
         JsonObject changes;
-        using (MachineHost plain = new(Configuration))
+        using (MachineHost plain = new(Configuration, romFolders: Host.RomFolders))
         {
             changes = ChangesFrom(saved, plain.Capture());
         }

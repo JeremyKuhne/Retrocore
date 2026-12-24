@@ -15,7 +15,7 @@ internal static class MachineRoms
     ///  Gets the machines that would run on a folder's ROM files.
     /// </summary>
     /// <param name="folder">The folder to look in.</param>
-    /// <returns>The machines, each of whose own ROMs are all there.</returns>
+    /// <returns>The machines, each of which has the ROMs there that it must have to use the folder.</returns>
     internal static IReadOnlyList<CatalogMachine> In(string folder) =>
     [
         .. MachineCatalog.Machines.Where(machine => LaunchRoms.Holds(

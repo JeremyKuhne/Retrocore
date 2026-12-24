@@ -120,7 +120,8 @@ What prints from each:
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
 - **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
-  With a DMP-100, `PRINT CHR$(9);"K";` stops the card's line feeds.
+  With a DMP-100, `PRINT CHR$(9);"K";` leaves out the card's line feeds after the lines that a program prints, though
+  not after the text screen's.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
   `PRINT CHR$(27);"="` has the printer clear the bit. The DMP-100 passes over such characters.
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs

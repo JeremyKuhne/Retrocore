@@ -221,8 +221,9 @@ commands print the hi-res and text screens. With one of [the printers](Printers.
 `"printer": "fx80"` in the launch itself does the same: it brings a Grappler+ in slot 1, or, with `grapplerCards`, goes on
 the first card that names no `printer`. `printerSpeed`, `printerLayout` and `printerDensity` count for the printers on
 every card the launch puts in. The Centronics and the DMP-100 print only text: the card has no pictures for
-them. The DMP-100 feeds the paper after the card's carriage return and its line feed, which `PRINT CHR$(9);"K";` leaves
-out. Add Card has the card with each printer too. The card's row has two checkboxes for its printer, for full speed and
+them. The DMP-100 feeds the paper after the card's carriage return and again after its line feed, so lines are twice as
+far apart. `PRINT CHR$(9);"K";` leaves the line feeds out of what a program prints, but not out of the text screen that
+the `S` commands print. Add Card has the card with each printer too. The card's row has two checkboxes for its printer, for full speed and
 for Word documents as printed.
 
 A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the

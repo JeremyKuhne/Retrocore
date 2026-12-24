@@ -256,7 +256,7 @@ Apple IIgs's `batteryRam` file; the launch configuration is unchanged. The sessi
 runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
-slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `superSerial` or `superSerialImageWriter`, `grappler` or, with a printer on it, `grapplerMx80`, `grapplerFx80`, `grapplerFx850` or `grapplerCentronics779`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
+slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `superSerial` or `superSerialImageWriter`, `grappler` or, with a printer on it, `grapplerMx80`, `grapplerFx80`, `grapplerFx850`, `grapplerCentronics779` or `grapplerDmp100`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
 left out; the next launch builds it again, while a changed previous build can be kept in [history](#the-media-history).

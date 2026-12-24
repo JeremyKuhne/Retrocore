@@ -32,6 +32,10 @@ public sealed class DeletedFileTests
                 continue;
             }
 
+            // What a Macintosh leaves is in MacDeletedFileTests: Retrocore's own deletion leaves nothing on these images,
+            // which have no tags.
+            if (kind.Id.StartsWith("mac", StringComparison.Ordinal)) { continue; }
+
             kinds++;
             string gone = made.FitName("GONE");
             byte[] contents = Contents(kind.Id == "prodos" ? 132_000 : 40_000, seed: 3);
@@ -144,6 +148,8 @@ public sealed class DeletedFileTests
     [DataRow("prodos", ".po")]
     [DataRow("ldos", ".dmk")]
     [DataRow("cpm-softcard", ".dsk")]
+    [DataRow("mac400", ".dc42")]
+    [DataRow("mac800", ".dc42")]
     public void DamageIsNotRecovered(string id, string extension)
     {
         IEditableVolume made = Made(id, extension);

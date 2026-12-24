@@ -842,7 +842,11 @@ public partial class MacVolumeChangeTests
         return bytes;
     }
 
-    private static void Check(byte[] image)
+    /// <summary>
+    ///  Checks everything that a volume's tables say of each other.
+    /// </summary>
+    /// <param name="image">The volume.</param>
+    internal static void Check(byte[] image)
     {
         if (image[2 * BlockSize] == 0xD2) { CheckMfs(image); } else { CheckHfs(image); }
         Open(image).Problems.Should().BeEmpty();

@@ -245,6 +245,15 @@ internal abstract partial class MacVolume
     // Refuses to change a volume where it isn't certain which blocks are free.
     private void CheckBlocks()
     {
+        if (ProblemOfBlocks() is { } problem)
+        {
+            throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}");
+        }
+    }
+
+    // What has a block that something else has too, or that the volume says is free.
+    private string? ProblemOfBlocks()
+    {
         bool[] used = new bool[AllocationBlocks];
         foreach ((string path, _, IEnumerable<int> blocks) in Owners())
         {
@@ -252,13 +261,14 @@ internal abstract partial class MacVolume
             {
                 if (used[block] || IsFree(block))
                 {
-                    string problem = used[block] ? "something else has too" : "the volume says is free";
-                    throw new InvalidDataException($"The volume is damaged, so it is not changed. {path} has a block that {problem}.");
+                    return $"{path} has a block that {(used[block] ? "something else has too" : "the volume says is free")}.";
                 }
 
                 used[block] = true;
             }
         }
+
+        return null;
     }
 
     // The disk's blocks that an allocation block is.

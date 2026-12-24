@@ -42,6 +42,7 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     private const byte FileThread = 4;
     private const byte ResourceFork = 0xFF;
     private const byte LockedFlag = 1;
+    private const byte HasThreadFlag = 2;
     private const int DirectoryRecordSize = 70;
     private const int FileRecordSize = 102;
     private const int ThreadRecordSize = 46;
@@ -72,6 +73,9 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     // The catalog's key of each file and directory, and each directory's number, by its path.
     private readonly Dictionary<string, byte[]> _keys = [];
     private readonly Dictionary<string, uint> _numbers = [];
+
+    // The numbers of the files and directories, once something has asked.
+    private HashSet<uint>? _taken;
 
     // Whether a tree's file got longer.
     private bool _grew;
@@ -170,13 +174,15 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     ///  Makes the image that a change gives of the changed blocks, or null when they are it.
     /// </param>
     /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
+    /// <param name="tags">The blocks' tags, 12 bytes for each, or nothing.</param>
     /// <returns>The volume.</returns>
     /// <exception cref="InvalidDataException">The blocks don't hold one, or its catalog doesn't read.</exception>
     public static HfsVolume Read(
         ReadOnlySpan<byte> blocks,
         Func<byte[], byte[]>? container = null,
-        TimeProvider? clock = null) => IsVolume(blocks)
-            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System)
+        TimeProvider? clock = null,
+        ReadOnlyMemory<byte> tags = default) => IsVolume(blocks)
+            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System) { Tags = tags }
             : throw new InvalidDataException("The blocks have no HFS volume.");
 
     /// <inheritdoc/>
@@ -312,6 +318,153 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     ///  </para>
     /// </remarks>
     public override uint TagDate => BinaryPrimitives.ReadUInt32BigEndian(Information[70..]);
+
+    /// <inheritdoc/>
+    protected override bool AreTagsDated => false;
+
+    /// <inheritdoc/>
+    protected override uint FirstFile => FirstNumber;
+
+    /// <inheritdoc/>
+    protected override bool HasNumber(uint number) => (_taken ??= [.. Entries.Select(record => NumberOf(record.Data))]).Contains(number);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The File Manager takes a record out of a node by moving those after it over it, so what was at the node's end
+    ///   stays past what it has now: the record itself when it was the last one. Else that is a second copy of the
+    ///   last one, or of its end when it is longer than the record taken out, and it stays when the last one is
+    ///   deleted too. Such a record can be older than the file's last change: of those that have its number the one
+    ///   with the latest date is taken.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<MacDeletedFile> Remnants()
+    {
+        Dictionary<uint, (byte[] Key, byte[] Record, int Place)> found = [];
+        byte[] file = _catalog.File;
+        for (int node = HfsTree.NodeSize; node + HfsTree.NodeSize <= file.Length; node += HfsTree.NodeSize)
+        {
+            for (int at = node + HfsTree.Descriptor; OldFile(file.AsSpan(at, node + HfsTree.NodeSize - at)) is { } length and >= 0; at += 2)
+            {
+                if (length == 0) { continue; }
+                byte[] key = file[(at + 1)..(at + 1 + length)];
+                int start = at + ((1 + length + 1) & ~1);
+                byte[] record = file[start..(start + FileRecordSize)];
+                uint number = NumberOf(record);
+                if (number < FirstNumber || HasNumber(number)) { continue; }
+                if (!found.TryGetValue(number, out (byte[], byte[] Record, int) other) || Modified(other.Record) <= Modified(record))
+                {
+                    found[number] = (key, record, at);
+                }
+            }
+        }
+
+        Dictionary<uint, string> directories = _numbers.ToDictionary(directory => directory.Value, directory => directory.Key);
+        foreach ((uint number, (byte[] key, byte[] record, int place)) in found.OrderBy(entry => entry.Value.Place))
+        {
+            string? directory = directories.GetValueOrDefault(ParentOf(key));
+            const string Lost = "The directory that it was in is gone, so it comes back in the volume's root.";
+            const string Other = "By their tags, some of its blocks were last written for something else, so its contents may be that.";
+            bool isWhole = true;
+            bool isOverwritten = false;
+            MacDeletedFork data = Fork(26, DataExtents, isResource: false);
+            MacDeletedFork resources = Fork(36, ResourceExtents, isResource: true);
+            ReadOnlyMemory<byte> finder = record.AsMemory(4, 16);
+            string? doubt = isOverwritten ? Other : null;
+            if (directory is null) { doubt = doubt is null ? Lost : $"{Lost} {doubt}"; }
+            isWhole &= !data.Blocks.Intersect(resources.Blocks).Any();
+            DeletedFile? listed = isWhole
+                ? Listed(directory ?? "", MacText.Read(key.AsSpan(CatalogKeySize)), number, finder.Span, data.Length, place, doubt)
+                : null;
+
+            yield return new(
+                listed,
+                directory ?? "",
+                number,
+                finder,
+                BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(44)),
+                Modified(record),
+                data,
+                resources,
+                record);
+
+            // The extents tree has nothing of a fork's runs after the first three any more.
+            MacDeletedFork Fork(int lengths, int extents, bool isResource)
+            {
+                uint length = BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(lengths));
+                uint allocated = BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(lengths + 4));
+                int[] blocks = [.. BlocksOf(Runs(record.AsSpan(extents))).Where(block => block < _count)];
+                MacDeletedFork fork = new(length, blocks);
+                isWhole &= length <= allocated
+                    && (long)_size * blocks.Length == allocated
+                    && blocks.Distinct().Count() == blocks.Length;
+
+                isOverwritten |= IsOverwritten(number, isResource, fork);
+
+                return fork;
+            }
+        }
+
+        static uint Modified(byte[] record) => BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(48));
+    }
+
+    // The length of a key that has a file's record after it, 0 when there is none here, or null when there is no room for
+    // one.
+    private static int? OldFile(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < CatalogKeySize + 2 + FileRecordSize) { return null; }
+        int length = bytes[0];
+        int start = (1 + length + 1) & ~1;
+        return length is > CatalogKeySize and <= LongestCatalogKey
+            && bytes[1] == 0
+            && bytes[CatalogKeySize] == length - CatalogKeySize
+            && start + FileRecordSize <= bytes.Length
+            && bytes[start] == FileRecord
+            && bytes[start + 1] == 0
+                ? length
+                : 0;
+    }
+
+    /// <inheritdoc/>
+    protected override void Restore(MacDeletedFile file, byte[] name)
+    {
+        byte[] record = file.Record?.ToArray() ?? new byte[FileRecordSize];
+        record[0] = FileRecord;
+
+        // A file's thread was deleted with it.
+        record[2] &= unchecked((byte)~HasThreadFlag);
+        file.FinderInfo.CopyTo(record.AsMemory(4));
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(20), file.Number);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(44), file.Created);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(48), file.Modified);
+        Fork(file.Data, 0, 26, DataExtents);
+        Fork(file.Resources, ResourceFork, 36, ResourceExtents);
+        _catalog.Add(CatalogKey(_numbers[file.Directory], name), record);
+        Count(file.Directory, isDirectory: false, 1);
+        uint next = BinaryPrimitives.ReadUInt32BigEndian(Information[30..]);
+        BinaryPrimitives.WriteUInt32BigEndian(Information[30..], Math.Max(next, file.Number + 1));
+
+        void Fork(MacDeletedFork fork, byte kind, int lengths, int extents)
+        {
+            List<(int First, int Count)> runs = [];
+            foreach (int block in fork.Blocks)
+            {
+                if (runs.Count != 0 && runs[^1].First + runs[^1].Count == block)
+                {
+                    runs[^1] = (runs[^1].First, runs[^1].Count + 1);
+                }
+                else
+                {
+                    runs.Add((block, 1));
+                }
+            }
+
+            foreach ((int First, int Count) run in runs) { SetUsed(run, used: true); }
+            BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(lengths), fork.Length);
+            BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(lengths + 4), (uint)fork.Blocks.Count * _size);
+            PutAllRuns(record.AsSpan(extents), kind, file.Number, runs);
+        }
+    }
 
     /// <inheritdoc/>
     /// <remarks>

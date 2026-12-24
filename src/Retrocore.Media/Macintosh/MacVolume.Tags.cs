@@ -12,6 +12,11 @@ internal abstract partial class MacVolume
     public abstract uint TagDate { get; }
 
     /// <summary>
+    ///  Gets whether those four bytes are a time.
+    /// </summary>
+    protected abstract bool AreTagsDated { get; }
+
+    /// <summary>
     ///  Gets the disk's blocks that have the volume's own tables, besides those that are a file's.
     /// </summary>
     protected abstract IEnumerable<int> Tables { get; }

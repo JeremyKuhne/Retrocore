@@ -201,7 +201,8 @@ public static class MediaRecognizer
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
-            if (MacDisk(data, "DiskCopy 4.2", ReplaceTagged) is { } macintosh) { return [macintosh]; }
+            byte[] tags = copy.Tags.ToArray();
+            if (MacDisk(data, "DiskCopy 4.2", ReplaceTagged, tags) is { } macintosh) { return [macintosh]; }
             return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
 
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
@@ -312,10 +313,14 @@ public static class MediaRecognizer
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
-    private static MediaReading? MacDisk(byte[] blocks, string format, Func<byte[], byte[]> container)
+    private static MediaReading? MacDisk(
+        byte[] blocks,
+        string format,
+        Func<byte[], byte[]> container,
+        ReadOnlyMemory<byte> tags = default)
     {
         List<string> notes = [];
-        return Macintosh.MacDisk.Read(blocks, notes, container) is { } volumes && volumes.Count + notes.Count != 0
+        return Macintosh.MacDisk.Read(blocks, notes, container, tags) is { } volumes && volumes.Count + notes.Count != 0
             ? new(format, volumes, notes)
             : null;
     }

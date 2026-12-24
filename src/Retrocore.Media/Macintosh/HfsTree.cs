@@ -33,7 +33,12 @@ internal sealed class HfsTree
     private const byte LeafNode = 0xFF;
     private const byte IndexNode = 0;
     private const byte MapNode = 2;
-    private const int Descriptor = 14;
+
+    /// <summary>
+    ///  The bytes that a node starts with, before its records.
+    /// </summary>
+    internal const int Descriptor = 14;
+
     private const int KindAt = 8;
     private const int LevelAt = 9;
     private const int CountAt = 10;

@@ -60,7 +60,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Atari ST's TOS 1.04 (`src/Retrocore.Machines.AtariST/Roms/Tos*.asm`) | Written in the style: the whole ROM | [AtariStTos.md](AtariStTos.md) |
 | The Macintosh Plus's ROM, revision 3, and 1 and 2 by a switch (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Written in the style: the whole ROM, with its drivers, definition procedures and packages | [MacPlusRom.md](MacPlusRom.md) |
 | The Macintosh 128K's and 512K's ROM, one source with a switch (`src/Retrocore.Machines.Macintosh/Roms/Rom64K*.asm`) | Written in the style: the whole ROM | [Mac64KRom.md](Mac64KRom.md) |
-| The Macintosh SE's and SE FDHD's ROMs, with the Plus's files where they are mostly the same (`src/Retrocore.Machines.Macintosh/Roms/SeRom*.asm`), and its Apple Desktop Bus transceiver's firmware (`AdbTransceiver.asm`) | Written in the style: both whole ROMs and the firmware | [MacSeRom.md](MacSeRom.md) |
+| The Macintosh SE's, SE FDHD's and Classic's ROMs, with the Plus's files where they are mostly the same (`src/Retrocore.Machines.Macintosh/Roms/SeRom*.asm`), and its Apple Desktop Bus transceiver's firmware (`AdbTransceiver.asm`) | Written in the style: all three ROMs, the Classic's but for the startup disk in it, and the firmware | [MacSeRom.md](MacSeRom.md) |
 | The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
 | The TI-99/4A's console GROM 0 (`src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`), in GPL | Written in the style | [Ti99Monitor.md](Ti99Monitor.md) |
 | The TI-99/4A's console GROMs 1 and 2, TI BASIC (`src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`), in GPL | Written in the style | [Ti99Basic.md](Ti99Basic.md) |

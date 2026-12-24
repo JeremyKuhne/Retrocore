@@ -14,6 +14,25 @@ WarmStart = $0CFC
 ;; What <WarmStart> holds: the letters WLSC.
 WARM_START = 'W' << 24 | 'L' << 16 | 'S' << 8 | 'C'
 
+;; What computer this is, a byte that the Macintosh Classic's ROM sets to <CLASSIC_BOX>. The Macintosh SE's ROM leaves
+;; it alone.
+BoxFlag = $0CB3
+
+;; What <BoxFlag> has in a Macintosh Classic.
+CLASSIC_BOX = 11
+
+.if CLASSIC_ROM
+;; The address of the Macintosh Classic's <ComputerInfo>, and copies of two longs of it, which programs of later years
+;; look at. The Macintosh SE's ROM leaves all three alone.
+ComputerInfoAddress = $0DD8
+
+;; The copy of <ComputerField::ADDRESS_FLAGS>.
+AddressFlags = $0DD0
+
+;; The copy of <ComputerField::ROM_FLAGS>.
+RomFlags = $0DD4
+.endif
+
 ;; The address of the Apple Desktop Bus's <AdbVariable>.
 AdbVariables = $0CF8
 

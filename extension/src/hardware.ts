@@ -157,7 +157,7 @@ const addedHardwareOptions = [
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
-    "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks",
+    "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed"
 ] as const;
 

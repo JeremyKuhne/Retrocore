@@ -733,7 +733,7 @@ internal static class OffMachine
             DebugMachines.Mac128K
                 or DebugMachines.Mac512K
                 or DebugMachines.MacPlus
-                or DebugMachines.MacSE => MacDebugTarget.Launch(args),
+                or DebugMachines.MacSE => MacDebugTarget.Launch(args, connects: false),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args, connects: false),

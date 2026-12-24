@@ -256,6 +256,11 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
         Scc.Transmitted = Transmit;
+        Scc.SdlcTransmitted = (channelB, unit, value) =>
+        {
+            if (channelB) { LocalTalk?.Send(unit, value); }
+        };
+
         if (!_isSE)
         {
             Via.CB1 = true;
@@ -309,14 +314,36 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Connects an ImageWriter to the printer port, whose handshake line is then the printer's DTR.
     /// </summary>
-    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    /// <exception cref="InvalidOperationException">There is something on the port already.</exception>
     public void ConnectImageWriter()
     {
-        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        CheckPrinterPortIsFree();
         ImageWriter printer = new((long)MacintoshMachine.ClocksPerSecond);
         printer.ReadyChanged = () => PrinterPort.FarEndReady = printer.IsReady;
         PrinterPort.Transmitted = printer.Receive;
         ImageWriter = printer;
+    }
+
+    /// <summary>
+    ///  Gets the LocalTalk box on the printer port, or null without one (see <see cref="ConnectLocalTalk"/>).
+    /// </summary>
+    public LocalTalkBox? LocalTalk { get; private set; }
+
+    /// <summary>
+    ///  Connects the printer port to a LocalTalk cable.
+    /// </summary>
+    /// <param name="cable">The cable.</param>
+    /// <exception cref="InvalidOperationException">There is something on the port already.</exception>
+    public void ConnectLocalTalk(ILocalTalkCable cable)
+    {
+        CheckPrinterPortIsFree();
+        LocalTalk = new(Scc, channelB: true, MacintoshMachine.ClocksPerSecond, cable);
+    }
+
+    private void CheckPrinterPortIsFree()
+    {
+        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        if (LocalTalk is not null) { throw new InvalidOperationException("The printer port has a LocalTalk box."); }
     }
 
     /// <summary>
@@ -542,6 +569,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         int elapsed = (int)Math.Min(clock - Scc.Now, int.MaxValue);
         Scc.RunTo(clock);
+        LocalTalk?.RunTo(clock);
         ModemPort.Sender.Advance(elapsed);
         PrinterPort.Sender.Advance(elapsed);
         ImageWriter?.Advance(elapsed);

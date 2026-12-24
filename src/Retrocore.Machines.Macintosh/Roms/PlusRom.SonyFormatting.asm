@@ -568,7 +568,7 @@ FormatSpeedLimits:
 .endproc
 
 ;; Moves the heads to a track, as <GoToTrack> does, but only returns when they are there.
-;; In: d6 = the track, a word
+;; In: d6 = the track, a word, in the Macintosh Classic's ROM a1 = <DiskVariables>
 .proc GoToTrackNow
     .if FDHD_ROM
     lea [Far::GoToTrack,pc],a0
@@ -577,19 +577,32 @@ FormatSpeedLimits:
     .endif
 
     ;; Calls a routine that waits, and only returns when it is done.
-    ;; In: a0 = the routine
+    ;; In: a0 = the routine, in the Macintosh Classic's ROM a1 = <DiskVariables>
     Run:
+    .if CLASSIC_ROM
+    subq.b #1,[DiskVariable::BUSY,a1]
+    .else
     clr.b [DriverError].w
+    .endif
 
     ; The routine returns the first time that it waits. What comes later is called by the Time Manager.
     bsr Call
     WaitForEnd:
+    .if CLASSIC_ROM
+    cmpi.b #$FF,[DiskVariable::BUSY,a1]
+    bne WaitForEnd
+    rts
+    Call:
+    jsr [a0]
+    st [DiskVariable::BUSY,a1]
+    .else
     tst.b [DriverError].w
     beq WaitForEnd
     rts
     Call:
     jsr [a0]
     st [DriverError].w
+    .endif
     rts
 .endproc
 

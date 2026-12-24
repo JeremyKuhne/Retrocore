@@ -228,11 +228,32 @@ internal sealed class MfsVolume : MacVolume
     /// <inheritdoc/>
     protected override void MarkTables(SectorMapBuilder map)
     {
-        int end = MapStart + (((_count * 3) + 1) / 2);
-        IEnumerable<int> tables = Enumerable.Range(InformationStart / BlockSize, (end + BlockSize - 1 - InformationStart) / BlockSize);
-        foreach (int block in tables.Concat(Enumerable.Range(_directory, _directoryBlocks)))
+        foreach (int block in Tables) { map.Mark(block, SectorKind.Directory); }
+    }
+
+    /// <inheritdoc/>
+    public override uint TagDate => Now;
+
+    /// <inheritdoc/>
+    protected override IEnumerable<int> Tables
+    {
+        get
         {
-            map.Mark(block, SectorKind.Directory);
+            // The directory doesn't always follow the information and the map at once: it can be among the files' blocks.
+            int end = MapStart + (((_count * 3) + 1) / 2);
+            return Enumerable.Range(InformationStart / BlockSize, (end + BlockSize - 1 - InformationStart) / BlockSize)
+                .Concat(Enumerable.Range(_directory, _directoryBlocks));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override IEnumerable<(uint File, bool IsTable, bool IsResource, IEnumerable<int> Blocks)> TaggedForks()
+    {
+        foreach (int entry in _entries.Values)
+        {
+            uint number = BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry + 18));
+            yield return (number, false, false, Chain(entry + 22).Select(block => block - FirstNumber));
+            yield return (number, false, true, Chain(entry + 32).Select(block => block - FirstNumber));
         }
     }
 

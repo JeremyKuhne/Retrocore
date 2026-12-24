@@ -40,7 +40,8 @@ internal sealed partial class MacDebugTarget
     ///  and the SE's second internal one, which <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI
     ///  hard disks in <c>hardDisks</c>, by their IDs from 0, Apple's Hard Disk 20s on the external drive port of all
     ///  but the 128K in <c>hd20Disks</c>, in their order there, an ImageWriter on the printer port with
-    ///  <c>imageWriter</c>, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
+    ///  <c>imageWriter</c>, or LocalTalk there with <c>localTalk</c>, <c>computer</c> or <c>network</c> for what its
+    ///  cable reaches, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
     ///  sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and the <c>sound</c>,
     ///  <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
@@ -51,14 +52,19 @@ internal sealed partial class MacDebugTarget
     ///   transceiver's firmware, in <c>romDirectory</c>, <c>RETROCORE_MAC_ROMS</c> or the cache's
     ///   <c>mac-roms/extract</c> folder, each in the folder or its set's. <c>roms</c> can also have it built
     ///   from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or <c>SeRom.asm</c>, the last with
-    ///   <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses. The SDK
-    ///   has no source of the Macintosh Classic's, which always needs its set.
+    ///   <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses. The SDK's
+    ///   build of the Macintosh Classic's has no startup disk in it, which is Apple's system.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
+    /// <param name="connects">
+    ///  Whether LocalTalk's cable is connected; a machine that is off doesn't open the network.
+    /// </param>
     /// <returns>The target, stopped where the 68000's reset exception enters the ROM.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
-    internal static MacDebugTarget Launch(JsonObject args)
+    /// <exception cref="ArgumentException">
+    ///  An argument is wrong, a dump is missing or the network can't be opened.
+    /// </exception>
+    internal static MacDebugTarget Launch(JsonObject args, bool connects = true)
     {
         MacModel model = ModelOf(args.String("machine"), args.String("model"));
         int memory = args.Int("ramKilobytes") ?? model.RamSize / 1024;
@@ -68,6 +74,7 @@ internal sealed partial class MacDebugTarget
             throw new ArgumentException($"The {model.Name}'s ramKilobytes is {sizes}, not {memory}.");
         }
 
+        bool? localTalk = LocalTalkNetwork(args);
         (byte[] rom, byte[] transceiver, AssemblyResult? built) = ChooseRom(args, model);
         MacintoshMachine machine = new(model, rom, memory * 1024, transceiver);
         MacDrives drives = machine.Bus.Drives;
@@ -111,7 +118,7 @@ internal sealed partial class MacDebugTarget
 
         if (args.Bool("imageWriter") == true) { machine.Bus.ConnectImageWriter(); }
 
-        MacDebugTarget target = new(machine) { BuiltRom = built };
+        MacDebugTarget target = new(machine) { BuiltRom = built, _localTalkNetwork = localTalk };
         if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         machine.Bus.RealTimeClock.Seconds = unchecked((uint)(long)(time - s_epoch).TotalSeconds);
@@ -120,6 +127,9 @@ internal sealed partial class MacDebugTarget
         // The 68000 powers up at a boundary, with its reset exception to take.
         machine.Step();
         target.ToBoundary();
+
+        // Last, so that nothing after it can fail with the cable open.
+        if (connects && localTalk is { } network) { target.ConnectLocalTalk(network); }
         return target;
     }
 
@@ -196,12 +206,6 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
-                if (model.IsClassic)
-                {
-                    throw new MissingRomsException(
-                        $"The SDK has no source of the {model.Name}'s ROM; romDirectory needs {needed}.");
-                }
-
                 string? sources = args.FullPath("sdkRoms");
                 AssemblyResult built = BuildRom(model, sources);
                 byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];

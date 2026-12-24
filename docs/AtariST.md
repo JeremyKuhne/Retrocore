@@ -234,7 +234,8 @@ and the Desktop.
   moves them, and their joysticks aren't on the host's keys.
 - **The STE's bass and treble:** the LMC1992 keeps what a program sets, and the sound doesn't change. The filters
   after the sampled sound's converters aren't there either. National's data sheet for the chip hasn't been found.
-- **LocalTalk and the synchronous modes** of the Mega STE's Z8530, and the synchronous format of every model's 68901.
+- **LocalTalk** at the Mega STE's Z8530, its synchronous modes other than SDLC, and the synchronous format of every
+  model's 68901.
 - **Cards in the Mega STE's VME slot**, and a 68881 in its socket.
 - **Bits 3 to 7 of the STacy's `$FF827E`**, whose use its schematic doesn't show.
 - **The ST Book**, which [waits for its ROM](#the-st-book).

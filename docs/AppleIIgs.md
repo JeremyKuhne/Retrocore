@@ -209,8 +209,8 @@ The protocols of the AppleTalk network, which a program calls through `$E11014` 
 server, are [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm):
 `$1C00`-`$3DFF` of ROM 01's bank `$FF`, and `$D8F0`-`$FFFF` of ROM 03's bank `$FD`. [Its
 log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do not say, and
-Apple's bugs. The calls run on the emulated machine, but it has no other nodes: the serial chip does not receive the
-network's packets.
+Apple's bugs. The calls run on the emulated machine, but it has no other nodes: its ports have no place for a LocalTalk
+box yet.
 
 ## The sound tools
 

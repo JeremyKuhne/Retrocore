@@ -64,10 +64,33 @@ SetIcons:
 
 .endscope
 
+.if CLASSIC_ROM
+;; The jumps of the first part to what the Macintosh Classic's driver does otherwise, after the driver's second part.
+.scope ClassicFar
+
+;; Goes to <::FindOwnSpeed>.
+FindOwnSpeed:
+    jmp [ClassicCalls::FindOwnSpeed].l
+
+;; Goes to <::StoreSpeed>.
+StoreSpeed:
+    jmp [ClassicCalls::StoreSpeed].l
+
+;; Goes to <::ChooseInternal>.
+ChooseInternal:
+    jmp [ClassicCalls::ChooseInternal].l
+
+.endscope
+
+    ; What the jumps have left of the initials of the ROM's makers.
+    .byte "SWC GGD LAK JSP "
+    .res 2
+.else
 ;; The initials of the ROM's makers.
 DriverInitials:
     .byte "SWC GGD LAK JSP "
     .res 20
+.endif
 
 ;; Where the driver's second part goes to routines of this one.
 .scope FirstPart
@@ -136,7 +159,18 @@ EndDiskCall:
 MeanSpeed:
     bra.w MeasureAt::MeanSpeed
 
+.if CLASSIC_ROM
+;; Goes to <ForgetCachedTrack>, for the Macintosh Classic's calibration.
+ForgetTrack:
+    bra.w ForgetCachedTrack
+.endif
+
 .endscope
 
+.if CLASSIC_ROM
+    ; Nothing here goes to these.
+    .res 12
+.else
     ; Nothing here goes to these.
     .res 16
+.endif

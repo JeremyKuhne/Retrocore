@@ -277,8 +277,8 @@ What it reuses:
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
   `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `hd20Disks`, `disks`, `externalDrive`,
-  `upperDrive`, `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM
-  and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+  `upperDrive`, `parameterMemory`, `time`, `imageWriter`, `localTalk` and `sound` options, breakpoints and the call
+  stack in the ROM and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
 - **The Hard Disk 20** (phase 8): `MacHardDisk20`, on the external drive port of all but the 128K, with others and the
   floppy drive after it, from [16] and the driver in the Plus's ROM. The Finder initializes it, the 512K enhanced, the
   Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
@@ -288,7 +288,8 @@ What it reuses:
   MAME's `macsefd` set or the SDK's build of its ROM, 91% of which is the SE's. The ROM starts System 6.0.8 from 800K
   and 1.4 MB disks and from a Hard Disk 20, and the Finder initializes a 1.4 MB disk and copies a System Folder to it
   (`MacSEFdhdTests`).
-- **The Macintosh Classic** (phase 8): another `model` of `macse`, `classic`, on MAME's `macclasc` set. Its board is the
+- **The Macintosh Classic** (phase 8): another `model` of `macse`, `classic`, on MAME's `macclasc` set or the
+  SDK's build of its ROM. Its board is the
   SE's design with the SWIM, one drive inside and no slot [39]. The ROM tells it by a VIA line, PA3, that reads 0. The
   bytes that set a 400K drive's speed on the first models set the screen's brightness [39]. The ROM starts System 6.0.8
   from 800K and 1.4 MB disks, and the disk that is in the ROM with Command, Option, X and O held (`MacClassicTests`).
@@ -330,6 +331,11 @@ What it reuses:
   the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
   writes and deletes among them is right too (`MacVolumeChangeTests`). A new disk has the same tables as the Systems'
   own Disk Initialization Package writes.
+- **LocalTalk** (phase 8): the SCC's SDLC mode in `Scc8530`, from Zilog's manual, and `LocalTalkBox`, which other
+  machines can use, on the printer port, with a cable over UDP in LToUDP's format (`LocalTalkUdpCable`). The `.MPP`
+  drivers in the ROMs of the Plus, the SE and the Classic open, two that want the same node number get their own, and
+  they find each other's names. The Classic's ROM starts from a server that the tests have (`Scc8530SdlcTests`,
+  `LocalTalkBoxTests`, `MacLocalTalkTests`).
 - **The ImageWriter** (phase 6): `ImageWriter`, a chip-level device of `Retrocore.Machines.Chips` that other machines
   can use, from Apple's *ImageWriter User's Manual, Part I: Reference* [36]: its commands, its speed, its handshake, and
   its characters read dot by dot from appendix D. MacWrite of 1984 prints on it in each quality, and so does the
@@ -342,7 +348,10 @@ What it reuses:
   same way (`Mac64KRomSourceTests`; [log](../conversions/Mac64KRom.md)).
 - **The SE's and SE FDHD's ROMs as source** (phases 7 and 8): `SeRom.asm` has all of both, and `AdbTransceiver.asm` its transceiver's
   firmware, byte for byte, checked and used in the same way (`MacSeRomSourceTests`;
-  [log](../conversions/MacSeRom.md)). With it, every model but the Classic runs without dumps.
+  [log](../conversions/MacSeRom.md)). With it, both run without dumps.
+- **The Classic's ROM as source** (phase 8): `SeRom.asm` with `CLASSIC_ROM` has it but for the startup disk in it, which
+  is Apple's system software, and the sums over that. It launches without a dump, only that disk needs one
+  (`MacSeRomSourceTests`, `MacClassicTests`; [log](../conversions/MacSeRom.md#the-classics-rom)).
 - **The clients:** every model is in the extension's and the Desktop's catalogs and can be a project's machine, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).
@@ -468,21 +477,20 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 6. Media and software
 
 - MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
-  with the map, the check, the repairs and the new 400K, 800K and 1.4 MB disks that other systems' have, built. Not
-  built: new tags for the blocks of a DiskCopy image that change, and recovering deleted files.
+  with the map, the check, the repairs and the new 400K, 800K and 1.4 MB disks that other systems' have, built. The
+  blocks of a DiskCopy image that change get new tags. Not built: recovering deleted files.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
 - The serial ports in the clients as more than files, built: a terminal, and an ImageWriter on the printer port.
 
 ### 7. ROM sources
 
-Done: the ROM of every model but the Classic is there as native source, byte for byte (see the progress above), and with
-a switch the Plus's revisions 1 and 2, which a launch doesn't offer.
+Done: the ROM of every model is there as native source, byte for byte but for the Classic's startup disk (see the
+progress above), and with a switch the Plus's revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
-- LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
-- The Macintosh Classic's ROM as native source: a good part of its first half is the SE FDHD's.
+- The 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

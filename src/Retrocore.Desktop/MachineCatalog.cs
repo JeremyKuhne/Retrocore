@@ -1467,17 +1467,31 @@ internal static class MachineCatalog
     };
 
     /// <summary>
+    ///  Gets the model a launch configuration's machine is, as the debug host reads it: <c>model4</c> is a Model III's
+    ///  <c>4</c>, as <c>trs80-model4</c> without a model is.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <returns>The model, or an empty string for a machine without one.</returns>
+    internal static string Model(JsonObject configuration)
+    {
+        string machine = Text(configuration["machine"]) ?? "";
+        string named = Text(configuration["model"])
+            ?? (s_aliases.TryGetValue(machine, out (string Machine, string Model) alias) ? alias.Model : "");
+
+        return s_models.TryGetValue(Kind(machine), out Dictionary<string, string>? models) && models.TryGetValue(named, out string? known)
+            ? known
+            : named;
+    }
+
+    /// <summary>
     ///  Gets the catalog machine a launch configuration starts, as the debug host reads its machine, model and rom.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <returns>The machine, or null for one the catalog lacks.</returns>
     internal static CatalogMachine? Find(JsonObject configuration)
     {
-        string machine = Text(configuration["machine"]) ?? "";
-        (string Machine, string Model)? alias = s_aliases.TryGetValue(machine, out (string, string) found) ? found : null;
-        string kind = alias?.Machine ?? machine;
-        string named = Text(configuration["model"]) ?? alias?.Model ?? "";
-        string model = s_models.TryGetValue(kind, out Dictionary<string, string>? models) && models.TryGetValue(named, out string? known) ? known : named;
+        string kind = Kind(Text(configuration["machine"]) ?? "");
+        string model = Model(configuration);
 
         // The Model I and the Model III choose Level I or Level II BASIC by their rom.
         bool roms = kind is "trs80-model1" or "trs80-model3";
@@ -1533,10 +1547,11 @@ internal static class MachineCatalog
             changed["printer"] = Node(value);
             foreach (MachineChoice setting in s_printerSettings)
             {
+                // A Grappler+'s own printer keeps them.
                 if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }
             }
 
-            if (HasPrinter(changed))
+            if (!Equals(value, objB: "none"))
             {
                 foreach (string board in s_printerBoards)
                 {
@@ -1647,14 +1662,26 @@ internal static class MachineCatalog
         configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
 
     /// <summary>
-    ///  Gets whether a launch configuration connects a printer.
+    ///  Gets whether a launch configuration connects a printer, to the machine or to a Grappler+.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it does.</returns>
-    internal static bool HasPrinter(JsonObject configuration) => Text(configuration["printer"]) is not (null or "none");
+    internal static bool HasPrinter(JsonObject configuration) => Printers(configuration).Any();
+
+    // The printers that a launch configuration connects, to the machine and to its Grappler+ cards, which can also name
+    // only a kind of printer.
+    private static IEnumerable<string> Printers(JsonObject configuration)
+    {
+        if (Text(configuration["printer"]) is { } own and not "none") { yield return own; }
+        if (configuration["grapplerCards"] is not JsonArray cards) { yield break; }
+        foreach (JsonObject card in cards.OfType<JsonObject>())
+        {
+            if (Text(card["printer"]) is { } id && PrinterModel.Find(id) is not null) { yield return id; }
+        }
+    }
 
     /// <summary>
-    ///  Gets whether a setting matters with the printer that a launch configuration connects: one of a printer's own
+    ///  Gets whether a setting matters with the printers that a launch configuration connects: one of a printer's own
     ///  only with a printer that has it.
     /// </summary>
     /// <param name="choice">The setting.</param>
@@ -1662,7 +1689,7 @@ internal static class MachineCatalog
     /// <returns>True when it does.</returns>
     internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
         !choice.NeedsPrinter
-            || (HasPrinter(configuration) && (choice.OnlyPrinter is null || choice.OnlyPrinter == Text(configuration["printer"])));
+            || Printers(configuration).Any(printer => choice.OnlyPrinter is null || choice.OnlyPrinter == printer);
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

@@ -90,6 +90,22 @@ export const cards: Card[] = [
         args: { action: "addGrappler" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Epson MX-80", detail: "PR# prints, and Record saves the pages: PDF, Word or text",
+        args: { action: "addGrappler", printer: "mx80" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Epson FX-80", detail: "Also with proportional letters and finer pictures",
+        args: { action: "addGrappler", printer: "fx80" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif",
+        args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
+        args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },

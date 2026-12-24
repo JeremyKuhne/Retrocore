@@ -12,6 +12,7 @@ namespace Retrocore.Hosting;
 ///  A dot matrix printer that a launch can connect, and that can print a file again.
 /// </summary>
 /// <param name="Id">What the <c>printer</c> option calls it.</param>
+/// <param name="Name">What its device is called.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
 /// <param name="Create">
@@ -20,6 +21,7 @@ namespace Retrocore.Hosting;
 /// </param>
 internal sealed record PrinterModel(
     string Id,
+    string Name,
     IReadOnlyList<PrinterFont> Fonts,
     Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
     Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create)
@@ -31,6 +33,7 @@ internal sealed record PrinterModel(
     [
         new(
             "mx80",
+            "Epson MX-80",
             Mx80Printer.Fonts,
             (port, switches) => new Mx80Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
             {
@@ -39,10 +42,11 @@ internal sealed record PrinterModel(
                 KeepsLines = switches.KeepsLines
             },
             (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
-        Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850),
+        Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
+        Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
             "centronics779",
+            "Centronics 779",
             Centronics779Printer.Fonts,
             (port, switches) => new Centronics779Printer(
                 port.TicksPerSecond,
@@ -65,6 +69,14 @@ internal sealed record PrinterModel(
     internal static PrinterModel? Find(string id) => All.FirstOrDefault(model => model.Id == id);
 
     /// <summary>
+    ///  Finds which printer a connected one is.
+    /// </summary>
+    /// <param name="printer">The connected printer, or null.</param>
+    /// <returns>The printer, or null when it is none of these.</returns>
+    internal static PrinterModel? Of(IParallelPrinter? printer) =>
+        printer is null ? null : All.FirstOrDefault(model => model.Name == printer.Device.Info.Name);
+
+    /// <summary>
     ///  Finds one of the printer's fonts.
     /// </summary>
     /// <param name="face">Its <see cref="FaceId"/>.</param>
@@ -79,8 +91,9 @@ internal sealed record PrinterModel(
     internal static string FaceId(PrinterFont font) =>
         font.Family[(font.Family.IndexOf(' ') + 1)..].Replace(' ', '-').ToLowerInvariant();
 
-    private static PrinterModel Fx(string id, FxPrinterModel model) => new(
+    private static PrinterModel Fx(string id, string name, FxPrinterModel model) => new(
         id,
+        name,
         FxPrinter.Fonts,
         (port, switches) => new FxPrinter(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
         {

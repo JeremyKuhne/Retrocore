@@ -208,8 +208,8 @@ internal sealed class MediaWindow : Window
             KeyDownEvent,
             (_, e) =>
             {
-                if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
-                ZoomAsked?.Invoke(this, level);
+                if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } zoom) { return; }
+                ZoomAsked?.Invoke(this, zoom);
                 e.Handled = true;
             },
             RoutingStrategies.Tunnel);
@@ -219,7 +219,7 @@ internal sealed class MediaWindow : Window
             (_, e) =>
             {
                 if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
-                ZoomAsked?.Invoke(this, _settings.Zoom + Math.Sign(e.Delta.Y));
+                ZoomAsked?.Invoke(this, _settings.NextZoom(larger: e.Delta.Y > 0));
                 e.Handled = true;
             },
             RoutingStrategies.Tunnel);
@@ -265,7 +265,7 @@ internal sealed class MediaWindow : Window
     internal event EventHandler<string>? ImageWritten;
 
     /// <summary>
-    ///  Raised with a zoom level asked for here, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
+    ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
     /// </summary>
     internal event EventHandler<int>? ZoomAsked;
 

@@ -236,7 +236,10 @@ A library is a folder of images, organized however its owner likes, with one `li
   as `Images` would beside screen pictures Retrocore saves. The folders inside it are the user's.
 - **Names are unique.** A library's name is how machines refer to it; two libraries of one name are reported and the
   second is not used until one is renamed. Each data folder's `Software\` is named for its data folder when it is not the
-  default one.
+  default one. Making another folder the default writes both libraries' names into their `library.retrocore`
+  first, so machines still find their disks. A `Software\` made in the new default later is named for its folder while
+  the old one is still called Software, or by its full path where another data folder's library has that name. A folder
+  whose library is there but not used, as another has its name, can't become the default.
 - **ROM libraries** are libraries of ROM dumps (`"kind": "roms"`), found by SHA-256. A machine needing a dump looks in
   them before `RETROCORE_CACHE`; a launch's explicit paths still win.
 
@@ -248,7 +251,7 @@ A library is a folder of images, organized however its owner likes, with one `li
 {
   "media": { "history": { "enabled": true, "size": 1024 }, "checkpointInterval": 30, "onSessionEnd": "keep" },
   "display": { "monitor": "color" },
-  "desktop": { "theme": "system", "zoom": 0 }
+  "desktop": { "theme": "system", "zoom": 100 }
 }
 ```
 
@@ -395,7 +398,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    `dataFolder` (`RETROCORE_DATA_FOLDER`, else the one `locations.json` marks as the default, else the built-in one),
    `dataFolders` and
    `libraries`, and with `locationsError` for a `locations.json` it cannot read; `tools/Test-OffMachine.mjs` checks the
-   answer. Nothing writes `locations.json` yet, and the extension does not ask yet: later phases do. The `tools\`
+   answer. Nothing writes `locations.json` yet (Desktop's folder settings do since 2026-12-24), and the extension does not ask yet: later phases do. The `tools\`
    scripts still work out the cache themselves.
 2. **The machine file.** Its schema, ids, reading and writing; the launch's `machineFile` option, the file's id used as
    the recovery id; `retrocore/machine/describe` and `change` on files; the host writing it as the machine changes;

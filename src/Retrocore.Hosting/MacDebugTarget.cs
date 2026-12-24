@@ -12,9 +12,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Macintosh 128K, 512K, 512K enhanced, Plus or SE: its 68000 and memory, the screen, the keyboard, the
-///  mouse, the floppy drives, the Plus's and SE's SCSI hard disks, the serial ports and the clock with its parameter
-///  RAM.
+///  Debugs a Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD or Classic: its 68000 and memory, the screen, the
+///  keyboard, the mouse, the floppy drives, the Plus's and later ones' SCSI hard disks, the serial ports and the clock
+///  with its parameter RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -270,8 +270,9 @@ internal sealed partial class MacDebugTarget
 
     private void AddRom(DebugInfo debug, string root)
     {
+        // The SDK has no source of the Macintosh Classic's.
         string source = SourcePath(root, RomSource(_machine.Model));
-        if (!File.Exists(source)) { return; }
+        if (_machine.Model.IsClassic || !File.Exists(source)) { return; }
 
         // The launch may have built it already, from the same folder.
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
@@ -507,7 +508,14 @@ internal sealed partial class MacDebugTarget
         (string set, string first, string second) = RomChips(_machine.Model);
         MacDrives drives = _machine.Bus.Drives;
         bool isSE = _machine.Model.IsSE;
-        string year = model.HasSuperDrives ? "1989" : isSE ? "1987" : HasLargeRom ? "1986" : "1984";
+        string year = model switch
+        {
+            { IsClassic: true } => "1990",
+            { HasSuperDrives: true } => "1989",
+            { IsSE: true } => "1987",
+            _ => HasLargeRom ? "1986" : "1984"
+        };
+
         string places = (drives.HasUpper, drives.HasExternal) switch
         {
             (true, true) => "Two internal and an external",
@@ -527,7 +535,7 @@ internal sealed partial class MacDebugTarget
                 "rom",
                 "ROM",
                 isSE
-                    ? "256 KB, and the Apple Desktop Bus transceiver's 342S0440-B"
+                    ? $"{model.RomSize / 1024} KB, and the Apple Desktop Bus transceiver's 342S0440-B"
                     : $"{ChipName(first)} and {ChipName(second)}",
                 BuiltRom is null
                     ? $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
@@ -565,7 +573,9 @@ internal sealed partial class MacDebugTarget
                 $"{places}, {kilobytes}",
                 "Each takes a DiskCopy 4.2 image of a disk, or its data alone, with the disks option; the "
                     + "externalDrive option plugs in the external one, as a second disk does"
-                    + (isSE ? ", and upperDrive puts in the second internal one, as a third does." : "."),
+                    + (drives.Upper is not null
+                        ? ", and upperDrive puts in the second internal one, as a third does."
+                        : "."),
                 [.. drives.Present.Select(drive => drive.Id)]),
             new(
                 "serial",

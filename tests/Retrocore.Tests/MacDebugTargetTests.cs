@@ -1181,4 +1181,18 @@ public sealed class MacDebugTargetTests
 
         return folder;
     }
+
+    /// <summary>
+    ///  Makes the Macintosh SE's stand-in ROM in a folder that of a later model with its board: its size and name.
+    /// </summary>
+    /// <param name="folder">The folder, from <see cref="RomFolder"/>.</param>
+    /// <param name="model">The model.</param>
+    internal static void RenameSeRom(string folder, MacModel model)
+    {
+        string path = Path.Join(folder, "macse.rom");
+        byte[] rom = File.ReadAllBytes(path);
+        Array.Resize(ref rom, model.RomSize);
+        File.WriteAllBytes(path, rom);
+        File.Move(path, Path.Join(folder, MacDebugTarget.RomChips(model).First));
+    }
 }

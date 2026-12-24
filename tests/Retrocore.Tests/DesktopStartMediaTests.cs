@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Retrocore.Desktop;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Macintosh;
 using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Tests;
@@ -467,10 +468,12 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // The Macintosh SE FDHD's ROM has another name than the SE's.
-            if (machine.Id == "macsefdhd" && romFolder is not null)
+            // The ROMs of the Macintosh SE FDHD and Classic have other names than the SE's.
+            if (machine.Id is "macsefdhd" or "macclassic" && romFolder is not null)
             {
-                File.Move(Path.Join(romFolder, "macse.rom"), Path.Join(romFolder, "be06e171.rom"));
+                MacDebugTargetTests.RenameSeRom(
+                    romFolder,
+                    machine.Id == "macclassic" ? MacModel.MacClassic : MacModel.MacSEFdhd);
             }
 
             // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the

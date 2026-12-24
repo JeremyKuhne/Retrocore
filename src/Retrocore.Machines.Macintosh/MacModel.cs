@@ -69,6 +69,18 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     public static MacModel MacSEFdhd { get; } = MacSE with { Name = "Macintosh SE FDHD", HasSuperDrives = true };
 
     /// <summary>
+    ///  Gets the Macintosh Classic of 1990: the SE FDHD's board made smaller, with no slot and no place for a second
+    ///  internal drive, a screen whose brightness software sets, and a 512K ROM, the second half of which is a startup
+    ///  disk. It has the SE's id, as a model of it.
+    /// </summary>
+    public static MacModel MacClassic { get; } = MacSEFdhd with
+    {
+        Name = "Macintosh Classic",
+        RomSize = 0x8_0000,
+        IsClassic = true
+    };
+
+    /// <summary>
     ///  Gets the sizes of memory it can have, in bytes.
     /// </summary>
     public IReadOnlyList<int> RamSizes { get; private init; } = [RamSize];
@@ -103,4 +115,9 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     ///  Gets whether it has the Macintosh SE's board, with its gate array and the Apple Desktop Bus.
     /// </summary>
     public bool IsSE { get; private init; }
+
+    /// <summary>
+    ///  Gets whether it is the Macintosh Classic, whose board is otherwise the Macintosh SE's (<see cref="IsSE"/>).
+    /// </summary>
+    public bool IsClassic { get; private init; }
 }

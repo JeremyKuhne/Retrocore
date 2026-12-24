@@ -31,6 +31,11 @@ public abstract partial class EpsonPrinter
         public ushort Dots { get; init; }
 
         /// <summary>
+        ///  Gets the ribbon's inks that it is printed in.
+        /// </summary>
+        public PrinterInk Ink { get; init; } = PrinterInk.Black;
+
+        /// <summary>
         ///  Gets how far the character's columns are to the right of its space's left edge.
         /// </summary>
         public int Shift { get; init; }

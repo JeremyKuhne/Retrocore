@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     // What the message for a printer that isn't one names, on a machine with a parallel port.
-    private const string Parallel = "mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
+    private const string Parallel = "mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
 
     /// <summary>
     ///  The option puts one of the printers on the port, at its own speed or at once, and its row in the
@@ -54,6 +54,7 @@ public partial class LaunchPrinterTests
         FxPrinter fx = port.Printer.Should().BeOfType<FxPrinter>().Which;
         fx.IsInstant.Should().BeTrue();
         fx.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "jx80" }).Row.Value.Should().Be("Epson JX-80");
         Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
         (row, port) = Launch(new() { ["printer"] = "centronics779" });
         row.Value.Should().Be("Centronics 779");
@@ -155,7 +156,7 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80, fx850*");
+            .WithMessage("printer must be none, mx80, fx80, jx80, fx850*");
 
         // Only an Apple's port is for an ImageWriter.
         Func<string> imageWriter = () => Value(new() { ["printer"] = "imagewriter2", ["printerLayout"] = "printed" });

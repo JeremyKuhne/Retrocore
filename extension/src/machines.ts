@@ -328,6 +328,7 @@ const petRam: MachineChoice = {
 const printerModels = [
     { label: "Epson MX-80", detail: "", value: "mx80" },
     { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
+    { label: "Epson JX-80", detail: "An FX-80 with a color ribbon", value: "jx80" },
     { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
     { label: "Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks", value: "gemini10x" },
     { label: "Okidata Microline 80", detail: "Seven pins, with block graphics", value: "ml80" },

@@ -41,6 +41,9 @@ ScreenHigh = $FFFF8201
 ;; Bits 8 to 15 of the address of the screen shown: a byte.
 ScreenMiddle = $FFFF8203
 
+;; Bits 0 to 7 of the address of the screen shown, on an STE: a byte. The ST's screen starts at a multiple of 256.
+ScreenLow = $FFFF820D
+
 ;; The picture's timing: a byte.
 SyncMode = $FFFF820A
 
@@ -180,6 +183,21 @@ PORT_A = 14
 
 ;; Port A: the floppy disk's side (bit 0) and the two drives' select lines (bits 1 and 2), all 0 when they apply.
 DRIVE_LINES = $07
+
+;; The STE's control of the sound that comes from the memory: a word, 0 for none.
+SoundDmaControl = $FFFF8900
+
+;; <SoundDmaControl>'s low byte: the sound plays.
+SOUND_PLAYS_BIT = 0
+
+;; The word that goes out on the STE's Microwire bus as it is written, bit 15 first.
+MicrowireData = $FFFF8922
+
+;; The bits of <MicrowireData> that go out: a word.
+MicrowireMask = $FFFF8924
+
+;; The STE's switches on the board, in the high byte: a word.
+Switches = $FFFF9200
 
 ;; The start of the 68901's registers, which are at odd addresses.
 Mfp = $FFFFFA01
@@ -365,8 +383,14 @@ ZERO_FLAG = $04
 ;; The vector of a bus error, the first after the two of a reset.
 BusErrorVector = 2 * 4
 
+;; The vector of an instruction that the processor doesn't have.
+IllegalVector = 4 * 4
+
 ;; The vector of a division by zero.
 DivideVector = 5 * 4
+
+;; The vector of an instruction that only the supervisor mode allows.
+PrivilegeVector = 8 * 4
 
 ;; The vector of the horizontal blanking interrupt.
 LineVector = $68
@@ -498,11 +522,17 @@ SEEK_ERRORS = $18
 ;; How many times a read is tried again.
 FLOPPY_RETRIES = 2
 
-;; How often <RunFdcCommand> and <ReadFloppy> look for a command's end before they give up.
+;; How often <RunFdcCommand> and <ReadFloppy> look for a command's end before they give up, up to TOS 1.04.
 FDC_PATIENCE = $40000
 
-;; How often <RunFdcCommand> looks when the motor has to start first.
+;; How often <RunFdcCommand> looks when the motor has to start first, up to TOS 1.04.
 FDC_PATIENCE_MOTOR = $60000
+
+;; How long <RunFdcCommand> and <ReadFloppy> wait for a command's end from TOS 1.06 on, in <_hz_200>'s ticks.
+FDC_TICKS = 200
+
+;; How long <RunFdcCommand> waits when the motor has to start first, in <_hz_200>'s ticks.
+FDC_TICKS_MOTOR = 2 * 200
 
 ;; The track that <ReseekTrack> goes to on its way: any but 0, to have the head move.
 RESEEK_TRACK = 5

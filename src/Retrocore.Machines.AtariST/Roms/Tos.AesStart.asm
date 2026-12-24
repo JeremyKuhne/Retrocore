@@ -55,6 +55,7 @@
     clr.w [RunsProgram]
     clr.w [FromCartridge]
 
+    .if TOS_VERSION < $106
     ; The vector's high byte is 0 once it was set. Until then it has the number that the BIOS gives each vector. The
     ; routine goes into memory because the calls through it are quicker there.
     move.b [LineFVector],d0
@@ -72,6 +73,7 @@
     move.l d0,[LineFVector]
     ReadTheDisk:
     nop
+    .endif
     move.w #1,[ReadsDesktopFile]
     clr.w [StepIsSent]
 
@@ -225,7 +227,7 @@
     add.l d1,d0
     move.l d0,-[a7]
     addi.l #GemMemory::PROCESSES,[a7]
-    CallGem PrepareProcess
+    CallNear PrepareProcess
     addq.l #4,a7
     addq.w #1,d7
     TestIndex2:
@@ -271,7 +273,7 @@
     ; The resources, the accessories, the settings and the screen.
     CallGem CopyResources
     CallGem LoadAccessories
-    CallGem ReadStartSettings
+    CallNear ReadStartSettings
     CallGem SetStartDrive
     CallGem OpenGemScreen
     move.l [GemGlobals],[a7]
@@ -346,6 +348,20 @@
     CallGem FindResource
     addq.l #8,a7
     move.l [TitleTree],[Frame::TREE,a6]
+    .if TOS_VERSION >= $106
+    ; The background, which a program that starts by itself keeps, is green where there are 16 colors.
+    move.w #XBIOS_GET_RESOLUTION,[a7]
+    CallGem AskXbios
+    move.w d0,d7
+    cmp.w #HIGH_RESOLUTION,d7
+    beq HasBackground
+    cmp.w #4,d7
+    beq HasBackground
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #GREEN_AREA,[a0]
+    HasBackground:
+    .endif
     CallGem StartWindows
 
     ; All three objects of the title's tree get the screen's width. The first gets the height of all lines of text, the
@@ -390,13 +406,13 @@
     ; the current one, and the shell gets its path.
     clr.b [KeepsProcess]
     CallGem GiveWay
-    CallGem LetOthersRun
+    CallNear LetOthersRun
     tst.b [AutoStartProgram]
     beq DoRunShell
     clr.w d7
     bra TestIndex5
     RepeatDoLetOthersRun:
-    CallGem LetOthersRun
+    CallNear LetOthersRun
     addq.w #1,d7
     TestIndex5:
     cmp.w #6,d7
@@ -431,7 +447,7 @@
     CallGem FreeResources
     subi.l #CALL_STACK_BYTES,[CallStack]
     move.l [CallStack],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     CallGem FreeMenuSave
     CallGem LockInterrupts
     CallGem GiveBackErrorRoutine
@@ -587,7 +603,7 @@
     CallGem ReadName
     addq.l #4,a7
     movea.l d0,a5
-    bra TestEnd
+    BranchOver bra, TestEnd
     TestSettings:
     cmpi.b #'E',[a5]
     bne TestEnd
@@ -613,7 +629,9 @@
     move.w [Frame::SETTING,a6],[a7]
     andi.w #$F0,[a7]
     move.w [NextResolution],d0
+    .if TOS_VERSION < $106
     subq.w #1,d0
+    .endif
     or.w d0,[a7]
     move.l a5,-[a7]
     CallGem WriteHexNumber
@@ -621,7 +639,9 @@
     bra TestEnd
     TakeResolution:
     andi.w #$F,[Frame::SETTING,a6]
+    .if TOS_VERSION < $106
     addq.w #1,[Frame::SETTING,a6]
+    .endif
     clr.w [ChangesResolution]
     move.w [Frame::SETTING,a6],[a7]
     CallGem SetNextResolution
@@ -640,7 +660,7 @@
     CallGem PutDesktopText
     addq.l #4,a7
     move.l [Frame::TEXT,a6],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.w d5,d0
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc

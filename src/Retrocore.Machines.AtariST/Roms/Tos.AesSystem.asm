@@ -4,9 +4,10 @@
 ;; What the AES has in assembly: the change from a process to another, the calls of GEMDOS, the trap 2 by which programs
 ;; call the AES, the routine for critical errors, and arithmetic with longs.
 ;;
-;; The processes change only where one of them calls <GiveWay>. That keeps the registers in the process's
-;; <ProcessContext> and goes on in <SwitchProcess>, which chooses the next one. Tos.asm describes the system as a whole.
+;; The processes change only where one of them calls <GiveWay>. The registers are kept in the process's <ProcessContext>,
+;; and <SwitchProcess> chooses the next one. Tos.asm describes the system as a whole.
 
+.if TOS_VERSION < $106
 ;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is
 ;; set.
 ;;
@@ -25,6 +26,7 @@
     move.l a0,-[a7]
     jmp [SwitchProcess]
 .endproc
+.endif
 
 ;; Keeps the interrupts out until <UnlockInterrupts>.
 ;; Out: GemStatus = the status from before
@@ -56,6 +58,56 @@
     rts
 .endproc
 
+.if TOS_VERSION >= $106
+;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is
+;; set.
+;; Keeps: d0-d7, a0-a6
+.proc GiveWay
+    tas [KeepsProcess]
+    beq LeaveNow
+    rts
+
+    ; What stays on the stack becomes an exception's: the return address, and the status below it. A long frame has a
+    ; word of 0 above.
+    LeaveNow:
+    tst.w [longframe]
+    beq HasFrame
+    subq.w #2,a7
+    move.l [2,a7],[a7]
+    clr.w [4,a7]
+    HasFrame:
+    move sr,-[a7]
+    move sr,[SwitchStatus]
+    ori #$700,sr
+
+    ; All registers go into the process's <ProcessContext>, the stack's among them, with A0 last.
+    move.l a0,[SwitchA0]
+    movea.l [CurrentProcess],a0
+    movea.l [ProcessRecord::CONTEXT,a0],a0
+    lea [ProcessContext::USER_STACK,a0],a0
+    movem.l d0-d7/a0-a7,-[a0]
+    move usp,a1
+    move.l a1,[ProcessContext::USER_STACK - ProcessContext::REGISTERS,a0]
+    move.l [SwitchA0],[ProcessContext::KEPT_A0 - ProcessContext::REGISTERS,a0]
+    lea [DispatcherStack],a7
+    move [SwitchStatus],sr
+    jsr [SwitchProcess]
+
+    ; The process whose turn it is gets its registers back.
+    move sr,[SwitchStatus]
+    ori #$700,sr
+    movea.l [CurrentProcess],a7
+    movea.l [ProcessRecord::CONTEXT,a7],a7
+    lea [ProcessContext::REGISTERS,a7],a7
+    movea.l [ProcessContext::USER_STACK - ProcessContext::REGISTERS,a7],a0
+    move a0,usp
+    movem.l [a7]+,d0-d7/a0-a6
+    movea.l [a7],a7
+    clr.b [KeepsProcess]
+    rte
+.endproc
+.endif
+
 ;; Where an accessory's process starts: goes to the start of its program, in user mode. With the interrupts off nothing
 ;; changes the process on the way.
 .proc StartAccessory
@@ -63,12 +115,19 @@
     ori #$700,sr
     movea.l [CurrentProcess],a0
     movea.l [ProcessRecord::START,a0],a0
+    .if TOS_VERSION >= $106
+    tst.w [longframe]
+    beq HasFrame
+    clr.w -[a7]
+    HasFrame:
+    .endif
     move.l [BasePage::CODE,a0],-[a7]
     move.w [GemStatus],-[a7]
     eori.w #SUPERVISOR_STATUS,[a7]
     rte
 .endproc
 
+.if TOS_VERSION < $106
 ;; Keeps the registers of the process that <GiveWay> has left, and changes to the stack of the dispatcher. When
 ;; <KeepsProcess> is set, it goes back to the process at once.
 ;; In: a6 = the frame of <SwitchProcess>, above which are A0, the status and the return address of the process; a7 = the
@@ -128,6 +187,7 @@
     move.w [SwitchStatus],[a7]
     rte
 .endproc
+.endif
 
 ;; Prepares the start of a process: puts an exception's return onto its stack, to a routine in supervisor mode.
 ;; In: a7 = the stack, with the return address, the <ProcessRecord>, and the routine's address
@@ -143,6 +203,12 @@
     move.l [Frame::START,a7],d0
     movea.l [ProcessRecord::CONTEXT,a0],a1
     movea.l [ProcessContext::STACK,a1],a2
+    .if TOS_VERSION >= $106
+    tst.w [longframe]
+    beq HasFrame
+    clr.w -[a2]
+    HasFrame:
+    .endif
     move.l d0,-[a2]
     move.w #SUPERVISOR_STATUS,-[a2]
     move.l a2,[ProcessContext::STACK,a1]

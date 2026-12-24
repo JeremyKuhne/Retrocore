@@ -33,13 +33,16 @@
     addq.l #2,a7
     move.l d0,[Frame::BUFFER,a6]
     bne OpenIt
+    .if TOS_VERSION < $106
     tst.w [Frame::PRINTS,a6]
     beq TellNoMemory
+    .endif
     clr.l [a7]
     move.l #1 << 16 | DesktopText::OUT_OF_MEMORY,-[a7]
     CallGem ShowDesktopAlert
     addq.l #4,a7
     bra.w GiveBuffer
+    .if TOS_VERSION < $106
     bra NoMemory
     TellNoMemory:
     pea [Frame::TEXT,a6]
@@ -52,6 +55,7 @@
     CallGem ShowPlainText
     NoMemory:
     bra.w WaitForEnd
+    .endif
     OpenIt:
     clr.w [a7]
     move.l [Frame::PATH,a6],-[a7]
@@ -60,11 +64,14 @@
     addq.l #6,a7
     move.w d0,d6
     bge IsOpen
+    .if TOS_VERSION < $106
     tst.w [Frame::PRINTS,a6]
     beq TellError
+    .endif
     move.w #GEM_NO_FILE,[a7]
     CallGem ShowGemdosErrorAndYield
     bra.w GiveBuffer
+    .if TOS_VERSION < $106
     bra NoFile
     TellError:
     pea [Frame::TEXT,a6]
@@ -79,6 +86,7 @@
     CallGem ShowPlainText
     NoFile:
     bra.w WaitForEnd
+    .endif
     IsOpen:
     tst.w [Frame::PRINTS,a6]
     beq.w ShowIt
@@ -217,17 +225,17 @@
     CallGem FindResourceAndYield
     addq.l #8,a7
     move.l #LineStart,[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     move.l [Frame::TEXT,a6],[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     pea [Frame::COUNT,a6]
     move.w #1,-[a7]
-    CallGem AskForMore
+    CallNear AskForMore
     addq.l #6,a7
     tst.w d0
     bne.w CloseIt
     move.l #ClearLine,[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     LineDone:
     bra NextToShow
 
@@ -237,10 +245,10 @@
     blt NextToShow
     pea [Frame::COUNT,a6]
     clr.w -[a7]
-    CallGem AskForMore
+    CallNear AskForMore
     addq.l #6,a7
     tst.w d0
-    bne CloseIt
+    BranchOver bne, CloseIt
     NextToShow:
     addq.w #1,d4
     addq.l #1,a5
@@ -248,7 +256,7 @@
     move.w d4,d0
     ext.l d0
     cmp.l d0,d5
-    bgt ShowCharacter
+    BranchOver bgt, ShowCharacter
     ReadToShow:
     move.l [Frame::BUFFER,a6],[a7]
     move.l #FILE_BUFFER,-[a7]
@@ -265,9 +273,9 @@
     CallGem FindResourceAndYield
     addq.l #8,a7
     move.l #LineEnd3,[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     move.l [Frame::TEXT,a6],[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     bra WaitForEnd
     AtEnd:
     pea [Frame::TEXT,a6]
@@ -275,13 +283,13 @@
     CallGem FindResourceAndYield
     addq.l #8,a7
     move.l #LineEnd4,[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     move.l [Frame::TEXT,a6],[a7]
-    CallGem ShowPlainText
+    CallNear ShowPlainText
     WaitForEnd:
     pea [Frame::COUNT,a6]
     move.w #1,-[a7]
-    CallGem AskForMore
+    CallNear AskForMore
     addq.l #6,a7
     CloseIt:
     tst.w d6
@@ -300,6 +308,42 @@
     Return:
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
+
+.if TOS_VERSION >= $106
+;; Asks for a key while a file is shown. The mouse's left button counts as the space key, and its right one as
+;; Control-C.
+;; Out: d0 = the key, as the BIOS gives it, or 0 without one; zero = set without one
+;; Uses: d1-d2, a0-a2
+.proc AskForKey
+    link a6,#-4
+    btst #LEFT_PRESSED_BIT,[ButtonsNow + 1]
+    beq TestRight
+    moveq #' ',d0
+    bra Return
+    TestRight:
+    btst #RIGHT_PRESSED_BIT,[ButtonsNow + 1]
+    beq AskKeyboard
+    moveq #CTRL_C,d0
+    bra Return
+    AskKeyboard:
+    move.w #2,[a7]
+    move.w #BIOS_INPUT_STATUS,-[a7]
+    CallGem AskBios
+    addq.l #2,a7
+    tst.l d0
+    beq NoKey
+    move.w #2,[a7]
+    move.w #BIOS_INPUT,-[a7]
+    CallGem AskBios
+    addq.l #2,a7
+    bra Return
+    NoKey:
+    clr.l d0
+    Return:
+    unlk a6
+    rts
+.endproc
+.endif
 
 ;; Looks for a key while a file is shown, or waits for one.
 ;;
@@ -321,11 +365,15 @@
     clr.w [Frame::IS_PAUSED,a6]
     bra.w TestIfWaiting
     TakeKey:
+    .if TOS_VERSION >= $106
+    move.l [Frame::KEY,a6],d0
+    .else
     move.w #2,[a7]
     move.w #BIOS_INPUT,-[a7]
     CallGem AskBios
     addq.l #2,a7
     move.l d0,[Frame::KEY,a6]
+    .endif
     and.w #$FF,d0
     bra Choose
     HalfPage:
@@ -371,6 +419,14 @@
     movea.l [$28,a0],a0
     jmp [a0]
     TestIfWaiting:
+    .if TOS_VERSION >= $106
+    ; A turn without a key goes on in <TakeKey> too, with 0, which is none of <ViewerKeys>.
+    bsr.w AskForKey
+    move.l d0,[Frame::KEY,a6]
+    bne TakeKey
+    tst.w [Frame::WAITS,a6]
+    bne TakeKey
+    .else
     tst.w [Frame::WAITS,a6]
     bne.w TakeKey
     move.w #2,[a7]
@@ -379,6 +435,7 @@
     addq.l #2,a7
     tst.l d0
     bne.w TakeKey
+    .endif
     tst.w [Frame::IS_PAUSED,a6]
     bne.w TakeKey
     clr.w d0

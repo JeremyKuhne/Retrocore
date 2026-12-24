@@ -41,7 +41,7 @@
     move.l -[a0],-[a7]
     move.w [a5],-[a7]
     move.w [a4],-[a7]
-    CallGem ChooseSteps
+    CallNear ChooseSteps
     move.w [a3]+,d0
     add.w d0,[a4]
     move.w [a3],d0
@@ -84,7 +84,7 @@
     move.l [a6],-[a7]
     move.l [a4]+,-[a7]
     move.l [a4],-[a7]
-    CallGem MoveBox2
+    CallNear MoveBox, MoveBox2
     CallGem HideMouse
     moveq #1,d7
     Draw:
@@ -243,7 +243,7 @@
     Draw:
     clr.w -[a7]
     movem.l d4-d7,-[a7]
-    CallGem DrawBoxes
+    CallNear DrawBoxes
     adda.w #18,a7
     dbf d3,Draw
     CallGem ShowMouse
@@ -264,7 +264,7 @@
     move.w d7,d6
     swap d7
     move.w #1,-[a7]
-    CallGem PrepareInverting
+    CallNear PrepareInverting
     addq.l #2,a7
     move.w d7,d4
     add.w d6,d4
@@ -439,7 +439,7 @@
     move.w d0,-[a7]
     move.l d5,-[a7]
     move.w d0,-[a7]
-    CallGem HoldMouse
+    CallNear HoldMouse
     move.w d0,d6
     bsr DrawForHold
     move.w d6,d0
@@ -506,7 +506,7 @@
     move.l a0,-[a7]
     move.l d6,-[a7]
     move.l -[a0],-[a7]
-    CallGem MeasureToMouse
+    CallNear MeasureToMouse
     moveq #1,d1
 
     ; The point to hold is the corner: first its line and then its column.
@@ -518,7 +518,7 @@
     dbf d1,PushCorner
     move.l a4,-[a7]
     move.l a3,-[a7]
-    CallGem HoldBox
+    CallNear HoldBox
     adda.w #28,a7
     tst.w d0
     bne Follow
@@ -543,7 +543,7 @@
     movem.l [$28,a7],d6-d7/a4-a6
     move.w #1,-[a7]
     CallGem LockScreen
-    CallGem PrepareInverting
+    CallNear PrepareInverting
 
     ; In the place of the registers from D2 on are the mouse's place, the box's rectangle, and the mouse's distance from
     ; the box's corner.
@@ -560,7 +560,7 @@
     swap d0
     add.l d0,d7
     move.l d7,-[a7]
-    CallGem MeasureToMouse
+    CallNear MeasureToMouse
     Follow:
     lea [$14,a7],a0
     move.l a0,-[a7]
@@ -582,7 +582,7 @@
     move.l [a0]+,-[a7]
     move.l [HoldBox::NoAreaAddress,pc],-[a7]
     move.l a0,-[a7]
-    CallGem HoldBox
+    CallNear HoldBox
     adda.w #24,a7
     tst.w d0
     bne Follow
@@ -672,7 +672,7 @@
     add.w [a6]+,d0
     move.l d0,-[a7]
     move.l [a5],-[a7]
-    CallGem DragBox2
+    CallNear DragBox, DragBox2
     moveq #0,d0
     moveq #0,d1
     tst.w d6

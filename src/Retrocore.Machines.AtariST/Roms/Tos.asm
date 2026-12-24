@@ -50,6 +50,30 @@
 
 .cpu M68000
 
+.ifndef TOS_VERSION
+TOS_VERSION = $104
+.endif
+
+.assert TOS_VERSION = $104 || TOS_VERSION = $106 || TOS_VERSION = $162, "TOS_VERSION is $104, $106 or $162."
+
+.if TOS_VERSION >= $106
+
+;; Where the ROM starts.
+ROM_START = $E00000
+
+;; Where the ROM ends: it has 256 KB.
+ROM_END = $E40000
+
+.else
+
+;; Where the ROM starts.
+ROM_START = $FC0000
+
+;; Where the ROM ends: it has 192 KB.
+ROM_END = $FF0000
+
+.endif
+
 .include "SystemVariables.asm"
 .include "Hardware.asm"
 .include "Tos.Equates.asm"
@@ -58,7 +82,7 @@
 .include "Tos.GemCalls.asm"
 .include "Tos.ResourceMacros.asm"
 
-.org $FC0000
+.org ROM_START
 
 ; The BIOS and the XBIOS.
 .include "Tos.Start.asm"

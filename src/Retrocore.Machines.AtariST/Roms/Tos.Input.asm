@@ -135,12 +135,21 @@
 
 ;; The colors of the middle resolution, which the high one gets too: white, red, green and black.
 FourColors:
+    .if TOS_VERSION >= $106
+    .dbyt $0FFF, $0F00, $00F0, 0
+    .else
     .dbyt $0777, $0700, $0070, 0
+    .endif
 
 ;; The colors of the low resolution.
 SixteenColors:
+    .if TOS_VERSION >= $106
+    .dbyt $0FFF, $0F00, $00F0, $0FF0, $000F, $0F0F, $00FF, $0555
+    .dbyt $0333, $0F33, $03F3, $0FF3, $033F, $0F3F, $03FF, 0
+    .else
     .dbyt $0777, $0700, $0070, $0770, $0007, $0707, $0077, $0555
     .dbyt $0333, $0733, $0373, $0773, $0337, $0737, $0377, 0
+    .endif
 
 ;; The timer's routine: calls <UserTimer>, and goes on to the routine that was there before.
 .proc VdiTimer

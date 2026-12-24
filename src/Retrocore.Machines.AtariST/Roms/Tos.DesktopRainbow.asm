@@ -77,6 +77,12 @@
 
     ; What an interrupt puts on the stack: the return address and the status.
     MakeTick:
+    .if TOS_VERSION >= $106
+    tst.w [longframe].w
+    beq.w HasFrame
+    move.w #0,-[a7]
+    HasFrame:
+    .endif
     pea [NextTick,pc]
     move sr,-[a7]
     move.l [TimerCVector].w,-[a7]

@@ -132,7 +132,7 @@
     rts
 .endproc
 
-;; Takes what has come from a device, at most <KEYS_AT_ONCE> characters, and acts on the control characters: Control-C
+;; Takes what has come from a device, at most <KEYS_AT_ONCE> characters up to TOS 1.04, and acts on the control characters: Control-C
 ;; ends the program, Control-S holds the output until Control-Q, and Control-X forgets what was typed ahead. The first
 ;; three keys aren't kept for the program; Control-X itself is, and so are all others. More characters are taken while
 ;; the output is held. The printer has no input, and is never asked.
@@ -150,10 +150,14 @@
     move.w [Frame::WAITS,a6],d6
     clr.w d4
 
+    .if TOS_VERSION >= $106
+    bra.w TestWait
+    .else
     ; A program that waits for a key stays here until one is kept.
     NextWait:
     clr.w [Frame::KEYS,a6]
     bra.w CountTurn
+    .endif
     NextKey:
     move.w d7,[a7]
     move.w #BIOS_INPUT,-[a7]
@@ -198,6 +202,27 @@
     tst.w d4
     bne NextKey
 
+    .if TOS_VERSION >= $106
+    ; A program that waits for a key stays here until one is kept.
+    TestWait:
+    tst.w d6
+    beq TestNext
+    movea.w d7,a0
+    adda.l #TypedCounts,a0
+    tst.b [a0]
+    beq NextKey
+
+    ; The next character, if there is one.
+    TestNext:
+    tst.w d7
+    beq Return
+    move.w d7,[a7]
+    move.w #BIOS_INPUT_STATUS,-[a7]
+    jsr [CallBios]
+    addq.l #2,a7
+    tst.l d0
+    bne.w NextKey
+    .else
     ; The next character, if there is one.
     CountTurn:
     cmpi.w #KEYS_AT_ONCE,[Frame::KEYS,a6]
@@ -220,6 +245,7 @@
     adda.l #TypedCounts,a0
     tst.b [a0]
     beq.w NextWait
+    .endif
     Return:
     tst.l [a7]+
     movem.l [a7]+,d3-d7

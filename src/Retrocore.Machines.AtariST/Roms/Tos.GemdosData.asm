@@ -54,6 +54,13 @@ OutOfMemoryText:
     .byte ESCAPE, "K", RETURN, LINE_FEED, ESCAPE, "K", LINE_FEED, ESCAPE, "K", LINE_FEED, "*** SYSTEM HALTED ***"
     .byte ESCAPE, "K", 0
 
+.if TOS_VERSION >= $162
+;; The two lists of <Memory> for <MoveBlockRecord>: the free blocks' and the used ones'.
+BlockLists:
+    Long Memory + MemoryPool::FREE
+    Long Memory + MemoryPool::USED
+.endif
+
 ;; The address <GemdosStackEnd>, a long.
 GemdosStack:
     Long GemdosStackEnd

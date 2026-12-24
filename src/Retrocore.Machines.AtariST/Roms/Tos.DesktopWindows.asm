@@ -163,7 +163,7 @@
 
     ; The windows show icons by their names, until DESKTOP.INF says something else.
     clr.l -[a7]
-    CallGem SetView
+    CallNear SetView
     addq.l #4,a7
     clr.w d7
     bra TestIndex3
@@ -267,7 +267,7 @@
     bra Answer
     DoFreeWindow:
     move.l a5,[a7]
-    CallGem FreeWindow
+    CallNearest FreeWindow
     Answer:
     clr.l d0
     Return:
@@ -642,7 +642,7 @@
     divs [DesktopData::COLUMN_WIDTH,a3],d0
     move.w d0,-[a7]
     move.l a5,-[a7]
-    CallGem PlanFiles
+    CallNear PlanFiles
     adda.w #12,a7
     movea.l [Frame::FIRST,a6],a4
 
@@ -732,7 +732,7 @@
     lea [ListedFile::ATTRIBUTES,a4],a0
     move.l a0,[DesktopData::TEXT_LINES + OwnDrawing::ARGUMENT,a1]
     move.l a4,[a7]
-    CallGem FindKindOfFile
+    CallNear FindKindOfFile
     bra.w GoToNextFile
 
     ; An icon gets a copy of the picture for its kind, with the file's name.
@@ -743,7 +743,7 @@
     adda.l d1,a0
     move.w #ObjectKind::ICON,[DesktopData::ITEMS + ScreenObject::KIND,a0]
     move.l a4,[a7]
-    CallGem FindKindOfFile
+    CallNear FindKindOfFile
     tst.w [ListedFile::IS_PROGRAM,a4]
     beq SetIcon
     movea.l [ListedFile::KIND,a4],a0
@@ -988,12 +988,12 @@
     move.l a4,[a7]
     move.w #WindowField::WORK_AREA,-[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
-    CallGem GetWindowArea
+    CallNear GetWindowArea
     addq.l #4,a7
     move.l [Rectangle::WIDTH,a4],-[a7]
     move.l [a4],-[a7]
     move.l a5,-[a7]
-    CallGem PlaceFiles
+    CallNear PlaceFiles
     adda.w #12,a7
 
     ; What stays in sight is copied on the screen, unless a part of the window is outside of the desktop, or nothing
@@ -1008,7 +1008,7 @@
     addq.l #8,a7
     pea [Frame::VISIBLE,a6]
     move.l a4,-[a7]
-    CallGem IsSameRectangle2
+    CallGem IsSameRectangle, IsSameRectangle2
     addq.l #8,a7
     tst.w d0
     beq.w DoRedrawPlace2
@@ -1137,7 +1137,7 @@
     link a6,#Frame::LOCALS
     movem.l d7/a5,-[a7]
     move.w [Frame::WINDOW,a6],[a7]
-    CallGem FindDesktopWindow
+    CallNear FindDesktopWindow
     movea.l d0,a5
     tst.w [Frame::IS_VERTICAL,a6]
     beq SetAll
@@ -1171,7 +1171,7 @@
     move.w [Frame::TARGET,a6],[a7]
     move.w [Frame::IS_VERTICAL,a6],-[a7]
     move.l a5,-[a7]
-    CallGem ScrollWindow
+    CallNear ScrollWindow
     addq.l #6,a7
     ReturnGem SAVED_A5
 .endproc
@@ -1186,7 +1186,7 @@
     link a6,#0
     movem.l d5-d7/a5,-[a7]
     move.w [Frame::WINDOW,a6],[a7]
-    CallGem FindDesktopWindow
+    CallNear FindDesktopWindow
     movea.l d0,a5
     moveq #1,d7
     move.w [Frame::STEP,a6],d0
@@ -1239,7 +1239,7 @@
     move.w d6,[a7]
     move.w d7,-[a7]
     move.l a5,-[a7]
-    CallGem ScrollWindow
+    CallNear ScrollWindow
     addq.l #6,a7
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
@@ -1267,7 +1267,7 @@
     pea [Frame::AREA,a6]
     move.w #WindowField::WORK_AREA,-[a7]
     move.w d6,-[a7]
-    CallGem GetWindowArea
+    CallNear GetWindowArea
     addq.l #8,a7
     move.l [Frame::AREA + Rectangle::WIDTH,a6],-[a7]
     move.l [Frame::AREA,a6],-[a7]
@@ -1275,7 +1275,7 @@
     muls #DesktopWindow::SIZE,d0
     add.l [DesktopWindows],d0
     move.l d0,-[a7]
-    CallGem PlaceFiles
+    CallNear PlaceFiles
     adda.w #12,a7
     StepIndex:
     addq.w #1,d7
@@ -1286,14 +1286,14 @@
     bra TestIndex2
     RepeatDoFindWindowByOrder:
     move.w d7,[a7]
-    CallGem FindWindowByOrder
+    CallNear FindWindowByOrder
     movea.l d0,a4
     tst.w [DesktopWindow::WINDOW,a4]
     beq StepIndex2
     pea [Frame::AREA,a6]
     move.w #WindowField::WORK_AREA,-[a7]
     move.w [DesktopWindow::WINDOW,a4],-[a7]
-    CallGem GetWindowArea
+    CallNear GetWindowArea
     addq.l #8,a7
     move.l [Frame::AREA + Rectangle::WIDTH,a6],-[a7]
     move.l [Frame::AREA,a6],-[a7]

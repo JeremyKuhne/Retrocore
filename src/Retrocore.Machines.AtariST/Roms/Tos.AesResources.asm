@@ -33,7 +33,7 @@
     ext.l d1
     add.l d1,d0
     move.l d0,-[a7]
-    CallGem ScaleCoordinate
+    CallNear ScaleCoordinate
     addq.l #4,a7
     tst.w d6
     beq AcrossNext
@@ -65,7 +65,7 @@
     move.w [Frame::NUMBER,a6],-[a7]
     move.w #TEXT_RESOURCE,-[a7]
     move.l [GemGlobals],-[a7]
-    CallGem FindResource
+    CallNear FindResource
     adda.w #12,a7
     move.l [Frame::TEXT,a6],[a7]
     move.l #GemData + GemMemory::SEARCH,-[a7]
@@ -158,7 +158,7 @@
     ObjectDetails:
     move.w d6,[a7]
     move.w #OBJECT_RESOURCE,-[a7]
-    CallGem GetResourceAddress
+    CallNearest GetResourceAddress
     addq.l #2,a7
     move.l d0,d5
     move.l d5,d0
@@ -167,7 +167,7 @@
     TemplateOrAllowed:
     move.w d6,[a7]
     move.w #EDITED_TEXT_RESOURCE,-[a7]
-    CallGem GetResourceAddress
+    CallNearest GetResourceAddress
     addq.l #2,a7
     move.l d0,d5
     cmp.w #TEMPLATE_PLACE_RESOURCE,d7
@@ -183,7 +183,7 @@
     PictureOrLabel:
     move.w d6,[a7]
     move.w #ICON_RESOURCE,-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #2,a7
     move.l d0,d5
     cmp.w #ICON_PLACE_RESOURCE,d7
@@ -195,12 +195,12 @@
     Label:
     move.l d5,d0
     addq.l #IconDetails::LABEL,d0
-    bra Return
+    BranchOver bra, Return
     FreeText:
     move.w #4,[a7]
     move.w #ResourceHeader::TEXT_PLACES / 2,-[a7]
     move.w d6,-[a7]
-    CallGem GetTableEntry
+    CallNear GetTableEntry
     addq.l #4,a7
     movea.l d0,a0
     move.l [a0],d0
@@ -209,7 +209,7 @@
     move.w #4,[a7]
     move.w #ResourceHeader::PICTURE_PLACES / 2,-[a7]
     move.w d6,-[a7]
-    CallGem GetTableEntry
+    CallNear GetTableEntry
     addq.l #4,a7
     movea.l d0,a0
     move.l [a0],d0
@@ -239,7 +239,7 @@
     move.w d4,[a7]
     move.w d3,-[a7]
     move.w d6,-[a7]
-    CallGem GetTableEntry
+    CallNear GetTableEntry
     addq.l #4,a7
     bra Return
     bra Return
@@ -258,7 +258,7 @@
     move.w #4,[a7]
     move.w #ResourceHeader::TREES / 2,-[a7]
     clr.w -[a7]
-    CallGem GetTableEntry
+    CallNear GetTableEntry
     addq.l #4,a7
     move.l d0,d6
     movea.l [ResourceOwner],a0
@@ -278,7 +278,7 @@
     swap d1
     add.l d1,d0
     move.l d0,[a7]
-    CallGem FixPlace
+    CallNear FixPlace
     subq.w #1,d7
     TestIfDone:
     tst.w d7
@@ -300,12 +300,12 @@
     NextObject:
     move.w d7,[a7]
     move.w #OBJECT_RESOURCE,-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #2,a7
     move.l d0,d5
     clr.w [a7]
     move.l d5,-[a7]
-    CallGem FixObject
+    CallNear FixObject
     addq.l #4,a7
     movea.l d5,a0
     addq.l #ScreenObject::KIND,a0
@@ -321,7 +321,7 @@
     beq GoOn
     move.l d5,[a7]
     addi.l #ScreenObject::DETAILS,[a7]
-    CallGem FixPlace
+    CallNear FixPlace
     GoOn:
     subq.w #1,d7
     TestIfDone:
@@ -351,7 +351,7 @@
     NextRecord:
     move.w d7,[a7]
     move.w #EDITED_TEXT_RESOURCE,-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #2,a7
     move.l d0,d5
 
@@ -361,7 +361,7 @@
     move.l d0,[Frame::TEXT_BYTES,a6]
     move.w d7,[a7]
     move.w #TEXT_PLACE_RESOURCE,-[a7]
-    CallGem FixOne
+    CallNear FixOne
     addq.l #2,a7
     tst.w d0
     beq FixTemplate
@@ -372,7 +372,7 @@
     FixTemplate:
     move.w d7,[a7]
     move.w #TEMPLATE_PLACE_RESOURCE,-[a7]
-    CallGem FixOne
+    CallNear FixOne
     addq.l #2,a7
     tst.w d0
     beq MeasureThem
@@ -411,7 +411,7 @@
     blt NextText
     move.w d7,[a7]
     move.w #ALLOWED_PLACE_RESOURCE,-[a7]
-    CallGem FixOne
+    CallNearest FixOne
     addq.l #2,a7
     subq.w #1,d7
     TestIfDone:
@@ -436,10 +436,10 @@
     NextPlace:
     move.w d7,[a7]
     move.w [Frame::KIND,a6],-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #2,a7
     move.l d0,[a7]
-    CallGem FixPlace
+    CallNearest FixPlace
     subq.w #1,d7
     TestIfDone:
     tst.w d7
@@ -458,10 +458,10 @@
     .endenum
     link a6,#-4
     move.l [Frame::KIND,a6],-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #4,a7
     move.l d0,[a7]
-    CallGem FixPlace
+    CallNearest FixPlace
     ReturnGem 0
 .endproc
 
@@ -522,7 +522,7 @@
     movea.l #GlobalArray::RESOURCE,a0
     movea.l [ResourceOwner],a1
     move.l [0,a0,a1.l],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     tst.w [GemdosFailed]
     beq Done
     clr.w d0
@@ -548,9 +548,9 @@
     movem.l d7/a5,-[a7]
     movea.l [Frame::ANSWER,a6],a5
     move.l [Frame::GLOBAL,a6],[a7]
-    CallGem ChooseOwner
+    CallNearest ChooseOwner
     move.l [Frame::KIND,a6],-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #4,a7
     move.l d0,[a5]
     cmpi.l #$FFFFFFFF,[a5]
@@ -578,9 +578,9 @@
     link a6,#0
     movem.l d6-d7,-[a7]
     move.l [Frame::GLOBAL,a6],[a7]
-    CallGem ChooseOwner
+    CallNear ChooseOwner
     move.l [Frame::KIND,a6],-[a7]
-    CallGem GetResourceAddress
+    CallNear GetResourceAddress
     addq.l #4,a7
     move.l d0,d7
     cmp.l #$FFFFFFFF,d7
@@ -663,7 +663,7 @@
     bne TestIfRead
     move.w d7,[a7]
     move.l [ResourceNow],-[a7]
-    CallGem AttachResource
+    CallNearest AttachResource
     addq.l #4,a7
     TestIfRead:
     tst.w [GemdosFailed]
@@ -701,44 +701,44 @@
     movea.l [ResourceOwner],a0
     adda.l #GlobalArray::RESOURCE_BYTES,a0
     move.w [Frame::BYTES,a6],[a0]
-    CallGem FixTrees
-    CallGem FixTexts
+    CallNear FixTrees
+    CallNear FixTexts
     movea.l [ResourceNow],a0
     adda.l #ResourceHeader::ICON_COUNT,a0
     move.w [a0],d7
     subq.w #1,d7
     move.w #MASK_PLACE_RESOURCE,[a7]
     move.w d7,-[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     move.w #ICON_PLACE_RESOURCE,[a7]
     move.w d7,-[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     move.w #LABEL_PLACE_RESOURCE,[a7]
     move.w d7,-[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     move.w #SHAPE_RESOURCE,[a7]
     movea.l #ResourceHeader::PICTURE_COUNT,a0
     movea.l [ResourceNow],a1
     move.w [0,a0,a1.l],-[a7]
     subq.w #1,[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     move.w #TEXTS_RESOURCE,[a7]
     movea.l #ResourceHeader::TEXT_PLACE_COUNT,a0
     movea.l [ResourceNow],a1
     move.w [0,a0,a1.l],-[a7]
     subq.w #1,[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     move.w #PICTURES_RESOURCE,[a7]
     movea.l #ResourceHeader::PICTURE_PLACE_COUNT,a0
     movea.l [ResourceNow],a1
     move.w [0,a0,a1.l],-[a7]
     subq.w #1,[a7]
-    CallGem FixKind
+    CallNear FixKind
     addq.l #2,a7
     ReturnGem SAVED_D7
 .endproc
@@ -752,8 +752,8 @@
     .endenum
     link a6,#-4
     move.l [Frame::GLOBAL,a6],[a7]
-    CallGem ChooseOwner
-    CallGem FixObjects
+    CallNear ChooseOwner
+    CallNear FixObjects
     ReturnGem 0
 .endproc
 
@@ -772,13 +772,13 @@
     move.l [Frame::GLOBAL,a6],d7
     move.l [Frame::NAME,a6],[a7]
     move.l d7,-[a7]
-    CallGem ReadResource
+    CallNear ReadResource
     addq.l #4,a7
     move.w d0,d6
     tst.w d6
     beq Return
     move.l d7,[a7]
-    CallGem FitResource
+    CallNearest FitResource
     Return:
     move.w d6,d0
     ReturnGem SAVED_D6 | SAVED_D7

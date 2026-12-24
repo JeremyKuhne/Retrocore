@@ -6,10 +6,15 @@
 ;; reaches finds 0 in A5. Tos.asm describes the system as a whole.
 
 ;; The colors at the start: white, red, green, yellow, blue, magenta, cyan, light gray, dark gray, six paler colors, and
-;; black. The first 16 words of <Palette>.
+;; black. The first 16 words of <Palette>. An STE's digits are 0 to $F, with bit 0 of the level in bit 3.
 StartColors:
+    .if TOS_VERSION >= $106
+    .dbyt $0FFF, $0F00, $00F0, $0FF0, $000F, $0F0F, $00FF, $0555
+    .dbyt $0333, $0F33, $03F3, $0FF3, $033F, $0F3F, $03FF, 0
+    .else
     .dbyt $0777, $0700, $0070, $0770, $0007, $0707, $0077, $0555
     .dbyt $0333, $0733, $0373, $0773, $0337, $0737, $0377, 0
+    .endif
 
 ;; The horizontal blanking's interrupt, which nothing uses: it raises the interrupted program's level, so that it
 ;; doesn't come again.
@@ -37,7 +42,31 @@ StartColors:
 
     ; The monitor: a monochrome one with a color resolution, or the other way round, can only mean that it was changed.
     suba.l a5,a5
+    .if TOS_VERSION >= $106
+    ; The STE's monochrome line is the other way round while sound plays from the memory. The line is read until it is
+    ; the same twice and the sound hasn't started or stopped in between.
+    move sr,-[a7]
+    ori #INTERRUPT_BITS,sr
+    ReadMonitor:
+    move.b [SoundDmaControl + 1 - ADDRESSES,a5],d0
     move.b [Mfp - ADDRESSES,a5],d1
+    btst #MONOCHROME_BIT,d1
+    sne d1
+    move.b [Mfp - ADDRESSES,a5],d2
+    btst #MONOCHROME_BIT,d2
+    sne d2
+    cmp.b d1,d2
+    bne ReadMonitor
+    cmp.b [SoundDmaControl + 1 - ADDRESSES,a5],d0
+    bne ReadMonitor
+    move [a7]+,sr
+    btst #SOUND_PLAYS_BIT,d0
+    beq HasMonitor
+    not.b d1
+    HasMonitor:
+    .else
+    move.b [Mfp - ADDRESSES,a5],d1
+    .endif
     move.b [Resolution - ADDRESSES,a5],d0
     and.b #RESOLUTION_BITS,d0
     cmp.b #HIGH_RESOLUTION,d0
@@ -83,6 +112,9 @@ StartColors:
     tst.l [screenpt,a5]
     beq HasScreen
     move.l [screenpt,a5],[_v_bas_ad,a5]
+    .if TOS_VERSION >= $106
+    move.b [_v_bas_ad + 3,a5],[ScreenLow - ADDRESSES,a5]
+    .endif
     move.b [_v_bas_ad + 2,a5],[ScreenMiddle - ADDRESSES,a5]
     move.b [_v_bas_ad + 1,a5],[ScreenHigh - ADDRESSES,a5]
     HasScreen:
@@ -172,6 +204,14 @@ StartColors:
     move.w [a7]+,d0
     move.w d0,-[a1]
     move.l [a7]+,-[a1]
+    .if TOS_VERSION >= $106
+    ; A processor with long frames has one more word there.
+    tst.w [longframe]
+    beq HasFrame
+    tst.w [a7]+
+    HasFrame:
+    nop
+    .endif
     movem.l d3-d7/a3-a7,-[a1]
     move.l a1,[savptr]
 
@@ -196,6 +236,13 @@ StartColors:
     Finish:
     movea.l [savptr],a1
     movem.l [a1]+,d3-d7/a3-a7
+    .if TOS_VERSION >= $106
+    tst.w [longframe]
+    beq HasReturn
+    clr.w -[a7]
+    HasReturn:
+    nop
+    .endif
     move.l [a1]+,-[a7]
     move.w [a1]+,-[a7]
     move.l a1,[savptr]
@@ -440,6 +487,9 @@ CharacterRoutines:
     lsl.w #8,d0
     move.b [ScreenMiddle - ADDRESSES,a5],d0
     lsl.l #8,d0
+    .if TOS_VERSION >= $106
+    move.b [ScreenLow - ADDRESSES,a5],d0
+    .endif
     rts
 .endproc
 
@@ -460,13 +510,15 @@ CharacterRoutines:
 .endproc
 
 ;; The XBIOS call `Setscreen`: changes the screen that is drawn on, the screen that is shown, and the resolution, each
-;; unless it is negative. A change of the resolution clears the screen.
+;; unless it is negative. A change of the resolution clears the screen. Up to TOS 1.04, the screen that is shown starts
+;; at a multiple of 256, whatever the address says.
 .proc SetScreen
     .enum Frame
         DRAWN = 4
         SHOWN = 8
         SHOWN_HIGH = 9
         SHOWN_MIDDLE = $A
+        SHOWN_LOW = $B
         RESOLUTION = $C
         RESOLUTION_LOW = $D
     .endenum
@@ -478,6 +530,9 @@ CharacterRoutines:
     bmi ShownDone
     move.b [Frame::SHOWN_HIGH,a7],[ScreenHigh - ADDRESSES,a5]
     move.b [Frame::SHOWN_MIDDLE,a7],[ScreenMiddle - ADDRESSES,a5]
+    .if TOS_VERSION >= $106
+    move.b [Frame::SHOWN_LOW,a7],[ScreenLow - ADDRESSES,a5]
+    .endif
     ShownDone:
     tst.w [Frame::RESOLUTION,a7]
     bmi Done
@@ -515,7 +570,11 @@ CharacterRoutines:
     and.w #16 * 2 - 1,d1
     lea [Palette - ADDRESSES,a5],a0
     move.w [0,a0,d1.w],d0
+    .if TOS_VERSION >= $106
+    and.w #STE_COLOR_BITS,d0
+    .else
     and.w #COLOR_BITS,d0
+    .endif
     tst.w [Frame::COLOR,a7]
     bmi Done
     move.w [Frame::COLOR,a7],[0,a0,d1.w]
@@ -588,6 +647,9 @@ CharacterRoutines:
     lsl.w #8,d0
     move.b [ScreenMiddle - ADDRESSES,a5],d0
     lsl.l #8,d0
+    .if TOS_VERSION >= $106
+    move.b [ScreenLow - ADDRESSES,a5],d0
+    .endif
     movea.l d0,a0
     adda.w [BombPlaces,pc,d7.w],a0
 

@@ -132,6 +132,9 @@
 ;; The VDI's function 14, `vs_color`: sets a color of the palette, by its red, green and blue from 0 to 1000. What was
 ;; asked for is kept in <RequestedColors>.
 .proc SetPaletteColor
+    .if TOS_VERSION >= $106
+    movem.w d3-d4,-[a7]
+    .endif
     ; D0: the color's number. D4: the last color.
     movea.l [IntegerInput],a0
     move.w [a0]+,d0
@@ -146,7 +149,7 @@
     subq.w #1,d1
     beq SetMonochrome
 
-    ; The palette has eight levels.
+    ; The palette has eight levels, or the STE's 16.
     moveq #2,d3
     moveq #0,d1
     NextPart:
@@ -160,9 +163,25 @@
     ble GetLevel
     move.w #1000,d2
     GetLevel:
+    .if TOS_VERSION >= $106
+    mulu #STE_LEVELS - 1,d2
+    add.w #1000 / 2,d2
+    divu #1000,d2
+    asl.w #4,d1
+
+    ; The level's bit 0 goes in bit 3 of the hardware's digit, which an ST doesn't have.
+    move.w d5,-[a7]
+    move.w d2,d5
+    andi.w #1,d5
+    asl.w #3,d5
+    asr.w #1,d2
+    or.w d5,d2
+    move.w [a7]+,d5
+    .else
     add.w #COLOR_STEP / 2 + 1,d2
     divu #COLOR_STEP,d2
     asl.w #4,d1
+    .endif
     or.w d2,d1
     dbf d3,NextPart
     lea [ColorNumbers],a0
@@ -172,6 +191,9 @@
     lea [Palette & BUS_LINES],a0
     add.w d0,d0
     move.w d1,[0,a0,d0.w]
+    .if TOS_VERSION >= $106
+    movem.w [a7]+,d3-d4
+    .endif
     rts
 .endproc
 
@@ -182,7 +204,8 @@ LastColors:
 ;; <SetPaletteColor> for a screen with one plane, which can only exchange black and white: it does when a color is asked
 ;; for that is one of the two, and leaves the palette as it is for any other.
 ;; In: a0 = the red, green and blue that are asked for, words; a1 = the color's place in <RequestedColors>; d0 = the
-;;   color's number, 0 or 1
+;;   color's number, 0 or 1; from TOS 1.06 on, a7 = the stack, with the low words of D3 and D4 that <SetPaletteColor>
+;;   has kept
 ;; Uses: d0-d2, a0, a1
 .proc SetMonochrome
     move.w [a0]+,d1
@@ -206,6 +229,9 @@ LastColors:
     SetFirstColor:
     move.w d0,[Palette & BUS_LINES]
     Return:
+    .if TOS_VERSION >= $106
+    movem.w [a7]+,d3-d4
+    .endif
     rts
 .endproc
 
@@ -213,9 +239,17 @@ LastColors:
 ;; In: d1 = the part
 ;; Out: d1 = the same, or 0 or 1000
 .proc RoundColor
+    .if TOS_VERSION >= $106
+    cmp.w #1000 / (STE_LEVELS - 1) + 1,d1
+    .else
     cmp.w #COLOR_STEP - 1,d1
+    .endif
     blt IsDark
+    .if TOS_VERSION >= $106
+    cmp.w #1000 * (STE_LEVELS - 2) / (STE_LEVELS - 1) + 1,d1
+    .else
     cmp.w #6 * COLOR_STEP,d1
+    .endif
     blt Return
     move.w #1000,d1
     Return:
@@ -265,13 +299,22 @@ LastColors:
     add.w d0,d0
     move.w [0,a1,d0.w],d0
 
-    ; Red, green and blue, 4 bits each, of which the lowest 3 count.
+    ; Red, green and blue, 4 bits each. An ST has the lowest 3; an STE's bit 3 is the level's bit 0.
     rol.w #5,d0
     moveq #2,d1
     NextPart:
     rol.w #4,d0
     move.w d0,d2
+    .if TOS_VERSION >= $106
+    move.w d2,d4
+    andi.w #$E,d2
+    asr.w #4,d4
+    andi.w #1,d4
+    or.w d4,d2
+    add.w d2,d2
+    .else
     and.w #$E,d2
+    .endif
     move.w [PaletteLevels,pc,d2.w],[a0]+
     dbf d1,NextPart
     bra Return
@@ -291,6 +334,10 @@ LastColors:
     bra Return
 .endproc
 
-;; What the palette's eight levels are of 1000.
+;; What the palette's eight levels are of 1000, or the STE's 16.
 PaletteLevels:
+    .if TOS_VERSION >= $106
+    .dbyt 0, 67, 133, 200, 267, 333, 400, 467, 533, 600, 667, 733, 800, 867, 933, 1000
+    .else
     .dbyt 0, 142, 285, 428, 571, 714, 857, 1000
+    .endif

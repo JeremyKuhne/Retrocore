@@ -435,7 +435,11 @@ DeviceTableAtFirst:
     .dbyt 1 ; text can be turned
     .dbyt 1 ; shapes can be filled
     .dbyt 0 ; an array of colors can't be drawn
+    .if TOS_VERSION >= $106
+    .dbyt 4096 ; the colors to choose from
+    .else
     .dbyt 512 ; the colors to choose from
+    .endif
     .dbyt 2 ; the ways to place the pointer
     .dbyt 1 ; the ways to enter a number
     .dbyt 1 ; the ways to choose
@@ -451,7 +455,11 @@ DeviceSizesAtFirst:
 ;; What <DeviceDetails> starts out with: 45 words.
 DeviceDetailsAtFirst:
     .dbyt 4 ; the kind of screen: one memory for text and graphics
+    .if TOS_VERSION >= $106
+    .dbyt 4096 ; <DeviceBackgrounds>
+    .else
     .dbyt 512 ; <DeviceBackgrounds>
+    .endif
     .dbyt 31 ; <DeviceEffects>
     .dbyt 0 ; pictures can't be scaled
     .dbyt 4 ; <DevicePlanes>

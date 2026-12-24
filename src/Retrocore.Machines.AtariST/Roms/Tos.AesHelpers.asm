@@ -784,7 +784,7 @@
     move.l [Frame::TEXT,a6],-[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem SetFieldText
+    CallNearest SetFieldText
     adda.l #$12,a7
     unlk a6
     rts
@@ -877,7 +877,7 @@
     move.w #2,-[a7]
     move.w [Frame::OBJECT + 2,a7],-[a7]
     move.l [Frame::TREE + 4,a7],-[a7]
-    CallGem FindSelected
+    CallNearest FindSelected
     addq.l #8,a7
     cmp.w #-1,d0
     beq Answer

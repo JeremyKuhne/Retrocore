@@ -164,7 +164,7 @@ GemRoutines:
     Long RunGemCall::Update ; 107
     Long RunGemCall::Calculate ; 108
     Long RunGemCall::Renew ; 109
-    Long RunGemCall::LoadResource ; 110
+    Long RunGemCall::LoadIt ; 110
     Long RunGemCall::FreeIt ; 111
     Long RunGemCall::FindPart ; 112
     Long RunGemCall::SetPart ; 113
@@ -179,7 +179,7 @@ GemRoutines:
     Long RunGemCall::GetText ; 122
     Long RunGemCall::PutText ; 123
     Long RunGemCall::FindFile ; 124
-    Long RunGemCall::FindVariable ; 125
+    Long RunGemCall::FindIt ; 125
     Long RunGemCall::Refuse ; 126
 
 ;; The time for a double click in milliseconds, for the speeds 0 to 4: words.
@@ -576,6 +576,7 @@ ViewerKeys:
     Long AskForMore::Stop
     Long AskForMore::TestUndo
 
+.if TOS_VERSION < $106
 ;; The end of a line.
 LineEnd:
     .byte RETURN, LINE_FEED, 0
@@ -583,6 +584,7 @@ LineEnd:
 ;; The end of a line.
 LineEnd2:
     .byte RETURN, LINE_FEED, 0
+.endif
 
 ;; The start of a line, for <DesktopText::MORE>.
 LineStart:

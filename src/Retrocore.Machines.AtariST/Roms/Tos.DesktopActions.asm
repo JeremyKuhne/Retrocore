@@ -101,7 +101,7 @@
     tst.w d0
     beq Skip
     move.l a5,[a7]
-    CallGem RefreshWindow
+    CallNear RefreshWindow
     Skip:
     bra StepIndex
 
@@ -116,7 +116,7 @@
     cmp.w d1,d0
     bne StepIndex
     move.l a5,[a7]
-    CallGem RefreshWindow
+    CallNear RefreshWindow
     StepIndex:
     subq.w #1,d7
     TestIndex:
@@ -159,7 +159,7 @@
     tst.w d0
     beq StepIndex
     move.l a5,[a7]
-    CallGem RefreshWindow
+    CallNearest RefreshWindow
     StepIndex:
     subq.w #1,d7
     TestIndex:
@@ -206,7 +206,7 @@
     move.w [DesktopWindow::WINDOW,a5],-[a7]
     move.w [DesktopId],-[a7]
     move.w #GemMessageKind::REDRAW,-[a7]
-    CallGem SendWindowMessage
+    CallNear SendWindowMessage
     adda.w #14,a7
     ReturnGem SAVED_A5
 .endproc
@@ -250,7 +250,7 @@
     ble RepeatClearFormName
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TOO_DEEP,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
@@ -302,7 +302,7 @@
     beq DoCallDcreate
     clr.l [a7]
     move.l #1 << 16 | DesktopText::BAD_FOLDER_NAME,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     subq.w #1,d0
     beq SetGoesOn
@@ -323,7 +323,7 @@
     bne DoCheckGemdosAnswer
     clr.l [a7]
     move.l #1 << 16 | DesktopText::DISK_FULL,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra DoPutPatternIntoPath
     DoCheckGemdosAnswer:
@@ -331,7 +331,7 @@
     tst.w d0
     beq DoPutPatternIntoPath
     move.l a5,[a7]
-    CallGem RefreshSameFolder
+    CallNear RefreshSameFolder
     DoPutPatternIntoPath:
     move.l [DesktopState],[a7]
     addi.l #DesktopData::SOURCE_PATH,[a7]
@@ -412,7 +412,7 @@
     ble Skip
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TOO_DEEP,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra Return
@@ -463,7 +463,7 @@
     RepeatDoShowDesktopAlert:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TO_CARTRIDGE,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
@@ -505,7 +505,7 @@
     DoIt:
     move.l [Frame::FOLDER,a6],[a7]
     move.w d7,-[a7]
-    CallGem DoFileWork
+    CallNear DoFileWork
     addq.l #2,a7
     move.w d0,[Frame::RESULT,a6]
     tst.w [Frame::RESULT,a6]
@@ -515,7 +515,7 @@
     move.w #1,[a7]
     move.l [DesktopState],-[a7]
     addi.l #DesktopData::TEXT,[a7]
-    CallGem RefreshPath
+    CallNear RefreshPath
     addq.l #4,a7
     bra DoRefreshPath
     TestKind:
@@ -525,7 +525,7 @@
     move.w #1,[a7]
     move.l [Frame::FOLDER,a6],-[a7]
     addq.l #FolderRecord::PATH,[a7]
-    CallGem RefreshPath
+    CallNear RefreshPath
     addq.l #4,a7
     Answer:
     move.w [Frame::RESULT,a6],d0
@@ -594,19 +594,19 @@
     addq.l #4,a7
     move.l [Frame::FOLDER,a6],[a7]
     move.w #FileWork::COPY,-[a7]
-    CallGem DoFileWork
+    CallNear DoFileWork
     addq.l #2,a7
     move.w d0,[Frame::RESULT,a6]
     tst.w [Frame::RESULT,a6]
     beq Answer
     move.w #1,[a7]
     move.l #RefreshedPath,-[a7]
-    CallGem RefreshPath
+    CallNear RefreshPath
     addq.l #4,a7
     move.w #1,[a7]
     move.l [Frame::FOLDER,a6],-[a7]
     addq.l #FolderRecord::PATH,[a7]
-    CallGem RefreshPath
+    CallNear RefreshPath
     addq.l #4,a7
     Answer:
     move.w [Frame::RESULT,a6],d0
@@ -652,7 +652,7 @@
     RepeatDoShowDesktopAlert:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TO_CARTRIDGE,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra Skip
     DoShowGemdosErrorAndYield:
@@ -673,7 +673,7 @@
     move.l [Frame::ITEM,a6],-[a7]
     movea.l [Frame::WINDOW_RECORD,a6],a0
     move.l [DesktopWindow::FOLDER,a0],-[a7]
-    CallGem DropOnItem
+    CallNear DropOnItem
     addq.l #8,a7
     Return:
     ReturnGem 0
@@ -720,7 +720,7 @@
     adda.w #14,a7
     movea.l d0,a4
     move.l a4,d0
-    beq Answer
+    BranchOver beq, Answer
     move.l a4,[a7]
     CallGem ReadFolder
     clr.w d7
@@ -744,7 +744,7 @@
     move.l [DesktopWindow::FOLDER,a0],-[a7]
     addq.l #FolderRecord::PATH,[a7]
     move.l a4,-[a7]
-    CallGem CopyIntoPath
+    CallNear CopyIntoPath
     adda.w #12,a7
     move.w d0,d7
     bra ClearState
@@ -754,7 +754,7 @@
     move.w [Frame::TARGET,a6],[a7]
     move.l [Frame::ITEM,a6],-[a7]
     move.l a4,-[a7]
-    CallGem DropOnItem
+    CallNear DropOnItem
     addq.l #8,a7
     move.w d0,d7
     ClearState:
@@ -812,7 +812,7 @@
     bne TestKind
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TRASH_TO_WINDOW,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra DoFindNextSelected
     TestKind:
@@ -820,7 +820,7 @@
     bne DoDropDriveOnto
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TO_CARTRIDGE,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra DoFindNextSelected
     DoDropDriveOnto:
@@ -829,12 +829,12 @@
     move.l a3,-[a7]
     move.l a5,-[a7]
     move.w d6,-[a7]
-    CallGem DropDriveOnto
+    CallNear DropDriveOnto
     adda.w #14,a7
     tst.w d0
     beq DoFindNextSelected
     move.l a5,[a7]
-    CallGem RefreshSameFolder
+    CallNear RefreshSameFolder
 
     ; The next one.
     DoFindNextSelected:
@@ -845,7 +845,7 @@
     CallGem FindNextSelected
     addq.l #6,a7
     move.w d0,d6
-    bne RepeatDoFindItemOfObject
+    BranchOver bne, RepeatDoFindItemOfObject
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
 
@@ -901,7 +901,7 @@
     DoShowDesktopAlert:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::ON_ICON,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
@@ -912,14 +912,14 @@
     OntoTrash:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::DISK_TO_TRASH,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
     OntoCartridge:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TO_CARTRIDGE,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
@@ -959,7 +959,7 @@
     DoShowDesktopAlert2:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::FLOPPY_ONLY,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     clr.w d0
     bra.w Return
@@ -974,7 +974,7 @@
     move.l a0,[Frame::VALUE_3,a6]
     pea [Frame::VALUES,a6]
     move.l #2 << 16 | DesktopText::COPIES_DISK,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #8,a7
     cmp.w #1,d0
     bne Skip
@@ -1055,7 +1055,7 @@
     DoShowDesktopAlert:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TO_CARTRIDGE,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra Skip
     DoFindItemOfObject:
@@ -1071,7 +1071,7 @@
     move.l [DesktopWindow::FOLDER,a4],-[a7]
     addq.l #FolderRecord::PATH,[a7]
     move.l [DesktopWindow::FOLDER,a5],-[a7]
-    CallGem CopyIntoPath
+    CallNear CopyIntoPath
     adda.w #12,a7
     tst.w d0
     beq Skip
@@ -1088,13 +1088,13 @@
     bne DoDropFilesOnIcon
     clr.l [a7]
     move.l #1 << 16 | DesktopText::FILE_TO_DESKTOP,-[a7]
-    CallGem ShowDesktopAlert
+    CallNear ShowDesktopAlert
     addq.l #4,a7
     bra Skip2
     DoDropFilesOnIcon:
     move.w d4,[a7]
     move.w d7,-[a7]
-    CallGem DropFilesOnIcon
+    CallNear DropFilesOnIcon
     addq.l #2,a7
     Skip2:
     bra Answer
@@ -1105,14 +1105,14 @@
     beq TestRoot2
     move.w d4,[a7]
     move.w d6,-[a7]
-    CallGem DropIconsIntoWindow
+    CallNear DropIconsIntoWindow
     addq.l #2,a7
     bra Answer
     TestRoot2:
     cmp.w d5,d4
     beq Answer
     move.w d4,[a7]
-    CallGem DropIconsOnIcon
+    CallNear DropIconsOnIcon
     move.w d0,[Frame::RESULT,a6]
     Answer:
     move.w [Frame::RESULT,a6],d0
@@ -1310,7 +1310,7 @@
     bne TestDrive
     clr.w [GemdosFailed]
     moveq #1,d0
-    bra Return
+    BranchOver bra, Return
     TestDrive:
     tst.w [Frame::DRIVE,a6]
     beq Answer

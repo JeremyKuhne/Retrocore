@@ -1166,11 +1166,60 @@
     NextCartridgeProgram = $96C
 .endenum
 
-;; Calls a routine through <GemCalls>, with its arguments on the stack.
+;; Calls a routine of the AES or the Desktop, with its arguments on the stack: through <GemCalls>, or from TOS 1.06 on with
+;; `jsr`.
 ;; Parameters:
 ;; - name = the routine, a member of <GemCall>
-.macro CallGem name
-    .dbyt $F000 | GemCall::name
+;; - entry = the member whose entry the call uses, when that isn't the routine's first
+.macro CallGem name, entry
+    .if TOS_VERSION >= $106
+        jsr [name]
+    .else
+        .ifblank entry
+            .dbyt $F000 | GemCall::name
+        .else
+            .dbyt $F000 | GemCall::entry
+        .endif
+    .endif
+.endmacro
+
+;; <CallGem> for a routine that was compiled together with the caller, which TOS 1.06 and later call with `bsr`.
+;; Parameters:
+;; - name = the routine, a member of <GemCall>
+;; - entry = the member whose entry the call uses, when that isn't the routine's first
+.macro CallNear name, entry
+    .if TOS_VERSION >= $106
+        bsr.w name
+    .else
+        .ifblank entry
+            .dbyt $F000 | GemCall::name
+        .else
+            .dbyt $F000 | GemCall::entry
+        .endif
+    .endif
+.endmacro
+
+;; <CallNear> for a routine that is at most 128 bytes away, whose `bsr` is a word shorter.
+;; Parameters:
+;; - name = the routine, a member of <GemCall>
+.macro CallNearest name
+    .if TOS_VERSION >= $106
+        bsr name
+    .else
+        .dbyt $F000 | GemCall::name
+    .endif
+.endmacro
+
+;; A branch over <CallGem> and its kind: a word longer from TOS 1.06 on, whose calls make the way too long for a byte.
+;; Parameters:
+;; - branch = the instruction, such as `bne`
+;; - target = the label to branch to
+.macro BranchOver branch, target
+    .if TOS_VERSION >= $106
+        branch.w target
+    .else
+        branch target
+    .endif
 .endmacro
 
 ;; Ends a routine that started with `link a6`: skips the long that was kept free for the calls' last arguments, takes
@@ -1178,5 +1227,14 @@
 ;; Parameters:
 ;; - registers = the registers to take back, from <SAVED_D3> to <SAVED_A5>, or 0
 .macro ReturnGem registers
-    .dbyt $F001 | (registers)
+    .if TOS_VERSION >= $106
+        .if (registers) != 0
+            tst.l [a7]+
+            movem.l [a7]+,#(registers) << 2
+        .endif
+        unlk a6
+        rts
+    .else
+        .dbyt $F001 | (registers)
+    .endif
 .endmacro

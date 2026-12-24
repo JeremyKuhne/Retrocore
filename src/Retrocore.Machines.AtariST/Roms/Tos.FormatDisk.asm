@@ -176,7 +176,7 @@
     clr.w [a0]
     move.w #FormatDialog::FORMAT_CHOICES,[a7]
     move.l d5,-[a7]
-    CallGem RedrawObject
+    CallNear RedrawObject
     addq.l #4,a7
     clr.w [Frame::FIELD,a6]
     bra.w RunIt
@@ -193,7 +193,7 @@
     clr.w [a0]
     move.w #FormatDialog::COPY_CHOICES,[a7]
     move.l d5,-[a7]
-    CallGem RedrawObject
+    CallNear RedrawObject
     addq.l #4,a7
     move.w #-1,[Frame::FIELD,a6]
     bra.w RunIt
@@ -239,11 +239,11 @@
     btst #0,[a0]
     beq Copy
     move.l d5,[a7]
-    CallGem FormatWholeDisk
+    CallNear FormatWholeDisk
     bra WasDone
     Copy:
     move.l d5,[a7]
-    CallGem CopyWholeDisk
+    CallNear CopyWholeDisk
     WasDone:
     movea.l d5,a0
     adda.l #20 * ScreenObject::SIZE + ScreenObject::WIDTH,a0
@@ -327,7 +327,7 @@
     bne HasBuffer
     NoMemory:
     move.w #DesktopText::OUT_OF_MEMORY,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     bra.w Return
     HasBuffer:
     movea.l a5,a3
@@ -337,7 +337,7 @@
     move.l a4,d0
     bne HasBuffers
     move.l a5,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     bra NoMemory
     HasBuffers:
     move.w #FORMATTED_TRACKS,[Frame::TRACKS,a6]
@@ -457,7 +457,7 @@
     pea [Frame::NEXT_ORDER,a6]
     move.l a5,-[a7]
     move.w #FORMAT_TRACK_CALL,-[a7]
-    CallGem AskXbios2
+    CallGem AskXbios, AskXbios2
     adda.w #24,a7
     move.w d0,d6
     cmp.w #ERROR_BAD_SECTORS,d6
@@ -473,7 +473,7 @@
     ; button to try again only shows the alert again.
     TooBad:
     move.w #DesktopText::DISK_ERROR,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     cmp.w #1,d0
     beq TooBad
     moveq #1,d6
@@ -511,7 +511,7 @@
     tst.w d6
     beq SideDone
     move.w #DesktopText::DISK_ERROR,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     cmp.w #1,d0
     beq.w FormatSide
     SideDone:
@@ -525,7 +525,7 @@
     TrackDone:
     move.w [Frame::DRIVE,a6],[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem MoveBar
+    CallNear MoveBar
     addq.l #4,a7
     addq.w #1,d4
     TestTracks:
@@ -543,14 +543,14 @@
     move.l #RANDOM_SERIAL,-[a7]
     move.l a5,-[a7]
     move.w #MAKE_BOOT_SECTOR_CALL,-[a7]
-    CallGem AskXbios2
+    CallGem AskXbios, AskXbios2
     adda.w #12,a7
     move.b #$E9,[a5]
     move.w [Frame::DRIVE,a6],[a7]
     move.l #1 << 16,-[a7]
     move.l a5,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     move.w d0,d6
     bne.w WasWritten
@@ -565,7 +565,7 @@
     move.l #1 << 16,-[a7]
     move.l a5,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     move.w d0,d6
     bne.w WasWritten
@@ -636,7 +636,7 @@
     move.w [Bpb::ROOT_SECTORS,a0],-[a7]
     move.l a5,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     move.w d0,d6
     bne.w WasWritten
@@ -672,7 +672,7 @@
     move.w d0,[Frame::CLUSTER,a6]
     move.l a3,[a7]
     move.w [Frame::CLUSTER,a6],-[a7]
-    CallGem MarkBadCluster
+    CallNear MarkBadCluster
     addq.l #2,a7
     addq.w #1,d5
     TestIfMarked:
@@ -684,7 +684,7 @@
     move.w [Bpb::TABLE_SECTORS,a0],-[a7]
     move.l a3,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     move.w d0,d6
     bne WasWritten
@@ -696,7 +696,7 @@
     move.w [Bpb::TABLE_SECTORS,a0],-[a7]
     move.l a3,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     move.w d0,d6
     WasWritten:
@@ -716,9 +716,9 @@
     addq.l #8,a7
     GiveBuffers:
     move.l a5,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l a4,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     Return:
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
@@ -760,7 +760,7 @@
     bne HasBuffer
     NoMemory:
     move.w #DesktopText::OUT_OF_MEMORY,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     bra.w Return
     HasBuffer:
     movea.l [Frame::TREE,a6],a0
@@ -790,11 +790,11 @@
     move.l a5,d0
     bne FindSizes
     move.w #DesktopText::DISK_ERROR,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     cmp.w #1,d0
     beq LookAtSource
     move.l d7,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     bra.w Return
     FindSizes:
     move.w [Bpb::CYLINDER_SECTORS,a5],[Frame::CYLINDER_SECTORS,a6]
@@ -808,7 +808,7 @@
     cmp.l a0,d0
     bge HasMemory
     move.l d7,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     bra.w NoMemory
     HasMemory:
     move.l [Frame::FREE,a6],[a7]
@@ -846,7 +846,7 @@
     move.l #1 << 16,-[a7]
     move.l d7,-[a7]
     move.w #READ_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #10,a7
     tst.w d0
     bne.w GiveBuffers
@@ -868,7 +868,7 @@
     move.w [Frame::CYLINDER_SECTORS,a6],-[a7]
     move.l [Frame::PLACE,a6],-[a7]
     move.w d4,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #12,a7
     tst.w d0
     bne.w GiveBuffers
@@ -879,7 +879,7 @@
     add.l d0,[Frame::PLACE,a6]
     move.w [Frame::DRIVE,a6],[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem MoveBar
+    CallNear MoveBar
     addq.l #4,a7
     addq.w #1,d5
     TestCylinders:
@@ -896,14 +896,14 @@
     move.w d5,-[a7]
     move.l [Frame::PLACE,a6],-[a7]
     move.w d4,-[a7]
-    CallGem TransferOrAsk
+    CallNear TransferOrAsk
     adda.w #12,a7
     tst.w d0
     bne.w GiveBuffers
     add.w d5,[Frame::SECTOR,a6]
     move.w [Frame::DRIVE,a6],[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem MoveBar
+    CallNear MoveBar
     addq.l #4,a7
     TestIfRead:
     cmp.w #READ_ANY_DISK,d4
@@ -924,7 +924,7 @@
     move.l a4,d0
     bne CompareDisks
     move.w #DesktopText::DISK_ERROR,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     cmp.w #1,d0
     beq LookAtTarget
     bra.w GiveBuffers
@@ -947,7 +947,7 @@
     CallGem ShowDesktopAlert
     addq.l #4,a7
     cmp.w #1,d0
-    bne GiveBuffers
+    BranchOver bne, GiveBuffers
     bra LookAtTarget
     IsSameKind:
     bra ToTarget
@@ -981,19 +981,19 @@
     move.l #RANDOM_SERIAL,-[a7]
     move.l d7,-[a7]
     move.w #MAKE_BOOT_SECTOR_CALL,-[a7]
-    CallGem AskXbios2
+    CallGem AskXbios, AskXbios2
     adda.w #12,a7
     move.w [Frame::TARGET,a6],[a7]
     move.l #1 << 16,-[a7]
     move.l d7,-[a7]
     move.w #WRITE_ANY_DISK,-[a7]
-    CallGem TransferOrAsk
+    CallNearest TransferOrAsk
     adda.w #10,a7
     GiveBuffers:
     move.l d6,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l d7,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     Return:
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
 .endproc
@@ -1025,7 +1025,7 @@
     move.w d0,d7
     beq Return
     move.w #DesktopText::DISK_ERROR,[a7]
-    CallGem ShowPlainAlert
+    CallNear ShowPlainAlert
     move.w d0,d7
     cmp.w #1,d7
     beq TryIt
@@ -1169,7 +1169,7 @@
     move.l #FULL_BAR,[a4]
     move.w d7,[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem RedrawObject
+    CallNearest RedrawObject
     addq.l #4,a7
     move.l #EMPTY_BAR,[a4]
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5

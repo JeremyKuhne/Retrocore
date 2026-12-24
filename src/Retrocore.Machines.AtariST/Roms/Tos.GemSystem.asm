@@ -232,7 +232,7 @@
 .proc FreeResources
     link a6,#-4
     move.l [ResourceMemory],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     clr.l [AesResource]
     clr.l [DesktopResource]
     ReturnGem 0
@@ -263,7 +263,7 @@
     addq.l #2,a7
     tst.w d0
     beq WaitForKey
-    bra Return
+    BranchOver bra, Return
     CopyThem:
     move.w [RomResources::END,a5],[a7]
     move.l #RomResourceData,-[a7]
@@ -304,6 +304,7 @@
     ReturnGem 0
 .endproc
 
+.if TOS_VERSION < $106
 ;; The routine for the instructions $F000 to $FFFF, which Tos.GemCalls.asm describes. It runs from memory, where
 ;; <LineFVector> leads, because it changes one of its own instructions.
 ;; In: a7 = the stack, with the 68000's exception frame, and after an even word what the caller has put there
@@ -336,3 +337,4 @@
     unlk a6
     rts
 .endproc
+.endif

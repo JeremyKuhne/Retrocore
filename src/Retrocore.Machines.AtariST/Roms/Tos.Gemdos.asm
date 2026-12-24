@@ -194,7 +194,19 @@
     beq.w SuperFromUser
     bra SaveRegisters
     IsSupervisor:
+    .if TOS_VERSION = $106
+    ; The arguments are one word further on with long frames.
+    tst.w [longframe]
+    beq HasShortFrame
+    cmpi.w #SUPER_CALL,[8,a7]
+    bra TestSuper
+    HasShortFrame:
+    .endif
     cmpi.w #SUPER_CALL,[6,a7]
+    .if TOS_VERSION = $106
+    TestSuper:
+    nop
+    .endif
     beq.w SuperFromSupervisor
 
     ; The registers from A3 on and D0 go to the base page.
@@ -205,6 +217,13 @@
     move.l [a7]+,[BasePage::SAVED_A6,a6]
     move.w [a7]+,d0
     movea.l [a7]+,a4
+    .if TOS_VERSION = $106
+    tst.w [longframe]
+    beq HasFrame
+    tst.w [a7]+
+    HasFrame:
+    nop
+    .endif
     btst #SUPERVISOR_BIT,d0
     bne IsFromSupervisor
 
@@ -250,6 +269,13 @@
     bne IsFromSupervisor
     movea.l a4,a7
     move a6,usp
+    .if TOS_VERSION = $106
+    ; A long frame has one more word, of 0 here.
+    MakeFrame:
+    tst.w [longframe]
+    beq Finish
+    clr.w -[a7]
+    .endif
     Finish:
     move.l a3,-[a7]
     move.w d0,-[a7]
@@ -258,8 +284,21 @@
     IsFromSupervisor:
     movea.l a6,a7
     move a4,usp
+    .if TOS_VERSION = $106
+    bra MakeFrame
+    .else
     bra Finish
+    .endif
 .endproc
+
+.if TOS_VERSION >= $106
+;; Goes on with the program that is <CurrentProgram>, with the D0 that it has saved.
+.proc ResumeWithSavedD0
+    movea.l [CurrentProgram],a5
+    move.l [BasePage::SAVED_D0,a5],d0
+    bra ResumeProgram
+.endproc
+.endif
 
 ;; `Super` from user mode: to supervisor mode, with 0 on the user's own stack, or else on the stack that is given. With
 ;; 1 it only asks.
@@ -273,7 +312,16 @@
     movea.l [SuperFrame::STACK,a0],a0
     Change:
     move.w [a7]+,d0
+    .if TOS_VERSION = $106
+    movea.l [a7]+,a1
+    tst.w [longframe]
+    beq HasFrame
+    move.w [a7]+,-[a0]
+    HasFrame:
+    move.l a1,-[a0]
+    .else
     move.l [a7]+,-[a0]
+    .endif
     ori.w #SUPERVISOR,d0
     move.w d0,-[a0]
     move.l a7,d0
@@ -286,6 +334,22 @@
 ;; In: a7 = the trap's frame, after the call's number and the stack's address
 ;; Out: d0 = -1 for supervisor mode, when that was the question
 .proc SuperFromSupervisor
+    .if TOS_VERSION = $106
+    ; With long frames, everything is one word further on, and the new frame gets that word too.
+    tst.w [longframe]
+    beq HasShortFrame
+    move.l [$A,a7],d1
+    beq KeepStack
+    subq.l #1,d1
+    beq TellMode
+    movea.l [$A,a7],a1
+    move.w [a7]+,d0
+    move.l [a7]+,d1
+    move.w [a7]+,-[a1]
+    move.l d1,-[a1]
+    bra HasNewFrame
+    HasShortFrame:
+    .endif
     move.l [8,a7],d1
     beq KeepStack
     subq.l #1,d1
@@ -293,6 +357,10 @@
     movea.l [8,a7],a1
     move.w [a7]+,d0
     move.l [a7]+,-[a1]
+    .if TOS_VERSION = $106
+    HasNewFrame:
+    nop
+    .endif
     move.w d0,-[a1]
     move usp,a0
     cmpa.l a0,a7
@@ -304,8 +372,12 @@
     movea.l a1,a7
     bra Finish
     KeepStack:
+    .if TOS_VERSION = $106
+    lea [6,a7],a0
+    .else
     movea.l a7,a0
     addq.l #6,a0
+    .endif
     SetUserStack:
     move a0,usp
     Finish:
@@ -343,11 +415,18 @@
     rts
 .endproc
 
-;; Sets <CurrentTime> and <CurrentDate> by the clock chip, if there is one.
+;; Sets <CurrentTime> and <CurrentDate> by the clock chip, if there is one; from TOS 1.06 on, by the XBIOS's clock,
+;; whichever it is.
 .proc TakeClockTime
+    .if TOS_VERSION >= $106
+    move.w #XBIOS_GET_TIME,-[a7]
+    trap #14
+    addq.l #2,a7
+    .else
     jsr [FindClock]
     bcs Return
     jsr [ReadClock]
+    .endif
     move sr,d1
     ori #$700,sr
     move.w d0,[CurrentTime]

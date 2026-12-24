@@ -143,10 +143,10 @@
     bge TakeRest
     GiveBackMatch:
     move.l [SelectorMatch],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     GiveBackPaths:
     move.l [SelectorMemory],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     TellNoMemory:
     move.w #1,[a7]
     clr.l -[a7]
@@ -267,7 +267,7 @@
     move.l d0,[Frame::OLD_MATCH,a6]
     move.l a6,[a7]
     addi.l #Frame::OLD_CLIP,[a7]
-    CallGem GetDrawingArea2
+    CallGem GetDrawingArea, GetDrawingArea2
     move.l #SelectorArea,[a7]
     CallGem SetDrawingArea
 
@@ -386,17 +386,17 @@
     clr.w [FirstName]
     ShowThem:
     move.w [FirstName],[a7]
-    CallGem ShowLines
+    CallNear ShowLines
     bra.w RunOn
 
     ; The last name is cut off the path, and then the one before it is replaced by the pattern.
     GoToParent:
     move.l [SelectorPath],[a7]
-    CallGem FindPathEnd
+    CallNear FindPathEnd
     movea.l d0,a0
     clr.b [a0]
     move.l [SelectorPath],[a7]
-    CallGem FindPathEnd
+    CallNear FindPathEnd
     move.l d0,[a7]
     addq.l #1,[a7]
     move.l [SelectorPattern],-[a7]
@@ -413,7 +413,7 @@
     TakePattern:
     move.l #PathEndText,[a7]
     move.l [SelectorPath],-[a7]
-    CallGem FindPathEnd
+    CallNear FindPathEnd
     addq.l #4,a7
     move.l d0,-[a7]
     CallGem CopyTextToEnd
@@ -449,7 +449,7 @@
     pea [Frame::COUNT,a6]
     pea [Frame::FORM_NAME,a6]
     move.l [SelectorPath],-[a7]
-    CallGem ShowSelectorFolder
+    CallNear ShowSelectorFolder
     adda.w #12,a7
     tst.w d0
     beq Refuse
@@ -563,7 +563,7 @@
     cmpi.b #7,[Frame::MARK,a6]
     bne TakeName
     move.l [SelectorPath],[a7]
-    CallGem FindPathEnd
+    CallNear FindPathEnd
     move.l d0,[a7]
     addq.l #1,[a7]
     move.l [Frame::TEXT,a6],-[a7]
@@ -575,10 +575,10 @@
     CallGem AppendText
     addq.l #4,a7
     bra.w ReadPath
-    bra LineDone
+    BranchOver bra, LineDone
     TakeName:
     tst.b [Frame::MARK,a6]
-    beq LineDone
+    BranchOver beq, LineDone
     move.w #1,[a7]
     clr.w -[a7]
     move.w [Frame::CHOSEN_LINE,a6],-[a7]
@@ -635,7 +635,7 @@
     move.w d0,[Frame::ANSWER,a6]
     pea [Frame::MOUSE_Y,a6]
     pea [Frame::MOUSE_X,a6]
-    CallGem GetMousePlace2
+    CallGem GetMousePlace, GetMousePlace2
     addq.l #8,a7
     move.w [Frame::ANSWER,a6],d0
     and.w #$7FFF,d0
@@ -664,11 +664,11 @@
     move.w [Frame::OLD_DRIVE,a6],[a7]
     CallGem CallDsetdrv
     move.l [SelectorMatch],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [SelectorNames],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [Frame::MEMORY,a6],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     move.l [Frame::PATH,a6],[a7]
     move.l [SelectorPath],-[a7]
     CallGem CopyTextToEnd
@@ -734,7 +734,7 @@
     move.l a5,-[a7]
     move.l [Frame::NAME,a6],-[a7]
     move.l [Frame::PATH,a6],-[a7]
-    CallGem ReadSelectorFolder
+    CallNear ReadSelectorFolder
     adda.w #16,a7
     tst.w d0
     bne ShowIt
@@ -748,19 +748,19 @@
     pea [Frame::IGNORED,a6]
     move.l [Frame::PATH,a6],-[a7]
     move.w #FileSelector::PATH,-[a7]
-    CallGem SetSelectorText
+    CallNear SetSelectorText
     adda.w #14,a7
     pea [Frame::IGNORED,a6]
     pea [Frame::IGNORED,a6]
     pea [Frame::PATTERN,a6]
     move.w #FileSelector::PATTERN,-[a7]
-    CallGem SetSelectorText
+    CallNear SetSelectorText
     adda.w #14,a7
     pea [Frame::IGNORED,a6]
     move.l #SelectorName,-[a7]
     move.l [Frame::NAME,a6],-[a7]
     move.w #FileSelector::NAME,-[a7]
-    CallGem SetSelectorText
+    CallNear SetSelectorText
     adda.w #14,a7
     move.l [SelectorTree],[Frame::TREE,a6]
     clr.w [FirstName]
@@ -782,7 +782,7 @@
     adda.l #FileSelector::SLIDER * ScreenObject::SIZE + ScreenObject::HEIGHT,a0
     move.w d7,[a0]
     clr.w [a7]
-    CallGem ShowLines
+    CallNear ShowLines
     moveq #1,d6
     Return:
     move.l [ArrowShape],[a7]
@@ -845,7 +845,7 @@
     move.w d5,[a7]
     CallGem CallDsetdrv
     move.l a5,[a7]
-    CallGem FindPathEnd
+    CallNear FindPathEnd
     move.l d0,[Frame::END,a6]
     movea.l [Frame::END,a6],a0
     cmpi.b #BACKSLASH,[a0]
@@ -977,7 +977,7 @@
     beq PutPatternBack
     move.w d7,[a7]
     move.l a3,-[a7]
-    CallGem SortNames
+    CallNearest SortNames
     addq.l #4,a7
     PutPatternBack:
     move.l [Frame::END,a6],[a7]
@@ -1013,11 +1013,11 @@
     bra.w TestIfDone
     NextDistance:
     move.w d7,d6
-    bra TestName
+    BranchOver bra, TestName
     NextName:
     move.w d6,d5
     sub.w d7,d5
-    bra TestIfMore
+    BranchOver bra, TestIfMore
     Compare:
     move.l a5,d0
     move.w d5,d1
@@ -1078,7 +1078,7 @@
     addq.w #1,d6
     TestName:
     cmp.w [Frame::COUNT,a6],d6
-    blt NextName
+    BranchOver blt, NextName
     ext.l d7
     divs #2,d7
     TestIfDone:
@@ -1125,7 +1125,7 @@
     add.l [SelectorNames],d0
     move.l d0,-[a7]
     move.w d7,-[a7]
-    CallGem SetSelectorText
+    CallNearest SetSelectorText
     adda.w #14,a7
     addq.w #1,d7
     addq.w #1,d6

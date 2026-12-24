@@ -296,7 +296,7 @@
     pea [Frame::AREA,a6]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     adda.w #10,a7
     pea [Frame::AREA,a6]
     move.l [Frame::AREA + Rectangle::WIDTH,a6],-[a7]
@@ -335,7 +335,7 @@
     pea [Frame::AREA,a6]
     move.l [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem GetCharacterArea
+    CallNear GetCharacterArea
     adda.w #12,a7
     tst.w [Frame::COUNT,a6]
     beq PrepareCursor
@@ -352,14 +352,14 @@
     move.w #1,[a7]
     move.w #INVERT_MODE,-[a7]
     clr.w -[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
     subq.w #3,[Frame::AREA + Rectangle::Y,a6]
     addq.w #6,[Frame::AREA + Rectangle::HEIGHT,a6]
     DrawIt:
     move.l a6,[a7]
     subq.l #8,[a7]
-    CallGem GetDrawingArea2
+    CallGem GetDrawingArea, GetDrawingArea2
     move.l a6,[a7]
     addi.l #Frame::AREA,[a7]
     CallGem SetDrawingArea
@@ -378,7 +378,7 @@
     subq.w #1,[a7]
     move.w [Frame::AREA,a6],-[a7]
     move.l [Frame::AREA,a6],-[a7]
-    CallGem DrawStraightLine2
+    CallGem DrawStraightLine, DrawStraightLine2
     addq.l #6,a7
     SetOldArea:
     move.l a6,[a7]
@@ -516,7 +516,7 @@
     move.b [a5],d0
     ext.w d0
     move.w d0,-[a7]
-    CallGem IsInRanges
+    CallNear IsInRanges
     addq.l #2,a7
     tst.w d0
     beq Refuse
@@ -551,7 +551,7 @@
     movea.l #GemData,a5
     move.w [Frame::CHARACTER,a6],[a7]
     pea [GemMemory::FIELD_TEMPLATE,a5]
-    CallGem FindPlace
+    CallNear FindPlace
     addq.l #4,a7
     move.w d0,-[a7]
     movea.l [Frame::FIRST_ANSWER,a6],a0
@@ -561,7 +561,7 @@
     CallGem MeasureText
     move.w d0,[a7]
     pea [GemMemory::FIELD_TEMPLATE,a5]
-    CallGem FindPlace
+    CallNear FindPlace
     addq.l #4,a7
     move.w d0,-[a7]
     movea.l [Frame::END_ANSWER,a6],a0
@@ -712,7 +712,7 @@
     pea [GemMemory::FIELD_TEMPLATE,a4]
     pea [GemMemory::FIELD_TEXT,a4]
     move.w [FieldDetails + EditedText::ALIGN],-[a7]
-    CallGem FillTemplate2
+    CallGem FillTemplate, FillTemplate2
     adda.w #14,a7
     move.w [Frame::ACTION,a6],d0
     bra.w ChooseAction
@@ -731,14 +731,14 @@
     pea [Frame::END,a6]
     pea [Frame::FIRST,a6]
     move.w [a5],-[a7]
-    CallGem GetTypedPart
+    CallNear GetTypedPart
     adda.w #10,a7
     move.w [Frame::FIRST,a6],d3
     clr.w [a7]
     move.w d3,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem DrawFieldPart
+    CallNear DrawFieldPart
     addq.l #8,a7
     move.w [Frame::KEY,a6],d0
     bra.w FindKey
@@ -747,7 +747,7 @@
     ble BackspaceDone
     subq.w #1,[a5]
     move.w [a5],[a7]
-    CallGem DeleteCharacter
+    CallNear DeleteCharacter
     move.w d0,[Frame::IS_SAME,a6]
     BackspaceDone:
     bra.w TakeText
@@ -762,7 +762,7 @@
     cmp.w [a5],d0
     blt DeleteDone
     move.w [a5],[a7]
-    CallGem DeleteCharacter
+    CallNear DeleteCharacter
     move.w d0,[Frame::IS_SAME,a6]
     DeleteDone:
     bra.w TakeText
@@ -806,7 +806,7 @@
     ext.w d0
     move.w d0,[a7]
     pea [Frame::CHARACTER,a6]
-    CallGem IsAllowed
+    CallNear IsAllowed
     addq.l #4,a7
     tst.w d0
     beq NotAllowed
@@ -816,7 +816,7 @@
     move.w d0,-[a7]
     move.w [a5],-[a7]
     pea [GemMemory::FIELD_TEXT,a4]
-    CallGem InsertCharacter
+    CallNear InsertCharacter
     addq.l #8,a7
     addq.w #1,[a5]
     clr.w [Frame::IS_SAME,a6]
@@ -840,7 +840,7 @@
     add.l d1,d0
     move.l d0,-[a7]
     addi.l #GemMemory::FIELD_TEMPLATE,[a7]
-    CallGem FindInTemplate
+    CallNear FindInTemplate
     addq.l #6,a7
     move.w d0,[Frame::FOUND,a6]
     move.w [FieldDetails + EditedText::TEXT_BYTES],d0
@@ -892,12 +892,12 @@
     pea [GemMemory::FIELD_TEMPLATE,a4]
     pea [GemMemory::FIELD_TEXT,a4]
     move.w [FieldDetails + EditedText::ALIGN],-[a7]
-    CallGem FillTemplate2
+    CallGem FillTemplate, FillTemplate2
     adda.w #14,a7
     pea [Frame::NEW_END,a6]
     pea [Frame::NEW_FIRST,a6]
     move.w [a5],-[a7]
-    CallGem GetTypedPart
+    CallNear GetTypedPart
     adda.w #10,a7
     move.w [Frame::NEW_FIRST,a6],[a7]
     move.w [Frame::FIRST,a6],-[a7]
@@ -916,7 +916,7 @@
     move.w [Frame::FIRST,a6],-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem DrawFieldPart
+    CallNear DrawFieldPart
     addq.l #8,a7
     KeyDone:
     bra DrawCursor
@@ -934,14 +934,14 @@
     DrawCursor:
     move.w [a5],[a7]
     pea [GemMemory::FIELD_TEMPLATE,a4]
-    CallGem FindPlace
+    CallNear FindPlace
     addq.l #4,a7
     move.w d0,d3
     clr.w [a7]
     move.w d3,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem DrawFieldPart
+    CallNear DrawFieldPart
     addq.l #8,a7
     moveq #1,d0
     Return:

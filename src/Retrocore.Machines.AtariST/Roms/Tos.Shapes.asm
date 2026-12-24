@@ -1521,7 +1521,9 @@
     movea.l [Frame::Y_ANSWER,a6],a1
     move.w d0,[a1]
     bra Return
+    .if TOS_VERSION < $106
     bra Return
+    .endif
     TestY:
     cmp.w #1,d0
     beq KeepY

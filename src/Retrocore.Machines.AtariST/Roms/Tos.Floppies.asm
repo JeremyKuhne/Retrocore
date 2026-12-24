@@ -59,12 +59,22 @@
     bsr.w WriteFdc
 
     ; Waits for the end.
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS,d7
+    .else
     move.l #FDC_PATIENCE,d7
+    .endif
     Wait:
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
     beq CommandDone
+    .if TOS_VERSION >= $106
+    cmp.l [_hz_200],d7
+    bhi Wait
+    .else
     subq.l #1,d7
     bne Wait
+    .endif
     move.w #ERROR_NOT_READY & $FFFF,[FloppyError,a5]
     bsr.w StopFdc
     bra TryAgain
@@ -87,7 +97,7 @@
     subq.w #1,[FloppyCount,a5]
     beq.w EndFloppy
     bsr.w SetSectorAndAddress
-    bra NextSector
+    BranchOver bra, NextSector
     HasError:
     bsr SetFloppyError
     ; Before the third and last try the head moves to track 0 and back.
@@ -153,12 +163,22 @@
     move.w #DMA_WRITE | DMA_COMMAND,[a6]
     move.w #FDC_WRITE_SECTOR,d7
     bsr.w WriteFdc
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS,d7
+    .else
     move.l #FDC_PATIENCE,d7
+    .endif
     Wait:
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
     beq CommandDone
+    .if TOS_VERSION >= $106
+    cmp.l [_hz_200],d7
+    bhi Wait
+    .else
     subq.l #1,d7
     bne Wait
+    .endif
     bsr.w StopFdc
     bra HasError
     CommandDone:
@@ -179,7 +199,7 @@
     subq.w #1,[FloppyCount,a5]
     beq.w EndFloppy
     bsr.w SetSectorAndAddress
-    bra NextSector
+    BranchOver bra, NextSector
     HasError:
     cmpi.w #LAST_RETRY,[RetriesLeft,a5]
     bne CountRetry
@@ -318,12 +338,22 @@
     move.w #DMA_WRITE | DMA_COMMAND,[a6]
     move.w #FDC_WRITE_TRACK,d7
     bsr.w WriteFdc
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS,d7
+    .else
     move.l #FDC_PATIENCE,d7
+    .endif
     Wait:
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
     beq CommandDone
+    .if TOS_VERSION >= $106
+    cmp.l [_hz_200],d7
+    bhi Wait
+    .else
     subq.l #1,d7
     bne Wait
+    .endif
     bsr.w StopFdc
     Fail:
     moveq #1,d7
@@ -395,12 +425,22 @@
     move.w #DMA_COMMAND,[a6]
     move.w #FDC_READ_SECTOR,d7
     bsr.w WriteFdc
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS,d7
+    .else
     move.l #FDC_PATIENCE,d7
+    .endif
     Wait:
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
     beq CommandDone
+    .if TOS_VERSION >= $106
+    cmp.l [_hz_200],d7
+    bhi Wait
+    .else
     subq.l #1,d7
     bne Wait
+    .endif
     bsr.w StopFdc
     bra HasError
     CommandDone:
@@ -640,17 +680,32 @@
     move.w [DriveState::STEP_RATE,a1],d0
     and.b #STEP_RATE_BITS,d0
     or.b d0,d6
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS,d7
+    .else
     move.l #FDC_PATIENCE,d7
+    .endif
     move.w #DMA_COMMAND,[a6]
     bsr.w ReadStatus
     btst #MOTOR_BIT,d0
     bne HasPatience
+    .if TOS_VERSION >= $106
+    move.l [_hz_200],d7
+    add.l #FDC_TICKS_MOTOR,d7
+    .else
     move.l #FDC_PATIENCE_MOTOR,d7
+    .endif
     HasPatience:
     bsr.w WriteCommand
     Wait:
+    .if TOS_VERSION >= $106
+    cmp.l [_hz_200],d7
+    bcs TimedOut
+    .else
     subq.l #1,d7
     beq TimedOut
+    .endif
     btst #DISK_DONE_BIT,[Mfp]
     bne Wait
     bsr.w ReadFdc
@@ -755,11 +810,19 @@
 ;; Keeps: d7
 .proc WaitForFdc
     move sr,-[a7]
+    .if TOS_VERSION >= $106
+    move.w d0,-[a7]
+    move.w #FDC_WAIT,d0
+    Wait:
+    dbf d0,Wait
+    move.w [a7]+,d0
+    .else
     move.w d7,-[a7]
     move.w #FDC_WAIT,d7
     Wait:
     dbf d7,Wait
     move.w [a7]+,d7
+    .endif
     move [a7]+,sr
     rts
 .endproc

@@ -289,7 +289,7 @@
     movea.l [DesktopState],a4
     pea [Frame::AREA + Rectangle::Y,a6]
     pea [Frame::AREA,a6]
-    CallGem AlignPlace
+    CallNear AlignPlace
     addq.l #8,a7
     pea [Frame::HEIGHT,a6]
     pea [Frame::WIDTH,a6]
@@ -297,7 +297,7 @@
     pea [Frame::X,a6]
     move.w d5,-[a7]
     pea [DesktopData::ITEMS,a4]
-    CallGem GetPlaceInTree
+    CallNear GetPlaceInTree
     adda.w #22,a7
     pea [6,a3]
     pea [4,a3]
@@ -305,7 +305,7 @@
     move.l a3,-[a7]
     move.w [DesktopData::ROOT,a4],-[a7]
     pea [DesktopData::ITEMS,a4]
-    CallGem GetPlaceInTree
+    CallNear GetPlaceInTree
     adda.w #22,a7
     move.w [a3],d0
     add.w d0,[Frame::X,a6]
@@ -419,7 +419,7 @@
     addq.l #4,a7
     move.l a3,[a7]
     move.l a5,-[a7]
-    CallGem IsSameRectangle2
+    CallGem IsSameRectangle, IsSameRectangle2
     addq.l #4,a7
     tst.w d0
     beq DoGrowBoxAndYield
@@ -508,7 +508,7 @@
     move.w #1,[a7]
     movea.l [DesktopState],a0
     move.w [DesktopData::CLICKED_WINDOW,a0],-[a7]
-    CallGem SelectWindow
+    CallNear SelectWindow
     addq.l #2,a7
     bra.w DoShowBusy
     bra DoReadFolder
@@ -554,7 +554,7 @@
     move.w d6,-[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
     move.w d7,-[a7]
-    CallGem GrowFromIcon
+    CallNear GrowFromIcon
     adda.w #14,a7
     tst.w d7
     beq DoSelectWindow
@@ -565,14 +565,14 @@
     DoSelectWindow:
     move.w #1,[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
-    CallGem SelectWindow
+    CallNear SelectWindow
     addq.l #2,a7
     tst.w d7
     bne DoShowBusy
     move.l [Rectangle::WIDTH,a4],-[a7]
     move.l [a4],-[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
-    CallGem RedrawPlace
+    CallNear RedrawPlace
     adda.w #10,a7
     DoShowBusy:
     clr.w [a7]
@@ -621,7 +621,7 @@
     pea [Frame::X,a6]
     move.w [Frame::OBJECT,a6],-[a7]
     pea [DesktopData::ITEMS,a4]
-    CallGem GetPlaceInTree
+    CallNear GetPlaceInTree
     adda.w #22,a7
     pea [Frame::PARENT_HEIGHT,a6]
     pea [Frame::PARENT_WIDTH,a6]
@@ -629,7 +629,7 @@
     pea [Frame::PARENT_X,a6]
     move.w [DesktopData::ROOT,a4],-[a7]
     pea [DesktopData::ITEMS,a4]
-    CallGem GetPlaceInTree
+    CallNear GetPlaceInTree
     adda.w #22,a7
 
     ; The place of the icon isn't used.
@@ -871,7 +871,7 @@
     movea.l [DesktopState],a3
     move.w d7,[a7]
     pea [DesktopData::ITEMS,a3]
-    CallGem GetObjectDetails
+    CallNear GetObjectDetails
     addq.l #4,a7
     movea.l d0,a4
     move.w #1,[a7]
@@ -884,7 +884,7 @@
     move.l a5,d0
     beq DoShowDesktopAlert
     move.w d6,[a7]
-    CallGem CanUseDrive
+    CallNear CanUseDrive
     tst.w d0
     beq DoFreeWindow
     cmp.w #'c',d6
@@ -909,7 +909,7 @@
     move.w d7,-[a7]
     move.w #1,-[a7]
     move.l a5,-[a7]
-    CallGem ShowFolder
+    CallNear ShowFolder
     adda.w #22,a7
     bra Skip
     DoFreeWindow:
@@ -954,7 +954,7 @@
     move.w #1,[a7]
     CallGem ShowBusy
     move.w [Frame::DRIVE,a6],[a7]
-    CallGem CanUseDrive
+    CallNear CanUseDrive
     tst.w d0
     beq DoShowBusy
     move.l [Frame::FOLDERS,a6],[a7]
@@ -978,7 +978,7 @@
     move.l [Frame::OBJECT,a6],-[a7]
     clr.w -[a7]
     move.l a5,-[a7]
-    CallGem ShowFolder
+    CallNear ShowFolder
     adda.w #22,a7
     DoShowBusy:
     clr.w [a7]
@@ -1060,10 +1060,10 @@
     move.w [Frame::IS_PROGRAM,a6],-[a7]
     move.l a5,-[a7]
     move.l a4,-[a7]
-    CallGem OpenListedFile
+    CallNear OpenListedFile
     adda.w #18,a7
     move.w d0,[Frame::RESULT,a6]
-    bra Answer
+    BranchOver bra, Answer
 
     ; A folder's name goes behind the path in the window.
     OpenAFolder:
@@ -1085,12 +1085,12 @@
     move.w [Frame::DRIVE,a6],-[a7]
     move.w d7,-[a7]
     move.l a4,-[a7]
-    CallGem GoToFolderInWindow
+    CallNear GoToFolderInWindow
     adda.w #20,a7
     bra Answer
     OpenADrive:
     move.w d7,[a7]
-    CallGem OpenDrive
+    CallNear OpenDrive
     bra Answer
     TellOfTrash:
     clr.l [a7]
@@ -1142,7 +1142,7 @@
     move.l a5,d0
     beq.w Answer
     move.w [InstalledItem::KIND,a5],d0
-    bra TestIt
+    BranchOver bra, TestIt
     AboutTrash:
     clr.l [a7]
     move.l #1 << 16 | DesktopText::TRASH_INFO,-[a7]
@@ -1156,9 +1156,9 @@
     move.b [8,a0],d0
     ext.w d0
     move.w d0,[a7]
-    CallGem CanUseDrive
+    CallNear CanUseDrive
     tst.w d0
-    beq Answer
+    BranchOver beq, Answer
     move.w [InstalledItem::KIND,a5],[a7]
     move.l [Frame::FILE,a6],-[a7]
     move.l [DesktopWindow::FOLDER,a4],-[a7]
@@ -1174,13 +1174,13 @@
     AboutDisk:
     move.w d7,[a7]
     pea [DesktopData::ITEMS,a3]
-    CallGem GetObjectDetails
+    CallNear GetObjectDetails
     addq.l #4,a7
     move.l d0,[Frame::DETAILS,a6]
     movea.l [Frame::DETAILS,a6],a0
     move.w [IconDetails::LETTER,a0],[a7]
     andi.w #$FF,[a7]
-    CallGem CanUseDrive
+    CallNear CanUseDrive
     tst.w d0
     beq Answer
     movea.l [Frame::DETAILS,a6],a0
@@ -1240,7 +1240,7 @@
     bne Answer
     move.w d7,[a7]
     pea [DesktopData::ITEMS,a3]
-    CallGem GetObjectDetails
+    CallNear GetObjectDetails
     addq.l #4,a7
     movea.l d0,a4
     move.w [IconDetails::LETTER,a4],d0
@@ -1299,7 +1299,7 @@
     move.w [DesktopData::ITEMS + ScreenObject::X,a0],-[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
     move.w #1,-[a7]
-    CallGem ShrinkWindow
+    CallNear ShrinkWindow
     addq.l #6,a7
     move.l [DesktopWindow::FOLDER,a5],[a7]
     CallGem FreeFolderRecord
@@ -1319,7 +1319,7 @@
     move.w d0,[DesktopData::CLICKED_WINDOW,a4]
     move.w #1,[a7]
     move.w [DesktopData::CLICKED_WINDOW,a4],-[a7]
-    CallGem SelectWindow
+    CallNear SelectWindow
     addq.l #2,a7
     clr.w d0
     ReturnGem SAVED_D7 | SAVED_A4 | SAVED_A5
@@ -1371,7 +1371,7 @@
     move.w [Frame::MIDDLE_X,a6],-[a7]
     move.w [DesktopWindow::WINDOW,a5],-[a7]
     clr.w -[a7]
-    CallGem ShrinkWindow
+    CallNear ShrinkWindow
     addq.l #6,a7
     clr.w [DesktopWindow::COLUMN,a5]
     clr.w [DesktopWindow::ROW,a5]
@@ -1381,7 +1381,7 @@
     move.w [Frame::DRIVE,a6],-[a7]
     clr.w -[a7]
     move.l a5,-[a7]
-    CallGem GoToFolderInWindow
+    CallNear GoToFolderInWindow
     adda.w #16,a7
     clr.w d0
     ReturnGem SAVED_A3 | SAVED_A4 | SAVED_A5
@@ -1422,7 +1422,7 @@
     tst.b [Frame::FOLDERS,a6]
     bne SetPlace
     move.l a5,[a7]
-    CallGem CloseFolderWindow
+    CallNear CloseFolderWindow
     move.w d0,d6
     bra DoShowBusy
 
@@ -1452,7 +1452,7 @@
     pea [Frame::FOLDERS,a6]
     move.w [Frame::DRIVE,a6],-[a7]
     move.l a5,-[a7]
-    CallGem GoUpInWindow
+    CallNear GoUpInWindow
     adda.w #18,a7
     move.w d0,d6
     DoShowBusy:
@@ -1487,7 +1487,7 @@
     move.w #1,[a7]
     CallGem ShowBusy
     move.w #BIOS_DRIVES,[a7]
-    CallGem AskBios2
+    CallGem AskBios, AskBios2
     move.l d0,d7
     move.w [Frame::DRIVE,a6],d0
     add.w #-$41,d0

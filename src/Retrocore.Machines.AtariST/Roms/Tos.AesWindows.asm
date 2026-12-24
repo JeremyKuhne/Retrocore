@@ -195,7 +195,7 @@
     move.l a5,[a7]
     move.w [Frame::WINDOW,a6],-[a7]
     move.w d7,-[a7]
-    CallGem FindWindowPlace
+    CallNear FindWindowPlace
     addq.l #4,a7
     move.l d0,-[a7]
     CallGem CopyRectangle
@@ -224,7 +224,7 @@
     .endenum
     link a6,#-4
     move.l [Frame::PLACE,a6],-[a7]
-    CallGem FindWindowPlace
+    CallNear FindWindowPlace
     addq.l #4,a7
     move.l d0,[a7]
     move.l [Frame::AREA,a6],-[a7]
@@ -269,7 +269,7 @@
     move.w d7,[a7]
     move.w [Frame::PARENT,a6],-[a7]
     move.l #BorderObjects,-[a7]
-    CallGem AppendObject
+    CallNear AppendObject
     addq.l #6,a7
     ReturnGem SAVED_D7
 .endproc
@@ -302,7 +302,7 @@
     move.l [Frame::PLACE_DOWN,a6],-[a7]
     move.w d6,-[a7]
     move.w d7,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     bra Return
     PlaceAcross:
@@ -311,7 +311,7 @@
     move.w [Frame::X_ACROSS,a6],-[a7]
     move.w d6,-[a7]
     move.w d7,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     Return:
     ReturnGem SAVED_D6 | SAVED_D7
@@ -377,7 +377,7 @@
     pea [Frame::PIECE,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WITH_SHADOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     DrawIt:
     move.l a6,[a7]
@@ -426,7 +426,7 @@
     move.w d5,-[a7]
     move.l d7,-[a7]
     clr.w -[a7]
-    CallGem DrawInWindow
+    CallNear DrawInWindow
     adda.w #10,a7
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
@@ -454,23 +454,23 @@
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WITH_SHADOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     bra DrawIt
     TakeDrawingArea:
     move.l a6,[a7]
     subq.l #8,[a7]
-    CallGem GetDrawingArea2
+    CallGem GetDrawingArea, GetDrawingArea2
     addq.w #2,[Frame::AREA + Rectangle::WIDTH,a6]
     addq.w #2,[Frame::AREA + Rectangle::HEIGHT,a6]
     DrawIt:
     move.w d7,[a7]
-    CallGem BuildBorders
+    CallNear BuildBorders
     pea [Frame::AREA,a6]
     move.l [Frame::OBJECT,a6],-[a7]
     move.l [BorderTree],-[a7]
     move.w d7,-[a7]
-    CallGem DrawInWindow
+    CallNear DrawInWindow
     adda.w #14,a7
     ReturnGem SAVED_D7
 .endproc
@@ -511,7 +511,7 @@
     move.w #8,-[a7]
     move.w d6,-[a7]
     move.w d7,-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
@@ -651,7 +651,7 @@
     move.w [Frame::BAR,a6],-[a7]
     move.w #WindowObject::INSIDE,-[a7]
     move.w [Frame::IS_DOWN,a6],-[a7]
-    CallGem PlaceInBar
+    CallNear PlaceInBar
     adda.w #16,a7
     clr.w d6
     move.w d6,d7
@@ -666,7 +666,7 @@
     move.w d7,-[a7]
     move.w d3,-[a7]
     move.w [Frame::BAR,a6],-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
 
     ; The boxes share their borders, so each takes a pixel less than its size.
@@ -711,7 +711,7 @@
     move.w [Frame::SECOND_ARROW,a6],-[a7]
     move.w [Frame::BAR,a6],-[a7]
     move.w [Frame::IS_DOWN,a6],-[a7]
-    CallGem PlaceInBar
+    CallNear PlaceInBar
     adda.w #16,a7
     TestSlider:
     move.w [Frame::PARTS,a6],d0
@@ -726,7 +726,7 @@
     move.w [Frame::TRACK,a6],-[a7]
     move.w [Frame::BAR,a6],-[a7]
     move.w [Frame::IS_DOWN,a6],-[a7]
-    CallGem PlaceInBar
+    CallNear PlaceInBar
     adda.w #16,a7
     tst.w [Frame::IS_DOWN,a6]
     beq TakeWidth
@@ -742,7 +742,7 @@
     move.l [Frame::PLACE,a6],-[a7]
     move.w [Frame::LENGTH,a6],-[a7]
     move.w [Frame::IS_DOWN,a6],-[a7]
-    CallGem PlaceSlider
+    CallNear PlaceSlider
     adda.w #14,a7
     tst.w [Frame::IS_DOWN,a6]
     beq AcrossSlider
@@ -766,7 +766,7 @@
     move.w [Frame::SLIDER,a6],[a7]
     move.w [Frame::TRACK,a6],-[a7]
     move.l #BorderObjects,-[a7]
-    CallGem AppendObject
+    CallNear AppendObject
     addq.l #6,a7
     Return:
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7
@@ -793,7 +793,7 @@
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WORK,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     pea [Frame::AREA,a6]
     move.w d7,d0
@@ -847,14 +847,14 @@
     move.w [WindowRecord::PARTS,a4],d6
     move.l #BorderObjects,[a7]
     move.w #BORDER_OBJECTS,-[a7]
-    CallGem ClearTree
+    CallNear ClearTree
     addq.l #2,a7
     move.l [WindowRecord::NAME,a4],[TitleText]
     move.l [WindowRecord::INFO,a4],[InfoText]
     move.l a5,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #4,a7
     move.l #BorderObjects + ScreenObject::X,[a7]
     move.l a5,-[a7]
@@ -876,7 +876,7 @@
     move.w [a5],-[a7]
     move.w #WindowObject::TITLE_LINE,-[a7]
     clr.w -[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     move.w [Rectangle::WIDTH,a5],d3
     btst #1,d6 ; <WindowPart::CLOSE_BOX>
@@ -887,7 +887,7 @@
     move.w [BoxWidth],-[a7]
     move.l [a5],-[a7]
     move.l #1 << 16 | 2,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     move.w [BoxWidth],d0
     add.w d0,[a5]
@@ -905,7 +905,7 @@
     move.w [a5],d0
     add.w d0,[a7]
     move.l #WindowObject::TITLE_LINE << 16 | WindowObject::FULL_BOX,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     TestTitle:
     btst #0,d6 ; <WindowPart::TITLE>
@@ -914,7 +914,7 @@
     move.w d3,-[a7]
     move.l [a5],-[a7]
     move.l #WindowObject::TITLE_LINE << 16 | WindowObject::TITLE,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
 
     ; The title of the window on top has a pattern.
@@ -940,7 +940,7 @@
     move.w [a5],-[a7]
     move.w #WindowObject::INFO,-[a7]
     clr.w -[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     move.w [BoxHeight],d0
     subq.w #1,d0
@@ -955,7 +955,7 @@
     move.l [a5],-[a7]
     move.w #WindowObject::INSIDE,-[a7]
     clr.w -[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #12,a7
     addq.w #1,[a5]
     addq.w #1,[Rectangle::Y,a5]
@@ -989,7 +989,7 @@
     move.l [Rectangle::WIDTH,a5],-[a7]
     move.l [a5],-[a7]
     move.l #WindowObject::INSIDE << 16 | WindowObject::WORK_AREA,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #12,a7
     tst.w d5
     beq TestIfAcross
@@ -1006,7 +1006,7 @@
     move.w #WindowObject::BAR_Y,-[a7]
     move.w [Frame::IS_TOP,a6],-[a7]
     move.w d6,-[a7]
-    CallGem BuildBar
+    CallNear BuildBar
     adda.w #16,a7
     TestIfAcross:
     tst.w d4
@@ -1024,7 +1024,7 @@
     move.w #WindowObject::BAR_X,-[a7]
     move.w [Frame::IS_TOP,a6],-[a7]
     move.w d6,-[a7]
-    CallGem BuildBar
+    CallNear BuildBar
     adda.w #16,a7
 
     ; Where both bars meet is a box, which has its sign when it can change the size.
@@ -1037,7 +1037,7 @@
     move.w [BoxWidth],-[a7]
     move.l [a5],-[a7]
     move.l #WindowObject::INSIDE << 16 | WindowObject::SIZE_BOX,-[a7]
-    CallGem PlaceBorder
+    CallNear PlaceBorder
     adda.w #10,a7
     tst.w [Frame::IS_TOP,a6]
     beq WithoutSign
@@ -1122,7 +1122,7 @@
     pea [Frame::VISIBLE,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WORK,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     pea [Frame::VISIBLE,a6]
     move.l a5,-[a7]
@@ -1132,7 +1132,7 @@
     beq Return
     pea [Frame::VISIBLE,a6]
     move.l [WindowRecord::VISIBLE,a4],-[a7]
-    CallGem UnitePieces
+    CallNear UnitePieces
     addq.l #8,a7
     tst.w d0
     beq Return
@@ -1149,7 +1149,7 @@
     move.w [ProcessRecord::ID,a0],-[a7]
     move.w #GemMessageKind::REDRAW,-[a7]
     move.l #RedrawMessage,-[a7]
-    CallGem SendMessage
+    CallNear SendMessage
     adda.w #18,a7
     Return:
     ReturnGem SAVED_D7 | SAVED_A4 | SAVED_A5
@@ -1213,14 +1213,14 @@
     pea [Frame::OLD_AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::BEFORE,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     addq.w #2,[Frame::OLD_AREA + Rectangle::WIDTH,a6]
     addq.w #2,[Frame::OLD_AREA + Rectangle::HEIGHT,a6]
     pea [Frame::NEW_AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WITH_SHADOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
 
     ; A part that was outside of the screen at the right or at the bottom, and comes into it, isn't there to be moved.
@@ -1251,12 +1251,12 @@
     CutBoth:
     pea [Frame::NEW_AREA,a6]
     pea [Frame::OLD_AREA,a6]
-    CallGem CutAtLeft
+    CallNear CutAtLeft
     addq.l #8,a7
     move.w d0,d6
     pea [Frame::OLD_AREA,a6]
     pea [Frame::NEW_AREA,a6]
-    CallGem CutAtLeft
+    CallNear CutAtLeft
     addq.l #8,a7
     move.w d0,d5
     cmp.w [a5],d7
@@ -1287,7 +1287,7 @@
     clr.l -[a7]
     clr.w -[a7]
     move.w [TopWindow],-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #8,a7
     TakeOldArea:
     lea [Frame::OLD_AREA,a6],a4
@@ -1335,13 +1335,13 @@
     move.l #DesktopArea,-[a7]
     CallGem IntersectRectangles
     addq.l #4,a7
-    CallGem HideMouse2
+    CallGem HideMouse, HideMouse2
     tst.w d7
     bne TestIfAny
     move.w [WindowObjects + ScreenObject::FIRST],d7
     TestIfAny:
     cmp.w #-1,d7
-    beq Done
+    BranchOver beq, Done
     tst.w d6
     bne NextWindow
     move.w [WindowObjects + ScreenObject::LAST],d6
@@ -1357,11 +1357,11 @@
     move.w #8,-[a7]
     clr.w -[a7]
     move.w d6,-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     move.l a5,[a7]
     move.w d6,-[a7]
-    CallGem SendRedraw
+    CallNear SendRedraw
     addq.l #2,a7
 
     ; The next one down is found from the first one up.
@@ -1424,21 +1424,21 @@
     move.l a4,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #4,a7
     move.l a4,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::BEFORE,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l a5,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.w d7,[a7]
     move.w #WindowPlace::WORK,-[a7]
-    CallGem FindWindowPlace
+    CallNear FindWindowPlace
     addq.l #2,a7
     movea.l d0,a3
     pea [Rectangle::HEIGHT,a3]
@@ -1453,7 +1453,7 @@
     movea.l d0,a0
     move.w [GemMemory::WINDOWS + WindowRecord::PARTS,a0],-[a7]
     move.w #1,-[a7]
-    CallGem FindWindowSize
+    CallNear FindWindowSize
     adda.w #28,a7
     move.w #8,[a7]
     clr.l -[a7]
@@ -1461,11 +1461,11 @@
     move.w #-1,-[a7]
     clr.w -[a7]
     move.l [WindowTree],-[a7]
-    CallGem VisitObjects2
+    CallGem VisitObjects, VisitObjects2
     adda.w #16,a7
     move.w [TopWindow],d5
     move.w [WindowObjects + ScreenObject::LAST],[TopWindow]
-    CallGem GiveTopWindowMouse
+    CallNear GiveTopWindowMouse
     tst.w [StopsWindows]
     beq FindChange
     moveq #1,d0
@@ -1503,7 +1503,7 @@
     move.w #8,-[a7]
     clr.w -[a7]
     move.w d5,-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     move.w d5,d0
     muls #WindowRecord::SIZE,d0
@@ -1529,12 +1529,12 @@
     move.w #8,-[a7]
     clr.w -[a7]
     move.w [TopWindow],-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     moveq #1,d0
     bra.w Return
     DrawArea:
-    bra SizeDone
+    BranchOver bra, SizeDone
 
     ; The size has changed, but not the place. A window that hasn't become larger only needs its borders, and its
     ; program isn't told to draw. The code draws and leaves out the window on top for that, whichever window has
@@ -1551,7 +1551,7 @@
     move.w #8,-[a7]
     clr.w -[a7]
     move.w [TopWindow],-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     move.w #1,[Frame::SKIPS_TOP,a6]
     TestIfSmaller:
@@ -1621,7 +1621,7 @@
     move.l a4,[a7]
     pea [Frame::LAST,a6]
     move.w d7,-[a7]
-    CallGem MoveOnScreen
+    CallNear MoveOnScreen
     addq.l #6,a7
     move.w d0,[Frame::SKIPS_TOP,a6]
     clr.w d6
@@ -1643,7 +1643,7 @@
     addq.l #4,a7
     move.l a4,[a7]
     move.l a5,-[a7]
-    CallGem IsSameRectangle2
+    CallGem IsSameRectangle, IsSameRectangle2
     addq.l #4,a7
     tst.w d0
     bne TestTop
@@ -1658,7 +1658,7 @@
     move.l a5,[a7]
     move.w [TopWindow],-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #4,a7
     move.l a4,[a7]
     move.l a5,-[a7]
@@ -1672,19 +1672,19 @@
     move.w #8,-[a7]
     clr.w -[a7]
     move.w d5,-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     TestIfDesktop:
     tst.w d6
     bne DrawThem
     move.l a4,[a7]
-    CallGem DrawDesktop
+    CallNear DrawDesktop
     DrawThem:
     move.w [Frame::SKIPS_TOP,a6],[a7]
     move.w [Frame::LAST,a6],-[a7]
     move.l a4,-[a7]
     move.w d6,-[a7]
-    CallGem RedrawWindows
+    CallNear RedrawWindows
     addq.l #8,a7
     Return:
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
@@ -1808,7 +1808,7 @@
     addq.l #4,a7
     move.l #WindowObjects,[a7]
     move.w #GEM_WINDOWS,-[a7]
-    CallGem ClearTree
+    CallNear ClearTree
     addq.l #2,a7
     clr.w d7
     bra TestWindows
@@ -1846,7 +1846,7 @@
     addq.l #4,a7
     move.l #BorderObjects,[a7]
     move.w #BORDER_OBJECTS,-[a7]
-    CallGem ClearTree
+    CallNear ClearTree
     addq.l #2,a7
     clr.w d7
     bra TestBorders
@@ -1889,26 +1889,26 @@
     move.w d0,[VisiblePiece::AREA + Rectangle::HEIGHT,a4]
     clr.l -[a7]
     move.l [CurrentProcess],-[a7]
-    CallGem StartWindowRecord
+    CallNear StartWindowRecord
     addq.l #8,a7
     move.l #ScreenArea,[a7]
     clr.w -[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l #ScreenArea,[a7]
     clr.w -[a7]
     move.w #WindowPlace::BEFORE,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l #DesktopArea,[a7]
     clr.l -[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l #DesktopArea,[a7]
     clr.w -[a7]
     move.w #WindowPlace::WORK,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.w #-1,[TopWindow]
     move.l #WindowObjects,[WindowTree]
@@ -1964,22 +1964,22 @@
     move.w [Frame::PARTS,a6],[a7]
     move.w d7,-[a7]
     move.l [CurrentProcess],-[a7]
-    CallGem StartWindowRecord
+    CallNear StartWindowRecord
     addq.l #6,a7
     move.l #NoArea,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l #NoArea,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::BEFORE,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.l [Frame::AREA,a6],[a7]
     move.w d7,-[a7]
     clr.w -[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     move.w d7,d0
     bra Return
@@ -2011,13 +2011,13 @@
     CallGem CopyRectangle
     addq.l #8,a7
     move.w #1,[a7]
-    CallGem LockScreen
+    CallNear LockScreen
     tst.w [Frame::OPENS,a6]
     beq TakeAway
     move.w d7,[a7]
     clr.w -[a7]
     move.l #WindowObjects,-[a7]
-    CallGem AppendObject
+    CallNear AppendObject
     addq.l #6,a7
     bra ChangeIt
     TakeAway:
@@ -2028,18 +2028,18 @@
     ChangeIt:
     pea [Frame::NEW_AREA,a6]
     move.w d7,-[a7]
-    CallGem ChangeWindow
+    CallNear ChangeWindow
     addq.l #6,a7
     tst.w [Frame::OPENS,a6]
     beq Unlock
     move.l a5,[a7]
     move.w d7,-[a7]
     move.w #WindowPlace::BEFORE,-[a7]
-    CallGem SetWindowPlace
+    CallNear SetWindowPlace
     addq.l #4,a7
     Unlock:
     clr.w [a7]
-    CallGem LockScreen
+    CallNear LockScreen
     ReturnGem SAVED_D7 | SAVED_A5
 .endproc
 
@@ -2055,7 +2055,7 @@
     move.w #1,[a7]
     move.l [Frame::AREA,a6],-[a7]
     move.w [Frame::WINDOW,a6],-[a7]
-    CallGem ShowWindow
+    CallNear ShowWindow
     addq.l #6,a7
     ReturnGem 0
 .endproc
@@ -2071,7 +2071,7 @@
     clr.w [a7]
     move.l #NoArea,-[a7]
     move.w [Frame::WINDOW,a6],-[a7]
-    CallGem ShowWindow
+    CallNear ShowWindow
     addq.l #6,a7
     ReturnGem 0
 .endproc
@@ -2155,7 +2155,7 @@
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::WORK,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     cmpi.w #WindowField::FIRST_VISIBLE,[Frame::FIELD,a6]
     bne NextVisible
@@ -2169,7 +2169,7 @@
     pea [Frame::AREA,a6]
     move.l a4,-[a7]
     move.w d7,-[a7]
-    CallGem GetNextPiece
+    CallNear GetNextPiece
     adda.w #10,a7
     bra TestIfPlace
     MenuMemory:
@@ -2194,7 +2194,7 @@
     move.l a5,[a7]
     move.w d7,-[a7]
     move.w d6,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #4,a7
     Return:
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
@@ -2229,7 +2229,7 @@
     adda.l #GemMemory::WINDOWS,a4
     move.w #-1,[Frame::OBJECT,a6]
     move.w #1,[a7]
-    CallGem LockScreen
+    CallNear LockScreen
     move.w d6,d0
     bra.w Choose
     Name:
@@ -2241,7 +2241,7 @@
     WholeArea:
     move.l a5,[a7]
     move.w d7,-[a7]
-    CallGem ChangeWindow
+    CallNear ChangeWindow
     addq.l #2,a7
     bra.w TestIfText
     Top:
@@ -2263,11 +2263,11 @@
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
     move.w #WindowPlace::NOW,-[a7]
-    CallGem GetWindowPlace
+    CallNear GetWindowPlace
     addq.l #8,a7
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
-    CallGem ChangeWindow
+    CallNear ChangeWindow
     addq.l #6,a7
     TopDone:
     bra.w TestIfText
@@ -2279,11 +2279,11 @@
     Go:
     clr.w [StopsWindows]
     move.l a5,[a7]
-    CallGem DrawDesktop
+    CallNear DrawDesktop
     clr.l -[a7]
     move.l a5,-[a7]
     clr.w -[a7]
-    CallGem RedrawWindows
+    CallNear RedrawWindows
     adda.w #10,a7
     StopDone:
     bra.w TestIfText
@@ -2352,7 +2352,7 @@
     move.w #8,-[a7]
     move.w [Frame::TRACK,a6],-[a7]
     move.w d7,-[a7]
-    CallGem DrawWindow
+    CallNear DrawWindow
     addq.l #6,a7
     SliderDone:
     bra TestIfText
@@ -2372,11 +2372,11 @@
     move.l [a5],-[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.w d7,-[a7]
-    CallGem SetWindowText
+    CallNear SetWindowText
     addq.l #8,a7
     Unlock:
     clr.w [a7]
-    CallGem LockScreen
+    CallNearest LockScreen
     ReturnGem SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
 .endproc
 
@@ -2532,7 +2532,7 @@
 .proc ResetWindows
     link a6,#0
     movem.l d7/a5,-[a7]
-    CallGem StartWindows
+    CallNear StartWindows
     clr.w [DialogDepth]
     clr.l [MenuTree]
     move.l [ScreenManager],[MouseOwner]

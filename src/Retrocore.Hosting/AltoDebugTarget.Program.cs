@@ -41,7 +41,7 @@ internal sealed partial class AltoDebugTarget
     internal void StartProgram(uint entry, Func<bool> inMemory, Action poll)
     {
         _machine.Boot();
-        Mesa?.Forget();
+        Mesa.Forget();
         _calls.Reset();
         Stepper = new(_machine, _calls, Mesa);
         long end = (long)SecondsToStart * AltoMachine.CyclesPerSecond;

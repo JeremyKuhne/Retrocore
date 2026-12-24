@@ -39,7 +39,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | Option | What it does |
 | --- | --- |
 | `model` | `st` (the default), `megast`, `stacy`, `ste` or `megaste`. |
-| `tos` | The version of TOS, the United States one, but for 1.62, of which MAME has only European ones, and whose British one this is: `1.00`, `1.02` or `1.04` (the default), or `boot`, the boot ROM without it. The Mega ST takes `1.02` and `1.04`, the STacy `1.04`, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
+| `tos` | The version of TOS, in its United States edition, or for 1.62, of which MAME only has European ones, in its British one: `1.00`, `1.02` or `1.04` (the default), or `boot`, the boot ROM without it. The Mega ST takes `1.02` and `1.04`, the STacy `1.04`, the STE `1.06` or `1.62` (its default), and the Mega STE `2.05` or `2.06` (its default). |
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |

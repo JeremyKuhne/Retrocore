@@ -1036,7 +1036,8 @@
         LOCALS = -2
         UNUSED = -2
     .endenum
-    ; D4: the resolution. D5: the index. D6: the choice. D7: the tree.
+    ; D4: the resolution, or from TOS 1.62 on its object first. D5: the index, or from TOS 1.62 on the object. D6: the
+    ; choice. D7: the tree.
     link a6,#Frame::LOCALS
     movem.l d3-d7/a5,-[a7]
     movea.l [DesktopState],a5

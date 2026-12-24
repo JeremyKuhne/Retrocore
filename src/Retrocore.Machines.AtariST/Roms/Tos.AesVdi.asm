@@ -644,8 +644,8 @@ VdiFunctions:
     .byte 0, 1, 16 ; `vsl_width`
 
 .if TOS_VERSION >= $162
-;; The numbers of the VDI's devices, for the resolution at the same place in <DeviceResolutions>. A fault that does no
-;; harm: 5 and 7 are no device's numbers here, and the search never gets to them.
+;; The numbers of the VDI's devices, for the resolution at the same place in <DeviceResolutions>. 5 and 7 stand
+;; beside the low resolution too, but the search always ends at the 2 before them.
 DeviceNumbers:
     .dbyt 0, 2, 5, 7, 3, 4, 6, 8, 9
 

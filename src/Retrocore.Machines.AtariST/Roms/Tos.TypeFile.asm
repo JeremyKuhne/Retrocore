@@ -420,7 +420,8 @@
     jmp [a0]
     TestIfWaiting:
     .if TOS_VERSION >= $106
-    ; A turn without a key goes on in <TakeKey> too, with 0, which is none of <ViewerKeys>.
+    ; A turn without a key goes on in <TakeKey> too, with 0, the last of <ViewerKeys>, whose
+    ; routine finds that it isn't Undo and asks again.
     bsr.w AskForKey
     move.l d0,[Frame::KEY,a6]
     bne TakeKey

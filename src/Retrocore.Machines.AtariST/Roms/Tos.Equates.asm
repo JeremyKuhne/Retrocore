@@ -1229,7 +1229,7 @@ SUPERVISOR_BYTE_BIT = 5
 ;; The bytes of <DirectoryEntry> from <DirectoryEntry::TIME> on: the time, the date, the first cluster and the size.
 DETAILS_BYTES = 10
 
-;; How many characters <WatchKeys> takes from a device before it goes on.
+;; Up to TOS 1.04, how many characters <WatchKeys> takes from a device before it goes on. Later it takes all there are.
 KEYS_AT_ONCE = 16
 
 ;; The character that rings the bell.
@@ -1369,8 +1369,13 @@ POINTER_IS_WIDE = 1
 ;; The bit of <CopyRaster>'s rule that has the pattern mask the source.
 PATTERN_RULE = 4
 
-;; Of a color's 1000, what the palette's levels are apart.
+;; Of a color's 1000, what the eight levels of the ST's palette are apart, up to TOS 1.04.
 COLOR_STEP = $8F
+
+.if TOS_VERSION >= $106
+;; What `Getrez` answers for the TT's 640 by 480 dots in 16 colors, which an ST or STE doesn't have.
+TT_MEDIUM_RESOLUTION = 4
+.endif
 
 ;; The levels that a part of a color has in the STE's palette.
 STE_LEVELS = 16
@@ -1415,8 +1420,8 @@ SAVED_A5 = 1 << 11
 ;; The call `Malloc`: takes memory.
 GEMDOS_MALLOC = $48
 
-;; How many words are copied for <GemCallTrap>. It has 31; the others are the start of <GemCalls>, which the copy
-;; doesn't use.
+;; How many words are copied for <GemCallTrap>, up to TOS 1.04. It has 31; the others are the start of <GemCalls>, which
+;; the copy doesn't use.
 VECTOR_CODE_WORDS = 50
 
 ;; The bit of the drive C.
@@ -1488,7 +1493,7 @@ GET_RESOLUTION = 4
 ;; The XBIOS's call `Blitmode`.
 BLITTER_CALL = $40
 
-;; The least memory for what is under a menu.
+;; The memory for what is under a menu: up to TOS 1.04 the least, and from TOS 1.06 on always this much.
 SMALLEST_SAVE = $3400
 
 ;; The normal font, for <DrawLettersAt> and <EditedText::FONT>.

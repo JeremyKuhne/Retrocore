@@ -47,7 +47,8 @@ ScreenLow = $FFFF820D
 ;; The picture's timing: a byte.
 SyncMode = $FFFF820A
 
-;; The Shifter's 16 colors: words, each a digit of 0 to 7 for red, green and blue.
+;; The Shifter's 16 colors: words, each a digit of 0 to 7 for red, green and blue. An STE's levels have a bit more, in
+;; bit 3 of the digit: it is the lowest one of the level.
 Palette = $FFFF8240
 
 ;; Color 15, which is black in the system's colors.

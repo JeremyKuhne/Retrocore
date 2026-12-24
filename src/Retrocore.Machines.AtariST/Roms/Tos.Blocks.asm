@@ -1161,8 +1161,8 @@
     rts
 .endproc
 
-;; Finds the next free description, in another piece than the one to be freed. A fault: it doesn't look at
-;; <RecordGroup::USE>, so that a record of another kind with a 1 in an owner's place, as that of an open file of one
+;; Finds the next free description, in another piece than the one to be freed. A fault up to TOS 1.06: it doesn't look
+;; at <RecordGroup::USE>, so that a record of another kind with a 1 in an owner's place, as that of an open file of one
 ;; byte, counts too.
 ;; Out: d0 = its address, or 0
 .proc FindFreeBlockRecord

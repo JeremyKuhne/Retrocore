@@ -1,16 +1,16 @@
 ; retrocore: style=strict
 ;; TOS: THE CALLS THROUGH THE INSTRUCTIONS $F000 TO $FFFF
 ;;
-;; The AES and the Desktop call most of their routines by a single word, which the 68000 takes for an instruction of a
-;; coprocessor that it doesn't have. It then goes to the routine at <LineFVector>, a copy of <GemCallTrap> that the AES
-;; makes when it starts, and that jumps through a table, <GemCalls>. An odd word is the end of a routine: it takes back
-;; the registers, gives up the room for the variables, and returns. A call takes two bytes in place of six, and an end
-;; two in place of eight. Tos.asm describes the system as a whole.
-;;
+;; Up to TOS 1.04, the AES and the Desktop call most of their routines by a single word, which the 68000 takes for an
+;; instruction of a coprocessor that it doesn't have. It then goes to the routine at <LineFVector>, a copy of
+;; <GemCallTrap> that the AES makes when it starts, and that jumps through a table, <GemCalls>. An odd word is the end
+;; of a routine: it takes back the registers, gives up the room for the variables, and returns. A call takes two bytes
+;; in place of six, and an end two in place of eight. From TOS 1.06 on, the macros below make usual calls and ends.
+;; Tos.asm describes the system as a whole.
 
-;; The routines that are called through <GemCalls>, by the places of their entries in it, as distances from its start.
-;; The table has two or more entries for some routines, and the calls use this one or that: where more than one has a
-;; name, those of the later ones end with 2 and 3.
+;; The routines that <CallGem> calls, up to TOS 1.04 through <GemCalls>, by the places of their entries in it, as
+;; distances from its start. The table has two or more entries for some routines, and the calls use this one or that:
+;; where more than one has a name, those of the later ones end with 2 and 3.
 .enum GemCall
     ;; <CallVdiWithWord>.
     CallVdiWithWord = $000

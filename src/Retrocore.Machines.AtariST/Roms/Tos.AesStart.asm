@@ -1,12 +1,13 @@
 ; retrocore: style=strict
 ;; TOS: THE START OF THE AES
 ;;
-;; The BIOS starts the AES as a program, at <StartGem>, as it would any other. It prepares the instructions $F000 to
-;; $FFFF, which call its routines, and then runs <RunGem> again and again: each time GEM starts, runs the Desktop and
-;; the programs, and ends when the screen's resolution is to change. Tos.asm describes the system as a whole.
+;; The BIOS starts the AES as a program, at <StartGem>, as it would any other. Up to TOS 1.04 it prepares the
+;; instructions $F000 to $FFFF, which call its routines. Then it runs <RunGem> again and again: each time GEM starts,
+;; runs the Desktop and the programs, and ends when the screen's resolution is to change. Tos.asm describes the system
+;; as a whole.
 
-;; The start of the program: gives back the memory behind it, goes to supervisor mode, and prepares the calls through
-;; <GemCalls>. It never ends.
+;; The start of the program: gives back the memory behind it, goes to supervisor mode, and up to TOS 1.04 prepares the
+;; calls through <GemCalls>. It never ends.
 ;;
 ;; When there is a hard disk's drive C, the environment's path is changed from the drive A to the drive C.
 ;; In: a7 = the stack of a program's start, with the address of its <BasePage>
@@ -44,7 +45,8 @@
     bne PrepareStart
     move.b #'C',[-2,a0]
 
-    ; At the first start the resolution is taken as the BIOS has set it.
+    ; At the first start the resolution is taken as the BIOS has set it, up to TOS 1.06. Later it is the low one, but
+    ; for a monochrome monitor's.
     PrepareStart:
     clr.w [ChangesResolution]
     move.w #1,d0
@@ -349,13 +351,14 @@
     addq.l #8,a7
     move.l [TitleTree],[Frame::TREE,a6]
     .if TOS_VERSION >= $106
-    ; The background, which a program that starts by itself keeps, is green where there are 16 colors.
+    ; The background, which a program that starts by itself keeps, is green but on a monochrome screen, and in
+    ; the resolution 4, which an ST or STE doesn't have.
     move.w #XBIOS_GET_RESOLUTION,[a7]
     CallGem AskXbios
     move.w d0,d7
     cmp.w #HIGH_RESOLUTION,d7
     beq HasBackground
-    cmp.w #4,d7
+    cmp.w #TT_MEDIUM_RESOLUTION,d7
     beq HasBackground
     movea.l [TitleTree],a0
     adda.l #ScreenObject::DETAILS,a0

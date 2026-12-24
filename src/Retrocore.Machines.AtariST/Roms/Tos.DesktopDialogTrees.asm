@@ -1297,7 +1297,7 @@ End:
 SettingsText:
     .byte "#a000000", RETURN, LINE_FEED
     .byte "#b000000", RETURN, LINE_FEED
-    ; The colors' digits go on after 9 with `:` to `?`, for the STE's 16 levels.
+    ; From TOS 1.06 on, the colors' digits go on after 9 with `:` to `?`, for the STE's 16 levels.
     .if VERSION_COUNTRY = COUNTRY_BRITAIN
     .byte "#c???000?000<00<?00;;400;0;;;4440??0;;?0?;0;;;0??03111103", RETURN, LINE_FEED
     .elseif TOS_VERSION >= $106

@@ -1090,10 +1090,11 @@ Queues:
     Long Midi
 
 ;; The XBIOS call `Rsconf`: sets the serial port's speed, its flow control and the MFP's registers, but for negative
-;; arguments; for the flow control only -1 is one. A speed of -2 only asks for the speed.
+;; arguments; up to TOS 1.04, only -1 is one for the flow control. A speed of -2 only asks for the speed.
 ;;
 ;; For the flow control, both kinds at once make <XON> and <XOFF> alone. Up to TOS 1.04, RTS and CTS alone become none,
-;; a fault, so nothing can turn them on. From TOS 1.06 on they work, and values above 3 change nothing.
+;; a fault, so nothing can turn them on. From TOS 1.06 on they work, and negative values and those above 3
+;; change nothing.
 ;; Out: d0 = the MFP's registers before, from <MfpRegister::SERIAL_CONTROL> on, or the speed
 .proc SetSerialPort
     .enum Frame

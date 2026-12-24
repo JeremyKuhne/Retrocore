@@ -5,8 +5,9 @@
 ;; <LineColorNow> and the variables like it, and leave out the calls that would change nothing. All of them draw within
 ;; the rectangle of <SetDrawingArea>. Tos.asm describes the system as a whole.
 
-;; Takes the memory for what is under a menu or an alert, a quarter of the screen's bytes but at least <SMALLEST_SAVE>,
-;; and describes it in <MenuSave>.
+;; Takes the memory for what is under a menu or an alert, and describes it in <MenuSave>. Up to TOS 1.04 it is a quarter
+;; of the screen's bytes, but at least <SMALLEST_SAVE>. From TOS 1.06 on it is always <SMALLEST_SAVE>, though the
+;; quarter is still worked out.
 .proc MakeMenuSave
     link a6,#-4
     clr.l [a7]

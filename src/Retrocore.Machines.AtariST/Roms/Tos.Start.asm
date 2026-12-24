@@ -113,7 +113,7 @@ Header:
 ;; Finds the size of the two banks of memory. With the memory controller set for two banks of 2 MB, a smaller bank
 ;; appears again and again in its 2 MB: a pattern at the bank's start shows again 512 bytes on in a bank of 128 KB, and
 ;; 1 KB on in a bank of 512 KB. An STE's memory controller repeats a bank after its own size instead, so TOS
-;; 1.06 looks 256 KB on and 512 KB on. A second test then finds the end of the memory.
+;; looks 256 KB on and 512 KB on from 1.06 on. A second test then finds the end of the memory.
 ;; Out: d5 = the end of the memory, d6 = the memory controller's configuration
 .proc SizeMemory
     clr.w d6
@@ -176,7 +176,7 @@ Header:
 
 ;; Finds the end of the memory, in steps of 128 KB: a pattern is written below each end and read back, until it differs
 ;; or a bus error comes.
-;; In: d0 = the pattern's first word, d6 = the memory controller's configuration
+;; In: d0 = the pattern's first word, d6 = the memory controller's configuration, a5 = 0, needed from TOS 1.06 on
 ;; Out: d5 = the end of the memory
 .proc FindMemoryEnd
     lea [TemporaryStack],a7

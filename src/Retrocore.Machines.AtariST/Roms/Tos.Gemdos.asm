@@ -335,7 +335,8 @@
 ;; Out: d0 = -1 for supervisor mode, when that was the question
 .proc SuperFromSupervisor
     .if TOS_VERSION = $106
-    ; With long frames, everything is one word further on, and the new frame gets that word too.
+    ; With long frames, everything is one word further on, and the new frame gets that word too. A fault: <KeepStack>
+    ; doesn't count the word.
     tst.w [longframe]
     beq HasShortFrame
     move.l [$A,a7],d1

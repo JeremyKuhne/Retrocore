@@ -10,7 +10,7 @@ Wrote hello.RUN, 1068 bytes, on hello.dsk.
 ```
 
 The new pack is a copy of the one named first, with the program on it. Boot it on the
-[Xerox Alto](../extension/README.md) and type the program's name at the Executive's prompt; with `--start` it runs the
+[Xerox Alto](XeroxAlto.md) and type the program's name at the Executive's prompt; with `--start` it runs the
 first time the pack boots, as the Executive then empties the file the command is in.
 
 ## The pack with the tools

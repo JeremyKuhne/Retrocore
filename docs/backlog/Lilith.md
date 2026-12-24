@@ -2,7 +2,7 @@
 
 Status: **proposed 2026-12-18**. Nothing is built yet. The documents it designs from are fetched and listed in
 [phase 0](#0-fixtures-and-references). The proposed decisions below go ahead as written unless Jeremy changes them;
-each phase ends in a review. It follows the Xerox Alto ([XeroxAlto.md](XeroxAlto.md)) and shares its shape: a
+each phase ends in a review. It follows the Xerox Alto ([its guide](../XeroxAlto.md)) and shares its shape: a
 microcoded engine whose microcode is the machine's ROM, and an instruction set that programs see one level up.
 
 The Lilith (1980) is the workstation Niklaus Wirth's group at ETH Zürich built for Modula-2, after Wirth's year at

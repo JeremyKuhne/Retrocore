@@ -192,6 +192,8 @@ public class KryoFluxImageTests
         byte[] stream = Stream(FmTrack(Sectors(0, 0, 10)), FmCellTicks);
         Refuse(stream, "*doesn't say which*");
         Refuse(Zip([new("track00.0.raw", stream[..5000])]), "track00.0.raw: *cut short*");
+        byte[] endless = [.. Enumerable.Repeat((byte[])[0x07, 0xFF], 300_000).SelectMany(flux => flux), .. Block(3, 600_000, 0)];
+        Refuse(Zip([new("track00.0.raw", endless)]), "track00.0.raw: *too long to be a track's*");
         Refuse(Zip([new("a00.0.raw", stream), new("b00.0.raw", stream)]), "*2 disks, a00.0.raw, b00.0.raw*");
         FluxImage.Find(Zip([new("readme.txt", stream)])).Should().BeNull();
         FluxImage.Find(Zip([new("track00.0.raw", [1, 2, 3])])).Should().BeNull();

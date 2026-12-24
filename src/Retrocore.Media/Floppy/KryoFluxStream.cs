@@ -37,6 +37,10 @@ internal sealed class KryoFluxStream
     // "Clock Frequencies": the master clock, 18.432 MHz * 73 / 14 / 2, over 2.
     private const double DefaultSampleClock = 18_432_000.0 * 73 / 14 / 2 / 2;
 
+    // A hundred revolutions at 300 rpm, more than anyone reads of a track. A stream of long intervals decodes to as many
+    // cells as its time holds, however short it is.
+    private const double LongestNanoseconds = 20e9;
+
     private readonly byte[] _stream;
 
     private KryoFluxStream(byte[] stream) => _stream = stream;
@@ -101,7 +105,9 @@ internal sealed class KryoFluxStream
     /// </summary>
     /// <param name="stream">The file's bytes, which the stream keeps.</param>
     /// <returns>The stream.</returns>
-    /// <exception cref="InvalidDataException">It is not a stream, or is cut short.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  It is not a stream, is cut short, or is too long to be a track's.
+    /// </exception>
     internal static KryoFluxStream Read(byte[] stream)
     {
         if (!IsNamedStream(stream)) { throw new InvalidDataException("It is not a KryoFlux stream."); }
@@ -146,6 +152,11 @@ internal sealed class KryoFluxStream
         }
 
         if (!ended) { throw new InvalidDataException("The KryoFlux stream has no end, so it is cut short."); }
+        if (read.Blocks().Sum(block => (long)block.Ticks) * read.TickNanoseconds > LongestNanoseconds)
+        {
+            throw new InvalidDataException("The KryoFlux stream is too long to be a track's.");
+        }
+
         read.IndexTicks = read.Times([.. indexes.OrderBy(index => index.Position)]);
         return read;
     }

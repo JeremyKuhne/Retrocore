@@ -26,9 +26,10 @@ public sealed class KryoFluxImage
 
     private const string Extension = ".raw";
 
-    // More than any disk's streams take, so that a damaged or hostile file can't fill the memory.
-    private const long Longest = 1024 * 1024 * 1024;
-    private const long LongestTrack = 64 * 1024 * 1024;
+    // More than any disk's streams take: 5 revolutions of a track are up to 330 KB. With the limit on a stream's time, a
+    // damaged or hostile file can't fill the memory.
+    private const long Longest = 256 * 1024 * 1024;
+    private const long LongestTrack = 8 * 1024 * 1024;
 
     private readonly List<(int Cylinder, int Side, KryoFluxStream Stream)> _tracks = [];
 

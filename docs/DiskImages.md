@@ -182,8 +182,11 @@ to a new file.
   says them, as in `'TEXT ttxt'`, or the type alone, which gives a new file `????` for its creator. A file that is
   replaced keeps its resource fork, type and creator unless a MacBinary file, `--type` or `--text` gives others, and the
   date it was made. A file goes in one piece where there is room for that, and else in several. A volume is not changed
-  when its software lock is set, an MFS volume's count of files is wrong, or two files have the same block. The tags of
-  a DiskCopy image, which only programs that rescue files read, are kept as they were.
+  when its software lock is set, an MFS volume's count of files is wrong, or two files have the same block. The 12
+  bytes of tags that each block of a DiskCopy image has, which programs that rescue files read, are written for the
+  blocks that change as Apple's ROMs write them: the file's number, the fork, the block's place in it, and the time
+  on MFS or the volume's count of writes on HFS. A deleted file's blocks keep theirs, and an image without tags stays
+  without them.
 - On a TI-99/4A disk a name is up to 10 characters, none a space or a period, and keeps its case. `--type` is `PROGRAM`,
   or what kind of records the file has, as the TI's Disk Manager shows it: `DIS/VAR 80`, or `DV80` in short, with `DIS`
   or `INT`, `FIX` or `VAR`, and a record's length. A new file is `PROGRAM` unless something says otherwise, and one that
@@ -561,7 +564,7 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 ### Recovering deleted files
 
 `media deleted`, or **Recover Deleted Files…** in a row's menu in the media window, lists the deleted files that are
-still whole: the directory has kept where all of the file was, and nothing has been written there since. `media recover`
+still whole: the disk still says where all of the file was, and nothing has been written there since. `media recover`
 with a file's number puts it back, and so does picking it in the window, where it is one change to undo and is not saved
 until you save it. It comes back with its own name, or with a number after it when another file has that now;
 `media recover` takes another name after the number.
@@ -578,6 +581,15 @@ What deleting leaves differs, so this works on:
 - **Adam disks and Data Packs**, and **TI-99/4A disks.** A file comes back whole, with its type and lock.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
+- **Macintosh HFS disks**, where the catalog still has an old record of the file: the ROM leaves one where the file was
+  the last in its part of the catalog, or became that when others were deleted. The file comes back with its name, its
+  type and both its forks, to its directory, or to the root with a doubt when that is gone. The record can be from
+  before the file's last change, with the name and length that it had then. Adding or removing a file with Retrocore
+  writes the catalog's parts in use anew, and only parts that are no longer used can keep old records then.
+- **Macintosh DiskCopy images, MFS and HFS**, by the tags of the blocks, whoever deleted the file. They have neither its
+  name nor its type nor just where it ended, and some of it can be from before its last change, so it comes back as
+  `Deleted 37`, by its number, with a doubt that says so.
+  This is all that an MFS disk keeps, and a raw image of one has nothing to go by.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
 list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal, Acorn's DFS and the Portable

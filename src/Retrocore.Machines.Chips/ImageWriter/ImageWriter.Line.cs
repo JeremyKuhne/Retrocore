@@ -17,7 +17,7 @@ public sealed partial class ImageWriter
 
     private readonly Dictionary<byte, ushort[]> _customCharacters = [];
 
-    // The wires that strike in each column of the paper's picture, in the line that is gathered, and the places of its
+    // The wires that strike in each column of the paper's grid, in the line that is gathered, and the places of its
     // first and last dots, the last one's below 0 while there is none.
     private readonly ushort[] _line = new ushort[ImageWriterPaper.LineColumns];
     private int _firstPlace = LineLength;

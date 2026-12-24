@@ -319,6 +319,21 @@ public sealed class DiskCopyImage : IMedium
     }
 
     /// <summary>
+    ///  Replaces the data bytes and the tags of an image that has tags, and their checksums, and keeps the rest of it.
+    /// </summary>
+    /// <param name="image">The image, which <see cref="Load"/> reads.</param>
+    /// <param name="data">Every sector's data bytes, as many as the image has.</param>
+    /// <param name="tags">Every sector's tag bytes.</param>
+    /// <returns>The new image.</returns>
+    internal static byte[] Replace(ReadOnlySpan<byte> image, ReadOnlySpan<byte> data, ReadOnlySpan<byte> tags)
+    {
+        byte[] replaced = Replace(image, data);
+        tags.CopyTo(replaced.AsSpan(HeaderSize + data.Length));
+        BinaryPrimitives.WriteUInt32BigEndian(replaced.AsSpan(0x4C), TagChecksum(tags));
+        return replaced;
+    }
+
+    /// <summary>
     ///  Computes DiskCopy's checksum: the sum of the big-endian words, rotated right one bit after each.
     /// </summary>
     /// <param name="bytes">The bytes, an even number of them.</param>

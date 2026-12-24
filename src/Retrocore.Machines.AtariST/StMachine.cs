@@ -85,8 +85,6 @@ public sealed class StMachine
         _drives = [Drive(0, "A"), Drive(1, "B")];
         _otherDevices =
         [
-            Bus.CartridgePort,
-            Bus.Ports.Printer,
             Bus.Ports.Serial,
             .. Bus.Modem2 is { } modem ? (IDevice[])[modem.Device] : [],
             .. Bus.Serial2 is { } serial ? (IDevice[])[serial.Device] : [],
@@ -309,7 +307,10 @@ public sealed class StMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => [.. _drives, .. Bus.HardDisks, .. _otherDevices];
+    IReadOnlyList<IDevice> IMachine.Devices =>
+    [
+        .. _drives, .. Bus.HardDisks, Bus.CartridgePort, Bus.Ports.Printer, .. _otherDevices
+    ];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

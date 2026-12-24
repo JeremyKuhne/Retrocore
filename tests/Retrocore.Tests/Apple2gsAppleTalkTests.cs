@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Chips;
 using static Retrocore.Tests.Apple2gsSlotFirmwareTests;
 
 namespace Retrocore.Tests;
@@ -641,11 +642,18 @@ public class Apple2gsAppleTalkTests
         machine.Reset();
         machine.RunUntil("\n]");
 
+        // Whole packets, without their checksums.
         List<byte> bytes = sent = [];
-        machine.Bus.MegaII.Scc.Transmitted = (channelB, value) =>
+        List<byte> packet = [];
+        machine.Bus.MegaII.Scc.SdlcTransmitted = (channelB, unit, value) =>
         {
             channelB.Should().BeTrue();
-            bytes.Add(value);
+            if (unit == SdlcUnit.Data) { packet.Add(value); }
+            else if (packet.Count > 0)
+            {
+                bytes.AddRange(packet[..^2]);
+                packet.Clear();
+            }
         };
 
         (ushort result, byte[] list) = Call(machine, Init, 0x80, 0, 0, 0, 0, Node, 0, 0, 0, 0);

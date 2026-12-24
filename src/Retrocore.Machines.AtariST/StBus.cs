@@ -139,8 +139,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte AciaLine = 0x10;
     private const byte DiskLine = 0x20;
 
-    // CTS, DCD and BUSY, held low by the devices on the ports.
-    private const byte PortLines = 0x07;
+    // CTS and DCD, held low by the device on the serial port, and the printer's BUSY.
+    private const byte SerialLines = 0x06;
+    private const byte PrinterBusy = 0x01;
     private const byte MonochromeLine = 0x80;
 
     // The sound chip's port A.
@@ -551,6 +552,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         Microwire?.Advance((long)elapsed);
+        Ports.PrinterPort.Advance((long)elapsed);
         FloppyController.Advance((long)elapsed);
         if (Dma.Transfer()) { HoldForDma(clock); }
         RunPort(clock);
@@ -741,7 +743,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // Gives the 68901 its lines.
     private void InputsChanged()
     {
-        int lines = 0xFF & ~PortLines;
+        int lines = 0xFF & ~SerialLines;
+        if ((Ports.PrinterPort.Lines & PrinterLines.Busy) == 0) { lines &= ~PrinterBusy; }
         if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
         if (FloppyController.InterruptRequest || Dma.PortInterruptRequest) { lines &= ~DiskLine; }
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }

@@ -5,8 +5,8 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A volume whose deleted files can be found and recovered, as deleting one leaves its contents and says where they
-///  were.
+///  A volume whose deleted files can be found and recovered, as deleting one leaves its contents and
+///  something that says where they were.
 /// </summary>
 /// <remarks>
 ///  <para>

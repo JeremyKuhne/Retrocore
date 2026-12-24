@@ -65,17 +65,23 @@ public sealed class OutputDevice : IOutputDevice
     }
 
     /// <summary>
-    ///  Creates a printer, <c>printer</c>, with no file.
+    ///  Creates a printer with no file.
     /// </summary>
     /// <param name="description">What it is, such as <c>Centronics parallel printer</c>.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
+    /// <param name="id">Its identifier.</param>
+    /// <param name="name">Its name.</param>
     /// <returns>The printer.</returns>
-    public static OutputDevice Printer(string description, string controller) => new(
-        "printer",
+    public static OutputDevice Printer(
+        string description,
+        string controller,
+        string id = "printer",
+        string name = "Printer") => new(
+        id,
         DeviceKind.Printer,
         new DeviceInfo
         {
-            Name = "Printer",
+            Name = name,
             Description = description,
             Controller = controller,
             SaveFormats = ["txt", "prn"],

@@ -167,8 +167,8 @@ sources when no dump folder is named and no complete set is cached; the ColecoVi
 and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Atari ST, Mega ST, STacy and STE are in
 both too, on dumps or the SDK's build of their TOS (1.04, 1.06 or 1.62), and the Mega STE, which needs dumps of its own.
 So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A and
-99/4QI, which run on dumps or the SDK's build, but for the Macintosh Classic, the IIgs's ROM 00 and the TI-99/4, which
-need dumps. The Xerox Alto II and I are in both, and always run the SDK's microcode.
+99/4QI, which run on dumps or the SDK's build, but for the IIgs's ROM 00 and the TI-99/4, which need
+dumps. The Xerox Alto II and I are in both, and always run the SDK's microcode.
 
 ## Documentation
 

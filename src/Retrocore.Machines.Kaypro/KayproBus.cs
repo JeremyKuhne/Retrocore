@@ -106,11 +106,15 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Z80Pio GeneralPio { get; }
 
     /// <summary>
-    ///  Gets the printer, which takes the general-purpose PIO's port A on the strobe's rising edge.
+    ///  Gets the printer port, which takes the general-purpose PIO's port A on the strobe's rising edge.
     /// </summary>
-    public OutputDevice Printer { get; } = OutputDevice.Printer(
-        "Centronics parallel printer",
-        "General-purpose PIO port A, strobed by the system port's bit 4");
+    public ParallelPort PrinterPort { get; } =
+        new(KayproTiming.ClockHertz, "General-purpose PIO port A, strobed by the system port's bit 4");
+
+    /// <summary>
+    ///  Gets the printer.
+    /// </summary>
+    public OutputDevice Printer => PrinterPort.Device;
 
     /// <summary>
     ///  Gets the serial port, the SIO's channel A.
@@ -276,6 +280,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video.Tick();
         Keyboard.Tick();
         SerialPort.Tick();
+        PrinterPort.Advance(1);
         Disks.Tick();
         SystemPio.Tick();
         GeneralPio.Tick();
@@ -294,7 +299,8 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     // The system port's input pins: the printer ready, and the rest pulled up.
-    private byte SystemInput() => 0xFF;
+    private byte SystemInput() =>
+        (PrinterPort.Lines & PrinterLines.Busy) != 0 ? unchecked((byte)~PrinterReadyBit) : (byte)0xFF;
 
     // The system port's pins once its PIO port drives them: in bit control mode, the output bits.
     private void SystemChanged()
@@ -309,7 +315,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         // The printer takes a byte on the strobe's rising edge.
         if ((value & StrobeBit) != 0 && (previous & StrobeBit) == 0)
         {
-            Printer.Send(GeneralPio.Peek(0));
+            PrinterPort.Strobe(GeneralPio.Peek(0));
         }
     }
 

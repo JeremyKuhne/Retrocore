@@ -73,6 +73,7 @@ internal sealed partial class KayproDebugTarget
                 .Sections[0].Bytes.ToArray();
 
         KayproMachine machine = new(new(monitor, characters, model));
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
         KayproDebugTarget target = new(machine)
         {
             MonitorImage = monitor,

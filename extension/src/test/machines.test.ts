@@ -264,7 +264,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         "the revision each was sold with, or the last");
     const lisa = machineById("lisa");
     assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
-        [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
+        [["printer", "none"], ["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
     for (const id of ["mac128k", "mac512k", "mac512ke", "macplus", "macse", "macsefdhd", "macclassic"]) {
         const mac = machineById(id);
@@ -290,23 +290,23 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     const st = machineById("atarist");
     assert.deepEqual(st?.diskFormats, ["st", "msa", "stx", "dmk", "imd"]);
     assert.deepEqual(st?.choices.map(choice => [choice.option, choice.default]),
-        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ["printer", "none"], ["sound", "speaker"]], "as the launch defaults them");
     const mega = machineById("megast");
     assert.deepEqual(mega?.diskFormats, st?.diskFormats);
     assert.deepEqual(mega?.choices.map(choice => [choice.option, choice.default]),
-        [["tos", "1.04"], ["ramKilobytes", 2048], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+        [["tos", "1.04"], ["ramKilobytes", 2048], ["monitor", "color"], ["printer", "none"], ["sound", "speaker"]], "as the launch defaults them");
     const ste = machineById("atariste");
     assert.deepEqual(ste?.diskFormats, st?.diskFormats);
     assert.deepEqual(ste?.choices.map(choice => [choice.option, choice.default]),
-        [["tos", "1.62"], ["ramKilobytes", 1024], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+        [["tos", "1.62"], ["ramKilobytes", 1024], ["monitor", "color"], ["printer", "none"], ["sound", "speaker"]], "as the launch defaults them");
     const stacy = machineById("stacy");
     assert.deepEqual(stacy?.diskFormats, st?.diskFormats);
     assert.deepEqual(stacy?.choices.map(choice => [choice.option, choice.default]),
-        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "monochrome"], ["sound", "speaker"]], "as the launch defaults them");
+        [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "monochrome"], ["printer", "none"], ["sound", "speaker"]], "as the launch defaults them");
     const megaSte = machineById("megaste");
     assert.deepEqual(megaSte?.diskFormats, st?.diskFormats);
     assert.deepEqual(megaSte?.choices.map(choice => [choice.option, choice.default]),
-        [["tos", "2.06"], ["ramKilobytes", 2048], ["monitor", "color"], ["sound", "speaker"]], "as the launch defaults them");
+        [["tos", "2.06"], ["ramKilobytes", 2048], ["monitor", "color"], ["printer", "none"], ["sound", "speaker"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
@@ -521,6 +521,20 @@ test("the Model I's memory is its own setting, kept to what the Expansion Interf
     assert.deepEqual(withSetting(level1, memory, 48), { ...level1, expansionInterface: true },
         "48 KB on Level I brings the interface, with which 48 KB is the default");
     assert.equal("ramKilobytes" in withSetting(level1, memory, 4), false, "4 KB is Level I's default");
+});
+
+test("the Model I's printer is on the Expansion Interface, and comes and goes with it", () => {
+    const { machine, choice: printer } = choiceOf("trs80-model1-level2", "printer");
+    const expansion = choiceOf("trs80-model1-level2", "expansionInterface").choice;
+    const rom = choiceOf("trs80-model1-level2", "rom").choice;
+    const level2 = launchConfiguration(machine);
+    const printing = withSetting(level2, printer, "mx80");
+    assert.deepEqual(printing, { ...level2, printer: "mx80" });
+    assert.deepEqual(withSetting(printing, expansion, false), { ...level2, expansionInterface: false });
+    assert.deepEqual(withSetting(withSetting(level2, expansion, false), printer, "mx80"), printing);
+    const level1 = rom.values.find(value => value.launch?.rom === "level1")?.value ?? "level1";
+    assert.equal("printer" in withSetting(printing, rom, level1), false, "Level I has no interface by default");
+    assert.deepEqual(withSetting(printing, printer, "none"), level2);
 });
 
 test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's disks show as Start Machine's do", () => {

@@ -58,7 +58,7 @@ public sealed class StDebugTargetTests
             target.ContractModel.Should().Be("Atari ST");
             target.Machine.Bus.MemoryController.Ram.Length.Should().Be(0x10_0000);
             target.Hardware().Select(row => row.Id)
-                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "ports", "joysticks");
+                .Should().Equal("model", "rom", "memory", "monitor", "chips", "sound", "disk", "hardDisk", "cartridge", "printer", "ports", "joysticks");
 
             target.Hardware()[1].Value.Should().Be("TOS 1.04");
             target.Devices.Installed.Should().HaveCount(7, "two drives, a hard disk, a cartridge port and three ports");
@@ -361,7 +361,7 @@ public sealed class StDebugTargetTests
             Row("rom").Value.Should().Be("TOS 2.06");
             Row("chips").Value.Should().Contain("RP5C15").And.Contain("Z8530");
             Row("disk").Value.Should().Be("Two, double- and high-density");
-            Row("ports").Devices.Should().Equal("printer", "serial", "midi", "modem2", "serial2");
+            Row("ports").Devices.Should().Equal("serial", "midi", "modem2", "serial2");
             target.InstalledDevices.Select(device => device.Id).Should().Contain(["modem2", "serial2"]);
             target.StartupSeconds.Should().BeInRange(26.5, 30, "a key ends TOS's wait for a hard disk");
             ((Action)(() => target.Requests["retro/joystick"](new() { ["port"] = 3, ["up"] = true })))

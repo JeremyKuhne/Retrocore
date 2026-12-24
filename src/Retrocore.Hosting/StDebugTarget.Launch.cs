@@ -181,6 +181,7 @@ internal sealed partial class StDebugTarget
         }
 
         if (args.String("cartridge") is { Length: > 0 } cartridge) { InsertCartridge(machine, cartridge); }
+        LaunchPrinter.Connect(args, machine.Bus.Ports.PrinterPort);
         if (machine.Bus.Clock is { } clock)
         {
             clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);

@@ -218,12 +218,12 @@ public static class MediaRecognizer
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
         }
 
-        if (A2rImage.IsA2r(image))
+        if (FluxImage.Find(image) is { } fluxFormat)
         {
-            (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(
-                () => A2rFormat.Decode(image));
+            (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, IReadOnlyList<string> Notes)? flux =
+                Attempt<(FloppyDisk, IReadOnlyList<FluxTrack>, IReadOnlyList<string>)?>(() => FluxImage.Decode(image, fluxFormat));
 
-            return flux is { } read ? Floppy(image, read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
+            return flux is { } read ? Floppy(image, read.Disk, fluxFormat, [.. read.Notes, .. LostSectors(read.Tracks)]) : Or(fluxFormat, []);
         }
 
         // These two start as an Acorn disk's title could, so one is its format only when it reads.
@@ -519,10 +519,10 @@ public static class MediaRecognizer
     /// </summary>
     /// <param name="tracks">What read from each track.</param>
     /// <returns>A sentence for each track and kind of damage.</returns>
-    internal static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    internal static List<string> LostSectors(IReadOnlyList<FluxTrack> tracks)
     {
         List<string> notes = [];
-        foreach (A2rTrack track in tracks)
+        foreach (FluxTrack track in tracks)
         {
             string place = $"Track {track.Cylinder}, side {track.Side}, sectors";
             if (track.IdCrcErrors != 0)

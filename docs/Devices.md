@@ -48,11 +48,11 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | --- | --- | --- | --- |
 | Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair, IMSAI | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s, `.cas` or a `.wav` recording on the Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR and the IMSAI's MIO). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
 | Adam | Data Pack drives | `dataPack1`, `dataPack2` | Present with MAME's `adam_ddp` set, or with the SDK's build (`roms: sdk`, or no folder named and no whole set in the cache). Takes `.ddp` images (256 blocks of 1K), laid on the tape's two tracks as flux; the drive's 6801 firmware reads and records them. Supports insert, eject, a lock (the drive records nothing on a locked pack; the image doesn't keep it), and saving a changed pack to its image or as another `.ddp`, its changed blocks named. The drive moves the tape at 20 or 80 inches a second as its firmware selects; the host's tape speed setting applies while a pack moves. |
-| Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set, or with the SDK's build: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD or DMK; reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD or DMK. EOS boots it at power-on. |
+| Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set, or with the SDK's build: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD or DMK, and reads A2R and SCP; reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD or DMK. EOS boots it at power-on. |
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, or with the SDK's build, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
 | Adam | Printer | `printer` | Present with MAME's `adam_prn` set, or with the SDK's build: the daisy wheel printer, ADAMnet device 2, its own 6801 running its firmware against a model of the wheel, carriage, platen and hammer. What it types goes to the file **Record** names as text, each character as it is typed: before it, a carriage return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last character's column, and spaces to its column. With no file it is held, as on the other printers. |
 | PET, VIC-20, C64 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20 and C64) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. A `.prg` is a tape input, not a save format. |
-| Model I, III, 4, II, CoCo, Dragon, Altair, IMSAI, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk or A2R image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.dsk`/`.imd`/`.dmk` on IMSAI; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
+| Model I, III, 4, II, CoCo, Dragon, Altair, IMSAI, BBC Micro, Kaypro II and 4 | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypros) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; a TRS-80 disk read from a Teledisk, A2R or SCP image saves only as another format; `.dsk`/`.jvc`/`.vdk`/`.dmk` on CoCo and Dragon; `.dsk` on Altair; `.dsk`/`.imd`/`.dmk` on IMSAI; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypros, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | VIC-20, C64 | Serial-bus drives (1540, 1541) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s only. They take and save `.d64` and `.g64`, not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
 | Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images, and reads `.atx` ones, of copy-protected disks. |
@@ -77,7 +77,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
-| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK and IMD, saved to their images ([AtariST.md](AtariST.md)). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK and IMD, saved to their images, and A2R and SCP flux captures, which are only read ([AtariST.md](AtariST.md)). |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file, but for a printer port with the launch's `printer`; the serial port and MIDI IN take what the host **sends**. |
 | Atari Mega STE | Two more serial ports | `modem2`, `serial2` | What the Z8530's channels send, as the `serial` port's; each takes what the host **sends**. |
@@ -406,36 +406,35 @@ it.
 ### Saving
 
 Disks the machine changes stay in memory, and `changed` shows that they differ from their images. An Apple drive's
-`save` writes its disk to its own image, in the format and sector order it was read in, or to `path`: a `.woz` keeps
-the disk's tracks as they are, lock included, and a `.dsk`, `.do` or `.po` reads them back as 35 to 40 tracks of
-sectors, in DOS's order for `.dsk` and `.do` and ProDOS's for `.po`. A `.dsk` is read in the order its file system
-reads whole in (DOS 3.3's catalog, ProDOS's volume directory or Apple Pascal's), else DOS's, and saved back in it. A
-sector image cannot hold a track that no longer reads as 16 sectors, data on a quarter or half track of its own,
-another track's sector, or a volume other than 254. The Apple II's block drives (a 3.5 drive, a ProFile and slot 7)
-save the same way: their blocks to bare `.po`, `.hdv` or `.img` images, which keep no lock, or to a 2MG, which keeps
-the header, comment and creator data of the 2MG the disk was read from (a save to bare blocks says it drops them) and
-writes the lock as its locked flag. The TRS-80's and the Color Computer's floppies save to JV1, JV3, JVC, VDK, DMK or IMD:
-DMK holds everything, every ID, mark, density, CRC error and sector order, and a disk read from DMK saves back in its
-image's layout: a track whose sectors are still the image's keeps its gaps, ID offsets and fields it could not read,
-each sector written where it was, and any other track, or one that no longer reads back as the disk has it once
-written in place or grown to a longer track length, is laid out afresh (all of them, for a single-density-only image
-given a double-density sector); IMD holds a track of one density and sector size, writes `$F9` and `$FA` as deleted,
-and a disk read from IMD keeps its comment, each track's mode and maps, which sectors were compressed and the sectors
-with no data, so an unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`) or an Applesauce A2R flux
-image (`.a2r`), which are read only, saves only as another format; JV1 holds single-density tracks of sectors 0-9 on one side, with `$FA` on track 17 and `$FB`
-elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a double-density mark other than `$FB`
-and `$F8`; JVC keeps the header it was read with, or none unless its sides then need one, and holds tracks of that
-geometry in double density with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk
-saved as another format then comes from that image. A drive's `saveFormats` lists what it saves as. A recorder's
-`recordFormats`, when it records to fewer formats than it saves (the Model 100's records only to WAV), lists what Record
-offers; without it, Record offers what the
-drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
-images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2
-images and raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones.
-Commodore's PET, VIC-20 and C64 floppy drives save
-G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
-saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD and DMK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
-own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
+`save` writes its disk to its own image, in the format and sector order it was read in, or to `path`: a `.woz` keeps the
+disk's tracks as they are, lock included, and a `.dsk`, `.do` or `.po` reads them back as 35 to 40 tracks of sectors, in
+DOS's order for `.dsk` and `.do` and ProDOS's for `.po`. A `.dsk` is read in the order its file system reads whole in
+(DOS 3.3's catalog, ProDOS's volume directory or Apple Pascal's), else DOS's, and saved back in it. A sector image
+cannot hold a track that no longer reads as 16 sectors, data on a quarter or half track of its own, another track's
+sector, or a volume other than 254. The Apple II's block drives (a 3.5 drive, a ProFile and slot 7) save the same way:
+their blocks to bare `.po`, `.hdv` or `.img` images, which keep no lock, or to a 2MG, which keeps the header, comment
+and creator data of the 2MG the disk was read from (a save to bare blocks says it drops them) and writes the lock as its
+locked flag. The TRS-80's and the Color Computer's floppies save to JV1, JV3, JVC, VDK, DMK or IMD: DMK holds
+everything, every ID, mark, density, CRC error and sector order, and a disk read from DMK saves back in its image's
+layout: a track whose sectors are still the image's keeps its gaps, ID offsets and fields it could not read, each sector
+written where it was, and any other track, or one that no longer reads back as the disk has it once written in place or
+grown to a longer track length, is laid out afresh (all of them, for a single-density-only image given a double-density
+sector); IMD holds a track of one density and sector size, writes `$F9` and `$FA` as deleted, and a disk read from IMD
+keeps its comment, each track's mode and maps, which sectors were compressed and the sectors with no data, so an
+unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`) or a flux capture (Applesauce's `.a2r`, SuperCard
+Pro's `.scp`), which are read only, saves only as another format; JV1 holds single-density tracks of sectors 0-9 on one
+side, with `$FA` on track 17 and `$FB` elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a
+double-density mark other than `$FB` and `$F8`; JVC keeps the header it was read with, or none unless its sides then
+need one, and holds tracks of that geometry in double density with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the
+Color Computer as JVC. A disk saved as another format then comes from that image. A drive's `saveFormats` lists what it
+saves as. A recorder's `recordFormats`, when it records to fewer formats than it saves (the Model 100's records only to
+WAV), lists what Record offers; without it, Record offers what the drive saves as, or, for one that saves nothing, what
+it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2 images, and the ProFile to raw blocks too
+([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2 images and raw ones, and its hard disks, SCSI ones and
+Hard Disk 20s, to raw ones. Commodore's PET, VIC-20 and C64 floppy drives save G64 and their DOS's sector format (D67
+for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro saves SSD/DSD, the Atari ATR/XFD, the Altair
+DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD and DMK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as
+its own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside the
 image and replaces the image with it, follows the image's own link to its target, retries a file another program holds

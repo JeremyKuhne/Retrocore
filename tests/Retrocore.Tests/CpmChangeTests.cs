@@ -172,6 +172,7 @@ public sealed class CpmChangeTests
 
         FloppyChanges.Takes("TD0").Should().BeFalse();
         FloppyChanges.Takes("A2R").Should().BeFalse();
+        FloppyChanges.Takes("SCP").Should().BeFalse();
     }
 
     /// <summary>

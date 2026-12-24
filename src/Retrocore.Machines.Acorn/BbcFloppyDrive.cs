@@ -35,7 +35,7 @@ public sealed class BbcFloppyDrive : IDiskDrive, IMediumSlot
             Description = "5¼-inch floppy drive, 40 or 80 tracks, single density",
             FloppySize = FloppySize.Inch525,
             Controller = "Intel 8271 on the Acorn disk interface",
-            Formats = ["ssd", "dsd"],
+            Formats = ["ssd", "dsd", "a2r", "scp"],
             SaveFormats = ["ssd", "dsd"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 80,
@@ -98,7 +98,7 @@ public sealed class BbcFloppyDrive : IDiskDrive, IMediumSlot
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="label">What the host calls it, such as its image's path.</param>
-    /// <param name="format">Its image format: <c>SSD</c> or <c>DSD</c>.</param>
+    /// <param name="format">Its image format, such as <c>SSD</c>, or one of flux (<see cref="FluxImage"/>).</param>
     public void Insert(FloppyDisk disk, string label, string format)
     {
         ArgumentNullException.ThrowIfNull(disk);

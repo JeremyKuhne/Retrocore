@@ -82,7 +82,7 @@ public sealed class AdamDiskController
         Description = "5¼-inch single-sided double-density floppy drive on ADAMnet, 160K",
         FloppySize = FloppySize.Inch525,
         Controller = $"Its own 6801 and WD2793, ADAMnet device {(second ? 5 : 4)}",
-        Formats = ["dsk", "imd", "dmk"],
+        Formats = ["dsk", "imd", "dmk", "a2r", "scp"],
         SaveFormats = ["dsk", "imd", "dmk"],
         Operations = MediaOperations.Insert
             | MediaOperations.Eject

@@ -28,6 +28,7 @@ internal static partial class ExpansionCatalog
         new("ti99-4a", "rs232Card", Box, Name: null, "rs232"),
         new("ti99-4a", "pcodeCard", Box, Name: null, "pcode"),
         new("ti99-4a", "speech", "Side port", Name: null, "speech"),
+        new("ti99-4a", "tiExtendedBasic", CartridgePort, Name: null, "cartridge"),
         new("vic20", "ramExpansion", "Expansion port", Name: null),
         new("coco", "diskController", CartridgePort, Name: null, "disk"),
         new("dragon", "diskController", CartridgePort, Name: null, "disk"),

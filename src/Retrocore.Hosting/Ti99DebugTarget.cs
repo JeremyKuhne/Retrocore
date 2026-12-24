@@ -313,8 +313,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The sources of the console's ROM and GROMs and of the disk controller's and the RS232 card's ROMs, for each that
-    ///   is the one its source assembles to. The speech ROMs' source has no code to show.
+    ///   The sources of the console's ROM and GROMs, of the disk controller's and the RS232 card's ROMs and of the
+    ///   Extended BASIC cartridge's ROM and GROMs, for each that is the one its source assembles to. The speech ROMs'
+    ///   source has no code to show.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -330,7 +331,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
         }
 
-        if (console is not null) { AddGroms(debug, directory, console); }
+        AssemblyResult? extended = _machine.Cartridge is { } cartridge
+            ? Ti99SdkModules.AddExtendedBasicRom(debug, directory, cartridge)
+            : null;
+
+        if (console is not null) { AddGroms(debug, directory, console, extended); }
     }
 
     /// <inheritdoc/>

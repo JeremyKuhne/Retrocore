@@ -282,6 +282,8 @@ public static class MediaRecognizer
             return [new(Ti99DiskFormat.Name, [ti], [])];
         }
 
+        if (Ti99HardVolume.Read(image) is { } hard) { return [new(Ti99HardVolume.FileSystemName, [hard], [])]; }
+
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
     }

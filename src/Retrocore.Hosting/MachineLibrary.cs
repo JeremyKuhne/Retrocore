@@ -94,8 +94,8 @@ internal sealed class MachineLibrary
             if (!folders.Any(folder => PathComparer.Equals(folder.Path, full))) { folders.Add((full, false)); }
         }
 
-        // The built-in folder is made with its first machine, so it isn't missing before it, even where locations.json
-        // names it; any other that is not there, as a NAS offline, is.
+        // The built-in folder, or the one RETROCORE_DATA_FOLDER names in its place, is made with its first machine, so it
+        // isn't missing before it, even where locations.json names it; any other that is not there, as a NAS offline, is.
         string builtIn = Path.GetFullPath(_places.DataFolder);
         JsonArray dataFolders = [];
         foreach ((string folder, bool isDefault) in folders)

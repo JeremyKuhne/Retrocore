@@ -238,7 +238,7 @@ internal sealed class FolderList : Border
 
         string?[] parts = [Ordered ? $"{index + 1}" : null, folder.Name, folder.Note, folder.Path];
         AutomationProperties.SetName(row, string.Join(", ", parts.OfType<string>()));
-        Tip.Set(row, folder.Path);
+        Tip.Set(row, Tip.Escape(folder.Path));
         row.PointerEntered += (_, _) => Paint();
         row.PointerExited += (_, _) => Paint();
         return row;

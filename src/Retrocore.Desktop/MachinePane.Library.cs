@@ -139,7 +139,7 @@ internal sealed partial class MachinePane
                         folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
                     }.OfType<string>()) is { Length: > 0 } description ? description : null,
                     Icon = missing ? "warning" : "folder",
-                    Tooltip = missing ? $"{path} (unavailable)" : path,
+                    Tooltip = missing ? $"{Tip.Escape(path)} (unavailable)" : Tip.Escape(path),
                     State = TreeState.Expanded,
                     Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
                 });

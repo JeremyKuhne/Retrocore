@@ -668,8 +668,8 @@
 
 ;; Ends an operation: rounds and packs the result, adds the exceptions to the environment, and calls the program's
 ;; halt handler if one of them has a halt.
-;; Out: A = the word at <Zero> in the caller's direct page, X = <PendingX>, Y = the word a byte above it, carry =
-;;   clear
+;; Out: A = the word at <Zero> in the caller's direct page, or in ROM 00 its address, X = <PendingX>, Y = the word a
+;;   byte above it, carry = clear
 .proc FinishOperation
     jsr PackResult
 
@@ -686,6 +686,7 @@
     bne Halt
     ldy HaltVector + 2
     beq AddExceptions
+.if ROM_VERSION != 0
     bra Halt
 
     ;; Goes to the halt handler, by way of its address less one on the stack.
@@ -702,13 +703,21 @@
     phb
     sta 1,s
     rtl
+.endif
 
     ;; Calls the handler. The exceptions are those in <PendingExceptions> after it: what it returns in A, as the
-    ;; manual says, does not count.
+    ;; manual says, does not count. In ROM 00 it does.
     Halt:
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: this calls the vector's place in the direct page as an address in bank 0, $000018, and not the
+    ; handler.
+    jsl HaltVector
+.else
     jsl FIRMWARE_BANK + CallHandler
     lda PendingExceptions
     and #ALL_EXCEPTIONS
+.endif
 
     ;; Adds them to the environment.
     AddExceptions:
@@ -733,7 +742,9 @@
     plb
     lda CallerDirectPage
     tcd
+.if ROM_VERSION != 0
     lda Zero
+.endif
     plp
     clc
     jsl DecrementBusyVector

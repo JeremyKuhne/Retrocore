@@ -20,9 +20,10 @@ public sealed class Apple2gsRomSetTests
     /// </summary>
     /// <param name="version">The ROM.</param>
     /// <param name="expectedHash">
-    ///  The SHA-256 of ROM 01's 342-0077-B, or of ROM 03's two chips in the order of their banks.
+    ///  The SHA-256 of ROM 00's 342-0077-A, of ROM 01's 342-0077-B, or of ROM 03's two chips in the order of their banks.
     /// </param>
     [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00, "9A36F55562D483E11C777A73BB76BB3B01A9CA34EA867F22D2C3277CDCA16176")]
     [DataRow(Apple2gsRomVersion.Rom01, "34CD454C6201BFD26839D6ACE2FF6B1231E09D6279E49B4890311756DC3825FB")]
     [DataRow(Apple2gsRomVersion.Rom03, "01398A51B3AA16C40BB3D5DF43494316CC12EEBB87871712CECC396E1BEB2DF8")]
     public void BuildMatchesTheRoms(Apple2gsRomVersion version, string expectedHash)
@@ -36,12 +37,11 @@ public sealed class Apple2gsRomSetTests
     }
 
     /// <summary>
-    ///  The SDK does not say that it has ROM 00, of which it has a part, and a missing source is named.
+    ///  A missing source is named.
     /// </summary>
     [TestMethod]
     public void WhatIsMissingIsNamed()
     {
-        Apple2gsRomSet.Has(Apple2gsRomVersion.Rom00).Should().BeFalse();
         Action build = () => Apple2gsRomSet.Build(Apple2gsRomVersion.Rom01, Path.Join(AppContext.BaseDirectory, "none"));
         build.Should().Throw<ArgumentException>().WithMessage("The SDK's *.asm is missing: set sdkRoms or roms.");
     }

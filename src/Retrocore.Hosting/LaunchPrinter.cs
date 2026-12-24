@@ -5,14 +5,16 @@
 using System.Text.Json.Nodes;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface:
-///  its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>. The
-///  Macintosh and the Apple IIgs also take the ImageWriters, which have a serial interface of their own.
+///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>.
+///  The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take Commodore's on their
+///  serial bus, with <c>printerUnit</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -115,7 +117,7 @@ internal static class LaunchPrinter
     /// <param name="args">The launch's arguments.</param>
     /// <param name="rate">How fast the port's time passes.</param>
     /// <param name="controller">What drives the port.</param>
-    /// <param name="connect">Connects the printer's serial interface to the port.</param>
+    /// <param name="connect">Connects the printer's serial port to the machine's.</param>
     /// <param name="feedsAfterReturn">
     ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
     /// </param>
@@ -127,7 +129,8 @@ internal static class LaunchPrinter
         Action<SerialPrinterInterface> connect,
         bool feedsAfterReturn = false)
     {
-        SerialPrinterInterface board = new((long)Math.Round(rate.Hertz), controller);
+        bool isBuiltIn = args.String("printer") is { } id && PrinterModel.Find(id) is { HasSerialPort: true };
+        SerialPrinterInterface board = new((long)Math.Round(rate.Hertz), controller, isBuiltIn);
         Connect(args, board.Port, feedsAfterReturn);
         if (board.Port.Printer is not null) { connect(board); }
     }
@@ -140,7 +143,9 @@ internal static class LaunchPrinter
     /// <param name="ticksPerSecond">How fast the port's time passes.</param>
     /// <param name="controller">What drives the port.</param>
     /// <param name="connect">Connects the printer to the port.</param>
-    /// <param name="takesOthers">Whether the port also takes the other printers, through a serial interface.</param>
+    /// <param name="takesOthers">
+    ///  Whether the port also takes the other printers, through a serial interface or their own port.
+    /// </param>
     /// <exception cref="ArgumentException">An option is invalid.</exception>
     internal static void ConnectApple(
         JsonObject args,
@@ -149,7 +154,7 @@ internal static class LaunchPrinter
         Action<ISerialPrinter> connect,
         bool takesOthers)
     {
-        if (Find(args, model => takesOthers || model.ConnectSerial is not null) is not (var printer, var switches))
+        if (Find(args, model => model.ConnectSerial is not null || (takesOthers && model.Connect is not null)) is not (var printer, var switches))
         {
             return;
         }
@@ -160,9 +165,25 @@ internal static class LaunchPrinter
         }
         else if (printer.Connect is { } createParallel)
         {
-            SerialPrinterInterface board = new(ticksPerSecond, controller);
+            SerialPrinterInterface board = new(ticksPerSecond, controller, printer.HasSerialPort);
             board.Port.Connect(createParallel(board.Port, switches));
             connect(board);
+        }
+    }
+
+    /// <summary>
+    ///  Connects the printer that a launch asks for to Commodore's serial bus.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="connect">Connects the printer to the bus, given its device number.</param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void ConnectSerialBus(JsonObject args, Action<CommodorePrinter, int> connect)
+    {
+        int unit = args.Int("printerUnit") ?? 4;
+        if (unit is not (4 or 5)) { throw new ArgumentException("printerUnit must be 4 or 5."); }
+        if (Find(args, model => model.ConnectSerialBus is not null) is ({ ConnectSerialBus: { } create }, var switches))
+        {
+            connect(create(switches), unit);
         }
     }
 
@@ -193,14 +214,21 @@ internal static class LaunchPrinter
     /// <param name="printer">The printer, or the serial interface of one, or null without one.</param>
     /// <param name="where">Which port it is on, such as <c>the serial I/O port</c>.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow SerialRow(ISerialPrinter? printer, string where) => printer is null
-        ? new("printer", "Printer", "none", $"The launch's printer option connects one to {where}.")
-        : new(
+    internal static HardwareRow SerialRow(ISerialPrinter? printer, string where)
+    {
+        if (printer is null)
+        {
+            return new("printer", "Printer", "none", $"The launch's printer option connects one to {where}.");
+        }
+
+        bool hasBoard = printer is SerialPrinterInterface board && !board.IsBuiltIn;
+        return new(
             "printer",
             "Printer",
             printer.Device.Info.Name,
-            $"On {where}{(printer is SerialPrinterInterface ? ", through a serial interface" : "")}. {PagesHeld}",
+            $"On {where}{(hasBoard ? ", through a serial interface" : "")}. {PagesHeld}",
             [printer.Device.Id]);
+    }
 
     /// <summary>
     ///  Gets the printer's row among a machine's hardware.
@@ -221,4 +249,18 @@ internal static class LaunchPrinter
             port.Device.Info.Name,
             $"On {where}. {PagesHeld}",
             [port.Device.Id]);
+
+    /// <summary>
+    ///  Gets the printer's row among the hardware of a machine with Commodore's serial bus.
+    /// </summary>
+    /// <param name="printer">The printer on the bus, or null without one.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow Row(CommodorePrinterPort? printer) => printer is null
+        ? new("printer", "Printer", "none", "The launch's printer option connects one to the serial bus.")
+        : new(
+            "printer",
+            "Printer",
+            printer.Printer.Device.Info.Name,
+            $"On the serial bus as device {printer.Address}. {PagesHeld}",
+            [printer.Printer.Device.Id]);
 }

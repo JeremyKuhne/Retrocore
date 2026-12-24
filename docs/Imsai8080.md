@@ -224,7 +224,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `cassetteBitRate` | 1500 | The cassette's bits a second: 800, 1500, 1689, 2400 or 4800. |
 | `fastCassette` | true | Runs as fast as possible while a program reads or records the tape. |
 | `linePrinter` | false, or true with `printer` | Fits the LIF and a printer. |
-| `printer` | `none` | A printer on the LIF: `mx80`, `fx80`, `jx80`, `fx850` or `centronics779`, with `printerSpeed`, `printerLayout` and `printerDensity` ([Printers.md](Printers.md)). |
+| `printer` | `none` | A printer on the LIF: `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, with `printerSpeed`, `printerLayout` and `printerDensity` ([Printers.md](Printers.md)). |
 | `vio` | false | Fits the VIO-C, whose screen takes the terminal's place. |
 | `terminalPort` | `a` | The SIO 2's channel that the terminal is on: `b` for CP/M 2.2 on the VIO-C. |
 | `vioFirmware`, `vioCharacters` | The SDK's | Files with the VIO-C's 2 KB of firmware, and its 3 KB character generator, chips U49, U48 and U47 in order. |

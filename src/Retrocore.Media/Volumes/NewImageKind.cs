@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A kind of formatted disk that <see cref="NewImage"/> makes.
+///  A kind of disk that <see cref="NewImage"/> makes.
 /// </summary>
 /// <param name="Id">What the command line calls it, such as <c>dos33</c>.</param>
 /// <param name="System">The system whose disk it is, such as <c>DOS 3.3</c>.</param>

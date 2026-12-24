@@ -13,17 +13,17 @@
 ;; Monitor and `BASIC` are called in bank $00. Bank $FF has the pages at the same addresses for the firmware's own use.
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
-;; ROM 03 has them at the same addresses, and AppleTalk's entries in the pages of slots 1 and 2 too, which
-;; Apple2gsSerial.asm has. ROM 00 has another version, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. The address ranges here and at the top of the files are ROM
+;; 01's. The other ROMs have the pages at the same addresses, and ROM 03 has AppleTalk's entries in the pages of slots 1
+;; and 2 too, which Apple2gsSerial.asm has.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that every build assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest test checks.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The entries are called in emulation mode, and the firmware runs in native mode with 8-bit registers.

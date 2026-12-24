@@ -25,7 +25,7 @@
     ;; The column of the point.
     PointColumn = $D8
 
-    jsr StartCall
+    StartQuickDrawCall 8
 .if ROM_VERSION = 3
     ; X counts the columns up to the point.
     lda #0
@@ -212,7 +212,7 @@
     ;; right side.
     InsideLeft = $C6
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda #0
     sta IsShared,s
     sta BitsHandle
@@ -306,11 +306,18 @@
     beq LinesAbove
     cmp OuterRight
     bpl NextColumn
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the column is lost here, so what follows works with <InsideLeft>.
+.else
     pha
+.endif
     lda InsideLeft
     eor #$FFFF
     sta InsideLeft
+.if ROM_VERSION != 0
     pla
+.endif
     cmp OuterLeft
     bmi NextColumn
     phy
@@ -320,7 +327,12 @@
     and #15
     asl a
     tax
+.if ROM_VERSION = 0
+    ; A bug of Apple's: this reads the program's data bank, not the ROM's.
+    lda a:ColumnBit,x
+.else
     lda l:FIRMWARE_BANK + ColumnBit,x
+.endif
     sta Work + 2
     lda Work
     lsr a

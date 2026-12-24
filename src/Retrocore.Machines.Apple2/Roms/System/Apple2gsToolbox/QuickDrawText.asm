@@ -2,6 +2,50 @@
 ;; Text: the calls to draw and to measure it, and what they know of the font ($64CD-$6DCD). A font has an image with
 ;; all its characters side by side.
 
+;; Unlocks the font of the port. The later ROMs leave it as it was.
+;; Uses: A, X, Y
+.macro UnlockFont
+    ldy #PORT_FONT + 2
+    lda [Port],y
+    tax
+    dey
+    dey
+    lda [Port],y
+    jsr UnlockHandle
+.endmacro
+
+;; Finds how far a character may reach over the clip, as `FindTextReach` does in the later ROMs: the most that the font
+;; has, and the port's extra widths, with one more. ROM 00 has this in line.
+;; Out: A = the reach
+.macro FindReach
+    ldx #QUICKDRAW_PAGE_1
+    lda <TextBufferForced,x
+    bne @HaveReach
+    lda CharacterReach
+    cmp FontWidest
+    bpl @HaveWidest
+    lda FontWidest
+
+    @HaveWidest:
+    clc
+    adc BoldExtra
+    clc
+    adc CharacterExtra + 2
+    ldx CharacterExtra
+    beq @AddSpace
+    inc a
+
+    @AddSpace:
+    clc
+    adc SpaceExtra + 2
+    ldx SpaceExtra
+    beq @HaveReach
+    inc a
+
+    @HaveReach:
+    inc a
+.endmacro
+
 ;; CharWidth: gives the width of a character.
 ;; Out: A = 0, carry = clear
 .proc CharWidth
@@ -11,7 +55,7 @@
     ;; The width.
     Width = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 2
     lda GivenCharacter,s
 .if ROM_VERSION = 3
     and #$FF
@@ -33,7 +77,7 @@
     ;; The width.
     Width = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -66,7 +110,7 @@
     ;; The width.
     Width = $0F
 
-    jsr StartCall
+    StartQuickDrawCall 6
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -89,7 +133,7 @@
     ;; The width.
     Width = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -146,6 +190,9 @@ MeasureRoutines:
     jsl FindCharacterVector
     and #$FF
     sta MeasuredWidth
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
     rtl
 .endproc
 
@@ -160,6 +207,9 @@ MeasureRoutines:
 .endif
     jsl ReadFontVector
     jsl SkipCharactersVector
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
 
     ;; The width is what the pen would move.
     HaveWidth:
@@ -174,7 +224,7 @@ MeasureRoutines:
     ;; The character.
     GivenCharacter = $09
 
-    jsr StartCall
+    StartQuickDrawCall 2
     lda GivenCharacter,s
     sta Character
     lda #TEXT_CHARACTER
@@ -188,7 +238,7 @@ MeasureRoutines:
     ;; The address of the text: its length in a byte, and then the characters.
     GivenText = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -216,7 +266,7 @@ MeasureRoutines:
     ;; The address of the text.
     GivenText = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 6
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -234,7 +284,7 @@ MeasureRoutines:
     ;; The address of the text, which a zero byte ends.
     GivenText = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -325,7 +375,9 @@ TextRoutines:
     ;; Draws with the text buffer.
     UseBuffer:
 .endif
+.if ROM_VERSION != 0
     jsl FindTextReachVector
+.endif
     jsl StartTextBufferVector
     jsl AddCharacterVector
     lda TextPlace
@@ -345,6 +397,9 @@ TextRoutines:
 
     ;; Unlocks the regions.
     Done:
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
     jsl UnlockClippingRegionsVector
     rtl
 .endproc
@@ -402,9 +457,13 @@ TextRoutines:
     ;; Draws with the text buffer.
     UseBuffer:
 .endif
+.if ROM_VERSION = 0
+    FindReach
+.else
     jsl FindTextReachVector
     ldx #QUICKDRAW_PAGE_2
     lda <TextReach,x
+.endif
     sta Work
     lda DrawRight
     clc
@@ -483,6 +542,9 @@ TextRoutines:
     lda PenLeft
     ldy #PORT_PEN_PLACE + 2
     sta [Port],y
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
     jsl UnlockClippingRegionsVector
     rtl
 .endproc
@@ -643,6 +705,7 @@ TextRoutines:
 .endproc
 .endif
 
+.if ROM_VERSION != 0
 ;; Finds how far a character may reach over the clip: the most that the font has, and the port's extra widths, through
 ;; <FindTextReachVector>.
 ;; Out: TextReach = the reach, and one more
@@ -680,6 +743,7 @@ TextRoutines:
     sta <TextReach,x
     rtl
 .endproc
+.endif
 
 ;; CharBounds: finds the rectangle around a character, as it would be drawn at the pen.
 ;; Out: A = 0, carry = clear
@@ -690,7 +754,7 @@ TextRoutines:
     ;; The character.
     GivenCharacter = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 6
     lda GivenCharacter,s
     sta Character
     lda Rectangle,s
@@ -711,7 +775,7 @@ TextRoutines:
     ;; The address of the text: its length in a byte, and then the characters.
     GivenText = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -740,13 +804,23 @@ TextRoutines:
     ;; The address for the rectangle.
     Rectangle = $09
 
+.if ROM_VERSION = 0
+    ; A bug of Apple's: both places are one too low, so the count and the address are of the wrong bytes.
+
+    ;; The count of characters.
+    GivenLength = $0C
+
+    ;; The address of the text.
+    GivenText = $0E
+.else
     ;; The count of characters.
     GivenLength = $0D
 
     ;; The address of the text.
     GivenText = $0F
+.endif
 
-    jsr StartCall
+    StartQuickDrawCall 10
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -771,7 +845,7 @@ TextRoutines:
     ;; The address of the text, which a zero byte ends.
     GivenText = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda GivenText,s
     sta OutputText
     lda GivenText + 2,s
@@ -890,6 +964,9 @@ BoundsRoutines:
     adc FontDescent
     ldy #4
     sta [Result],y
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
     rtl
 .endproc
 
@@ -962,6 +1039,9 @@ BoundsRoutines:
     NextOne:
     jsl NextCharacterVector
     bcc NextCharacterIn
+.if ROM_VERSION = 0
+    UnlockFont
+.endif
     jsl StyleBoundsVector
 
     ;; The larger one of the images and the pen's way.
@@ -1006,15 +1086,183 @@ BoundsRoutines:
     ;; The address for the four words.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
+.if ROM_VERSION = 0
+    jsl ReadFontVector
+    lda Record,s
+    sta Work
+    lda Record + 2,s
+    sta Work + 2
+    lda FontAscent
+    sta [Work]
+    lda FontDescent
+    ldy #2
+    sta [Work],y
+    lda FontWidest
+    clc
+    adc BoldExtra
+    ldy #4
+    sta [Work],y
+    lda FontLeading
+    ldy #6
+    sta [Work],y
+    UnlockFont
+.else
     lda Record,s
     sta Work2
     lda Record + 2,s
     sta Work2 + 2
     jsl ReadFontInfoVector
+.endif
     jmp ReturnBusy4::PullPage
 .endproc
 
+.if ROM_VERSION = 0
+;; GetFontGlobals: gives the font's family, style, size, version, widest character and reach.
+;; Out: A = 0, carry = clear
+.proc GetFontGlobals
+    ;; The address for the record.
+    Record = $09
+
+    StartQuickDrawCall 4
+    ldy #PORT_FONT + 2
+    lda [Port],y
+    tax
+    dey
+    dey
+    lda [Port],y
+    jsr LockHandle
+    sta FontHead
+    stx FontHead + 2
+    lda [FontHead]
+    asl a
+    clc
+    adc FontHead
+    sta FontData
+
+    ; The first word is the offset to the second part, in words.
+    lda FontHead + 2
+    adc #0
+    sta FontData + 2
+    lda Record,s
+    sta Work
+    lda Record + 2,s
+    sta Work + 2
+
+    ; The words of the record.
+    ldy #FONT_FAMILY
+    lda [FontHead],y
+    sta [Work]
+    ldy #FONT_STYLE
+    lda [FontHead],y
+    ldy #2
+    sta [Work],y
+    ldy #FONT_SIZE
+    lda [FontHead],y
+    ldy #4
+    sta [Work],y
+    ldy #FONT_VERSION
+    lda [FontHead],y
+    ldy #6
+    sta [Work],y
+    ldy #FONT_WIDEST
+    lda [FontData],y
+    ldy #8
+    sta [Work],y
+    ldy #FONT_BOX_WIDTH
+    lda [FontData],y
+    ldy #10
+    sta [Work],y
+    UnlockFont
+    jmp ReturnBusy4::PullPage
+.endproc
+
+;; GetFGSize: gives the size of the font's record for <GetFontGlobals>.
+;; Out: A = 0, carry = clear
+.proc GetFGSize
+    ;; The size.
+    Result = $09
+
+    StartQuickDrawCall 0
+    lda #12
+    sta Result,s
+    jmp ReturnBusy0::PullPage
+.endproc
+
+;; Finds the character's offset and width, with the text's style and the port's extra widths, through
+;; <FindCharacterVector>.
+;; In: Character = the character
+;; Out: A = the offset in the high byte and the width in the low byte, Y = the character's offset in the tables
+.proc FindCharacter
+    lda Character
+    cmp FirstCharacter
+    bmi Missing
+    cmp LastCharacter
+    bmi HaveCharacter
+    beq HaveCharacter
+
+    ;; The font does not have it.
+    Missing:
+    lda LastCharacter
+    inc a
+
+    ;; Gets its entry.
+    HaveCharacter:
+    sec
+    sbc FirstCharacter
+    asl a
+    tay
+    lda [FontWidths],y
+    cmp #$FFFF
+    bne HaveEntry
+    ldy MissingIndex
+    lda [FontWidths],y
+
+    ;; A character without a width gets none.
+    HaveEntry:
+    bit #$FF
+    beq Done
+    tax
+    lda FontFlags
+    bit #FONT_FLAG_FIXED_WIDTH
+    beq OwnWidth
+    txa
+    and #$FF00
+
+    ; The widest character's width.
+    ora FontWidest
+    tax
+
+    ;; Adds the width for bold text.
+    OwnWidth:
+    txa
+    clc
+    adc BoldExtra
+    tax
+
+    ; The fractions add up from one character to the next.
+    lda WidthFraction
+    clc
+    adc CharacterExtra
+    sta WidthFraction
+    txa
+    adc CharacterExtra + 2
+    ldx Character
+    cpx #' '
+    bne Done
+    tax
+    lda WidthFraction
+    clc
+    adc SpaceExtra
+    sta WidthFraction
+    txa
+    adc SpaceExtra + 2
+
+    ;; Returns.
+    Done:
+    rtl
+.endproc
+.else
 ;; Writes the four words of <GetFontInfo>, through <ReadFontInfoVector>.
 ;; In: Work2 = the address
 .proc ReadFontInfo
@@ -1663,6 +1911,7 @@ RomFontName:
     Done:
     rtl
 .endproc
+.endif
 
 ;; Gets the next character of the text, through <NextCharacterVector>.
 ;; Out: carry = set at the end, Character = the character
@@ -2087,7 +2336,11 @@ RomFontName:
     ;; Has the high word of the handle.
     HaveHighWord:
 .endif
+.if ROM_VERSION = 0
+    tax
+.else
     sta Work + 2
+.endif
     dey
     dey
     lda [Port],y
@@ -2096,6 +2349,11 @@ RomFontName:
     ;; Has the low word.
     HaveLowWord:
 .endif
+.if ROM_VERSION = 0
+    jsr LockHandle
+    sta FontHead
+    stx FontHead + 2
+.else
     sta Work
 .if ROM_VERSION = 3
 
@@ -2107,6 +2365,7 @@ RomFontName:
     ldy #2
     lda [Work],y
     sta FontHead + 2
+.endif
     lda [FontHead]
     asl a
     clc
@@ -2125,7 +2384,13 @@ RomFontName:
     sta FontData + 2
     sta FontBits + 2
     sta FontWidths + 2
+.if ROM_VERSION = 0
+    txa
+    xba
+    pha
+.else
     pei (FontHead + 1)
+.endif
     plb
     plb
     ldx FontData
@@ -2142,6 +2407,9 @@ RomFontName:
     sta FontWidest
     lda a:FONT_KERN,x
     sta FontKern
+.if ROM_VERSION = 0
+    lda a:FONT_BOX_WIDTH,x
+.else
     lda #FONT_VERSION_WITH_REACH - 1
     ldy #FONT_VERSION
     cmp [FontHead],y
@@ -2164,6 +2432,7 @@ RomFontName:
     HaveWidest:
     clc
     adc FontKern
+.endif
 
     ;; Keeps it.
     HaveReach:
@@ -2289,6 +2558,7 @@ RomFontName:
     ; A half of a pixel, to round.
     lda #$8000
     sta WidthFraction
+.if ROM_VERSION != 0
     lda FontFlags
     and #FONT_FLAG_DIGIT_WIDTH
     beq Done
@@ -2296,6 +2566,7 @@ RomFontName:
     jsl CharacterEntryVector
     and #$FF
     sta DigitWidth
+.endif
 
     ;; Gives the caller its data bank back.
     Done:

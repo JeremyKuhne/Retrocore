@@ -122,7 +122,10 @@ internal sealed partial class FlowingLayout
             int behindBottom = 0;
             foreach (PrintedLine line in page.Lines)
             {
-                while (nextPicture < page.Pictures.Count && page.Pictures[nextPicture].Bottom <= line.Row)
+                // A picture that reaches less than a dot into the line is above it, as block graphics that fill their
+                // line are.
+                while (nextPicture < page.Pictures.Count
+                    && page.Pictures[nextPicture].Bottom - _format.Dot.Count < line.Row)
                 {
                     AddPicture(page.Pictures[nextPicture++]);
                 }
@@ -205,19 +208,19 @@ internal sealed partial class FlowingLayout
                 if (last is { } before)
                 {
                     int gap = character == line.Characters[0]
-                        ? before.Character == '-' ? 0 : 1
+                        ? before.Character.Value == '-' ? 0 : 1
                         : (character.Column - before.Column - before.Width + (character.Pitch / 2)) / character.Pitch;
 
                     // The space that fills a line up is the program's, and the document fills its own.
                     if (paragraph.IsJustified) { gap = Math.Min(gap, 1); }
                     if (gap > 0)
                     {
-                        PrintedStyles both = before.Styles & character.Styles & ~PrintedStyles.Underline;
+                        PrintedStyles both = before.Styles & character.Styles & ~(PrintedStyles.Underline | PrintedStyles.Reversed);
                         result.Add(new string(' ', gap), both, character);
                     }
                 }
 
-                result.Add([character.Character], character.Styles, character);
+                result.Add(character.Character.ToString(), character.Styles, character);
                 last = character;
             }
         }

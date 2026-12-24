@@ -43,8 +43,8 @@
 ;; Runs the Z command (function $8C): fills memory from A1 to A2 with a byte.
 ;;
 ;; It stores the byte at A1, and has <MoveMemory> copy each byte to the one after it. For a range of one byte the last
-;; address comes out below the first: ROM 01's <MoveMemory> fills the whole bank then, and ROM 03's one byte more, but
-;; for the address $0000.
+;; address comes out below the first: ROM 00's and ROM 01's <MoveMemory> fills the whole bank then, and ROM 03's one
+;; byte more, but for the address $0000.
 ;; In: Address1 = the first address, Address2 = the last, TypedBank = the bank, Address4 = the byte
 .proc FillMemory
     lda TypedBank

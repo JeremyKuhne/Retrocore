@@ -76,6 +76,11 @@ KEYBOARD_ADDRESS = 2
 ;; The mouse's.
 MOUSE_ADDRESS = 3
 
+.if ROM_VERSION = 0
+;; The bank whose bytes <LetAbsoluteDevice>, <StopAbsoluteDevice> and <GetAbsoluteState> use, and not bank $E1's.
+WRONG_BANK = $C2
+.endif
+
 ; The errors.
 
 ;; The high byte of the errors: the tool set's number.
@@ -84,8 +89,13 @@ ADB_ERRORS = $0900
 ;; The microcontroller did not take the command or did not answer, or the completion routine's address is not valid.
 ADB_ERROR_INCOMPLETE = $0910
 
+.if ROM_VERSION = 0
+;; The microcontroller did not start: a fatal error.
+ADB_ERROR_NO_SYNC = $0400
+.else
 ;; The microcontroller did not start: a fatal error.
 ADB_ERROR_NO_SYNC = $0911
+.endif
 
 ;; Another command waits for its answer.
 ADB_ERROR_BUSY = $0982
@@ -171,6 +181,9 @@ DEVICE_LIMIT = 16
 .if ROM_VERSION = 3
 ;; The version of the tool set.
 ADB_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the tool set.
+ADB_VERSION = $8100
 .else
 ;; The version of the tool set.
 ADB_VERSION = $0200
@@ -269,18 +282,43 @@ ToolsLoadedFlag = $E115FF
 ;; Inherit: <Apple2gsMonitor:SetFirmwareDataBank>
 SetFirmwareDataBank = $F882
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsSelfTest:SelfTest>
+SelfTest = $7400
+.else
 ;; Inherit: <Apple2gsSelfTest:SelfTest>
 SelfTest = $7140
 .endif
+.endif
 
-;; Inherit: <Apple2gsFunctions:ResetMemory>
-ResetMemory = $A1B8
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsFunctions:InitVectors>
+InitVectors = $A178
+.else
+;; Inherit: <Apple2gsFunctions:InitVectors>
+InitVectors = $A1B8
+.endif
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsFunctions:ShowFatalError>
+ShowFatalError = $A474
+.else
 ;; Inherit: <Apple2gsFunctions:ShowFatalError>
 ShowFatalError = $A4E6
+.endif
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsFunctions:PushZeros>
+PushZeros = $A613
+.else
 ;; Inherit: <Apple2gsFunctions:PushZeros>
 PushZeros = $A677
+.endif
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsFunctions:DefaultVector>
+DefaultVector = $B498
+.else
 ;; Inherit: <Apple2gsFunctions:DefaultVector>
 DefaultVector = $B5DE
+.endif

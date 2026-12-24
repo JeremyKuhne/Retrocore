@@ -46,7 +46,7 @@
 ;; The lines that <CheckDriveState> reads, last first.
 DiskLines:
     .byte SENSE_WRITE_ENABLED, SENSE_NO_DISK, SENSE_SWITCHED
-.assert * - DiskLines = DISK_LINES, "There are three lines."
+.assert * - DiskLines = DISK_LINES, "There is a byte for each line."
 
 ;; The bit of the state for each line.
 StateBits:

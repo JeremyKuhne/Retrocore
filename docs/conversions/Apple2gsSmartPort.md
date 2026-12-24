@@ -1,10 +1,10 @@
 # The Apple IIgs's SmartPort firmware: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm` and its folder: the code behind slot 5's ROM page in
-bank `$FF`, `$6540`-`$713F` in ROM 01 and `$5600`-`$63FF` in ROM 03. It is written by the SDK from the ROM's bytes; no
-Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
-`Apple2gsSmartPortFirmwareTests`, `Apple2gsSlotFirmwareTests` and `Apple2gsDisk35FirmwareTests` call it in the ROMs. No
-test has a device on the bus, or a ROM disk: Retrocore has neither for the Apple IIgs.
+bank `$FF`, `$5900`-`$64FF` in ROM 00, `$6540`-`$713F` in ROM 01 and `$5600`-`$63FF` in ROM 03. It is written by the SDK
+from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump
+when it is there. `Apple2gsSmartPortFirmwareTests`, `Apple2gsSlotFirmwareTests` and `Apple2gsDisk35FirmwareTests` call
+it in the ROMs. No test has a device on the bus, or a ROM disk: Retrocore has neither for the Apple IIgs.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 7, for the calls, the units, the ROM disk's
 interface and the bus's packets; the *Apple IIGS Technical Notes*, which correct it; Neil Parker's "Controlling the 3.5
@@ -12,8 +12,8 @@ Drive Hardware on the Apple IIGS" (1994) and the IWM's specification (1982) for 
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`.
 - N2. The bus's constants and tables follow the 3.5 Disk Controller Card's source (`Roms/Disk35/Disk35Bus.asm`): the
   packet's begin and end, its types and the checksum's fill have its names, and the routines say more, as `SendPacket`
   for its `Bus::Send`. ACK is the sense line when it is high, as there.
@@ -23,7 +23,8 @@ Drive Hardware on the Apple IIGS" (1994) and the IWM's specification (1982) for 
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 - A SmartPort call changes the caller's `$57`-`$5A`: they have the call's return address before page zero is saved. ROM
   00 does it too, and ROM 03 does not. The code saves `$40`-`$6E`, where IIGSFR87 says `$40`-`$62` for the ROM disk's
@@ -59,3 +60,9 @@ These are ROM 01's, unless a line names another ROM. The last ones say what ROM 
 - In ROM 03 `SendPacket` returns with the carry clear, as for a packet that arrived, when no device answers at all. ROM
   01 sets it.
 - ROM 03 saves `$40`-`$62`, and gives `$28` for a call to a ROM disk that is not there.
+
+### ROM 00
+
+- The first letter of the ROM disk's name is not compared, so any one does.
+- A standard `Read` or `Write` passes on only the low byte of the block's number, with a 0 after it.
+- A call can come in native mode, so its return address is three bytes further on the stack.

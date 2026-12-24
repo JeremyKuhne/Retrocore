@@ -1,9 +1,10 @@
 # The Apple IIgs's sound tools: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm` and its folder: the Toolbox's tool set 8: ROM 01's bank
-`$FF`, `$3E00`-`$47FF`, and ROM 03's bank `$FC`, `$CB53`-`$D6B1`. It is written by the SDK from the ROM's bytes; no
-Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
-`Apple2gsSoundToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher, and plays waves with them.
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm` and its folder: the Toolbox's tool set 8: bank `$FF` of
+ROM 00, `$3E00`-`$4AFF`, and of ROM 01, `$3E00`-`$47FF`, and ROM 03's bank `$FC`, `$CB53`-`$D6B1`. It is written by the
+SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the
+dump when it is there. `Apple2gsSoundToolTests` calls the tools in the ROMs, through the Toolbox's dispatcher, and plays
+waves with them.
 
 Documents: the *Apple IIGS Toolbox Reference*, volume 2 (1988), chapter 21, for the functions, the parameter block and
 the errors; volume 3 (draft of 1989), chapter 47, for the sound chip's modes; the *Apple IIGS Hardware Reference*
@@ -11,15 +12,16 @@ the errors; volume 3 (draft of 1989), chapter 47, for the sound chip's modes; th
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`.
 - N2. The functions have Retrocore's names. A comment starts with the Toolbox's.
 - N3. The bytes of the tools' page that the reference leaves to the application, 1-15 of a generator's block, are named
   as the Free-Form Synthesizer uses them.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 What differs from the reference:
 
@@ -66,3 +68,14 @@ Other facts:
 - `ReadDOCReg`, which only ROM 03 has, gets the generator's mode, and does not put it in the block, where volume 3 has
   it.
 - In ROM 03 `FFStopSound` sets both bytes of the pitch to 0.
+
+### ROM 00
+
+- `UserSoundVector` gets the interrupts of the generators with a mode that is not a wave's. The start of the tools sets
+  it to a stop of the machine with the error `$0814`, without a message of its own. Those of oscillators 30 and 31 are
+  not kept apart: they read a byte past the end of `GeneratorBlocks`.
+- `SelectSoundMemory` writes only the low byte of the address.
+- `StopGenerators` loses its number after the first generator that it stops, so it goes on with a wrong one.
+- `SoundShutDown` clears the tools' memory, 18 bytes, and the start of the tools does not set the pitches, the waves'
+  addresses and their sizes to 0.
+- The version is `$0100`.

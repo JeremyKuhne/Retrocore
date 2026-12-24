@@ -62,7 +62,7 @@
 
 ;; Gives a port's buffers back to the Memory Manager.
 ;;
-;; When DisposeHandle fails, this pulls four bytes that the call has already taken off the stack.
+;; When DisposeHandle fails, ROM 01 and 03 pull four bytes that the call has already taken off the stack.
 ;; In: X = the port's page, native mode with 8-bit registers
 ;; Uses: A, Y
 .proc FreeQueues
@@ -91,7 +91,11 @@
     beq NoHandle
     ldx #TOOL_DISPOSE_HANDLE
     jsl ToolDispatcher
+.if ROM_VERSION = 0
+    bcs Finish
+.else
     bcs NoHandle
+.endif
     plx
     phx
     cpx #PRINTER_PORT

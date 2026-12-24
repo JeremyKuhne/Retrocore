@@ -15,8 +15,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest blank disk made is a Macintosh's of 256 MB. A larger image isn't opened.
-    private const long Longest = 256 * 1024 * 1024;
+    // The largest blank disk made is of 256 MB, and a 2MG image has a header too. A larger image isn't opened.
+    private const long Longest = (256 * 1024 * 1024) + 64;
 
     private static readonly HashSet<string> s_extensions =
     [
@@ -56,6 +56,15 @@ internal sealed class MediaImage
     /// <param name="again">Reads it as it is now.</param>
     internal MediaImage(string name, DriveDisk drive, byte[] bytes, Func<MediaImage> again)
         : this(name, path: null, Changed(drive)?.Bytes ?? bytes, drive.Extension, again) => Drive = Changed(drive)?.Drive ?? drive;
+
+    /// <summary>
+    ///  Reads the sectors of its disk, whatever file system it has, or none.
+    /// </summary>
+    /// <param name="volume">The volume, from 1, whose reading of the image is meant, or null for the likeliest.</param>
+    /// <returns>The disk, which has no sectors when it is not formatted.</returns>
+    /// <exception cref="InvalidDataException">It is a tape, or does not read.</exception>
+    internal RawDisk Sectors(int? volume) =>
+        RawDisk.Open(Bytes, Extension, volume is { } number && number <= Volumes.Count ? ReadingOf(number) : Readings[0]);
 
     /// <summary>
     ///  Gets whether it is a recording of sound.

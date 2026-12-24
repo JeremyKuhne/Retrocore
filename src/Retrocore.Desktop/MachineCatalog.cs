@@ -165,6 +165,19 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice[] s_lifPrinting = Printing("No printer on the LIF", "On the LIF's cable");
 
+    private static readonly MachineChoice[] s_serialBusPrinting =
+    [
+        new("printer", "Printer",
+        [
+            new("None", "none", "Nothing on the serial bus as device 4"),
+            new("MPS-801", "mps801", "On the serial bus as device 4; its pages go into a PDF, Word or text file"),
+            new("MPS-802", "mps802", "Also with formatted columns and a character of a program's own, but no pictures"),
+            new("MPS-803", "mps803", "As the MPS-801, printing both ways"),
+        ], "none"),
+        s_printerSpeed,
+        s_printerLayout,
+    ];
+
     // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card and an IMSAI's LIF.
     private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
 
@@ -177,7 +190,12 @@ internal static class MachineCatalog
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson JX-80", "jx80", "An FX-80 with a color ribbon"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
+            new("Okidata Microline 80", "ml80", "Seven pins, with block graphics"),
+            new("Okidata Microline 82A", "ml82a", "Nine pins, with block graphics and form lengths"),
+            new("Okidata Microline 83A", "ml83a", "The 82A for wide paper, 136 characters to the line"),
             new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
+            new("Radio Shack DMP-100", "dmp100", "The TRS-80s' and Color Computers' own, for their programs that print pictures"),
         ], "none"),
         .. s_printerSettings,
     ];
@@ -302,9 +320,9 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3"),
-        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set"),
-        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set"),
-        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set"),
+        new("CorComp disk controller", "corcomp", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc disk controller", "myarc", "Four drives, DSK1-DSK4, in single or double density"),
+        new("Myarc hard disk controller", HardDiskController, "Hard disks WDS1-WDS3 and drives DSK1-DSK4"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
@@ -331,7 +349,7 @@ internal static class MachineCatalog
         new(
             "Speech Synthesizer",
             Value: true,
-            "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs"),
+            "The TMS 5220 module on the side port"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
@@ -769,14 +787,14 @@ internal static class MachineCatalog
             [s_pet4032Ram, s_basic4Revision, s_petSound]),
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
-            [s_vic20Video, s_vic20Ram, s_vic20Sound]),
+            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, s_c64Sound]),
+            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_c128DiskModel, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [

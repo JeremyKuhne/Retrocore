@@ -7,9 +7,9 @@ using System.Numerics;
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
-///  A DOS 2 disk's file system, built on the host: the 4040's layout, which the 1541 kept, in a D64 image's 683
-///  sectors. It formats a blank disk and adds program and sequential files, as the drive's <c>N</c> command and
-///  <c>SAVE</c> would, and reads back the files a disk holds.
+///  A Commodore disk's file system, built on the host: DOS 2's, the 4040's layout, which the 1541 kept, in a D64 image's
+///  683 sectors; the 1571's of two sides; and DOS 1's, the 2040's. It formats a blank disk and adds program and
+///  sequential files, as the drive's <c>N</c> command and <c>SAVE</c> would, and reads back the files a disk holds.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,10 +22,17 @@ namespace Retrocore.Media.Commodore;
 ///   first two bytes link to the next directory sector, track 0 ending the chain.
 ///  </para>
 ///  <para>
+///   A 1571's disk has <c>$80</c> in the header's byte 3. Its second side is tracks 36 to 70, whose counts of free
+///   sectors are at <c>$DD</c> in the same header, and whose bits, three bytes a track, are in track 53's sector 0. The
+///   rest of track 53 is not used, and the directory is all on track 18. DOS 1's disks have a 1 for the format, 20
+///   sectors on tracks 18 to 24, and two spaces in place of a version. It has no locked and no relative files. These are
+///   as the 1571 User's Guide's appendix C has them, and the drives' own ROM (<c>Dos1571.asm</c>, <c>Dos2040.asm</c>).
+///  </para>
+///  <para>
 ///   A file is a chain of blocks, each its next track and sector and 254 bytes; the last block's track is 0 and its
 ///   sector byte is the index of its last byte. A program file's first two bytes are its load address, as in a
 ///   <c>.prg</c> file. Blocks are taken from the track nearest the directory with a free sector, 17, then 19, 16, 20
-///   and outwards, ten sectors apart within a track, and directory sectors three apart, the 1541's intervals, though
+///   and outwards, ten sectors apart within a track, or six on a 1571's disk, and directory sectors three apart, the 1541's intervals, though
 ///   not its exact order. Any order reads; it changes only how long a read waits for the next block to come round. A
 ///   file holds at least a byte: how the DOS writes and reads back an empty one is not checked here.
 ///  </para>
@@ -53,13 +60,25 @@ public sealed partial class CbmDosDisk
     private const int EntrySize = 32;
     private const int EntriesPerSector = GcrLayout.SectorSize / EntrySize;
     private const int FileInterleave = 10;
+    private const int BackInterleave = 6;
+    private const byte Dos1Mark = 1;
+    private const byte Dos2Mark = (byte)'A';
     private const int DirectoryInterleave = 3;
     private const int NameOffset = 0x90;
     private const int IdOffset = 0xA2;
 
-    private readonly byte[] _sectors;
+    private const int BackDirectoryTrack = DirectoryTrack + GcrLayout.Tracks;
+    private const int BackCounts = 0xDD;
+    private const byte DoubleSided = 0x80;
 
-    private CbmDosDisk(byte[] sectors) => _sectors = sectors;
+    private readonly byte[] _sectors;
+    private readonly CommodoreLayout _layout;
+
+    private CbmDosDisk(byte[] sectors, CommodoreLayout layout)
+    {
+        _sectors = sectors;
+        _layout = layout;
+    }
 
     /// <summary>
     ///  Formats a blank disk, as the drive's <c>N0:name,id</c> command does: an empty directory, and every sector free
@@ -72,18 +91,34 @@ public sealed partial class CbmDosDisk
     /// <exception cref="ArgumentException">
     ///  The name or ID is the wrong length or holds a character DOS reserves.
     /// </exception>
-    public static CbmDosDisk Format(string name, string id)
+    public static CbmDosDisk Format(string name, string id) => Format(name, id, new(CommodoreDos.Dos2));
+
+    /// <summary>
+    ///  Formats a blank disk of any of the drives', as <see cref="Format(string, string)"/> does a 1541's.
+    /// </summary>
+    /// <param name="name">The disk's name, 1 to 16 characters of PETSCII.</param>
+    /// <param name="id">The disk's ID, two characters of PETSCII.</param>
+    /// <param name="layout">The disk's sectors.</param>
+    /// <returns>The disk.</returns>
+    /// <exception cref="ArgumentNullException">The name or ID is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The name or ID is the wrong length or holds a character DOS reserves.
+    /// </exception>
+    internal static CbmDosDisk Format(string name, string id, CommodoreLayout layout)
     {
         byte[] nameBytes = Petscii(name, nameof(name), 1, MaximumNameLength);
         byte[] idBytes = Petscii(id, nameof(id), 2, 2);
-        CbmDosDisk disk = new(new byte[D64Format.Size]);
+        CbmDosDisk disk = new(new byte[layout.Size], layout);
         Span<byte> header = disk.Sector(DirectoryTrack, 0);
         header[0] = DirectoryTrack;
         header[1] = 1;
-        header[2] = (byte)'A';
-        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        header[2] = layout.Dos == CommodoreDos.Dos1 ? Dos1Mark : Dos2Mark;
+        header[3] = layout.Sides == 2 ? DoubleSided : (byte)0;
+        for (int track = 1; track <= layout.Tracks; track++)
         {
-            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            // The 1571 keeps the whole of the second side's directory track, of which it uses one sector.
+            if (track == BackDirectoryTrack) { continue; }
+            for (int sector = 0; sector < layout.SectorsOn(track); sector++)
             {
                 disk.SetFree(track, sector, free: true);
             }
@@ -94,8 +129,10 @@ public sealed partial class CbmDosDisk
         header.Slice(NameOffset, 0x1B).Fill(Padding);
         nameBytes.CopyTo(header[NameOffset..]);
         idBytes.CopyTo(header[IdOffset..]);
-        header[0xA5] = (byte)'2';
-        header[0xA6] = (byte)'A';
+
+        // DOS 1 has two spaces where the later ones have their version.
+        ReadOnlySpan<byte> version = layout.Dos == CommodoreDos.Dos1 ? [(byte)' ', (byte)' ', Padding] : [Padding, (byte)'2', (byte)'A'];
+        version.CopyTo(header[0xA4..]);
 
         Span<byte> directory = disk.Sector(DirectoryTrack, 1);
         directory[1] = 0xFF;
@@ -116,8 +153,37 @@ public sealed partial class CbmDosDisk
                 $"A D64 image is {D64Format.Size} bytes, or {D64Format.SizeWithErrors} with error codes.");
         }
 
-        return new(image[..D64Format.Size].ToArray());
+        return new(image[..D64Format.Size].ToArray(), new(CommodoreDos.Dos2));
     }
+
+    /// <summary>
+    ///  Reads the file system in a disk's sectors.
+    /// </summary>
+    /// <param name="sectors">The sectors in order. What is after them, such as error codes, is not kept.</param>
+    /// <param name="layout">How they are numbered.</param>
+    /// <returns>The disk.</returns>
+    internal static CbmDosDisk From(ReadOnlySpan<byte> sectors, CommodoreLayout layout) => new(sectors[..layout.Size].ToArray(), layout);
+
+    /// <summary>
+    ///  Gets the DOS that a disk's header names, or null when track 18 has none that is known.
+    /// </summary>
+    /// <param name="sectors">The disk's sectors in order. The header's place is the same for each DOS.</param>
+    /// <returns>The DOS.</returns>
+    internal static CommodoreDos? HeaderDos(ReadOnlySpan<byte> sectors)
+    {
+        ReadOnlySpan<byte> header = sectors[(IndexOf(DirectoryTrack, 0) * GcrLayout.SectorSize)..];
+        return (header[0], header[2]) switch
+        {
+            (DirectoryTrack, Dos2Mark) => CommodoreDos.Dos2,
+            (DirectoryTrack, Dos1Mark) => CommodoreDos.Dos1,
+            _ => null
+        };
+    }
+
+    /// <summary>
+    ///  Gets the tracks that the file system has: 70 when both the disk and its header have two sides.
+    /// </summary>
+    internal int Tracks => _layout.Sides == 2 && (Sector(DirectoryTrack, 0)[3] & DoubleSided) != 0 ? _layout.Tracks : GcrLayout.Tracks;
 
     /// <summary>
     ///  Gets the disk's name, without its padding.
@@ -130,16 +196,17 @@ public sealed partial class CbmDosDisk
     public string Id => Text(Sector(DirectoryTrack, 0).Slice(IdOffset, 2));
 
     /// <summary>
-    ///  Gets the free blocks, as the directory's <c>BLOCKS FREE.</c> counts them: on every track but the directory's.
+    ///  Gets the free blocks, as the directory's <c>BLOCKS FREE.</c> counts them: on every track but the directory's, and
+    ///  on a 1571's disk its second side's 53.
     /// </summary>
     public int BlocksFree
     {
         get
         {
             int free = 0;
-            for (int track = 1; track <= GcrLayout.Tracks; track++)
+            for (int track = 1; track <= Tracks; track++)
             {
-                if (track != DirectoryTrack) { free += Bam(track)[0]; }
+                if (!IsDirectoryTrack(track)) { free += Count(track); }
             }
 
             return free;
@@ -167,10 +234,10 @@ public sealed partial class CbmDosDisk
                     entry[4],
                     entry[0x1E] | (entry[0x1F] << 8))
                 {
-                    IsLocked = (entry[2] & Locked) != 0,
+                    IsLocked = HasLocks && (entry[2] & Locked) != 0,
                     Place = (sector * EntriesPerSector) + index,
-                    Side = (entry[0x15], entry[0x16]),
-                    RecordLength = entry[0x17]
+                    Side = HasRelative ? (entry[0x15], entry[0x16]) : default,
+                    RecordLength = HasRelative ? entry[0x17] : (byte)0
                 });
             }
 
@@ -265,7 +332,7 @@ public sealed partial class CbmDosDisk
         int sector = file.Sector;
         for (int blocks = 0; ; blocks++)
         {
-            if (blocks == GcrLayout.Sectors || !IsSector(track, sector))
+            if (blocks == _layout.Sectors || !IsSector(track, sector))
             {
                 throw new InvalidDataException(
                     $"{file.Name}'s chain of blocks leaves the disk or loops, at track {track}, sector {sector}.");
@@ -285,16 +352,16 @@ public sealed partial class CbmDosDisk
     }
 
     /// <summary>
-    ///  Gets the disk as a D64 image, without error codes.
+    ///  Gets the disk's sectors in order: a D64 image without error codes, or for the other drives' disks a D71 or D67.
     /// </summary>
     /// <returns>The image.</returns>
     public byte[] ToD64() => (byte[])_sectors.Clone();
 
     /// <summary>
-    ///  Lays the disk out as the drive's head sees it, each track as the 4040 formats it, to put in an emulated drive.
+    ///  Lays the disk out as the drive's head sees it, each track as its drive formats it, to put in an emulated drive.
     /// </summary>
     /// <returns>The disk.</returns>
-    public CommodoreDisk ToDisk() => D64Format.Read(_sectors);
+    public CommodoreDisk ToDisk() => _layout.Sides == 2 ? D71Format.Read(_sectors) : D64Format.ReadSectors(_sectors, _layout.Dos);
 
     private void Add(string name, CbmDosFileType type, ReadOnlySpan<byte> data)
     {
@@ -306,8 +373,8 @@ public sealed partial class CbmDosDisk
         }
 
         // Work on a copy, so a full disk or directory leaves the disk as it was.
-        CbmDosDisk work = new((byte[])_sectors.Clone());
-        work.Store(nameBytes, (byte)(Closed | (int)type), data, there: null, new bool[GcrLayout.Sectors]);
+        CbmDosDisk work = new((byte[])_sectors.Clone(), _layout);
+        work.Store(nameBytes, (byte)(Closed | (int)type), data, there: null, new bool[_layout.Sectors]);
         work._sectors.CopyTo(_sectors, 0);
     }
 
@@ -321,11 +388,11 @@ public sealed partial class CbmDosDisk
             last = sector;
         }
 
-        int sectors = GcrLayout.SectorsOn(DirectoryTrack);
+        int sectors = _layout.SectorsOn(DirectoryTrack);
         for (int step = 0; step < sectors; step++)
         {
             int candidate = (last + DirectoryInterleave + step) % sectors;
-            if (!IsFree(DirectoryTrack, candidate) || blocked[IndexOf(DirectoryTrack, candidate)])
+            if (!IsFree(DirectoryTrack, candidate) || blocked[Index(DirectoryTrack, candidate)])
             {
                 continue;
             }
@@ -363,20 +430,20 @@ public sealed partial class CbmDosDisk
     private ReadOnlySpan<byte> Entry(int track, int sector, int index) =>
         Sector(track, sector).Slice(index * EntrySize, EntrySize);
 
-    // Takes a free sector for a file's next block: on the previous block's track, ten sectors on, while it has one
-    // free, else on the track nearest the directory that has one. Null when no track has.
+    // Takes a free sector for a file's next block: on the previous block's track, ten sectors on, or six on a 1571's
+    // disk, while it has one free, else on the track nearest the directory that has one. Null when no track has.
     private (int Track, int Sector)? Allocate((int Track, int Sector)? previous, ReadOnlySpan<bool> blocked)
     {
-        if (previous is { } last && Take(last.Track, last.Sector + FileInterleave, blocked) is { } next)
+        if (previous is { } last && Take(last.Track, last.Sector + (Tracks > GcrLayout.Tracks ? BackInterleave : FileInterleave), blocked) is { } next)
         {
             return next;
         }
 
-        for (int distance = 1; distance < GcrLayout.Tracks; distance++)
+        for (int distance = 1; distance < Tracks; distance++)
         {
             foreach (int candidate in (int[])[DirectoryTrack - distance, DirectoryTrack + distance])
             {
-                if (candidate is < 1 or > GcrLayout.Tracks) { continue; }
+                if (candidate < 1 || candidate > Tracks || IsDirectoryTrack(candidate)) { continue; }
                 if (Take(candidate, 0, blocked) is { } taken) { return taken; }
             }
         }
@@ -388,11 +455,11 @@ public sealed partial class CbmDosDisk
     // its count says is full, whatever the bits say.
     private (int Track, int Sector)? Take(int track, int from, ReadOnlySpan<bool> blocked)
     {
-        int sectors = GcrLayout.SectorsOn(track);
-        for (int step = 0; step < sectors && Bam(track)[0] != 0; step++)
+        int sectors = _layout.SectorsOn(track);
+        for (int step = 0; step < sectors && Count(track) != 0; step++)
         {
             int sector = (from + step) % sectors;
-            if (!IsFree(track, sector) || blocked[IndexOf(track, sector)]) { continue; }
+            if (!IsFree(track, sector) || blocked[Index(track, sector)]) { continue; }
             SetFree(track, sector, free: false);
             return (track, sector);
         }
@@ -400,26 +467,45 @@ public sealed partial class CbmDosDisk
         return null;
     }
 
-    private Span<byte> Bam(int track) => Sector(DirectoryTrack, 0).Slice(4 * track, 4);
+    // Whether the DOS has relative files. DOS 1 leaves whatever was in the bytes that later ones have for them.
+    private bool HasRelative => _layout.Dos != CommodoreDos.Dos1;
 
-    private bool IsFree(int track, int sector) => (Bam(track)[1 + (sector >> 3)] & (1 << (sector & 7))) != 0;
+    // Whether the DOS has locked files. DOS 1 passes over the bit.
+    private bool HasLocks => _layout.Dos != CommodoreDos.Dos1;
+
+    // Whether the DOS keeps a track for itself.
+    private static bool IsDirectoryTrack(int track) => track is DirectoryTrack or BackDirectoryTrack;
+
+    // A track's count of free sectors: before its bits, or for the second side in a table of their own.
+    private ref byte Count(int track) =>
+        ref Sector(DirectoryTrack, 0)[track > GcrLayout.Tracks ? BackCounts + track - GcrLayout.Tracks - 1 : 4 * track];
+
+    // A track's three bytes of bits. The second side's are in its own directory track.
+    private Span<byte> Bits(int track) => track > GcrLayout.Tracks
+        ? Sector(BackDirectoryTrack, 0).Slice(3 * (track - GcrLayout.Tracks - 1), 3)
+        : Sector(DirectoryTrack, 0).Slice((4 * track) + 1, 3);
+
+    private bool IsFree(int track, int sector) => (Bits(track)[sector >> 3] & (1 << (sector & 7))) != 0;
 
     private void SetFree(int track, int sector, bool free)
     {
         if (IsFree(track, sector) == free) { return; }
-        Span<byte> bam = Bam(track);
-        bam[1 + (sector >> 3)] ^= (byte)(1 << (sector & 7));
+        Span<byte> map = Bits(track);
+        map[sector >> 3] ^= (byte)(1 << (sector & 7));
 
         // A count that was wrong stays one that the bits allow.
-        int bits = BitOperations.PopCount((uint)(bam[1] | (bam[2] << 8) | (bam[3] << 16)));
-        bam[0] = (byte)Math.Clamp(bam[0] + (free ? 1 : -1), 0, bits);
+        int bits = BitOperations.PopCount((uint)(map[0] | (map[1] << 8) | (map[2] << 16)));
+        ref byte count = ref Count(track);
+        count = (byte)Math.Clamp(count + (free ? 1 : -1), 0, bits);
     }
 
-    private static bool IsSector(int track, int sector) =>
-        track is >= 1 and <= GcrLayout.Tracks && sector >= 0 && sector < GcrLayout.SectorsOn(track);
+    private bool IsSector(int track, int sector) =>
+        track >= 1 && track <= Tracks && sector >= 0 && sector < _layout.SectorsOn(track);
+
+    private int Index(int track, int sector) => _layout.IndexOf(track, sector);
 
     private Span<byte> Sector(int track, int sector) =>
-        _sectors.AsSpan(IndexOf(track, sector) * GcrLayout.SectorSize, GcrLayout.SectorSize);
+        _sectors.AsSpan(Index(track, sector) * GcrLayout.SectorSize, GcrLayout.SectorSize);
 
     // A name or ID as the DOS stores it: upper case, each character its PETSCII code, refusing characters past ] (some
     // outside ASCII upper-case to one before it), the characters the DOS's command parser reads as punctuation or wildcards, a leading @

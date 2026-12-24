@@ -92,7 +92,9 @@
 
     ;; Puts the vector back.
     Finish:
+.if ROM_VERSION != 0
     sei
+.endif
     lda SavedVector1
     sta InterruptVectors + 1
     lda SavedVector2

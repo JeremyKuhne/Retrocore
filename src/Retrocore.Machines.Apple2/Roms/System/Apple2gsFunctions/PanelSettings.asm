@@ -485,8 +485,8 @@ ROW_HERTZ = 8
     StoreModem:
     sta SettingModemDevice
 
-    ; With AppleTalk in slot 7, slot 1's setting says where the network is, as ROM 01 has it: 1, for a card, when it is
-    ; there, and 0 when it is on slot 2.
+    ; With AppleTalk in slot 7, slot 1's setting says where the network is, as ROM 00 and ROM 01 have it: 1, for a card,
+    ; when it is there, and 0 when it is on slot 2.
     lda SettingSlots + 7
     bne Write
     txa
@@ -724,9 +724,9 @@ ROW_HERTZ = 8
     bra ChangeRamDisk::NextKey
 .endproc
 
-;; Changes one of the RAM disk's two settings. In ROM 01 they are its smallest and its largest size, and the other one
-;; changes too when the smallest would be above the largest. In ROM 03 they are its size and whether the next reset
-;; makes it again.
+;; Changes one of the RAM disk's two settings. In ROM 00 and ROM 01 they are its smallest and its largest size, and the
+;; other one changes too when the smallest would be above the largest. In ROM 03 they are its size and whether the next
+;; reset makes it again.
 ;; In: S = the stack, with the key on top, A = the value, Y = the setting, 0 or 1, Panel::ValueLimit = its limit, or 0
 ;;     for 256
 .proc ChangeRamDisk

@@ -49,8 +49,8 @@
 .endproc
 .endif
 
-;; Saves the caller's page zero from <SavedPage> on, and turns the internal ROM of slot 6 on, and in ROM 01 slot
-;; 5's too.
+;; Saves the caller's page zero from <SavedPage> on, and turns the internal ROM of slot 6 on, and in ROM 00 and ROM 01
+;; slot 5's too.
 ;; Keeps: DBR
 .proc SaveZeroPage
     phb

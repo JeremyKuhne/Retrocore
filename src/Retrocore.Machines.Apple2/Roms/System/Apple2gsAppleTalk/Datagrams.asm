@@ -212,8 +212,8 @@
     lda [DatagramBufferEntry]
     bmi SetSum
 
-    ; Counts the header too, so in ROM 01 the data can have 581 bytes, or 573 with the long header. ROM 03's two limits
-    ; allow 586 with both.
+    ; Counts the header too, so in ROM 00 and ROM 01 the data can have 581 bytes, or 573 with the long header. ROM 03's
+    ; two limits allow 586 with both.
     clc
     lda HeaderToSend
     xba

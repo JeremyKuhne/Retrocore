@@ -150,6 +150,9 @@ public sealed class Ti99HfdcController : Ti99DiskCard, IHdc9234Board
         _hardDrives = [.. Enumerable.Range(1, MaximumHardDrives).Select(drive => new Ti99HardDrive(Controller, drive))];
     }
 
+    /// <inheritdoc/>
+    public override ReadOnlyMemory<byte> RomImage => _rom;
+
     /// <summary>
     ///  Gets the card's controller.
     /// </summary>

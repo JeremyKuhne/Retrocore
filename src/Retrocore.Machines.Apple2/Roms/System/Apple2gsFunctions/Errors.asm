@@ -77,7 +77,11 @@ KEY_CONTROL_N = Ascii::SO | $80
     sta BusyWord
 .endif
     tcd
+.if ROM_VERSION = 0
+    pea 0
+.else
     pha
+.endif
     plb
     plb
     lda 4,s
@@ -121,7 +125,9 @@ KEY_CONTROL_N = Ascii::SO | $80
     iny
     cpy ErrorMessageEnd
     bcc NextCharacter
+.if ROM_VERSION != 0
     cli
+.endif
     bcs NoStartupDevice::PrintCode
 .endproc
 
@@ -242,7 +248,19 @@ KEY_CONTROL_N = Ascii::SO | $80
     sta CV
     stz CursorColumn
     jsr CallVerticalTab
-.if ROM_VERSION = 3
+.if ROM_VERSION = 0
+    lda #MESSAGE_CREDITS
+    jsl PrintMessageVector
+    jsr ShowPage
+    lda #MESSAGE_HARDWARE_CREDITS
+    jsl PrintMessageVector
+    jsr ShowPage
+    ply
+    rts
+
+    ;; Shows the page for some time, then clears the window.
+    ShowPage:
+.elseif ROM_VERSION = 3
     jsl PlayCreditsSound
     lda #MESSAGE_CREDITS
     jsr ShowPage
@@ -258,10 +276,11 @@ KEY_CONTROL_N = Ascii::SO | $80
 
     ;; Shows message A for some time, then clears the window.
     ShowPage:
+    jsl PrintMessageVector
 .else
     lda #MESSAGE_CREDITS
-.endif
     jsl PrintMessageVector
+.endif
     lda #SPEED_FAST
     trb SpeedRegister
     ldx #CREDITS_DELAYS
@@ -275,7 +294,7 @@ KEY_CONTROL_N = Ascii::SO | $80
     lda #SPEED_FAST
     tsb SpeedRegister
     jsr CallHome
-.if ROM_VERSION != 3
+.if ROM_VERSION = 1
     ply
 .endif
     rts

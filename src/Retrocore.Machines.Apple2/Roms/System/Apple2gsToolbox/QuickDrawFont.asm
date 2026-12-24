@@ -12,10 +12,18 @@ SystemFontRecord:
     .word (SystemFontHead - SystemFontRecord) / 2
 
     ; The family, the style and the size.
+.if ROM_VERSION = 0
+    .word 0, 0, 8
+.else
     .word $FFFE, 0, 8
+.endif
 
-    ; The version of the record, and the most that a character may reach.
+    ; The version of the record, and in the later ROMs the most that a character may reach.
+.if ROM_VERSION = 0
+    .word $0100
+.else
     .word $0101, 12
+.endif
 .if ROM_VERSION = 3
     .word 0
 .endif

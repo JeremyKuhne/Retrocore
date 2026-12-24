@@ -30,6 +30,11 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     public int FirstTrack { get; init; }
 
     /// <summary>
+    ///  Gets each sector's name, when they are not numbered in turn, or null when they are.
+    /// </summary>
+    public IReadOnlyList<string>? Names { get; init; }
+
+    /// <summary>
     ///  Gets how many tracks, or rows, there are.
     /// </summary>
     public int Tracks => TrackLengths?.Count ?? (Sectors.Count + PerTrack - 1) / PerTrack;
@@ -71,6 +76,7 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     /// <returns>The name.</returns>
     public string NameOf(int index)
     {
+        if (Names is { } names) { return names[index]; }
         if (!HasTracks)
         {
             return string.Create(CultureInfo.InvariantCulture, $"{Unit} {index + First}");

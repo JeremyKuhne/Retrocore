@@ -87,17 +87,25 @@ internal sealed partial class PetDebugTarget
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when it has ROMs for it, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
-    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>);
+    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folders"/>);
     ///   without MAME's set, a drive runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The folder the PET's dumps are looked for in, or null.</param>
+    /// <param name="folders">The folders the PET's dumps are looked for in.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid, or the ROMs are missing.</exception>
-    internal void LaunchDisks(JsonObject args, string? romDirectory)
+    internal void LaunchDisks(JsonObject args, List<string> folders)
     {
         DiskRoms = LoadDiskRoms(args.String("driveRomDirectory"));
-        foreach ((string found, Cbm4040Roms roms) in LoadDiskRoms(romDirectory)) { DiskRoms.TryAdd(found, roms); }
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, "RETROCORE_PET_ROMS", folder);
+            foreach ((string found, Cbm4040Roms roms) in LaunchRoms.LoadFrom(folder, named, LoadDiskRoms) ?? [])
+            {
+                DiskRoms.TryAdd(found, roms);
+            }
+        }
+
         string model = args.String("diskModel") ?? "4040";
         if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 4040 or 2040."); }
 

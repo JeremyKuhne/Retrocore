@@ -53,7 +53,13 @@ ACCEPT_CALL = AcceptCall
     sep #%00010000
     .i8
     phb
+.if ROM_VERSION = 0
+    pea $E1E1
+    plb
+    plb
+.else
     jsr SetFirmwareDataBank
+.endif
 
     ; The low byte is the state, and the high byte the events.
     lda #ADB_ABSOLUTE
@@ -116,27 +122,38 @@ ACCEPT_CALL = AcceptCall
 .a8
 .i8
 
-;; ADBStatus: puts $FFFF for true in the caller's result: the tools are always there.
+;; ADBStatus: puts true in the caller's result, $FFFF or in ROM 00 1: the tools are always there.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0, carry = clear
 .proc GetAdbStatus
     .a16
     .i16
     phb
+.if ROM_VERSION = 0
+    lda #1
+.else
     lda #$FFFF
+.endif
     bra GetAbsoluteState::StoreResult
 .endproc
 .a8
 .i8
 
-;; AbsOn: lets an absolute device, as a tablet, be polled.
+;; AbsOn: lets an absolute device, as a tablet, be polled. ROM 00 changes the byte in bank `WRONG_BANK`, so nothing
+;; happens.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0, carry = clear
 .proc LetAbsoluteDevice
     .a16
     .i16
     phb
+.if ROM_VERSION = 0
+    pea WRONG_BANK << 8
+    plb
+    plb
+.else
     jsr SetFirmwareDataBank
+.endif
     lda #ADB_ABSOLUTE
     tsb a:AdbState
     bra GetAbsoluteState::RestoreBank
@@ -144,14 +161,20 @@ ACCEPT_CALL = AcceptCall
 .a8
 .i8
 
-;; AbsOff: stops what <LetAbsoluteDevice> lets.
+;; AbsOff: stops what <LetAbsoluteDevice> lets. ROM 00 changes the byte in bank `WRONG_BANK`, so nothing stops.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0, carry = clear
 .proc StopAbsoluteDevice
     .a16
     .i16
     phb
+.if ROM_VERSION = 0
+    pea WRONG_BANK << 8
+    plb
+    plb
+.else
     jsr SetFirmwareDataBank
+.endif
     lda #ADB_ABSOLUTE
     trb a:AdbState
     bra GetAbsoluteState::RestoreBank
@@ -159,7 +182,8 @@ ACCEPT_CALL = AcceptCall
 .a8
 .i8
 
-;; ReadAbs: puts 1 in the caller's result when an absolute device may be polled, and otherwise 0.
+;; ReadAbs: puts 1 in the caller's result when an absolute device may be polled, and otherwise 0. ROM 00 looks at the
+;; byte in bank `WRONG_BANK`, so its answer says nothing.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0, carry = clear
 ;; Entry:
@@ -170,7 +194,13 @@ ACCEPT_CALL = AcceptCall
     .a16
     .i16
     phb
+.if ROM_VERSION = 0
+    pea WRONG_BANK << 8
+    plb
+    plb
+.else
     jsr SetFirmwareDataBank
+.endif
     lda #0
     bit a:AdbState - 1
     bvc StoreResult

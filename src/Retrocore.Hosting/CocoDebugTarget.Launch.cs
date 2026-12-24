@@ -30,7 +30,7 @@ internal sealed partial class CocoDebugTarget
     ///   <c>coco3.rom</c>, in the folder or its <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and
     ///   <c>coco_rs232</c> folders. The cartridges' ROMs, Disk BASIC's (<c>disk10.rom</c> or <c>disk11.rom</c>) and
     ///   with <c>rs232Pak</c> the pak's (<c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>), are their dumps
-    ///   when they are in the folder the dumps are looked for in (<see cref="LaunchRoms.Folder"/>), whatever
+    ///   when they are in the folder the dumps are looked for in (<see cref="LaunchRoms.Folders"/>), whatever
     ///   <c>roms</c> says, and otherwise built from <c>DiskBasic.asm</c> and <c>Rs232Pak.asm</c>.
     ///  </para>
     ///  <para>
@@ -115,8 +115,7 @@ internal sealed partial class CocoDebugTarget
         // there, whichever ROMs the machine runs, and otherwise built from their sources like the other ROMs. A dump
         // that is the wrong size or cannot be read refuses the launch from a folder it names, and is passed over for
         // the build in the cache's folder, as the machine's own are under auto.
-        string? cartridges = !clone && directory is not null ? directory : LaunchRoms.Folder(args, RomVariable, RomFolder);
-        bool named = Named(args, RomVariable);
+        List<string> cartridges = LaunchRoms.Folders(args, RomVariable, RomFolder, clone ? null : directory);
         if (fitsDisk && clone && !args.ContainsKey("diskBasic") && CloneDiskBasic(args, model, sdk) is { } own)
         {
             disk = new(own);
@@ -125,7 +124,7 @@ internal sealed partial class CocoDebugTarget
         {
             int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
             string file = $"disk{version}.rom";
-            byte[]? dump = CartridgeDump(cartridges, named, folder => DiskBasicDump(folder, version), DiskBasicSize, file);
+            byte[]? dump = CartridgeDump(args, RomVariable, cartridges, folder => DiskBasicDump(folder, version), DiskBasicSize, file);
             disk = new(dump ?? DiskBasicRom(sdk, version));
         }
 
@@ -133,7 +132,7 @@ internal sealed partial class CocoDebugTarget
         if (fitsPak)
         {
             string file = CocoRs232Pak.RomFileName;
-            rs232Rom = CartridgeDump(cartridges, named, CocoRoms.LoadRs232Pak, Rs232PakSize, file) ?? Rs232PakRom(sdk);
+            rs232Rom = CartridgeDump(args, RomVariable, cartridges, CocoRoms.LoadRs232Pak, Rs232PakSize, file) ?? Rs232PakRom(sdk);
         }
 
         CocoDebugTarget target = Finish(args, configuration, roms, disk, disks, rs232Rom, layout);
@@ -195,30 +194,39 @@ internal sealed partial class CocoDebugTarget
         }
     }
 
-    // Whether the launch or the variable names the dumps' folder, rather than it being the cache's.
-    private static bool Named(JsonObject args, string variable) => !string.IsNullOrWhiteSpace(args.String("romDirectory"))
-        || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable));
-
-    // A cartridge's dump in a folder, or null for its build when there is no folder or no dump in it. A dump that is
-    // the wrong size or cannot be read refuses the launch when the launch names the folder, and is passed over for the
-    // build when the folder is the cache's.
-    private static byte[]? CartridgeDump(string? folder, bool named, Func<string, byte[]?> load, int size, string file, string needs = ColorDumps)
+    // A cartridge's dump in the first of the folders that has it, or null for its build when none has. A dump that is
+    // the wrong size or cannot be read refuses the launch when the launch names the folder, and is passed over when the
+    // folder is one of the user's or the cache's.
+    private static byte[]? CartridgeDump(
+        JsonObject args,
+        string variable,
+        List<string> folders,
+        Func<string, byte[]?> load,
+        int size,
+        string file,
+        string needs = ColorDumps)
     {
-        if (folder is null) { return null; }
-        try
+        foreach (string folder in folders)
         {
-            return LaunchRoms.Load(
-                () => load(folder) switch
-                {
-                    { } rom when rom.Length != size => throw new InvalidDataException($"{file} is {rom.Length} bytes, not {size}."),
-                    var rom => rom
-                },
-                needs);
+            try
+            {
+                byte[]? dump = LaunchRoms.Load(
+                    () => load(folder) switch
+                    {
+                        { } rom when rom.Length != size => throw new InvalidDataException($"{file} is {rom.Length} bytes, not {size}."),
+                        var rom => rom
+                    },
+                    needs);
+
+                if (dump is not null) { return dump; }
+            }
+            catch (ArgumentException) when (!LaunchRoms.IsNamed(args, variable, folder))
+            {
+                // The next folder may have one that can be read.
+            }
         }
-        catch (ArgumentException) when (!named)
-        {
-            return null;
-        }
+
+        return null;
     }
 
     // The artifact colors a launch names.

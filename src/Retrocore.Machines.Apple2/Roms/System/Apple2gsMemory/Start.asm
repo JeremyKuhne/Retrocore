@@ -65,7 +65,7 @@
     sta a:StaticHandles + 5 * HANDLE_BYTES + HandleNext + 2
     sta a:StaticHandles + 6 * HANDLE_BYTES + HandlePrevious
     sta a:StaticHandles + 6 * HANDLE_BYTES + HandlePrevious + 2
-    ldx #8 * 4 - 2
+    ldx #FIRST_LISTS * 4 - 2
 
     ;; The next word of the lists, from the last.
     NextList:
@@ -132,11 +132,15 @@ Markers:
     .dword $E0C000, $6000
     .dword LAST_MARKER_START, -LAST_MARKER_START
 
-;; What <UsedList>, <PurgeList>, <FreeList> and the markers' five addresses get at the start.
+;; What <UsedList>, <PurgeList>, <FreeList> and the markers' addresses get at the start.
 FirstLists:
     .dword StaticHandles, 0, StaticHandles + 6 * HANDLE_BYTES
+.if ROM_VERSION = 0
+    .dword StaticHandles + HANDLE_BYTES, StaticHandles + 3 * HANDLE_BYTES, StaticHandles + 5 * HANDLE_BYTES
+.else
     .dword StaticHandles + HANDLE_BYTES, StaticHandles + 2 * HANDLE_BYTES, StaticHandles + 3 * HANDLE_BYTES
     .dword StaticHandles + 4 * HANDLE_BYTES, StaticHandles + 5 * HANDLE_BYTES
+.endif
 
 ;; Looks for the last bank of RAM below bank $80: writes a different word to the start of each bank from $7F down to 2,
 ;; and looks from the top for the first that has it.
@@ -216,8 +220,8 @@ FirstLists:
     bit #ATTRIBUTE_TABLE
     bne NextBlock
 
-    ;; Takes this one from the list. Its handle goes to the free list when <MarkHandles> marked it or when it is one of
-    ;; <StaticHandles>. The others go with their tables.
+    ;; Takes this one from the list. Its handle goes to the free list when it is one of <StaticHandles>, or after ROM 00
+    ;; when <MarkHandles> marked it. The others go with their tables.
     DropBlock:
     lda LowerHandle
     sta WorkHandle
@@ -229,10 +233,18 @@ FirstLists:
     pha
     jsr UnlinkHandle
 
+.if ROM_VERSION = 0
+    ; This looks at the wrong half of the owner: a handle that <MarkHandles> marked does not go to the free list, and
+    ; one whose owner has the program number 0 does.
+    ldy #HandleOwner
+    lda [WorkHandle],y
+    and #OWNER_NUMBER
+.else
     ; A handle that <MarkHandles> marked is in a table that stays.
     ldy #HandleOwner
     lda [WorkHandle],y
     and #OWNER_NUMBER_HIGH
+.endif
     beq FreeHandle
     lda WorkHandle + 2
     cmp #.bankbyte(MEMORY_BANK)
@@ -313,8 +325,9 @@ FirstLists:
 .endproc
 
 ;; Marks the handles that go after a reset in the tables of handles: those that the system does not own get the owner
-;; <OWNER_NONE>. A table without any of the system's goes: its own handle gets an owner that is not the system's. A
-;; handle that got <OWNER_NONE> at an earlier reset counts as the system's here, so its table stays.
+;; <OWNER_NONE>. A table without any of the system's goes: its own handle gets an owner that is not the system's. In ROM
+;; 00 its second handle gets it, and its own keeps its owner, so a table that was made for a block of the system's
+;; stays. A handle that got <OWNER_NONE> at an earlier reset counts as the system's here, so its table stays.
 ;; Uses: WorkHandle
 .proc MarkHandles
     ; From the first marker.
@@ -360,9 +373,13 @@ FirstLists:
     sbc #HANDLE_BYTES
     cmp #HANDLE_BYTES
     bcs NextHandle
+.if ROM_VERSION = 0
+    ; None is the system's. The table should go, but Y is still at the second handle's owner, not at the table's own.
+.else
     tay
 
     ; None is the system's: the table goes.
+.endif
     lda #$FFFF
     sta [WorkHandle],y
     bra NextBlock
@@ -396,7 +413,8 @@ FirstLists:
 .endproc
 
 ;; Takes the handles that the system does not own from a list. Those that <MarkHandles> marked and those of
-;; <StaticHandles> go to the free list; the others go with their tables.
+;; <StaticHandles> go to the free list; the others go with their tables. In ROM 00 those that <MarkHandles> marked stay
+;; in the list, and the others are only taken from it, so nobody has them any more.
 ;; In: X = the list, an offset from <UsedList>
 .proc DropHandles
     lda UsedList + 2,x
@@ -420,9 +438,14 @@ FirstLists:
     lda [WorkHandle],y
     pha
 
-    ; The handle stays when its owner is the system's, or 0.
+    ; The handle stays when its owner is the system's, 0, or in ROM 00 <OWNER_NONE>.
     ldy #HandleOwner
     lda [WorkHandle],y
+.if ROM_VERSION = 0
+    and #OWNER_NUMBER_HIGH
+    beq NextHandle
+    jsr UnlinkHandle
+.else
     cmp #OWNER_NONE
     bcc NextHandle
     php
@@ -438,6 +461,7 @@ FirstLists:
     ;; The handle can be used again.
     FreeHandle:
     jsr AddToFreeList
+.endif
     bra NextHandle
 
     ;; The end of the list.
@@ -594,6 +618,7 @@ FirstLists:
     jml LeaveVector
 .endproc
 
+.if ROM_VERSION != 0
 ;; MMShutDown: takes away the routine for the time when there is no room, in <NoRoomVector>.
 ;; Out: A = 0, carry = clear
 .proc StopMemoryManager
@@ -604,6 +629,7 @@ FirstLists:
     sta a:NoRoomVector + 2
     jml LeaveVector
 .endproc
+.endif
 .endif
 
 ;; MMVersion: puts the version in the caller's result.

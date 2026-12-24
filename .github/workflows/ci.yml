@@ -1,9 +1,10 @@
-# Builds the solution once, then runs the .NET suite from that build in parallel parts (tools/Select-TestPart.mjs).
-# Beside them, one job builds and plays the samples and checks projects, the packaged tool and the extension's grammars,
-# and another runs the other debug adapter scripts. Tests that need external ROM
-# dumps or disks report inconclusive. A separate job runs the extension's editor tests in a pinned VS Code under
-# xvfb, against the Release debug host, which also runs the language servers. Whether fresh clones of a retrocore
-# new project and of the adventure sample build is checked by fresh-clone.yml, run by hand.
+# Plans which build targets, .NET test classes, debug adapter scripts, samples and editor tests a change affects
+# (tools/Select-CiPlan.mjs). Pull requests run a scoped single-TFM build and only the affected domains, with
+# parallelized .NET parts (tools/Select-TestPart.mjs) and parallel DAP/sample runners (tools/Run-CiTasks.mjs) sharing
+# one build artifact. Pushes to main, merge_group, workflow_dispatch, PRs labeled ci:full (takes effect on the next
+# push), and core/build changes run the full suite. Tests that need external ROM dumps or disks report inconclusive.
+# Whether fresh clones of a retrocore new project and of the adventure sample build is checked by fresh-clone.yml, run
+# by hand.
 
 name: CI
 
@@ -11,6 +12,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -26,7 +28,71 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Retrocore
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      reason: ${{ steps.select.outputs.reason }}
+      single_tfm: ${{ steps.select.outputs.single_tfm }}
+      build_scope: ${{ steps.select.outputs.build_scope }}
+      run_dotnet_build: ${{ steps.select.outputs.run_dotnet_build }}
+      run_dotnet_tests: ${{ steps.select.outputs.run_dotnet_tests }}
+      dotnet_test_mode: ${{ steps.select.outputs.dotnet_test_mode }}
+      dotnet_test_parts: ${{ steps.select.outputs.dotnet_test_parts }}
+      dotnet_test_part_count: ${{ steps.select.outputs.dotnet_test_part_count }}
+      run_desktop_benchmark: ${{ steps.select.outputs.run_desktop_benchmark }}
+      run_dap_tests: ${{ steps.select.outputs.run_dap_tests }}
+      run_sample_tests: ${{ steps.select.outputs.run_sample_tests }}
+      run_tool_pack: ${{ steps.select.outputs.run_tool_pack }}
+      run_extension_grammar_tests: ${{ steps.select.outputs.run_extension_grammar_tests }}
+      run_editor_tests: ${{ steps.select.outputs.run_editor_tests }}
+      pack_debug_host: ${{ steps.select.outputs.pack_debug_host }}
+    steps:
+      - name: Check out Retrocore
+        uses: actions/checkout@v7
+        with:
+          path: Retrocore
+          # Use string '0' (truthy in GHA expressions; numeric 0 is falsy and would fall through to '1').
+          fetch-depth: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '0' || '1' }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Verify CI selection logic
+        run: node --test tools/Test-CiSelection.mjs
+
+      - name: Compute CI plan
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" && "$HAS_FULL_LABEL" != "true" ]]; then
+            node tools/Select-CiPlan.mjs --base "$BASE_SHA" --head "$HEAD_SHA" \
+              --plan-file ../ci-plan.json --github-output "$GITHUB_OUTPUT"
+          else
+            node tools/Select-CiPlan.mjs --full \
+              --plan-file ../ci-plan.json --github-output "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload CI plan
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-plan
+          path: ci-plan.json
+          retention-days: 1
+
   dotnet-build:
+    needs: plan
+    if: ${{ needs.plan.outputs.run_dotnet_build == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -46,17 +112,39 @@ jobs:
         with:
           global-json-file: Retrocore/global.json
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Retrocore/**/*.csproj', 'Retrocore/Directory.Build.props', 'Retrocore/Directory.Build.targets', 'Retrocore/global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Set up Node.js
+        if: ${{ needs.plan.outputs.run_desktop_benchmark == 'true' }}
         uses: actions/setup-node@v7
         with:
           node-version: 24
 
-      - name: Build
-        run: dotnet build Retrocore.slnx -c Release
+      - name: Build solution
+        if: ${{ needs.plan.outputs.build_scope == 'solution' }}
+        env:
+          SINGLE_TFM: ${{ needs.plan.outputs.single_tfm }}
+        run: |
+          if [[ "$SINGLE_TFM" == "true" ]]; then
+            dotnet build Retrocore.slnx -c Release -p:RetrocoreSingleTargetFramework=true
+          else
+            dotnet build Retrocore.slnx -c Release
+          fi
 
-      # What the parts need of the build: the test project's output, without most of the other platforms' native
-      # libraries, which are the bulk of it, and the ROM sources the debug host ships, which a test reads there.
+      - name: Build debug host
+        if: ${{ needs.plan.outputs.build_scope == 'debug' }}
+        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:RetrocoreSingleTargetFramework=true
+
+      # What the .NET test parts need of the build: the test project's output, without most of the other platforms'
+      # native libraries, which are the bulk of it, and the ROM sources the debug host ships, which a test reads there.
       - name: Pack the tests
+        if: ${{ needs.plan.outputs.run_dotnet_tests == 'true' }}
         run: |
           tar --exclude='runtimes/win*' --exclude='runtimes/osx*' --exclude='runtimes/*x64*' --exclude='runtimes/*x86*' \
             --exclude='runtimes/linux-arm' --exclude='runtimes/*loongarch64*' --exclude='runtimes/*riscv64*' \
@@ -64,6 +152,7 @@ jobs:
             artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Sdk/Roms
 
       - name: Upload the tests
+        if: ${{ needs.plan.outputs.run_dotnet_tests == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: dotnet-tests-build
@@ -71,16 +160,48 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      # Pack the debug host once for debug-adapter-tests, sample-tests and editor-tests (keep both linux-arm64 and
+      # linux-x64 native SDL3 libraries so x64 editor-tests can use the same artifact).
+      - name: Pack the debug host
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        env:
+          RUN_TOOL_PACK: ${{ needs.plan.outputs.run_tool_pack }}
+          SINGLE_TFM: ${{ needs.plan.outputs.single_tfm }}
+        run: |
+          paths=(artifacts/AnyCPU/Release/Retrocore.Debug)
+          if [[ "$RUN_TOOL_PACK" == "true" ]]; then
+            rm -rf artifacts/tool-package
+            if [[ "$SINGLE_TFM" == "true" ]]; then
+              dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release --no-build -p:RetrocoreSingleTargetFramework=true -o artifacts/tool-package
+            else
+              dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release --no-build -o artifacts/tool-package
+            fi
+            paths+=(artifacts/tool-package)
+          fi
+          tar --exclude='runtimes/win*' --exclude='runtimes/osx*' --exclude='runtimes/*x86*' \
+            --exclude='runtimes/linux-arm' --exclude='runtimes/*loongarch64*' --exclude='runtimes/*riscv64*' \
+            -I 'zstd -T0' -cf ../debug-host.tar.zst "${paths[@]}"
+
+      - name: Upload the debug host
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-debug-build
+          path: debug-host.tar.zst
+          compression-level: 0
+          retention-days: 1
+
       - name: Desktop benchmark parity
+        if: ${{ needs.plan.outputs.run_desktop_benchmark == 'true' }}
         run: node tools/Test-DesktopBenchmark.mjs
 
   dotnet-tests:
-    needs: dotnet-build
+    needs: [plan, dotnet-build]
+    if: ${{ needs.plan.outputs.run_dotnet_tests == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        # The Test step names the number of parts too: change both together.
-        part: [1, 2, 3, 4]
+        part: ${{ fromJSON(needs.plan.outputs.dotnet_test_parts) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -104,6 +225,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+
+      - name: Download CI plan
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-plan
 
       - name: Download the tests
         uses: actions/download-artifact@v8
@@ -115,7 +241,7 @@ jobs:
 
       - name: Test
         run: |
-          node tools/Select-TestPart.mjs ${{ matrix.part }} 4 > ../part.runsettings
+          node tools/Select-TestPart.mjs ${{ matrix.part }} ${{ needs.plan.outputs.dotnet_test_part_count }} --plan ../ci-plan.json > ../part.runsettings
           dotnet test artifacts/AnyCPU/Release/Retrocore.Tests/net11.0/Retrocore.Tests.dll --settings ../part.runsettings --logger trx --results-directory "${{ github.workspace }}/test-results"
 
       - name: Upload test results
@@ -127,6 +253,8 @@ jobs:
           if-no-files-found: ignore
 
   debug-adapter-tests:
+    needs: [plan, dotnet-build]
+    if: ${{ needs.plan.outputs.run_dap_tests == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -151,8 +279,18 @@ jobs:
         with:
           node-version: 24
 
-      - name: Build
-        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
+      - name: Download CI plan
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-plan
+
+      - name: Download the debug host
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-debug-build
+
+      - name: Unpack the debug host
+        run: tar -I zstd -xf ../debug-host.tar.zst
 
       - name: Assemble the IIe sample
         run: |
@@ -160,43 +298,11 @@ jobs:
           dotnet artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll --assemble sample/iie/main.s artifacts/iie-sample/main.bin --dialect ca65 --config sample/iie/link.cfg
 
       - name: Debug adapter tests
-        run: |
-          node tools/Test-Trs80Dap.mjs
-          node tools/Test-Trs80Model3Dap.mjs
-          node tools/Test-Apple1Dap.mjs
-          node tools/Test-Apple1BasicDap.mjs
-          node tools/Test-PetDap.mjs
-          node tools/Test-PetBasicDap.mjs
-          node tools/Test-Vic20Dap.mjs
-          node tools/Test-Vic20BasicDap.mjs
-          node tools/Test-C64Dap.mjs
-          node tools/Test-C64BasicDap.mjs
-          node tools/Test-C128BasicDap.mjs
-          node tools/Test-C128Dap.mjs
-          node tools/Test-IntegerBasicDap.mjs
-          node tools/Test-Breakpoints.mjs
-          node tools/Test-InterruptHitsDap.mjs
-          node tools/Test-Memory.mjs
-          node tools/Test-IIeDap.mjs
-          node tools/Test-IIPlusDap.mjs
-          node tools/Test-Apple3Dap.mjs
-          node tools/Test-BlockMediaDap.mjs
-          node tools/Test-SoftCardDap.mjs
-          node tools/Test-SoftCard3Dap.mjs
-          node tools/Test-BusinessBasicDap.mjs
-          node tools/Test-CocoDap.mjs
-          node tools/Test-BbcDap.mjs
-          node tools/Test-AltairDap.mjs
-          node tools/Test-ImsaiDap.mjs
-          node tools/Test-Osi400Dap.mjs
-          node tools/Test-Trs80Model100Dap.mjs
-          node tools/Test-Trs80Model100BasicDap.mjs
-          node tools/Test-AtariDap.mjs
-          node tools/Test-ColecoDap.mjs
-          node tools/Test-AppleIIgsDap.mjs
-          node tools/Test-AdamDap.mjs
+        run: node tools/Run-CiTasks.mjs dap --plan ../ci-plan.json
 
   sample-tests:
+    needs: [plan, dotnet-build]
+    if: ${{ needs.plan.outputs.run_sample_tests == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -212,6 +318,7 @@ jobs:
           path: Retrocore
 
       - name: Set up .NET
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: Retrocore/global.json
@@ -223,109 +330,37 @@ jobs:
           cache: npm
           cache-dependency-path: Retrocore/extension/package-lock.json
 
-      - name: Build
-        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
+      - name: Download CI plan
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-plan
 
-      # The project builds the engine for each of its targets, a game linked into each, after its steps pack both games
-      # with the packer; then the reference engine plays each game's transcripts as their .out files show them, and
-      # retrocore test plays the openings in tests/ on the targets under emulation (apple2-prodos skipped, as below).
-      - name: Build the adventure sample and play its transcripts
-        working-directory: Retrocore/sample/adventure
-        run: |
-          # ProDOS 2.4.3, which apple2-prodos's disk needs, is not here: that target builds its program alone.
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
-          for transcript in test-win test-fall test-drown; do
-            dotnet run tools/packer.cs -- play obj/test.bin "games/$transcript.in" --echo --expect "games/$transcript.out"
-          done
-          for transcript in pirate-win pirate-die; do
-            dotnet run tools/packer.cs -- play obj/pirate.bin "games/$transcript.in" --echo --expect "games/$transcript.out"
-          done
+      - name: Download the debug host
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-debug-build
 
-      # The portable macros' sample builds one program for each 6502 machine the macros serve, then plays its
-      # transcript on each target under emulation.
-      - name: Build the portable sample and play its transcript
-        working-directory: Retrocore/sample/portable
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+      - name: Unpack the debug host
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        run: tar -I zstd -xf ../debug-host.tar.zst
 
-      # The Z80 sample's TRSDOS and CP/M targets need the user's DOS disks, which CI does not have: they build their
-      # program alone, and their transcripts are skipped.
-      - name: Build the Z80 portable sample and play its transcript
-        working-directory: Retrocore/sample/portable-z80
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
-
-      # The 6809 sample runs on the SDK's own Color BASIC and Disk BASIC.
-      - name: Build the 6809 portable sample and play its transcript
-        working-directory: Retrocore/sample/portable-6809
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
-
-      # The TMS 9900 sample runs on the SDK's own console ROM and GROMs.
-      - name: Build the TMS 9900 portable sample and play its transcript
-        working-directory: Retrocore/sample/portable-tms9900
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
-
-      # A BASIC program on each Apple II's DOS 3.3 disk, and the IIe's ProDOS disk, loads and calls the routine the
-      # project assembles. ProDOS 2.4.3 is not here: apple2-iie-prodos builds its program alone, and is skipped.
-      - name: Build the BASIC menu sample and play its transcript
-        working-directory: Retrocore/sample/basic-menu
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
-
-      # A BASIC program on the PET's 4040 disk and the 64's and VIC-20's 1541 disks, whose drives run the SDK's ROMs,
-      # loads and calls the routine the project assembles.
-      - name: Build the Commodore BASIC menu sample and play its transcript
-        working-directory: Retrocore/sample/basic-menu-commodore
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
-
-      # A BASIC program on the Model I's and Model III's Level II tapes calls the routine the project assembles.
-      - name: Build the TRS-80 BASIC menu sample and play its transcript
-        working-directory: Retrocore/sample/basic-menu-trs80
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
-
-      # A BASIC program on the Color Computer 2's and 3's tapes and RS-DOS disks loads and calls the routine the
-      # project assembles.
-      - name: Build the Color Computer BASIC menu sample and play its transcript
-        working-directory: Retrocore/sample/basic-menu-coco
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
-
-      # A BASIC program on the BBC Micro model A's and model B's DFS disks, which !BOOT CHAINs, loads and calls the
-      # routine the project assembles.
-      - name: Build the BBC Micro BASIC menu sample and play its transcript
-        working-directory: Retrocore/sample/basic-menu-bbc
-        run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+      - name: Build samples and play transcripts
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        run: node tools/Run-CiTasks.mjs samples --plan ../ci-plan.json
 
       - name: Project debug adapter tests
-        run: |
-          node tools/Test-AdventureDap.mjs
-          node tools/Test-ProjectDap.mjs
-          node tools/Test-NewProjectDap.mjs
-          node tools/Test-OffMachine.mjs
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        run: node tools/Run-CiTasks.mjs project-dap --plan ../ci-plan.json
 
       # The host packed as the .NET tool retrocore, installed from that package alone into a local folder (it is
       # published nowhere, and no other source may supply a package of its name), builds and debugs the project sample
       # as the host itself does, and makes a project with retrocore new from the templates it carries, builds it and runs
       # each target.
       - name: The retrocore tool
+        if: ${{ needs.plan.outputs.run_tool_pack == 'true' }}
         run: |
-          rm -rf artifacts/tool-package artifacts/tool
-          dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release --no-build -o artifacts/tool-package
+          rm -rf artifacts/tool
           unzip -l artifacts/tool-package/retrocore.0.1.0-dev.nupkg | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
           printf '<configuration>\n  <packageSources>\n    <clear />\n    <add key="retrocore" value="." />\n  </packageSources>\n</configuration>\n' > artifacts/tool-package/nuget.config
           dotnet tool install retrocore --version 0.1.0-dev --tool-path artifacts/tool --configfile artifacts/tool-package/nuget.config
@@ -333,6 +368,7 @@ jobs:
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-NewProjectDap.mjs
 
       - name: Extension tests
+        if: ${{ needs.plan.outputs.run_extension_grammar_tests == 'true' }}
         working-directory: Retrocore/extension
         run: |
           npm ci
@@ -342,24 +378,37 @@ jobs:
           npm run compile
           npm run test:grammar
 
-  # Branch protection requires this check. Run it even if a required test job did not succeed.
+  # Branch protection requires this check. Run it even if a required test job did not succeed, and accept skipped
+  # downstream jobs when the plan determined they were unaffected.
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [dotnet-build, dotnet-tests, debug-adapter-tests, sample-tests]
+    needs: [plan, dotnet-build, dotnet-tests, debug-adapter-tests, sample-tests]
     if: ${{ always() }}
     steps:
-      - name: Require every test job to pass
+      - name: Require plan and every selected test job to pass
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          DOTNET_BUILD_RESULT: ${{ needs.dotnet-build.result }}
+          DOTNET_TESTS_RESULT: ${{ needs.dotnet-tests.result }}
+          DEBUG_ADAPTER_TESTS_RESULT: ${{ needs.debug-adapter-tests.result }}
+          SAMPLE_TESTS_RESULT: ${{ needs.sample-tests.result }}
         run: |
-          # One result for each job in needs.
-          if ! jq -e 'length == 4 and all(. == "success")' <<< "$RESULTS"; then
-            echo "::error::Not every required job succeeded."
+          if [[ "$PLAN_RESULT" != "success" ]]; then
+            echo "::error::plan job did not succeed: $PLAN_RESULT"
             exit 1
           fi
+          for name in DOTNET_BUILD_RESULT DOTNET_TESTS_RESULT DEBUG_ADAPTER_TESTS_RESULT SAMPLE_TESTS_RESULT; do
+            val="${!name}"
+            if [[ "$val" != "success" && "$val" != "skipped" ]]; then
+              echo "::error::Required job failed: $name=$val"
+              exit 1
+            fi
+          done
 
   editor-tests:
+    needs: [plan, dotnet-build]
+    if: ${{ needs.plan.outputs.run_editor_tests == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -392,10 +441,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 \
             libgtk-3-0t64 libgbm1 libasound2t64 libxkbfile1 libsecret-1-0 libxss1 libdrm2 libnotify4
 
-      # The language server and debug host the tests run, and the IIe sample they load.
-      - name: Build
+      - name: Download the debug host
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-debug-build
+
+      - name: Unpack the debug host and assemble the IIe sample
         run: |
-          dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
+          tar -I zstd -xf ../debug-host.tar.zst
           mkdir -p artifacts/iie-sample
           dotnet artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll --assemble sample/iie/main.s artifacts/iie-sample/main.bin --dialect ca65 --config sample/iie/link.cfg
 

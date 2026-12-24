@@ -35,6 +35,11 @@ internal enum TextFamily
     RsDos,
 
     /// <summary>
+    ///  The Dragon's DragonDOS: a carriage return after each line, and a header before a program.
+    /// </summary>
+    DragonDos,
+
+    /// <summary>
     ///  LDOS 5 and others for the Models I and III: a carriage return after each line.
     /// </summary>
     Ldos,

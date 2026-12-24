@@ -37,6 +37,11 @@ public abstract class Ti99DiskCard : Ti99PeripheralCard
     public override Ti99MemoryArea DsrArea => Ti99MemoryArea.DiskDsr;
 
     /// <summary>
+    ///  Gets the card's whole ROM, bank after bank for a card whose ROM has some.
+    /// </summary>
+    public virtual ReadOnlyMemory<byte> RomImage => DsrRom;
+
+    /// <summary>
     ///  Gets the floppy drives connected to the card, DSK1 first, with the ids <c>dsk1</c> and on.
     /// </summary>
     public abstract IReadOnlyList<FloppyDrive> Drives { get; }

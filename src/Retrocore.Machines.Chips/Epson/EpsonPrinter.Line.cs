@@ -25,9 +25,8 @@ public abstract partial class EpsonPrinter
     /// </summary>
     private protected const int CharacterHalfDots = 12;
 
-    // The bottom pin, which underlines, and the first pin that prints a subscript.
+    // The bottom pin, which underlines.
     private const int UnderlinePin = 0x100;
-    private const int SubscriptPin = 4;
 
     // A tall character's rows start this many pins above the line, so that it stands where the others do.
     private const int TallRise = 7;
@@ -43,7 +42,7 @@ public abstract partial class EpsonPrinter
     private readonly Stack<ushort[]> _blankPasses = [];
 
     /// <summary>
-    ///  Gets whether the paper goes back after a second pass, and doesn't stay 1/216 inch further on.
+    ///  Gets whether the paper goes back after a second pass, and doesn't stay a step further on.
     /// </summary>
     private protected abstract bool GoesBackAfterPasses { get; }
 
@@ -56,6 +55,11 @@ public abstract partial class EpsonPrinter
     ///  Gets how many of the paper's steps lower than the line the bottom pin underlines.
     /// </summary>
     private protected abstract int UnderlineOffset { get; }
+
+    /// <summary>
+    ///  Gets the first pin, from 0, that prints a subscript.
+    /// </summary>
+    private protected virtual int SubscriptPin => 4;
 
     /// <summary>
     ///  Gets whether the head passes over lines in one direction only.
@@ -121,10 +125,10 @@ public abstract partial class EpsonPrinter
             for (int copy = 0; copy < (isWide ? 2 : 1); copy++)
             {
                 int left = place + (copy * (isFine ? item.HalfDot : 2 * item.HalfDot));
-                StrikeColumn(left, pins, secondPins, isFine, styles, item.Ink);
+                StrikeColumn(left, pins, secondPins, isFine, character.Drop, styles, item.Ink);
                 if ((styles & LineStyles.Emphasized) != 0)
                 {
-                    StrikeColumn(left + item.HalfDot, pins, secondPins, isFine, styles, item.Ink);
+                    StrikeColumn(left + item.HalfDot, pins, secondPins, isFine, character.Drop, styles, item.Ink);
                 }
             }
         }
@@ -135,6 +139,7 @@ public abstract partial class EpsonPrinter
         int pins,
         int secondPins,
         bool isFine,
+        int drop,
         LineStyles styles,
         PrinterInk ink)
     {
@@ -153,8 +158,8 @@ public abstract partial class EpsonPrinter
 
         if ((styles & (LineStyles.Superscript | LineStyles.Subscript)) != 0)
         {
-            int shift = (styles & LineStyles.Subscript) != 0 ? SubscriptPin : 0;
-            int rows = pins | secondPins;
+            int shift = drop + ((styles & LineStyles.Subscript) != 0 ? SubscriptPin : 0);
+            int rows = (pins | secondPins) >> drop;
             AddPins(Passes(0, ink), place, (int)DotColumns.EveryOther((uint)rows) << shift);
             AddPins(Passes(1, ink), place, (int)DotColumns.EveryOther((uint)rows >> 1) << shift);
             return;
@@ -214,6 +219,22 @@ public abstract partial class EpsonPrinter
         }
 
         return pins;
+    }
+
+    /// <summary>
+    ///  Prints what is gathered before a change out of double strike or into another kind of it: the paper has then
+    ///  moved, where it doesn't go back.
+    /// </summary>
+    private protected void EndDoubleStrike()
+    {
+        foreach (LineItem item in _line)
+        {
+            if ((item.Styles & LineStyles.DoubleStrike) != 0)
+            {
+                PrintLine();
+                return;
+            }
+        }
     }
 
     private void PassOver(ReadOnlySpan<LineItem> line)

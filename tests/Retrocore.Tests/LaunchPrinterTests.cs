@@ -20,8 +20,11 @@ namespace Retrocore.Tests;
 [TestClass]
 public partial class LaunchPrinterTests
 {
+    // What the message for a printer that isn't one names, on a machine with a parallel port.
+    private const string Parallel = "mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
+
     /// <summary>
-    ///  The option puts an MX-80, FX-80, JX-80, FX-850 or Centronics 779 on the port, at its own speed or at once, and its row in the
+    ///  The option puts one of the printers on the port, at its own speed or at once, and its row in the
     ///  hardware list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -69,8 +72,37 @@ public partial class LaunchPrinterTests
         centronics.IsInstant.Should().BeTrue();
         centronics.KeepsLines.Should().BeTrue();
 
+        (row, port) = Launch(new()
+        {
+            ["printer"] = "dmp100",
+            ["printerSpeed"] = "full",
+            ["printerLayout"] = "printed"
+        });
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, jx80, fx850 or centronics779.");
+        row.Value.Should().Be("Radio Shack DMP-100");
+        Dmp100Printer dmp = port.Printer.Should().BeOfType<Dmp100Printer>().Which;
+        dmp.IsInstant.Should().BeTrue();
+        dmp.KeepsLines.Should().BeTrue();
+
+        (row, port) = Launch(new() { ["printer"] = "gemini10x", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Star Gemini-10X");
+        GeminiPrinter star = port.Printer.Should().BeOfType<GeminiPrinter>().Which;
+        star.IsInstant.Should().BeFalse();
+        star.KeepsLines.Should().BeTrue();
+
+        (row, port) = Launch(new() { ["printer"] = "ml80", ["printerSpeed"] = "full", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 80");
+        Microline80Printer microline = port.Printer.Should().BeOfType<Microline80Printer>().Which;
+        microline.IsInstant.Should().BeTrue();
+        microline.KeepsLines.Should().BeTrue();
+        (row, port) = Launch(new() { ["printer"] = "ml82a", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 82A");
+        Microline82Printer ml82A = port.Printer.Should().BeOfType<Microline82Printer>().Which;
+        ml82A.IsInstant.Should().BeFalse();
+        ml82A.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "ml83a" }).Row.Value.Should().Be("Okidata Microline 83A");
+
+        Refuses(new() { ["printer"] = "daisy" }, $"printer must be none, {Parallel}.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         Refuses(new() { ["printerDensity"] = 17 }, "printerDensity must be from 10 to 16.5.");
@@ -134,7 +166,7 @@ public partial class LaunchPrinterTests
         }
         else
         {
-            imageWriter.Should().Throw<ArgumentException>().WithMessage("printer must be none, mx80, fx80, jx80, fx850 or centronics779.");
+            imageWriter.Should().Throw<ArgumentException>().WithMessage($"printer must be none, {Parallel}.");
         }
 
         string Value(JsonObject args)
@@ -165,6 +197,66 @@ public partial class LaunchPrinterTests
 
             return printer.Value;
         }
+    }
+
+    /// <summary>
+    ///  Commodore's machines take Commodore's printers, on the serial bus as device 4 or 5, and the others don't.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("vic20")]
+    [DataRow("c64")]
+    [DataRow("c128")]
+    public void CommodoresTakeTheSerialBusPrinters(string machine)
+    {
+        Launch([]).Row.Value.Should().Be("none");
+        JsonObject options = new() { ["printer"] = "mps801", ["printerLayout"] = "printed" };
+        (HardwareRow row, OutputDevice? device) = Launch(options);
+        row.Value.Should().Be("Commodore MPS-801");
+        row.Description.Should().StartWith("On the serial bus as device 4.");
+        row.Devices.Should().Equal("printer");
+        device?.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "mps802" }).Row.Value.Should().Be("Commodore MPS-802");
+        row = Launch(new() { ["printer"] = "mps803", ["printerUnit"] = 5, ["printerSpeed"] = "full" }).Row;
+        row.Value.Should().Be("Commodore MPS-803");
+        row.Description.Should().StartWith("On the serial bus as device 5.");
+
+        Refuses(new() { ["printer"] = "mx80" }, "printer must be none, mps801, mps802 or mps803.");
+        Refuses(new() { ["printer"] = "mps801", ["printerUnit"] = 8 }, "printerUnit must be 4 or 5.");
+
+        void Refuses(JsonObject args, string message) =>
+            ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
+
+        (HardwareRow Row, OutputDevice? Device) Launch(JsonObject args)
+        {
+            args["machine"] = machine;
+            args["roms"] = "sdk";
+            args["sound"] = "off";
+            using DebugTargetBase target = machine switch
+            {
+                "vic20" => Vic20DebugTarget.Launch(args),
+                "c64" => C64DebugTarget.Launch(args),
+                _ => C128DebugTarget.Launch(args)
+            };
+
+            return (
+                target.Hardware().Single(row => row.Id == "printer"),
+                target.Devices.Installed.OfType<OutputDevice>().SingleOrDefault(candidate => candidate.Id == "printer"));
+        }
+    }
+
+    /// <summary>
+    ///  The DMP-100 has a serial port of its own, and an Epson has a board for one.
+    /// </summary>
+    [TestMethod]
+    public void PrinterIsOnItsOwnSerialPort()
+    {
+        Description("dmp100").Should().StartWith("On the serial I/O port. Its pages");
+        Description("mx80").Should().StartWith("On the serial I/O port, through a serial interface.");
+
+        static string Description(string printer) =>
+            CocoDebugTarget.Launch(new() { ["machine"] = "coco", ["controllers"] = false, ["printer"] = printer })
+                .Hardware().Single(row => row.Id == "printer").Description;
     }
 
     /// <summary>

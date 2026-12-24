@@ -1,6 +1,9 @@
 ; retrocore: style=strict
 ;; The Miscellaneous Tools' calls for the IDs of the memory's owners, the interrupts and the firmware ($9D52-$A0EF).
 
+.if ROM_VERSION = 0
+.include "IdentifiersRom00.asm"
+.else
 ;; GetNewID: makes a new ID of a type: the first number from 1 to 255 that no ID of the type has.
 ;;
 ;; The IDs are words in a block that grows by one for each. The number is in the low byte, and the type in bits 15-12.
@@ -447,6 +450,7 @@
     ldx #ERROR_NO_ID
     jmp Return2::PullPageWithError
 .endproc
+.endif
 
 ;; IntSource: turns a source of interrupts on or off.
 ;; Out: A = 0 or the error, carry = set for an error
@@ -498,7 +502,8 @@ InterruptSwitches:
     .word ExternalOff - 1
 
 ;; Turns the keyboard's interrupt on. The hardware has none, so <KeyboardTask> looks at the keyboard at every vertical
-;; blanking, whose interrupt this turns on too. A second call finds the task in the list, which is no error here.
+;; blanking, whose interrupt this turns on too, but for ROM 00's bug: that returns before it does. A second call finds
+;; the task in the list, which is no error here.
 ;; Out: carry = clear
 .proc KeyboardOn
     .a8
@@ -531,7 +536,11 @@ InterruptSwitches:
     .a8
     .i8
     clc
+.if ROM_VERSION = 0
+    rts
+.else
     bra VerticalBlankOn
+.endif
 .endproc
 .a16
 .i16
@@ -554,8 +563,8 @@ InterruptSwitches:
 .a16
 .i16
 
-;; Turns the keyboard's interrupt off. The one of vertical blanking stays on in ROM 01. In ROM 03 <DelHeartBeat>
-;; turns it off when nothing else needs it. Without the task in the list, <IntSource> gives an error.
+;; Turns the keyboard's interrupt off. The one of vertical blanking stays on in ROM 00 and ROM 01. In ROM 03
+;; <DelHeartBeat> turns it off when nothing else needs it. Without the task in the list, <IntSource> gives an error.
 ;; Out: carry = set for an error
 .proc KeyboardOff
     .a8
@@ -773,7 +782,7 @@ InterruptSwitches:
     ;; What it leaves in A.
     OutA = $15
 
-    ;; Its flags, in the high byte.
+    ;; Its flags, in the high byte, and in ROM 00 in the low one.
     OutFlags = $17
 
     phd
@@ -817,8 +826,14 @@ InterruptSwitches:
     stx OutX
     sty OutY
     lda 1,s
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the flags belong in the high byte.
+    and #$FF
+.else
     and #PROGRAM_FLAGS
     xba
+.endif
     sta OutFlags
     rep #%00100000
 .if ROM_VERSION = 3

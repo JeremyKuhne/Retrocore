@@ -60,7 +60,7 @@ public class Centronics779PrinterTests
         {
             PrintedSheet sheet = Print(text, feeds: feeds).Should().ContainSingle().Which;
             int line = sheet.Format.RowsPerInch / 6;
-            return sheet.Text.Select(character => (character.Character, (character.Row / line) - 3));
+            return sheet.Text.Select(character => ((char)character.Character.Value, (character.Row / line) - 3));
         }
     }
 
@@ -170,7 +170,7 @@ public class Centronics779PrinterTests
         Send(printer, '\r').Should().BeApproximately(60, 1);
         Send(printer, '\n').Should().BeApproximately(60, 1);
         Send(printer, '\f').Should().Be(0);
-        printer.LoadedSheets.SelectMany(sheet => sheet?.Text ?? []).Should().ContainSingle().Which.Character.Should().Be('A');
+        printer.LoadedSheets.SelectMany(sheet => sheet?.Text ?? []).Should().ContainSingle().Which.Character.Value.Should().Be('A');
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public class Centronics779PrinterTests
         string.Concat(font.Upright.Select(glyph => glyph.Character))
             .Should().Be(string.Concat(Enumerable.Range(32, 64).Select(code => (char)code)));
 
-        font.Upright.Single(glyph => glyph.Character == 'L').Columns.Should().Equal(0x7F, 0, 0x40, 0, 0x40, 0, 0x40, 0, 0x40);
+        font.Upright.Single(glyph => glyph.Character.Value == 'L').Columns.Should().Equal(0x7F, 0, 0x40, 0, 0x40, 0, 0x40, 0, 0x40);
         font.ToTrueType(isBold: false, isItalic: false).Should().NotBeEmpty();
     }
 

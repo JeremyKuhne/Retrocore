@@ -110,6 +110,10 @@ public sealed class GrapplerLaunchTests
         arguments["printer"] = "none";
         Check(arguments, "slot1", "Grappler+ and Epson FX-850", isInstant: false, keepsLines: false);
 
+        // The switches are set for the Gemini's kind of printer.
+        arguments = Arguments([new JsonObject { ["slot"] = 1, ["printer"] = "gemini10x" }]);
+        Check(arguments, "slot1", "Grappler+ and Star Gemini-10X", isInstant: false, keepsLines: false, isStar: true);
+
         // The knob of a Centronics 779 is the launch's too.
         arguments = Arguments([new JsonObject { ["slot"] = 1, ["printer"] = "centronics779" }]);
         arguments["printerDensity"] = 12;
@@ -120,18 +124,18 @@ public sealed class GrapplerLaunchTests
         Refused("printerDensity", 17, arguments).Should().Contain("from 10 to 16.5");
 
         Refused("printer", "mx80", arguments).Should().Contain("names its own");
-        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, jx80, fx850 or centronics779.");
+        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100.");
         Refused("printerSpeed", "fast", arguments).Should().Be("printerSpeed must be real or full.");
         arguments = Arguments(cards: null);
         arguments["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 1 });
         Refused("printer", "mx80", arguments).Should().Contain("slot 1 is not free");
 
-        static void Check(JsonObject arguments, string slot, string value, bool isInstant, bool keepsLines)
+        static void Check(JsonObject arguments, string slot, string value, bool isInstant, bool keepsLines, bool isStar = false)
         {
             Apple2DebugTarget target = Apple2DebugTarget.Launch(arguments);
             HardwareRow row = Row(target, slot);
             row.Value.Should().Be(value);
-            row.Settings?.Select(setting => setting.Value).Should().Equal(false, true, true, true, isInstant, keepsLines);
+            row.Settings?.Select(setting => setting.Value).Should().Equal(false, true, !isStar, true, isInstant, keepsLines);
             OutputDevice device = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == $"{slot}printer");
             device.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().Be(keepsLines);
         }
@@ -167,7 +171,14 @@ public sealed class GrapplerLaunchTests
             Set("fullSpeed", value: true);
             Set("keepsLines", value: true);
             Set("switch4", value: false);
-            Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}, set for a C.Itoh or NEC 8023");
+            string kind = model.Id switch
+            {
+                "gemini10x" => "an Anadex",
+                "ml80" or "ml82a" or "ml83a" => "an Apple Dot Matrix Printer",
+                _ => "a C.Itoh or NEC 8023"
+            };
+
+            Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}, set for {kind}");
             JsonObject saved = MachineConfiguration.Capture(target);
             saved.Object("cards").String("1").Should().BeEquivalentTo($"grappler{model.Id}");
 

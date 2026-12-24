@@ -266,8 +266,9 @@
     rtl
 .endproc
 
-;; SRQRemove: takes a device out of the list.
-;; The stack has the device's address and register.
+;; SRQRemove: takes a device out of the list. A bug of Apple's in ROM 00: when a command waits, X and Y still have 16
+;; bits, so what follows runs as other instructions, and no error comes back. The stack has the device's address and
+;; register.
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = 0 or the error, carry = set for an error
 .proc RemoveDevice
@@ -280,9 +281,14 @@
     .a8
     tcs
     lda a:AdbState
+.if ROM_VERSION = 0
+    bmi Waiting
+.endif
     sep #%00110000
     .i8
+.if ROM_VERSION != 0
     bmi Waiting
+.endif
     ldx a:AdbDevices
 
     ;; The next device, from the last.

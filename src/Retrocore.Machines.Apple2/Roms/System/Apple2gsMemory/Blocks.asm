@@ -9,9 +9,11 @@
 .proc MakeBlock
     jsl EnterVector
 
+.if ROM_VERSION != 0
     ; The owner of the handles, when there is a new table of them.
     lda #$FFFF
     sta BlockOwner
+.endif
     jsl TakeFreeHandleVector
     bcc NoRoom
     ldx #BlockSize + 2 - BlockAddress
@@ -501,12 +503,14 @@
     bmi Locked
     bvs Locked
 
-    ;; Finds another place. The purge level is 0 meanwhile, so that the block is not purged for it.
+    ;; Finds another place. After ROM 00 the purge level is 0 meanwhile, so that the block is not purged for it.
     FindPlace:
+.if ROM_VERSION != 0
     ldy #HandleAttributes
     lda BlockAttributes
     and #(~ATTRIBUTE_PURGE_LEVEL) & $FFFF
     sta [WorkHandle],y
+.endif
     jsl FindRoomVector
 .if ROM_VERSION = 3
 
@@ -517,9 +521,11 @@
     lda [WorkHandle],y
     sta CallArguments + 2
 .endif
+.if ROM_VERSION != 0
     ldy #HandleAttributes
     lda BlockAttributes
     sta [WorkHandle],y
+.endif
 .if ROM_VERSION = 3
     bcs UseRoom
     brl NoRoom
@@ -771,7 +777,9 @@
     lda a:InterruptDepth
     and #$00FF
     bne Return
+.if ROM_VERSION != 0
     stz BlockAttributes
+.endif
     jsl CompactRegionVector
 
     ;; The end.

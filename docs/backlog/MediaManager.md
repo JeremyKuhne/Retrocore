@@ -5,16 +5,18 @@ TI-99/4A and Portable Disk Drive disks.** Phase 1's listings are checked against
 DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 1.3 and 6, LS-DOS, NEWDOS/80, Color Computer,
 Commodore 4040, Acorn DFS, Atari DOS 2.0S, SmartBASIC, TI BASIC, TS-DOS, and the SoftCard's, Altair's and Kaypro II's
 CP/M; TRSDOS 2.3's is still to check, as there was no disk to try. Of phase 3, files change from the command line and,
-with undo and Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal, RS-DOS, CP/M, Commodore, Acorn, Atari, Adam,
-TI-99/4A and Portable Disk Drive disks, on the TRS-80 systems' and on ProDOS and SOS volumes; GS/OS's extended files
+with undo and Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal, RS-DOS, DragonDOS, CP/M, Commodore, Acorn, Atari,
+Adam, TI-99/4A and Portable Disk Drive disks, on the TRS-80 systems' and on ProDOS and SOS volumes; GS/OS's extended files
 still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of most of
 these are made, and the systems start from them or use them, images are converted between formats, and text and BASIC
 between systems as they are copied. Changes that are not saved outlive a window that stops. The disk or tape in a
-running machine's drive is changed beside it, and swapped for the changed one on Save. VS Code's Disk Images view opens
-images, copies files in, out and between them, and edits text, BASIC and bytes as documents. What reads, the commands and the
-window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and
-tape images. It moves files between images and the local file system, converts them on the way, and edits text, BASIC
-and binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
+running machine's drive is changed beside it, and swapped for the changed one on Save. Sectors are read and written
+whatever system a disk has, and disks formatted, from the command line and in the window, not yet in VS Code. VS Code's
+Disk Images view opens images, copies files in, out and between them, and edits text, BASIC and bytes as documents. What
+reads, the commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer
+for disk, hard disk and tape images. It moves files between images and the local file system, converts them on the way,
+and edits text, BASIC and binary files in place. It is built on the [media library](Media.md), whose explorers this plan
+replaces.
 
 ## What it does
 
@@ -192,7 +194,7 @@ Each phase is one or more pull requests, with its command-line form.
 | 5. Machines | Live drive contents, and applying changes by swapping the disk | A file added while the machine runs appears in its next directory listing |
 | 6. Tapes | Tape view and editing for the TRS-80, Color Computer and Model 100 | A rebuilt tape loads on the machine at normal speed |
 | 7. Check and rescue | Volume checks, repairs, deleted file recovery, compare; TRSDOS 1.3 and 2.3, NEWDOS/80 | Damaged test images report each planted fault, and repairs pass the check |
-| 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541 and 4040 disks, Acorn's DFS disks, Atari's DOS 2.0 and 2.5 disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's and Portable Disk Drive's disks are built; Commodore's 1571, 1581 and DOS 1 disks, MyDOS's larger Atari disks, the Adam's 320K disks and the tapes of the first three are not); the VS Code view (built) | As phases 1 to 6, for each system |
+| 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541, 1571, 4040 and 2040 disks, Acorn's DFS disks, Atari's DOS 2.0 and 2.5 disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's and Portable Disk Drive's disks are built; Commodore's 1581 disks, MyDOS's larger Atari disks, the Adam's 320K disks and the tapes of the first three are not); the VS Code view (built) | As phases 1 to 6, for each system |
 
 The Macintosh's MFS and HFS volumes have all of it.
 Lisa, Alto and Lilith volumes arrive with those machines' own plans, through the same interface.

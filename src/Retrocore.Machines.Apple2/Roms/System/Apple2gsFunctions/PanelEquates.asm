@@ -127,10 +127,114 @@ RowCount = $04
 ;; The first value that is too high for the row's setting.
 ValueLimit = $05
 
-;; The address that <SaveScreenHoles> goes through, a word.
+;; Bit 7 clear when <PrintDecimalWord> prints blanks for the zeros before a number. It is over the Monitor's
+;; <CommandPosition>.
+KeepNoZeros = $34
+
+;; The number for <PrintDecimalWord>, a word.
+Number = $3E
+
+.if ROM_VERSION = 0
+; ROM 00 has the rest in another order.
+
+;; The message with the name of the screen's first row.
+FirstRowMessage = $09
+
+;; The address of the message of each setting's first value, three bytes.
+ValueMessages = $0A
+
+;; The address of the settings' limits in <SettingLimits>, or of <ClockLimits>, three bytes.
+Limits = $0D
+
+;; The address of the settings' standard values, three bytes.
+Defaults = $10
+
+;; The address of the settings, three bytes.
+Settings = $13
+
+;; What <KeyboardMouseStatus> had.
+SavedKeyboardStatus = $16
+
+;; What <VgcInterrupts> had.
+SavedInterrupts = $17
+
+;; The jump that <SecondVector> had, four bytes.
+SavedVector = $18
+
+;; A number of bytes, a long, for <PrintRowKilobytes> and <GetRowValue>.
+Bytes = $1C
+
+;; What <ScreenFlags> has for the screen.
+Flags = $50
+
+;; All the memory, a long.
+TotalRam = $51
+
+;; The free memory, a long.
+FreeRam = $55
+
+;; The memory that the RAM disk can have, a long: all but the 256 KB of <BOARD_BANKS>.
+ExpansionRam = $59
+
+;; The RAM disk's size, a long.
+RamDiskSize = $5D
+
+;; The memory in use, a long.
+UsedRam = $61
+
+;; The date and the time, a byte for each row of the clock's screen but the empty one: the month and the day from 0, the
+;; year from 1900 or 2000, <DateFormat>, the hour, the minute, the second and <TimeFormat>.
+Time = $65
+
+;; The month in <Time>.
+Month = $65
+
+;; The day in <Time>.
+Day = $66
+
+;; The year in <Time>.
+Year = $67
+
+;; The date's format in <Time>.
+DateFormat = $68
+
+;; The hour in <Time>.
+Hour = $69
+
+;; The minute in <Time>.
+Minute = $6A
+
+;; The second in <Time>.
+Second = $6B
+
+;; The time's format in <Time>.
+TimeFormat = $6C
+
+;; The hour to show, by the time's format. It is the byte of <Time> that a row after the last one would have.
+ShownHour = $6D
+
+;; "AM" or "PM", or two blanks for 24 hours.
+HalfDay = $6E
+
+;; The Toolbox's text of the date and the time, 20 characters.
+ClockText = $70
+
+;; For each of 16 rows, its number, or <ROW_WITHOUT_SETTING>.
+RowNumbers = $84
+
+;; For each of 16 rows, the number of its setting among the screen's.
+RowSettings = $94
+
+;; The address that <RestoreScreenHoles> goes through, a word.
+HolePointer = $A4
+
+;; The screen holes that <RestoreScreenHoles> puts back, 16 bytes.
+SavedHoles = $A6
+.else
+;; The address that <RestoreScreenHoles> goes through, a word.
 HolePointer = $09
 
-;; The screen holes that <SaveScreenHoles> saved, 16 bytes.
+;; The screen holes that <RestoreScreenHoles> puts back, 16 bytes.
 SavedHoles = $0B
 
 ;; A number of bytes, a long, for <PrintRowKilobytes> and <GetRowValue>.
@@ -138,13 +242,6 @@ Bytes = $1B
 
 ;; What <ScreenFlags> has for the screen.
 Flags = $1F
-
-;; Bit 7 clear when <PrintDecimalWord> prints blanks for the zeros before a number. It is over the Monitor's
-;; <CommandPosition>.
-KeepNoZeros = $34
-
-;; The number for <PrintDecimalWord>, a word.
-Number = $3E
 
 ;; All the memory, a long.
 TotalRam = $50
@@ -227,6 +324,7 @@ SavedInterrupts = $B1
 
 ;; The jump that <SecondVector> had, four bytes.
 SavedVector = $B2
+.endif
 
 .endscope
 

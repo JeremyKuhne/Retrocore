@@ -34,7 +34,7 @@ namespace Retrocore.Desktop;
 ///   machine's writes to it included; Read Again shows it as it is now.
 ///  </para>
 /// </remarks>
-internal sealed class MediaWindow : Window
+internal sealed partial class MediaWindow : Window
 {
     // As much of a preview as is shown: laying out more takes longer than anyone waits for a glance.
     private const int LongestPreview = 256 * 1024;
@@ -122,7 +122,11 @@ internal sealed class MediaWindow : Window
 
     private readonly TapePanel _tape = new(s_fixed) { IsVisible = false };
     private readonly FlatButton _mapForm;
+    private readonly FlatButton _sectorsForm;
     private bool _isMap;
+
+    // Whether the map is of the disk's own sectors, whatever volume is shown.
+    private bool _isRaw;
 
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -161,7 +165,7 @@ internal sealed class MediaWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         // The icon of the activity bar's button that opens it.
-        TitleIcon.Follow(this, "files");
+        TitleIcon.Follow(this, "folder-disk");
 
         foreach (MediaPane pane in new[] { _left, _right })
         {
@@ -196,6 +200,7 @@ internal sealed class MediaWindow : Window
         ];
 
         _mapForm = Form("Map", "Show which of the disk's sectors each file has, or where the files are on a tape", ShowMap);
+        _sectorsForm = Form("Sectors", "Show every sector of the disk, whatever file system it has", ShowSectors);
         _map.View.Opened += (_, _) => _ = EditSector();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
         _zoom.Child = Layout();
@@ -643,7 +648,7 @@ internal sealed class MediaWindow : Window
     {
         if (!_map.IsVisible || IsWorking() || _map.On is not { } on) { return; }
         (int index, string name) = _map.Selected;
-        await EditBytes(new SectorTarget(on, index, name), on.Volume?.FileSystem ?? "", warning: null);
+        await EditBytes(new SectorTarget(on, index, name, _map.IsRaw), on.Volume?.FileSystem ?? "", warning: null);
     }
 
     // Edits a whole image, which can be one that holds no file system.
@@ -714,7 +719,7 @@ internal sealed class MediaWindow : Window
     private void CloseEditor(FileEditor editor)
     {
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
-        bool onTape = _active.Location is ImageLocation on && (on.Volume is ITapeVolume || on.Image.Volumes.Count == 0);
+        bool onTape = _active.Location is ImageLocation on && (on.Volume is ITapeVolume || (on.Volume is null && on.Image.IsRecording));
         bool isAsked = !_panes.IsVisible || (focused && editor.Target is SectorTarget);
         bool onMap = _isMap && !onTape && isAsked && _map.On is not null;
         editor.Stop();
@@ -907,7 +912,7 @@ internal sealed class MediaWindow : Window
     internal void ShowAs(FilePreviewKind? kind)
     {
         _form = kind;
-        _isMap = false;
+        _isMap = _isRaw = false;
         PaintForms();
         ShowPreview();
     }
@@ -917,7 +922,17 @@ internal sealed class MediaWindow : Window
     /// </summary>
     internal void ShowMap()
     {
-        _isMap = true;
+        (_isMap, _isRaw) = (true, false);
+        PaintForms();
+        ShowPreview();
+    }
+
+    /// <summary>
+    ///  Shows the sectors of the disk in the active pane, whatever file system it has, in the preview's place.
+    /// </summary>
+    internal void ShowSectors()
+    {
+        (_isMap, _isRaw) = (true, true);
         PaintForms();
         ShowPreview();
     }
@@ -969,7 +984,7 @@ internal sealed class MediaWindow : Window
         _panes.Children.AddRange([_left, _between, _right]);
 
         _previewTitle.Themed(TextBlock.ForegroundProperty, Palette.Text);
-        _formButtons.Children.AddRange([.. _forms.Select(form => form.Button), _mapForm]);
+        _formButtons.Children.AddRange([.. _forms.Select(form => form.Button), _mapForm, _sectorsForm]);
         _done.MinWidth = 0;
         _done.Height = 22;
         _done.Padding = new Thickness(8, 0);
@@ -1023,22 +1038,8 @@ internal sealed class MediaWindow : Window
         Grid.SetColumn(_body, 2);
         middle.Children.AddRange([places, side, _body]);
 
-        TextBlock keys = new TextBlock
-        {
-            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F4 Edit   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+N New image   Ctrl+Z Undo   Ctrl+S Save",
-            FontSize = 12,
-            Margin = new Thickness(12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
-
-        Border status = new Border { Height = 24, Child = keys, BorderThickness = new Thickness(0, 1, 0, 0) }
-            .Themed(Border.BackgroundProperty, Palette.StatusBar)
-            .Themed(Border.BorderBrushProperty, Palette.Border);
-
         DockPanel.SetDock(tools, Dock.Top);
-        DockPanel.SetDock(status, Dock.Bottom);
-        return new DockPanel { Children = { tools, status, middle } };
+        return new DockPanel { Children = { tools, middle } };
     }
 
     private static FlatButton Form(string title, string tip, Action show)
@@ -1054,7 +1055,8 @@ internal sealed class MediaWindow : Window
     private void PaintForms()
     {
         foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !_isMap && kind == _form; }
-        _mapForm.Down = _isMap;
+        _mapForm.Down = _isMap && !_isRaw;
+        _sectorsForm.Down = _isRaw;
     }
 
     private void Activate(MediaPane pane)
@@ -1144,7 +1146,7 @@ internal sealed class MediaWindow : Window
         const string Title = "New Image";
         QuickPickItem<NewImageKind>? picked = await QuickPick.Show<NewImageKind>(
             _overlay,
-            [.. NewImage.Kinds.Select(kind => new QuickPickItem<NewImageKind>
+            [.. NewImage.Kinds.Concat(NewImage.Unformatted).Select(kind => new QuickPickItem<NewImageKind>
             {
                 Label = kind.System, Description = string.Join(" ", kind.Extensions), Value = kind
             })],
@@ -1578,8 +1580,8 @@ internal sealed class MediaWindow : Window
             await _right.FolderChanged(folder);
         }
 
-        // A disk with no file system that reads has nothing to show.
-        if (await Task.Run(() => MediaRecognizer.Read(image, Path.GetExtension(path))[0].Volumes.Count) == 0)
+        // An image with neither files nor sectors that read has nothing to show.
+        if (!await Task.Run(() => Shows(image, Path.GetExtension(path))))
         {
             Notify($"Wrote {Path.GetFileName(path)}.", "info");
             return;
@@ -1587,6 +1589,20 @@ internal sealed class MediaWindow : Window
 
         await OpenAsync(() => MediaLocation.Of(path), path, into);
     });
+
+    private static bool Shows(byte[] image, string extension)
+    {
+        if (MediaRecognizer.Read(image, extension)[0].Volumes.Count != 0) { return true; }
+        try
+        {
+            _ = RawDisk.Open(image, extension);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
 
     // The places on the left. Drawing the same ones again draws nothing, so this runs each second for the drives.
     private void ShowPlaces()
@@ -1837,7 +1853,7 @@ internal sealed class MediaWindow : Window
         string title = on?.Title ?? "";
         string text = "Open a volume of an image to see its map.";
         ITapeVolume? tape = on?.Volume as ITapeVolume;
-        if (on is not null && (tape is not null || on.Image.Volumes.Count == 0))
+        if (on is not null && (tape is not null || (on.Volume is null && on.Image.IsRecording)))
         {
             // The tape shows at once, as what asked for it can give it the keyboard, and its sound once it is read. The
             // sound stays the same while only the selection changes.
@@ -1861,25 +1877,28 @@ internal sealed class MediaWindow : Window
         }
 
         HideTape();
-        if (on?.Volume is ISectorVolume)
+        if (on is not null)
         {
+            bool isRaw = _isRaw || on.Volume is not ISectorVolume;
             try
             {
                 // The pane still has the volume from before a change after which the image has none.
                 ImageLocation? now = null;
+                ISectorVolume? volume = null;
                 SectorMap? map = await Task.Run(() =>
                 {
                     now = on.Current() as ImageLocation;
-                    return (now?.Volume as ISectorVolume)?.Map();
+                    volume = isRaw ? now?.Image.Sectors(now.Number) : now?.Volume as ISectorVolume;
+                    return volume?.Map();
                 });
 
                 if (asked != _previews) { return; }
-                if (map is null || now?.Volume is not ISectorVolume volume)
+                if (map is null || now is null || volume is null)
                 {
                     throw new InvalidDataException($"{title} no longer has the volume that this map was of. Undo brings it back.");
                 }
 
-                _previewTitle.Text = $"{title}  ·  Map";
+                _previewTitle.Text = $"{title}  ·  {(isRaw ? "Sectors" : "Map")}";
                 _map.Show(now, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
                 _preview.IsVisible = false;
                 _map.IsVisible = true;
@@ -1889,10 +1908,6 @@ internal sealed class MediaWindow : Window
             {
                 text = exception.Message;
             }
-        }
-        else if (on?.Volume is { } other)
-        {
-            text = $"Retrocore has no map of this {other.FileSystem} volume yet.";
         }
 
         if (asked != _previews) { return; }
@@ -1912,7 +1927,7 @@ internal sealed class MediaWindow : Window
         List<IReadOnlyList<TreeAction>> menu = [];
         if (selected is [{ Open: not null } item])
         {
-            menu.Add([new(Icon: null, "Open", () => _active.Open(item))]);
+            menu.Add([new(Icon: null, "Open", () => _active.Open(item), new(Key.Enter))]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
@@ -1937,6 +1952,12 @@ internal sealed class MediaWindow : Window
             menu.Add(rescue);
         }
 
+        ImageLocation? disk = _active.Location as ImageLocation;
+        if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
+        {
+            menu.Add([new(Icon: null, "Show the Disk's Sectors", ShowSectors), new(Icon: null, "Format Disk…", () => _ = FormatDisk())]);
+        }
+
         if (OnVolume(_left) is not null && OnVolume(_right) is not null)
         {
             menu.Add([new(Icon: null, "Compare the Two Panes…", () => _ = ComparePanes())]);
@@ -1946,7 +1967,7 @@ internal sealed class MediaWindow : Window
         List<TreeAction> copies = [];
         if (files || Other.Location is ImageLocation { Number: not null })
         {
-            copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy()));
+            copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy(), new(Key.F5)));
         }
 
         if (files)
@@ -1958,7 +1979,7 @@ internal sealed class MediaWindow : Window
         ImageLocation? on = IsFiles(_active) ? _active.Location as ImageLocation : null;
         if (files && on is not null)
         {
-            copies.Add(new(Icon: null, "Move to the Other Pane", () => _ = Copy(move: true)));
+            copies.Add(new(Icon: null, "Move to the Other Pane", () => _ = Copy(move: true), new(Key.F6)));
         }
 
         if (copies.Count != 0 && selected.Count != 0) { menu.Add(copies); }
@@ -1967,12 +1988,12 @@ internal sealed class MediaWindow : Window
             List<TreeAction> changes = [];
             if (selected is [{ File: { IsDirectory: false } }])
             {
-                changes.Add(new(Icon: null, "Edit", () => _ = Edit()));
+                changes.Add(new(Icon: null, "Edit", () => _ = Edit(), new(Key.F4)));
             }
 
             if (selected is [{ File: not null }])
             {
-                changes.Add(new(Icon: null, "Rename…", () => _ = Rename()));
+                changes.Add(new(Icon: null, "Rename…", () => _ = Rename(), new(Key.F2)));
             }
 
             if (on.Volume is ITapeVolume && selected is [{ File: not null }])
@@ -1989,12 +2010,12 @@ internal sealed class MediaWindow : Window
                     changes.Add(new(Icon: null, locked ? "Unlock" : "Lock", () => _ = SetLocked(!locked)));
                 }
 
-                changes.Add(new(Icon: null, "Delete", () => _ = Delete()));
+                changes.Add(new(Icon: null, "Delete", () => _ = Delete(), new(Key.F8)));
             }
 
             if (on.Volume is IDirectoryVolume)
             {
-                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory()));
+                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory(), new(Key.F7)));
             }
 
             if (changes.Count != 0) { menu.Add(changes); }
@@ -2005,17 +2026,17 @@ internal sealed class MediaWindow : Window
             List<TreeAction> steps = [];
             if (edit.LastDone is { } done)
             {
-                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo()));
+                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo(), new(Key.Z, KeyModifiers.Control)));
             }
 
             if (edit.NextUndone is { } undone)
             {
-                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true)));
+                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true), new(Key.Y, KeyModifiers.Control)));
             }
 
             if (edit.IsChanged)
             {
-                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save()));
+                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save(), new(Key.S, KeyModifiers.Control)));
             }
 
             if (steps.Count != 0) { menu.Add(steps); }
@@ -2023,8 +2044,8 @@ internal sealed class MediaWindow : Window
 
         menu.Add(
         [
-            new(Icon: null, "New Tab", _active.Duplicate),
-            new(Icon: null, "Read Again", () => _ = _active.ReadAgain()),
+            new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control)),
+            new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
             new(Icon: null, "Select All", _active.SelectAll)
         ]);
 

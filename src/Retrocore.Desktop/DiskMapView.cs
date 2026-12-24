@@ -223,7 +223,8 @@ internal sealed class DiskMapView : Control
             Rect cell = Cell(index, size);
             IBrush? brush = use switch
             {
-                { Files.Count: 0, Kind: SectorKind.Free } => null,
+                { Files.Count: 0, Kind: SectorKind.Free or SectorKind.Blank } => null,
+                { Files.Count: 0, Kind: SectorKind.Written } => File,
                 { Files.Count: 0 } => System,
                 _ when use.Files.Any(chosen.Contains) => SelectedFile,
                 _ => _isOther[index] ? OtherFile : File

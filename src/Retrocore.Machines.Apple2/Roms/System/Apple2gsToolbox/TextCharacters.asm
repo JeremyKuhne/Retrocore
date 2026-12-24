@@ -17,16 +17,26 @@
     WriteIt:
     lda 7,s
     jsr PutCharacter
+.if ROM_VERSION = 0
+    bcs Fail
+    jmp Return2
+
+    ;; Ends with the error in X.
+    Fail:
+    jmp Return2::WithError
+.else
     jml FIRMWARE_BANK + Return2::WithError
+.endif
 .endproc
 
 ;; Writes a character, with the device's masks.
 ;;
-;; A bug of Apple's: getting overflow back for the caller changes the carry, which is always clear then. So an error
-;; of the driver is lost. Without firmware in the slot, overflow comes back clear.
+;; A bug of Apple's: getting overflow back for the caller changes the carry, which is clear then. So an error of the
+;; driver is lost. Without firmware in the slot, overflow comes back clear, and in ROM 00 the carry is bit 0 of the
+;; count of comparisons that <CallDriver> had left: when it is set, the caller stops there, without an error.
 ;; In: A = the character, overflow = set for the error output
-;; Out: X = 0, Y = the driver's <flags at DRIVER_PASCAL> if there is firmware, carry = clear, overflow = as it was if
-;;   there is firmware
+;; Out: X = 0, or in ROM 00 what <CallDriver> gives, Y = the driver's <flags at DRIVER_PASCAL> if there is firmware,
+;;   carry = clear, but in ROM 00 either way without firmware, overflow = as it was if there is firmware
 .proc PutCharacter
     bvs ToErrorOutput
     and TextMasks + 2
@@ -68,6 +78,7 @@
     plp
     rep #%00100000
     .a16
+.if ROM_VERSION != 0
     bcs Fail
     ldx #0
     bra Finish
@@ -77,6 +88,7 @@
     txa
     ora #TEXT_ERRORS
     tax
+.endif
 
     ;; Returns.
     Finish:
@@ -89,7 +101,7 @@
 ;; Out: A = 0, carry = clear
 ;; Entry:
 ;;   ErrWriteLine = writes to the error output
-;;   Finish = ends the function with the error in X
+;;   Finish = ends the function, after ROM 00 with the error in X
 .proc WriteLine
     clv
     bvc WriteIt
@@ -101,23 +113,43 @@
     ;; Writes the string and the return.
     WriteIt:
     jsr PutString
+.if ROM_VERSION = 0
+    bcs Fail
+.else
     bcs Finish
+.endif
     lda #RETURN
     jsr PutCharacter
+.if ROM_VERSION = 0
+    bcs Fail
+.else
     bcs Finish
+.endif
     tya
     and #DRIVER_PASCAL
     beq Finish
     lda #LINE_FEED
     jsr PutCharacter
 
+.if ROM_VERSION = 0
+    bcs Fail
+
+    ;; Ends the function.
+    Finish:
+    jmp Return4
+
+    ;; Ends the function with the error in X.
+    Fail:
+    jmp Return4::WithError
+.else
     ;; Ends the function.
     Finish:
     jml FIRMWARE_BANK + Return4::WithError
+.endif
 .endproc
 
-;; WriteString: writes a string with its length in its first byte. A bug of Apple's: for an empty string X still has
-;; the function's number, which the program then gets as an error.
+;; WriteString: writes a string with its length in its first byte. A bug of Apple's after ROM 00: for an empty string X
+;; still has the function's number, which the program then gets as an error.
 ;; Out: A = 0 or the error, carry = set for an error
 ;; Entry:
 ;;   ErrWriteString = writes to the error output
@@ -132,12 +164,18 @@
     ;; Writes it.
     WriteIt:
     jsr PutString
+.if ROM_VERSION = 0
+    bcs WriteLine::Fail
+    jmp Return4
+.else
     jmp WriteLine::Finish
+.endif
 .endproc
 
 ;; Writes the string that the calling function has as its parameter.
 ;; In: overflow = set for the error output
-;; Out: X = 0, but unchanged for an empty string, carry = clear
+;; Out: X = as after <PutCharacter>, but unchanged for an empty string, carry = clear, but in ROM 00 either way without
+;;   firmware
 .proc PutString
     ;; The string's length and one.
     End = $03
@@ -178,7 +216,7 @@
     rts
 .endproc
 
-;; TextWriteBlock: writes characters from memory. With a count of 0 it has the bug of <WriteString>.
+;; TextWriteBlock: writes characters from memory. With a count of 0 it has, after ROM 00, the bug of <WriteString>.
 ;; Out: A = 0 or the error, carry = set for an error
 ;; Entry:
 ;;   ErrWriteBlock = writes to the error output
@@ -209,9 +247,14 @@
     lda TextAddress
     adc Offset
     sta TextAddress
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the carry is not added to the address's high word.
+.else
     lda TextAddress + 2
     adc #0
     sta TextAddress + 2
+.endif
     plp
     stz Offset
 
@@ -222,13 +265,27 @@
     beq Finish
     lda [TextAddress],y
     jsr PutCharacter
+.if ROM_VERSION = 0
+    bcs Fail
+.else
     bcs Finish
+.endif
     inc Offset
     bra WriteNext
 
+.if ROM_VERSION = 0
+    ;; Ends without an error.
+    Finish:
+    jmp Return8::PullPage
+
+    ;; Ends with the error in X.
+    Fail:
+    jmp Return8::PullPageWithError
+.else
     ;; Ends with the error in X.
     Finish:
     jml FIRMWARE_BANK + Return8::PullPageWithError
+.endif
 .endproc
 
 ;; WriteCString: writes a string that a 0 ends. In ROM 01, with an empty one it has the bug of
@@ -266,12 +323,26 @@
     jsr PutCharacter
     ply
     iny
+.if ROM_VERSION = 0
+    bcs Fail
+.else
     bcs Finish
+.endif
     bra WriteNext
 
+.if ROM_VERSION = 0
+    ;; Ends without an error.
+    Finish:
+    jmp Return4::PullPage
+
+    ;; Ends with the error in X.
+    Fail:
+    jmp Return4::PullPageWithError
+.else
     ;; Ends with the error in X.
     Finish:
     jml FIRMWARE_BANK + Return4::PullPageWithError
+.endif
 .endproc
 
 ;; ReadChar: reads a character from the input, with its masks, and puts it in the caller's result.

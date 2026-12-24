@@ -521,7 +521,7 @@ PascalDirectory:
 
 ;; Function $0A of the RAM disk: runs a command of SmartPort's.
 ;; The command and its parameters are in page zero of bank 0.
-;; Out: PacketStatus = the error or 0, with the count of bytes after it
+;; Out: PacketStatus = the error or 0, with the count of bytes after it, whose low byte ROM 00 clears
 ;; Out: A = 0 or the error, carry = set for an error
 .proc CallRamDisk
     jsl FIRMWARE_BANK + EnterRamDiskCall
@@ -554,6 +554,12 @@ PascalDirectory:
     ;; The end.
     GiveError:
 .endif
+.if ROM_VERSION = 0
+    ; The error goes to SmartPort, and to the caller by <LeaveCall>. The store clears the low byte of the count of
+    ; bytes after <PacketStatus> too.
+    lda CallError
+    sta l:PacketStatus
+.else
     ; The error goes to SmartPort, and to the caller by <LeaveCall>.
     sep #%00100000
     .a8
@@ -561,6 +567,7 @@ PascalDirectory:
     sta l:PacketStatus
     rep #%00100000
     .a16
+.endif
     jmp LeaveCall
 .endproc
 

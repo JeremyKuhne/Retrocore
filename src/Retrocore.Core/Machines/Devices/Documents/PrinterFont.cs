@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <remarks>
 ///  <para>
 ///   At its usual size a character's space is a tenth of an inch wide, unless the font is proportional and each has its
-///   own. The pins are 1/72 inch apart, as on every printer with nine here. What isn't set is as on Epson's printers.
+///   own. What isn't set is as on Epson's printers.
 ///  </para>
 /// </remarks>
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
@@ -32,6 +32,22 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
         get => field != 0 ? field : IsFine ? 240 : 120;
         init;
     }
+
+    /// <summary>
+    ///  Gets how many of the head's pins an inch would have: 72 unless it says otherwise.
+    /// </summary>
+    public int PinsPerInch { get; init; } = 72;
+
+    /// <summary>
+    ///  Gets how wide a dot is: 0.29 mm unless it says otherwise.
+    /// </summary>
+    public double DotMillimeters { get; init; } = 0.29;
+
+    /// <summary>
+    ///  Gets the row of dots that the underline is in, with the top one 0. No character has dots below it. It is the
+    ///  ninth pin's unless the font says otherwise.
+    /// </summary>
+    public int UnderlineRow { get; init; } = 8;
 
     /// <summary>
     ///  Gets how many of the units that <see cref="PrinterGlyph.Width"/> counts an inch has.
@@ -55,7 +71,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     {
         get
         {
-            PrinterGlyph blank = Upright.FirstOrDefault(glyph => glyph.Character == ' ');
+            PrinterGlyph blank = Upright.FirstOrDefault(glyph => glyph.Character.Value == ' ');
             return (double)(blank.Width > 0 ? blank.Width : 12) / WidthsPerInch;
         }
     }

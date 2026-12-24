@@ -330,7 +330,12 @@ const printerModels = [
     { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
     { label: "Epson JX-80", detail: "An FX-80 with a color ribbon", value: "jx80" },
     { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
-    { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" }
+    { label: "Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks", value: "gemini10x" },
+    { label: "Okidata Microline 80", detail: "Seven pins, with block graphics", value: "ml80" },
+    { label: "Okidata Microline 82A", detail: "Nine pins, with block graphics and form lengths", value: "ml82a" },
+    { label: "Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line", value: "ml83a" },
+    { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" },
+    { label: "Radio Shack DMP-100", detail: "The TRS-80s' and Color Computers' own, for their programs that print pictures", value: "dmp100" }
 ];
 
 // The printers that a machine's port can have at the end of its cable.
@@ -407,6 +412,20 @@ const macPrinting: MachineChoice[] = [
 
 const cardPrinting = [printerOn("Nothing on the card's serial ports but their files", "On the RS232 card's first port, through a serial interface, with the card"), ...printerSettings];
 const lifPrinting = [printerOn("No printer on the LIF", "On the LIF's cable"), ...printerSettings];
+const serialBusPrinting: MachineChoice[] = [
+    {
+        option: "printer",
+        label: "Printer",
+        values: [
+            { label: "None", detail: "Nothing on the serial bus as device 4", value: "none" },
+            { label: "MPS-801", detail: "On the serial bus as device 4; its pages go into a PDF, Word or text file", value: "mps801" },
+            { label: "MPS-802", detail: "Also with formatted columns and a character of a program's own, but no pictures", value: "mps802" },
+            { label: "MPS-803", detail: "As the MPS-801, printing both ways", value: "mps803" }
+        ],
+        default: "none"
+    },
+    ...printerSettings.filter(setting => setting.onlyPrinter === undefined)
+];
 
 const kayproSound: MachineChoice = {
     option: "sound",
@@ -1043,17 +1062,17 @@ const ti99DiskController: MachineChoice = {
         },
         {
             label: "CorComp disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "corcomp"
         },
         {
             label: "Myarc disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "myarc"
         },
         {
             label: "Myarc hard disk controller",
-            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4",
             value: "myarc-hfdc"
         }
     ],
@@ -1095,7 +1114,7 @@ const ti99Speech: MachineChoice = {
         { label: "None", detail: "No speech", value: false },
         {
             label: "Speech Synthesizer",
-            detail: "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs",
+            detail: "The TMS 5220 module on the side port",
             value: true
         }
     ],
@@ -1787,7 +1806,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
-        choices: [vic20Video, vic20Ram, vic20Sound]
+        choices: [vic20Video, vic20Ram, ...serialBusPrinting, vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
@@ -1802,7 +1821,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, c64Sound]
+        choices: [c64Video, c64Sid, ...serialBusPrinting, c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -1816,7 +1835,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, c128Sound]
+        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

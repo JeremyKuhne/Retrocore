@@ -7,7 +7,11 @@ MemoryFunctions:
     .dword (RamDiskFunctions - MemoryFunctions) / 4
     .dword FIRMWARE_BANK + BootMemoryManager - 1
     .dword FIRMWARE_BANK + StartMemoryManager - 1
+.if ROM_VERSION = 0
+    .dword FIRMWARE_BANK + IgnoreCall - 1
+.else
     .dword FIRMWARE_BANK + StopMemoryManager - 1
+.endif
     .dword FIRMWARE_BANK + GetMemoryVersion - 1
     .dword FIRMWARE_BANK + ResetMemoryManager - 1
     .dword FIRMWARE_BANK + GetMemoryStatus - 1
@@ -225,8 +229,10 @@ MemoryVectors0:
     pla
     cmp #1
     txs
+.if ROM_VERSION != 0
     bcs ReturnError
     rtl
+.endif
 
     ;; The same for an error.
     ReturnError:

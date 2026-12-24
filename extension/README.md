@@ -128,9 +128,9 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 00, 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
-`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
@@ -175,14 +175,14 @@ put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti9
 its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
 double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or a folder of the set's name in it. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, with
-MAME's `ti99_hfdc` set, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
+`ti99_4a` folder or a folder of the set's name in it, or else the SDK's build, whose source it shows too. `myarc-hfdc` is
+Myarc's Hard and Floppy Disk Controller, with MAME's `ti99_hfdc` set or the SDK's build in the same way, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
 (their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
 `rs232Card`, or its `printer`, puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in
 `romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its
 serial ports RS232/1 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech`
-plugs in the Speech Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
-`romDirectory` or its `ti99_speech` or `ti99_4a` folder. A launch's `pcodeCard` puts TI's P-Code card in the box, with
+plugs in the Speech Synthesizer, with MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
+`romDirectory` or its `ti99_speech` or `ti99_4a` folder, or else the SDK's build of them. A launch's `pcodeCard` puts TI's P-Code card in the box, with
 the 32K of memory it needs, given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the
 console then starts the UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its
 p-code ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a
@@ -1644,7 +1644,10 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
   as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
-  VIC-20's dumps are looked for in, whatever `roms` says.
+  VIC-20's dumps are looked for in, whatever `roms` says;
+- `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
+  `printerSpeed` and `printerLayout`
+  ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
@@ -1708,6 +1711,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
   of its DOS;
+- `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;
@@ -1763,6 +1767,7 @@ configured by:
   (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
   build of their DOS;
+- `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `white`, `green` or `amber`.
 
@@ -2202,7 +2207,7 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`), JX-80 (`jx80`) or FX-850 (`fx850`) or a Centronics 779 (`centronics779`), or on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`), JX-80 (`jx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), or on a VIC-20, 64 or 128 a Commodore MPS-801, 802 or 803 (`mps801`, `mps802`, `mps803`), instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2271,7 +2276,7 @@ interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
-**FX-80**, **JX-80** or **FX-850** or a **Centronics 779** on it, the file has the pages. Its row opens to its four switches, 2 to 4
+**FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

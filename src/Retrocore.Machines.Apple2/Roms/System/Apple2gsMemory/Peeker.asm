@@ -14,7 +14,7 @@
 
 ;; The desk accessory: shows a list of handles for each key of its menu, until Q.
 ;; Entry:
-;;   Stop = what the Desk Manager calls when the accessory goes: nothing
+;;   Stop = what the Desk Manager calls when the accessory goes, but not in ROM 00: nothing
 .proc RunMemoryPeeker
     ; Keeps the output device and its masks.
     pea 0
@@ -324,12 +324,14 @@ PeekTotalLine:
     rts
 .endproc
 .else
-;; Shows the handles of a list, a line for each, and for the used list the free memory. Interrupts are off meanwhile. It
-;; goes back to <RunMemoryPeeker::ShowMenu>.
+;; Shows the handles of a list, a line for each, and for the used list the free memory. After ROM 00 interrupts are off
+;; meanwhile. It goes back to <RunMemoryPeeker::ShowMenu>.
 ;; In: X = the list, an offset from <UsedList>
 .proc ShowList
+.if ROM_VERSION != 0
     php
     sei
+.endif
     lda UsedList,x
     sta PeekHandle
     lda UsedList + 2,x
@@ -372,7 +374,9 @@ PeekTotalLine:
 
     ;; The end of the list.
     Return:
+.if ROM_VERSION != 0
     plp
+.endif
     jmp RunMemoryPeeker::ShowMenu
 
     ;; The handle's line.
@@ -743,11 +747,15 @@ PeekTotalLine:
 PeekerHeader:
     .dword FIRMWARE_BANK + PeekerAccessory
 
-;; The accessory: its name, and the addresses that start it and stop it.
+;; The accessory: its name, and the addresses that start it and stop it. ROM 00 has none to stop it.
 PeekerAccessory:
     .byte 13, "Memory Peeker"
     .dword FIRMWARE_BANK + RunMemoryPeeker
+.if ROM_VERSION = 0
+    .dword 0
+.else
     .dword FIRMWARE_BANK + RunMemoryPeeker::Stop
+.endif
 
     .res $1C00 - *, 0
 .endif

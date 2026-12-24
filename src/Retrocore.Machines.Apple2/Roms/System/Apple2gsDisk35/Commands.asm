@@ -11,8 +11,8 @@
 ;; Out: ErrorCode = the error, or 0
 ;; Out: carry = set for an error, but anything after <Initialize>, <StatusDevice> and <StatusDescription>
 ;;
-;; ROM 01 runs a command for a unit that no drive has on the second drive, and looks for the drive only when every drive
-;; has its unit. ROM 03 ends it with `ERROR_BAD_UNIT`, and does not select the drive here.
+;; ROM 00 and ROM 01 run a command for a unit that no drive has on the second drive, and look for the drive only when
+;; every drive has its unit. ROM 03 ends it with `ERROR_BAD_UNIT`, and does not select the drive here.
 .proc RunCommandDefault
 .if ROM_VERSION = 3
     lda Command
@@ -146,8 +146,11 @@ CommandCounts:
 ;; The status codes' routines, less 1.
 StatusRoutines:
     .word StatusDevice - 1, ControlCommand::BadCode - 1, ControlCommand::BadCode - 1, StatusDescription - 1
-    .word ControlCommand::BadCode - 1, StatusErrors - 1, StatusVariables - 1, StatusBuffers - 1
-.assert * - StatusRoutines = STATUS_CODES * 2, "There are 8 status codes."
+    .word ControlCommand::BadCode - 1, StatusErrors - 1
+.if ROM_VERSION != 0
+    .word StatusVariables - 1, StatusBuffers - 1
+.endif
+.assert * - StatusRoutines = STATUS_CODES * 2, "Each status code has a routine."
 
 ;; Status 3: the device information block, which is <StatusDevice>'s bytes and <DeviceDescription>.
 ;; Out: X, Y = the count of bytes
@@ -339,6 +342,17 @@ UnusedStatusBits:
     sec
     jsr CheckDisk
     ldy #0
+.if ROM_VERSION = 0
+    ldx a:ErrorCode
+    stz a:ErrorCode
+    lda #STATUS_ALWAYS
+    cpx #ERROR_OFFLINE
+    beq StoreStatus
+    eor #STATUS_ONLINE
+    cpx #ERROR_WRITE_PROTECTED
+    bne StoreStatus
+    eor #STATUS_WRITE_PROTECTED
+.else
     stz a:ErrorCode
     lda #STATUS_ALWAYS
     ldx #DISK_LINES - 1
@@ -356,6 +370,7 @@ UnusedStatusBits:
     bit a:ExtendedCall
     bvs StoreStatus
     and #<(~STATUS_DISK_SWITCHED)
+.endif
 
     ;; The status byte, then the count of blocks.
     StoreStatus:
@@ -400,18 +415,21 @@ UnusedStatusBits:
     rts
 .endproc
 
+.if ROM_VERSION != 0
 ;; The bits of the status byte that each of <DiskLines> turns over: the disk was switched, there is a disk, and the disk
 ;; cannot be written.
 StatusBits:
     .byte STATUS_DISK_SWITCHED, STATUS_ONLINE, STATUS_WRITE_PROTECTED
 .assert * - StatusBits = DISK_LINES, "There is a bit for each line."
 .endif
+.endif
 
 ;; SmartPort's `ReadBlock`.
 ;; In: BlockNumber = the block
 ;; In: BufferPointer = the buffer
-;; In: TaggedBlocks = $FF for a block with its tags
-;; Out: X, Y = the count of bytes in ROM 01. ROM 03 gives 1 less, or 0 for a block that it read right into the buffer.
+;; In: TaggedBlocks = $FF for a block with its tags, after ROM 00, which looks at <Command> instead
+;; Out: X, Y = the count of bytes in ROM 00 and ROM 01. ROM 03 gives 1 less, or 0 for a block that it read right into
+;;   the buffer.
 .proc ReadBlockCommand
     clc
     bra TransferBlock
@@ -420,13 +438,20 @@ StatusBits:
 ;; SmartPort's `WriteBlock`. It takes the bytes from the buffer before it looks at the disk. Falls into <TransferBlock>.
 ;; In: BlockNumber = the block
 ;; In: BufferPointer = the buffer
-;; In: TaggedBlocks = $FF for a block with its tags
+;; In: TaggedBlocks = $FF for a block with its tags, after ROM 00, which looks at <Command> instead
 .proc WriteBlockCommand
     ldx #LAST_GROUP
+.if ROM_VERSION = 0
+    ldy #TAG_GROUPS
+    lda Command
+    cmp #COMMAND_WRITE
+    bcs Take
+.else
     ldy #0
     lda a:TaggedBlocks
     bne Take
     ldy #TAG_GROUPS
+.endif
 
     ;; The tags of a block without them are 0.
     ClearTags:

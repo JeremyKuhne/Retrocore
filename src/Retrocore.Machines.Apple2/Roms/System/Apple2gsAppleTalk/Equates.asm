@@ -543,8 +543,13 @@ NETWORK_ERROR = $88
 ;; A timer runs.
 CALL_IS_TIMING = $01FF
 
+.if ROM_VERSION = 0
+;; A lookup of names is on its way.
+CALL_IS_LOOKING = $03FF
+.else
 ;; A lookup of names is on its way.
 CALL_IS_LOOKING = $04FF
+.endif
 
 ;; A transaction is on its way.
 CALL_IS_BUSY = $05FF
@@ -1089,8 +1094,13 @@ LINE_DAMAGED = %10000000
 
 ; A packet in <PACKET_MEMORY>.
 
+.if ROM_VERSION = 0
+;; The memory for the packets that wait.
+PACKET_MEMORY = $E1F880
+.else
 ;; The memory for the packets that wait.
 PACKET_MEMORY = $E1E000
+.endif
 
 ;; The bytes that the biggest packet takes there.
 PACKET_ROOM = 611
@@ -1538,6 +1548,9 @@ Timers = $DE5A
 .if ROM_VERSION = 3
 ;; The bytes from <Requests> that <StartNetwork> clears.
 TRANSACTION_LISTS_SIZE = 36
+.elseif ROM_VERSION = 0
+;; The bytes from <Requests> that <StartNetwork> clears.
+TRANSACTION_LISTS_SIZE = 30
 .else
 ;; The bytes from <Requests> that <StartNetwork> clears.
 TRANSACTION_LISTS_SIZE = 32
@@ -1560,7 +1573,7 @@ ClockTicks = $DE6C
 ;; The seconds after which <CountTicks> compares the two.
 CLOCK_SECONDS = 10
 .else
-;; 1 after the start of the protocols, which nothing reads.
+;; 1 after the start of the protocols in ROM 01, which nothing reads. ROM 00 does not use it.
 ProtocolsStarted = $DE68
 .endif
 

@@ -106,8 +106,28 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks",
+        args: { action: "addGrappler", printer: "gemini10x" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Okidata Microline 80", detail: "For text: it prints no pictures of the screen",
+        args: { action: "addGrappler", printer: "ml80" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Okidata Microline 82A", detail: "Also text alone, with nine pins and form lengths",
+        args: { action: "addGrappler", printer: "ml82a" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line",
+        args: { action: "addGrappler", printer: "ml83a" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
         args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
+    },
+    {
+        label: "Grappler+ and Radio Shack DMP-100", detail: "Text alone, on every other line until Control-I K",
+        args: { action: "addGrappler", printer: "dmp100" }, machines: ["apple2", "apple2gs"]
     },
     {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
@@ -193,7 +213,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards"
+    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit"
 ] as const;
 
 /**

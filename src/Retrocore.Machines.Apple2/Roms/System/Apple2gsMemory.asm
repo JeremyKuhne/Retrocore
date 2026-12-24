@@ -20,16 +20,16 @@
 ;;
 ;; The source assembles in bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
-;; ROM 03 has this at $0000-$1AE6 of bank $FC. ROM 00 has another version, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. The address ranges here and at the top of the files are ROM
+;; 01's. ROM 00 has this at $0000-$1BFF of bank $FF too, and ROM 03 at $0000-$1AE6 of bank $FC.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that every build assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest test checks.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The Toolbox's functions run in native mode with 16-bit registers.

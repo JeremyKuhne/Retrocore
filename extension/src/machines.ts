@@ -406,6 +406,16 @@ const macSEDrive: MachineChoice = {
     default: false
 };
 
+const macPrinter: MachineChoice = {
+    option: "imageWriter",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "Nothing on the printer port but its file or terminal", value: false },
+        { label: "ImageWriter", detail: "On the printer port; its pages go into a PDF file", value: true }
+    ],
+    default: false
+};
+
 const altoDrives: MachineChoice = {
     option: "diabloModel",
     label: "Disk drives",
@@ -2159,7 +2169,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macSound]
+        choices: [macDrive, macPrinter, macSound]
     },
     {
         id: "mac512k",
@@ -2170,7 +2180,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macSound]
+        choices: [macDrive, macPrinter, macSound]
     },
     {
         id: "mac512ke",
@@ -2181,7 +2191,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusDrive, macSound]
+        choices: [macPlusDrive, macPrinter, macSound]
     },
     {
         id: "macplus",
@@ -2192,7 +2202,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macPlusDrive, macSound]
+        choices: [macPlusRam, macPlusDrive, macPrinter, macSound]
     },
     {
         id: "macse",
@@ -2203,7 +2213,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macSEDrive, macPlusDrive, macSound]
+        choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in

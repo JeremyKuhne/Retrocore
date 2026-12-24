@@ -270,7 +270,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
             ...id === "macplus" || id === "macse" ? [["ramKilobytes", 1024]] : [], ...id === "macse" ? [["upperDrive", false]] : [],
-            ["externalDrive", false], ["sound", "speaker"]
+            ["externalDrive", false], ["imageWriter", false], ["sound", "speaker"]
         ], "as the launch defaults them");
         const drive = mac?.choices.find(choice => choice.option === "externalDrive");
         assert.ok(drive);

@@ -43,6 +43,7 @@ always.
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
+| `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
@@ -99,6 +100,26 @@ Apple HD SC Setup, on the System 6 Utilities disks, initializes it: the drive an
 the drives that the program knows. Connect the disk before the Macintosh starts, as with a real one: the ROM looks for
 disks only then.
 
+## Printing
+
+The launch's `imageWriter` option, or **Printer** among the machine's choices, puts Apple's first ImageWriter on the
+printer port. **Record** on the printer names a `.pdf` file, which has every page so far each time a sheet comes out;
+sheets that came out before it was named go into it too. The printer is a mechanical one, at its own speed: a page of
+draft text takes about a minute, and one in Best or High quality several.
+
+- **The driver.** The System disk needs its printing resource, *Imagewriter*, as Systems 1.1 and 4.1 have it. System
+  6 wants the printer picked in the Chooser first: ImageWriter, on the printer port.
+- **Room on the disk.** System 4.1 writes a page in Faster or Best quality to the startup disk before it prints it, and
+  says that it can't print when there isn't the space. Its own System Tools disk is nearly full.
+- **The mouse.** On the models before the SE, move the pointer up or down once before printing, as opening the File menu
+  does. The ROM's serial driver takes the first change on the lines that the mouse and the printer share for something
+  else, and if that is the printer's first "wait", part of the page is lost.
+- **The last sheet** comes out when the paper moves past it. A program that ends without feeding the paper leaves it in
+  the printer.
+
+The ImageWriter prints its own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
+It doesn't know the commands of the ImageWriter II, such as those for color.
+
 ## Debugging
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
@@ -141,7 +162,8 @@ log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus trans
 
 ## What is not modeled
 
-- The two serial ports send to a file and take what the host sends, and their far end is always ready.
+- The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their
+  far end is always ready, but for the [ImageWriter's](#printing), which holds the Macintosh while its buffer is full.
 - The keyboard's two-key rollover.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - Cards in the SE's processor-direct slot, which is empty.

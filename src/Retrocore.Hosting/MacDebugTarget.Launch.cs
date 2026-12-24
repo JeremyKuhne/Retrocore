@@ -36,9 +36,9 @@ internal sealed partial class MacDebugTarget
     ///  memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
     ///  which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
     ///  <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI hard disks in <c>hardDisks</c>, by their
-    ///  IDs from 0, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
-    ///  sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>.
+    ///  IDs from 0, an ImageWriter on the printer port with <c>imageWriter</c>, the clock chip's parameter RAM from
+    ///  the <c>parameterMemory</c> file, which keeps it between sessions (see <see cref="SaveRecordings"/>), the clock
+    ///  from <c>time</c> or the host's, and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -99,6 +99,8 @@ internal sealed partial class MacDebugTarget
 
         string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         if (hardDisks.Length != 0) { InsertHardDisks(machine.Bus, hardDisks); }
+
+        if (args.Bool("imageWriter") == true) { machine.Bus.ConnectImageWriter(); }
 
         MacDebugTarget target = new(machine) { BuiltRom = built };
         if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }

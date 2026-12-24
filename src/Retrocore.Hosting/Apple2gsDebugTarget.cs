@@ -437,7 +437,7 @@ internal sealed partial class Apple2gsDebugTarget
         byte[] bytes = File.ReadAllBytes(path);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
-        drive.Insert(loaded.Disk, path, loaded.Codec?.Format ?? "D13");
+        drive.Insert(loaded.Disk, path, loaded.Format);
     }
 
     // The text page as characters: page 1's or 2's bytes, the odd columns' in bank $E0 and with 80 columns the even

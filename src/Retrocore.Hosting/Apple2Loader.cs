@@ -77,7 +77,7 @@ internal static class Apple2Loader
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         drive.Eject();
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
-        drive.Insert(loaded.Disk, path, loaded.Codec?.Format ?? "D13");
+        drive.Insert(loaded.Disk, path, loaded.Format);
     }
 
     /// <summary>

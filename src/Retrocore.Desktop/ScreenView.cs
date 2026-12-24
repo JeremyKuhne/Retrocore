@@ -38,11 +38,11 @@ internal sealed class ScreenView : Control
     private MachineHost _host;
     private WriteableBitmap? _bitmap;
 
-    // The frame as Monitor's drawing has it, null once the machine's has changed.
+    // The frame as Authentic's drawing has it, null once the machine's has changed.
     private PictureFrame? _frame;
     private readonly Action _drawingFailed;
 
-    // The picture scaled for Monitor where it can't be drawn so, and for Copy Picture, and whether the frame has changed
+    // The picture scaled for Authentic where it can't be drawn so, and for Copy Picture, and whether the frame has changed
     // since.
     private readonly PictureScaler _scaler = new();
     private WriteableBitmap? _scaled;
@@ -140,7 +140,7 @@ internal sealed class ScreenView : Control
     /// <remarks>
     ///  <para>
     ///   A sharp picture is centred in the control, and clipped if zoomed chrome leaves less room.
-    ///   Fit and Monitor use the control's actual bounds so that the complete picture remains visible.
+    ///   Fit and Authentic use the control's actual bounds so that the complete picture remains visible.
     ///  </para>
     /// </remarks>
     internal Size? SizingArea { get; set; }
@@ -296,7 +296,7 @@ internal sealed class ScreenView : Control
 
     private void DrawPicture(DrawingContext context, WriteableBitmap bitmap, Rect destination)
     {
-        if (Scaling == PictureScaling.Monitor && PictureDrawing.Available)
+        if (Scaling == PictureScaling.Authentic && PictureDrawing.Available)
         {
             if (_frame is null)
             {
@@ -308,7 +308,7 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        WriteableBitmap picture = Scaling == PictureScaling.Monitor ? Scaled(bitmap) : bitmap;
+        WriteableBitmap picture = Scaling == PictureScaling.Authentic ? Scaled(bitmap) : bitmap;
         context.DrawImage(picture, new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height), destination);
     }
 
@@ -324,20 +324,19 @@ internal sealed class ScreenView : Control
     // The Apple II's 560 by 192 dots fill a 280 by 192 shape, and the TRS-80's fill 4 by 3.
     private Rect PictureRect(WriteableBitmap bitmap)
     {
-        if (Scaling == PictureScaling.Monitor) { return MonitorRect(bitmap.PixelSize); }
+        if (Scaling == PictureScaling.Authentic) { return AuthenticRect(bitmap.PixelSize); }
         Size size = Scaling == PictureScaling.Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
     }
 
-    // The largest picture of the monitor's shape in the space, on whole screen pixels so each of the scaled picture's
-    // is one of the screen's.
-    private Rect MonitorRect(PixelSize pixels)
+    // The largest picture of the shape a monitor gave it, on whole screen pixels.
+    private Rect AuthenticRect(PixelSize pixels)
     {
         double device = Device;
         bool other = _host.ShownDisplay != 0;
         double aspect = PictureShape.Of(_host.KeyMapName, other, pixels.Height) ?? Aspect(_host.KeyMapName, other, pixels.Height);
-        double height = Math.Min(Bounds.Height * device, Bounds.Width * device / aspect);
-        Size size = new(Math.Max(1, Math.Floor((height * aspect) + 0.001)), Math.Max(1, Math.Floor(height + 0.001)));
+        int lines = PictureShape.Lines(_host.KeyMapName, pixels.Height);
+        PixelSize size = PictureShape.Fit(Bounds.Size * device, aspect, pixels.Width, lines);
         double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
         double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
         return new Rect(left / device, top / device, size.Width / device, size.Height / device);
@@ -346,7 +345,7 @@ internal sealed class ScreenView : Control
     // The screen's pixels to a logical one.
     private double Device => (_topLevel ?? TopLevel.GetTopLevel(this))?.RenderScaling ?? 1;
 
-    // The picture at the size Monitor shows it, scaled again only when the frame or the size has changed.
+    // The picture at the size Authentic shows it, scaled again only when the frame or the size has changed.
     private WriteableBitmap Scaled(WriteableBitmap bitmap)
     {
         PixelSize size = InPixels(PictureRect(bitmap));
@@ -390,7 +389,7 @@ internal sealed class ScreenView : Control
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
         {
             context.DrawImage(
-                Scaling == PictureScaling.Monitor ? Scaled(bitmap) : bitmap,
+                Scaling == PictureScaling.Authentic ? Scaled(bitmap) : bitmap,
                 new Rect(0, 0, size.Width, size.Height));
         }
 

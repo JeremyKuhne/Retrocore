@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop's Monitor scaling: the shapes of the machines' dots, and pictures scaled with every dot the same
+///  Retrocore Desktop's Authentic scaling: the shapes of the machines' dots, and pictures scaled with every dot the same
 ///  size.
 /// </summary>
 [TestClass]
@@ -39,6 +39,43 @@ public sealed class DesktopPictureScalingTests
     public void DotsHaveTheirMonitorsShape(string machine, int dots, int height, int lines, double dot)
     {
         PictureShape.Of(machine, other: false, height).Should().BeApproximately(dots * dot / lines, 0.0005);
+    }
+
+    /// <summary>
+    ///  A picture's lines are whole pixels tall once two fit, and its dots whole pixels across where that is their
+    ///  shape: an NTSC 64's are 3 by 4, and an Apple II's 560 are 3 by 7.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="dots">The dots across the frame.</param>
+    /// <param name="height">The frame's lines.</param>
+    /// <param name="space">The height there is.</param>
+    /// <param name="across">The width it takes.</param>
+    /// <param name="down">The height it takes.</param>
+    [TestMethod]
+    [DataRow("c64", 384, 235, 1000, 1152, 940)]
+    [DataRow("c64", 384, 235, 777, 864, 705)]
+    [DataRow("c64", 384, 235, 400, 490, 400)]
+    [DataRow("c64", 384, 235, 1410, 1728, 1410)]
+    [DataRow("apple2", 560, 192, 1370, 1680, 1344)]
+    [DataRow("apple2", 560, 192, 777, 960, 768)]
+    public void LinesAreWholePixels(string machine, int dots, int height, int space, int across, int down)
+    {
+        double aspect = PictureShape.Of(machine, other: false, height) ?? throw new InvalidOperationException();
+        PictureShape.Fit(new Size(3440, space), aspect, dots, height).Should().Be(new PixelSize(across, down));
+    }
+
+    /// <summary>
+    ///  Frames with two rows to a scan line count each line once.
+    /// </summary>
+    [TestMethod]
+    public void DoubledRowsAreOneLine()
+    {
+        PictureShape.Lines("bbc", 576).Should().Be(288);
+        PictureShape.Lines("atarist", 552).Should().Be(276);
+        PictureShape.Lines("atarist", 400).Should().Be(400);
+        PictureShape.Lines("apple3", 384).Should().Be(192);
+        PictureShape.Lines("apple3", 192).Should().Be(192);
+        PictureShape.Lines("c64", 235).Should().Be(235);
     }
 
     /// <summary>
@@ -147,7 +184,7 @@ public sealed class DesktopPictureScalingTests
     {
         DesktopSettings.ReadScaling("sharp").Should().Be(PictureScaling.Sharp);
         DesktopSettings.ReadScaling("fit").Should().Be(PictureScaling.Fit);
-        DesktopSettings.ReadScaling("monitor").Should().Be(PictureScaling.Monitor);
-        DesktopSettings.ReadScaling("blurry").Should().BeNull();
+        DesktopSettings.ReadScaling("authentic").Should().Be(PictureScaling.Authentic);
+        DesktopSettings.ReadScaling("monitor").Should().BeNull();
     }
 }

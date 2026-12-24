@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -62,4 +64,50 @@ internal static class PictureShape
         "apple1" or "apple2" or "apple3" => 560 * Dot(NtscSquareHertz, NtscCrystalHertz) / 192,
         _ => null
     };
+
+    // How far from the monitor's shape a dot can be for a whole number of pixels across.
+    private const double WholeDotTolerance = 0.02;
+
+    /// <summary>
+    ///  Gets the scan lines a machine's frame shows, as some frames have two rows to a line.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <param name="height">The frame's rows.</param>
+    /// <returns>The lines.</returns>
+    internal static int Lines(string machine, int height) => machine switch
+    {
+        // The BBC Micro's 288 lines are two rows each, for its interlaced fields; the Atari ST's color frame draws its
+        // 276 twice, and its monochrome one each of its 400; the Apple III Plus's interlaced picture has two rows to
+        // each of the III's 192.
+        "bbc" => height / 2,
+        "atarist" when height != 400 => height / 2,
+        "apple3" when height == 384 => height / 2,
+        _ => height
+    };
+
+    /// <summary>
+    ///  Gets the largest size for a picture of a shape: each scan line a whole number of pixels tall once there is room
+    ///  for two, so lines are alike and never blurred, and each dot a whole number across where that keeps the shape.
+    /// </summary>
+    /// <param name="space">The space for it, in screen pixels.</param>
+    /// <param name="aspect">The picture's width over its height.</param>
+    /// <param name="dots">The frame's dots across.</param>
+    /// <param name="lines">The frame's scan lines.</param>
+    /// <returns>The size, in screen pixels.</returns>
+    internal static PixelSize Fit(Size space, double aspect, int dots, int lines)
+    {
+        // The space can come out a hair under a whole number of pixels where the display is scaled.
+        double height = Math.Min(space.Height, space.Width / aspect) + 0.001;
+        double line = Math.Floor(height / lines);
+        if (line >= 2) { height = line * lines; }
+        double width = height * aspect;
+        double dot = width / dots;
+        double whole = Math.Round(dot);
+        if (whole >= 1 && Math.Abs((whole / dot) - 1) <= WholeDotTolerance && whole * dots <= space.Width + 0.001)
+        {
+            width = whole * dots;
+        }
+
+        return new PixelSize(Math.Max(1, (int)Math.Floor(width + 0.001)), Math.Max(1, (int)Math.Floor(height)));
+    }
 }

@@ -15,6 +15,12 @@ internal sealed class PictureScalerAxis
     internal const int WeightBits = 16;
 
     /// <summary>
+    ///  How much narrower than a pixel the edge between two enlarged dots is: the wider dot's share grows by this from
+    ///  even. An edge is crisper for it, and a dot at most a quarter of a pixel wider or narrower than its neighbor.
+    /// </summary>
+    internal const int EdgeSharpness = 2;
+
+    /// <summary>
     ///  Works out each pixel's dots.
     /// </summary>
     /// <param name="source">The dots along the axis.</param>
@@ -38,6 +44,12 @@ internal sealed class PictureScalerAxis
             {
                 long covered = Math.Min(to, (long)(dot + 1) * target) - Math.Max(from, (long)dot * target);
                 uint weight = (uint)((covered << WeightBits) / source);
+                if (target >= source)
+                {
+                    const int even = 1 << (WeightBits - 1);
+                    weight = (uint)Math.Clamp((((int)weight - even) * EdgeSharpness) + even, 0, 1 << WeightBits);
+                }
+
                 weights.Add(weight);
                 left -= weight;
             }

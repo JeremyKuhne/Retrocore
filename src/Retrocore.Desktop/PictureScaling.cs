@@ -20,8 +20,8 @@ internal enum PictureScaling
     Fit,
 
     /// <summary>
-    ///  The picture fills the space in the shape the machine's monitor gave it (<see cref="PictureShape"/>), with every
-    ///  dot the same size (<see cref="PictureScaler"/>).
+    ///  The picture has the shape a monitor of its time gave it (<see cref="PictureShape"/>), as large as fits with each
+    ///  scan line a whole number of screen pixels, and every dot the same size (<see cref="PictureScaler"/>).
     /// </summary>
-    Monitor
+    Authentic
 }

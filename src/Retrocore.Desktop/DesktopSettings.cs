@@ -160,13 +160,13 @@ internal sealed class DesktopSettings
     /// <summary>
     ///  Reads a scaling's name, as the settings and the command line have it.
     /// </summary>
-    /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>monitor</c>.</param>
+    /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
     /// <returns>The scaling, or null for another name.</returns>
     internal static PictureScaling? ReadScaling(string? name) => name switch
     {
         "sharp" => PictureScaling.Sharp,
         "fit" => PictureScaling.Fit,
-        "monitor" => PictureScaling.Monitor,
+        "authentic" => PictureScaling.Authentic,
         _ => null
     };
 
@@ -287,7 +287,7 @@ internal sealed class DesktopSettings
                 ["scaling"] = Scaling switch
                 {
                     PictureScaling.Fit => "fit",
-                    PictureScaling.Monitor => "monitor",
+                    PictureScaling.Authentic => "authentic",
                     _ => "sharp"
                 },
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),

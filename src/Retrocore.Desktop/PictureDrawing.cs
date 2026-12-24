@@ -23,13 +23,12 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal sealed class PictureDrawing : ICustomDrawOperation
 {
-    // The most dots a pixel takes from each way: two when the picture is enlarged, more when it is made smaller.
-    private const int EnlargedDots = 2;
+    // The most dots a pixel of a picture made smaller takes from each way.
     private const int MostDots = 5;
 
     private static volatile bool s_unavailable;
-    private static readonly Lazy<SKRuntimeEffect?> s_enlarge = new(() => Compile(EnlargedDots));
-    private static readonly Lazy<SKRuntimeEffect?> s_reduce = new(() => Compile(MostDots));
+    private static readonly Lazy<SKRuntimeEffect?> s_enlarge = new(() => Compile(EnlargeShader));
+    private static readonly Lazy<SKRuntimeEffect?> s_reduce = new(() => Compile(ReduceShader));
 
     private readonly PictureFrame _frame;
     private readonly PixelSize _size;
@@ -58,27 +57,43 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <inheritdoc/>
     public Rect Bounds { get; }
 
-    /// <summary>
-    ///  Gets the shader for a number of dots each way.
-    /// </summary>
-    /// <param name="dots">The most dots a pixel takes from each way.</param>
-    /// <returns>Its source, in Skia's shading language.</returns>
-    internal static string Shader(int dots) => $$"""
-        uniform shader frame;
-        uniform float2 dotsPerPixel;
-
-        // sRGB's transfer function and its inverse (IEC 61966-2-1).
+    // sRGB's transfer function and its inverse (IEC 61966-2-1).
+    private const string Light = """
         half3 light(half3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, half3(2.4)), step(0.04045, v)); }
         half3 value(half3 l) { return mix(l * 12.92, 1.055 * pow(l, half3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }
 
+        """;
+
+    // A pixel of an enlarged picture shares two dots each way at most, the edge between them narrowed.
+    private static string EnlargeShader => $$"""
+        uniform shader frame;
+        uniform float2 dotsPerPixel;
+        {{Light}}
+        half3 dotAt(float2 dot) { return light(frame.eval(dot + 0.5).rgb); }
+
+        half4 main(float2 at) {
+            float2 from = (at - 0.5) * dotsPerPixel;
+            float2 first = floor(from + 0.0005);
+            float2 share = (first + 1 - from) / dotsPerPixel;
+            half2 next = half2(1 - clamp((share - 0.5) * {{PictureScalerAxis.EdgeSharpness}}.0 + 0.5, 0, 1));
+            half3 upper = mix(dotAt(first), dotAt(first + float2(1, 0)), next.x);
+            half3 lower = mix(dotAt(first + float2(0, 1)), dotAt(first + float2(1, 1)), next.x);
+            return half4(value(mix(upper, lower, next.y)), 1);
+        }
+        """;
+
+    private static string ReduceShader => $$"""
+        uniform shader frame;
+        uniform float2 dotsPerPixel;
+        {{Light}}
         half4 main(float2 at) {
             float2 from = (at - 0.5) * dotsPerPixel;
             float2 to = from + dotsPerPixel;
             float2 first = floor(from + 0.0005);
             float3 sum = float3(0);
             float whole = 0;
-            for (int y = 0; y < {{dots}}; y++) {
-                for (int x = 0; x < {{dots}}; x++) {
+            for (int y = 0; y < {{MostDots}}; y++) {
+                for (int x = 0; x < {{MostDots}}; x++) {
                     float2 dot = first + float2(float(x), float(y));
                     float2 covered = max(min(to, dot + 1) - max(from, dot), 0);
                     float share = covered.x * covered.y;
@@ -147,9 +162,9 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <inheritdoc/>
     public void Dispose() => _frame.Release();
 
-    private static SKRuntimeEffect? Compile(int dots)
+    private static SKRuntimeEffect? Compile(string shader)
     {
-        SKRuntimeEffect? effect = SKRuntimeEffect.CreateShader(Shader(dots), out string? errors);
+        SKRuntimeEffect? effect = SKRuntimeEffect.CreateShader(shader, out string? errors);
         if (effect is null)
         {
             Console.Error.WriteLine($"The picture's shader did not compile, so the CPU scales it: {errors}");

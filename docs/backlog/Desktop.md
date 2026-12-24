@@ -144,8 +144,9 @@ closing or dragging it never moves or resizes the machine's picture.
   **Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
   inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or
   UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
-  accommodate that size, Sharp clips rather than using fractional scaling. **Monitor** fills the space as Fit does,
-  in the shape the machine's monitor gave the picture, with every dot the same size (`PictureScaler`). The shape comes
+  accommodate that size, Sharp clips rather than using fractional scaling. **Authentic** is the
+  shape a monitor of the machine's time gave the picture, as large as fits with each scan line a whole number of screen
+  pixels tall, and every dot the same size (`PictureScaler`). The shape comes
   from the dot clock (`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as
   wide as tall on an NTSC 64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's
   shape. The choice is kept in the settings, and `--scale` sets it. The side pane overlays the picture,

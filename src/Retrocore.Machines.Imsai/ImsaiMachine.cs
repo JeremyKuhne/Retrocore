@@ -40,12 +40,6 @@ public sealed class ImsaiMachine
         Configuration = configuration;
         Bus = new(configuration);
         Processor = new(Bus, I8080Variant.I8080);
-        Devices =
-        [
-            .. Bus.Floppy?.Interface.Drives ?? [],
-            .. Bus.Mio is { } mio ? (IDevice[])[mio.Cassette] : [],
-            .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
-        ];
     }
 
     /// <summary>
@@ -74,7 +68,12 @@ public sealed class ImsaiMachine
     public S100FrontPanel FrontPanel => Bus.FrontPanel;
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        .. Bus.Floppy?.Interface.Drives ?? [],
+        .. Bus.Mio is { } mio ? (IDevice[])[mio.Cassette] : [],
+        .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
+    ];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

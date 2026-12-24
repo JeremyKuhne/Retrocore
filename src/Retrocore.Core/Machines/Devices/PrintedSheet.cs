@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Devices;
 
@@ -61,36 +62,61 @@ public sealed class PrintedSheet(PaperFormat format)
     /// <returns>Its rows from the top, as <see cref="Draw()"/> gives the sheet's.</returns>
     internal byte[] Draw(IEnumerable<PrinterStrike> strikes, int left, int top, int width, int height)
     {
-        int stride = (width + 7) / 8;
+        int stride = Stride(width);
         byte[] pixels = new byte[stride * height];
-        foreach (PrinterStrike strike in strikes)
-        {
-            int column = strike.Column - left;
-            for (uint pins = strike.Pins; pins != 0; pins &= pins - 1)
-            {
-                int first = strike.Row - top + (BitOperations.TrailingZeroCount(pins) * Format.PinRows);
-                for (int row = 0; row < Format.Dot.Count; row++)
-                {
-                    int y = first + row;
-                    if (y < 0 || y >= height)
-                    {
-                        continue;
-                    }
+        foreach (PrinterStrike strike in strikes) { Stamp(pixels, stride, Format, strike, left, top); }
+        return pixels;
+    }
 
-                    // The dot's row, moved to its place in three bytes.
-                    int ink = Format.Dot[row] << (24 - PaperFormat.MaximumDotWidth) >> (column & 7);
-                    int start = column >> 3;
-                    for (int index = 0; index < 3; index++)
+    /// <summary>
+    ///  Gets how many bytes a row of pixels has.
+    /// </summary>
+    /// <param name="width">How many pixels.</param>
+    /// <returns>The bytes.</returns>
+    internal static int Stride(int width) => (width + 7) / 8;
+
+    /// <summary>
+    ///  Gets the strikes from one on.
+    /// </summary>
+    /// <param name="index">The strike's number.</param>
+    /// <returns>The strikes, until the next is added.</returns>
+    internal ReadOnlySpan<PrinterStrike> StrikesFrom(int index) => CollectionsMarshal.AsSpan(_strikes)[index..];
+
+    /// <summary>
+    ///  Draws a strike's dots, on a part of a sheet.
+    /// </summary>
+    /// <param name="pixels">The part's rows, as <see cref="Draw()"/> gives a sheet's.</param>
+    /// <param name="stride">How many bytes each has.</param>
+    /// <param name="format">What the sheet is.</param>
+    /// <param name="strike">The strike.</param>
+    /// <param name="left">The part's first column.</param>
+    /// <param name="top">Its first row.</param>
+    internal static void Stamp(Span<byte> pixels, int stride, PaperFormat format, PrinterStrike strike, int left, int top)
+    {
+        int column = strike.Column - left;
+        int height = pixels.Length / stride;
+        for (uint pins = strike.Pins; pins != 0; pins &= pins - 1)
+        {
+            int first = strike.Row - top + (BitOperations.TrailingZeroCount(pins) * format.PinRows);
+            for (int row = 0; row < format.Dot.Count; row++)
+            {
+                int y = first + row;
+                if (y < 0 || y >= height)
+                {
+                    continue;
+                }
+
+                // The dot's row, moved to its place in three bytes.
+                int ink = format.Dot[row] << (24 - PaperFormat.MaximumDotWidth) >> (column & 7);
+                int start = column >> 3;
+                for (int index = 0; index < 3; index++)
+                {
+                    if (start + index >= 0 && start + index < stride)
                     {
-                        if (start + index >= 0 && start + index < stride)
-                        {
-                            pixels[(y * stride) + start + index] |= (byte)(ink >> (16 - (8 * index)));
-                        }
+                        pixels[(y * stride) + start + index] |= (byte)(ink >> (16 - (8 * index)));
                     }
                 }
             }
         }
-
-        return pixels;
     }
 }

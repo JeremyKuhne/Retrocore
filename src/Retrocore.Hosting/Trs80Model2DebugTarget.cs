@@ -307,8 +307,9 @@ internal sealed partial class Trs80Model2DebugTarget
                 "chips",
                 "Peripherals",
                 "Z80 CTC, PIO, SIO and DMA",
-                "The SIO's serial ports and the printer on the PIO's port B send to a file named with Record, and hold what they get until there is one.",
-                [_machine.Bus.Printer.Id, _machine.Bus.SerialA.Id, _machine.Bus.SerialB.Id]),
+                "The SIO's serial ports send to a file named with Record, and hold what they get until there is one.",
+                [_machine.Bus.SerialA.Id, _machine.Bus.SerialB.Id]),
+            LaunchPrinter.Row(_machine.Bus.PrinterPort),
             new(
                 "disk",
                 "Disk controller",

@@ -11,4 +11,10 @@ namespace Retrocore.Desktop;
 /// <param name="Label">What the setting is called.</param>
 /// <param name="Values">The values it can take.</param>
 /// <param name="Default">The value used when the launch leaves it out, as the debug host defaults it.</param>
-internal sealed record MachineChoice(string Option, string Label, IReadOnlyList<ChoiceValue> Values, object Default);
+internal sealed record MachineChoice(string Option, string Label, IReadOnlyList<ChoiceValue> Values, object Default)
+{
+    /// <summary>
+    ///  Gets whether the setting is only for a machine with a printer.
+    /// </summary>
+    internal bool NeedsPrinter { get; init; }
+}

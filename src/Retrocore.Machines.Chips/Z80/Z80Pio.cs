@@ -14,7 +14,8 @@ namespace Retrocore.Machines.Chips;
 ///   each bit next (1 input); <c>$x7</c> is the interrupt control word (bit 7 enable, bit 6 AND, bit 5 active high, bit
 ///   4 the mask follows, whose set bits are not watched); <c>$x3</c> sets only the enable. In mode 3 the port
 ///   interrupts when the watched inputs make its condition true: any of them active, or with AND all. Port A outranks
-///   port B. The handshake strobes are not connected here, so modes 1 and 2 never interrupt.
+///   port B. Of the handshake, only port B's strobe is here (<see cref="StrobeB"/>), for output, so a port in mode 1 or 2
+///   never interrupts, nor does port A in mode 0.
 ///  </para>
 ///  <para>
 ///   A mode 3 interrupt comes only when the inputs change so that the condition goes from false to true: "A Mode 3
@@ -179,6 +180,21 @@ public sealed class Z80Pio : IZ80DaisyDevice
         if (mask == 0) { return; }
         if ((mask & 1) != 0) { TickPort(1, _portA); }
         if ((mask & 2) != 0) { TickPort(2, _portB); }
+    }
+
+    /// <summary>
+    ///  Ends a pulse on port B's strobe input, by which what is on an output port (mode 0) says that it has taken the
+    ///  character: the port interrupts ("The positive edge of the strobe pulse automatically generates an INT
+    ///  request if the interrupt enable flip flop has been set", Zilog's manual, section 5.1). The port in another mode
+    ///  ignores it here.
+    /// </summary>
+    public void StrobeB()
+    {
+        if (_portB.Mode == 0)
+        {
+            _portB.Pending = true;
+            SyncPortMasks(2, _portB);
+        }
     }
 
     private void TickPort(int bit, Z80PioPort port)

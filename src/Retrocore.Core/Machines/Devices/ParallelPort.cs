@@ -31,11 +31,17 @@ public sealed class ParallelPort
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier, for a machine that can have more than one port.</param>
     /// <param name="name">The device's name.</param>
-    public ParallelPort(long ticksPerSecond, string controller, string id = "printer", string name = "Printer")
+    /// <param name="description">What the device is, where the port isn't known to be a plain Centronics one.</param>
+    public ParallelPort(
+        long ticksPerSecond,
+        string controller,
+        string id = "printer",
+        string name = "Printer",
+        string description = "Centronics parallel printer")
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerSecond, 1);
         TicksPerSecond = ticksPerSecond;
-        _capture = OutputDevice.Printer("Centronics parallel printer", controller, id, name);
+        _capture = OutputDevice.Printer(description, controller, id, name);
     }
 
     /// <summary>
@@ -65,7 +71,7 @@ public sealed class ParallelPort
     public Action? LinesChanged { get; set; }
 
     /// <summary>
-    ///  Connects a printer, before the machine starts.
+    ///  Connects a printer, before the computer uses the port.
     /// </summary>
     /// <param name="printer">The printer, made for <see cref="TicksPerSecond"/>.</param>
     /// <exception cref="InvalidOperationException">There is one already.</exception>

@@ -25,7 +25,8 @@ namespace Retrocore.Hosting;
 ///   a program reads), <c>baudRate</c> (default 9600) and <c>upperCase</c>, which <c>software</c> turns on unless the
 ///   launch says otherwise, and its boards': <c>memoryProtection</c>,
 ///   <c>priorityInterrupts</c> with <c>interruptLevels</c> and <c>clockIntervals</c>, <c>mio</c> with <c>cassette</c>,
-///   <c>cassetteBitRate</c> and <c>fastCassette</c>, and <c>linePrinter</c>.
+///   <c>cassetteBitRate</c> and <c>fastCassette</c>, <c>linePrinter</c>, and
+///   <c>printer</c>, <c>printerSpeed</c> and <c>printerLayout</c>.
 ///  </para>
 ///  <para>
 ///   <c>vio</c> fits the VIO-C, whose screen then takes the terminal's place, with the terminal as its keyboard. Its
@@ -168,7 +169,7 @@ internal sealed partial class ImsaiDebugTarget
                     _ => throw new ArgumentException("mio must be none, second or terminal.")
                 },
                 CassetteBitRate = args.Int("cassetteBitRate") ?? 1500,
-                LinePrinter = args.Bool("linePrinter") ?? false,
+                LinePrinter = args.Bool("linePrinter") ?? LaunchPrinter.IsWanted(args),
                 FloppyDrives = DiskDrives,
                 FloppyFirmware = controller ? Firmware(firmware, sdkRoms) : default,
                 TerminalOnChannelB = channelB,
@@ -180,6 +181,15 @@ internal sealed partial class ImsaiDebugTarget
                     ? VioRom(args.FullPath("vioCharacters"), sdkRoms, ImsaiSdkModules.AssembleVioCharacters)
                     : default
             });
+
+        if (machine.Bus.Printer is { } lif)
+        {
+            LaunchPrinter.Connect(args, lif.Cable);
+        }
+        else if (LaunchPrinter.IsWanted(args))
+        {
+            throw new ArgumentException("A printer needs linePrinter, the interface that it is on.");
+        }
 
         if (software is { } program) { LoadSoftware(machine, program, sdkRoms); }
 
@@ -574,8 +584,9 @@ internal sealed partial class ImsaiDebugTarget
             new(
                 "printer",
                 "LIF",
-                _machine.Bus.Printer is null ? "none" : "Line printer at port $F6",
-                "The launch's linePrinter option. What it prints is held until Record names a file.",
+                _machine.Bus.Printer is { } lif ? $"{lif.Cable.Printer?.Device.Info.Name ?? "Line printer"} at port $F6" : "none",
+                "The launch's linePrinter option, and its printer option for a dot matrix printer's pages. What it prints is "
+                    + "held until Record names a file.",
                 _machine.Bus.Printer is { } printer ? [printer.Device.Id] : null),
             new(
                 "interrupts",

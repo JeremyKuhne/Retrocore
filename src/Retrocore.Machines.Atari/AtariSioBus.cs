@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Atari;
 ///   line and sends a five-byte command frame (device, command, AUX1, AUX2, carry-wrapped checksum), then raises it.
 ///   The addressed device answers about 0.6 ms later with an ACK (<c>$41</c>) or a NAK (<c>$4E</c>). A write's data
 ///   frame then comes from the computer, and the device ACKs it about 1 ms after its last byte. After the command
-///   runs, and at least 250 µs after the ACK, the device sends Complete (<c>$43</c>) or Error (<c>$45</c>), and a
-///   read's data frame straight after it.
+///   runs, and at least 250 µs after the ACK, the device sends Complete (<c>$43</c>) or Error (<c>$45</c>, or
+///   its own <see cref="IAtariSioDevice.FailureReply"/>), and a read's data frame straight after it.
 ///  </para>
 ///  <para>
 ///   The device's bytes reach POKEY whole, one each 932 cycles of the NTSC clock (19,200 baud with a start and a stop
@@ -235,12 +235,12 @@ public sealed class AtariSioBus
         Run(data.AsSpan(0, length));
     }
 
-    // Runs the command once its frames are in, and queues Complete or Error and any data frame.
+    // Runs the command once its frames are in, and queues Complete or the device's failure and any data frame.
     private void Run(ReadOnlySpan<byte> data)
     {
         if (_device is not IAtariSioDevice device) { return; }
         (bool success, byte[] result, int cycles) = device.Execute(_commandByte, _aux, data, _bus.Cycles);
-        Reply(_nextFree + CompleteCycles + cycles, success ? (byte)0x43 : (byte)0x45);
+        Reply(_nextFree + CompleteCycles + cycles, success ? (byte)0x43 : device.FailureReply);
         if (result.Length != 0)
         {
             foreach (byte value in result) { Reply(0, value); }

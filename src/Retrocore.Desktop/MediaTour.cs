@@ -1001,7 +1001,7 @@ internal static class MediaTour
         Press(window, Key.OemPlus, KeyModifiers.Control);
         Press(window, Key.OemPlus, KeyModifiers.Control);
         await shot("m04d2-losses-zoomed");
-        Expect(Math.Abs(window.DialogScale - 1.44) < 0.001, "Ctrl+= zooms the media window with its dialog");
+        Expect(Math.Abs(window.DialogScale - 1.5) < 0.001, "Ctrl+= zooms the media window with its dialog");
         Press(window, Key.D0, KeyModifiers.Control);
         Expect(window.DialogScale == 1, "Ctrl+0 puts it back to 100%");
         Press(window, Key.Escape);

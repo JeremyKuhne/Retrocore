@@ -1,4 +1,6 @@
-# Builds Retrocore and runs the .NET suite and debug adapter scripts in parallel. Tests that need external ROM
+# Builds the solution once, then runs the .NET suite from that build in parallel parts (tools/Select-TestPart.mjs).
+# Beside them, one job builds and plays the samples and checks projects, the packaged tool and the extension's grammars,
+# and another runs the other debug adapter scripts. Tests that need external ROM
 # dumps or disks report inconclusive. A separate job runs the extension's editor tests in a pinned VS Code under
 # xvfb, against the Release debug host, which also runs the language servers. Whether fresh clones of a retrocore
 # new project and of the adventure sample build is checked by fresh-clone.yml, run by hand.
@@ -24,9 +26,9 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
-  dotnet-tests:
+  dotnet-build:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       # An empty cache folder, so no test finds external files on the runner by accident.
       RETROCORE_CACHE: ${{ github.workspace }}/cache
@@ -48,39 +50,85 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: Retrocore/extension/package-lock.json
 
       - name: Build
         run: dotnet build Retrocore.slnx -c Release
 
-      - name: Test
-        run: dotnet test Retrocore.slnx -c Release --no-build --logger trx --results-directory "${{ github.workspace }}/test-results"
+      # What the parts need of the build: the test project's output, without most of the other platforms' native
+      # libraries, which are the bulk of it, and the ROM sources the debug host ships, which a test reads there.
+      - name: Pack the tests
+        run: |
+          tar --exclude='runtimes/win*' --exclude='runtimes/osx*' --exclude='runtimes/*x64*' --exclude='runtimes/*x86*' \
+            --exclude='runtimes/linux-arm' --exclude='runtimes/*loongarch64*' --exclude='runtimes/*riscv64*' \
+            -I 'zstd -T0' -cf ../tests.tar.zst artifacts/AnyCPU/Release/Retrocore.Tests \
+            artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Sdk/Roms
+
+      - name: Upload the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-tests-build
+          path: tests.tar.zst
+          compression-level: 0
+          retention-days: 1
 
       - name: Desktop benchmark parity
         run: node tools/Test-DesktopBenchmark.mjs
 
-      - name: Extension tests
-        working-directory: Retrocore/extension
+  dotnet-tests:
+    needs: dotnet-build
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Test step names the number of parts too: change both together.
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      # An empty cache folder, so no test finds external files on the runner by accident.
+      RETROCORE_CACHE: ${{ github.workspace }}/cache
+    defaults:
+      run:
+        working-directory: Retrocore
+    steps:
+      - name: Check out Retrocore
+        uses: actions/checkout@v7
+        with:
+          path: Retrocore
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Retrocore/global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download the tests
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-tests-build
+
+      - name: Unpack the tests
+        run: tar -I zstd -xf ../tests.tar.zst
+
+      - name: Test
         run: |
-          npm ci
-          # Check the committed grammars before compile regenerates them, so a
-          # stale grammar (an *Isa.txt or keyword change not regenerated) fails.
-          npm run check:grammar
-          npm run compile
-          npm run test:grammar
+          node tools/Select-TestPart.mjs ${{ matrix.part }} 4 > ../part.runsettings
+          dotnet test artifacts/AnyCPU/Release/Retrocore.Tests/net11.0/Retrocore.Tests.dll --settings ../part.runsettings --logger trx --results-directory "${{ github.workspace }}/test-results"
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: ${{ github.workspace }}/test-results
           if-no-files-found: ignore
 
   debug-adapter-tests:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       # An empty cache folder, so no test finds external files on the runner by accident.
       RETROCORE_CACHE: ${{ github.workspace }}/cache
@@ -110,6 +158,73 @@ jobs:
         run: |
           mkdir -p artifacts/iie-sample
           dotnet artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll --assemble sample/iie/main.s artifacts/iie-sample/main.bin --dialect ca65 --config sample/iie/link.cfg
+
+      - name: Debug adapter tests
+        run: |
+          node tools/Test-Trs80Dap.mjs
+          node tools/Test-Trs80Model3Dap.mjs
+          node tools/Test-Apple1Dap.mjs
+          node tools/Test-Apple1BasicDap.mjs
+          node tools/Test-PetDap.mjs
+          node tools/Test-PetBasicDap.mjs
+          node tools/Test-Vic20Dap.mjs
+          node tools/Test-Vic20BasicDap.mjs
+          node tools/Test-C64Dap.mjs
+          node tools/Test-C64BasicDap.mjs
+          node tools/Test-C128BasicDap.mjs
+          node tools/Test-C128Dap.mjs
+          node tools/Test-IntegerBasicDap.mjs
+          node tools/Test-Breakpoints.mjs
+          node tools/Test-InterruptHitsDap.mjs
+          node tools/Test-Memory.mjs
+          node tools/Test-IIeDap.mjs
+          node tools/Test-IIPlusDap.mjs
+          node tools/Test-Apple3Dap.mjs
+          node tools/Test-BlockMediaDap.mjs
+          node tools/Test-SoftCardDap.mjs
+          node tools/Test-SoftCard3Dap.mjs
+          node tools/Test-BusinessBasicDap.mjs
+          node tools/Test-CocoDap.mjs
+          node tools/Test-BbcDap.mjs
+          node tools/Test-AltairDap.mjs
+          node tools/Test-ImsaiDap.mjs
+          node tools/Test-Osi400Dap.mjs
+          node tools/Test-Trs80Model100Dap.mjs
+          node tools/Test-Trs80Model100BasicDap.mjs
+          node tools/Test-AtariDap.mjs
+          node tools/Test-ColecoDap.mjs
+          node tools/Test-AppleIIgsDap.mjs
+          node tools/Test-AdamDap.mjs
+
+  sample-tests:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      # An empty cache folder, so no test finds external files on the runner by accident.
+      RETROCORE_CACHE: ${{ github.workspace }}/cache
+    defaults:
+      run:
+        working-directory: Retrocore
+    steps:
+      - name: Check out Retrocore
+        uses: actions/checkout@v7
+        with:
+          path: Retrocore
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Retrocore/global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Retrocore/extension/package-lock.json
+
+      - name: Build
+        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
 
       # The project builds the engine for each of its targets, a game linked into each, after its steps pack both games
       # with the packer; then the reference engine plays each game's transcripts as their .out files show them, and
@@ -196,42 +311,8 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
-      - name: Debug adapter tests
+      - name: Project debug adapter tests
         run: |
-          node tools/Test-Trs80Dap.mjs
-          node tools/Test-Trs80Model3Dap.mjs
-          node tools/Test-Apple1Dap.mjs
-          node tools/Test-Apple1BasicDap.mjs
-          node tools/Test-PetDap.mjs
-          node tools/Test-PetBasicDap.mjs
-          node tools/Test-Vic20Dap.mjs
-          node tools/Test-Vic20BasicDap.mjs
-          node tools/Test-C64Dap.mjs
-          node tools/Test-C64BasicDap.mjs
-          node tools/Test-C128BasicDap.mjs
-          node tools/Test-C128Dap.mjs
-          node tools/Test-IntegerBasicDap.mjs
-          node tools/Test-Breakpoints.mjs
-          node tools/Test-InterruptHitsDap.mjs
-          node tools/Test-Memory.mjs
-          node tools/Test-IIeDap.mjs
-          node tools/Test-IIPlusDap.mjs
-          node tools/Test-Apple3Dap.mjs
-          node tools/Test-BlockMediaDap.mjs
-          node tools/Test-SoftCardDap.mjs
-          node tools/Test-SoftCard3Dap.mjs
-          node tools/Test-BusinessBasicDap.mjs
-          node tools/Test-CocoDap.mjs
-          node tools/Test-BbcDap.mjs
-          node tools/Test-AltairDap.mjs
-          node tools/Test-ImsaiDap.mjs
-          node tools/Test-Osi400Dap.mjs
-          node tools/Test-Trs80Model100Dap.mjs
-          node tools/Test-Trs80Model100BasicDap.mjs
-          node tools/Test-AtariDap.mjs
-          node tools/Test-ColecoDap.mjs
-          node tools/Test-AppleIIgsDap.mjs
-          node tools/Test-AdamDap.mjs
           node tools/Test-AdventureDap.mjs
           node tools/Test-ProjectDap.mjs
           node tools/Test-NewProjectDap.mjs
@@ -251,20 +332,30 @@ jobs:
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-ProjectDap.mjs
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-NewProjectDap.mjs
 
+      - name: Extension tests
+        working-directory: Retrocore/extension
+        run: |
+          npm ci
+          # Check the committed grammars before compile regenerates them, so a
+          # stale grammar (an *Isa.txt or keyword change not regenerated) fails.
+          npm run check:grammar
+          npm run compile
+          npm run test:grammar
+
   # Branch protection requires this check. Run it even if a required test job did not succeed.
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [dotnet-tests, debug-adapter-tests]
+    needs: [dotnet-build, dotnet-tests, debug-adapter-tests, sample-tests]
     if: ${{ always() }}
     steps:
-      - name: Require both test jobs to pass
+      - name: Require every test job to pass
         env:
-          DOTNET_TESTS_RESULT: ${{ needs.dotnet-tests.result }}
-          DEBUG_ADAPTER_TESTS_RESULT: ${{ needs.debug-adapter-tests.result }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
-          if [[ "$DOTNET_TESTS_RESULT" != success || "$DEBUG_ADAPTER_TESTS_RESULT" != success ]]; then
-            echo "::error::Required jobs did not both succeed: dotnet-tests=$DOTNET_TESTS_RESULT, debug-adapter-tests=$DEBUG_ADAPTER_TESTS_RESULT"
+          # One result for each job in needs.
+          if ! jq -e 'length == 4 and all(. == "success")' <<< "$RESULTS"; then
+            echo "::error::Not every required job succeeded."
             exit 1
           fi
 

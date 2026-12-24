@@ -56,7 +56,6 @@ public sealed class Ti99Machine
         Video = new(Console.Bus.Video);
         Cs1Drive = new(Console.Cassette, second: false);
         Cs2Drive = new(Console.Cassette, second: true);
-        Devices = [Cs1Drive, Cs2Drive];
     }
 
     /// <summary>
@@ -113,14 +112,6 @@ public sealed class Ti99Machine
         ConnectPort();
         DiskController = box?.Cards.OfType<Ti99DiskCard>().FirstOrDefault();
         Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
-        Devices =
-        [
-            Cs1Drive,
-            Cs2Drive,
-            .. DiskController?.Drives ?? [],
-            .. DiskController?.HardDrives ?? [],
-            .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device)
-        ];
     }
 
     /// <summary>
@@ -183,7 +174,15 @@ public sealed class Ti99Machine
     ///  expansion box has the card, then the RS232 cards' serial ports, by the cards' slots. The cartridge is
     ///  <see cref="Insert"/>'s, and the expansion box <see cref="Attach"/>'s.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; private set; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        Cs1Drive,
+        Cs2Drive,
+        .. DiskController?.Drives ?? [],
+        .. DiskController?.HardDrives ?? [],
+        .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device),
+        .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Printer?.Port.Device).OfType<IDevice>()
+    ];
 
     /// <summary>
     ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle. <see cref="Ti99Bus.Trace"/> lists

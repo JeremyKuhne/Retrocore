@@ -4,6 +4,8 @@
 
 using Avalonia.Input;
 using Retrocore.Hosting;
+using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -23,14 +25,14 @@ namespace Retrocore.Desktop;
 internal sealed class DesktopSettings
 {
     /// <summary>
-    ///  The fewest zoom steps: 1.2 to the -3, about 58%.
+    ///  The least zoom, in percent.
     /// </summary>
-    internal const int MinimumZoom = -3;
+    internal const int MinimumZoom = 50;
 
     /// <summary>
-    ///  The most zoom steps: 1.2 to the 6, about 300%.
+    ///  The most zoom, in percent.
     /// </summary>
-    internal const int MaximumZoom = 6;
+    internal const int MaximumZoom = 300;
 
     /// <summary>
     ///  The least opaque the side pane can be, in percent.
@@ -60,31 +62,56 @@ internal sealed class DesktopSettings
     internal string ThemeName { get; set; }
 
     /// <summary>
-    ///  Gets or sets the zoom, in VS Code's steps of 20%: 0 is 100%.
+    ///  Gets or sets the zoom, in percent.
     /// </summary>
     internal int Zoom { get; set; }
 
     /// <summary>
-    ///  Gets the level a key pressed with Ctrl zooms to: = or + in, - out and 0 to 100%. Ctrl with Alt is AltGr, which
+    ///  Gets the zooms offered, in percent, which the keys and the mouse wheel step through.
+    /// </summary>
+    internal static ImmutableArray<int> Zooms { get; } = [MinimumZoom, 75, 100, 125, 150, 175, 200, 250, MaximumZoom];
+
+    /// <summary>
+    ///  Gets the next zoom offered from the one now, which may be between two of them.
+    /// </summary>
+    /// <param name="larger">Whether to zoom in, not out.</param>
+    /// <returns>The zoom, in percent; the one now at the last.</returns>
+    internal int NextZoom(bool larger) => larger
+        ? Zooms.FirstOrDefault(zoom => zoom > Zoom, Zoom)
+        : Zooms.LastOrDefault(zoom => zoom < Zoom, Zoom);
+
+    /// <summary>
+    ///  Reads a zoom as typed, with or without its percent sign.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The zoom in percent, within the least and the most, or null when the text is not a number.</returns>
+    internal static int? ReadZoom(string? text) =>
+        double.TryParse(text?.Replace("%", "", StringComparison.Ordinal), NumberStyles.Float, CultureInfo.CurrentCulture, out double percent)
+            && double.IsFinite(percent)
+                ? (int)Math.Round(Math.Clamp(percent, MinimumZoom, MaximumZoom))
+                : null;
+
+    /// <summary>
+    ///  Gets the zoom a key pressed with Ctrl goes to: = or + in, - out and 0 to 100%. Ctrl with Alt is AltGr, which
     ///  types characters on these keys on some keyboards.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="modifiers">The modifiers held.</param>
-    /// <returns>The level, which may be past the least or the most; or null when the key does not zoom.</returns>
+    /// <returns>The zoom, in percent, or null when the key does not zoom.</returns>
     internal int? ZoomFor(Key key, KeyModifiers modifiers) => (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) != KeyModifiers.Control
         ? null
         : key switch
         {
-            Key.OemPlus or Key.Add => Zoom + 1,
-            Key.OemMinus or Key.Subtract => Zoom - 1,
-            Key.D0 or Key.NumPad0 => 0,
+            Key.OemPlus or Key.Add => NextZoom(larger: true),
+            Key.OemMinus or Key.Subtract => NextZoom(larger: false),
+            Key.D0 or Key.NumPad0 => 100,
             _ => null,
         };
 
     /// <summary>
-    ///  Gets the zoom as a scale, 1.2 to the power of <see cref="Zoom"/>.
+    ///  Gets the zoom as a scale.
     /// </summary>
-    internal double Scale => Math.Pow(1.2, Zoom);
+    internal double Scale => Zoom / 100.0;
 
     /// <summary>
     ///  Gets or sets how opaque the side pane's background is, in percent, from
@@ -139,7 +166,7 @@ internal sealed class DesktopSettings
     internal static DesktopSettings Load(string? path)
     {
         string theme = "system";
-        int zoom = 0;
+        int zoom = 100;
         int paneOpacity = DefaultPaneOpacity;
         int volume = 100;
         bool controllers = true;
@@ -153,9 +180,9 @@ internal sealed class DesktopSettings
             }
 
             // A number that is not a whole one in range, such as 1.5, keeps the default.
-            if (desktop["zoom"] is JsonValue zoomValue && zoomValue.TryGetValue(out int zoomLevel))
+            if (desktop["zoom"] is JsonValue zoomValue && zoomValue.TryGetValue(out int zoomPercent))
             {
-                zoom = zoomLevel;
+                zoom = zoomPercent;
             }
 
             if (desktop["paneOpacity"] is JsonValue opacityValue && opacityValue.TryGetValue(out int opacity))

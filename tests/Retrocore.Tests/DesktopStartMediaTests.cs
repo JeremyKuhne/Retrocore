@@ -171,6 +171,47 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("Model I", model1, printer, "mx80")
             .Should().Be("Model I has no Expansion Interface, whose port a printer needs.");
 
+        // A Color Computer's serial port has one cable.
+        JsonObject coco = MachineCatalog.Configuration(Machine("coco2"));
+        MachineChoice cocoPrinter = Machine("coco2").Choices.Single(choice => choice.Option == "printer");
+        MachineCatalog.Refusal("CoCo", coco, cocoPrinter, "mx80").Should().BeNull();
+        coco["serialCable"] = "line";
+        MachineCatalog.Refusal("CoCo", coco, cocoPrinter, "none").Should().BeNull();
+        MachineCatalog.Refusal("CoCo", coco, cocoPrinter, "mx80")
+            .Should().Be("CoCo has a line's cable on its serial port, and a printer needs a printer's cable.");
+
+        // A TI-99/4A's printer brings the RS232 card, and its own settings go with it.
+        CatalogMachine ti = Machine("ti99-4a");
+        MachineChoice rs232 = ti.Choices.Single(choice => choice.Option == "rs232Card");
+        MachineChoice serialPrinter = ti.Choices.Single(choice => choice.Option == "printer");
+        MachineChoice speed = ti.Choices.Single(choice => choice.Option == "printerSpeed");
+        JsonObject without = MachineCatalog.Configuration(ti);
+        without["rs232Card"] = false;
+        JsonObject printing = MachineCatalog.WithSetting(without, serialPrinter, "fx80");
+        printing.ContainsKey("rs232Card").Should().BeFalse();
+        MachineCatalog.Value(rs232, printing).Should().Be(expected: true);
+        MachineCatalog.Refusal("TI", printing, rs232, value: false)
+            .Should().Be("TI has a printer, so it keeps its RS232 card.");
+
+        printing = MachineCatalog.WithSetting(printing, speed, "full");
+        MachineCatalog.HasPrinter(printing).Should().BeTrue();
+        speed.NeedsPrinter.Should().BeTrue();
+        printing = MachineCatalog.WithSetting(printing, serialPrinter, "none");
+        MachineCatalog.HasPrinter(printing).Should().BeFalse();
+        printing.ContainsKey("printerSpeed").Should().BeFalse();
+
+        // A Grappler+'s own printer keeps them.
+        CatalogMachine gs = Machine("apple2gs");
+        MachineChoice port = gs.Choices.Single(choice => choice.Option == "printer");
+        JsonObject cards = MachineCatalog.Configuration(gs);
+        cards["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 1, ["printer"] = "mx80" });
+        cards["printer"] = "fx80";
+        cards["printerSpeed"] = "full";
+        cards = MachineCatalog.WithSetting(cards, port, "none");
+        cards.ContainsKey("printer").Should().BeFalse();
+        cards.ContainsKey("printerSpeed").Should().BeTrue();
+        MachineCatalog.HasPrinter(cards).Should().BeTrue();
+
         // The console's own 32K serves the card too.
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
         JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");

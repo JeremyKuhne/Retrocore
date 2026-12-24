@@ -28,12 +28,6 @@ public sealed partial class Trs80Bus : IBus<ushort, byte>, IPortBus<ushort, byte
     private const ushort VideoStart = 0x3C00;
     private const ushort RamStart = 0x4000;
 
-    // The printer's status, whose other bits read 0. Bits 5 and 4 are set for a printer that is selected and has no fault.
-    private const byte PrinterBusy = 0x80;
-    private const byte PrinterPaperOut = 0x40;
-    private const byte PrinterSelected = 0x20;
-    private const byte PrinterWorks = 0x10;
-
     private readonly byte[] _rom;
     private readonly byte[] _ram;
     private readonly int _romEnd;
@@ -120,7 +114,7 @@ public sealed partial class Trs80Bus : IBus<ushort, byte>, IPortBus<ushort, byte
             return latch;
         }
 
-        if (address is >= PrinterAddress and < Controller) { return PrinterStatus(); }
+        if (address is >= PrinterAddress and < Controller) { return Trs80PrinterStatus.Read(PrinterPort.Lines); }
         return _controller && address < Controller + 4 ? Disks.Read(address - Controller) : (byte)0xFF;
     }
 
@@ -255,16 +249,6 @@ public sealed partial class Trs80Bus : IBus<ushort, byte>, IPortBus<ushort, byte
 
         if (_controller) { Disks.Tick(); }
         PrinterPort.Advance(1);
-    }
-
-    private byte PrinterStatus()
-    {
-        PrinterLines lines = PrinterPort.Lines;
-        int status = (lines & PrinterLines.Busy) != 0 ? PrinterBusy : 0;
-        if ((lines & PrinterLines.PaperOut) != 0) { status |= PrinterPaperOut; }
-        if ((lines & PrinterLines.Selected) != 0) { status |= PrinterSelected; }
-        if ((lines & PrinterLines.Fault) == 0) { status |= PrinterWorks; }
-        return (byte)status;
     }
 
     private byte Latch() => (byte)((_clock ? 0x80 : 0) | (_controller && Disks.InterruptRequest ? 0x40 : 0));

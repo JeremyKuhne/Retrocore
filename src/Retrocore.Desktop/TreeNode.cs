@@ -125,7 +125,7 @@ internal sealed class TreeNode
     ///  them in a group of its own.
     /// </summary>
     internal IReadOnlyList<IReadOnlyList<TreeAction>> AllActions =>
-        [[.. Inline.Where(action => !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
+        [[.. Inline.Where(action => !action.OpensMenu && !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
 
     /// <summary>
     ///  Gets the row's context menu, in groups separated by lines.

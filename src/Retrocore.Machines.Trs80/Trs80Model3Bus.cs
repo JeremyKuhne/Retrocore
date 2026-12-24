@@ -33,7 +33,6 @@ namespace Retrocore.Machines.Trs80;
 /// </remarks>
 public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
-    private const byte PrinterIdle = 0x30;
     private const byte ClockInterrupt = 0x04;
     private const byte CassetteRiseInterrupt = 0x01;
     private const byte CassetteFallInterrupt = 0x02;
@@ -131,11 +130,15 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public WesternDigitalFloppyDiskController Disks { get; }
 
     /// <summary>
-    ///  Gets the printer, which takes a write to <c>$37E8</c> or ports <c>$F8</c>-<c>$FB</c>.
+    ///  Gets the printer port, which takes a write to <c>$37E8</c> or ports <c>$F8</c>-<c>$FB</c>.
     /// </summary>
-    public OutputDevice Printer { get; } = OutputDevice.Printer(
-        "Centronics parallel printer",
-        "The printer port: $37E8 and ports $F8-$FB");
+    public ParallelPort PrinterPort { get; } =
+        new(Trs80Model3Timing.ClockHertz, "The printer port: $37E8 and ports $F8-$FB");
+
+    /// <summary>
+    ///  Gets the printer.
+    /// </summary>
+    public OutputDevice Printer => PrinterPort.Device;
 
     /// <summary>
     ///  Gets whether the Model 4 runs at 4 MHz (port <c>$EC</c> bit 6).
@@ -206,7 +209,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             case Trs80Model3MemoryArea.Rom:
                 return address < _rom.Length ? _rom[address] : (byte)0xFF;
             case Trs80Model3MemoryArea.Printer:
-                return PrinterIdle;
+                return Trs80PrinterStatus.Read(PrinterPort.Lines);
             case Trs80Model3MemoryArea.Keyboard:
                 return Keyboard.Read(address);
             case Trs80Model3MemoryArea.Video:
@@ -237,7 +240,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
 
         if (Area(address) == Trs80Model3MemoryArea.Video) { Video.Write(VideoOffset(address), value); }
-        else if (Area(address) == Trs80Model3MemoryArea.Printer) { Printer.Send(value); }
+        else if (Area(address) == Trs80Model3MemoryArea.Printer) { PrinterPort.Strobe(value); }
     }
 
     /// <summary>
@@ -299,7 +302,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             case >= 0xF0 and <= 0xF3:
                 return _controller ? Disks.Read(low - 0xF0) : (byte)0xFF;
             case >= 0xF8 and <= 0xFB:
-                return PrinterIdle;
+                return Trs80PrinterStatus.Read(PrinterPort.Lines);
             case >= 0xFC:
                 return ReadCassette();
             default:
@@ -346,7 +349,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 DriveSelect(value);
                 break;
             case >= 0xF8 and <= 0xFB:
-                Printer.Send(value);
+                PrinterPort.Strobe(value);
                 break;
             case >= 0xFC:
                 if (_model4P) { Speaker = (value & 1) != 0; }
@@ -376,6 +379,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Video.Tick();
         Keyboard.Tick();
+        PrinterPort.Advance(1);
         if (_resetLatched > 0) { _resetLatched--; }
         if (!_model4P)
         {

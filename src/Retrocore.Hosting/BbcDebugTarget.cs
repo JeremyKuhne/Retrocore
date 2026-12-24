@@ -400,7 +400,8 @@ internal sealed partial class BbcDebugTarget
                 "Disk interface",
                 _machine.Bus.DiskController is not null ? "Intel 8271, two drives" : "none",
                 "The launch's diskInterface option, on by default on the Model B.",
-                _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null)
+                _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null),
+            .. _machine.Bus.PrinterPort is { } port ? (HardwareRow[])[LaunchPrinter.Row(port)] : []
         ];
     }
 

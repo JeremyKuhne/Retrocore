@@ -301,12 +301,13 @@ each bit in a loop at the rate in `LPTBTD` (`$95-$96`): 600 baud from power on (
 bit is a 0 is dropped. Color BASIC 1.0 sends seven data bits, so a receiver of eight sees bit 7 set. The characters go
 to the `serial` device's file (Record).
 
-What PB0 reads is the cable's (`serialCable`). `printer`, the default, is a serial printer's busy line, always ready
-(0): Color BASIC waits for it after each character (1.2 and later before each one too), so with nothing there BASIC
-would wait for ever, as the real machine does. `line` is another computer's or a modem's data, idle at a mark:
-characters given to the port's `Receive` (its `ISerialLine`) arrive as start, data and stop bits at `serialBaud`, for a
-6809 loop that samples PB0 to read. On the CoCo 3, each fall of PB0 (a start bit) raises the GIME's serial interrupt
-(EI2, bit 2 of `$FF92` and `$FF93`). The carrier detect pin, PIA 1's CA1, is not driven.
+What PB0 reads is the cable's (`serialCable`). `printer`, the default, is a serial printer's busy line, ready
+(0) with no printer there: Color BASIC waits for it after each character (1.2 and later before each one too), so on a
+real machine with nothing there it waits for ever. The launch's `printer` puts an Epson there, whose busy line it then
+is ([Printers.md](Printers.md)). `line` is another computer's or a modem's data, idle at a mark: characters given to the
+port's `Receive` (its `ISerialLine`) arrive as start, data and stop bits at `serialBaud`, for a 6809 loop that samples
+PB0 to read. On the CoCo 3, each fall of PB0 (a start bit) raises the GIME's serial interrupt (EI2, bit 2 of `$FF92` and
+`$FF93`). The carrier detect pin, PIA 1's CA1, is not driven.
 
 **The Deluxe RS-232 Program Pak** (26-2226, [`CocoRs232Pak`](../src/Retrocore.Machines.Coco/CocoRs232Pak.cs)), with
 `rs232Pak`, is a 6551 ACIA (the shared [`Acia6551`](../src/Retrocore.Machines.Chips/Acia6551.cs)) with a 1.8432 MHz

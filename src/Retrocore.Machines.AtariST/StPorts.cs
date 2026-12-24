@@ -14,9 +14,9 @@ namespace Retrocore.Machines.AtariST;
 /// <remarks>
 ///  <para>
 ///   The printer takes the sound chip's port B when port A's bit 5, <c>STROBE</c>, falls, and its <c>BUSY</c> is the
-///   68901's bit 0 [1, section 5.3]. The one here is always on and never busy. TOS makes port A
-///   an output before it writes it, which drops the strobe for a moment at every start; a printer takes a 0 then, and
-///   prints nothing for it, so that one is left out here.
+///   68901's bit 0 [1, section 5.3], the only line that it answers on. TOS makes port A an output before it writes it,
+///   which drops the strobe for a moment at every start; a printer takes a 0 then, and prints nothing for it, so that
+///   one is left out here.
 ///  </para>
 ///  <para>
 ///   The RS-232 port is the 68901's serial port, at the rate its timer D gives. The device there is taken as ready:
@@ -54,9 +54,14 @@ public sealed class StPorts
     }
 
     /// <summary>
+    ///  Gets the printer port.
+    /// </summary>
+    public ParallelPort PrinterPort { get; } = new((long)StMachine.ClocksPerSecond, "the YM2149's port B");
+
+    /// <summary>
     ///  Gets the printer, which the host sends to a file.
     /// </summary>
-    public OutputDevice Printer { get; } = OutputDevice.Printer("Centronics parallel printer", "the YM2149's port B");
+    public OutputDevice Printer => PrinterPort.Device;
 
     /// <summary>
     ///  Gets the RS-232 port's output, which the host sends to a file.
@@ -87,7 +92,7 @@ public sealed class StPorts
     internal void PortsChanged(Ay38910 chip)
     {
         bool strobe = (chip.PortA & Strobe) != 0;
-        if (_strobe && !strobe && _driven) { Printer.Send(chip.PortB); }
+        if (_strobe && !strobe && _driven) { PrinterPort.Strobe(chip.PortB); }
         _strobe = strobe;
         _driven = chip.PortAIsOutput;
     }

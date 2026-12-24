@@ -55,8 +55,6 @@ public sealed partial class Trs80Machine
         }
 
         Drives = drives;
-
-        Devices = configuration.ExpansionInterface ? [Cassette, .. Drives, Bus.Printer] : [Cassette, .. Drives];
     }
 
     // The Expansion Interface's drives, by the controller and doubler it has.
@@ -93,7 +91,8 @@ public sealed partial class Trs80Machine
     public IReadOnlyList<FloppyDrive> Drives { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+        Configuration.ExpansionInterface ? [Cassette, .. Drives, Bus.Printer] : [Cassette, .. Drives];
 
     /// <summary>
     ///  Gets the configuration.

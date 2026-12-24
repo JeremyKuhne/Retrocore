@@ -69,7 +69,7 @@ public sealed partial class ImageWriter
 
     private readonly long _ticksPerSecond;
     private readonly Queue<byte> _buffer = new(BufferSize);
-    private readonly ImageWriterPaper _paper;
+    private readonly PrinterPaper _paper;
 
     private long _now;
     private long _busyUntil;
@@ -101,7 +101,8 @@ public sealed partial class ImageWriter
                 Operations = MediaOperations.Record | MediaOperations.Eject
             });
 
-        _paper = new(Device);
+        PdfPageOutput pages = new(Device);
+        _paper = new(ImageWriterPaper.Format, ImageWriterPaper.Start, ImageWriterPaper.Wires, pages.AddSheet);
         ResetForm();
         RestoreSettings();
     }

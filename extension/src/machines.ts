@@ -2375,18 +2375,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
     },
-    // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
-    // TI BASIC, and no project targets it.
+    // No project targets the 99/4.
     {
         id: "ti99-4",
         label: "TI-99/4",
-        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+        detail: "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
         configuration: { machine: "ti99-4a", model: "99-4" },
         diskFormats: ["dsk", "dmk"],
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
-        basicDialects: [],
+        basicDialects: ["tibasic", "tiextendedbasic"],
+        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]

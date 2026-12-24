@@ -97,12 +97,16 @@ internal sealed partial class Ti99DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second, and a file
-    ///   that names neither BASIC runs in the cartridge's; the title screen takes any key.
+    ///   TI BASIC is always the menu's first item, and Extended BASIC's cartridge the second, or on the 99/4 the third,
+    ///   after Equation Calculator. A file that names neither BASIC runs in the cartridge's; the title screen takes any
+    ///   key.
     ///  </para>
     /// </remarks>
-    public override char BasicPromptKey(BasicDialect? dialect) =>
-        _hasExtendedBasic && dialect is null or TiExtendedBasicDialect ? '2' : '1';
+    public override char BasicPromptKey(BasicDialect? dialect)
+    {
+        if (!_hasExtendedBasic || dialect is not (null or TiExtendedBasicDialect)) { return '1'; }
+        return _model == Ti99Model.Ti994 ? '3' : '2';
+    }
 
     /// <inheritdoc/>
     public override bool BasicRomInMemory => true;
@@ -311,7 +315,7 @@ internal sealed partial class Ti99DebugTarget
     {
         string source = Path.Join(Ti99SdkModules.SourceDirectory(directory), Ti99SdkModules.BasicSource);
         if (!File.Exists(source)) { return; }
-        AssemblyResult basic = Ti99SdkModules.AssembleBasic(source);
+        AssemblyResult basic = Ti99SdkModules.AssembleBasic(source, _model);
         ReadOnlySpan<byte> image = basic.Sections[0].Bytes.Span;
         const int Second = Ti99SdkModules.BasicSecondStart - Ti99SdkModules.BasicStart;
         if (!image[..Ti99SdkModules.GromSize].SequenceEqual(_machine.Console.Bus.Groms[1].Contents)

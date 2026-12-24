@@ -1379,8 +1379,8 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  The 99/4 launches from its own dumps, in their folder beside the 99/4A's or alone, and is refused without them, as
-    ///  a PAL console, and with a BASIC program.
+    ///  The 99/4 launches from its own dumps, in their folder beside the 99/4A's or alone, or from the SDK's build, and is
+    ///  refused with a folder without them and as a PAL console.
     /// </summary>
     [TestMethod]
     public void LaunchesTheOriginalConsole()
@@ -1404,12 +1404,24 @@ public class Ti99DebugTargetTests
 
             Action launch = () => Ti99DebugTarget.Launch(Arguments());
             launch.Should().Throw<ArgumentException>().WithMessage("994_rom_hb.u610 is missing; romDirectory needs*ti99_4 set*");
-            Action build = () => Ti99DebugTarget.Launch(new() { ["model"] = "99-4", ["roms"] = "sdk" });
-            build.Should().Throw<ArgumentException>().WithMessage("The TI-99/4 needs its ROMs, which the SDK can't build*");
+            JsonObject sdk = new()
+            {
+                ["model"] = "99-4",
+                ["roms"] = "sdk",
+                ["sound"] = "off",
+                ["controllers"] = false
+            };
+
+            using (Ti99DebugTarget built = Ti99DebugTarget.Launch(sdk))
+            {
+                built.Machine.Console.Keyboard.IsOriginal.Should().BeTrue();
+                DebugInfo debug = new();
+                built.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99"));
+                debug.Modules.Should().HaveCount(3, "the ROM, GROM 0 and TI BASIC have their sources");
+            }
+
             Action pal = () => Ti99DebugTarget.Launch(Arguments("video", "pal"));
             pal.Should().Throw<ArgumentException>().WithMessage("video pal is*");
-            Action basic = () => Ti99DebugTarget.Launch(Arguments("basic", "a.tibasic.bas"));
-            basic.Should().Throw<ArgumentException>().WithMessage("basic needs*");
 
             string set = Directory.CreateDirectory(Path.Join(folder, "ti99_4")).FullName;
             WriteOriginalRoms(set);
@@ -1497,7 +1509,7 @@ public class Ti99DebugTargetTests
 
             JsonObject args = Arguments(("model", "99-4qi"), ("video", "pal"), ("roms", "sdk"));
             args.Remove("romDirectory");
-            byte[] source = Ti99SdkModules.BuildConsole(qi: true).Groms[0].ToArray();
+            byte[] source = Ti99SdkModules.BuildConsole(model: Ti99Model.Ti994QI).Groms[0].ToArray();
             using (Ti99DebugTarget built = Ti99DebugTarget.Launch(args))
             {
                 built.Machine.Console.Bus.Groms[0].Contents.SequenceEqual(source).Should().BeTrue();

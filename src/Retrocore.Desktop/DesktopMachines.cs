@@ -61,11 +61,6 @@ internal sealed class DesktopMachines
     internal List<string> RecentImages { get; } = [];
 
     /// <summary>
-    ///  Gets the folders the person chose for the ROM files the SDK can't build, the latest first, by full path.
-    /// </summary>
-    internal List<string> RomFolders { get; } = [];
-
-    /// <summary>
     ///  Gets what each machine's drives held last.
     /// </summary>
     internal LastMedia LastMedia { get; } = new();
@@ -114,7 +109,6 @@ internal sealed class DesktopMachines
         }
 
         machines.RecentImages.AddRange(Paths("recentImages").Take(MaximumRecentImages));
-        machines.RomFolders.AddRange(Paths("romFolders"));
 
         machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
@@ -158,7 +152,6 @@ internal sealed class DesktopMachines
             ["machineFile"] = MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
             ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
-            ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),
             ["lastMedia"] = LastMedia.ToJson(),
         };
 

@@ -158,8 +158,8 @@ The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROM
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
 menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
-TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
-no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
+TMS9918 (no bitmap mode) and Equation Calculator in its menu, on MAME's `ti99_4` set or the SDK's build of it. No project
+targets it. SHIFT types its symbols and editing keys, so its keyboard has no
 lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
 bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a `.rpk`
 package or a ROM image, banked when over 8 KB) or with a `.wav` tape
@@ -206,7 +206,7 @@ keypad's Enter fire. The first game controller is joystick 1 too and a second jo
 false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 GPL, the byte code in the GROMs that TI BASIC, the title screen and many cartridges are written in, has a **GPL** thread
-of its own beside the TMS 9900's, when the console's ROM is the 99/4A's: its PC and status byte, its calls, and the console
+of its own beside the TMS 9900's, when the console's ROM is the 99/4A's or the 99/4's: its PC and status byte, its calls, and the console
 GROMs' sources, with breakpoints and steps by its lines. The interpreter in the console ROM runs it, so stepping it runs
 the whole machine until its instruction ends. Its memory references name the GROMs, as `grom:0x2000`; what GPL works on
 is in the processor's memory from `>8300`, so its `@$72` is the byte at `cpu:$8372`.

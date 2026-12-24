@@ -894,7 +894,7 @@ internal static class MachineCatalog
             Options(("machine", "ti99-4a"), ("model", "99-4qi")),
             [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
         new("ti99-4", "TI-99/4",
-            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator, from MAME's ti99_4 set",
+            "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
     ];

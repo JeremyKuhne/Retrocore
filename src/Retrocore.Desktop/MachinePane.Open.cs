@@ -223,7 +223,7 @@ internal sealed partial class MachinePane
     private async Task<StartFileChoice?> PickMachine(string path)
     {
         QuickPickItem<StartFileChoice>? picked = await _window.Pick(
-            MachineItems(StartFile.Choices(path), RecentMachines(), StartFile.Extension(path), _session.NeedsRoms),
+            MachineItems(StartFile.Choices(path), RecentMachines(), StartFile.Extension(path)),
             $"Open {Path.GetFileName(path)}",
             "Which machine is it for?");
 
@@ -237,13 +237,11 @@ internal sealed partial class MachinePane
     /// <param name="choices">The machines, and what the file is to each.</param>
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <param name="extension">The file's extension, such as <c>rom</c>.</param>
-    /// <param name="needsRoms">Whether a machine needs ROM files that aren't there.</param>
     /// <returns>The items.</returns>
     internal static IReadOnlyList<QuickPickItem<StartFileChoice>> MachineItems(
         IReadOnlyList<StartFileChoice> choices,
         IReadOnlyList<CatalogMachine> recent,
-        string extension,
-        Func<CatalogMachine, bool> needsRoms)
+        string extension)
     {
         StartFileChoice[] lately = [.. recent.Distinct().SelectMany(machine => choices.Where(choice => choice.Machine == machine))];
         StartFileChoice[] others = [.. choices.Except(lately)];
@@ -274,7 +272,7 @@ internal sealed partial class MachinePane
                 StartKind.Tape => "as a tape",
                 StartKind.Cartridge => "as a cartridge",
                 _ => "as a program",
-            } + (needsRoms(choice.Machine) ? ", needs ROMs" : ""),
+            },
             Detail = choice.Machine.Detail,
             Group = group,
             Value = choice,
@@ -287,7 +285,7 @@ internal sealed partial class MachinePane
         if (!await SavedForMachine(path)) { return; }
         JsonObject? configuration = null;
         Try(() => configuration = StartFile.Configuration(choice, path));
-        if (configuration is null || !await RomsFor(configuration)) { return; }
+        if (configuration is null) { return; }
         bool started = false;
         await Release("starting another machine", () =>
         {

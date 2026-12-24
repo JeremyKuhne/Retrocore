@@ -124,21 +124,13 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    /// <param name="romFolder">A folder to take the machine's ROM files from, or null for where a launch looks.</param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, string? romFolder = null)
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null)
     {
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
-
-        // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
-        if (romFolder is not null)
-        {
-            launch = (JsonObject)launch.DeepClone();
-            launch["romDirectory"] = romFolder;
-        }
 
         if (recoveryId is not null)
         {

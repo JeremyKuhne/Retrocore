@@ -105,6 +105,7 @@ internal partial class TiBasicDialect
     internal const int EntrySize = 4;
 
     // MakeRoom keeps 64 bytes from the value stack's start, but doesn't count a new text's length byte.
+    // This is the 99/4A's start. The 99/4's is 256 bytes lower, so a program that only fits there is refused.
     private const int LowestProgram = 0x06F8 + 64 - 1;
 
     /// <summary>

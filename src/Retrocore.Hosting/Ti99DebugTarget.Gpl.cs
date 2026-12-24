@@ -61,7 +61,7 @@ internal sealed partial class Ti99DebugTarget
             _banks = [gpl.Bank];
         }
 
-        Ti99SdkModules.AddMonitor(debug, directory, _machine.Console.Bus.Groms[0].Contents);
+        Ti99SdkModules.AddMonitor(debug, directory, _machine.Console.Bus.Groms[0].Contents, _model);
         AddBasic(debug, directory, rom);
         AddExtendedBasic(rom);
     }

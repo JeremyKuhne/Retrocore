@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 ;
-; TI-99/4A console GROM 0: the title screen, the menu, the functions of floating point, and the cassette's routines
+; TI-99/4A and TI-99/4 console GROM 0: the title screen, the menu, the functions of floating point, and the cassette's
+; routines
 ;
 ;; The first of the console's three GROMs, G$0000-$17FF, in GPL. The console ROM's interpreter starts it at <PowerUp>
 ;; with a reset, and it has what every program can use: the table of entries at <MonitorEntries>, the character sets,
@@ -21,15 +22,25 @@
 ;; The names are TI's where its documents give one (the GPL Programmer's Guide, and the Editor/Assembler manual,
 ;; section 16.2.2), as `Also:` lines, and otherwise our own, from what the code does.
 ;;
-;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the GROM.
+;; <TI99_4> 1 gives the GROM of the TI-99/4 of 1979. It has no lower case and no list of the character sets, its menu
+;; takes programs only from GROM, and it has the Equation Calculator. <QI> 1 gives the 99/4QI's.
+;;
+;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to each console's GROM.
 
 .cpu GPL
+
+.ifndef TI99_4
+;; 1 assembles the TI-99/4's GROM 0, 0 (the default) the TI-99/4A's.
+TI99_4 = 0
+.endif
+.assert (TI99_4 = 0) | (TI99_4 = 1), "TI99_4 is 0 or 1."
 
 .ifndef QI
 ;; 1 assembles the 99/4QI's GROM 0, 0 (the default) the 99/4A's.
 QI = 0
 .endif
 .assert (QI = 0) | (QI = 1), "QI is 0 or 1."
+.assert (QI = 0) | (TI99_4 = 0), "The 99/4QI is a TI-99/4A."
 
 .org $0000
 
@@ -169,8 +180,16 @@ ComparedByte = $58
 RomItem = $58
 HeaderByte = $59
 
-; The menu's: the stack's first item, for which the search starts again, and the chosen program's kind, 0 for GROM.
+;; For the TI-99/4's menu, how many keyboards have a key down.
+KeysFound = $59
+
+; The menu's: the stack's first item, for which the search starts again, and on the TI-99/4A the chosen program's kind,
+; 0 for GROM.
+.if TI99_4
+FirstMenuItem = $00
+.else
 FirstMenuItem = $02
+.endif
 ProgramKind = $78
 
 ; The character sets' loaders' place in GROM, and how many characters are left.
@@ -242,7 +261,12 @@ ScreenColumn = $7F
 
 ;; Where the subroutine stack starts: its first word is the address of the program that the menu starts.
 ProgramStart = $80
+.if TI99_4
+;; The four handsets' keys and joysticks, a word each.
+HandsetStates = $C2
+.else
 InterruptFlags = $C2
+.endif
 SoundTimer = $CE
 
 ;; The peripheral or the GROM base where a search goes on, 0 to start.
@@ -255,6 +279,9 @@ GromBase = $FB
 
 ;; R14's low byte.
 InterpreterFlags = $FD
+
+;; R15, the VDP's port that takes an address.
+VdpPort = $FE
 
 ;; The sound chip's port.
 SoundPort = $100
@@ -347,15 +374,26 @@ THEN_NOTHING = $FE
 
 ; The entries of TI BASIC's GROMs which this one uses.
 BasicStart = $2010
+.if TI99_4
+BasicWarning = $2864
+BasicError = $2866
+BasicPabSpace = $285C
+BasicToken = $37AC
+.else
 BasicWarning = $284C
 BasicError = $284E
 BasicPabSpace = $2844
 BasicToken = $37B4
+.endif
 BasicStringSpace = $4D12
 
 ;; The header that every GROM can start with: $AA, a version, and the lists of what it has.
 GromHeader:
+.if TI99_4
+    .byte $AA, 1, 0, 0
+.else
     .byte $AA, 2, 0, 0
+.endif
     .dbyt 0, 0                              ; power-up routines and programs, none
     .dbyt Cassette1, MessageItem            ; devices and subprograms
     .dbyt 0, 0
@@ -463,6 +501,7 @@ GromHeader:
 Unused0045:
     .byte $60, $0D, $00, $11, $00
 
+.if TI99_4 = 0
 ;; <LoadLowerCase>.
 .proc LowerCaseEntry
     BR LoadLowerCase
@@ -473,9 +512,15 @@ CharacterSets:
     .dbyt TitleSet
     .dbyt SmallCapitals
     .dbyt LowerCase
+.endif
 
 ;; The console's reset: turns off the sound, sets the CRU, the VDP and memory, and shows the title screen until a key.
 .proc PowerUp
+.if TI99_4
+    ; The interpreter's registers: R15, the VDP's port for addresses, and R14, its flags
+    DST $8C02,@VdpPort
+    DST $0100,@InterpreterFlags-1
+.endif
     DCLR @SoundTimer
 
     ; The Speech Synthesizer is reset
@@ -489,29 +534,48 @@ CharacterSets:
 
     ; The stacks are empty, and the scratchpad 0
     DST $FF7E,@DataStack
+.if TI99_4
+    MOVE 7,ROM(DefaultRegisters),VDP(1)
+.else
     MOVE 8,ROM(DefaultRegisters),VDP(0)
+.endif
     CLR @Scratchpad
     MOVE 113,@Scratchpad,@Scratchpad+1
     MOVE 62,@Scratchpad,@ProgramStart+2
     MOVE 11,@Scratchpad,@KeyboardNumber
 .if QI
     MOVE 22,@Scratchpad,@InterruptFlags
+.elseif TI99_4
+    MOVE 8,@Scratchpad,@HandsetStates
 .else
     MOVE 8,@Scratchpad,@InterruptFlags
 .endif
 
+.if TI99_4
+    ; The TMS 9901's output 16, the answer to the remote handsets, is 0
+    DST $1001,@CruBase+1
+    IO @CruBase,WRITE_CRU
+.else
     ; The TMS 9901's outputs and masks 3 to 10 are 0, as is the reserved output 16
     DST $308,@CruBase+1
     IO @CruBase,WRITE_CRU
     DST $1001,@CruBase+1
     IO @CruBase,WRITE_CRU
+.endif
 
     ; The cassette's sound off, by output 24
     ST 24,@CruBase+1
     IO @CruBase,WRITE_CRU
 
+.if TI99_4
+    ; Interrupts 12, the remote handsets', 2, the VDP's, and 1, the peripherals'
+    INV @Scratchpad
+    ST 12,@CruBase+1
+    IO @CruBase,WRITE_CRU
+.else
     ; Interrupts 2, the VDP's, and 1, the peripherals'
     INV @Scratchpad
+.endif
     ST 2,@CruBase+1
     IO @CruBase,WRITE_CRU
     ST 1,@CruBase+1
@@ -557,6 +621,14 @@ CharacterSets:
 .proc ShowTitle
     ALL ' '
 
+.if TI99_4
+    NextKeyboard:
+    ; Forgets each keyboard's last key
+    SCAN
+    INC @KeyboardNumber
+    CEQ 6,@KeyboardNumber
+    BR NextKeyboard
+.else
     ; Forgets each keyboard's last key
     ST 5,@ScannedKeyboard
 
@@ -565,6 +637,7 @@ CharacterSets:
     SCAN
     DEC @ScannedKeyboard
     BR NextKeyboard
+.endif
     DCLR @ScreenRow
 
     NextBarRow:
@@ -651,9 +724,9 @@ CharacterSets:
     SCAN
     BR WaitForKey
 
-    ;; Lists the programs in the cartridge's ROM and the GROMs, or on the 99/4QI only the GROMs' (so what follows for a
-    ;; program in ROM never runs there). This is also the program REVIEW MODULE LIBRARY, which shows
-    ;; those of the next set of GROMs.
+    ;; Lists the programs in the cartridge's ROM and the GROMs, or on the 99/4 and the 99/4QI only the GROMs' (so what
+    ;; follows for a program in ROM never runs on the latter). This is also the program REVIEW MODULE LIBRARY, which
+    ;; shows those of the next set of GROMs.
     ShowMenu:
     CALL PlayAcceptTone
     ALL ' '
@@ -687,14 +760,16 @@ CharacterSets:
 
     HasMoreSets:
     ; They differ, so there is more than one: REVIEW MODULE LIBRARY is the first on the stack, and the menu's last item
+.if TI99_4 = 0
     INCT @DataStack
     DCLR *DataStack
+.endif
     INCT @DataStack
     DST ReviewItem,*DataStack
     INC @DsrMatches
 
     FindInRom:
-.if QI = 0
+.if (QI = 0) & (TI99_4 = 0)
     ; The programs in the cartridge's ROM, each with $FFFF before it
     CEQ $AA,@CartridgeRom
     BR NextGromProgram
@@ -713,12 +788,18 @@ CharacterSets:
 .endif
 
     NextGromProgram:
+.if TI99_4
+    ; The programs in GROM: the search puts each one's item on the stack, and counts it
+    XML SEARCH_GROMS
+    BS NextGromProgram
+.else
     ; Those in GROM, each with 0
     INCT @DataStack
     DCLR *DataStack
     XML SEARCH_GROMS
     BS NextGromProgram
     DECT @DataStack
+.endif
 
     ; Sets of GROMs without a header at G$6000 are passed over
     DCEQ ReviewItem,@FirstMenuItem
@@ -761,6 +842,15 @@ CharacterSets:
     MOVE 3,ROM(ForText),RAM(@MenuPlace)
     DADD 4,@MenuPlace
     DST *DataStack,@MenuName
+.if TI99_4
+    DADD 4,@MenuName
+    MOVE 1,ROM(0(MenuName)),@KeyCode
+    DINC @MenuName
+    CLR @KeyboardNumber                     ; with <KeyCode> the name's length, in a word
+    MOVE @KeyboardNumber,ROM(0(MenuName)),RAM(@MenuPlace)
+    DADD 2*SCREEN_COLUMNS-6,@MenuPlace
+    DECT @DataStack
+.else
     DECT @DataStack
     DST *DataStack,@MenuKind
     DECT @DataStack
@@ -780,6 +870,7 @@ CharacterSets:
 
     NextRow:
     DADD 2*SCREEN_COLUMNS-6,@MenuPlace
+.endif
     CGE 0,@DataStack
     BS NextItem
 
@@ -789,8 +880,52 @@ CharacterSets:
 
     WaitForChoice:
     MOVE 1,ROM(ScreenOn),VDP(1)
+
+    FirstKeyboard:
     CLR @KeyboardNumber
 
+.if TI99_4
+    ScanChoice:
+    RAND $FF
+    SCAN
+    BS NewKey
+    INC @KeyboardNumber
+    CEQ 4,@KeyboardNumber
+    BR ScanChoice
+    BR FirstKeyboard
+
+    NewKey:
+    ; A new key somewhere: takes the digit from the keyboard or any of the handsets
+    CLR @KeyboardNumber
+    CLR @KeysFound
+
+    NextHandset:
+    SCAN
+    CEQ $FF,@KeyCode
+    BS NoKey
+    INC @KeysFound
+    CGE '1',@KeyCode
+    BR HandsetKey
+    SUB '1',@KeyCode
+    B TestChoice
+
+    HandsetKey:
+    ; A handset's code for a digit is its number
+    DEC @KeyCode
+
+    TestChoice:
+    CHE @DsrMatches,@KeyCode
+    BR Chosen
+
+    NoKey:
+    INC @KeyboardNumber
+    CGT 5,@KeyboardNumber
+    BR NextHandset
+    CZ @KeysFound
+    BS NewKey
+    CALL PlayBadTone
+    B NewKey
+.else
     ScanChoice:
     RAND $FF
     SCAN
@@ -800,10 +935,20 @@ CharacterSets:
     BR Chosen
     CALL PlayBadTone
     B ScanChoice
+.endif
 
     Chosen:
     CALL PlayAcceptTone
 
+.if TI99_4
+    ; The program's word on the data stack, whose last is the menu's first
+    SUB @KeyCode,@DsrMatches
+    DEC @DsrMatches
+    ADD @DsrMatches,@DsrMatches
+    DST *DsrMatches,@DsrMatches
+    DINCT @DsrMatches
+    MOVE 2,ROM(0(DsrMatches)),@MenuPlace
+.else
     ; The program's two words on the data stack, whose last is the menu's first
     SUB @KeyCode,@DsrMatches
     DEC @DsrMatches
@@ -812,9 +957,13 @@ CharacterSets:
     INCT @DsrMatches
     DST *DsrMatches,@MenuKind
     DINCT @MenuKind
+.endif
 
     ; The stacks are empty, but for the program's address
     DST $9E80,@DataStack
+.if TI99_4
+    DST @MenuPlace,@ProgramStart
+.else
     CZ @ProgramKind
     BS StartInGrom
     DST @CpuMemory(MenuKind),@ProgramStart
@@ -822,6 +971,7 @@ CharacterSets:
 
     StartInGrom:
     MOVE 2,ROM(0(MenuKind)),@ProgramStart
+.endif
 
     ClearMemory:
     ALL ' '
@@ -845,12 +995,14 @@ CharacterSets:
     MOVE 31,RAM(ColorTable),RAM(ColorTable+1)
     DCLR @ProgramStart+2
 
+.if TI99_4 = 0
     ; A program in ROM is machine code
     CZ @ProgramKind
     BS StartProgram
     DECT @SubroutineStack
     DST @ProgramStart,@Scratchpad
     XML RUN_CODE
+.endif
 
     StartProgram:
     RTN
@@ -881,7 +1033,8 @@ CharacterSets:
     RTN
 .endproc
 
-;; Loads the characters 32 to 95, the small capitals, seven bytes each under an empty row.
+;; Loads the characters 32 to 95, the small capitals. <SmallCapitals> leaves out the rows that are empty in all of them:
+;; the first, and the TI-99/4's last.
 ;;
 ;; In: Fac = the address in VDP RAM.
 .proc LoadCapitalSet
@@ -890,14 +1043,22 @@ CharacterSets:
 
     NextCharacter:
     CLR RAM(@Fac)
+.if TI99_4
+    MOVE 6,ROM(0(CharacterSource)),RAM(1(Fac))
+    CLR RAM(7(Fac))
+    DADD 8,@Fac
+    DADD 6,@CharacterSource
+.else
     MOVE 7,ROM(0(CharacterSource)),RAM(1(Fac))
     DADD 8,@Fac
     DADD 7,@CharacterSource
+.endif
     DEC @CharactersLeft
     BR NextCharacter
     RTN
 .endproc
 
+.if TI99_4 = 0
 ;; Loads the characters 96 to 126, the lower case, as <LoadCapitalSet> does.
 ;;
 ;; In: Fac = the address in VDP RAM.
@@ -906,6 +1067,7 @@ CharacterSets:
     ST 31,@CharactersLeft
     B LoadCapitalSet::NextCharacter
 .endproc
+.endif
 
 ;; Starts the tone for correct input.
 .proc PlayAcceptTone
@@ -1018,10 +1180,17 @@ Use16K:
 ScreenOn:
     .byte $60                               ; the screen and its interrupt on
 
+.if TI99_4
+;; The VDP's registers from 1: the screen at $0000, the colors at $0380, the patterns at $0800, the sprites at $0300
+;; and their patterns at $0000. Nothing sets register 0, which the VDP's own reset has made 0.
+DefaultRegisters:
+    .byte $20, $F0, $0E, $F9, $86, $F8, $F7
+.else
 ;; The VDP's registers: the screen at $0000, the colors at $0380, the patterns at $0800, the sprites at $0300 and
 ;; their patterns at $0000.
 DefaultRegisters:
     .byte $00, $20, $F0, $0E, $F9, $86, $F8, $F7
+.endif
 
 ;; The color table's first 32 bytes on the title screen.
 TitleColors:
@@ -1041,7 +1210,9 @@ BadTone:
     .byte 1, $9F, 0
 
 CopyrightText:
-.if QI
+.if TI99_4
+    .byte 10, "1979  "                      ; with the copyright sign
+.elseif QI
     .byte 10, "1983 "                       ; with the copyright sign
 .else
     .byte 10, "1981  "                      ; with the copyright sign
@@ -1123,6 +1294,74 @@ TitleSet:
     .byte $10, $28, $44, $82, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $FC
 
+.if TI99_4
+;; The characters 32 to 95, from their second row to their seventh.
+SmallCapitals:
+    .byte $00, $00, $00, $00, $00, $00
+    .byte $10, $10, $10, $10, $00, $10
+    .byte $28, $28, $00, $00, $00, $00
+    .byte $28, $7C, $28, $28, $7C, $28
+    .byte $38, $54, $30, $18, $54, $38
+    .byte $44, $4C, $18, $30, $64, $44
+    .byte $20, $50, $20, $54, $48, $34
+    .byte $08, $10, $20, $00, $00, $00
+    .byte $08, $10, $10, $10, $10, $08
+    .byte $20, $10, $10, $10, $10, $20
+    .byte $44, $28, $7C, $28, $44, $00
+    .byte $10, $10, $7C, $10, $10, $00
+    .byte $00, $00, $00, $30, $10, $20
+    .byte $00, $00, $7C, $00, $00, $00
+    .byte $00, $00, $00, $00, $30, $30
+    .byte $04, $08, $10, $20, $40, $80
+    .byte $38, $44, $44, $44, $44, $38
+    .byte $10, $30, $10, $10, $10, $38
+    .byte $38, $44, $08, $10, $20, $7C
+    .byte $38, $44, $18, $04, $44, $38
+    .byte $08, $18, $28, $48, $7C, $08
+    .byte $78, $40, $78, $04, $44, $38
+    .byte $38, $40, $78, $44, $44, $38
+    .byte $7C, $04, $08, $10, $20, $20
+    .byte $38, $44, $38, $44, $44, $38
+    .byte $38, $44, $44, $3C, $04, $78
+    .byte $30, $30, $00, $30, $30, $00
+    .byte $30, $30, $00, $30, $10, $20
+    .byte $00, $04, $08, $10, $08, $04
+    .byte $00, $00, $7C, $00, $7C, $00
+    .byte $00, $40, $20, $10, $20, $40
+    .byte $38, $44, $08, $10, $00, $10
+    .byte $38, $44, $54, $58, $40, $3C
+    .byte $38, $44, $44, $7C, $44, $44
+    .byte $78, $44, $78, $44, $44, $78
+    .byte $38, $44, $40, $40, $44, $38
+    .byte $78, $44, $44, $44, $44, $78
+    .byte $7C, $40, $78, $40, $40, $7C
+    .byte $7C, $40, $78, $40, $40, $40
+    .byte $38, $44, $40, $4C, $44, $38
+    .byte $44, $44, $7C, $44, $44, $44
+    .byte $38, $10, $10, $10, $10, $38
+    .byte $04, $04, $04, $04, $44, $38
+    .byte $48, $50, $60, $50, $48, $44
+    .byte $40, $40, $40, $40, $40, $7C
+    .byte $44, $6C, $54, $44, $44, $44
+    .byte $44, $64, $54, $54, $4C, $44
+    .byte $7C, $44, $44, $44, $44, $7C
+    .byte $78, $44, $44, $78, $40, $40
+    .byte $38, $44, $44, $54, $4C, $3C
+    .byte $78, $44, $44, $78, $48, $44
+    .byte $38, $44, $30, $08, $44, $38
+    .byte $7C, $10, $10, $10, $10, $10
+    .byte $44, $44, $44, $44, $44, $38
+    .byte $44, $44, $44, $44, $28, $10
+    .byte $44, $44, $44, $54, $54, $28
+    .byte $44, $28, $10, $10, $28, $44
+    .byte $44, $44, $28, $10, $10, $10
+    .byte $7C, $08, $10, $20, $40, $7C
+    .byte $1C, $10, $10, $10, $10, $1C
+    .byte $80, $40, $20, $10, $08, $04
+    .byte $70, $10, $10, $10, $10, $70
+    .byte $10, $28, $44, $00, $00, $00
+    .byte $00, $00, $00, $00, $00, $7C
+.else
 ;; The characters 32 to 95, from their second row.
 SmallCapitals:
     .byte $00, $00, $00, $00, $00, $00, $00
@@ -1223,6 +1462,7 @@ LowerCase:
     .byte $10, $10, $10, $00, $10, $10, $10
     .byte $30, $08, $08, $04, $08, $08, $30
     .byte $00, $20, $54, $08, $00, $00, $00
+.endif
 
 ForText:
     .byte "FOR"
@@ -1447,7 +1687,11 @@ SignPatterns:
 
     RoundFixed:
     CALL RoundNumber
+.if TI99_4
+    CGT @NameLength,@DecimalExponentLow
+.else
     CGE @NameLength,@DecimalExponentLow
+.endif
     BS TooLong
     CALL CountDigits
     ADD 3,@DigitCount
@@ -2406,11 +2650,18 @@ ReviewItem:
     .dbyt NextPowerUp::ShowMenu
     .byte 21, "REVIEW MODULE LIBRARY"
 
+.if TI99_4
+.include "Ti994Calculator.asm"
+
+Unused138E:
+    .res 2, 0
+.else
 Unused12BF:
 .if QI
     .res 81 + 35, 0
 .else
     .res 81, 0
+.endif
 .endif
 
 ;; The devices CS1 and CS2: the next item, the routine, and the name with its length.
@@ -2884,6 +3135,45 @@ PressCText:
 PressRToRecordText:
     .byte 17, 0, "PRESS R TO RECORD"
 
+.if TI99_4
+;; The console ROM's scan reads these tables. A key's place in its half of the keyboard, with $40 for
+;; the right half, by the keyboard's rows and columns.
+KeyPlaces:
+    .byte $01, $02, $03, $04, $51, $52, $53, $54
+    .byte $05, $06, $07, $08, $4D, $4E, $4F, $50
+    .byte $09, $0A, $0B, $0C, $49, $4A, $4B, $4C
+    .byte $0D, $0E, $0F, $10, $45, $46, $47, $48
+    .byte $11, $12, $13, $14, $41, $42, $43, $44
+
+Unused1784:
+    .byte $FF
+
+;; The keys' codes by their places, for the keyboard's left half and its right half. Place 0 is no key, and
+;; no key has the places after 20.
+LeftKeys:
+    .byte $FF, $31, $51, $20, $10, $32, $57, $41
+    .byte $5A, $33, $45, $53, $58, $34, $52, $44
+    .byte $43, $35, $54, $46, $56, $00, $00, $00
+    .byte $00, $00, $00, $00, $00, $00, $00, $00
+
+ShiftedLeftKeys:
+    .byte $00, $21, $05, $20, $10, $40, $0E, $01
+    .byte $0F, $23, $0B, $08, $0A, $24, $06, $09
+    .byte $02, $25, $07, $03, $0C, $00, $00, $00
+    .byte $00, $00, $00, $00, $00, $00, $00, $00
+
+RightKeys:
+    .byte $FF, $36, $59, $47, $42, $37, $55, $48
+    .byte $4E, $38, $49, $4A, $4D, $39, $4F, $4B
+    .byte $2E, $30, $50, $4C, $0D, $00, $00, $00
+    .byte $00, $00, $00, $00, $00, $00, $00, $00
+
+ShiftedRightKeys:
+    .byte $FF, $27, $3E, $04, $3F, $26, $5F, $3C
+    .byte $3A, $2A, $2D, $5E, $3B, $28, $2B, $2F
+    .byte $2C, $29, $22, $3D, $0D, $00, $00, $00
+    .byte $00, $00, $00
+.else
 Unused16DC:
     .byte $00, $00, $00, $00
 
@@ -2945,4 +3235,5 @@ Unused17F8:
     .byte $00, $00, $00, $00, $00, $00, $52, $42
 .else
     .byte $00, $00, $00, $00, $00, $00, $9D, $09
+.endif
 .endif

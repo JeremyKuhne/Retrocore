@@ -546,7 +546,7 @@ internal sealed class MainWindow : Window
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
-        MachinePicker.Show(_overlay, title, current, recent, _session.NeedsRoms);
+        MachinePicker.Show(_overlay, title, current, recent);
 
     /// <summary>
     ///  Asks a question in a modal dialog.
@@ -1021,50 +1021,17 @@ internal sealed class MainWindow : Window
         return input;
     }
 
-    // Where the machines are kept, and the folders the ROM files the SDK can't build come from.
+    // Where the machines are kept.
     private StackPanel FolderSettings()
     {
+        FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
+        open.MinWidth = 0;
+        open.Focusable = true;
+        open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
         StackPanel folders = new() { Margin = new Thickness(0, 2, 0, 8) };
-        Show();
-
-        // Again each time the settings are shown, as New Machine can add a folder too.
-        folders.AttachedToVisualTree += (_, _) => Show();
+        folders.Children.Add(Options.Row("Machines", open));
+        folders.Children.Add(Folder(_session.DataFolder));
         return folders;
-
-        void Show()
-        {
-            folders.Children.Clear();
-            FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
-            open.MinWidth = 0;
-            open.Focusable = true;
-            open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
-            folders.Children.Add(Options.Row("Machines", open));
-            folders.Children.Add(Folder(_session.DataFolder));
-
-            FlatButton add = FlatButton.Text("Add Folder...", primary: false, "Add a folder of ROM files, for the machines that need them");
-            add.MinWidth = 0;
-            add.Focusable = true;
-            add.Click += async (_, _) =>
-            {
-                if (await _machinePane.AddRomFolder()) { Show(); }
-            };
-
-            folders.Children.Add(Options.Row("ROM files", add));
-            foreach (string folder in _session.RomFolders)
-            {
-                FlatButton remove = FlatButton.Icon("close", $"Stop using {folder}");
-                remove.Click += (_, _) =>
-                {
-                    _session.RemoveRomFolder(folder);
-                    Show();
-                };
-
-                DockPanel row = new();
-                DockPanel.SetDock(remove, Dock.Right);
-                row.Children.AddRange([remove, Folder(folder)]);
-                folders.Children.Add(row);
-            }
-        }
 
         static TextBlock Folder(string path)
         {

@@ -120,8 +120,7 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The 99/4's ROMs are MAME's <c>ti99_4</c> set, in its folder or alone: <c>994_rom_hb.u610</c>,
-    ///   <c>994_rom_lb.u611</c> and <c>994_grom0.u500</c>-<c>994_grom2.u502</c>. The SDK has no sources for them, so it
-    ///   needs the dumps, and has neither the ROM's source nor the BASIC debugger, which know the 99/4A's.
+    ///   <c>994_rom_lb.u611</c> and <c>994_grom0.u500</c>-<c>994_grom2.u502</c>, else the SDK's build of them.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
@@ -200,11 +199,6 @@ internal sealed partial class Ti99DebugTarget
         if (original && pal)
         {
             throw new ArgumentException("video pal is the 99/4A's or the 99/4QI's: the 99/4 has a TMS9918, for NTSC.");
-        }
-
-        if (original && args.String("basic") is not null)
-        {
-            throw new ArgumentException("basic needs the 99/4A's or the 99/4QI's ROMs: the 99/4 has another TI BASIC.");
         }
 
         (Ti99Roms roms, string? romDirectory) = ChooseRoms(args, model);
@@ -397,25 +391,6 @@ internal sealed partial class Ti99DebugTarget
         }
     }
 
-    /// <summary>
-    ///  Says why a launch would find no console ROMs. Another fault, such as a ROM of the wrong size, is still an exception.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    internal static string? MissingRoms(JsonObject args)
-    {
-        try
-        {
-            ChooseRoms(args, ModelOf(args));
-            return null;
-        }
-        catch (MissingRomsException exception)
-        {
-            return exception.Message.TrimEnd('.');
-        }
-    }
-
     private static Ti99Model ModelOf(JsonObject args) => (args.String("model") ?? "99-4a") switch
     {
         "99-4a" => Ti99Model.Ti994A,
@@ -429,11 +404,7 @@ internal sealed partial class Ti99DebugTarget
         RomVariable,
         RomFolder,
         dumps => LaunchRoms.Load(() => LoadRoms(dumps, model), Needed(model)),
-        () => model == Ti99Model.Ti994
-            ? throw new MissingRomsException(
-                $"The TI-99/4 needs its ROMs, which the SDK can't build: set romDirectory or {RomVariable} to "
-                    + $"{OriginalRomsNeeded}.")
-            : Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms"), model == Ti99Model.Ti994QI));
+        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms"), model));
 
     private static string Needed(Ti99Model model) => model switch
     {

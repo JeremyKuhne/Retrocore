@@ -246,7 +246,7 @@ public class Dmp100PrinterTests
         IPagePrinter printer = Dmp100Printer.Create(sheets.Add);
         printer.Print("A\u000FB\r"u8);
         printer.TakePaper();
-        sheets[0].Text.Select(text => (text.Character, text.Width, text.Styles)).Should().Equal(
+        sheets[0].Text.Select(text => ((char)text.Character.Value, text.Width, text.Styles)).Should().Equal(
             ('A', 60, PrintedStyles.None),
             ('B', 60, PrintedStyles.Underline));
 

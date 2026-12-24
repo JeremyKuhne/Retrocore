@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Machines.Devices.Documents;
 
 internal sealed partial class FlowingLayout
@@ -153,10 +155,10 @@ internal sealed partial class FlowingLayout
         private static bool HasLeader(PrintedLine line)
         {
             int count = 0;
-            char last = '\0';
+            Rune last = default;
             foreach (PrintedText text in line.Characters)
             {
-                count = text.Character == last && !char.IsLetterOrDigit(last) ? count + 1 : 1;
+                count = text.Character == last && !Rune.IsLetterOrDigit(last) ? count + 1 : 1;
                 if (count == 4) { return true; }
                 last = text.Character;
             }
@@ -202,13 +204,13 @@ internal sealed partial class FlowingLayout
             {
                 long next = 0;
                 int digits = 0;
-                while (digits < Math.Min(6, line.Characters.Count) && char.IsAsciiDigit(line.Characters[digits].Character))
+                while (digits < Math.Min(6, line.Characters.Count) && line.Characters[digits].Character.Value is >= '0' and <= '9')
                 {
-                    next = (next * 10) + line.Characters[digits++].Character - '0';
+                    next = (next * 10) + line.Characters[digits++].Character.Value - '0';
                 }
 
                 // What isn't a numbered line is the rest of a long one.
-                if (digits != 0 && digits < line.Characters.Count && line.Characters[digits].Character is not ('.' or ')' or ','))
+                if (digits != 0 && digits < line.Characters.Count && line.Characters[digits].Character.Value is not ('.' or ')' or ','))
                 {
                     if (next <= number) { return false; }
                     number = next;

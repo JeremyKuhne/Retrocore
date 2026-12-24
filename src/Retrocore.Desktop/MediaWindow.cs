@@ -165,7 +165,7 @@ internal sealed partial class MediaWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         // The icon of the activity bar's button that opens it.
-        TitleIcon.Follow(this, "files");
+        TitleIcon.Follow(this, "folder-disk");
 
         foreach (MediaPane pane in new[] { _left, _right })
         {
@@ -1038,22 +1038,8 @@ internal sealed partial class MediaWindow : Window
         Grid.SetColumn(_body, 2);
         middle.Children.AddRange([places, side, _body]);
 
-        TextBlock keys = new TextBlock
-        {
-            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F4 Edit   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+N New image   Ctrl+Z Undo   Ctrl+S Save",
-            FontSize = 12,
-            Margin = new Thickness(12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
-
-        Border status = new Border { Height = 24, Child = keys, BorderThickness = new Thickness(0, 1, 0, 0) }
-            .Themed(Border.BackgroundProperty, Palette.StatusBar)
-            .Themed(Border.BorderBrushProperty, Palette.Border);
-
         DockPanel.SetDock(tools, Dock.Top);
-        DockPanel.SetDock(status, Dock.Bottom);
-        return new DockPanel { Children = { tools, status, middle } };
+        return new DockPanel { Children = { tools, middle } };
     }
 
     private static FlatButton Form(string title, string tip, Action show)
@@ -1941,7 +1927,7 @@ internal sealed partial class MediaWindow : Window
         List<IReadOnlyList<TreeAction>> menu = [];
         if (selected is [{ Open: not null } item])
         {
-            menu.Add([new(Icon: null, "Open", () => _active.Open(item))]);
+            menu.Add([new(Icon: null, "Open", () => _active.Open(item), new(Key.Enter))]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
@@ -1981,7 +1967,7 @@ internal sealed partial class MediaWindow : Window
         List<TreeAction> copies = [];
         if (files || Other.Location is ImageLocation { Number: not null })
         {
-            copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy()));
+            copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy(), new(Key.F5)));
         }
 
         if (files)
@@ -1993,7 +1979,7 @@ internal sealed partial class MediaWindow : Window
         ImageLocation? on = IsFiles(_active) ? _active.Location as ImageLocation : null;
         if (files && on is not null)
         {
-            copies.Add(new(Icon: null, "Move to the Other Pane", () => _ = Copy(move: true)));
+            copies.Add(new(Icon: null, "Move to the Other Pane", () => _ = Copy(move: true), new(Key.F6)));
         }
 
         if (copies.Count != 0 && selected.Count != 0) { menu.Add(copies); }
@@ -2002,12 +1988,12 @@ internal sealed partial class MediaWindow : Window
             List<TreeAction> changes = [];
             if (selected is [{ File: { IsDirectory: false } }])
             {
-                changes.Add(new(Icon: null, "Edit", () => _ = Edit()));
+                changes.Add(new(Icon: null, "Edit", () => _ = Edit(), new(Key.F4)));
             }
 
             if (selected is [{ File: not null }])
             {
-                changes.Add(new(Icon: null, "Rename…", () => _ = Rename()));
+                changes.Add(new(Icon: null, "Rename…", () => _ = Rename(), new(Key.F2)));
             }
 
             if (on.Volume is ITapeVolume && selected is [{ File: not null }])
@@ -2024,12 +2010,12 @@ internal sealed partial class MediaWindow : Window
                     changes.Add(new(Icon: null, locked ? "Unlock" : "Lock", () => _ = SetLocked(!locked)));
                 }
 
-                changes.Add(new(Icon: null, "Delete", () => _ = Delete()));
+                changes.Add(new(Icon: null, "Delete", () => _ = Delete(), new(Key.F8)));
             }
 
             if (on.Volume is IDirectoryVolume)
             {
-                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory()));
+                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory(), new(Key.F7)));
             }
 
             if (changes.Count != 0) { menu.Add(changes); }
@@ -2040,17 +2026,17 @@ internal sealed partial class MediaWindow : Window
             List<TreeAction> steps = [];
             if (edit.LastDone is { } done)
             {
-                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo()));
+                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo(), new(Key.Z, KeyModifiers.Control)));
             }
 
             if (edit.NextUndone is { } undone)
             {
-                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true)));
+                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true), new(Key.Y, KeyModifiers.Control)));
             }
 
             if (edit.IsChanged)
             {
-                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save()));
+                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save(), new(Key.S, KeyModifiers.Control)));
             }
 
             if (steps.Count != 0) { menu.Add(steps); }
@@ -2058,8 +2044,8 @@ internal sealed partial class MediaWindow : Window
 
         menu.Add(
         [
-            new(Icon: null, "New Tab", _active.Duplicate),
-            new(Icon: null, "Read Again", () => _ = _active.ReadAgain()),
+            new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control)),
+            new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
             new(Icon: null, "Select All", _active.SelectAll)
         ]);
 

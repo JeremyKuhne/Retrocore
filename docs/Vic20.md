@@ -121,6 +121,8 @@ The options are:
   default) or `1540`; `disks`: `.d64` or `.g64` images for those drives in `diskUnits`' order (without `diskUnits`,
   as many drives as they need, from 8); and `driveRomDirectory`, the drives' ROMs, MAME's sets (without them, the drives
   run the SDK's build of their DOS);
+- `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout` and `printerUnit`
+  ([Printers.md](Printers.md));
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `screen`: `color` (the default), `white`, `green` or `amber`;
 - `speed`: `1` (the default) runs at the machine's clock, `2`, `4` or `8` that many times as fast, and `"max"` as fast
@@ -129,7 +131,7 @@ The options are:
 The panel's key bar has **Run/Stop** (Esc), **Restore**, **Stop+Restore**, **Clr**, **Home**, **C= Shift**, **f1** to
 **f8**, and **Reset** (Ctrl+F12 or Ctrl+Break). Home is HOME, the arrows the cursor keys, Backspace DEL and Insert INST;
 in the Desktop, F1 to F8 are f1 to f8. The VIC-20 has no reset key; Reset pulls the expansion port's reset line,
-resetting the 6502, the VIAs and the drives and keeping RAM, and **Machine reset** stops at the kernal's first
+resetting the 6502, the VIAs, the drives and the printer and keeping RAM, and **Machine reset** stops at the kernal's first
 instruction after it, where a cartridge that signs itself starts. **BRK** stops at a BRK, which the kernal takes to its
 warm start. The debug host's key codes for the keys that type nothing are 256 (RESTORE), 257 (RUN/STOP and RESTORE)
 and 258 (SHIFT and the Commodore key), each held for a tenth of a second.
@@ -160,6 +162,7 @@ X, which the kernal's errors 1 to 9 share.
 | `Vic20CartridgeTests` | The cartridge images, and a sample of MAME's `vic1001_cart` list starting on the RAM they were sold for. |
 | `Dos1541SourceTests` | The 1541's and 1540's DOS from its source: each build's digest, its old names, its own code, and a VIC-20 that formats, saves and loads through each build with no dumps. |
 | `Vic20DiskTests` | A 1541 or 1540 on the serial bus through the kernal's and the drive's own DOS. |
+| `CommodorePrintingTests` | What its BASIC prints and lists on a printer on the serial bus, and the 64's and the 128's. |
 | `Vic20DiskOracleTests` (Conformance) | The 1541's and 1540's DOS against MAME's `c1541` and `c1540`. |
 | `Cbm1541GateArrayTests` | The 1541's gate array on its own, with no disk and no ROMs. |
 | `Vic20RomSourceTests` | Every chip's source by digest and against the dumps, the kernal's citations, and the machine booting from the SDK's builds on both standards. `BuildLinkTests` checks the BASIC and kernal builds' links, and the DOS's (`Dos1541LinksOnlyWhatItsBuildAssembles`). |

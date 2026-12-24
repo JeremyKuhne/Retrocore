@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
@@ -129,6 +131,16 @@ public sealed class PrinterPaper
         int column,
         int width,
         char character,
+        PrintedStyles styles,
+        int face = 0,
+        int pitch = 0,
+        PrinterInk ink = PrinterInk.Black) => Mark(column, width, new Rune(character), styles, face, pitch, ink);
+
+    /// <inheritdoc cref="Mark(int, int, char, PrintedStyles, int, int, PrinterInk)"/>
+    public void Mark(
+        int column,
+        int width,
+        Rune character,
         PrintedStyles styles,
         int face = 0,
         int pitch = 0,

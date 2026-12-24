@@ -100,7 +100,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
-| Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
+| Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Adam EOS, on 160K disks and Data Packs | DSK, DDP |
@@ -154,7 +155,7 @@ to a new file.
   in the copies that `get` makes; and else it is `SEQ` when all of it is text, or `PRG`. A program's address is the
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
-  followed, so the map shows them in use by no file.
+  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files.
 - On an Acorn disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a period
   before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its extension
   first. There are no types. The address and the execution address, which is the same unless something says otherwise,
@@ -310,9 +311,9 @@ out. Where a track has two sectors of one number, the second is `17/0#2`.
 
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
-and one that a D64's, D71's or D67's error codes mark damaged is good again.
+and one that a D64's or D71's error codes mark damaged is good again.
 
-ATX, Teledisk, A2R and STX images, WOZ images with 13 sectors a track, and G71 images are only read.
+ATX, Teledisk, A2R and STX images, and WOZ images with 13 sectors a track, are only read.
 
 ## A new image
 
@@ -341,6 +342,8 @@ format. `media new` alone lists the kinds:
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
+| `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
+| `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
@@ -380,7 +383,7 @@ Four more kinds have no file system, for a machine to format as it would a disk 
 | Kind | Disk | Images |
 | --- | --- | --- |
 | `blank-apple2` | An unformatted 5.25-inch disk for an Apple II | WOZ |
-| `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64 |
+| `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64, or G71 for two sides |
 | `blank-floppy` | An unformatted disk for the machines that take DMK, such as the TRS-80s | DMK |
 | `blank-blocks` | Blocks of zeros: a hard disk of 20,480K, or `--size` from 400K to 262,144K | HDA, HDV, IMG, PO, 2MG |
 
@@ -638,7 +641,8 @@ What deleting leaves differs, so this works on:
   name before it was deleted can come back with the end of the longer one after it.
 - **LDOS, TRSDOS 6, LS-DOS, TRSDOS 2 and NEWDOS/80**, but for a file in more than four pieces.
 - **Commodore disks.** The file's type is lost, so it comes back as `SEQ` when all of it is text and else as `PRG`,
-  with a doubt that says so. A relative file comes back as one, with its side sectors.
+  with a doubt that says so. A relative file comes back as one, with its side sectors. A 2040's own DOS 1 clears where
+  the file started too, so only one that Retrocore deleted comes back.
 - **Atari disks**, but for DOS 1's.
 - **Adam disks and Data Packs**, and **TI-99/4A disks.** A file comes back whole, with its type and lock.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
@@ -707,7 +711,8 @@ only first   NOTES  T, 600 bytes.
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
-| Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
+| Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
@@ -811,7 +816,7 @@ systems:
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
-| Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
+| Commodore DOS 1 and 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |

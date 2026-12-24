@@ -92,7 +92,7 @@ public sealed class Ti99CorCompController : Ti99StrobedFloppyCard
     // The switches CRU inputs 17-24 read, by number from 0: switches 1 and 2 are drive 1's, the first the rate's low bit.
     private static readonly int[] s_switches = [7, 0, 6, 4, 2, 1, 3, 5];
 
-    private readonly ReadOnlyMemory<byte> _secondBank;
+    private readonly ReadOnlyMemory<byte> _rom;
     private readonly byte[] _ram = new byte[RamSize];
 
     /// <summary>
@@ -111,8 +111,11 @@ public sealed class Ti99CorCompController : Ti99StrobedFloppyCard
             OutputBits,
             DriveInfo)
     {
-        _secondBank = dsrRom[DsrSpace..];
+        _rom = dsrRom;
     }
+
+    /// <inheritdoc/>
+    public override ReadOnlyMemory<byte> RomImage => _rom;
 
     /// <summary>
     ///  Gets or sets the eight step time switches, switch 1 as bit 0, a bit 1 for OFF; the even ones are
@@ -137,7 +140,7 @@ public sealed class Ti99CorCompController : Ti99StrobedFloppyCard
         }
 
         int offset = address - DsrStart;
-        return offset < RamSize ? _ram[offset] : _secondBank.Span[offset];
+        return offset < RamSize ? _ram[offset] : _rom.Span[DsrSpace + offset];
     }
 
     /// <inheritdoc/>

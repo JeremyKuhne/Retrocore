@@ -487,25 +487,48 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The TI-99/4A's sources pass the lint as the editor runs it, and the console's do as the TI-99/4's and the 99/4QI's.
+    ///  The TI-99/4A's sources pass the lint as the editor runs it, the console's do as the TI-99/4's and the 99/4QI's,
+    ///  and CorComp's disk controller's does as its version of 1986.
     /// </summary>
     [TestMethod]
     public void Ti99DocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Ti99");
         List<string> problems = [];
-        foreach (string symbol in (ReadOnlySpan<string>)["", "TI99_4", "QI"])
+        string[] expected =
+        [
+            "Ti99Basic.asm",
+            "Ti99Console.asm",
+            "Ti99CorComp.asm",
+            "Ti99Disk.asm",
+            "Ti99Hfdc.asm",
+            "Ti99Monitor.asm",
+            "Ti99Myarc.asm",
+            "Ti99Rs232.asm",
+            "Ti99Speech.asm"
+        ];
+
+        ReadOnlySpan<(string, string)> builds =
+        [
+            ("", ""),
+            ("TI99_4 = 0", "TI99_4 = 1"),
+            ("QI = 0", "QI = 1"),
+            ("CORCOMP = 1989", "CORCOMP = 1986")
+        ];
+
+        foreach ((string usual, string other) in builds)
         {
-            // The editor takes the console that the source has as its usual one, so the others get theirs in its place.
-            string? Open(string path) => symbol.Length != 0 && File.Exists(path)
+            // The editor takes the console and the version that the source has as its usual one, so the others get theirs
+            // in its place.
+            string? Open(string path) => usual.Length != 0 && File.Exists(path)
                 ? File.ReadAllText(path).ReplaceLineEndings("\n")
-                    .Replace($"\n{symbol} = 0\n", $"\n{symbol} = 1\n", StringComparison.Ordinal)
+                    .Replace($"\n{usual}\n", $"\n{other}\n", StringComparison.Ordinal)
                 : null;
 
             List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, Open))];
             string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
-            names.Should().BeEquivalentTo(["Ti99Basic.asm", "Ti99Console.asm", "Ti99Disk.asm", "Ti99Monitor.asm", "Ti99Rs232.asm"]);
-            problems.AddRange(sdk.SelectMany(analysis => Problems(analysis, sdk, $"SDK {symbol}")).Order());
+            names.Should().BeEquivalentTo(expected);
+            problems.AddRange(sdk.SelectMany(analysis => Problems(analysis, sdk, $"SDK {other}")).Order());
         }
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

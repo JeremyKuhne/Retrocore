@@ -122,7 +122,10 @@ internal sealed partial class FlowingLayout
             int behindBottom = 0;
             foreach (PrintedLine line in page.Lines)
             {
-                while (nextPicture < page.Pictures.Count && page.Pictures[nextPicture].Bottom <= line.Row)
+                // A picture that reaches less than a dot into the line is above it, as block graphics that fill their
+                // line are.
+                while (nextPicture < page.Pictures.Count
+                    && page.Pictures[nextPicture].Bottom - _format.Dot.Count < line.Row)
                 {
                     AddPicture(page.Pictures[nextPicture++]);
                 }

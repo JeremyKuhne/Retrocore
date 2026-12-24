@@ -9,8 +9,9 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card, and for the
-///  console's three GROMs, byte-identical to the chips. The console's assemble to the TI-99/4's too.
+///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controllers, RS232 card and Speech
+///  Synthesizer, and for the console's three GROMs, byte-identical to the chips. The console's assemble to the
+///  TI-99/4's too.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -48,6 +49,36 @@ internal static class Ti99SdkModules
     ///  Gets the disk controller's DSR ROM's source file name.
     /// </summary>
     internal const string DiskSource = "Ti99Disk.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the DSR ROM of CorComp's disk controller.
+    /// </summary>
+    internal const string CorCompSource = "Ti99CorComp.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the DSR ROM of Myarc's disk controller, the DDCC-1.
+    /// </summary>
+    internal const string MyarcSource = "Ti99Myarc.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the DSR ROM of Myarc's hard and floppy disk controller.
+    /// </summary>
+    internal const string HfdcSource = "Ti99Hfdc.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the Speech Synthesizer's speech ROMs.
+    /// </summary>
+    internal const string SpeechSource = "Ti99Speech.asm";
+
+    /// <summary>
+    ///  Gets the year of the newest of the versions of CorComp's ROM that its source has, a launch's.
+    /// </summary>
+    internal const int CorCompVersion = 1989;
+
+    /// <summary>
+    ///  Gets the years of the versions of CorComp's ROM that its source has, the newest first.
+    /// </summary>
+    private static ReadOnlySpan<int> CorCompVersions => [CorCompVersion, 1986];
 
     /// <summary>
     ///  Gets the RS232 card's DSR ROM's source file name.
@@ -141,6 +172,85 @@ internal static class Ti99SdkModules
         AssembleDisk(Path.Join(SourceDirectory(directory), DiskSource)).Sections[0].Bytes.ToArray();
 
     /// <summary>
+    ///  Assembles the DSR ROM of CorComp's disk controller.
+    /// </summary>
+    /// <param name="path">The <c>Ti99CorComp.asm</c> source.</param>
+    /// <param name="version">The year of the ROM's version, 1986 or 1989.</param>
+    /// <returns>
+    ///  The 16K assembly, the first bank and then the second, both for <c>&gt;4000</c>, byte-identical to the card's two
+    ///  chips.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleCorComp(string path, int version = CorCompVersion) => Assemble(
+        path,
+        Ti99PeripheralCard.DsrStart,
+        Ti99CorCompController.RomSize,
+        symbols: new Dictionary<string, long> { ["CORCOMP"] = version });
+
+    /// <summary>
+    ///  Builds the DSR ROM of CorComp's disk controller, the version of 1989.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The ROM's 16 KB.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildCorComp(string? directory = null) =>
+        AssembleCorComp(Path.Join(SourceDirectory(directory), CorCompSource)).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Assembles the DSR ROM of Myarc's disk controller.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Myarc.asm</c> source.</param>
+    /// <returns>The assembly, its banks one after the other, byte-identical to the card's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleMyarc(string path) =>
+        Assemble(path, Ti99PeripheralCard.DsrStart, Ti99MyarcController.RomSize);
+
+    /// <summary>
+    ///  Builds the DSR ROM of Myarc's disk controller.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildMyarc(string? directory = null) =>
+        AssembleMyarc(Path.Join(SourceDirectory(directory), MyarcSource)).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Assembles the DSR ROM of Myarc's hard and floppy disk controller.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Hfdc.asm</c> source.</param>
+    /// <returns>The 16K assembly, its four banks in order, byte-identical to the card's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleHfdc(string path) =>
+        Assemble(path, Ti99PeripheralCard.DsrStart, Ti99HfdcController.RomSize);
+
+    /// <summary>
+    ///  Builds the DSR ROM of Myarc's hard and floppy disk controller.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The ROM's 16 KB.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildHfdc(string? directory = null) =>
+        AssembleHfdc(Path.Join(SourceDirectory(directory), HfdcSource)).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Assembles the Speech Synthesizer's two speech ROMs, its vocabulary.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Speech.asm</c> source.</param>
+    /// <returns>The 32K assembly, the first chip's 16K first, byte-identical to the chips' dumps.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSpeech(string path) =>
+        Assemble(path, 0, 2 * Ti99SpeechSynthesizer.RomSize);
+
+    /// <summary>
+    ///  Builds the Speech Synthesizer's vocabulary.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The vocabulary's 32 KB, the first chip's first.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildSpeech(string? directory = null) =>
+        AssembleSpeech(Path.Join(SourceDirectory(directory), SpeechSource)).Sections[0].Bytes.ToArray();
+
+    /// <summary>
     ///  Assembles the RS232 card's DSR ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Rs232.asm</c> source.</param>
@@ -210,9 +320,44 @@ internal static class Ti99SdkModules
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
-    /// <param name="rom">The card's DSR ROM.</param>
-    internal static void AddDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
-        Add(debug, Path.Join(SourceDirectory(directory), DiskSource), AssembleDisk, Ti99MemoryArea.DiskDsr, rom);
+    /// <param name="card">The card, with its whole DSR ROM.</param>
+    /// <remarks>
+    ///  <para>
+    ///   The banks of the other makers' ROMs are all at <c>&gt;4000</c>, and the source shown at an address is that of a
+    ///   bank with the bytes the console reads there.
+    ///  </para>
+    /// </remarks>
+    internal static void AddDisk(DebugInfo debug, string? directory, Ti99DiskCard card)
+    {
+        string folder = SourceDirectory(directory);
+        ReadOnlySpan<byte> rom = card.RomImage.Span;
+        switch (card)
+        {
+            case Ti99CorCompController:
+                foreach (int version in CorCompVersions)
+                {
+                    if (Add(CorCompSource, path => AssembleCorComp(path, version), rom)) { return; }
+                }
+
+                break;
+            case Ti99MyarcController:
+                Add(MyarcSource, AssembleMyarc, rom);
+                break;
+            case Ti99HfdcController:
+                Add(HfdcSource, AssembleHfdc, rom);
+                break;
+            default:
+                Add(DiskSource, AssembleDisk, rom);
+                break;
+        }
+
+        bool Add(string source, Func<string, AssemblyResult> assemble, ReadOnlySpan<byte> rom) => Ti99SdkModules.Add(
+            debug,
+            Path.Join(folder, source),
+            assemble,
+            Ti99MemoryArea.DiskDsr,
+            rom) is not null;
+    }
 
     /// <summary>
     ///  Adds the RS232 card's source when the SDK's build of it is the ROM the card has.

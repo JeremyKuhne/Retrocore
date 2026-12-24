@@ -314,7 +314,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <remarks>
     ///  <para>
     ///   The sources of the console's ROM and GROMs and of the disk controller's and the RS232 card's ROMs, for each that
-    ///   is the one its source assembles to.
+    ///   is the one its source assembles to. The speech ROMs' source has no code to show.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -322,7 +322,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom, _model);
         if (_machine.DiskController is { } disk)
         {
-            Ti99SdkModules.AddDisk(debug, directory, disk.DsrRom.Span);
+            Ti99SdkModules.AddDisk(debug, directory, disk);
         }
 
         if (_machine.ExpansionBox?.Cards.OfType<Ti99Rs232Card>().FirstOrDefault() is { } card)
@@ -520,7 +520,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
                 + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
                 + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1; or "
                 + "Myarc's Hard and Floppy Disk Controller with its ti99_hfdc, for hard disks WDS1-WDS3 too, from the "
-                + "launch's hardDisks (.img).",
+                + "launch's hardDisks (.img). Without those sets they have the SDK's build of their ROMs too.",
             [
                 .. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? [],
                 .. _machine.DiskController?.HardDrives.Select(drive => drive.Id) ?? []
@@ -542,8 +542,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Speech",
             _machine.Speech is null ? "none" : "Speech Synthesizer",
             "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
-                + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
-                + "TMS 6100s, with the expansion box, if any, behind it.",
+                + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder, or else the SDK's "
+                + "build of them: a TMS 5220 and two TMS 6100s, with the expansion box, if any, behind it.",
             []),
         new(
             "pcode",

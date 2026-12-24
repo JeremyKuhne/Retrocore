@@ -329,7 +329,12 @@ const printerModels = [
     { label: "Epson MX-80", detail: "", value: "mx80" },
     { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
     { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
-    { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" }
+    { label: "Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks", value: "gemini10x" },
+    { label: "Okidata Microline 80", detail: "Seven pins, with block graphics", value: "ml80" },
+    { label: "Okidata Microline 82A", detail: "Nine pins, with block graphics and form lengths", value: "ml82a" },
+    { label: "Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line", value: "ml83a" },
+    { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" },
+    { label: "Radio Shack DMP-100", detail: "The TRS-80s' and Color Computers' own, for their programs that print pictures", value: "dmp100" }
 ];
 
 // The printers that a machine's port can have at the end of its cable.
@@ -1056,17 +1061,17 @@ const ti99DiskController: MachineChoice = {
         },
         {
             label: "CorComp disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ccdcc or ti99_ccfdc set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "corcomp"
         },
         {
             label: "Myarc disk controller",
-            detail: "Four drives, DSK1-DSK4, in single or double density, from MAME's ti99_ddcc1 set",
+            detail: "Four drives, DSK1-DSK4, in single or double density",
             value: "myarc"
         },
         {
             label: "Myarc hard disk controller",
-            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4, from MAME's ti99_hfdc set",
+            detail: "Hard disks WDS1-WDS3 and drives DSK1-DSK4",
             value: "myarc-hfdc"
         }
     ],
@@ -1108,7 +1113,7 @@ const ti99Speech: MachineChoice = {
         { label: "None", detail: "No speech", value: false },
         {
             label: "Speech Synthesizer",
-            detail: "The TMS 5220 module on the side port, from MAME's ti99_speech speech ROMs",
+            detail: "The TMS 5220 module on the side port",
             value: true
         }
     ],

@@ -7,26 +7,26 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A Commodore 1541 or 4040 disk as a volume.
+///  A Commodore disk as a volume: a 1541's or 4040's, a 1571's of two sides, or a 2040's.
 /// </summary>
 internal static class CommodoreVolumes
 {
     /// <summary>
     ///  Reads a disk.
     /// </summary>
-    /// <param name="image">The disk, as a D64 image.</param>
+    /// <param name="image">The disk's sectors in order, and after them any error codes.</param>
+    /// <param name="layout">How the sectors are numbered.</param>
     /// <param name="isBad">Whether a sector did not read, or is marked damaged.</param>
     /// <param name="save">Makes the image of the disk from its new sectors.</param>
-    /// <returns>The volume, or null when track 18 has no DOS 2 header.</returns>
-    internal static IMediaVolume? Read(ReadOnlySpan<byte> image, Func<int, bool> isBad, Func<byte[], byte[]> save)
+    /// <returns>The volume, or null when track 18 has no header of the layout's DOS.</returns>
+    internal static IMediaVolume? Read(ReadOnlySpan<byte> image, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]> save)
     {
-        // The header names the directory's track and the DOS's format, A.
-        int header = GcrLayout.FirstSector(CbmDosDisk.DirectoryTrack) * GcrLayout.SectorSize;
-        if (image[header] != CbmDosDisk.DirectoryTrack || image[header + 2] != 'A') { return null; }
-
-        CbmDosDisk disk = CbmDosDisk.FromD64(image);
-        int blocks = GcrLayout.Sectors - GcrLayout.SectorsOn(CbmDosDisk.DirectoryTrack);
-        FlatVolume volume = new("Commodore DOS 2", disk.Name, new(disk.BlocksFree, blocks, CbmDosDisk.BlockData, "blocks"));
+        // The header names the directory's track and the DOS's format.
+        if (CbmDosDisk.HeaderDos(image) != layout.Dos) { return null; }
+        CbmDosDisk disk = CbmDosDisk.From(image, layout);
+        int blocks = layout.Dos == CommodoreDos.Dos1 ? 670 : 664 * (disk.Tracks / GcrLayout.Tracks);
+        string system = layout.Dos == CommodoreDos.Dos1 ? "Commodore DOS 1" : "Commodore DOS 2";
+        FlatVolume volume = new(system, disk.Name, new(disk.BlocksFree, blocks, CbmDosDisk.BlockData, "blocks"));
         if (disk.DirectoryProblem is { } broken) { volume.Report(broken); }
         if (disk.DirectorySectors.Any(isBad))
         {
@@ -68,6 +68,6 @@ internal static class CommodoreVolumes
                 $"{file.Name}.{type.TrimStart('$').ToLowerInvariant()}");
         }
 
-        return new CommodoreFiles(volume, entries, disk.ToD64(), isBad, save);
+        return new CommodoreFiles(volume, entries, disk.ToD64(), layout, isBad, save);
     }
 }

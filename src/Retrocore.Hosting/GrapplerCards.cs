@@ -102,8 +102,8 @@ internal static class GrapplerCards
     }
 
     /// <summary>
-    ///  Gets the kind of printer a card's arguments choose: an Epson unless they say, and for the printers that can be
-    ///  connected. The card's guide has that for a printer that isn't on its list too, as a Centronics, whose pictures
+    ///  Gets the kind of printer a card's arguments choose: an Epson unless they say, or that of the printer that they
+    ///  connect. The card's guide has an Epson for a printer that isn't on its list too, as a Centronics, whose pictures
     ///  the card can't print.
     /// </summary>
     /// <param name="args">The arguments of <see cref="Add"/>.</param>
@@ -111,10 +111,8 @@ internal static class GrapplerCards
     /// <exception cref="ArgumentException">There is no such printer.</exception>
     internal static GrapplerPrinter Printer(JsonObject args)
     {
-        if (args.String("printer") is not { } name || PrinterModel.FindParallel(name) is not null)
-        {
-            return GrapplerPrinter.Epson;
-        }
+        if (args.String("printer") is not { } name) { return GrapplerPrinter.Epson; }
+        if (PrinterModel.FindParallel(name) is { } model) { return Kind(model); }
 
         int number = Array.IndexOf(s_printers, name);
         return number >= 0
@@ -123,6 +121,14 @@ internal static class GrapplerCards
                 $"A Grappler+'s printer is {LaunchPrinter.ParallelIds}, or, for a file alone, one of {string.Join(", ", s_printers)}, "
                     + $"not {name}.");
     }
+
+    // Which kind a printer that can be connected is, for the card's switches.
+    private static GrapplerPrinter Kind(PrinterModel? model) => model?.Id switch
+    {
+        "gemini10x" => GrapplerPrinter.Star,
+        "ml80" or "ml82a" or "ml83a" => GrapplerPrinter.Okidata,
+        _ => GrapplerPrinter.Epson
+    };
 
     /// <summary>
     ///  Gets what connects the printer that a card's arguments name. The firmware sends line feeds itself, so the
@@ -201,7 +207,7 @@ internal static class GrapplerCards
             $"Slot {card.Slot}",
             printer is null
                 ? $"Grappler+ for {kind}"
-                : $"Grappler+ and {model?.Name}{(card.Printer == GrapplerPrinter.Epson ? "" : $", set for {kind}")}",
+                : $"Grappler+ and {model?.Name}{(card.Printer == Kind(model) ? "" : $", set for {kind}")}",
             $"Orange Micro's parallel printer card{(printer is null ? "" : " and a printer on it")}. "
                 + $"{(printer is null ? "What it prints is held until Record names a file." : LaunchPrinter.PagesHeld)} "
                 + $"PR#{card.Slot} prints on it, and Control-I starts its commands, such as G for the hi-res screen. The "

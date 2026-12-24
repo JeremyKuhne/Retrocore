@@ -76,7 +76,7 @@ public sealed partial class Mx80Printer
             case InputPhase.PageInches:
                 _phase = InputPhase.Text;
                 int inches = value & 0x7F;
-                if (inches is > 0 and <= LongestPageInches) { SetPage(inches * EpsonPaper.StepsPerInch); }
+                if (inches is > 0 and <= LongestPageInches) { SetPage(inches * StepsPerInch); }
                 break;
             case InputPhase.Tabs:
                 if ((value & 0x7F) == 0) { _phase = InputPhase.Text; }

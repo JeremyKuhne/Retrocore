@@ -26,7 +26,7 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="ConnectSerial">
 ///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
-///  is driven by what the text says; null for one without.
+///  is driven by what the text says; null for the others.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
@@ -60,6 +60,30 @@ internal sealed record PrinterModel(
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
+            "gemini10x",
+            "Star Gemini-10X",
+            GeminiPrinter.Fonts,
+            (port, switches) => new GeminiPrinter(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
+        new(
+            "ml80",
+            "Okidata Microline 80",
+            Microline80Printer.Fonts,
+            (port, switches) => new Microline80Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => Microline80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
+        Microline("ml82a", "Okidata Microline 82A", MicrolineModel.Ml82A),
+        Microline("ml83a", "Okidata Microline 83A", MicrolineModel.Ml83A),
+        new(
             "centronics779",
             "Centronics 779",
             Centronics779Printer.Fonts,
@@ -74,6 +98,17 @@ internal sealed record PrinterModel(
                 KeepsLines = switches.KeepsLines
             },
             (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
+        new(
+            "dmp100",
+            "Radio Shack DMP-100",
+            Dmp100Printer.Fonts,
+            (port, switches) => new Dmp100Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (_, takeSheet) => Dmp100Printer.Create(takeSheet))
+            { HasSerialPort = true },
         Apple("imagewriter", ImageWriterModel.ImageWriter),
         Apple("imagewriter2", ImageWriterModel.ImageWriter2),
         Mps801("mps801", "Commodore MPS-801", Mps801Model.Mps801),
@@ -97,6 +132,11 @@ internal sealed record PrinterModel(
     ///  Gets the printers that a parallel port takes.
     /// </summary>
     internal static IReadOnlyList<PrinterModel> Parallel { get; } = [.. All.Where(model => model.Connect is not null)];
+
+    /// <summary>
+    ///  Gets whether a printer with <see cref="Connect"/> has a serial port too, and needs no board for one.
+    /// </summary>
+    internal bool HasSerialPort { get; init; }
 
     /// <summary>
     ///  Finds a printer.
@@ -146,6 +186,19 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
+
+    private static PrinterModel Microline(string id, string name, MicrolineModel model) => new(
+        id,
+        name,
+        Microline82Printer.Fonts,
+        (port, switches) =>
+            new Microline82Printer(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+        (switches, takeSheet) => Microline82Printer.Create(model, switches.FeedsAfterReturn, takeSheet));
 
     private static PrinterModel Apple(string id, ImageWriterModel model) => new(
         id,

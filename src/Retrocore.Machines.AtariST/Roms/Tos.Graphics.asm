@@ -5,46 +5,6 @@
 ;; <LineColorNow> and the variables like it, and leave out the calls that would change nothing. All of them draw within
 ;; the rectangle of <SetDrawingArea>. Tos.asm describes the system as a whole.
 
-;; Takes the memory for what is under a menu or an alert, and describes it in <MenuSave>. Up to TOS 1.04 it is a quarter
-;; of the screen's bytes, but at least <SMALLEST_SAVE>. From TOS 1.06 on it is always <SMALLEST_SAVE>, though the
-;; quarter is still worked out.
-.proc MakeMenuSave
-    link a6,#-4
-    clr.l [a7]
-    clr.l -[a7]
-    move.l #MenuSave,-[a7]
-    CallGem SetForm
-    addq.l #8,a7
-
-    ; The pixels, times the planes, by 32: the bytes of a quarter of the screen.
-    move.w [GemLastLine],d0
-    addq.w #1,d0
-    move.w [GemLastColumn],d1
-    addq.w #1,d1
-    muls d1,d0
-    move.l d0,[MenuSaveBytes]
-    move.l #32,-[a7]
-    move.l [MenuSaveBytes],-[a7]
-    movea.w [ScreenPlaneCount],a0
-    move.l a0,-[a7]
-    jsr [MultiplyNumbers]
-    addq.l #8,a7
-    move.l d0,-[a7]
-    jsr [DivideNumbers]
-    addq.l #8,a7
-    move.l d0,[MenuSaveBytes]
-    .if TOS_VERSION < $106
-    cmpi.l #SMALLEST_SAVE,[MenuSaveBytes]
-    bge TakeIt
-    .endif
-    move.l #SMALLEST_SAVE,[MenuSaveBytes]
-    TakeIt:
-    move.l [MenuSaveBytes],[a7]
-    CallGem CallMalloc
-    move.l d0,[MenuSave]
-    ReturnGem 0
-.endproc
-
 ;; Moves the four sides of a rectangle inwards, or with a number below 0 outwards.
 .proc ShrinkRectangle
     .enum Frame
@@ -97,8 +57,8 @@
 ;; Finds where a text goes in a rectangle, and cuts it to the rectangle's width. It leaves the text's words in
 ;; <VdiWords> for <DrawLettersAt>.
 ;; In: a7 = the stack, with the return address; how the text lies, as <EditedText::ALIGN>, and the font, which are
-;;   words; the address of the text; the width and the height of the room; and the address of a <Rectangle>, whose place
-;;   is that of the room
+;;   words; the address of the text; the width and the height of the room; and the address of a <Rectangle>, which has
+;;   the room's place and size
 ;; Out: d0 = the characters that fit, 0 for none or another font; the <Rectangle> has the text's place and size
 .proc PlaceText
     ; D3: whether to align. D5: the half. D6: the width. D7: the height.
@@ -320,7 +280,11 @@
 .proc DrawFrame
     ; D3: the distance.
     movem.l d3/a3-a4,-[a7]
+    .if TOS_VERSION >= $200
+    suba.w #$10,a7
+    .else
     suba.l #$10,a7
+    .endif
     movea.l a7,a3
     lea [8,a7],a4
 
@@ -1037,7 +1001,11 @@ SmallFont:
     bsr.w SetCorners
     move.l #VdiPoints,[a7]
     move.w #4,-[a7]
+    .if TOS_VERSION >= $200
+    bsr DrawDottedLines
+    .else
     bsr.w DrawDottedLines
+    .endif
 
     ; The fourth side goes from the first point to the last one, so that it is drawn in the same direction as the
     ; second.

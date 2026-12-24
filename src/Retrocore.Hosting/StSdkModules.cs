@@ -10,8 +10,8 @@ using Retrocore.Machines.AtariST;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the first Atari STs' boot ROM, for TOS 1.04, 1.06 and 1.62 and for the program of the
-///  HD6301 in the keyboard, byte-identical to their ROMs.
+///  The SDK's native sources for the first Atari STs' boot ROM, for every version of TOS that an ST has in ROM and
+///  for the program of the HD6301 in the keyboard, byte-identical to their ROMs.
 /// </summary>
 internal static class StSdkModules
 {
@@ -41,22 +41,19 @@ internal static class StSdkModules
     // The versions of TOS that the source builds: the symbol's value, and where the ROM is.
     private static readonly Dictionary<string, (int Number, int Origin, int Size)> s_tosVersions = new()
     {
+        ["1.00"] = (0x100, 0xFC_0000, 0x3_0000),
+        ["1.02"] = (0x102, 0xFC_0000, 0x3_0000),
         ["1.04"] = (0x104, 0xFC_0000, 0x3_0000),
         ["1.06"] = (0x106, 0xE0_0000, 0x4_0000),
-        ["1.62"] = (0x162, 0xE0_0000, 0x4_0000)
+        ["1.62"] = (0x162, 0xE0_0000, 0x4_0000),
+        ["2.05"] = (0x205, 0xE0_0000, 0x4_0000),
+        ["2.06"] = (0x206, 0xE0_0000, 0x4_0000)
     };
 
     /// <summary>
     ///  Gets the versions of TOS that the SDK has, such as <c>1.04</c>.
     /// </summary>
     internal static IReadOnlyCollection<string> TosVersions => s_tosVersions.Keys;
-
-    /// <summary>
-    ///  Tells whether the SDK has a version of TOS.
-    /// </summary>
-    /// <param name="version">The version, such as <c>1.04</c>.</param>
-    /// <returns>Whether <see cref="BuildTos"/> can build it.</returns>
-    internal static bool HasTos(string version) => s_tosVersions.ContainsKey(version);
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.

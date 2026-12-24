@@ -258,12 +258,11 @@ public sealed class StProgramTests
     [DataRow("a long name.ttp", "megast", "1.04", "monochrome", "st/tos104.bin")]
     [DataRow("hello.prg", "stacy", "1.04", "monochrome", "st/tos104.bin")]
     [DataRow("hello.prg", "ste", "1.62", "color", "ste/tos162.bin")]
-    [DataRow("hello.prg", "megaste", "2.05", "monochrome", "megaste/atari mega ste 205 018 tms27c010.bin")]
+    [DataRow("hello.prg", "megaste", "2.05", "monochrome", "megaste/tos205.bin")]
     [DataRow("a long name.ttp", "megaste", "2.06", "color", "megaste/tos206.bin")]
     public void StartsAProgramWithItsSymbols(string name, string model, string tos, string monitor, string rom)
     {
         StRoms.LoadOrSkip(rom);
-        if (tos == "2.05") { StRoms.LoadOrSkip(rom.Replace("018", "019")); }
         string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
         try
         {

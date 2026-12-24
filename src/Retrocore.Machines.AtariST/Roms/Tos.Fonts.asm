@@ -53,6 +53,39 @@ FontRows .set 0
     .endrepeat
 .endmacro
 
+;; The header of the font of 8 by 16 dots: a <FontHeader>.
+;; Parameters:
+;; - places = the characters' columns
+.macro EmitFontHeader8x16 places
+    .dbyt 1 ; <FontHeader::FACE>
+    .dbyt 10 ; <FontHeader::POINTS>
+    .byte "8x16 system font" ; <FontHeader::NAME>
+    .res 16, 0
+    .dbyt 0 ; <FontHeader::FIRST>
+    .dbyt 255 ; <FontHeader::LAST>
+    .dbyt 13 ; <FontHeader::TOP>
+    .dbyt 11 ; <FontHeader::ASCENT>
+    .dbyt 8 ; <FontHeader::HALF>
+    .dbyt 2 ; <FontHeader::DESCENT>
+    .dbyt 2 ; <FontHeader::BOTTOM>
+    .dbyt 7 ; <FontHeader::WIDEST_CHARACTER>
+    .dbyt 8 ; <FontHeader::WIDEST_CELL>
+    .dbyt 1 ; <FontHeader::SKEW_LEFT>
+    .dbyt 7 ; <FontHeader::SKEW_RIGHT>
+    .dbyt 1 ; <FontHeader::THICK_PIXELS>
+    .dbyt 1 ; <FontHeader::UNDERLINE_LINES>
+    .dbyt $5555 ; <FontHeader::LIGHT_MASK>
+    .dbyt $5555 ; <FontHeader::SKEW_MASK>
+    .dbyt 12 ; <FontHeader::FLAGS>
+    Long 0 ; <FontHeader::OFFSETS>
+    Long places ; <FontHeader::PLACES>
+    Long Picture8x16 ; <FontHeader::DATA>
+    .dbyt 256 ; <FontHeader::LINE_BYTES>
+    .dbyt 16 ; <FontHeader::HEIGHT>
+    Long 0 ; <FontHeader::NEXT>
+    .dbyt 0
+.endmacro
+
 ;; The smallest of the VDI's three fonts, with characters of 6 by 6 dots: its header (<FontHeader>).
 Font6x6:
     .dbyt 1 ; <FontHeader::FACE>
@@ -1286,36 +1319,28 @@ Picture8x8:
     FontRow8 %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000
     FontRow8 %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000
 
+.if TOS_VERSION < $102
+
+;; The header of the font for 400 lines, with characters of 8 by 16 dots.
+Font8x16:
+    EmitFontHeader8x16 Places8x16
+
+;; The same words as in <Places8>.
+Places8x16:
+    .repeat 257, CHARACTER
+    .dbyt CHARACTER * 8
+    .endrepeat
+
+.endif
+
 ;; The picture of the font of 8 by 16 dots.
 Picture8x16:
     EmitFont8 16
 
+.if TOS_VERSION >= $102
+
 ;; The header of the font for 400 lines, with characters of 8 by 16 dots.
 Font8x16:
-    .dbyt 1 ; <FontHeader::FACE>
-    .dbyt 10 ; <FontHeader::POINTS>
-    .byte "8x16 system font" ; <FontHeader::NAME>
-    .res 16, 0
-    .dbyt 0 ; <FontHeader::FIRST>
-    .dbyt 255 ; <FontHeader::LAST>
-    .dbyt 13 ; <FontHeader::TOP>
-    .dbyt 11 ; <FontHeader::ASCENT>
-    .dbyt 8 ; <FontHeader::HALF>
-    .dbyt 2 ; <FontHeader::DESCENT>
-    .dbyt 2 ; <FontHeader::BOTTOM>
-    .dbyt 7 ; <FontHeader::WIDEST_CHARACTER>
-    .dbyt 8 ; <FontHeader::WIDEST_CELL>
-    .dbyt 1 ; <FontHeader::SKEW_LEFT>
-    .dbyt 7 ; <FontHeader::SKEW_RIGHT>
-    .dbyt 1 ; <FontHeader::THICK_PIXELS>
-    .dbyt 1 ; <FontHeader::UNDERLINE_LINES>
-    .dbyt $5555 ; <FontHeader::LIGHT_MASK>
-    .dbyt $5555 ; <FontHeader::SKEW_MASK>
-    .dbyt 12 ; <FontHeader::FLAGS>
-    Long 0 ; <FontHeader::OFFSETS>
-    Long Places8 ; <FontHeader::PLACES>
-    Long Picture8x16 ; <FontHeader::DATA>
-    .dbyt 256 ; <FontHeader::LINE_BYTES>
-    .dbyt 16 ; <FontHeader::HEIGHT>
-    Long 0 ; <FontHeader::NEXT>
-    .dbyt 0
+    EmitFontHeader8x16 Places8
+
+.endif

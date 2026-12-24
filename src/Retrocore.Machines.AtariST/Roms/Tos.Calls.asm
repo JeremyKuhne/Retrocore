@@ -5,6 +5,14 @@
 ;; folder. A call's arguments are on the stack, over the return address: the first at `4(A7)`. Every routine that a call
 ;; reaches finds 0 in A5. Tos.asm describes the system as a whole.
 
+.if TOS_VERSION < $102
+
+;; Four longs of 0, which clear the memory at the start.
+ClearedLongs:
+    .res 16, 0
+
+.endif
+
 ;; The colors at the start: white, red, green, yellow, blue, magenta, cyan, light gray, dark gray, six paler colors, and
 ;; black. The first 16 words of <Palette>. An STE's digits are 0 to $F, with bit 0 of the level in bit 3.
 StartColors:
@@ -64,14 +72,22 @@ StartColors:
     beq HasMonitor
     not.b d1
     HasMonitor:
-    .else
+    .elseif TOS_VERSION >= $104
     move.b [Mfp - ADDRESSES,a5],d1
     .endif
+    .if TOS_VERSION < $104
+    move.b [Resolution],d0
+    .else
     move.b [Resolution - ADDRESSES,a5],d0
+    .endif
     and.b #RESOLUTION_BITS,d0
     cmp.b #HIGH_RESOLUTION,d0
     bge WasMonochrome
+    .if TOS_VERSION < $104
+    btst #MONOCHROME_BIT,[Mfp]
+    .else
     btst #MONOCHROME_BIT,d1
+    .endif
     bne SameMonitor
     ; It was put in: waits a moment, but doesn't look again.
     move.w #MONITOR_WAIT,d0
@@ -80,7 +96,11 @@ StartColors:
     move.b #HIGH_RESOLUTION,d0
     bra ChangeResolution
     WasMonochrome:
+    .if TOS_VERSION < $104
+    btst #MONOCHROME_BIT,[Mfp]
+    .else
     btst #MONOCHROME_BIT,d1
+    .endif
     beq SameMonitor
     ; A color monitor: its resolution is the usual one.
     move.b [defshiftmd,a5],d0
@@ -89,18 +109,30 @@ StartColors:
     clr.b d0
     ChangeResolution:
     move.b d0,[sshiftmd,a5]
+    .if TOS_VERSION < $104
+    move.b d0,[Resolution]
+    .else
     move.b d0,[Resolution - ADDRESSES,a5]
+    .endif
     movea.l [swv_vec,a5],a0
     jsr [a0]
     SameMonitor:
+    .if TOS_VERSION < $104
+    bsr.w BlinkCursor
+    .else
     jsr [BlinkCursor]
+    .endif
 
     ; The colors.
     suba.l a5,a5
     tst.l [colorptr,a5]
     beq HasColors
     movea.l [colorptr,a5],a0
+    .if TOS_VERSION < $104
+    lea [Palette],a1
+    .else
     lea [Palette - ADDRESSES,a5],a1
+    .endif
     move.w #16 - 1,d0
     NextColor:
     move.w [a0]+,[a1]+
@@ -115,8 +147,16 @@ StartColors:
     .if TOS_VERSION >= $106
     move.b [_v_bas_ad + 3,a5],[ScreenLow - ADDRESSES,a5]
     .endif
+    .if TOS_VERSION >= $104
     move.b [_v_bas_ad + 2,a5],[ScreenMiddle - ADDRESSES,a5]
     move.b [_v_bas_ad + 1,a5],[ScreenHigh - ADDRESSES,a5]
+    .else
+    move.l [_v_bas_ad,a5],d0
+    lsr.l #8,d0
+    move.b d0,[ScreenMiddle]
+    lsr.w #8,d0
+    move.b d0,[ScreenHigh]
+    .endif
     HasScreen:
     bsr.w WatchDrives
 
@@ -265,9 +305,14 @@ BiosCalls:
     Long GetDrives
     Long GetShiftKeys
 
-;; The XBIOS's calls, by their numbers. There is a call for the numbers 0, 2 to 39, 41 and 64.
+;; The XBIOS's calls, by their numbers. There is a call for the numbers 0 and 2 to 39, from TOS 1.02 on for 64, and from
+;; TOS 1.04 on for 41.
 XbiosCalls:
+    .if TOS_VERSION < $102
+    .dbyt 40
+    .else
     .dbyt 65
+    .endif
     Long SetMouse
     Long DoNothing
     Long GetShownScreen
@@ -290,8 +335,13 @@ XbiosCalls:
     Long VerifyFloppy
     Long PrintScreen
     Long SetCursor
+    .if TOS_VERSION < $102
+    Long SetKeyboardTime
+    Long GetKeyboardTime
+    .else
     Long SetTime
     Long GetTime
+    .endif
     Long ResetKeyTables
     Long WriteKeyboard
     Long DisableMfpInterrupt
@@ -308,8 +358,13 @@ XbiosCalls:
     Long WaitForBlank
     Long RunInSupervisorMode
     Long DiscardAes
+    .if TOS_VERSION >= $102
     Long DoNothing
+    .if TOS_VERSION < $104
+    Long DoNothing
+    .else
     Long SetStepRate
+    .endif
     Long DoNothing
     Long DoNothing
     Long DoNothing
@@ -333,6 +388,7 @@ XbiosCalls:
     Long DoNothing
     Long DoNothing
     Long SetBlitter
+    .endif
 
 ;; The XBIOS call `Supexec`: runs a program's routine, in supervisor mode as every call.
 .proc RunInSupervisorMode
@@ -345,19 +401,46 @@ XbiosCalls:
 
 ;; The BIOS call `Bconstat`: whether a character device has something to read.
 .proc ConsoleStatus
+    .if TOS_VERSION < $104
+    .if TOS_VERSION >= $102
+    lea [xconstat],a0
+    .endif
+    .else
     lea [xconstat,a5],a0
+    .endif
+    .if TOS_VERSION < $102
+    lea [StatusRoutines,pc],a0
+    .endif
     bra ConsoleOutput::CallDevice
 .endproc
 
 ;; The BIOS call `Bconin`: reads a character from a device, and waits for it.
 .proc ConsoleInput
+    .if TOS_VERSION < $104
+    .if TOS_VERSION >= $102
+    lea [xconin],a0
+    .endif
+    .else
     lea [xconin,a5],a0
+    .endif
+    .if TOS_VERSION < $102
+    lea [InputRoutines,pc],a0
+    .endif
     bra ConsoleOutput::CallDevice
 .endproc
 
 ;; The BIOS call `Bcostat`: whether a character device can take a character.
 .proc ConsoleOutputStatus
+    .if TOS_VERSION < $104
+    .if TOS_VERSION >= $102
+    lea [xcostat],a0
+    .endif
+    .else
     lea [xcostat,a5],a0
+    .endif
+    .if TOS_VERSION < $102
+    lea [OutputStatusRoutines,pc],a0
+    .endif
     bra ConsoleOutput::CallDevice
 .endproc
 
@@ -366,13 +449,63 @@ XbiosCalls:
     .enum Frame
         DEVICE = 4
     .endenum
+    .if TOS_VERSION < $104
+    .if TOS_VERSION >= $102
+    lea [xconout],a0
+    .endif
+    .else
     lea [xconout,a5],a0
+    .endif
+    .if TOS_VERSION < $102
+    lea [OutputRoutines,pc],a0
+    .endif
     CallDevice:
     move.w [Frame::DEVICE,a7],d0
     lsl.w #2,d0
     movea.l [0,a0,d0.w],a0
     jmp [a0]
 .endproc
+
+.if TOS_VERSION < $102
+
+;; The routines of the BIOS call `Bconstat`, by device: the printer, the serial port, the console, MIDI, the keyboard
+;; and the screen without control characters.
+StatusRoutines:
+    Long DoNothing
+    Long SerialStatus
+    Long ConsoleInputStatus
+    Long MidiStatus
+    Long DoNothing
+    Long DoNothing
+
+;; The routines of the BIOS call `Bconin`, by device.
+InputRoutines:
+    Long PrinterInput
+    Long SerialInput
+    Long GetKey
+    Long MidiInput
+    Long DoNothing
+    Long DoNothing
+
+;; The routines of the BIOS call `Bcostat`, by device. MIDI's and the keyboard's are the wrong way round.
+OutputStatusRoutines:
+    Long PrinterStatus
+    Long SerialOutputStatus
+    Long AlwaysReady
+    Long KeyboardOutputStatus
+    Long MidiOutputStatus
+    Long DoNothing
+
+;; The routines of the BIOS call `Bconout`, by device.
+OutputRoutines:
+    Long PrinterOutput
+    Long SerialOutput
+    Long WriteScreenCharacter
+    Long MidiOutput
+    Long KeyboardOutput
+    Long WriteScreenRaw
+
+.else
 
 ;; The character devices' routines, for <xconstat>, <xconin>, <xcostat> and <xconout>: in each eight, those of the
 ;; printer, the serial port, the console, the MIDI port, the keyboard (for <xcostat> the keyboard before the MIDI port),
@@ -410,6 +543,8 @@ CharacterRoutines:
     Long WriteScreenRaw
     Long DoNothing
     Long DoNothing
+
+.endif
 
 ;; The BIOS call `Drvmap`: which drives there are.
 ;; Out: d0 = <_drvbits>
@@ -474,7 +609,11 @@ CharacterRoutines:
 ;; The BIOS call `Tickcal`.
 ;; Out: d0 = the milliseconds between two calls of the system timer
 .proc GetTick
+    .if TOS_VERSION < $104
+    clr.l d0
+    .else
     moveq #0,d0
+    .endif
     move.w [_timr_ms,a5],d0
     rts
 .endproc
@@ -483,9 +622,17 @@ CharacterRoutines:
 ;; Out: d0 = the address of the screen that is shown
 .proc GetShownScreen
     moveq #0,d0
+    .if TOS_VERSION < $104
+    move.b [ScreenHigh],d0
+    .else
     move.b [ScreenHigh - ADDRESSES,a5],d0
+    .endif
     lsl.w #8,d0
+    .if TOS_VERSION < $104
+    move.b [ScreenMiddle],d0
+    .else
     move.b [ScreenMiddle - ADDRESSES,a5],d0
+    .endif
     lsl.l #8,d0
     .if TOS_VERSION >= $106
     move.b [ScreenLow - ADDRESSES,a5],d0
@@ -528,8 +675,13 @@ CharacterRoutines:
     DrawnDone:
     tst.l [Frame::SHOWN,a7]
     bmi ShownDone
+    .if TOS_VERSION < $104
+    move.b [Frame::SHOWN_HIGH,a7],[ScreenHigh]
+    move.b [Frame::SHOWN_MIDDLE,a7],[ScreenMiddle]
+    .else
     move.b [Frame::SHOWN_HIGH,a7],[ScreenHigh - ADDRESSES,a5]
     move.b [Frame::SHOWN_MIDDLE,a7],[ScreenMiddle - ADDRESSES,a5]
+    .endif
     .if TOS_VERSION >= $106
     move.b [Frame::SHOWN_LOW,a7],[ScreenLow - ADDRESSES,a5]
     .endif
@@ -541,10 +693,18 @@ CharacterRoutines:
     ; the screen's text is set up.
     move.b [Frame::RESOLUTION_LOW,a7],[sshiftmd,a5]
     bsr.w WaitForBlank
+    .if TOS_VERSION < $104
+    move.b [sshiftmd,a5],[Resolution]
+    .else
     move.b [sshiftmd,a5],[Resolution - ADDRESSES,a5]
+    .endif
     clr.w [vblsem,a5]
     jsr [StartScreenText]
+    .if TOS_VERSION < $104
+    move.w #1,[vblsem]
+    .else
     move.w #1,[vblsem,a5]
+    .endif
     Done:
     rts
 .endproc
@@ -568,7 +728,11 @@ CharacterRoutines:
     move.w [Frame::NUMBER,a7],d1
     add.w d1,d1
     and.w #16 * 2 - 1,d1
+    .if TOS_VERSION < $104
+    lea [Palette],a0
+    .else
     lea [Palette - ADDRESSES,a5],a0
+    .endif
     move.w [0,a0,d1.w],d0
     .if TOS_VERSION >= $106
     and.w #STE_COLOR_BITS,d0
@@ -588,7 +752,11 @@ CharacterRoutines:
     movea.l [Header + 18,pc],a0
     cmpi.l #GEM_MAGIC,[a0]
     bne Done
+    .if TOS_VERSION < $104
+    cmpa.l [phystop],a0
+    .else
     cmpa.l [phystop,a5],a0
+    .endif
     bge Done
     clr.l [a0]
     bra.w Restart
@@ -597,7 +765,7 @@ CharacterRoutines:
 .endproc
 
 ;; Where every exception without a routine leads: keeps the processor's state where a debugger can find it, draws as
-;; many bombs as the exception's number, and ends the program. A fault: A5 is always kept as 0.
+;; many bombs as the exception's number, and ends the program. A fault from TOS 1.04 on: A5 is always kept as 0.
 .proc ReportCrash
     ; The return address of this call has the exception's number in its high byte, as the vector had.
     bsr SaveCrash
@@ -605,47 +773,87 @@ CharacterRoutines:
 .endproc
 
 .proc SaveCrash
+    .if TOS_VERSION < $104
+    move.l [a7]+,[$3C4]
+    movem.l d0-d7/a0-a7,[$384]
+    .else
     suba.l a5,a5
     move.l [a7]+,[$3C4,a5]
     movem.l d0-d7/a0-a7,[$384,a5]
+    .endif
 
     ; The user's stack pointer, and the top of the supervisor's stack.
     move usp,a0
+    .if TOS_VERSION < $104
+    move.l a0,[$3C8]
+    .else
     move.l a0,[$3C8,a5]
+    .endif
     moveq #CRASH_WORDS - 1,d0
+    .if TOS_VERSION < $104
+    lea [$3CC],a0
+    .else
     lea [$3CC,a5],a0
+    .endif
     movea.l a7,a1
     NextWord:
     move.w [a1]+,[a0]+
     dbf d0,NextWord
+    .if TOS_VERSION < $104
+    move.l #CRASH_VALID,[$380]
+    .else
     move.l #CRASH_VALID,[$380,a5]
+    .endif
 
     ; The bombs.
     moveq #0,d1
+    .if TOS_VERSION < $104
+    move.b [$3C4],d1
+    .else
     move.b [$3C4,a5],d1
+    .endif
     subq.w #1,d1
     bsr DrawBombs
 
-    ; Ends the program: `Pterm` with an error.
+    ; Ends the program: `Pterm` with an error, or up to TOS 1.02 `Pterm0`.
+    .if TOS_VERSION < $104
+    move.l #CallSavesEnd,[$4A2]
+    move.w #1,-[a7]
+    clr.l -[a7] ; <GEMDOS_PTERM0>, and a word that it doesn't look at
+    .else
     move.l #CallSavesEnd,[$4A2,a5]
     move.w #ERROR_GENERAL & $FFFF,-[a7]
     move.w #GEMDOS_PTERM,-[a7]
+    .endif
     trap #1
     bra.w Restart
 .endproc
 
 ;; Draws a row of bombs in the middle of the screen that is shown.
-;; In: d1 = their number, less 1, a5 = 0
+;; In: d1 = their number, less 1, a5 = 0, needed from TOS 1.04 on
 .proc DrawBombs
+    .if TOS_VERSION < $104
+    move.b [Resolution],d7
+    .else
     move.b [Resolution - ADDRESSES,a5],d7
+    .endif
     and.w #RESOLUTION_BITS,d7
     add.w d7,d7
 
     ; The screen's address, and the middle line.
+    .if TOS_VERSION < $104
+    clr.l d0
+    move.b [ScreenHigh],d0
+    .else
     moveq #0,d0
     move.b [ScreenHigh - ADDRESSES,a5],d0
+    .endif
     lsl.w #8,d0
+    .if TOS_VERSION < $104
+    move.b [ScreenMiddle],d0
+    .else
     move.b [ScreenMiddle - ADDRESSES,a5],d0
+    .endif
     lsl.l #8,d0
     .if TOS_VERSION >= $106
     move.b [ScreenLow - ADDRESSES,a5],d0
@@ -826,7 +1034,7 @@ AutoProgramNames:
 
     ; The return goes back to the start, with the start's stack, and not to GEMDOS.
     Done:
-    lea [CurrentTime],a7
+    lea [FirstStackEnd],a7
     move.l [AutoReturn],-[a7]
     rts
 .endproc
@@ -872,7 +1080,11 @@ AutoProgramNames:
     move.b [PrinterKinds,pc,d1.w],d0
     move.w d0,[ScreenJob + PrintJob::PRINTER]
     pea [ScreenJob,a5]
+    .if TOS_VERSION < $104
+    move.w #1,[_prt_cnt]
+    .else
     move.w #1,[_prt_cnt,a5]
+    .endif
     bsr.w PrintPicture
     move.w #$FFFF,[_prt_cnt]
     addq.w #4,a7
@@ -899,7 +1111,11 @@ Bomb:
     .dbyt %0000000111110000
     .dbyt %0000011111111100
     .dbyt %0000111111111110
+    .if TOS_VERSION < $102
+    .dbyt %0000111111111110
+    .else
     .dbyt %0000110111111110
+    .endif
     .dbyt %0001111111111111
     .dbyt %0001111111101111
     .dbyt %0000111111101110
@@ -968,6 +1184,8 @@ Bomb:
     rts
 .endproc
 
+.if TOS_VERSION >= $102
+
 ;; The XBIOS call `Gettime`: reads the clock chip, or the keyboard's clock on a machine without one.
 ;; Out: d0 = the date and the time, as GEMDOS keeps them
 .proc GetTime
@@ -1027,13 +1245,21 @@ Bomb:
     move.w d0,d5
     lsr.w #1,d5
     or.w #~1 & $FFFF,d5
+    .if TOS_VERSION < $104
+    bsr.w GetBlitterUse
+    .else
     jsr [GetBlitterUse]
+    .endif
     move.w d0,d3
     move.w [Frame::MODE,a7],d0
     bmi Done
     and.w d5,d0
     or.w d4,d0
+    .if TOS_VERSION < $104
+    bsr.w SetBlitterUse
+    .else
     jsr [SetBlitterUse]
+    .endif
     Done:
     move.w d3,d0
     rts
@@ -1059,3 +1285,5 @@ Bomb:
     movea.l a2,a7
     rts
 .endproc
+
+.endif

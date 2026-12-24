@@ -139,7 +139,11 @@ ControlRoutines:
     sub.w #'A',d1
     bmi Return
     cmp.w #'M' - 'A',d1
+    .if TOS_VERSION < $104
+    ble ActOnLetter
+    .else
     ble.w ActOnLetter
+    .endif
     cmp.w #'Y' - 'A',d1
     bne TakeSmallLetter
     lea [TakeRow,pc],a0
@@ -149,26 +153,32 @@ ControlRoutines:
     rts
 .endproc
 
-;; <ConsoleState> after ESC Y: the row and a blank's code. A row past the last is the last.
+;; <ConsoleState> after ESC Y: the row and a blank's code. A row past the last is the last, up to TOS 1.02 by
+;; <PlaceCursor>.
 ;; In: d1 = the character; a4 = <TextFlags>
 .proc TakeRow
     sub.w #' ',d1
+    .if TOS_VERSION >= $104
     cmp.w [LastRow - TextFlags,a4],d1
     bls SetRow
     move.w [LastRow - TextFlags,a4],d1
+    .endif
     SetRow:
     move.w d1,[AskedRow]
     lea [TakeColumn,pc],a0
     bra TakeEscape::SetState
 .endproc
 
-;; <ConsoleState> after ESC Y and the row: the column and a blank's code. A column past the last is the last.
+;; <ConsoleState> after ESC Y and the row: the column and a blank's code. A column past the last is the last, up to TOS
+;; 1.02 by <PlaceCursor>.
 ;; In: d1 = the character; a4 = <TextFlags>
 .proc TakeColumn
     sub.w #' ',d1
+    .if TOS_VERSION >= $104
     cmp.w [LastColumn - TextFlags,a4],d1
     bls SetColumn
     move.w [LastColumn - TextFlags,a4],d1
+    .endif
     SetColumn:
     move.w d1,d0
     move.w [AskedRow],d1
@@ -915,10 +925,18 @@ CharacterRules:
     move.w d2,[a5]
 
     ; The blitter gives the bus back every 64 cycles, and is started again at once.
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d4
+    Wait:
+    bset d4,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     ClearLast:
     clr.w d0
     move.w [LastColumn - TextFlags,a4],d2
@@ -970,10 +988,18 @@ CharacterRules:
 
     ; Going back, the blitter writes the word that it read before the last one, so it must read one ahead.
     move.w #BLITTER_GO | BLITTER_READ_AHEAD,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d2
+    Wait:
+    bset d2,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     ClearFirst:
     clr.w d0
     move.w [LastColumn - TextFlags,a4],d2
@@ -1062,10 +1088,18 @@ CellMasks:
     lsr.w #1,d7
     scs [BlitterRule - BlitterControl,a5]
     move.w d3,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d5
+    Wait:
+    bset d5,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     addq.l #2,a2
     dbf d6,NextPlane
     rts

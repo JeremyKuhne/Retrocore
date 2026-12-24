@@ -188,8 +188,52 @@
     move.l #NoProgram4,-[a7]
     CallGem RunProgramNow
     addq.l #6,a7
+    .if TOS_VERSION >= $200
+    move.l [BasePage::ENVIRONMENT,a5],[a7]
+    CallGem CallMfree
+    .endif
     move.l a5,[a7]
     CallGem CallMfree, CallMfree2
     moveq #1,d0
     ReturnGem SAVED_A4 | SAVED_A5
 .endproc
+
+.if TOS_VERSION >= $200
+;; Tells whether a program is one of the cartridge's, by its name.
+;; In: a7 = the stack, with the return address, and the address of the program's path
+;; Out: d0 = 1 when the cartridge has a program with this name, or else 0
+;; Uses: d1-d2, a0-a2
+.proc IsOnCartridge
+    .enum Frame
+        LOCALS = -$C
+        PROGRAM = -8
+        NAME = -4
+        PATH = 8
+    .endenum
+    link a6,#Frame::LOCALS
+    move.l [Frame::PATH,a6],[a7]
+    CallGem FindNameInPath
+    move.l d0,[Frame::NAME,a6]
+    bsr.w FindCartridgePrograms
+    bra NextProgram
+    TestName:
+    move.l [Frame::PROGRAM,a6],[a7]
+    addi.l #Application::NAME,[a7]
+    move.l [Frame::NAME,a6],-[a7]
+    CallGem IsSameText
+    addq.l #4,a7
+    tst.w d0
+    beq NextProgram
+    moveq #1,d0
+    bra Return
+    NextProgram:
+    clr.w [a7]
+    bsr.w NextCartridgeProgram
+    move.l d0,[Frame::PROGRAM,a6]
+    bne TestName
+    clr.w d0
+    Return:
+    unlk a6
+    rts
+.endproc
+.endif

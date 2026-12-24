@@ -312,7 +312,11 @@
     ; The object's rectangle goes to the place of the registers D2 and D3 on the stack.
     movea.l a7,a6
     move.l [PrepareInverting::ScreenAreaAddress,pc],-[a7]
+    .if TOS_VERSION < $104
+    CallGem SetDrawingArea, SetDrawingArea2
+    .else
     CallGem SetDrawingArea
+    .endif
     move.l a6,-[a7]
     move.w d5,-[a7]
     move.l a5,-[a7]
@@ -325,7 +329,11 @@
     move.w d6,-[a7]
     move.w d5,-[a7]
     move.l a5,-[a7]
+    .if TOS_VERSION < $104
+    CallGem ChangeObject, ChangeObject2
+    .else
     CallGem ChangeObject
+    .endif
     eor.w d4,d7
     addq.l #4,a6
     move.l [a6],-[a7]
@@ -361,7 +369,11 @@
     clr.l -[a7]
     pea [Frame::PLACE,a7]
     move.w #GemEvent::BUTTON | GemEvent::PLACE_1,-[a7]
+    .if TOS_VERSION < $104
+    CallGem WaitForEvents, WaitForEvents2
+    .else
     CallGem WaitForEvents
+    .endif
     adda.w #38,a7
     lsr.w #1,d0
     not.w d0
@@ -425,6 +437,7 @@
     movem.l [$18,a7],d5/a4-a5
     exg d5,a5
     move.l a4,-[a7]
+
     .dbyt $2F3C ; a `move.l` instruction, whose number others read from here too
     NoAreaAddress:
     Long NoArea
@@ -446,6 +459,7 @@
     adda.w #18,a7
     movem.l [a7]+,d5-d7/a4-a5
     rts
+
 .endproc
 
 ;; Has the VDI draw anywhere on the screen, with lines that invert the pixels.
@@ -455,7 +469,11 @@
     .dbyt $2F3C ; a `move.l` instruction, whose number <WatchObject> reads too
     ScreenAreaAddress:
     Long ScreenArea
+    .if TOS_VERSION < $104
+    CallGem SetDrawingArea, SetDrawingArea2
+    .else
     CallGem SetDrawingArea
+    .endif
     move.w [8,a7],[a7]
     moveq #3,d0
     move.l d0,-[a7]
@@ -491,7 +509,11 @@
     ; smallest size. A4: what is added for the second box. A5 and A6: the addresses for the answers.
     movem.l d3-d6/a3-a6,-[a7]
     move.w #1,-[a7]
+    .if TOS_VERSION < $104
+    CallGem LockScreen, LockScreen2
+    .else
     CallGem LockScreen
+    .endif
     bsr PrepareInverting
     movem.l [$26,a7],d5-d6/a4-a6
     lea [2,a7],a3
@@ -526,7 +548,11 @@
     move.w [a3]+,[a5]
     move.w [a3],[a6]
     clr.w -[a7]
+    .if TOS_VERSION < $104
+    CallGem LockScreen, LockScreen2
+    .else
     CallGem LockScreen
+    .endif
     adda.w #12,a7
     movem.l [a7]+,d5-d6/a3-a6
     rts
@@ -542,7 +568,11 @@
     movem.l d2-d7/a4-a6,-[a7]
     movem.l [$28,a7],d6-d7/a4-a6
     move.w #1,-[a7]
+    .if TOS_VERSION < $104
+    CallGem LockScreen, LockScreen2
+    .else
     CallGem LockScreen
+    .endif
     CallNear PrepareInverting
 
     ; In the place of the registers from D2 on are the mouse's place, the box's rectangle, and the mouse's distance from
@@ -560,7 +590,11 @@
     swap d0
     add.l d0,d7
     move.l d7,-[a7]
+    .if TOS_VERSION >= $200
+    bsr MeasureToMouse
+    .else
     CallNear MeasureToMouse
+    .endif
     Follow:
     lea [$14,a7],a0
     move.l a0,-[a7]
@@ -589,7 +623,11 @@
     move.w [$16,a7],[a5]
     move.w [$18,a7],[a6]
     clr.w -[a7]
+    .if TOS_VERSION < $104
+    CallGem LockScreen, LockScreen2
+    .else
     CallGem LockScreen
+    .endif
     adda.w #36,a7
     movem.l [a7]+,d6-d7/a4-a6
     rts

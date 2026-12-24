@@ -941,10 +941,18 @@ TextControls:
     move.b [TextRules,pc,d6.w],[BlitterRule - BlitterControl,a5]
     move.w d7,[a5]
     addq.l #2,a1
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d6
+    Wait:
+    bset d6,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     Count:
     dbf d5,BlitPlanes
     rts

@@ -582,26 +582,55 @@
     addq.l #4,a7
     clr.b [GemMemory::COMMAND,a5]
     clr.w [FromCartridge]
+    .if TOS_VERSION >= $200
+    bra.w TestIfLast
+    .else
     bra.w TestIfDone
+    .endif
     TestIfDesktop:
     tst.w [RunsProgram]
+    .if TOS_VERSION >= $200
+    bne.w RunIt
+    .else
     bne RunIt
+    .endif
 
     ; No program is chosen, so the Desktop runs.
+    .if TOS_VERSION >= $200
+    CallGem RunNewDesktop
+    .else
     CallGem RunDesktop
+    .endif
     move.w d0,d7
 
-    ; On a screen with colors the line at the top gets others.
+    ; On a screen with colors, what is behind the windows becomes green.
     move.w #GET_RESOLUTION_CALL,[a7]
     CallGem AskXbios
     move.w d0,[Frame::RESOLUTION,a6]
     cmpi.w #HIGH_RESOLUTION,[Frame::RESOLUTION,a6]
+    .if TOS_VERSION >= $200
+    beq SetWhite
+    cmpi.w #TT_HIGH_RESOLUTION,[Frame::RESOLUTION,a6]
+    beq SetWhite
+    .else
     beq TestIfEnds
+    .endif
+    .if TOS_VERSION >= $200
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #GREEN_DESKTOP,[a0]
+    bra TestIfEnds
+    SetWhite:
+    movea.l [TitleTree],a0
+    adda.l #ScreenObject::DETAILS,a0
+    move.l #WHITE_DESKTOP,[a0]
+    .else
     cmpi.w #4,[Frame::RESOLUTION,a6]
     beq TestIfEnds
     movea.l [TitleTree],a0
     adda.l #ScreenObject::DETAILS,a0
     move.l #$1173,[a0]
+    .endif
     TestIfEnds:
     tst.w d7
     bne DesktopDone
@@ -617,7 +646,11 @@
     adda.w #10,a7
     CallNear SwitchToText
     DesktopDone:
+    .if TOS_VERSION >= $200
+    bra.w TestIfLast
+    .else
     bra.w TestIfDone
+    .endif
 
     ; A program: its name goes to the top and becomes the process's name.
     RunIt:
@@ -660,6 +693,13 @@
     addi.w #-30,[a7]
     CallGem ShowGemdosError
     TestIfDone:
+    .if TOS_VERSION >= $200
+    move.l [Frame::PROCESS,a6],d0
+    move.l d0,[MouseOwner]
+    move.l d0,[AreaOwner]
+    move.l d0,[KeyboardOwner]
+    TestIfLast:
+    .endif
     tst.w [Frame::IS_DONE,a6]
     beq.w Next
     Return:

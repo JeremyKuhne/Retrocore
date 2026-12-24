@@ -16,6 +16,9 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class StRoms
 {
+    private const string EvenChip = "megaste/atari mega ste 205 018 tms27c010.bin";
+    private const string OddChip = "megaste/atari mega ste 205 019 tms27c010.bin";
+
     private static readonly ConcurrentDictionary<string, byte[]> s_tos = [];
     private static readonly Lazy<byte[]> s_keyboard = new(() => StSdkModules.BuildKeyboard(directory: null));
 
@@ -57,7 +60,7 @@ internal static class StRoms
         StModel? model = null) => new(
             model ?? StModel.St,
             tos == "tos205"
-                ? LoadChipsOrSkip()
+                ? LoadTos205()
                 : LoadOrSkip($"{SetOf(model)}/{tos}"),
             Keyboard,
             monitor,
@@ -93,11 +96,19 @@ internal static class StRoms
     private static string SetOf(StModel? model) =>
         model is not { IsEnhanced: true } ? "st" : model.IsAccelerated ? "megaste" : "ste";
 
-    // TOS 2.05's chips, the even bytes' and the odd bytes'.
-    private static byte[] LoadChipsOrSkip()
+    // TOS 2.05's chips, the even bytes' and the odd bytes', or without them the SDK's build.
+    private static byte[] LoadTos205() => HasTos205Dump ? LoadTos205DumpOrSkip() : Tos("2.05");
+
+    private static bool HasTos205Dump => File.Exists(Path.Join(Directory, EvenChip)) && File.Exists(Path.Join(Directory, OddChip));
+
+    /// <summary>
+    ///  Loads TOS 2.05 from the dumps of its two chips, or ends the test inconclusive without them.
+    /// </summary>
+    /// <returns>Its bytes.</returns>
+    public static byte[] LoadTos205DumpOrSkip()
     {
-        byte[] even = LoadOrSkip("megaste/atari mega ste 205 018 tms27c010.bin");
-        byte[] odd = LoadOrSkip("megaste/atari mega ste 205 019 tms27c010.bin");
+        byte[] even = LoadDumpOrSkip(EvenChip);
+        byte[] odd = LoadDumpOrSkip(OddChip);
         byte[] rom = new byte[even.Length * 2];
         for (int i = 0; i < even.Length; i++) { (rom[i * 2], rom[(i * 2) + 1]) = (even[i], odd[i]); }
         return rom;
@@ -113,9 +124,13 @@ internal static class StRoms
         ? LoadDumpOrSkip(name)
         : name switch
         {
+            "st/tos100.bin" => Tos("1.00"),
+            "st/tos102.bin" => Tos("1.02"),
             "st/tos104.bin" => Tos("1.04"),
             "ste/tos106.bin" => Tos("1.06"),
             "ste/tos162.bin" => Tos("1.62"),
+            "megaste/tos205.bin" => LoadTos205(),
+            "megaste/tos206.bin" => Tos("2.06"),
             "st/tos099.bin" => StSdkModules.BuildBootRom(directory: null),
             _ => LoadDumpOrSkip(name)
         };

@@ -1,136 +1,8 @@
 ; retrocore: style=strict
-;; TOS: THE VDI'S START AND ITS LINES
+;; TOS: THE VDI'S LINES
 ;;
-;; How a program gets to the VDI and to the line-A routines, and the first of these: lines with and without the blitter,
-;; the lines of filled polygons, and horizontal lines. Coordinates are words that count pixels from the screen's left
-;; upper corner. Tos.asm describes the system as a whole.
-
-;; The VDI, which GEMDOS's trap #2 comes to. It keeps the addresses of the call's five arrays, copies the points, as the
-;; call changes them, and runs the call.
-;; In: d1 = the address of five longs: the addresses of the control array, the words given, the points given, the words
-;;   answered and the points answered
-;; Out: d0 = <AnswersSizes>
-.proc VdiTrap
-    movem.l d1-d7/a0-a6,-[a7]
-    movea.l d1,a0
-    lea [CallControl],a1
-    lea [CallPoints],a3
-
-    ; The points' address becomes that of the copy, <CallPoints>.
-    movea.l [a0]+,a2
-    move.l a2,[a1]+
-    move.l [a0]+,[a1]+
-    movea.l [a0]+,a4
-    move.l a3,[a1]+
-    move.l [a0]+,[a1]+
-    move.l [a0]+,[a1]+ ; <PointOutput>
-
-    ; No more than <MOST_POINTS> are copied. The program's own number is changed meanwhile, and gets back its value
-    ; after the call.
-    move.w [2,a2],d0
-    move.w d0,-[a7]
-    beq Run
-    move.w #MOST_POINTS,d1
-    cmp.w d1,d0
-    ble CopyPoints
-    move.w d1,d0
-    move.w d1,[2,a2]
-
-    ; A long for each point: first those that are left when the number is divided by eight, and then eight at a time.
-    CopyPoints:
-    move.w d0,d1
-    asr.w #3,d0
-    andi.w #7,d1
-    add.w d1,d1
-    neg.w d1
-    jmp [TestEnd,pc,d1.w]
-    CopyEight:
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    move.l [a4]+,[a3]+
-    TestEnd:
-    dbf d0,CopyEight
-    Run:
-    jsr [RunVdi]
-    movea.l [CallControl],a0
-    move.w [a7]+,[ControlArray::INPUT_POINTS,a0]
-    movem.l [a7]+,d1-d7/a0-a6
-    move.w [AnswersSizes],d0
-    rts
-.endproc
-
-;; The line-A routines: the processor comes here for an instruction whose first hexadecimal digit is $A. The last three
-;; digits are the routine's number, and one above 15 does nothing.
-;; In: a7 = the exception's stack: the status register, and the address of the instruction
-;; Out: d0-d2, a0-a2 = as the routine leaves them
-.proc LineATrap
-    .enum Frame
-        RETURN = 2
-    .endenum
-    movea.l [Frame::RETURN,a7],a1
-    move.w [a1],d2
-    and.w #$0FFF,d2
-    addq.l #2,a1
-    move.l a1,[Frame::RETURN,a7]
-    cmp.w #15,d2
-    bhi Return
-    lsl.w #2,d2
-    movea.l [LineARoutines,pc,d2.w],a1
-    movem.l d3-d7/a3-a5,-[a7]
-    jsr [a1]
-    movem.l [a7]+,d3-d7/a3-a5
-    Return:
-    rte
-.endproc
-
-;; The line-A routine 0: answers with the addresses of the variables, fonts and routines.
-;; Out: d0 = the address of <ScreenPlanes>, from which the documents count the variables; a0 = the same; a1 =
-;;   <LineAFonts>; a2 = <LineARoutines>
-.proc GetLineA
-    lea [ScreenPlanes],a0
-    move.l a0,d0
-    lea [LineAFonts],a1
-    lea [LineARoutines],a2
-    rts
-.endproc
-
-;; The line-A routines 0 to 15.
-LineARoutines:
-    Long GetLineA
-    Long PutPixel
-    Long GetPixel
-    Long DrawLine
-    Long DrawRow
-    Long DrawRectangle
-    Long DrawPolygonRow
-    Long CopyBits
-    Long DrawCharacter
-    Long ShowPointerCall
-    Long HidePointer
-    Long SetPointerForm
-    Long UndrawPointer
-    Long DrawPointer
-    Long CopyRaster
-    Long FillContour
-
-;; The headers of the three fonts, and 0 after them.
-LineAFonts:
-    Long Font6x6
-    Long Font8x8
-    Long Font8x16
-    Long 0
-
-;; <FillAbort> for the VDI's own contour fill: goes on.
-;; Out: d0 = 0
-.proc NeverAbort
-    moveq #0,d0
-    rts
-.endproc
+;; Lines with and without the blitter, the lines of filled polygons, and horizontal lines. Coordinates are words that
+;; count pixels from the screen's left upper corner. Tos.asm describes the system as a whole.
 
 ;; The root of the sum of two squares, rounded down: the length of a line by what it spans across and down. The root
 ;; lies between a power of 2 and its double, and halving the space between the two finds it.
@@ -155,7 +27,11 @@ LineAFonts:
     cmp.l #WORD_LIMIT,d1
     bcs FindHighest
     swap d1
+    .if TOS_VERSION < $102
+    move.w #16,d2
+    .else
     moveq #16,d2
+    .endif
     FindHighest:
     cmp.w #1,d1
     beq GetPower
@@ -169,7 +45,11 @@ LineAFonts:
 
     ; D3 is too small or right, and D2 is too large.
     move.w d3,d2
+    .if TOS_VERSION < $102
+    asl.w #1,d2
+    .else
     add.w d2,d2
+    .endif
     bne Halve
     subq.w #1,d2
     Halve:
@@ -210,7 +90,11 @@ LineAFonts:
     subq.w #1,d0
     movea.l [PointInput],a0
     lea [RowCrossings],a1
+    .if TOS_VERSION < $102
+    move.w #0,[Crossings]
+    .else
     clr.w [Crossings]
+    .endif
     NextEdge:
     move.w [6,a0],d1
     move.w [2,a0],d2
@@ -229,16 +113,25 @@ LineAFonts:
     ; The column by the part of the edge down to the line, rounded: that much of twice the width, and then half of it.
     move.w [4,a0],d2
     sub.w [0,a0],d2
+    .if TOS_VERSION < $102
+    asl.w #1,d2
+    .else
     add.w d2,d2
+    .endif
     muls d2,d4
     divs d1,d4
+    .if TOS_VERSION >= $102
     bpl RoundUp
     neg.w d4
     addq.w #1,d4
     asr.w #1,d4
     neg.w d4
     bra KeepColumn
+    .endif
     RoundUp:
+    .if TOS_VERSION < $102
+    bmi.w RoundDown
+    .endif
     addq.w #1,d4
     asr.w #1,d4
     KeepColumn:
@@ -298,6 +191,14 @@ LineAFonts:
     TestCutEnd:
     dbf d0,NextCutPiece
     rts
+    .if TOS_VERSION < $102
+    RoundDown:
+    neg.w d4
+    addq.w #1,d4
+    asr.w #1,d4
+    neg.w d4
+    bra.w KeepColumn
+    .endif
 .endproc
 
 ;; Sorts numbers, with their sign, from the smallest to the largest.
@@ -305,8 +206,17 @@ LineAFonts:
 ;; Out: a1 = their address, when there are at least two
 ;; Uses: d0-d2, a0
 .proc SortWords
+    .if TOS_VERSION < $102
+    SortWords:
+    tst.w d0
+    beq Return
+    subq.w #1,d0
+    beq Return
+    subq.w #1,d0
+    .else
     subq.w #2,d0
     bcs Return
+    .endif
     move.w d0,d1
     movea.l a0,a1
     NextRound:
@@ -341,13 +251,22 @@ LineAFonts:
     moveq #1,d1
     move.w [Frame::OTHER_FACTOR,a7],d0
     muls [Frame::FACTOR,a7],d0
+    .if TOS_VERSION < $102
+    bpl Divide
+    .else
     bge Divide
+    .endif
     neg.w d1
     Divide:
     move.w [Frame::DIVISOR,a7],d2
     divs d2,d0
+    .if TOS_VERSION < $102
+    and.w d2,d2
+    bpl Round
+    .else
     tst.w d2
     bge Round
+    .endif
     neg.w d1
     neg.w d2
 
@@ -355,11 +274,21 @@ LineAFonts:
     Round:
     move.l d3,-[a7]
     move.l d0,d3
+    .if TOS_VERSION >= $102
     bge TestRest
     neg.l d3
+    .endif
     TestRest:
     swap d3
+    .if TOS_VERSION < $102
+    and.w d3,d3
+    bpl DoubleRest
+    neg.w d3
+    DoubleRest:
+    asl.w #1,d3
+    .else
     add.w d3,d3
+    .endif
     cmp.w d2,d3
     blt Return
     add.w d1,d0
@@ -367,6 +296,8 @@ LineAFonts:
     move.l [a7]+,d3
     rts
 .endproc
+
+.if TOS_VERSION >= $102
 
 ;; The place of a pixel on the screen.
 ;; In: d0 = its column; d1 = its line
@@ -504,10 +435,18 @@ ColumnShifts:
     and.w d4,d3
     move.w [0,a2,d3.w],[BlitterInput - BlitterControl,a5]
     move.w d2,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d1
+    Wait:
+    bset d1,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     addq.w #2,a1
     dbf d0,NextPlane
     rts
@@ -1020,11 +959,21 @@ PixelsFrom:
     and.w d3,d2
     move.w [0,a4,d2.w],[BlitterInput - BlitterControl,a5]
     move.w d4,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d5
+    Wait:
+    bset d5,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     addq.l #2,a1
     dbf d7,NextPlane
     rts
 .endproc
+
+.endif

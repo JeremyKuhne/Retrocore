@@ -406,12 +406,9 @@ public sealed class DesktopOpenFileTests
             using MachineSession session = new(MachineCatalog.Configuration(Machine("c64")), DesktopSettings.Load(path: null));
             session.AddRomFolder(folder).Should().BeEmpty();
             session.RomFolders.Should().BeEmpty();
-            foreach (string id in (ReadOnlySpan<string>)["megaste", "ti99-4"])
-            {
-                session.AddRomFolder(MachineCatalog.Configuration(Machine(id)), folder).Should().NotBeNull($"the {id} needs dumps");
-            }
+            session.AddRomFolder(MachineCatalog.Configuration(Machine("ti99-4")), folder).Should().NotBeNull("the TI-99/4 needs dumps");
 
-            foreach (string id in (ReadOnlySpan<string>)["macse", "macsefdhd", "macclassic", "megast", "stacy", "atarist", "atariste", "macplus"])
+            foreach (string id in (ReadOnlySpan<string>)["macse", "macsefdhd", "macclassic", "megast", "stacy", "atarist", "atariste", "megaste", "macplus"])
             {
                 session.NeedsRoms(Machine(id)).Should().BeFalse($"the SDK builds the {id}'s");
             }

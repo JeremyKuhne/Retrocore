@@ -35,6 +35,74 @@
     bra.w EndWithError
 .endproc
 
+.if TOS_VERSION < $102
+
+;; The XBIOS call `Floprd`, which reads sectors of one track.
+;; In: a7 = the stack, which after the return address has <FloppyFrame>'s arguments
+;; Out: d0 = 0, or the error's code
+.proc ReadFloppy
+    bsr.w ChooseDisk
+    moveq #ERROR_READ,d0
+    bsr.w StartFloppy
+    Retry:
+    bsr.w SelectDrive
+    bsr.w GoToTrack
+    bne.w TryAgain
+    move.w #ERROR_GENERAL & $FFFF,[FloppyError]
+
+    ; The change of the direction clears the DMA chip, which then gets the number of sectors.
+    move.w #DMA_COUNT,[a6]
+    move.w #DMA_WRITE | DMA_COUNT,[a6]
+    move.w #DMA_COUNT,[a6]
+    move.w [FloppyCount,a5],[DmaData]
+    move.w #DMA_COMMAND,[a6]
+    move.w #FDC_READ_SECTORS,d7
+    bsr.w WriteFdc
+
+    ; Waits for the end.
+    move.l #FDC_PATIENCE,d7
+    movea.l [FloppyBufferEnd,a5],a2
+    Wait:
+    btst #DISK_DONE_BIT,[Mfp]
+    beq CommandDone
+    subq.l #1,d7
+    beq DoStopFdc
+    move.b [DmaHigh],[$9DB,a5]
+    move.b [DmaMiddle],[$9DC,a5]
+    move.b [DmaLow],[$9DD,a5]
+    cmpa.l [$9DA,a5],a2
+    bgt Wait
+    bsr.w StopFdc
+    bra CommandDone
+    DoStopFdc:
+    move.w #ERROR_NOT_READY & $FFFF,[$9E0,a5]
+    bsr.w StopFdc
+    bra TryAgain
+
+    ; First the DMA chip's state, and then the floppy controller's.
+    CommandDone:
+    move.w #DMA_COUNT,[a6]
+    move.w [a6],d0
+    btst #DMA_OK_BIT,d0
+    beq TryAgain
+    move.w #DMA_COMMAND,[a6]
+    bsr.w ReadStatus
+    and.b #1 << CHECK_BIT | 1 << NO_SECTOR_BIT,d0
+    beq.w EndFloppy
+    bsr SetFloppyError
+    ; Before the third and last try the head moves to track 0 and back.
+    TryAgain:
+    cmpi.w #LAST_RETRY,[$9B0,a5]
+    bne CountRetry
+    bsr.w ReseekTrack
+    CountRetry:
+    subq.w #1,[$9B0,a5]
+    bpl.w Retry
+    bra.w EndWithError
+.endproc
+
+.else
+
 ;; The XBIOS call `Floprd`, which reads sectors of one track.
 ;; In: a7 = the stack, which after the return address has <FloppyFrame>'s arguments
 ;; Out: d0 = 0, or the error's code
@@ -66,7 +134,11 @@
     move.l #FDC_PATIENCE,d7
     .endif
     Wait:
+    .if TOS_VERSION < $104
+    btst #DISK_DONE_BIT,[Mfp]
+    .else
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
+    .endif
     beq CommandDone
     .if TOS_VERSION >= $106
     cmp.l [_hz_200],d7
@@ -97,7 +169,11 @@
     subq.w #1,[FloppyCount,a5]
     beq.w EndFloppy
     bsr.w SetSectorAndAddress
+    .if TOS_VERSION < $104
+    bra.w NextSector
+    .else
     BranchOver bra, NextSector
+    .endif
     HasError:
     bsr SetFloppyError
     ; Before the third and last try the head moves to track 0 and back.
@@ -111,7 +187,10 @@
     bra.w EndWithError
 .endproc
 
-;; Makes an error's code of the floppy controller's status.
+.endif
+
+;; Makes an error's code of the floppy controller's status. A fault of TOS 1.00: the test for a check error is the wrong
+;; way round, so <ERROR_CHECK> stands for the other errors, and a check error gives <UsualError>.
 ;; In: d0 = the status
 ;; Out: FloppyError = the code
 ;; Out: d1 = the code
@@ -124,7 +203,11 @@
     bne HasCode
     moveq #ERROR_CHECK,d1
     btst #CHECK_BIT,d0
+    .if TOS_VERSION < $102
+    beq HasCode
+    .else
     bne HasCode
+    .endif
     move.w [UsualError,a5],d1
     HasCode:
     move.w d1,[FloppyError,a5]
@@ -170,7 +253,11 @@
     move.l #FDC_PATIENCE,d7
     .endif
     Wait:
+    .if TOS_VERSION < $104
+    btst #DISK_DONE_BIT,[Mfp]
+    .else
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
+    .endif
     beq CommandDone
     .if TOS_VERSION >= $106
     cmp.l [_hz_200],d7
@@ -191,9 +278,11 @@
     bne.w EndWithError
     and.b #WRITE_ERRORS,d0
     bne HasError
+    .if TOS_VERSION >= $102
 
     ; On to the next sector.
     move.w #FLOPPY_RETRIES,[RetriesLeft,a5]
+    .endif
     addq.w #1,[FloppySector,a5]
     addi.l #SECTOR_BYTES,[FloppyBuffer,a5]
     subq.w #1,[FloppyCount,a5]
@@ -227,7 +316,9 @@
     move.w [FloppyFrame::SECTOR,a7],[FormatSectors,a5]
     move.w [FloppyFrame::COUNT,a7],[FormatInterleave,a5]
     move.w [FloppyFrame::FILL,a7],[FormatFill,a5]
+    .if TOS_VERSION >= $102
     move.l [FloppyFrame::UNUSED,a7],[FormatOrder,a5]
+    .endif
     moveq #SURELY_CHANGED,d0
     bsr.w MarkDisk
 
@@ -255,19 +346,27 @@
 ;; Makes a track's bytes in the buffer, with everything between the sectors, and has the floppy controller write them.
 ;; Out: zero = set after no error
 .proc WriteTrack
-    ; A2: the next byte. D3: the first sector of a round through the track, or the place in the table. D4: the sector.
+    ; A2: the next byte. D3: the first sector of a round through the track, or from TOS 1.02 on the place in the table.
+    ; D4: the sector.
     move.w #ERROR_WRITE & $FFFF,[UsualError,a5]
+    .if TOS_VERSION < $102
+    move.w #1,d3
+    .endif
 
     ; The gap before the first sector.
     movea.l [FloppyBuffer,a5],a2
+    .if TOS_VERSION >= $102
     movea.l [FormatOrder,a5],a3
+    .endif
     move.w #TRACK_START_GAP - 1,d1
     move.b #GAP_BYTE,d0
     bsr.w FillBytes
+    .if TOS_VERSION >= $102
     clr.w d3
     tst.w [FormatInterleave,a5]
     bmi.w NextInTable
     move.w #1,d3
+    .endif
     NextSector:
     move.w d3,d4
 
@@ -280,8 +379,13 @@
     move.b #SYNC_MARK,d0
     bsr.w FillBytes
     move.b #HEADER_MARK,[a2]+
+    .if TOS_VERSION < $104
+    move.b [FloppyTrack + 1],[a2]+
+    move.b [FloppySide + 1],[a2]+
+    .else
     move.b [FloppyTrack + 1,a5],[a2]+
     move.b [FloppySide + 1,a5],[a2]+
+    .endif
     move.b d4,[a2]+
     move.b #SECTOR_SIZE_512,[a2]+
     move.b #CHECK_BYTES,[a2]+
@@ -308,14 +412,20 @@
     move.w #SECTOR_GAP - 1,d1
     move.b #GAP_BYTE,d0
     bsr.w FillBytes
+    .if TOS_VERSION >= $102
 
     ; The next sector: the next in the table, or the interleave's number on, and at the end of a round the next first
     ; one.
     tst.w [FormatInterleave,a5]
     bmi NextInTable
+    .endif
     add.w [FormatInterleave,a5],d4
     cmp.w [FormatSectors,a5],d4
+    .if TOS_VERSION < $102
+    ble WriteSector
+    .else
     ble.w WriteSector
+    .endif
     addq.w #1,d3
     cmp.w [FormatInterleave,a5],d3
     ble.w NextSector
@@ -324,12 +434,22 @@
     SectorsDone:
     move.w #TRACK_END_GAP - 1,d1
     move.b #GAP_BYTE,d0
+    .if TOS_VERSION < $102
+    bsr FillBytes
+    .else
     bsr.w FillBytes
+    .endif
 
     ; Writes the track.
+    .if TOS_VERSION < $104
+    move.b [FloppyBuffer + 3,a5],[DmaLow]
+    move.b [FloppyBuffer + 2,a5],[DmaMiddle]
+    move.b [FloppyBuffer + 1,a5],[DmaHigh]
+    .else
     move.b [FloppyBuffer + 3,a5],[DmaLow - ADDRESSES,a5]
     move.b [FloppyBuffer + 2,a5],[DmaMiddle - ADDRESSES,a5]
     move.b [FloppyBuffer + 1,a5],[DmaHigh - ADDRESSES,a5]
+    .endif
     move.w #DMA_WRITE | DMA_COUNT,[a6]
     move.w #DMA_COUNT,[a6]
     move.w #DMA_WRITE | DMA_COUNT,[a6]
@@ -345,7 +465,11 @@
     move.l #FDC_PATIENCE,d7
     .endif
     Wait:
+    .if TOS_VERSION < $104
+    btst #DISK_DONE_BIT,[Mfp]
+    .else
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
+    .endif
     beq CommandDone
     .if TOS_VERSION >= $106
     cmp.l [_hz_200],d7
@@ -358,6 +482,7 @@
     Fail:
     moveq #1,d7
     rts
+    .if TOS_VERSION >= $102
     NextInTable:
     cmp.w [FormatSectors,a5],d3
     beq SectorsDone
@@ -366,6 +491,7 @@
     move.w [0,a3,d6.w],d4
     addq.w #1,d3
     bra.w WriteSector
+    .endif
     CommandDone:
     move.w #DMA_WRITE | DMA_COUNT,[a6]
     move.w [a6],d0
@@ -414,9 +540,15 @@
     move.w [FloppySector,a5],d7
     bsr.w WriteFdc
     Retry:
+    .if TOS_VERSION < $104
+    move.b [FloppyBuffer + 3,a5],[DmaLow]
+    move.b [FloppyBuffer + 2,a5],[DmaMiddle]
+    move.b [FloppyBuffer + 1,a5],[DmaHigh]
+    .else
     move.b [FloppyBuffer + 3,a5],[DmaLow - ADDRESSES,a5]
     move.b [FloppyBuffer + 2,a5],[DmaMiddle - ADDRESSES,a5]
     move.b [FloppyBuffer + 1,a5],[DmaHigh - ADDRESSES,a5]
+    .endif
     move.w #DMA_COUNT,[a6]
     move.w #DMA_WRITE | DMA_COUNT,[a6]
     move.w #DMA_COUNT,[a6]
@@ -432,7 +564,11 @@
     move.l #FDC_PATIENCE,d7
     .endif
     Wait:
+    .if TOS_VERSION < $104
+    btst #DISK_DONE_BIT,[Mfp]
+    .else
     btst #DISK_DONE_BIT,[Mfp - ADDRESSES,a5]
+    .endif
     beq CommandDone
     .if TOS_VERSION >= $106
     cmp.l [_hz_200],d7
@@ -477,13 +613,21 @@
 ;; drive every eighth time, and deselects the drives once the motor has stopped.
 .proc WatchDrives
     suba.l a5,a5
+    .if TOS_VERSION < $104
+    lea [DmaMode],a6
+    .else
     lea [DmaMode - ADDRESSES,a5],a6
+    .endif
     st [MotorOn,a5]
     tst.w [flock,a5]
     bne Done
 
     ; The drive to look at. With one drive that is A.
+    .if TOS_VERSION < $104
+    move.l [_frclock],d0
+    .else
     move.l [_frclock,a5],d0
+    .endif
     move.b d0,d1
     and.b #PROTECTION_TICKS,d1
     bne LatchProtection
@@ -492,7 +636,11 @@
     and.w #1,d0
     lea [ProtectedNow,a5],a0
     adda.w d0,a0
+    .if TOS_VERSION < $104
+    cmp.w [_nflops],d0
+    .else
     cmp.w [_nflops,a5],d0
+    .endif
     bne HasDrive
     clr.w d0
     HasDrive:
@@ -500,7 +648,11 @@
     lsl.b #DRIVE_SHIFT,d0
     eori.b #DRIVE_LINES,d0
     bsr.w SetDriveLines
+    .if TOS_VERSION < $104
+    move.w [DmaData],d0
+    .else
     move.w [DmaData - ADDRESSES,a5],d0
+    .endif
     btst #PROTECTED_BIT,d0
     sne [a0]
     move.b d2,d0
@@ -534,8 +686,13 @@
 .proc StartFloppy
     movem.l d3-d7/a3-a6,[FloppyRegisters]
     suba.l a5,a5
+    .if TOS_VERSION < $104
+    lea [DmaMode],a6
+    st [MotorOn]
+    .else
     lea [DmaMode - ADDRESSES,a5],a6
     st [MotorOn,a5]
+    .endif
     move.w d0,[UsualError,a5]
     move.w d0,[FloppyError,a5]
     move.w #1,[flock,a5]
@@ -551,6 +708,15 @@
     beq IsDriveA
     lea [DriveStates + DriveState::SIZE + DriveState::TRACK,a5],a1
     IsDriveA:
+    .if TOS_VERSION < $102
+    moveq #0,d7
+    move.w [FloppyCount,a5],d7
+    lsl.w #8,d7
+    lsl.w #1,d7
+    movea.l [FloppyBuffer,a5],a0
+    adda.l d7,a0
+    move.l a0,[FloppyBufferEnd,a5]
+    .endif
     tst.w [DriveState::TRACK,a1]
     bpl Done
     bsr.w SelectDrive
@@ -592,16 +758,34 @@
     bsr.w RunFdcCommand
 
     ; The time of the drive's last use. One drive that stands for two has been used as both.
+    .if TOS_VERSION < $104
+    move.w [FloppyDrive],d0
+    .else
     move.w [FloppyDrive,a5],d0
+    .endif
     lsl.w #2,d0
+    .if TOS_VERSION < $104
+    lea [LastUses],a0
+    move.l [_hz_200,a5],[0,a0,d0.w]
+    cmpi.w #1,[_nflops]
+    .else
     lea [LastUses,a5],a0
     move.l [_frclock,a5],[0,a0,d0.w]
     cmpi.w #1,[_nflops,a5]
+    .endif
     bne ClearFlock
+    .if TOS_VERSION < $104
+    move.l [_hz_200,a5],[4,a0]
+    .else
     move.l [_frclock,a5],[4,a0]
+    .endif
     ClearFlock:
     move.l [a7]+,d0
+    .if TOS_VERSION < $104
+    movem.l [FloppyRegisters],d3-d7/a3-a6
+    .else
     movem.l [FloppyRegisters,a5],d3-d7/a3-a6
+    .endif
     clr.w [flock]
     rts
 .endproc
@@ -752,9 +936,15 @@
     move.w #DMA_SECTOR,[a6]
     move.w [FloppySector,a5],d7
     bsr WriteFdc
+    .if TOS_VERSION < $104
+    move.b [FloppyBuffer + 3,a5],[DmaLow]
+    move.b [FloppyBuffer + 2,a5],[DmaMiddle]
+    move.b [FloppyBuffer + 1,a5],[DmaHigh]
+    .else
     move.b [FloppyBuffer + 3,a5],[DmaLow - ADDRESSES,a5]
     move.b [FloppyBuffer + 2,a5],[DmaMiddle - ADDRESSES,a5]
     move.b [FloppyBuffer + 1,a5],[DmaHigh - ADDRESSES,a5]
+    .endif
     rts
 .endproc
 
@@ -843,9 +1033,11 @@
     ; The other disk may be another than when it was last here.
     addq.w #4,a7
     move.w #$FFFF,[ProtectedSince]
+    .if TOS_VERSION >= $104
     lea [LastUses],a0
     clr.l [a0]+
     clr.l [a0]
+    .endif
     move.w [FloppyFrame::DRIVE - -4,a7],[DriveInUse]
     IsInDrive:
     clr.w [FloppyFrame::DRIVE - -4,a7]
@@ -856,13 +1048,18 @@
 ;; Notes for the call's drive whether its disk may have been changed.
 ;; In: d0 = 0, <MAYBE_CHANGED> or <SURELY_CHANGED>, a5 = 0
 .proc MarkDisk
+    .if TOS_VERSION < $104
+    lea [DiskStates],a0
+    .else
     lea [DiskStates,a5],a0
+    .endif
     move.b d0,-[a7]
     move.w [FloppyDrive,a5],d0
     move.b [a7]+,[0,a0,d0.w]
     rts
 .endproc
 
+.if TOS_VERSION >= $104
 ;; The XBIOS call `Floprate`: the step rate of a drive, which it changes unless the new one is -1.
 ;; Out: d0 = the rate that was there, in the floppy controller's code
 .proc SetStepRate
@@ -884,3 +1081,4 @@
     ext.l d0
     rts
 .endproc
+.endif

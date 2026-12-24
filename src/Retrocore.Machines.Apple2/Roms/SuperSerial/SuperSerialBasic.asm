@@ -304,7 +304,7 @@ PrinterWidths:
 
     ;; Also: CTRLTST (SSCM81)
     Forward:
-    ; What the two steps above make of a control character is $D0 or more, and of the others at most $BE.
+    ; What the two steps above make of a control character is $C0 or more, and of the others at most $BE.
     cmp #CONTROL_CODES
     bcs Done
     inc PrinterColumn,x

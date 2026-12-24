@@ -368,7 +368,7 @@ Delays:
     bne Store
     lda Character
 
-    ; One that shows as an inverse letter becomes the letter it stands for.
+    ; One that shows as an inverse letter becomes the letter it stands for, if the option shows inverse letters.
     cmp #INVERSE_LETTERS_END
     bcs Store
     jsr GetLetterOption

@@ -43,7 +43,7 @@ Work = SavedOutputY
 ;; Also: ZPTMP1 (SSCM81)
 NewBits = ScrollBase
 
-;; Scratch: the bits of a register to keep, and during <SetUpCard> the second switch block.
+;; Scratch: the bits of a register to keep, and in <SetUpCard>, until it sets the 6551's format, the second switches.
 ;; Also: ZPTMP2 (SSCM81)
 KeptBits = ScrollBaseHigh
 
@@ -66,7 +66,7 @@ Switches2 = $C082
 ;; Also: RDREG (SSCM81), TDREG (SSCM81)
 SerialData = $C088
 
-;; The 6551's status register, STATUS_*. Writing it, with any value, resets the chip's command register.
+;; The 6551's status register, STATUS_*. Writing it, with any value, resets the chip: command bits 4-0 become 0.
 ;; Also: STREG (SSCM81), RESET (SSCM81)
 SerialStatus = $C089
 

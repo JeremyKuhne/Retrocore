@@ -80,7 +80,7 @@ PascalTable:
     asl CommandCharacter,x
     lsr CommandCharacter,x
 
-    ; The 6551's command register is 0 after a reset: the card is not set up yet.
+    ; The 6551's command bits 4-0 are 0 after a reset: the card is not set up yet.
     lda SerialCommand,y
     and #COMMAND_LINES
     bne SetHooks
@@ -281,6 +281,6 @@ HOOK_BYTES = 4
 ;; The high byte of slot 0's page, which each slot's adds its number to.
 SLOT_PAGES = $C0
 
-    ; The name, and at $CnFF the byte $08, whose meaning the listing doesn't give.
+    ; The name, and at $CnFF the firmware's revision level.
     .byte 'A' | HIGH_BIT, 'P' | HIGH_BIT, 'P' | HIGH_BIT, 'L' | HIGH_BIT, 'E' | HIGH_BIT
     .byte $08

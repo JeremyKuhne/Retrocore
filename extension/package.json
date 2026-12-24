@@ -3299,7 +3299,7 @@
                       ],
                       "enumDescriptions": [
                         "For a printer: 80 columns, not shown on the screen, and a line feed after each carriage return.",
-                        "For a modem or a terminal: 8 data bits, 1 stop bit, no parity and interrupts connected."
+                        "For a modem or a terminal: 8 data bits, no parity and interrupts connected."
                       ],
                       "description": "What the card's switches are set for: printer in slot 1 or with an ImageWriter, and communications in the others, unless given."
                     },

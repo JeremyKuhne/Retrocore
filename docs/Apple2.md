@@ -50,11 +50,11 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | Slot | II and II Plus | IIe |
 | --- | --- | --- |
 | 0 | The language card or a firmware card, or empty (`slot0`) | Built in: the IIe's language card |
-| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
-| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The 80-column firmware |
-| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
-| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The same as the II Plus |
+| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The 80-column firmware |
+| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller or a Super Serial Card | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller or a Super Serial Card | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -188,13 +188,12 @@ pages. The printer's handshake holds the firmware up while it prints.
 ```
 
 The card's switches are set for a `mode`. `printer` is the one for slot 1 and with an ImageWriter: 80 columns, not shown
-on the screen, and a line feed after each carriage return. `communications` is the one for the other slots: 8 data bits, 1
-stop bit, no parity, and the card's interrupts connected. Both start at 9600 baud unless `baud` says otherwise, and have
-2 stop bits at 110 baud and slower, as the manual has it. The card's row in the hardware list has the mode, the line
-feeds and the interrupts as checkboxes. The interrupts change at once; the firmware reads the others when a program first
-uses the card after a reset. Its commands start with Control-I in printer mode and Control-A in
-communications mode, as the manual has them: `PRINT CHR$(9);"8B"` changes to 1200 baud, and Control-A T after `IN#2` is
-terminal mode.
+on the screen, and a line feed after each carriage return. `communications` is the one for the other slots: 8 data bits, no
+parity, and the card's interrupts connected. Both start at 9600 baud unless `baud` says otherwise, with 1 stop bit, or 2
+at 110 baud and slower, as the manual has it. The card's row in the hardware list has the mode, the line feeds and the
+interrupts as checkboxes. The interrupts change at once; the firmware reads the others when a program first uses the card
+after a reset. Its commands start with Control-I in printer mode and Control-A in communications mode, as the manual has
+them: `PRINT CHR$(9);"8B"` changes to 1200 baud, and Control-A T after `IN#2` is terminal mode.
 
 | Port | What it does |
 | --- | --- |
@@ -204,11 +203,12 @@ terminal mode.
 | +8 to +B | The 6551's data, status, command and control registers |
 
 The card gives up $C800-$CFFF at any access to $CFxx, not only $CFFF. Characters sent into it wait until it has read the
-last one, but its firmware, looking for a Control-S from the line while BASIC prints, keeps only one other character that
-comes then. To send a program's lines into BASIC without losing any, turn that off first: Control-A `X D`
-at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which choose the pin for the carrier, are not there, since what is on the
-line drives it either way. The switches of its Serial Interface Card emulations can be set only by code that uses
-`Apple2SuperSerialCard`.
+last one, but in communications mode its firmware, looking for a Control-S from the line while BASIC prints, keeps only
+one other character that comes then. To send a program's lines into BASIC without losing any, turn that off first:
+Control-A `X D` at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which choose the pin for the carrier, are not
+there, since what is on the line drives it either way. The switches of its Serial Interface Card emulations can be set
+only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, without a sheet an
+ImageWriter hasn't finished.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
 which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or

@@ -198,9 +198,9 @@ option, empty ones included. Each row names the devices on it, by id:
 
 | Machine | Rows |
 | --- | --- |
-| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
+| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
-| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
+| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 | Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
@@ -209,10 +209,10 @@ option, empty ones included. Each row names the devices on it, by id:
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
-Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
+Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
-other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the Mockingboard and the 3.5 controller with
-Apple's firmware, in any slot.
+other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the Mockingboard, the Super Serial Card and the 3.5
+controller with Apple's firmware, in any slot.
 
 ```json
 { "id": "slot5", "action": "addDiskII", "sectors": 16 }
@@ -220,6 +220,8 @@ Apple's firmware, in any slot.
 { "id": "slot2", "action": "addMouse" }
 { "id": "slot5", "action": "addDisk35" }
 { "id": "slot4", "action": "addProFile" }
+{ "id": "slot2", "action": "addSuperSerial" }
+{ "id": "slot1", "action": "addSuperSerialImageWriter" }
 { "id": "slot5", "action": "addSoftCard" }
 { "id": "slot4", "action": "addSoftCard3" }
 { "id": "slot0", "action": "addLanguageCard" }
@@ -230,7 +232,8 @@ Apple's firmware, in any slot.
 
 A row may have `settings`, switches on its hardware, each with an `id`, a `label`, its `value` (on or off) and a
 `description`. `setSetting` changes one. The Z80 SoftCard has two: `translation`, its address translation (DIP switch
-S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opcode fetch (on by default). The
+S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opcode fetch (on by default). A Super
+Serial Card has three: `communications`, its mode, `lineFeeds` and `interrupts` ([Apple2.md](Apple2.md)). The
 SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
 [interlace switch](Apple3.md#the-apple-iii-plus).
 
@@ -248,7 +251,7 @@ Apple IIgs's `batteryRam` file; the launch configuration is unchanged. The sessi
 runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
-slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
+slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `superSerial` or `superSerialImageWriter`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
 left out; the next launch builds it again, while a changed previous build can be kept in [history](#the-media-history).

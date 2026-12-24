@@ -19,7 +19,8 @@ written in the maintained style from the start, from the listing in Apple's manu
 - S2. **The entries Pascal 1.0 calls by address**, $C800, $C84D and $C9AA among them, are `.assert`ed where they stand, as
   are the page's identification bytes and Pascal 1.1's table.
 - S3. **The screen holes** are equates less $C0, as the code indexes them with X = $Cn. One that means something else in
-  communications mode (`ScreenEntry`, `HeldCharacter`) or in P8A emulation (`SentCount`) has a second name, as the listing has in its comments.
+  communications mode (`ScreenEntry`, `HeldCharacter`) or in P8A emulation (`SentCount`) has a second name,
+  as in the listing.
 - S4. **Page zero** keeps the Monitor's names underneath: each of the five bytes it borrows is an equate of the Monitor's
   variable, with the card's use of it.
 - S5. **The switches' bits** are read as 0 for on, as the hardware gives them, so each constant says what the switch being

@@ -27,7 +27,7 @@
 ;;   StoreModes = stores the modes on the stack, with A as the command character
 ;; Also: INIT1 (SSCM81)
 .proc SetUpCard
-    ;; The second switch block, from here to the end.
+    ;; The second switch block, until the 6551's format is set.
     SwitchBits = KeptBits
 
     pha
@@ -120,7 +120,7 @@
     sta PrinterWidth,x
     ldy SlotOffset
 
-    ; These have no communications mode, tabs, Control-S or discarded line feeds. Commands start with Control-I.
+    ; These start with no communications mode, tabs, Control-S or discarded line feeds. Commands start with Control-I.
     pla
     and #MODE_ECHO | MODE_PASCAL | MODE_KEYBOARD | MODE_ADD_FEEDS
     pha

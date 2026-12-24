@@ -328,7 +328,7 @@ internal sealed partial class MachinePane
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
         if (found.Count == 0)
         {
-            _window.Notify($"{folder} doesn't have the ROM files of the {MachineRoms.Machines("or")}.", "warning");
+            _window.Notify($"{folder} doesn't have all the ROM files of any machine that needs them.", "warning");
             return false;
         }
 

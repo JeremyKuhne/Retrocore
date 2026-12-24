@@ -1095,7 +1095,7 @@ internal sealed class MainWindow : Window
     {
         TextBlock note = Options.Note("");
         ViewTree tree = new() { Flat = true };
-        FlatButton add = Options.Button("Add Folder...", "Choose a folder that has these machines' ROM files. Nothing is copied from it.");
+        FlatButton add = Options.Button("Add Folder...", "Choose a folder of ROM files. Nothing is copied from it.");
         add.Click += async (_, _) =>
         {
             if (await _machinePane.AddRomFolder()) { Show(); }
@@ -1111,11 +1111,11 @@ internal sealed class MainWindow : Window
         void Show()
         {
             IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. " + folders.Count switch
+            note.Text = "Retrocore comes with ROMs for most machines. For the rest, " + folders.Count switch
             {
-                0 => "Add the folder you have them in.",
-                1 => "It looks for them in this folder.",
-                _ => "It looks in these folders in order, and uses the first that has them.",
+                0 => "add a folder that has their ROM files.",
+                1 => "it looks for ROM files in this folder.",
+                _ => "it looks for ROM files in these folders, in order, and uses the first that has them.",
             };
 
             tree.Show([.. folders.Select((folder, index) => FolderRow(

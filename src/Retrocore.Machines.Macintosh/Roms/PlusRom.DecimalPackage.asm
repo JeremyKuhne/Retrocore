@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the package for numbers as text ($41C9D8-$41CF25)
+;; Macintosh Plus and SE ROMs: the package for numbers as text ($41C9D8-$41CF25 and $41D340-$41D88D)
 ;;
 ;; The resource 'PACK' 7, version 1. <Pack7> goes to <DecimalPackage> with the number of a routine on the stack. Two of
 ;; them are for whole numbers. The other three are for <Decimal> records, which the package for floating-point numbers
@@ -82,7 +82,11 @@ FIXED_SPACE = $CA
 ;; The bit of a <Decimal>'s or a <DecimalForm>'s first long for its first byte's 1.
 FIRST_BYTE_BIT = 24
 
+    .if SE_ROM
+    RomBlock 2, DecimalPackage, MakersShow
+    .else
     RomBlock 8, DecimalPackage, ElementaryPackage
+    .endif
 
 ;; Converts numbers to text and back. This is the entry for the routines of <DecimalCall>.
 ;;

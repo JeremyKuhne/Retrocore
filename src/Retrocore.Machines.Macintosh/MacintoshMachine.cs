@@ -251,7 +251,11 @@ public sealed class MacintoshMachine
 
     /// <inheritdoc/>
     IReadOnlyList<IDevice> IMachine.Devices =>
-        [.. Bus.Drives.Present, .. Bus.HardDisks, Bus.ModemPort.Device, Bus.PrinterPort.Device];
+    [
+        .. Bus.Drives.Present, .. Bus.Drives.HardDisks, .. Bus.HardDisks,
+        Bus.ModemPort.Device, Bus.PrinterPort.Device,
+        .. Bus.ImageWriter is { } printer ? (IDevice[])[printer.Device] : []
+    ];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

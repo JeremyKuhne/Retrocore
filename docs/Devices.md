@@ -79,7 +79,9 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Atari ST, Mega ST, STacy, STE, Mega STE | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K and 800K on the others, and, when they are there, the external one, `disk2`, and the SE's second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
+| Macintosh 512K, 512K enhanced, Plus, SE | Hard Disk 20s | `hd20-0`-`hd20-3` | One place on the external drive port, or as many as the launch's `hd20Disks` has, up to two on the SE: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md#hard-disk-20)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
+| Macintosh 128K, 512K, 512K enhanced, Plus, SE | ImageWriter | `printer` | With the launch's `imageWriter`: Apple's dot matrix printer on the printer port. **Record** names a `.pdf` file, which has every sheet so far after each one comes out ([Macintosh.md](Macintosh.md#printing)). |
 | Xerox Alto | Diablo drives | `disk0`, `disk1` | Packs of the Model 31 (`.dsk`) or 44 (`.dsk44`), both drives the same model, saved to their images. |
 | Xerox Alto | Trident drives | `trident0`-`trident7` | With the launch's `tridentDrives` or `hardDisks`: packs of the T-80 (`.dsk80`, 76 MB) or T-300 (`.dsk300`, 289 MB), saved to their images. A blank one has no format until the Alto's `TRIEX` or `TFU` writes it. |
 | Xerox Alto | Dover printer | `printer` | With the launch's `doverPrinter`: the Orbit, Xerox's image generator, and a Dover laser printer on it. **Record** names a `.pdf` file, which has every sheet so far after each one comes out. Xerox's `Orbit` prints text files, and `Spruce` Press files, with the fonts on a Trident pack. |
@@ -289,9 +291,9 @@ exists is reported in the Debug Console and skipped.
 
 The older `retro/media` request still accepts the machine's legacy device names: `disk`, with the drive's number as
 `drive`, on the Kaypro, the Atari ST and the Macintosh, `hardDisk`, with the SCSI ID as `drive` on the Macintosh Plus
-and SE and the controller's number on the Atari ST, `disk` and `profile` on the Lisa, and `cassette` (the default) or
-`tpdd` (`disk` also works) on the Model 100 and Tandy 102. It uses the same save, revert and discard/Undo outcomes; a
-discard also returns the legacy media state.
+and SE and the controller's number on the Atari ST, `hd20Disk`, with the place as `drive`, on the Macintosh 512K and
+later, `disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
 
@@ -305,8 +307,8 @@ drive's `mountGeneration`, never writes over a file already there or into a read
 format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
 5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
 disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)). The Macintosh's drives make a 400K disk, and
-the 512K enhanced's, the Plus's and the SE's an 800K one too; the Plus's and the SE's SCSI disks are 20 MB or any whole number of megabytes
-up to 256 (`MB`).
+the 512K enhanced's, the Plus's and the SE's an 800K one too; their SCSI disks and Hard Disk 20s are 20 MB or any whole
+number of megabytes up to 256 (`MB`).
 If an image is written but cannot be attached, the error gives its path. The image is left there so it can be
 inserted manually; Retrocore does not delete a file another process may have replaced.
 
@@ -412,7 +414,7 @@ saved as another format then comes from that image. A drive's `saveFormats` list
 offers; without it, Record offers what the
 drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
 images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2
-images and raw ones, and the Plus's and the SE's hard disks to raw ones.
+images and raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones.
 Commodore's PET, VIC-20 and C64 floppy drives save
 G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
 saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD and DMK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its

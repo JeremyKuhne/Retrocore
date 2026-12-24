@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the package for elementary functions ($41CF26-$41DF8B)
+;; Macintosh Plus and SE ROMs: the package for elementary functions ($41CF26-$41DF8B and $41B11A-$41C17F)
 ;;
 ;; The resource 'PACK' 5, version 1: logarithms, powers, interest, the trigonometric functions and a random number, for
 ;; numbers of 80 bits (<Extended>). <Elems68K> goes to <ElementaryPackage>. All the arithmetic is done by
@@ -137,7 +137,11 @@ LARGE_RATE = $407F
     .dbyt routine - ElementaryPackage::Dispatch
 .endmacro
 
+    .if SE_ROM
+    RomBlock 0, ElementaryPackage, FloatingPointPackage
+    .else
     RomBlock 9, ElementaryPackage, FloatingPointPackage
+    .endif
 
 ;; Replaces a number by a function of it, or of two others, and takes the parameters off the stack.
 ;; In: 4(a7) = the function, one of <ElementaryFunction>, a word; 6(a7) = the address of X, an <Extended>; 10(a7) = for
@@ -153,7 +157,11 @@ LARGE_RATE = $407F
     Begin:
     link a6,#ElementaryCall::LOCALS
     movem.l d0-d7/a0-a4,-[a7]
+    .if SE_ROM
+    moveq #0,d3
+    .else
     clr.l d3
+    .endif
 
     ; Locks the package.
     movea.l [PackageHandles + 4 * 5].w,a0

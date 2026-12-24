@@ -298,7 +298,7 @@ behind it, and the bytes come from the debugger.
 
 The Alto's `mesa` is the machine's memory in the order Mesa's byte codes run, a word's right half first, so its
 addresses are Mesa's, not the CPU's: an Alto II's four banks one after another,
-`mesa:$00000` to `mesa:$7FFFF`.
+`mesa:$00000` to `mesa:$7FFFF`, or an Alto I's one, to `mesa:$1FFFF`.
 
 The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory map
 reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the trap dispatcher ($401F4A-$40202F)
+;; Macintosh Plus and SE ROMs: the trap dispatcher ($401F4A-$40202F and $402CB6-$402DB3)
 ;;
 ;; A trap word starts with $A, which the 68000 has no instruction for: it takes an exception, whose vector the startup
 ;; points here. The dispatcher finds the routine in <SystemTable> or <ToolboxTable>. A Toolbox routine starts as if the
@@ -26,6 +26,23 @@ NEW_NUMBERS_BIT = 9
 ;; Also: NEWTOOL (INSIDEMAC4)
 TOOLBOX_NUMBER_BIT = 10
 
+
+;; Of the 68020's register for its cache, set to empty the cache.
+CLEAR_CACHE_BIT = 3
+.if SE_ROM
+
+;; The trap dispatcher's entry on a 68020, whose exceptions put another word on the stack, above the program counter:
+;; moves the program counter there. It also empties the processor's cache of instructions at each trap, so that a
+;; program that has changed its own code can go on as on a 68000. The Macintosh SE never uses it.
+.proc TrapDispatcher68020
+    move.l [2,a7],[4,a7]
+    movem.l d1-d2/a2,-[a7]
+    .dbyt $4E7A, $1002 ; movec cacr,d1
+    bset #CLEAR_CACHE_BIT,d1
+    .dbyt $4E7B, $1002 ; movec d1,cacr
+    bra TrapDispatcher::Saved
+.endproc
+.endif
 ;; The trap dispatcher's entry on a 68010 or later, whose exceptions put another word on the stack, above the program
 ;; counter: moves the program counter there.
 .proc TrapDispatcher68010
@@ -41,6 +58,9 @@ TOOLBOX_NUMBER_BIT = 10
     subq.l #2,a7
     Dispatch:
     movem.l d1-d2/a2,-[a7]
+    .if SE_ROM
+    Saved:
+    .endif
     movea.l [3 * 4 + 4,a7],a2
     move.w [a2]+,d2
     move.l a2,[3 * 4 + 4,a7]

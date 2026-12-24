@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; TOS 1.04 ($FC0000-$FEFFFF)
 ;;
-;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM. The source has its first
-;; three parts so far, up to $FD3B34: the BIOS with the XBIOS, GEMDOS, and the VDI. The AES and the Desktop come after
-;; them.
+;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM: the BIOS with
+;; the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The code goes to $FE788D. The data comes after it, first
+;; the table that the AES and the Desktop call their routines through, and last the resources, their menus and dialogs.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -23,6 +23,20 @@
 ;; The VDI has two sets of routines that draw, one with the blitter and one without it, and <SetBlitterUse> chooses. Its
 ;; functions are compiled C and its drawing is assembly, and they share the variables below and above <ScreenPlanes>.
 ;;
+;; <StartGem> starts the AES with its processes: the main program, which is the Desktop or a program that it has
+;; started, the AES's own screen manager, and one for each accessory. They change only where one of them waits or calls
+;; the AES, so the Desktop's calls (Tos.DesktopCalls.asm) let the others run as a program's trap does. <RunDesktop> is
+;; the Desktop. What it shows, icons and windows, is one tree of objects, and what it works with is in one block of
+;; memory, <DesktopData>.
+;;
+;; A program calls the AES with the trap 2 too (<AesTrap>), and <RunGemCall> goes to the function by its number. A
+;; window or a dialog is a tree of <ScreenObject> records, which <DrawObjects> draws. What a process waits for has an
+;; <EventBlock>. The interrupts of the mouse and the timer (Tos.AesInterrupts.asm) only leave a call for the dispatcher.
+;;
+;; The AES and the Desktop are compiled C too, whose calls are single words: <LineFVector>'s routine takes the
+;; instructions $F000 to $FFFF, of which the even ones call a routine through a table (<CallGem>), and the odd ones take
+;; back registers and return (<ReturnGem>).
+;;
 ;; The BIOS is in part assembly, which keeps 0 in A5 to reach the system's variables with short operands, and in part
 ;; compiled C, as is nearly all of GEMDOS. The C's routines have their arguments on the stack, the last one often in
 ;; room that the caller keeps free there, so that a call pushes one less. The answer is in D0, and the registers from
@@ -32,7 +46,7 @@
 ;; (HITCHHIKER90) and the *GEMDOS Reference Manual* (GEMDOS90). No published listing of TOS was read, so the others are
 ;; Retrocore's, after what the code does.
 ;;
-;; It assembles byte-identically to the ROM's first part, which StTosSourceTests checks.
+;; It assembles byte-identically to the ROM, which StTosSourceTests checks.
 
 .cpu M68000
 
@@ -41,7 +55,8 @@
 .include "Tos.Equates.asm"
 .include "Tos.Types.asm"
 .include "Tos.Memory.asm"
-.include "Tos.Later.asm"
+.include "Tos.GemCalls.asm"
+.include "Tos.ResourceMacros.asm"
 
 .org $FC0000
 
@@ -82,3 +97,51 @@
 .include "Tos.PlainCopy.asm"
 .include "Tos.PlainShapes.asm"
 .include "Tos.PlainText.asm"
+
+; The AES and the Desktop.
+.include "Tos.AesStart.asm"
+.include "Tos.Graphics.asm"
+.include "Tos.DesktopSettings.asm"
+.include "Tos.DesktopIcons.asm"
+.include "Tos.DesktopFiles.asm"
+.include "Tos.DesktopCalls.asm"
+.include "Tos.DesktopDialogs.asm"
+.include "Tos.DesktopFolders.asm"
+.include "Tos.DesktopActions.asm"
+.include "Tos.DesktopOpen.asm"
+.include "Tos.DesktopRainbow.asm"
+.include "Tos.Desktop.asm"
+.include "Tos.DesktopWindows.asm"
+.include "Tos.AesSystem.asm"
+.include "Tos.AesEvents.asm"
+.include "Tos.AesScreenManager.asm"
+.include "Tos.AesProcesses.asm"
+.include "Tos.AesPieces.asm"
+.include "Tos.AesCalls.asm"
+.include "Tos.AesDialogs.asm"
+.include "Tos.AesSelector.asm"
+.include "Tos.AesMouse.asm"
+.include "Tos.AesVdi.asm"
+.include "Tos.AesMenus.asm"
+.include "Tos.AesFields.asm"
+.include "Tos.AesObjects.asm"
+.include "Tos.AesResources.asm"
+.include "Tos.AesShell.asm"
+.include "Tos.AesWindows.asm"
+.include "Tos.AesHelpers.asm"
+.include "Tos.AesInterrupts.asm"
+.include "Tos.AesCartridge.asm"
+.include "Tos.TypeFile.asm"
+.include "Tos.FormatDisk.asm"
+.include "Tos.GemSystem.asm"
+
+; The data.
+.include "Tos.GemTable.asm"
+.include "Tos.BiosData.asm"
+.include "Tos.GemdosData.asm"
+.include "Tos.Fonts.asm"
+.include "Tos.VdiData.asm"
+.include "Tos.DesktopTables.asm"
+.include "Tos.AesTables.asm"
+.include "Tos.AesDialogTrees.asm"
+.include "Tos.DesktopDialogTrees.asm"

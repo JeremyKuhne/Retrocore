@@ -462,8 +462,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS 1.04's first part, pass the lint as the editor
-    ///  runs it.
+    ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS 1.04, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void AtariStDocumentationIsCleanInTheEditor()

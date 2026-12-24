@@ -27,6 +27,9 @@ MODEL = 512
 ;; The size of the ROM, which the memory at the top's names depend on.
 ROM_BYTES = $010000
 
+;; Whether to build the Macintosh SE's ROM, for the files that all the ROMs have.
+SE_ROM = 0
+
 .include "LowMemory.asm"
 .include "PlusRom.Variables.asm"
 .include "PlusRom.Hardware.asm"

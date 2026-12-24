@@ -9,14 +9,14 @@ using Retrocore.Machines.Alto;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Mesa as a processor of its own beside the Alto's emulated instruction set: the byte codes that the microcode in
-///  ROM1 runs, which Xerox's later programs, such as Laurel, are compiled to.
+///  Mesa as a processor of its own beside the Alto's emulated instruction set: the byte codes that its microcode
+///  runs, in ROM1 or the control RAM, which Xerox's later programs, such as Laurel, are compiled to.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   ROM1 starts every byte code at one of a few microinstructions (<see cref="AltoMesaStarts"/>), so this view follows
-///   Mesa from there. Between two of them the emulator task runs the code, with the other tasks' microinstructions
-///   within it. The program counter is the code it runs or is about to run.
+///   The microcode starts every byte code at one of a few microinstructions (<see cref="AltoMesaStarts"/>), so this
+///   view follows Mesa from there. Between two of them the emulator task runs the code, with the other tasks'
+///   microinstructions within it. The program counter is the code it runs or is about to run.
 ///  </para>
 ///  <para>
 ///   Its memory, <c>mesa</c>, is the Alto's in the order the byte codes run: byte 2N is the right half of word N and
@@ -74,6 +74,10 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     private readonly MesaCallStack _calls;
     private DebugFrame _started;
     private byte _code;
+
+    // Whether the microcode is the one for the 1K RAM, which has no XMAR_ and so reads the code from the primary bank,
+    // whatever the alternate bank is.
+    private bool _isShort;
     private bool _following;
     private bool _atStart;
     private int _boots;
@@ -114,7 +118,8 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   True within every emulated instruction once Mesa has started, as ROM1 doesn't tell when a program is done.
+    ///   True within every emulated instruction once Mesa has started, as the microcode doesn't tell when a program is
+    ///   done.
     ///  </para>
     /// </remarks>
     public bool RunsWithinInstruction => _following && !_host.IsInstructionBoundary;
@@ -133,11 +138,11 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
         if (_machine.Boots != _boots) { Forget(); }
         AltoEngine<AltoMachine> engine = _machine.Engine;
         if (engine.InstructionTask != AltoTasks.Emulator) { return; }
-        int start = engine.InstructionBank == AltoMicrocodeBank.Rom1 ? engine.InstructionAddress : -1;
+        AltoMicroinstruction start = engine.InstructionBank == AltoMicrocodeBank.Rom0 ? default : engine.Instruction;
         bool even = start == _starts.Even || start == _starts.BreakEven;
 
-        // ROM1 also runs IB when it is 0, with the odd byte done, as that goes on to the next word. No code starts
-        // there: ROM1 passes a NOOP at an odd byte without starting it.
+        // Mesa also runs IB when it is 0, with the odd byte done, as that goes on to the next word. No code starts
+        // there: the microcode passes a NOOP at an odd byte without starting it.
         bool atStart = even
             || (start == _starts.Odd && engine.R[OddByteRegister] != 0)
             || start == _starts.BreakOdd;
@@ -149,11 +154,13 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
         if (!started) { return; }
 
         int bankRegister = _machine.Memory.GetBankRegister(AltoTasks.Emulator);
-        uint place = ((uint)(bankRegister & 3) << BankShift) | ((uint)engine.R[CodeWordRegister] << 1);
-        DebugFrame frame = ReadFrame(even ? place : place + 1, bankRegister);
+        _isShort = engine.InstructionBank == AltoMicrocodeBank.Ram0;
+        int codeBank = _isShort ? bankRegister >> 2 : bankRegister & 3;
+        uint place = ((uint)codeBank << BankShift) | ((uint)engine.R[CodeWordRegister] << 1);
+        DebugFrame frame = ReadFrame(even ? place : place + 1, codeBank);
 
-        // A block transfer stops for an interrupt and then starts again where it was, which is within the one code. After
-        // another process's codes it counts as started again.
+        // A block transfer stops for an interrupt and then starts again where it was, which is within the one code.
+        // After another process's codes it counts as started again.
         if (_following
             && frame.ProgramCounter == _started.ProgramCounter
             && LocalFrame(frame) == LocalFrame(_started)
@@ -215,7 +222,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
         int primary = PrimaryBank;
         ushort globalFrame = Word(primary, localFrame);
         ushort high = Word(primary, globalFrame + CodeHighWord);
-        int bank = (high & 0xFF00) == 0 ? high & 3 : primary;
+        int bank = !_isShort && (high & 0xFF00) == 0 ? high & 3 : primary;
         int code = Word(primary, globalFrame + CodeLowWord) & ~1;
 
         // Counted in words from the code segment: positive for the even byte, negative for the odd one.
@@ -267,7 +274,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     {
         get => _started.ProgramCounter;
         set => throw new InvalidOperationException(
-            "Mesa's PC can't be set: ROM1 has already fetched the byte code there.");
+            "Mesa's PC can't be set: the microcode has already fetched the byte code there.");
     }
 
     /// <inheritdoc/>
@@ -277,7 +284,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     /// <remarks>
     ///  <para>
     ///   Until a program starts Mesa, there is no code at its program counter to run. Once one has, Mesa is within its
-    ///   last code while the emulated instructions run, as ROM1 doesn't tell whether they come back to it.
+    ///   last code while the emulated instructions run, as the microcode doesn't tell whether they come back to it.
     ///  </para>
     /// </remarks>
     public override bool IsWaiting => !_following;
@@ -412,21 +419,22 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
 
     private ushort WordAt(uint address) => (ushort)(Peek(address) | (Peek(address + 1) << 8));
 
-    private DebugFrame ReadFrame(uint place, int bankRegister)
+    private DebugFrame ReadFrame(uint place, int codeBank)
     {
         AltoEngine<AltoMachine> engine = _machine.Engine;
         int depth = engine.R[StackPointerRegister];
+        int bank = engine.GetSRegisterBank(AltoTasks.Emulator);
         DebugFrame frame = new() { ProgramCounter = place, StackPointer = depth };
         frame[0] = place;
         frame[LocalFrameIndex] = (ushort)(S(LocalFrameRegister) - LocalFrameOffset);
         frame[GlobalFrameIndex] = (ushort)(S(GlobalFrameRegister) - GlobalFrameOffset);
-        frame[CodeSegmentIndex] = ((uint)(bankRegister & 3) << 16) | S(CodeSegmentRegister);
-        frame[PrimaryBankIndex] = (uint)(bankRegister >> 2);
+        frame[CodeSegmentIndex] = ((uint)codeBank << 16) | S(CodeSegmentRegister);
+        frame[PrimaryBankIndex] = (uint)PrimaryBank;
         frame[StackPointerIndex] = (uint)depth;
         for (int word = 0; word < StackWords; word++) { frame[StackIndex + word] = S(StackRegister + word); }
         frame[WakeupDisableIndex] = S(WakeupDisableRegister);
         return frame;
 
-        ushort S(int register) => engine.GetS(0, register - FirstSRegister);
+        ushort S(int register) => engine.GetS(bank, register - FirstSRegister);
     }
 }

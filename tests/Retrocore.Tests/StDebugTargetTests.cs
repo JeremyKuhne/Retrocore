@@ -455,6 +455,14 @@ public sealed class StDebugTargetTests
             StDebugTarget.MissingRoms(args).Should().BeNull();
             args["tos"] = "1.00";
             StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
+            args["tos"] = "1.04";
+            string tos = Path.Join(folder, "tos104.bin");
+            File.Move(tos, tos + ".away");
+            StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds TOS 1.04");
+            args["roms"] = "dumps";
+            StDebugTarget.MissingRoms(args).Should().Contain("tos104.bin is missing");
+            File.Move(tos + ".away", tos);
+            args.Remove("roms");
             args["tos"] = "boot";
             StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the boot ROM");
             args["roms"] = "dumps";
@@ -715,7 +723,6 @@ public sealed class StDebugTargetTests
     [TestMethod]
     public void CallsAndVariablesHaveNames()
     {
-        StRoms.LoadOrSkip("st/tos104.bin");
         string folder = Directory.CreateTempSubdirectory("retrocore-st-").FullName;
         try
         {

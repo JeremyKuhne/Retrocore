@@ -340,12 +340,17 @@ internal sealed partial class DebugSession
                 frameId = 1;
             }
 
+            if (LocalNamed(frameId, expression.Trim()) is { } local)
+            {
+                return Evaluated(args, Local(local, frameId, "result"));
+            }
+
             long value;
             DebugMemoryBank? bank;
             bool cpu;
             try
             {
-                value = new ExpressionEvaluator(Target, FrameProcessor(frameId), _debug, expression, FrameRegisters(frameId))
+                value = new ExpressionEvaluator(Target, FrameProcessor(frameId), _debug, expression, FrameRegisters(frameId), locals: () => LocalsOf(frameId))
                     .EvaluateReference(out bank, out cpu);
             }
             catch (FormatException) when (HasBasicThread
@@ -2192,7 +2197,19 @@ internal sealed partial class DebugSession
     {
         int frameId = (args.Int("frameId") ?? 0);
         FrameRegisters(frameId);
-        List<JsonNode?> scopes =
+        List<JsonNode?> scopes = [];
+        if (LocalsOf(frameId).Count != 0)
+        {
+            scopes.Add(new JsonObject
+            {
+                ["name"] = "Locals",
+                ["presentationHint"] = "locals",
+                ["variablesReference"] = LocalsScope + frameId,
+                ["expensive"] = false
+            });
+        }
+
+        scopes.AddRange(
         [
             new JsonObject
             {
@@ -2206,7 +2223,7 @@ internal sealed partial class DebugSession
                 ["variablesReference"] = frameId * 2,
                 ["expensive"] = false
             },
-        ];
+        ]);
 
         // The machine's chips, as they are now, beside the frame the machine stopped in.
         if (FrameIndex(frameId) is (1, 0) && Target.Devices.Chips.Count != 0)
@@ -2237,6 +2254,9 @@ internal sealed partial class DebugSession
 
     // Variables references at and above this are documentation scopes, by frame.
     private const int DocumentationScope = 100000;
+
+    // Variables references at and above this are the scopes of local variables, by frame.
+    private const int LocalsScope = 300000;
 
     // The Chips scope's variables reference; each chip's registers are the ones after it, by the chip's place.
     private const int ChipScope = 500000;
@@ -2373,6 +2393,7 @@ internal sealed partial class DebugSession
         if (reference >= PascalReferences) { return PascalVariablesOf(reference); }
         if (reference >= BasicReferences) { return BasicVariablesOf(reference); }
         if (reference >= ChipScope) { return ChipVariables(reference - ChipScope); }
+        if (reference > LocalsScope) { return LocalVariables(reference - LocalsScope); }
         if (reference > DocumentationScope) { return DocumentationVariables(reference - DocumentationScope); }
         List<JsonNode?> variables = [];
         int frameId = (reference + 1) / 2;

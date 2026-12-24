@@ -846,7 +846,7 @@
         NEXT_LIST = -6
         FACE = -2
     .endenum
-    ; D6: the size. D7: the points.
+    ; D6: the address of the size. D7: the points.
     link a6,#Frame::LOCALS
     movem.l d5-d7/a3-a5,-[a7]
     movea.l [CurrentFont],a0

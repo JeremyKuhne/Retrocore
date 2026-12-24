@@ -614,7 +614,7 @@ COMMAND_NO_MOUSE = $12
 ;; The bits of the sound chip's registers' numbers.
 SOUND_REGISTER_BITS = $0F
 
-;; <MfpInServiceB>: timer C's interrupt.
+;; <MfpInServiceB>, <MfpEnableB>: timer C's interrupt.
 TIMER_C_BIT = 5
 
 ;; The turns of the wait after the keyboard's reset.
@@ -1202,3 +1202,628 @@ PATTERN_RULE = 4
 
 ;; Of a color's 1000, what the palette's levels are apart.
 COLOR_STEP = $8F
+
+; The AES and the Desktop: ends of routines, for <ReturnGem>.
+
+;; <ReturnGem>: D3 was kept.
+SAVED_D3 = 1 << 1
+
+;; <ReturnGem>: D4 was kept.
+SAVED_D4 = 1 << 2
+
+;; <ReturnGem>: D5 was kept.
+SAVED_D5 = 1 << 3
+
+;; <ReturnGem>: D6 was kept.
+SAVED_D6 = 1 << 4
+
+;; <ReturnGem>: D7 was kept.
+SAVED_D7 = 1 << 5
+
+;; <ReturnGem>: A0 was kept.
+SAVED_A0 = 1 << 6
+
+;; <ReturnGem>: A1 was kept.
+SAVED_A1 = 1 << 7
+
+;; <ReturnGem>: A2 was kept.
+SAVED_A2 = 1 << 8
+
+;; <ReturnGem>: A3 was kept.
+SAVED_A3 = 1 << 9
+
+;; <ReturnGem>: A4 was kept.
+SAVED_A4 = 1 << 10
+
+;; <ReturnGem>: A5 was kept.
+SAVED_A5 = 1 << 11
+
+; The AES and the Desktop.
+
+;; The call `Malloc`: takes memory.
+GEMDOS_MALLOC = $48
+
+;; How many words are copied for <GemCallTrap>. It has 31; the others are the start of <GemCalls>, which the copy
+;; doesn't use.
+VECTOR_CODE_WORDS = 50
+
+;; The bit of the drive C.
+DRIVE_C_BIT = %100
+
+;; The letters `PATH`.
+EnvironmentPath = $50415448
+
+;; An equals sign, a 0, and `A:`.
+EnvironmentRoot = $3D00413A
+
+;; A backslash and three zeros.
+EnvironmentEnd = $5C000000
+
+;; The vector of the trap 2.
+GemTrapVector = $88
+
+;; The <ProcessRecord> records of <GemMemory::PROCESSES>.
+PROCESS_COUNT = 3
+
+;; The <EventBlock> records of <GemMemory::EVENTS>.
+EVENT_COUNT = 15
+
+;; The memory below <CallStack>.
+CALL_STACK_BYTES = 1024
+
+;; The bytes of <GemMemory::DESKTOP_TEXT>, and of <DesktopData::SETTINGS>.
+SETTINGS_ROOM = 4192
+
+;; <FindResource>: the address of a tree.
+TREE_RESOURCE = 0
+
+;; <FindResource>: the address of a <PictureDetails>.
+PICTURE_RESOURCE = 4
+
+;; <FindResource>: the address of a text.
+TEXT_RESOURCE = 5
+
+;; <FindResource>: the place with the address of a picture without a header.
+SHAPE_RESOURCE = 14
+
+;; <ChooseResource>: the AES's own.
+GEM_RESOURCE = 0
+
+;; <ChooseResource>: the Desktop's.
+DESKTOP_RESOURCE = 1
+
+;; <ChooseResource>: copies the DESKTOP.INF of the ROM.
+SETTINGS_RESOURCE = 3
+
+;; The picture of the arrow among the AES's resource.
+ARROW_POINTER = 3
+
+;; The picture of the bee among the AES's resource.
+BUSY_POINTER = 5
+
+;; The AES's resource: the file selector.
+FILE_SELECTOR_TREE = 0
+
+;; The AES's resource: the line at the top with a program's name.
+TITLE_TREE = 2
+
+;; The AES's resource: the text for <SelectorTitle>.
+SELECTOR_TEXT = 13
+
+;; The XBIOS's call `Getrez`.
+GET_RESOLUTION = 4
+
+;; The XBIOS's call `Blitmode`.
+BLITTER_CALL = $40
+
+;; The least memory for what is under a menu.
+SMALLEST_SAVE = $3400
+
+;; The normal font, for <DrawLettersAt> and <EditedText::FONT>.
+NORMAL_FONT = 3
+
+;; The small font.
+SMALL_FONT = 5
+
+;; The VDI's way of drawing that replaces what was there.
+REPLACE_MODE = 1
+
+;; The VDI's way of drawing that leaves the background.
+TRANSPARENT_MODE = 2
+
+;; The VDI's way of drawing that inverts what was there.
+INVERT_MODE = 3
+
+;; <FillKind>: none.
+HOLLOW_FILL = 0
+
+;; The VDI's function 23, `vsf_interior`.
+VDI_FILL_KIND = $17
+
+;; The VDI's function 24, `vsf_style`.
+VDI_FILL_PATTERN = $18
+
+;; The VDI's function 25, `vsf_color`.
+VDI_FILL_COLOR = $19
+
+;; The VDI's function 32, `vswr_mode`.
+VDI_WRITE_MODE = $20
+
+;; The VDI's function 22, `vst_color`.
+VDI_TEXT_COLOR = $16
+
+;; The VDI's function 17, `vsl_color`.
+VDI_LINE_COLOR = $11
+
+;; The VDI's function 15, `vsl_type`.
+VDI_LINE_STYLE = 15
+
+;; The VDI's function 113, `vsl_udsty`.
+VDI_LINE_PATTERN = $71
+
+;; The VDI's function 38, `vqt_attributes`.
+VDI_TEXT_FACTS = $26
+
+;; The VDI's function 8, `v_gtext`.
+VDI_TEXT = 8
+
+;; The VDI's function 31, `vrq_string` and `vsm_string`.
+VDI_KEY = $1F
+
+;; The VDI's function 28, `vrq_locator` and `vsm_locator`.
+VDI_MOUSE_PLACE = $1C
+
+;; The VDI's function 33, `vsin_mode`.
+VDI_INPUT_MODE = $21
+
+;; The VDI's function 122, `v_show_c`.
+VDI_SHOW_POINTER = $7A
+
+;; The VDI's function 123, `v_hide_c`.
+VDI_HIDE_POINTER = $7B
+
+;; The VDI's function 124, `vq_mouse`.
+VDI_READ_MOUSE = $7C
+
+;; The VDI's function 126, `vex_motv`.
+VDI_MOVE_ROUTINE = $7E
+
+;; The VDI's function 127, `vex_curv`.
+VDI_POINTER_ROUTINE = $7F
+
+;; The VDI's function 128, `vq_key_s`.
+VDI_SHIFT_KEYS = $80
+
+;; <GlobalArray::VERSION> of this AES.
+AES_VERSION = $0140
+
+;; The AES's function `rsrc_gaddr`.
+GET_RESOURCE_CALL = 112
+
+;; What <MatchButtons> takes for the left button alone.
+LEFT_CLICK = $01FF01
+
+;; The same for one or two clicks of it.
+LEFT_CLICKS = $02FF01
+
+;; The most accessories.
+ACCESSORY_LIMIT = 6
+
+;; The memory for an accessory's process.
+ACCESSORY_ROOM = $08B2
+
+;; The place of the <ProcessInput> in it.
+ACCESSORY_INPUT = $0802
+
+;; The place of its five <EventBlock> records.
+ACCESSORY_EVENTS = $0826
+
+;; Where its supervisor stack starts, from its <ProcessContext> on.
+ACCESSORY_STACK = $0746
+
+;; A line's pattern with every other pixel.
+LINE_DOTS = $5555
+
+;; The end of the stack for the AES's start.
+GemStack = $61A6
+
+;; The address of <GemMemory>, the AES's own memory.
+GemData = $745E
+
+;; Where nothing is kept: its address and that of <EventBlock::NEXT> after it only give their distance.
+LinkPlaces = $A79A
+
+;; The vector of the instructions that start with %1111, which call the AES's routines.
+LineFVector = 11 * 4
+
+;; The XBIOS's call `Vsync`.
+WAIT_FOR_FRAME_CALL = $25
+
+;; The XBIOS's call `Setprt`.
+PRINTER_KIND_CALL = $21
+
+;; The XBIOS's call `Physbase`.
+PHYSICAL_SCREEN_CALL = 2
+
+;; The first bytes of DESKTOP.INF's text, the lines `#a` to `#d`, which the Desktop leaves as they are. The Control
+;; Panel keeps its settings there.
+OTHERS_BYTES = 128
+
+;; The least distance between two columns of icons on the desktop, on a screen with more than <WIDE_LINES> lines.
+GRID_GAP = 8
+
+;; A screen with more lines than this has the <GRID_GAP> between the columns of its icons.
+WIDE_LINES = 300
+
+;; The end of a text file: Control and Z.
+END_OF_TEXT = $1A
+
+;; The room for DESKTOP.INF's text after which no more items are written.
+ITEMS_ROOM = $103D
+
+;; The colors of the desktop on the monochrome screen, for <SplitColors>: a half pattern in black.
+WHITE_DESKTOP = $1143
+
+;; The colors of the desktop on the other screens: all green.
+GREEN_DESKTOP = $1173
+
+;; The records of <DesktopData::INSTALLED>.
+INSTALLED_COUNT = 32
+
+;; The room for <InstalledItem::NAME>. That for <InstalledItem::DOCUMENT>, behind it, has 6 bytes.
+INSTALLED_NAME_BYTES = 121
+
+;; The Desktop's windows.
+WINDOW_COUNT = 4
+
+;; The points of <DesktopData::ICON_OUTLINE>.
+ICON_OUTLINE_POINTS = 9
+
+;; The places of <DesktopData::DRAGGED>: how many icons can be dragged at a time.
+DRAGGED_COUNT = 60
+
+;; How far down the path folders are copied.
+FOLDER_DEPTH = 8
+
+;; <HeldKeys>: the bit of the key Control.
+CONTROL_KEY = 2
+
+;; `Fsfirst`: files of all kinds and folders.
+EVERY_FILE = $37
+
+;; `Fsfirst`: hidden files, those of the system, and folders.
+HIDDEN_AND_FOLDERS = $16
+
+;; `Fsfirst`: a folder.
+FOLDER_ATTRIBUTE = $10
+
+;; What the BIOS gives for the key Undo.
+UNDO_KEY = $610000
+
+;; A search has found nothing more, as the AES's number.
+NO_MORE_FILES_ERROR = $12
+
+;; GEMDOS doesn't allow it.
+NO_ACCESS_ERROR = -$24
+
+;; How wide a file's line of text is, in characters.
+FILE_LINE_LETTERS = 45
+
+;; `Fsfirst`: a file that can't be written.
+READ_ONLY_ATTRIBUTE = 1
+
+;; The version that <StartDesktopGlobals> puts into the Desktop's <GlobalArray>, though into the word for the number of
+;; programs. `appl_init` tells other programs $0140.
+GEM_VERSION = $0120
+
+;; The call `Fread`: reads from a file.
+GEMDOS_FREAD = $3F
+
+;; The call `Fwrite`: writes to a file.
+GEMDOS_FWRITE = $40
+
+;; <SetMouseShapeAndYield>: the shape at the other argument's address.
+OWN_POINTER = 255
+
+;; <SetMouseShapeAndYield>: hides the pointer.
+HIDE_POINTER = 256
+
+;; <SetMouseShapeAndYield>: shows it again.
+SHOW_POINTER = 257
+
+;; The character that marks a folder in a window's text.
+FOLDER_CHARACTER = 7
+
+;; What <ReadFolder> leaves in <GemdosAnswer> when there was no memory for even one file.
+NO_RECORDS_LEFT = 100
+
+;; The call `Cprnout`: prints a character.
+GEMDOS_CPRNOUT = 5
+
+;; The call `Crawio`: reads a key without waiting, or shows a character.
+GEMDOS_CRAWIO = 6
+
+;; The call `Dsetdrv`: changes the current drive.
+GEMDOS_DSETDRV = $0E
+
+;; The call `Dgetdrv`: tells the current drive.
+GEMDOS_DGETDRV = $19
+
+;; The call `Dcreate`: makes a folder.
+GEMDOS_DCREATE = $39
+
+;; The call `Ddelete`: deletes a folder.
+GEMDOS_DDELETE = $3A
+
+;; The call `Dsetpath`: changes the current folder.
+GEMDOS_DSETPATH = $3B
+
+;; The call `Fcreate`: makes a file.
+GEMDOS_FCREATE = $3C
+
+;; The call `Fopen`: opens a file.
+GEMDOS_FOPEN = $3D
+
+;; The call `Fclose`: closes a file.
+GEMDOS_FCLOSE = $3E
+
+;; The call `Fdelete`: deletes a file.
+GEMDOS_FDELETE = $41
+
+;; The call `Fseek`: changes the place in a file.
+GEMDOS_FSEEK = $42
+
+;; The call `Fattrib`: tells or changes a file's attributes.
+GEMDOS_FATTRIB = $43
+
+;; The call `Dgetpath`: tells a drive's current folder.
+GEMDOS_DGETPATH = $47
+
+;; The call `Mfree`: gives memory back.
+GEMDOS_MFREE = $49
+
+;; The call `Frename`: gives a file another name.
+GEMDOS_FRENAME = $56
+
+;; The call `Fdatime`: tells or changes a file's time.
+GEMDOS_FDATIME = $57
+
+;; The bit of the status register for supervisor mode.
+SUPERVISOR_STATUS = $2000
+
+;; The number of the vector for critical errors, for the BIOS's call `Setexc`.
+ERROR_VECTOR = $101
+
+;; The BIOS's call `Setexc`: changes a vector.
+SETEXC_CALL = 5
+
+;; For `Setexc`: only tells the vector.
+KEEP_VECTOR = -1
+
+;; The trap 2's D0 for the AES.
+AES_CALL = $C8
+
+;; The trap 2's D0 to let the other processes run, and nothing else.
+GIVE_WAY_CALL = $C9
+
+;; The last number in <ErrorAlerts>.
+LAST_ERROR_ALERT = $11
+
+;; What a routine for critical errors answers to have the disk's work done again.
+TRY_AGAIN = $010000
+
+;; What <RunProgramNow> keeps free on the stack above the part that the program's calls of the AES use.
+PROCESS_ROOM = $40
+
+;; An attribute for `Fsfirst`: the disk's name.
+DISK_NAME_ATTRIBUTE = 8
+
+;; The GEMDOS call `Cconout`.
+GEMDOS_CCONOUT = 2
+
+;; The call `Dfree`: tells how much of a disk is free.
+GEMDOS_DFREE = $36
+
+;; The 68901's register <MfpRegister::ENABLE_A>.
+MfpEnableA = $FFFFFA07
+
+;; The 68901's register <MfpRegister::ENABLE_B>.
+MfpEnableB = $FFFFFA09
+
+;; The 68901's register <MfpRegister::IN_SERVICE_A>.
+MfpInServiceA = $FFFFFA0F
+
+;; The 68901's register <MfpRegister::MASK_A>.
+MfpMaskA = $FFFFFA13
+
+;; <MfpEnableA>, <MfpMaskA>, <MfpInServiceA>: timer B's interrupt.
+TIMER_B_BIT = 0
+
+;; Where the grays start in <RainbowColors>.
+GRAY_COLORS = 96
+
+;; The bytes of <RainbowColors>.
+RAINBOW_BYTES = 116
+
+;; The vector of the MFP's timer C, the 200 Hz clock.
+TimerCVector = $114
+
+;; The vector of the MFP's interrupt for the keyboard's and the MIDI's chips.
+KeyboardVector = $118
+
+;; The vector of the MFP's timer B.
+TimerBVector = $120
+
+;; The key `Esc`: its scan code and its character.
+KEY_ESCAPE = $011B
+
+;; The XBIOS call `Blitmode`: whether there is a blitter, and whether the VDI uses it.
+XBIOS_BLITMODE = 64
+
+;; The size of <DesktopBuffer>.
+DESKTOP_BUFFER_BYTES = 512
+
+;; <TimerBControl>: the timer counts the lines of the picture.
+COUNT_LINES = 8
+
+;; The AES's number for a file that isn't there.
+GEM_NO_FILE = 2
+
+;; The AES's number for something that GEMDOS doesn't allow.
+GEM_NO_ACCESS = 5
+
+;; <RunDiskDialog>: the dialog starts with formatting.
+FORMAT_A_DISK = 252
+
+;; <RunDiskDialog>: the dialog starts with copying.
+COPY_A_DISK = 251
+
+;; How many windows the Desktop can have.
+MOST_WINDOWS = 4
+
+;; How many objects <DesktopData::ITEMS> has.
+MOST_ITEMS = 260
+
+;; The AES's number for a drive that isn't there.
+GEM_NO_DRIVE = 15
+
+;; The call `Fgetdta`: tells the address of what `Fsfirst` finds.
+GEMDOS_FGETDTA = $2F
+
+;; `Fsfirst`: a file that isn't listed.
+HIDDEN_ATTRIBUTE = 2
+
+;; `Fsfirst`: a file of the system.
+SYSTEM_ATTRIBUTE = 4
+
+;; The VDI's function `v_opnwk`.
+VDI_OPEN = 1
+
+;; The VDI's function 6, `v_pline`.
+VDI_LINES = 6
+
+;; The VDI's function 2, `v_clswk`.
+VDI_CLOSE = 2
+
+;; The VDI's function 5, whose parts <ControlArray::SUBFUNCTION> tells apart.
+VDI_ESCAPE = 5
+
+;; The VDI's function 118, `vex_timv`.
+VDI_TIMER_ROUTINE = $76
+
+;; The VDI's function 125, `vex_butv`.
+VDI_BUTTON_ROUTINE = $7D
+
+;; The VDI's function 110, `vr_trnfm`.
+VDI_CONVERT_FORM = $6E
+
+;; <VDI_ESCAPE>: ends the text screen, `v_exit_cur`.
+START_GRAPHICS = 2
+
+;; <VDI_ESCAPE>: starts the text screen, `v_enter_cur`.
+START_TEXT = 3
+
+;; <VDI_ESCAPE>: prints the screen, `v_hardcopy`.
+PRINT_SCREEN = 17
+
+;; <FindResource>: an object. The numbers go on from tree to tree.
+OBJECT_RESOURCE = 1
+
+;; <FindResource>: an <EditedText>.
+EDITED_TEXT_RESOURCE = 2
+
+;; <FindResource>: an <IconDetails>.
+ICON_RESOURCE = 3
+
+;; <FindResource>: the place <EditedText::TEXT>.
+TEXT_PLACE_RESOURCE = 8
+
+;; <FindResource>: the place <EditedText::TEMPLATE>.
+TEMPLATE_PLACE_RESOURCE = 9
+
+;; <FindResource>: the place <EditedText::ALLOWED>.
+ALLOWED_PLACE_RESOURCE = 10
+
+;; <FindResource>: the place <IconDetails::MASK>.
+MASK_PLACE_RESOURCE = 11
+
+;; <FindResource>: the place <IconDetails::PICTURE>.
+ICON_PLACE_RESOURCE = 12
+
+;; <FindResource>: the place <IconDetails::LABEL>.
+LABEL_PLACE_RESOURCE = 13
+
+;; <FindResource>: the place with a text's address.
+TEXTS_RESOURCE = 15
+
+;; <FindResource>: the place with a picture's address.
+PICTURES_RESOURCE = 16
+
+;; The attributes that `Fsfirst` finds as well: read-only, hidden and system files.
+ALL_READABLE_FILES = 7
+
+;; The character of the check mark.
+CHECK_MARK = 8
+
+;; What the places and sizes of a window's sliders are parts of.
+WHOLE_SLIDER = 1000
+
+;; How many <VisiblePiece> records there are for all windows.
+MOST_PIECES = 80
+
+;; The objects of <BorderObjects>.
+BORDER_OBJECTS = 19
+
+;; Those of <WindowPart> that need the line with the title.
+TITLE_PARTS = 7
+
+;; How many windows there can be, with the desktop.
+GEM_WINDOWS = 8
+
+;; The XBIOS's call `Flopfmt`.
+FORMAT_TRACK_CALL = $A
+
+;; The XBIOS's call `Protobt`.
+MAKE_BOOT_SECTOR_CALL = $12
+
+;; The tracks of a disk that the Desktop formats.
+FORMATTED_TRACKS = 80
+
+;; The sectors that it makes on each side of a track.
+SECTORS_IN_TRACK = 9
+
+;; The lines of a page of <TypeFile>.
+PAGE_LINES = 24
+
+;; How much of a file <TypeFile> reads at a time, and the size of its buffer.
+FILE_BUFFER = $1000
+
+;; The size of the two buffers to format a disk.
+DISK_BUFFER = $2000
+
+;; `Rwabs`'s direction: reads, and a change of the disk doesn't matter.
+READ_ANY_DISK = 2
+
+;; `Rwabs`'s direction: writes, in the same way.
+WRITE_ANY_DISK = 3
+
+;; For `Protobt`: a serial number that isn't chosen by the caller.
+RANDOM_SERIAL = $1000000
+
+;; Formatting ends when the bad sectors so far and the nine of a track are this many.
+MOST_BAD_SECTORS = 16
+
+;; The mark for a bad cluster in a table with 12 bits for each.
+BAD_CLUSTER = $FF7
+
+;; The details of a bar of <DesktopDialog::FORMAT>, with a pattern.
+FULL_BAR = $FF1121
+
+;; Its details without one.
+EMPTY_BAR = $FF1101
+
+;; The size of the buffer for a boot sector.
+BOOT_BUFFER = 600
+
+;; Control-C.
+CTRL_C = 3

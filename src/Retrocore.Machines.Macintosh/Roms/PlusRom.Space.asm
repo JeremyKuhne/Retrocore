@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the space on a volume ($4055E0-$406043)
+;; Macintosh Plus and SE ROMs: the space on a volume ($4055E0-$406043 and $40708C-$407B11)
 ;;
 ;; A volume's space is in allocation blocks of <MountedVolume::BLOCK_BYTES>. A flat volume's map has each file's blocks
 ;; as a chain (see <MountFlatVolume>). A hierarchical volume has a bit for each block that is set when it is used, from
@@ -42,6 +42,21 @@ TRY_ONE_BIT = 6
 
 ;; Of <ExtentWork::FLAGS>, set when they have to be in one piece.
 ONLY_ONE_BIT = 7
+
+.if SE_ROM
+
+; How <AddExtents> gets more of the disk in the Macintosh SE.
+
+;; The bit that is set to get nothing if the volume hasn't as much free as is asked for.
+IF_ROOM_FOR_ALL_BIT = 0
+;; That bit's value.
+IF_ROOM_FOR_ALL = 1 << IF_ROOM_FOR_ALL_BIT
+
+;; The bit that is set to get nothing if all that is asked for isn't free in one piece.
+IN_ONE_PIECE_BIT = 1
+;; That bit's value.
+IN_ONE_PIECE = 1 << IN_ONE_PIECE_BIT
+.endif
 
 ;; An extent, as offsets.
 .enum Extent
@@ -423,7 +438,11 @@ LONG_BITS = 32
     FoundFree:
     suba.w d2,a1
     btst #IN_ONE_BIT,d3
+    .if SE_ROM
+    beq Take
+    .else
     beq.w Take
+    .endif
 
     ; Is the run of free blocks long enough? D7 becomes its length.
     move.l d4,-[a6]
@@ -483,7 +502,11 @@ LONG_BITS = 32
     jsr [GetClumpBlocks,pc]
     move.l d0,d4
     movem.l [a6]+,d0-d1
+    .if SE_ROM
+    moveq #0,d7
+    .else
     clr.l d7
+    .endif
     TakeBlock:
     tst.w d4
     beq Taken
@@ -622,7 +645,11 @@ LONG_BITS = 32
     movem.l d0-d6/a0-a1,-[a6]
     moveq #0,d4
     moveq #0,d2
+    .if SE_ROM
+    bsr GetBits
+    .else
     bsr.w GetBits
+    .endif
     move.w [MountedVolume::BLOCKS,a2],d2
     Next:
     tst.w d1
@@ -633,7 +660,11 @@ LONG_BITS = 32
     Used:
     subq.w #1,d2
     beq Counted
+    .if SE_ROM
+    bsr GetNextBit
+    .else
     bsr.w GetNextBit
+    .endif
     bra Next
     Counted:
     move.w d4,[MountedVolume::FREE_BLOCKS,a2]
@@ -649,6 +680,11 @@ LONG_BITS = 32
 ;;   d5 = which of the map's disk blocks it is in, a word, d6 = where in that, a word, a0 = the disk block's buffer
 ;; Keeps: d2-d4, d7, a1-a7
 .proc GetBits
+    .if SE_ROM
+    move.l [GetBitsVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     move.w d2,d5
     lsr.w #8,d5
@@ -658,7 +694,11 @@ LONG_BITS = 32
     lsr.w #3,d6
     move.w d2,d1
     andi.w #LONG_BITS - 1,d1
+    .if SE_ROM
+    bsr GetMapBlock
+    .else
     bsr.w GetMapBlock
+    .endif
     beq Got
     moveq #-1,d1
     bra Done
@@ -720,7 +760,11 @@ LONG_BITS = 32
     cmpi.w #DISK_BLOCK_BYTES,d6
     bcs GetLong
     addq.w #1,d5
+    .if SE_ROM
+    bsr GetMapBlock
+    .else
     bsr.w GetMapBlock
+    .endif
     beq NewBlock
     moveq #-1,d1
     bra Done
@@ -774,7 +818,11 @@ LONG_BITS = 32
     clr.w d4
     movea.l a3,a0
     move.l d7,d0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     jsr [FindInCatalog,pc]
     bne.w Return
     cmpi.b #FILE_RECORD,[a1]
@@ -799,7 +847,11 @@ LONG_BITS = 32
     move.l d5,[ExtentKey::FILE,a0]
     move.w d4,[ExtentKey::BLOCK,a0]
     move.w [MountedVolume::EXTENTS_FILE,a2],d0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     jsr [FindTreeRecord,pc]
     beq CopyExtents
     cmpi.w #ERROR_NO_RECORD,d0
@@ -848,8 +900,9 @@ LONG_BITS = 32
 
 ;; Sets aside more bytes for a hierarchical volume's file, all that are asked for. It first tries to get them in one
 ;; piece.
-;; In: d1 = the open file, a word, d3 = nonzero, a byte, when they have to be in one piece, d4 = how many bytes,
-;;   a1 = the open files' table, a2 = the volume, a6 = the second stack
+;; In: d1 = the open file, a word, d3 = nonzero, a byte, when they have to be in one piece, and in the SE
+;;   `IN_ONE_PIECE` for that or `IF_ROOM_FOR_ALL`, d4 = how many bytes, a1 = the open files' table, a2 = the volume,
+;;   a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none, d6 = how many there are more now, but something else once
 ;;   the extents' file has grown, as <FlushExtents> doesn't keep A3 then
 ;; Keeps: d1-d5, d7, a0-a7
@@ -860,13 +913,31 @@ LONG_BITS = 32
     move.l [a7]+,-[a6]
     movem.l d1-d5/d7/a0-a4,-[a6]
     bsr.w TakeExtentWork
+    .if SE_ROM = 0
     bset #TRY_ONE_BIT,[a4]
     tst.b d3
     beq FlagsSet
     bset #ONLY_ONE_BIT,[a4]
+    .endif
     FlagsSet:
     lea [0,a1,d1.w],a3
     move.l [OpenFileEntry::SPACE,a3],-[a6]
+    .if SE_ROM
+    btst #IF_ROOM_FOR_ALL_BIT,d3
+    beq TryOne
+    move.w [MountedVolume::FREE_BLOCKS,a2],d0
+    mulu [MountedVolume::BLOCK_BYTES + 2,a2],d0
+    cmp.l d4,d0
+    bcc TryOne
+    moveq #ERROR_DISK_FULL,d0
+    bra.w Return
+    TryOne:
+    bset #TRY_ONE_BIT,[a4]
+    btst #IN_ONE_PIECE_BIT,d3
+    beq RoundUp
+    bset #ONLY_ONE_BIT,[a4]
+    RoundUp:
+    .endif
 
     ; Rounds up to allocation blocks. They may be the file's already, after <OpenFileEntry::SPACE>.
     move.l [MountedVolume::BLOCK_BYTES,a2],d0
@@ -1026,6 +1097,11 @@ LONG_BITS = 32
 ;; Out: d0 = 0, or an error, zero = set when there is none, d3 = the block, d6 = how many of the bytes follow
 ;; Keeps: d1, d2, d4, d5, d7, a0-a7
 .proc FindExtentBlocks
+    .if SE_ROM
+    move.l [FindExtentBlocksVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     movem.l d1-d2/d4-d5/d7/a0-a1/a3-a4,-[a6]
     bsr.w TakeExtentWork
@@ -1080,9 +1156,9 @@ LONG_BITS = 32
 .endproc
 
 ;; Sets how many bytes are set aside for a hierarchical volume's file, no more than there are, and frees the blocks
-;; after them. With <KeepsOpen> set, the extent that they end in stays whole.
-;; In: d1 = the open file, a word, d3 = how many bytes, a1 = the open files' table, a2 = the volume, a6 = the second
-;;   stack
+;; after them. With <KeepsOpen> set, or in the Macintosh SE bit 0 of D2, the extent that they end in stays whole.
+;; In: d1 = the open file, a word, d2 = 1 for that in the Macintosh SE, or 0, a byte, d3 = how many bytes, a1 = the open
+;;   files' table, a2 = the volume, a6 = the second stack
 ;; Out: d0 = 0, or an error, zero = set when there is none
 ;; Keeps: d1-d7, a0-a7
 .proc SetFileSpace
@@ -1093,8 +1169,12 @@ LONG_BITS = 32
     movem.l d1-d7/a0-a4,-[a6]
     bsr.w TakeExtentWork
     lea [0,a1,d1.w],a3
+    .if SE_ROM
+    move.b d2,d6
+    .else
     btst #RESOURCE_FORK_BIT,[OpenFileEntry::FLAGS,a3]
     sne d6
+    .endif
     move.l d3,d5
     move.l [MountedVolume::BLOCK_BYTES,a2],d0
     add.l d0,d5
@@ -1120,7 +1200,11 @@ LONG_BITS = 32
     move.w d3,d4
     move.l d5,[OpenFileEntry::SPACE,a3]
     bset #FILE_CHANGED_BIT,[OpenFileEntry::FLAGS,a3]
+    .if SE_ROM
+    btst #0,d6
+    .else
     tst.b [KeepsOpen].w
+    .endif
     beq FreeInExtent
     move.w [Extent::BLOCKS,a1,d1.w],d3
     bra.w NextExtent
@@ -1146,11 +1230,20 @@ LONG_BITS = 32
     NextRecord:
     lea [ExtentWork::KEY,a4],a0
     move.b #EXTENTS_KEY_LENGTH,[a0]
+    .if SE_ROM
+    btst #1,[OpenFileEntry::FLAGS,a3]
+    sne [ExtentKey::FORK,a0]
+    .else
     move.b d6,[ExtentKey::FORK,a0]
+    .endif
     move.l [a3],[ExtentKey::FILE,a0]
     move.w d4,[ExtentKey::BLOCK,a0]
     move.w [MountedVolume::EXTENTS_FILE,a2],d0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     jsr [FindTreeRecord,pc]
     beq CopyRecord
     cmpi.w #ERROR_NO_RECORD,d0
@@ -1195,7 +1288,11 @@ LONG_BITS = 32
     bne Return
     CheckMore:
     tst.w d3
+    .if SE_ROM
+    bne.w NextRecord
+    .else
     bne NextRecord
+    .endif
     Good:
     clr.w d0
     bsr FlushExtents
@@ -1254,6 +1351,11 @@ LONG_BITS = 32
 ;;   a0 = the record's key, or 0 when the extents are the entry's, d2 = where the record is in the extents' file, or 0
 ;; Keeps: d4-d7, a2-a7
 .proc FindExtent
+    .if SE_ROM
+    move.l [FindExtentVector].w,-[a7]
+    rts
+    Routine:
+    .endif
     move.l [a7]+,-[a6]
     movem.l d4-d6,-[a6]
     move.l d0,d4
@@ -1282,7 +1384,11 @@ LONG_BITS = 32
     move.l d5,[ExtentKey::FILE,a0]
     move.w d4,[ExtentKey::BLOCK,a0]
     move.w [MountedVolume::EXTENTS_FILE,a2],d0
+    .if SE_ROM
+    moveq #0,d2
+    .else
     clr.l d2
+    .endif
     jsr [FindTreeRecord,pc]
     beq CopyRecord
     cmpi.w #ERROR_NO_RECORD,d0
@@ -1323,7 +1429,11 @@ LONG_BITS = 32
     lea [ExtentWork::EXTENTS,a4],a1
     move.w [ExtentKey::BLOCK,a0],d3
     move.w d4,d0
+    .if SE_ROM
+    bsr FindInExtents
+    .else
     bsr.w FindInExtents
+    .endif
     bne Return
     Good:
     clr.w d0

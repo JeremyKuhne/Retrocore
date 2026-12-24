@@ -301,4 +301,5 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and the ImageWriter II.
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and a printer: the Macintosh's ImageWriter
+  could be plugged in, and the ImageWriter II isn't built.

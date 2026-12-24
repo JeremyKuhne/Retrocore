@@ -10,7 +10,8 @@ namespace Retrocore.Debug;
 
 /// <summary>
 ///  The names in the load map (<c>.BS</c>) that the Alto's BCPL loader writes with <c>/L/V</c>: a program's procedures,
-///  labels and static variables (section 9.3 of the <i>BCPL Reference Manual</i>). It has no source lines.
+///  labels and static variables (section 9.3 of the <i>BCPL Reference Manual</i>). The map has no source lines: a build
+///  gives them (<see cref="BcplListing"/>, <see cref="AltoAssemblyListing"/>).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -32,6 +33,12 @@ internal sealed partial class BcplMapModule : IDebugModule
     // that aren't of the program's code.
     private readonly SortedList<uint, (string Name, uint Static, uint End, bool Procedure)> _code = [];
     private readonly Dictionary<uint, string> _statics = [];
+
+    // The source line of the code from each address on, with whether the line begins there, and where its code ends.
+    private readonly SortedList<uint, (SourceLine? Line, bool Begins, uint End)> _lines = [];
+
+    // The procedures of each file, whose words are counted from the first address, with the end of its code.
+    private readonly List<(uint Begins, uint End, IReadOnlyList<BcplProcedure> Procedures)> _procedures = [];
     private readonly Dictionary<string, long> _values = [];
     private readonly Dictionary<string, long> _anyCase = [with(StringComparer.OrdinalIgnoreCase)];
 
@@ -39,9 +46,11 @@ internal sealed partial class BcplMapModule : IDebugModule
     ///  Reads a load map.
     /// </summary>
     /// <param name="map">The map's text, with any line ends.</param>
+    /// <param name="sources">The sources' lines and variables in the code, by compiled file (<c>.BR</c>).</param>
     /// <exception cref="InvalidDataException">The text has no file's code with a name in it.</exception>
-    internal BcplMapModule(string map)
+    internal BcplMapModule(string map, IReadOnlyDictionary<string, BcplCode>? sources = null)
     {
+        uint begins = 0;
         List<(string Name, uint Static, uint Value, bool Procedure)> waiting = [];
         HashSet<uint> cells = [];
         string file = "";
@@ -78,11 +87,21 @@ internal sealed partial class BcplMapModule : IDebugModule
                 }
 
                 waiting.Clear();
+                if (sources?.GetValueOrDefault(file) is { } source)
+                {
+                    uint after = Address(end.Groups["last"].Value) + 2;
+                    AddLines(source.Places, begins, after);
+                    _procedures.Add((begins, after, source.Procedures));
+                }
             }
             else if (FileName().Match(line) is { Success: true } heading)
             {
                 file = heading.Groups["name"].Value;
-                if (Start == 0 && heading.Groups["code"] is { Success: true } code) { Start = Address(code.Value) + 2; }
+                if (heading.Groups["code"] is { Success: true } code)
+                {
+                    begins = Address(code.Value);
+                    if (Start == 0) { Start = begins + 2; }
+                }
             }
         }
 
@@ -108,10 +127,53 @@ internal sealed partial class BcplMapModule : IDebugModule
     public bool Covers(uint address) => Label(address) is not null;
 
     /// <inheritdoc/>
-    public DebugPosition? Position(IDebugMemory memory, uint address) => null;
+    public DebugPosition? Position(IDebugMemory memory, uint address)
+    {
+        uint word = address & ~1u;
+        for (int index = _lines.Count - 1; index >= 0; index--)
+        {
+            uint start = _lines.GetKeyAtIndex(index);
+            if (start > word) { continue; }
+            (SourceLine? found, _, uint end) = _lines.GetValueAtIndex(index);
+            return found is { } line && word < end && LabelApplies(memory, address)
+                ? new([line], EntryDepth: 0, start, (int)(end - start))
+                : null;
+        }
+
+        return null;
+    }
 
     /// <inheritdoc/>
-    public IEnumerable<uint> Entries(string path, int line) => [];
+    public IEnumerable<uint> Entries(string path, int line) => _lines
+        .Where(entry => entry.Value.Begins
+            && entry.Value.Line is { } own
+            && own.Line == line
+            && own.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
+        .Select(entry => entry.Key);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   AC2 has the address of the procedure's stack frame (section 10.1 of the manual), which the variables are in.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register)
+    {
+        List<DebugLocal> locals = [];
+        if (register("AC2") is not { } frame || !LabelApplies(memory, address)) { return locals; }
+        foreach ((uint begins, uint end, IReadOnlyList<BcplProcedure> procedures) in _procedures)
+        {
+            if (address < begins || address >= end) { continue; }
+            int word = (int)(address - begins) / 2;
+            foreach ((string name, int offset) in procedures.SelectMany(procedure => procedure.Variables(word)))
+            {
+                uint place = (uint)(ushort)(frame + offset) * 2;
+                locals.Add(new(name, place, (ushort)((memory.Peek(place) << 8) | memory.Peek(place + 1))));
+            }
+        }
+
+        return locals;
+    }
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) =>
@@ -155,6 +217,18 @@ internal sealed partial class BcplMapModule : IDebugModule
 
     /// <inheritdoc/>
     public DocumentationSet Documentation => field ??= DocumentationSet.Create([], new Dictionary<string, long>());
+
+    // Adds a file's lines, each up to the next.
+    private void AddLines(IReadOnlyList<BcplPlace> lines, uint begins, uint end)
+    {
+        for (int index = 0; index < lines.Count; index++)
+        {
+            // What makes no code can be at the end, where the next file's begins.
+            if (begins + ((uint)lines[index].Word * 2) >= end) { break; }
+            uint next = index + 1 < lines.Count ? begins + ((uint)lines[index + 1].Word * 2) : end;
+            _lines.TryAdd(begins + ((uint)lines[index].Word * 2), (lines[index].Line, lines[index].Begins, next));
+        }
+    }
 
     // A name that no other has: the name itself, else after its file's name, else with a number after it as well. An
     // expression's name has no punctuation but _ and @, and doesn't begin with a digit, which an Alto file's name may.

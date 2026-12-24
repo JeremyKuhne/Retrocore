@@ -371,7 +371,8 @@
     adda.l d2,a4
     subq.w #2,d5
 
-    ; D7 is the character's first column, and D6 how many columns there are left. An empty one gets 0.
+    ; D7 is the character's first column, and D6 how many columns there are left. An empty one gets 0. By a
+    ; mistake, so does a wide one if any of the parts that it is looked at in is empty.
     NextCharacter:
     move.w #$FF00,[a4]
     move.w [a2]+,d7

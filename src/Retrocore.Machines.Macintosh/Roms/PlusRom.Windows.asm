@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Window Manager ($411238-$412197)
+;; Macintosh Plus and SE ROMs: the Window Manager ($411238-$412197 and $40B880-$40C853)
 ;;
 ;; The windows are a list from the front to the back (<WindowList>). Each is a <WindowRecord>, whose definition
 ;; procedure draws its frame and says which regions it covers (<CallWindow>). When a window changes, only what that
@@ -264,7 +264,13 @@ DRAGGED_AWAY = $8000
 
     ; From the screen's coordinates to the window's.
     move.l d4,-[a7]
+    .if SE_ROM
+    movea.l a2,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],-[a7]
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a2],-[a7]
+    .endif
     Trap OfsetRgn
     bra Done
 .endproc
@@ -355,12 +361,20 @@ DRAGGED_AWAY = $8000
 .proc PaintOne
     movem.l d3-d4/a2-a3,-[a7]
     movea.l [$0018,a7],a2
+    .if SE_ROM
+    bsr.w UseScreenClip
+    .else
     bsr UseScreenClip
+    .endif
     move.l a2,d0
     bne Window
     move.l [$0014,a7],-[a7]
     Trap SetClip
+    .if SE_ROM
+    bsr.w PaintDesk
+    .else
     bsr PaintDesk
+    .endif
     Done:
     movem.l [a7]+,d3-d4/a2-a3
     bra.w DropTwoLongs
@@ -373,7 +387,11 @@ DRAGGED_AWAY = $8000
     move.l [WindowRecord::STRUCTURE,a2],-[a7]
     move.l d3,-[a7]
     Trap SectRgn
+    .if SE_ROM
+    bsr.w StopIfEmpty
+    .else
     bsr StopIfEmpty
+    .endif
     move.l a2,-[a7]
     bsr ClipAbove
     bsr StopIfEmpty
@@ -642,6 +660,20 @@ DRAGGED_AWAY = $8000
     move.l [WMgrPort].w,[a0]
     jmp [a1]
 .endproc
+.if SE_ROM
+
+;; Gets the port in colors for the whole screen, as the GetCWMgrPort trap does in a ROM that has colors. The Macintosh
+;; SE's has no such trap or port, and nothing calls this.
+;; In: 4(a7) = where to write <WMgrCPort>
+;; Out: a7 = without the parameter
+;; Keeps: d0-d7, a2-a6
+.proc GetCWMgrPort
+    movea.l [a7]+,a1
+    movea.l [a7]+,a0
+    move.l [WMgrCPort].w,[a0]
+    jmp [a1]
+.endproc
+.endif
 
 ;; Finds the first window that has to be drawn again and makes an event for it: the CheckUpdate trap. Windows that show
 ;; a picture (<WindowRecord::PICTURE>) are drawn here instead.
@@ -733,6 +765,9 @@ DRAGGED_AWAY = $8000
 ;; Sets up the Window Manager, and draws the desktop and an empty menu bar: the InitWindows trap.
 ;; Keeps: d3-d7, a2-a6
 .proc InitWindows
+    .if SE_ROM
+    link a6,#-16 ; for nothing here
+    .endif
     movem.l d3-d5/a3-a4,-[a7]
 
     ; Nothing is left of a system error's alert or of the alarm.
@@ -770,6 +805,9 @@ DRAGGED_AWAY = $8000
     move.l #SCREEN_CORNER + 2 * SCREEN_FRAME << 16 | SCREEN_CORNER + 2 * SCREEN_FRAME,-[a7]
     Trap FrameRoundRect
     Trap PenNormal
+    .if SE_ROM
+    Trap InitMenus
+    .endif
     jsr [MeasureMenuBar,pc]
     jsr [EraseMenuBar,pc]
 
@@ -801,6 +839,9 @@ DRAGGED_AWAY = $8000
     clr.l [a0]+
     clr.l [a0]+
     movem.l [a7]+,d3-d5/a3-a4
+    .if SE_ROM
+    unlk a6
+    .endif
     rts
 .endproc
 
@@ -1258,7 +1299,13 @@ DRAGGED_AWAY = $8000
     move.l d0,-[a7]
     subq.w #4,a7
     move.l [DrawingPort::RECTANGLE,a3],-[a7]
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],-[a7]
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],-[a7]
+    .endif
     bsr DeltaPoint
     bsr DeltaPoint
     move.l [a7],d3
@@ -1271,7 +1318,13 @@ DRAGGED_AWAY = $8000
     Trap OfsetRgn
 
     ; The port's image goes the other way.
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    pea [BitMap::BOUNDS,a0]
+    .else
     pea [DrawingPort::BITS + BitMap::BOUNDS,a3]
+    .endif
     move.l d3,-[a7]
     bsr.w NegatePoint
     Trap OffsetRect
@@ -1411,7 +1464,29 @@ DRAGGED_AWAY = $8000
 .proc FindRegions
     moveq #WindowMessage::REGIONS,d0
     tst.b [WindowRecord::VISIBLE,a3]
+    .if SE_ROM
+    beq Hidden
+
+    ; The definition looks for the image's rectangle in the port, where a port with colors has something else: gives it
+    ; that of the port's color image, a <BitMap> too, for the call.
+    lea [DrawingPort::BITS + BitMap::BOUNDS,a3],a1
+    move.l [a1]+,-[a7]
+    move.l [a1]+,-[a7]
+    tst.w [DrawingPort::BITS + BitMap::ROW_BYTES,a3]
+    bpl CallIt
+    movea.l [DrawingPort::BITS,a3],a0
+    movea.l [a0],a0
+    move.l [BitMap::BOUNDS + Rectangle::BOTTOM,a0],-[a1]
+    move.l [BitMap::BOUNDS,a0],-[a1]
+    CallIt:
+    bsr CallWindow
+    move.l [a7]+,[DrawingPort::BITS + BitMap::BOUNDS + Rectangle::BOTTOM,a3]
+    move.l [a7]+,[DrawingPort::BITS + BitMap::BOUNDS,a3]
+    rts
+    Hidden:
+    .else
     bne CallWindow
+    .endif
     move.l [WindowRecord::STRUCTURE,a3],-[a7]
     Trap SetEmptyRgn
     move.l [WindowRecord::CONTENT,a3],-[a7]
@@ -1691,7 +1766,13 @@ DRAGGED_AWAY = $8000
     beq Collected
     tst.b [WindowRecord::VISIBLE,a4]
     beq NotShown
+    .if SE_ROM
+    movea.l a4,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],d6
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a4],d6
+    .endif
     move.l [DrawingPort::VISIBLE,a4],d5
     move.l d5,-[a7]
     move.l d6,-[a7]
@@ -1797,7 +1878,13 @@ DRAGGED_AWAY = $8000
 .proc BeginUpdate
     movem.l d3-d4/a3,-[a7]
     movea.l [$0010,a7],a3
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],d3
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],d3
+    .endif
     move.l [DrawingPort::VISIBLE,a3],d4
 
     ; The regions are put together in the screen's coordinates, which is also how <SaveVisRgn> keeps the visible one.
@@ -1832,7 +1919,13 @@ DRAGGED_AWAY = $8000
     move.l [SaveVisRgn].w,-[a7]
     move.l [a7],-[a7]
     move.l [a7],-[a7]
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],-[a7]
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],-[a7]
+    .endif
     Trap OfsetRgn
     move.l [DrawingPort::VISIBLE,a3],-[a7]
     Trap CopyRgn
@@ -1886,7 +1979,11 @@ DRAGGED_AWAY = $8000
     move.w [MBarHeight].w,d1
     addq.w #DRAG_MARGIN,d1
     cmp.w d1,d0
+    .if SE_ROM
+    bcc TopKnown
+    .else
     bcc.w TopKnown
+    .endif
     move.w d1,d0
     TopKnown:
     lea [DragWindowCall::LIMIT,a6],a1
@@ -1928,12 +2025,22 @@ DRAGGED_AWAY = $8000
     ; Where the content's top left goes: across, and then down.
     move.l a3,-[a7]
     move.l [DrawingPort::RECTANGLE,a3],d0
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    sub.w [BitMap::BOUNDS + Rectangle::LEFT,a0],d0
+    .else
     sub.w [DrawingPort::BITS + BitMap::BOUNDS + Rectangle::LEFT,a3],d0
+    .endif
     add.w d5,d0
     move.w d0,-[a7]
     swap d0
     swap d5
+    .if SE_ROM
+    sub.w [BitMap::BOUNDS,a0],d0
+    .else
     sub.w [DrawingPort::BITS + BitMap::BOUNDS,a3],d0
+    .endif
     add.w d5,d0
     move.w d0,-[a7]
     tst.b d6
@@ -2060,7 +2167,11 @@ GrayPattern:
     addq.l #DRAG_TICKS,d0
     Wait:
     cmp.l [Ticks].w,d0
+    .if SE_ROM
+    bhi Wait
+    .else
     bne Wait
+    .endif
     subq.w #2,a7
     Trap WaitMouseUp
     tst.b [a7]+
@@ -2153,7 +2264,13 @@ GrayPattern:
     movea.l [a5],a0
     movea.l [a0],a3
     move.l [$0014,a7],d4
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],d3
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],d3
+    .endif
     move.l d4,-[a7]
     move.l d3,-[a7]
     bsr.w NegatePoint
@@ -2246,7 +2363,13 @@ GrayPattern:
     move.l [DrawingPort::RECTANGLE,a3],[a4]
     move.l [DrawingPort::RECTANGLE + Rectangle::BOTTOM,a3],[Rectangle::BOTTOM,a4]
     move.l a4,-[a7]
+    .if SE_ROM
+    movea.l a3,a0
+    bsr.w GetPortImage
+    move.l [BitMap::BOUNDS,a0],-[a7]
+    .else
     move.l [DrawingPort::BITS + BitMap::BOUNDS,a3],-[a7]
+    .endif
     bsr.w NegatePoint
     Trap OffsetRect
     bsr InvertOutline

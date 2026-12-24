@@ -13,7 +13,7 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <param name="Source">The program's first file.</param>
 /// <param name="Image">A copy of the pack with the program on it, which starts it as it boots.</param>
-/// <param name="Names">The names in its load map.</param>
+/// <param name="Names">The names in its load map, with its source lines.</param>
 internal sealed record BcplLaunch(string Source, byte[] Image, BcplMapModule Names)
 {
     /// <summary>
@@ -58,9 +58,9 @@ internal sealed record BcplLaunch(string Source, byte[] Image, BcplMapModule Nam
         string name = Path.GetFileNameWithoutExtension(files[0]);
         say($"Building {name} with the BCPL compiler on {Path.GetFileName(pack)}, which takes a while.");
         byte[] image = File.ReadAllBytes(pack);
-        BcplProgram program = EmulatedBcplTools.Build(image, name, files, poll);
+        BcplProgram program = EmulatedBcplTools.Build(image, name, files, lines: true, poll);
         return program.Errors.Count == 0
-            ? new(files[0], program.PutOn(image, name, start: true), new(program.Map))
+            ? new(files[0], program.PutOn(image, name, start: true), new(program.Map, program.Code))
             : throw new InvalidDataException(string.Join('\n', program.Errors));
     }
 }

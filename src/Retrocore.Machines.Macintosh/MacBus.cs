@@ -233,7 +233,8 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         Mouse = new(Adb?.Mouse);
         int iwmRate = (int)MacintoshMachine.ClocksPerSecond * (_isSE ? 2 : 1);
-        Drives = new(Iwm, () => IwmClock, ClockRate.FromHertz(iwmRate), model.HasDoubleSidedDrives, _isSE);
+        int mostHardDisks = _isSE ? 2 : model.RamSize > MacModel.Mac128K.RamSize ? 4 : 0;
+        Drives = new(Iwm, () => IwmClock, iwmRate, model.HasDoubleSidedDrives, _isSE, mostHardDisks);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
@@ -282,6 +283,24 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the printer port, on the serial controller's channel B.
     /// </summary>
     public SccSerialPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the ImageWriter on the printer port, or null without one (see <see cref="ConnectImageWriter"/>).
+    /// </summary>
+    public ImageWriter? ImageWriter { get; private set; }
+
+    /// <summary>
+    ///  Connects an ImageWriter to the printer port, whose handshake line is then the printer's DTR.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void ConnectImageWriter()
+    {
+        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        ImageWriter printer = new((long)MacintoshMachine.ClocksPerSecond);
+        printer.ReadyChanged = () => PrinterPort.FarEndReady = printer.IsReady;
+        PrinterPort.Transmitted = printer.Receive;
+        ImageWriter = printer;
+    }
 
     /// <summary>
     ///  Gets the disk controller.
@@ -500,6 +519,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Scc.RunTo(clock);
         ModemPort.Sender.Advance(elapsed);
         PrinterPort.Sender.Advance(elapsed);
+        ImageWriter?.Advance(elapsed);
         if (clock >= Mouse.NextEvent)
         {
             Mouse.Advance(clock);

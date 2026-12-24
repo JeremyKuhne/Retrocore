@@ -1,9 +1,9 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: opening and closing the serial drivers ($41B6C8-$41BA05)
+;; Macintosh Plus and SE ROMs: opening and closing the serial drivers ($41B6C8-$41BA05 and $431BA6-$431F33)
 ;;
-;; The drivers .AIn, .AOut, .BIn and .BOut, resource 'SERD' 0, version 2: input and output for the modem port, the SCC's
-;; channel A, and for the printer port, channel B. The output's driver makes the variables of the port, and sets the
-;; SCC. What they do with calls and characters is in PlusRom.SerialCalls.asm.
+;; The drivers .AIn, .AOut, .BIn and .BOut, resource 'SERD' 0, version 2, or 3 in the Macintosh SE: input and output for
+;; the modem port, the SCC's channel A, and for the printer port, channel B. The output's driver makes the variables of
+;; the port, and sets the SCC. What they do with calls and characters is in PlusRom.SerialCalls.asm.
 ;;
 ;; *Inside Macintosh*, Volumes II (INSIDEMAC2) and III (INSIDEMAC3), has the calls, and Volume IV (INSIDEMAC4) those
 ;; that are new here.
@@ -80,7 +80,8 @@
     RECEIVER = $27
     SENDER_DTR_ON = $28
     INTERRUPTS = $29
-    ;; What the port is set to, as <SerialControl::RESET> gets it, or 0 for a rate of <SerialControl::RATE>: a word.
+    ;; What the port is set to, as <SerialControl::RESET> gets it, or 0 for a rate of <SerialControl::RATE>, in
+    ;; the Macintosh SE only for one so low that its divisor is too large for the setting's bits: a word.
     ;; Also: serConfig (INSIDEMAC3)
     SETTING = $2A
     ;; Where in the buffer the next character goes, and where the next one is read: words.
@@ -100,7 +101,8 @@
     OTHER_CHARACTER = $79
     ;; What the program has set <SerialVariable::SENDS_XOFF> to.
     PROGRAM_SENDS_XOFF = $7A
-    ;; Its top bit is set to leave DTR as it is when the driver is closed.
+    ;; Its top bit is set to leave DTR as it is when the driver is closed, or in the Macintosh SE as it was when the
+    ;; port was set last.
     KEEP_DTR = $7B
     ;; The interrupt routines before the driver was opened: for the lines, a character sent, a character received, and
     ;; an error.
@@ -123,7 +125,7 @@ FIRST_SETTING = $CC0A
 VARIABLE_VALUE = $FF
 
 ;; The version of the serial drivers, which goes into their <DeviceEntry>s.
-SERIAL_VERSION = 2
+SERIAL_VERSION = 2 + SE_ROM * 1
 
 ;; The first of the drivers' reference numbers: .AIn. The others follow downward.
 SERIAL_REFERENCE = -6
@@ -155,7 +157,11 @@ SCC_INTERRUPTS_ON = $0A
     .byte turn, mask, more
 .endmacro
 
+    .if SE_ROM
+    RomBlock 5, SerialDrivers, AtpDriver
+    .else
     RomBlock 5, SerialDrivers, MenuDefinition
+    .endif
 
 ;; The drivers for the serial ports, from their resource on. It starts with a branch to the routine that installs them.
 .proc SerialDrivers
@@ -172,7 +178,11 @@ SCC_INTERRUPTS_ON = $0A
     NextDriver:
     move.w d3,d0
     Trap DrvrInstall, IN_SYSTEM | 1 << RETURNS_A0_BIT
+    .if SE_ROM
+    Trap HLock
+    .else
     bset #7,[a0] ; Locks the entry.
+    .endif
     movea.l [a0],a0
     movea.l [a7]+,a1
     move.l a1,[a0]+
@@ -237,6 +247,12 @@ PrinterOutput:
     moveq #0,d1
     moveq #0,d2
     PortFound:
+    .if SE_ROM
+    pea [CheckPort,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    CheckPort:
+    .endif
     move.b [SPConfig].w,d0
     lsr.b d1,d0
     andi.b #$0F,d0
@@ -319,8 +335,13 @@ PrinterOutput:
 
     ; The variables are locked, and their address is kept.
     move.l [a0],[a2]
+    .if SE_ROM = 0
     bset #7,[a0]
+    .endif
     movea.l [a0],a2
+    .if SE_ROM
+    Trap HLock
+    .endif
     lea [SerialVariable::SAVED_ROUTINES,a2],a3
     movea.l [a7]+,a0
     move.l [a0],[a3]+
@@ -344,13 +365,30 @@ PrinterOutput:
     move.w d1,[a3]+
     bsr.w SetBuffer::UseOwn
     st [SerialVariable::ERRORS_THAT_END,a2]
+    .if SE_ROM
+    st [SerialVariable::CTS_STOPS_OUTPUT,a2]
+    .endif
     move.b d3,[SerialVariable::RESET,a2]
     move.b d2,[SerialVariable::INTERRUPTS,a2]
+    .if SE_ROM
+    ori.b #1 << SCC_DTR_BIT,[SerialVariable::SENDER,a2]
+    bra Set
 
-    ;; Sets the port.
+    ;; The bits of a character, for 5, 7, 6 and 8 bits.
+    CharacterMasks:
+    .byte $1F, $7F, $3F, $FF
+    .endif
+
+    ;; Sets the port. In the Macintosh SE, DTR stays as it was.
     ;; In: a2 = <SerialVariable>, d4 = the setting, a word
     ;; Out: d0 = 0, d1-d4, a3-a4 = changed
     Set:
+    .if SE_ROM
+    pea [SetIt,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    SetIt:
+    .endif
     move.w #STOP_BITS_MASK,d0
     and.w d4,d0
     bne HasSetting
@@ -377,18 +415,33 @@ PrinterOutput:
     and.b [a3]+,d1
     move.b d1,[SerialVariable::FIRST_INTERRUPTS,a2]
     move.w d4,[a3]
+    .if SE_ROM
+    move.b [SerialVariable::SENDER,a2],d0
+    andi.b #1 << SCC_DTR_BIT,d0
+    or.b d0,[SerialVariable::FIRST_SENDER,a2]
+    or.b d0,[SerialVariable::SENDER_DTR_ON,a2]
+    move.b [SerialVariable::SENDER_DTR_ON,a2],d0
+    move.b d0,[SerialVariable::SENDER,a2]
+    bclr #SCC_DTR_BIT,d0
+    .else
     moveq #8,d0 ; Lets the port send.
     or.b [SerialVariable::FIRST_SENDER,a2],d0
+    .endif
     move.b d0,[SerialVariable::SENDER_DTR_OFF,a2]
+    .if SE_ROM = 0
     move.b [SerialVariable::SENDER_DTR_ON,a2],[SerialVariable::SENDER,a2]
+    .endif
     bsr SetSerialPort
     moveq #0,d0
     rts
 .endproc
 
+.if SE_ROM = 0
+
 ;; The bits of a character, for 5, 7, 6 and 8 bits.
 CharacterMasks:
     .byte $1F, $7F, $3F, $FF
+.endif
 
 ;; How the SCC's registers come from a port's setting, from <SerialVariable::FRAME> on.
 SettingParts:
@@ -399,7 +452,11 @@ SettingParts:
     SettingPart 0, $FF, 0    ; register 12: the rate's low byte
     SettingPart 8, $03, 0    ; register 13: its high byte
     SettingPart 12, $C0, $01 ; register 3: also receives
+    .if SE_ROM
+    SettingPart 11, $60, $0A ; register 5: also sends; DTR comes from <SerialVariable::SENDER>
+    .else
     SettingPart 11, $60, $8A ; register 5: also sends, with DTR on
+    .endif
 
 ;; What the SCC gets when a port is set.
 SerialSettings:
@@ -416,7 +473,7 @@ SerialSettings:
     NextSetting SCC_RECEIVER
     NextSetting SCC_SENDER
     SccPair SCC_CLOCK, 1 ; the bit rate generator on
-    SccPair SCC_STATUS_INTERRUPTS, $A8 ; for a break, CTS and the mouse's DCD
+    SccPair SCC_STATUS_INTERRUPTS, $A8 ; for a break, CTS and DCD, which has the mouse in the Macintosh Plus
     SccPair 0, SCC_RESET_STATUS
     SccPair 0, SCC_RESET_STATUS
     NextSetting SCC_INTERRUPTS
@@ -445,6 +502,12 @@ SerialSettings:
     ;; In: a2 = <SerialVariable>, a3 = the settings, d1 = how many bytes, a word
     ;; Out: d0-d2, a3 = changed
     Write:
+    .if SE_ROM
+    pea [WriteIt,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    WriteIt:
+    .endif
     move sr,-[a7]
     movem.l a0-a2,-[a7]
     bsr GetChannel
@@ -462,20 +525,33 @@ SerialSettings:
     HasValue:
     move.b d0,[a1]
     ror.w #8,d0
+    .if SE_ROM = 0
     move.l [a7],[a7] ; Gives the SCC time.
+    .endif
     move.b d0,[a1]
     subq.w #2,d1
     bgt NextRegister
+    .if SE_ROM = 0
     nop
+    .endif
     move.b [a0],d2
     movem.l [a7]+,a0-a2
+    .if SE_ROM
+    cmpa.l [PortAVariables].w,a2
+    beq IsPortA
+    move.b d2,[SccLinesB].w
+    bra LinesKept
+    IsPortA:
+    move.b d2,[SccLinesA].w
+    LinesKept:
+    .endif
     lsl.b #2,d2 ; CTS becomes the sign.
     smi [SerialVariable::CTS_OFF,a2]
     move [a7]+,sr
     rts
 .endproc
 
-;; What the SCC gets when a port is closed: only the mouse's interrupts.
+;; What the SCC gets when a port is closed: only the interrupts for DCD, the mouse's in the Macintosh Plus.
 ClosedSettings:
     SccPair SCC_ALL, SCC_INTERRUPTS_OFF
     NextSetting 4
@@ -507,12 +583,26 @@ ClosedSettings:
     lea [ABusVars].w,a6
     moveq #0,d3
     Close:
+    .if SE_ROM
+    pea [CloseIt,pc]
+    move.l [BeforeSerialCallVector].w,-[a7]
+    rts
+    CloseIt:
+    .endif
     movea.l [a6],a2
     tst.b [SerialVariable::KEEP_DTR,a2]
+    .if SE_ROM
+    bmi KeepDtr
+    bclr #SCC_DTR_BIT,[SerialVariable::SENDER_DTR_ON,a2]
+    bclr #SCC_DTR_BIT,[SerialVariable::FIRST_SENDER,a2]
+    KeepDtr:
+    bclr #SCC_SENDS_BIT,[SerialVariable::SENDER_DTR_ON,a2]
+    .else
     bpl DtrSet
     moveq #~8,d0 ; without sending
     and.b [SerialVariable::SENDER,a2],d0
     move.b d0,[SerialVariable::FIRST_SENDER,a2]
+    .endif
     DtrSet:
     bsr WaitUntilSent
     lea [ClosedSettings,pc],a3
@@ -554,9 +644,13 @@ ClosedSettings:
     move sr,-[a7]
     ori #INTERRUPTS_HELD,sr
     move.b [a0],d0
+    .if SE_ROM = 0
     move.l [a7],[a7] ; Gives the SCC time.
+    .endif
     move.b #SCC_BYTE_STATUS,[a1]
+    .if SE_ROM = 0
     move.l [a7],[a7] ; Gives the SCC time.
+    .endif
     move.b [a0],d0
     move [a7]+,sr
     lsr.b #1,d0 ; The bit that says that all is sent.

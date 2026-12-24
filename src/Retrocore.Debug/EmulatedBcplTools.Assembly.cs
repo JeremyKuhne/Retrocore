@@ -8,7 +8,8 @@ using System.Text.RegularExpressions;
 namespace Retrocore.Debug;
 
 // The Alto's assembler, ASM.RUN, whose compiled files the loader takes as it does the BCPL compiler's (Alto Subsystems,
-// October 1979, "ASM"). It writes its errors in a source's .ER file (/E), and last there how much it assembled.
+// October 1979, "ASM"). It writes its errors in a source's .ER file (/E), and last there how much it assembled, and
+// its lines with their code in the .LS file (/L).
 internal static partial class EmulatedBcplTools
 {
     private const string Assembler = "ASM.RUN";
@@ -37,6 +38,9 @@ internal static partial class EmulatedBcplTools
 
     // Whether the assembler came to a source's end: what it assembled is the last it writes.
     private static bool Assembled(string messages) => messages.Contains(" CODE WORDS, ", StringComparison.Ordinal);
+
+    // The file that a source's lines are listed in.
+    private static string AssemblyListing(string source) => Path.ChangeExtension(source, ".LS");
 
     private static bool IsAssembly(string file) => Path.GetExtension(file).Equals(".asm", StringComparison.OrdinalIgnoreCase);
 

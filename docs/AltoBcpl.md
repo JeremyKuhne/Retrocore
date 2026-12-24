@@ -10,7 +10,7 @@ Wrote hello.RUN, 1068 bytes, on hello.dsk.
 ```
 
 The new pack is a copy of the one named first, with the program on it. Boot it on the
-[Xerox Alto](../extension/README.md) and type the program's name at the Executive's prompt; with `--start` it runs the
+[Xerox Alto](XeroxAlto.md) and type the program's name at the Executive's prompt; with `--start` it runs the
 first time the pack boots, as the Executive then empties the file the command is in.
 
 ## The pack with the tools
@@ -112,6 +112,37 @@ The debugger knows the names in the program's load map, `<program>.BS`, a text f
 and static in octal. To debug a pack that `retrocore bcpl` made, copy the map out with
 `retrocore media get hello.dsk hello.BS --text`, and boot the pack with a launch whose `debugFile` is the map.
 
+In a program that the launch builds, breakpoints go on the lines of the sources, BCPL's and assembly's, and the steps are
+by line, in the files that a source gets too.
+
+- A breakpoint needs a line that has code: the one a statement begins on, or a procedure's closing bracket.
+- The test of a `for`, a `while` or an `until` at the end of the loop is shown on the line with that word, and a switch's
+  choice of a case on the line with the `switchon`. A breakpoint there stops once, as the loop or the switch begins.
+- The test of a `repeatwhile` or a `repeatuntil` is mostly shown on the last line in the loop, as the compiler doesn't
+  say where it begins.
+- A file that is only on the pack has no lines, though the program can get it.
+- VS Code takes breakpoints in the files it knows as BCPL, by their type `.bcpl`. For another, such as a `.d`, choose
+  BCPL as its language.
+- VS Code takes an `.asm` file for Retrocore's own assembly, so it can show errors that the Alto's assembler doesn't
+  find. They don't matter to the launch. With Plain Text as the file's language there are none, but it takes breakpoints
+  only with VS Code's setting `debug.allowBreakpointsEverywhere`.
+- In assembly every line that makes a word of code, and not of the statics after `.srel` or `.zrel`, can have a
+  breakpoint, but only one on an instruction stops. A file that `.getnolist` takes has no lines.
+- A source whose listing, which the compiler or the assembler makes for this, is more than the pack has room for has no
+  lines.
+
+The Variables view has the local variables of each call in the call stack, under Locals, and their names can be used in
+watches, hovers, conditions and log messages. A data breakpoint can be set on one there or on a watch. BCPL's values
+have no types: each is a word, shown in hexadecimal and as a signed number.
+
+- In an expression the word has no sign, as a register hasn't, so -1 is `$FFFF`, and `n > $7FFF` is true for a negative
+  `n`. An address in BCPL is a word's, and the debugger's are bytes': what `p` points to is `[p * 2].w`.
+- A procedure has its variables from its first statement on. A condition on a parameter goes there, not on the
+  procedure's own line or name, where the stack frame is still the caller's.
+- The compiler doesn't say where a block ends, so a variable stays until another takes its place in the stack frame. One
+  that begins with `nil` is there after the first line that reads or sets it, for which `lv x` doesn't count.
+- A register's name, such as `PC`, is the register's.
+
 A function breakpoint takes the name of a procedure or a label of the program's, the [call stack](Breakpoints.md)
 shows the procedures by name, and the disassembly and the memory view name the procedures and the static variables while
 the program is in memory.
@@ -125,8 +156,7 @@ the program is in memory.
   breakpoint on it never stops.
 - The breakpoint is an address: another program that runs there before yours stops at it too.
 
-The program's `<program>.SYMS` is for Swat, the Alto's own debugger. The BCPL sources themselves can't be stepped
-through yet.
+The program's `<program>.SYMS` is for Swat, the Alto's own debugger.
 
 Xerox's *BCPL Reference Manual* (September 1979) describes the language, the compiler and the loader, and the *Alto
 Operating System Reference Manual* the procedures a program can call. The assembler is in *Alto Subsystems* (October

@@ -7,10 +7,10 @@ also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
 inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
 and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
-dumps you supply or, but for the SE, from the SDK's sources, and start the Finder from a System disk's image, the Plus
-and the SE from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not
-modeled. [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes
-next.
+dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SE from a
+SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers launching them, what debugging them
+shows and what is not modeled.
+[The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
 
@@ -23,9 +23,9 @@ of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`. All but the SE can also run the SDK's build of their ROM: `roms` `auto`, the default,
-takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk` always. The SE
-needs its dumps.
+transceiver, `342s0440-b.bin`. Without dumps they run the SDK's build of their ROMs, the SE of both: `roms` `auto`, the
+default, takes it when neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk`
+always.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -42,8 +42,10 @@ needs its dumps.
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
+| `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
+| `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
@@ -85,7 +87,9 @@ the upper drive last: the Finder shows some 70 seconds after the power comes on 
 ### Files on disks
 
 [`retrocore media`](DiskImages.md) and the desktop app's media window list the files on a floppy or hard disk's image
-and copy them out, with both of a file's forks. They don't change them.
+and copy them out, with both of a file's forks, and [change them](DiskImages.md#changing-an-image) too. They also
+[make](DiskImages.md#a-new-image) empty 400K and 800K disks that the Finder needn't initialize, and
+[check and repair](DiskImages.md#checking-and-repairing) a volume.
 
 ### SCSI hard disks
 
@@ -97,6 +101,43 @@ alone doesn't start. With no floppy disk in, the ROM starts from the first hard 
 Apple HD SC Setup, on the System 6 Utilities disks, initializes it: the drive answers as a Seagate ST225N, one of
 the drives that the program knows. Connect the disk before the Macintosh starts, as with a real one: the ROM looks for
 disks only then.
+
+### Hard Disk 20
+
+Apple's first hard disk for the Macintosh, of 1985, goes on the external drive port, where more of them and the external
+floppy drive can follow it. Its image is a volume alone, from its boot blocks on, without the driver and the partitions
+of a SCSI disk's.
+
+- **The 512K enhanced, the Plus and the SE** have its driver in their ROMs, and start from it with no floppy disk in.
+- **The 512K** needs Apple's Hard Disk 20 Startup floppy disk each time it starts: it loads the driver, comes out, and
+  the Macintosh goes on from the hard disk when that has a System Folder. The 128K doesn't take the disk.
+
+**New Blank Image...** on the disk's row makes an empty one, of 20 MB or any whole number of megabytes up to 256.
+Connect it before the Macintosh starts, and the Finder asks to initialize it some seconds after its desktop appears;
+then drag a System Folder to it. The image has no place for the 20 bytes of tags that a block has on the real disk: reads give 0s.
+
+The disk passes Apple's Hard Disk 20 Test, which is on the startup disk. The commands that only ask about the mechanism,
+or adjust it, get the answer that all is well.
+
+## Printing
+
+The launch's `imageWriter` option, or **Printer** among the machine's choices, puts Apple's first ImageWriter on the
+printer port. **Record** on the printer names a `.pdf` file, which has every page so far each time a sheet comes out;
+sheets that came out before it was named go into it too. The printer is a mechanical one, at its own speed: a page of
+draft text takes about a minute, and one in Best or High quality several.
+
+- **The driver.** The System disk needs its printing resource, *Imagewriter*, as Systems 1.1 and 4.1 have it. System
+  6 wants the printer picked in the Chooser first: ImageWriter, on the printer port.
+- **Room on the disk.** System 4.1 writes a page in Faster or Best quality to the startup disk before it prints it, and
+  says that it can't print when there isn't the space. Its own System Tools disk is nearly full.
+- **The mouse.** On the models before the SE, move the pointer up or down once before printing, as opening the File menu
+  does. The ROM's serial driver takes the first change on the lines that the mouse and the printer share for something
+  else, and if that is the printer's first "wait", part of the page is lost.
+- **The last sheet** comes out when the paper moves past it. A program that ends without feeding the paper leaves it in
+  the printer.
+
+The ImageWriter prints its own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
+It doesn't know the commands of the ImageWriter II, such as those for color.
 
 ## Debugging
 
@@ -132,11 +173,16 @@ the startup, the ROM's own debuggers, the Operating System's and the Toolbox's m
 disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 So is the 64 KB ROM of the 128K and of the 512K, [`Rom64K.asm`](../src/Retrocore.Machines.Macintosh/Roms/Rom64K.asm),
-one source for both ([its log](conversions/Mac64KRom.md)).
+one source for both ([its log](conversions/Mac64KRom.md)), and the SE's,
+[`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's ([its
+log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
+[`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
+68000's code.
 
 ## What is not modeled
 
-- The two serial ports send to a file and take what the host sends, and their far end is always ready.
+- The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their
+  far end is always ready, but for the [ImageWriter's](#printing), which holds the Macintosh while its buffer is full.
 - The keyboard's two-key rollover.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - Cards in the SE's processor-direct slot, which is empty.

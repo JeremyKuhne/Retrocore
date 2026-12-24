@@ -108,7 +108,9 @@ public class MacVolumeTests
         image[(2 * BlockSize) + 13] = 3;
         volume = Single(image, "img", "Macintosh blocks");
         volume.Read("Paint").Should().HaveCount(1500);
-        volume.Problems.Should().ContainSingle().Which.Should().Contain("3 files");
+        volume.Problems.Should().HaveCount(2);
+        volume.Problems[0].Should().Contain("3 files");
+        volume.Problems[1].Should().Be("Paint has a block twice.");
 
         // An image that ends within the volume's information has no volume.
         MediaRecognizer.Read(Mfs()[..(3 * BlockSize - 1)], "img")[0].Volumes.Should().BeEmpty();
@@ -240,7 +242,9 @@ public class MacVolumeTests
         BinaryPrimitives.WriteInt32BigEndian(image.AsSpan(folder + 8 + 6), 2);
         volume = Single(image, "img", "Macintosh blocks");
         volume.List("Folder").Should().BeEmpty();
-        volume.Problems.Should().Equal("1 files and directories are in no directory, so they are not listed.");
+        volume.Problems.Should().Equal(
+            "1 files and directories are in no directory, so they are not listed.",
+            "'Folder' has a number of another's, or of the system's.");
 
         // Any one byte of the volume's information or the trees, wrong, throws nothing.
         byte[] whole = Hfs();
@@ -301,6 +305,16 @@ public class MacVolumeTests
             foreach (MediaFile file in Files(volume, "").Where(file => file.Problem is null))
             {
                 _ = volume.Export(file.Path);
+            }
+
+            // What can be repaired is, and leaves a volume that reads.
+            foreach (VolumeRepair repair in VolumeCheck.Check(volume).Select(fault => fault.Repair).OfType<VolumeRepair>())
+            {
+                try
+                {
+                    MediaRecognizer.Read(repair.Apply(volume), "img").Should().ContainSingle().Which.Volumes.Should().ContainSingle();
+                }
+                catch (IOException exception) when (exception.Message == "The volume is locked.") { }
             }
         }
     }

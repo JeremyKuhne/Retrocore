@@ -233,7 +233,7 @@ public sealed class MacPlusRomSourceTests
     [TestMethod]
     public void ScreenDebuggerObeysItsCommands()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         string[] names =
         [
             "FindDebugger", "MakeAlertRegions", "OpenAlertClip", "ClipToAlert", "DrawDoubleFrame", "EraseRectangle",
@@ -307,16 +307,17 @@ public sealed class MacPlusRomSourceTests
     }
 
     /// <summary>
-    ///  The drivers', the keyboard's and the event queue's routines keep what the source says while System 1.1 starts from
-    ///  its disk and the Finder takes a key.
+    ///  The drivers', the keyboard's and the event queue's routines keep what the source says while a System starts from its
+    ///  disk and the Finder takes a key.
     /// </summary>
-    /// <param name="hasLargeRom">Whether it is the Macintosh Plus, or else the 512K.</param>
+    /// <param name="id">The machine.</param>
     [TestMethod]
-    [DataRow(data: true)]
-    [DataRow(data: false)]
-    public void DriversAndEventsKeepWhatTheirSourceSays(bool hasLargeRom)
+    [DataRow("macplus")]
+    [DataRow("mac512k")]
+    [DataRow("macse")]
+    public void DriversAndEventsKeepWhatTheirSourceSays(string id)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(hasLargeRom ? MacModel.MacPlus : MacModel.Mac512K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
         string[] names =
         [
             "StopDriver", "UnlockDriver", "EndRequest", "CallDriver", "FindEntry", "DrvrInstall", "FindUnit",
@@ -324,17 +325,26 @@ public sealed class MacPlusRomSourceTests
             "GetOSEvent", "RemoveEvent", "FlushEvents"
         ];
 
-        AssemblyResult assembled = hasLargeRom ? Assemble() : Mac64KRomSourceTests.Assemble();
+        // The Macintosh SE's keyboard is on the Apple Desktop Bus, and System 4.1 has its own of the last two.
+        AssemblyResult assembled = MacRomSources.Assembled(id);
+        if (id == "macse")
+        {
+            names = [.. names.Except(["StartKeyboard", "SendToKeyboard", "OSEventAvail", "GetOSEvent"])];
+        }
+
         MacRomContractChecker checker = new(machine, assembled, names.ToDictionary(name => name, _ => 7));
-        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-1.1.img"));
-        while (machine.Clock < 30 * MacintoshMachine.ClocksPerSecond)
+        string disk = id == "macse" ? "system-tools-2.0.img" : "system-1.1.img";
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip(disk));
+        while (machine.Clock < (id == "macse" ? 45UL : 30) * MacintoshMachine.ClocksPerSecond)
         {
             checker.Step();
         }
 
         machine.Bus.Keyboard.Type('x').Should().BeTrue();
         checker.RunTo("PostEvent");
-        machine.Processor.Registers.D0.Should().Be(0x0778, "the key's code and its character");
+
+        // The key's code and its character, on the SE after the keyboard's address on the Apple Desktop Bus.
+        machine.Processor.Registers.D0.Should().Be(id == "macse" ? 0x2_0778u : 0x0778);
         checker.RunTo("GetOSEvent::Done");
         checker.Returned.Should().BeEquivalentTo(names);
     }
@@ -344,16 +354,18 @@ public sealed class MacPlusRomSourceTests
     ///  is wrong on a disk that wasn't unmounted, a disk that comes back keeps its volume, and the calls about volumes and
     ///  working directories tell what they should. The routines keep what the source says all the while.
     /// </summary>
-    /// <param name="hasLargeRom">Whether it is the Macintosh Plus, or else the 512K.</param>
+    /// <param name="id">The machine.</param>
     /// <param name="disk">The disk that the machine starts from.</param>
     /// <param name="name">The volume's name.</param>
     /// <param name="files">The files that the volume's information counts: in its root for a flat one.</param>
     [TestMethod]
-    [DataRow(true, "system-1.1.img", "System Disk", 10)]
-    [DataRow(true, "system-6.0.8-system-tools.img", "System Tools", 11)]
-    [DataRow(false, "system-1.1.img", "System Disk", 10)]
-    public void VolumesKeepWhatTheirSourceSays(bool hasLargeRom, string disk, string name, int files)
+    [DataRow("macplus", "system-1.1.img", "System Disk", 10)]
+    [DataRow("macplus", "system-6.0.8-system-tools.img", "System Tools", 11)]
+    [DataRow("mac512k", "system-1.1.img", "System Disk", 10)]
+    [DataRow("macse", "system-6.0.8-system-tools.img", "System Tools", 11)]
+    public void VolumesKeepWhatTheirSourceSays(string id, string disk, string name, int files)
     {
+        bool hasLargeRom = id != "mac512k";
         string[] names = !hasLargeRom
             ?
             [
@@ -377,7 +389,7 @@ public sealed class MacPlusRomSourceTests
             "ReportDirectory", "CheckDirectoryNumber"
         ];
 
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(hasLargeRom ? MacModel.MacPlus : MacModel.Mac512K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
         DiskCopyImage image = MacRoms.LoadDiskOrSkip(disk);
         byte[] data = image.Data.ToArray();
         Span<byte> information = data.AsSpan(1024, 162);
@@ -393,7 +405,7 @@ public sealed class MacPlusRomSourceTests
         machine.Bus.Drives.Internal.Insert(DiskCopyImage.Create("", data, [], image.FormatByte));
 
         if (hasLargeRom) { names = [.. names, .. isFlat ? flatNames : hierarchicalNames]; }
-        AssemblyResult assembled = hasLargeRom ? Assemble() : Mac64KRomSourceTests.Assemble();
+        AssemblyResult assembled = MacRomSources.Assembled(id);
         MacRomContractChecker checker = new(machine, assembled, names.ToDictionary(name => name, _ => 7));
         while (machine.Clock < 45 * MacintoshMachine.ClocksPerSecond)
         {
@@ -517,26 +529,26 @@ public sealed class MacPlusRomSourceTests
     ///  read, renamed, moved and deleted, many at once and in many pieces, and their blocks are free again at the end.
     ///  Each routine keeps what the source says all the while.
     /// </summary>
-    /// <param name="hasLargeRom">Whether it is the Macintosh Plus, or else the 512K.</param>
+    /// <param name="id">The machine.</param>
     /// <param name="disk">The disk that the machine starts from.</param>
     [TestMethod]
-    [DataRow(true, "system-1.1.img")]
-    [DataRow(true, "system-tools-2.0.img")]
-    [DataRow(false, "system-1.1.img")]
-    public void FilesKeepWhatTheirSourceSays(bool hasLargeRom, string disk)
+    [DataRow("macplus", "system-1.1.img")]
+    [DataRow("macplus", "system-tools-2.0.img")]
+    [DataRow("mac512k", "system-1.1.img")]
+    [DataRow("macse", "system-tools-2.0.img")]
+    public void FilesKeepWhatTheirSourceSays(string id, string disk)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(hasLargeRom ? MacModel.MacPlus : MacModel.Mac512K);
+        bool hasLargeRom = id != "mac512k";
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
         DiskCopyImage image = MacRoms.LoadDiskOrSkip(disk);
         bool isFlat = image.Data[1024] == 0xD2;
-        string source = hasLargeRom ? "PlusRom" : "Rom64K";
         string[] modules = hasLargeRom
             ? ["Files", "FileData", "Space", "Catalog", "Trees", "Caches"]
             : ["Files", "FileData", "Space", "FileQueue", "Volumes"];
 
         // GetBlock first goes back into the routine that called it, so its return isn't where a call's is. Neither is that
         // of the 64K ROM's routines that read or write the disk: they return when an interrupt tells that it is done.
-        Dictionary<string, int> routines = modules
-            .SelectMany(module => RoutinesWithKeeps(source, module))
+        Dictionary<string, int> routines = MacRomSources.Routines(id, modules)
             .Except(hasLargeRom
                 ? ["GetBlock"]
                 : [
@@ -545,7 +557,7 @@ public sealed class MacPlusRomSourceTests
                 ])
             .ToDictionary(name => name, _ => 7);
 
-        AssemblyResult assembled = hasLargeRom ? Assemble() : Mac64KRomSourceTests.Assemble();
+        AssemblyResult assembled = MacRomSources.Assembled(id);
         MacRomContractChecker checker = new(machine, assembled, routines);
         machine.Bus.Drives.Internal.Insert(DiskCopyImage.Create("", image.Data.ToArray(), [], image.FormatByte));
         machine.Run(45 * MacintoshMachine.ClocksPerSecond);
@@ -553,8 +565,8 @@ public sealed class MacPlusRomSourceTests
         MacFileCalls calls = new(machine, checker);
         uint volume = calls.Long(0x358);
 
-        // The System has its own versions of these two.
-        if (!isFlat)
+        // The System has its own versions of these two for the Macintosh Plus.
+        if (!isFlat && id == "macplus")
         {
             foreach (string name in (string[])["FindBlocks", "TakeCatalogWork"])
             {
@@ -719,33 +731,34 @@ public sealed class MacPlusRomSourceTests
         read.Read("Last").Should().Equal(text);
 
         // What only the other kind of volume uses, and what only the start does.
-        string[] others = isFlat
-            ?
+        string[] others = (hasLargeRom, isFlat) switch
+        {
+            (false, _) =>
             [
-                .. RoutinesWithKeeps("Catalog"), .. RoutinesWithKeeps("Trees"), "PushName", "PopName", "FirstDirectoryEntry",
+                "InitQueue", "DisposeMap", "DisposeBuffer", "DisposeVolume", "CheckFlatFork", "FindDrive", "FindVolume",
+                "CopyVolumeName"
+            ],
+            (true, true) =>
+            [
+                .. MacRomSources.Routines(id, "Catalog", "Trees"), "PushName", "PopName", "FirstDirectoryEntry",
                 "NextDirectoryEntry", "FirstVolumeDirectory", "NextVolumeDirectory", "CheckDirectoryUnused",
                 "GetVolumeBlock", "FindIndexedFile", "GrowFileInOne", "AllocateBits", "FreeBits", "MarkExtents",
                 "CountFreeBlocks", "GetBits", "GetNextBit", "SkipUsedBits", "GetNextLong", "GetMapBlock",
                 "FreeFileExtents", "AddExtents", "CompareExtentKeys", "FindExtentBlocks", "SetFileSpace",
                 "TakeExtentWork", "FlushExtents", "FindExtent", "FindInExtents", "StoreExtents", "MakeCache",
                 "ReleaseCacheBlock"
-            ]
-            :
+            ],
+            (true, false) =>
             [
                 "FlushVolumeCatalog", "FindListRoom", "NextFlatEntry", "GetFlatEntryBytes", "RemoveFlatEntry",
                 "SetListBlock", "FindFlatFile", "FirstDirectoryBlock", "NextDirectoryBlock", "GetDirectoryBlock",
                 "GetVolumeBlock", "GetVolumeBlockToWrite", "GetNextAllocationBlock", "GrowFlatFile", "FindFreeRun",
                 "SetNextAllocationBlock", "FreeBlockChain", "MarkExtents", "CountFreeBlocks", "OpenTree", "MakeCache"
-            ];
+            ]
+        };
 
-        if (!hasLargeRom)
-        {
-            others =
-            [
-                "InitQueue", "DisposeMap", "DisposeBuffer", "DisposeVolume", "CheckFlatFork", "FindDrive", "FindVolume",
-                "CopyVolumeName"
-            ];
-        }
+        // The Macintosh SE calls it only for a file that isn't the volume's own and has a tree, and none here has.
+        if (id == "macse") { others = [.. others, "CloseTree"]; }
 
         routines.Keys.Except(checker.Returned).Should().BeEquivalentTo(others);
 
@@ -876,13 +889,13 @@ public sealed class MacPlusRomSourceTests
     [TestMethod]
     public void DrawingKeepsWhatItsSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         DiskCopyImage image = MacRoms.LoadDiskOrSkip("system-tools-2.0.img");
 
         // Two leave something on the stack for their caller, and nothing calls the third.
         string[] names =
         [
-            .. DrawingModules.SelectMany(RoutinesWithKeeps).Except(["PushVerbPattern", "StartRegionMask", "MaskAt"])
+            .. MacRomSources.Routines("macplus", DrawingModules).Except(["PushVerbPattern", "StartRegionMask", "MaskAt"])
         ];
 
         MacRomContractChecker checker = new(machine, Assemble(), names.ToDictionary(name => name, _ => 7));
@@ -918,7 +931,8 @@ public sealed class MacPlusRomSourceTests
     internal static readonly string[] DrawingModules =
     [
         "Quickdraw", "Text", "Lines", "Rectangles", "Images", "Curves", "Angles", "Polygons", "Regions", "RegionEdges",
-        "ImageCalls", "Stretch", "Pictures", "Playback", "Keeping", "Scaling", "Fonts", "FontSearch", "FontCalls"
+        "AddRegionEdges", "PackRegion", "ImageCalls", "Stretch", "Pictures", "Playback", "Keeping", "Scaling", "Fonts",
+        "FontSearch", "FontCalls"
     ];
 
     /// <summary>
@@ -929,7 +943,7 @@ public sealed class MacPlusRomSourceTests
     /// <param name="machine">The machine, on which a program runs.</param>
     internal static void Draw(MacDrawingCalls calls, MacintoshMachine machine)
     {
-        bool hasLargeRom = machine.Model.RomSize == MacModel.MacPlus.RomSize;
+        bool hasLargeRom = machine.Model.RomSize != MacModel.Mac512K.RomSize;
 
         // The program that runs, the Finder, has QuickDraw's variables: they are set up again.
         calls.Call(0xA86E, calls.LongAt(machine.Processor.Registers.A5));
@@ -959,7 +973,7 @@ public sealed class MacPlusRomSourceTests
         CallRectangles(calls);
         CallRegions(calls);
         CallImages(calls, hasLargeRom);
-        CallFonts(calls, hasLargeRom);
+        CallFonts(calls, hasLargeRom, machine.Model.IsSE);
 
         // Everything that a picture can keep is drawn, then kept in a picture, and drawn from it.
         calls.Clear();
@@ -1298,7 +1312,7 @@ public sealed class MacPlusRomSourceTests
         }
     }
 
-    private static void CallFonts(MacDrawingCalls calls, bool hasLargeRom)
+    private static void CallFonts(MacDrawingCalls calls, bool hasLargeRom, bool isSE)
     {
         uint name = calls.Bytes(new byte[256]);
         calls.Call(0xA8FF, 3, name);
@@ -1308,6 +1322,8 @@ public sealed class MacPlusRomSourceTests
         calls.At(number).Should().Be(3);
         calls.Call(0xA900, calls.Text("No such font"), number);
         calls.At(number).Should().Be(0);
+        calls.Call(0xA8FF, 77, name);
+        calls.BytesAt(name, 1).Should().Equal((byte)0);
         calls.Is(0xA902, 3, 9).Should().BeTrue();
         calls.Is(0xA902, 3, 77).Should().BeFalse();
 
@@ -1350,6 +1366,13 @@ public sealed class MacPlusRomSourceTests
         calls.Long(0xA901, calls.Words(3, 12, 0x0001, 0xF000, 1, 1, 1, 1)).Should().Be(answer);
         calls.Long(0xA901, request).Should().Be(answer);
 
+        // SetFractEnable, a trap that only the System sets, with and without fractions in the letters' widths.
+        foreach (int enable in isSE ? (int[])[0x100, 0] : [])
+        {
+            calls.Call(0xA814, enable);
+            calls.Call(0xA835, fixedMeasures);
+        }
+
         uint numerators = calls.Words(3, 2);
         uint denominators = calls.Words(1, 1);
         calls.Word(0xA8ED, 5, text + 1, numerators, denominators, measures).Should().BeGreaterThan(0);
@@ -1359,8 +1382,8 @@ public sealed class MacPlusRomSourceTests
         {
             calls.Call(0xA835, fixedMeasures);
 
-            // The ROM divides by the scale instead of enlarging: the font for 7 points has 14.
-            if (size == 7 && style == 0) { calls.At(fixedMeasures).Should().Be(28); }
+            // The Macintosh Plus's ROM divides by the scale instead of enlarging: the font for 7 points has 14.
+            if (size == 7 && style == 0) { calls.At(fixedMeasures).Should().Be(isSE ? (short)7 : (short)28); }
             if (size is not (7 or 31))
             {
                 calls.At(fixedMeasures).Should().Be(calls.At(measures), $"of font {font}, size {size}, style {style}");
@@ -1535,59 +1558,6 @@ public sealed class MacPlusRomSourceTests
 
     private static short[] Rectangle(MacDrawingCalls calls, uint address) =>
         [calls.At(address), calls.At(address + 2), calls.At(address + 4), calls.At(address + 6)];
-
-    /// <summary>
-    ///  Gets the routines of a module whose documentation has a <c>Keeps:</c> section.
-    /// </summary>
-    /// <param name="module">The module's name in <c>PlusRom.*.asm</c>.</param>
-    /// <returns>Their names.</returns>
-    internal static IEnumerable<string> RoutinesWithKeeps(string module) => RoutinesWithKeeps("PlusRom", module);
-
-    /// <summary>
-    ///  Gets the routines of a source's module whose documentation has a <c>Keeps:</c> section.
-    /// </summary>
-    /// <param name="source">What the names of the source's files start with.</param>
-    /// <param name="module">The module's name.</param>
-    /// <returns>Their names.</returns>
-    internal static IEnumerable<string> RoutinesWithKeeps(string source, string module) =>
-        EntriesWithKeeps(source, module).Where(name => !name.Contains(':'));
-
-    /// <summary>
-    ///  Gets the routines of a source's module, and the entries inside of them, whose documentation has a <c>Keeps:</c>
-    ///  section.
-    /// </summary>
-    /// <param name="source">What the names of the source's files start with.</param>
-    /// <param name="module">The module's name.</param>
-    /// <returns>Their names, with the routine's before an entry's.</returns>
-    internal static IEnumerable<string> EntriesWithKeeps(string source, string module)
-    {
-        bool keeps = false;
-        string routine = "";
-        foreach (string text in File.ReadLines(Path.Join(SourceFolder, $"{source}.{module}.asm")))
-        {
-            string line = text.Trim();
-            if (line.StartsWith(";; Keeps:", StringComparison.Ordinal))
-            {
-                keeps = true;
-            }
-            else if (line == ".endproc")
-            {
-                routine = "";
-            }
-            else if (line.StartsWith(".proc ", StringComparison.Ordinal))
-            {
-                routine = line[6..];
-                if (keeps) { yield return routine; }
-                keeps = false;
-            }
-            else if (line.EndsWith(':') && line[0] != ';')
-            {
-                // Some routines go on into the next one, and are only a label.
-                if (keeps) { yield return routine.Length == 0 ? line[..^1] : $"{routine}::{line[..^1]}"; }
-                keeps = false;
-            }
-        }
-    }
 
     /// <summary>
     ///  Assembles the source.

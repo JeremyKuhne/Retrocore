@@ -108,6 +108,46 @@ public class BcplMapModuleTests
     }
 
     /// <summary>
+    ///  A build's lines are at the place the loader gave their file, each up to the next, while the program is in memory.
+    /// </summary>
+    [TestMethod]
+    public void PutsTheSourcesLinesInTheCode()
+    {
+        SourceLine first = new("/work/a.bcpl", 3);
+        SourceLine second = new("/work/a.bcpl", 5);
+        SourceLine other = new("/work/b.bcpl", 5);
+        BcplMapModule module = new(
+            "   a.BR\t\t\t  1400\r\tMain\t\t  1001\t  1401\tP     X\r\t\t\t\t  1410\t\t    11 (9)\r"
+                + "   b.BR\t\t\t  1411\r\tNext\t\t  1004\t  1412\tP     X\r\t\t\t\t  1413\t\t     3 (3)\r",
+            new Dictionary<string, BcplCode>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["A.br"] = new(
+                    [new(1, first, Begins: true), new(5, second, Begins: true), new(7, first, Begins: false)],
+                    []),
+                ["b.BR"] = new([new(1, other, Begins: true)], []),
+            });
+
+        module.Entries("/work/a.bcpl", 3).Should().Equal(0x301 * 2);
+        module.Entries("/work/a.bcpl", 5).Should().Equal(0x305 * 2);
+        module.Entries("/work/b.bcpl", 5).Should().Equal(0x30A * 2);
+        module.Entries("/work/a.bcpl", 4).Should().BeEmpty();
+
+        AltoDebugTarget target = new(new AltoMachine());
+        module.Position(target, 0x305 * 2).Should().BeNull("the program isn't in memory");
+        target.Load(0x201 * 2, [0x03, 0x01]);
+        target.Load(0x204 * 2, [0x03, 0x0A]);
+        Line(0x301).Should().Be(first);
+        Line(0x304).Should().Be(first);
+        Line(0x306).Should().Be(second);
+        Line(0x308).Should().Be(first, "its loop's test is there");
+        Line(0x309).Should().BeNull("nothing is known of a file's first word");
+        Line(0x30B).Should().Be(other);
+        Line(0x30C).Should().BeNull();
+
+        SourceLine? Line(uint word) => module.Position(target, word * 2)?.Chain[0];
+    }
+
+    /// <summary>
     ///  A file from an assembly source has labels alone, and each names the code after it, up to the next.
     /// </summary>
     [TestMethod]

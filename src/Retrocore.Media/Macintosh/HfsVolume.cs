@@ -14,70 +14,101 @@ namespace Retrocore.Media.Macintosh;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Block 2 has the volume's information. It gives the places of two files, each a B*-tree of 512-byte nodes: the
-///   catalog, with a record for each file and directory by its parent's number and its name, and the extents, with the
-///   places of a file's blocks past the three runs that its record has. The leaf nodes hold all the records, and lead
-///   from one to the next, so the index nodes aren't read here.
+///   Block 2 has the volume's information. It gives the places of two files, each a B*-tree of 512-byte nodes
+///   (<see cref="HfsTree"/>): the catalog, with a record for each file and directory by its parent's number and its
+///   name, and the extents, with the places of a file's blocks past the three runs that its record has.
+///  </para>
+///  <para>
+///   A directory also has a thread, a record by its own number and no name, which gives its parent and its name. A file
+///   can have one. The map of the blocks in use has a bit for each. A tree that has no more room grows by the bytes that
+///   the information has for it, or only by what it needs when there is less free.
 ///  </para>
 /// </remarks>
-internal sealed class HfsVolume
+internal sealed class HfsVolume : MacVolume, IDirectoryVolume
 {
-    private const int BlockSize = 512;
-    private const int Information = 2 * BlockSize;
+    private const int InformationStart = 2 * BlockSize;
     private const ushort Signature = 0x4244;
     private const int LongestVolumeName = 27;
     private const int LongestName = 31;
     private const uint RootParent = 1;
     private const uint CatalogNumber = 4;
+    private const uint BadBlocksNumber = 5;
+    private const string MapOutside = "Its map of blocks is outside the image.";
+    private const uint FirstNumber = 16;
     private const byte DirectoryRecord = 1;
     private const byte FileRecord = 2;
-    private const byte LeafNode = 0xFF;
+    private const byte DirectoryThread = 3;
+    private const byte FileThread = 4;
     private const byte ResourceFork = 0xFF;
+    private const byte LockedFlag = 1;
     private const int DirectoryRecordSize = 70;
     private const int FileRecordSize = 102;
-    private const int ExtentRecordSize = 12;
+    private const int ThreadRecordSize = 46;
+    private const int ThreadParent = 10;
+    private const int ThreadName = 14;
+    private const int RunSize = 4;
+    private const int ExtentRecordSize = 3 * RunSize;
+    private const int DataExtents = 74;
+    private const int ResourceExtents = 86;
     private const int DeepestDirectory = 128;
+    private const int CatalogKeySize = 6;
+    private const int LongestCatalogKey = CatalogKeySize + LongestName;
+    private const int ExtentKeySize = 7;
 
-    private readonly ReadOnlyMemory<byte> _blocks;
+    // Where the information has the length of each tree's file, which its first three runs follow, and the bytes that
+    // the file grows by.
+    private const int ExtentsFile = 130;
+    private const int CatalogFile = 146;
+    private const int ExtentsClump = 74;
+    private const int CatalogClump = 78;
+
     private readonly long _first;
     private readonly int _count;
     private readonly uint _size;
+    private readonly HfsTree _extents;
+    private readonly HfsTree _catalog;
 
-    // The extents past a record's three, by the fork, the file's number and the number in it of the first block.
-    private readonly Dictionary<(byte Fork, uint File, int Block), ReadOnlyMemory<byte>> _extents = [];
-    private readonly Dictionary<uint, List<(string Name, byte[] Codes, ReadOnlyMemory<byte> Record)>> _entries = [];
-    private readonly MacVolume _volume;
+    // The catalog's key of each file and directory, and each directory's number, by its path.
+    private readonly Dictionary<string, byte[]> _keys = [];
+    private readonly Dictionary<string, uint> _numbers = [];
 
-    private HfsVolume(ReadOnlyMemory<byte> blocks)
+    // Whether a tree's file got longer.
+    private bool _grew;
+
+    private HfsVolume(byte[] image, Func<byte[], byte[]> container, TimeProvider clock)
+        : base(
+            image,
+            "HFS",
+            MacText.ReadString(image.AsSpan(InformationStart + 36), LongestVolumeName),
+            new(
+                BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(InformationStart + 34)),
+                BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(InformationStart + 18)),
+                (int)BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(InformationStart + 20)),
+                "blocks"),
+            container,
+            clock)
     {
-        ReadOnlySpan<byte> information = blocks.Span.Slice(Information, BlockSize);
-        _blocks = blocks;
-        _count = BinaryPrimitives.ReadUInt16BigEndian(information[18..]);
-        _size = BinaryPrimitives.ReadUInt32BigEndian(information[20..]);
-        _first = BinaryPrimitives.ReadUInt16BigEndian(information[28..]) * (long)BlockSize;
-        if (_size == 0 || _size % BlockSize != 0 || _count == 0 || _first + (_count * (long)_size) > blocks.Length)
+        _count = BinaryPrimitives.ReadUInt16BigEndian(Information[18..]);
+        _size = BinaryPrimitives.ReadUInt32BigEndian(Information[20..]);
+        _first = BinaryPrimitives.ReadUInt16BigEndian(Information[28..]) * (long)BlockSize;
+        if (_size == 0 || _size % BlockSize != 0 || _count == 0 || _first + (_count * (long)_size) > image.Length)
         {
             throw new InvalidDataException("The HFS volume's blocks are outside the image.");
         }
 
-        _volume = new(
-            "HFS",
-            MacText.ReadString(information[36..], LongestVolumeName),
-            new(BinaryPrimitives.ReadUInt16BigEndian(information[34..]), _count, (int)_size, "blocks"));
-
-        foreach ((ReadOnlyMemory<byte> key, ReadOnlyMemory<byte> record) in Records(Tree(130, file: null)))
+        // The extents' own file has no more runs than those three.
+        _extents = HfsTree.Read(Tree(ExtentsFile, Runs(ExtentsFile)), ExtentKeySize, ExtentKeySize, CompareExtents);
+        _catalog = HfsTree.Read(Tree(CatalogFile, CatalogRuns()), CatalogKeySize, LongestCatalogKey, CompareNames);
+        Dictionary<uint, List<HfsRecord>> entries = [];
+        foreach (HfsRecord entry in _catalog.Records)
         {
-            if (key.Length < 7 || record.Length < ExtentRecordSize) { continue; }
-            ReadOnlySpan<byte> place = key.Span;
-            _extents[(place[0], BinaryPrimitives.ReadUInt32BigEndian(place[1..]), BinaryPrimitives.ReadUInt16BigEndian(place[5..]))] =
-                record[..ExtentRecordSize];
-        }
+            if (!IsCatalogKey(entry.Key))
+            {
+                Report("The catalog has a record whose name or key has a wrong length, so it is not listed.");
+                continue;
+            }
 
-        foreach ((ReadOnlyMemory<byte> key, ReadOnlyMemory<byte> record) in Records(Tree(146, CatalogNumber)))
-        {
-            // A key has a byte of its own, the parent's number and the name.
-            if (key.Length < 6 || record.Length < 1) { continue; }
-            int needed = record.Span[0] switch
+            int needed = (entry.Data.Length == 0 ? 0 : entry.Data[0]) switch
             {
                 DirectoryRecord => DirectoryRecordSize,
                 FileRecord => FileRecordSize,
@@ -85,33 +116,41 @@ internal sealed class HfsVolume
             };
 
             if (needed == 0) { continue; }
-            uint parent = BinaryPrimitives.ReadUInt32BigEndian(key.Span[1..]);
-            string name = MacVolume.NameOf(key.Span[5..], LongestName);
-            if (record.Length < needed)
+            if (entry.Data.Length < needed)
             {
-                _volume.Report($"The catalog's record of '{name}' is cut short, so it is not listed.");
+                Report($"The catalog's record of '{NameOf(entry.Key.AsSpan(5), LongestName)}' is cut short, so it is not listed.");
                 continue;
             }
 
-            if (!_entries.TryGetValue(parent, out List<(string, byte[], ReadOnlyMemory<byte>)>? entries))
+            uint parent = ParentOf(entry.Key);
+            if (!entries.TryGetValue(parent, out List<HfsRecord>? siblings))
             {
-                _entries[parent] = entries = [];
+                entries[parent] = siblings = [];
             }
 
-            entries.Add((name, key.Span.Slice(6, Math.Min(key.Length - 6, Math.Min(key.Span[5], (byte)LongestName))).ToArray(), record));
+            siblings.Add(entry);
         }
 
-        if (!_entries.Remove(RootParent, out List<(string Name, byte[] Codes, ReadOnlyMemory<byte> Record)>? roots)
-            || roots.Find(entry => entry.Record.Span[0] == DirectoryRecord).Record is not { Length: > 0 } root)
+        if (!entries.Remove(RootParent, out List<HfsRecord>? roots)
+            || roots.Find(entry => entry.Data[0] == DirectoryRecord) is not { } root)
         {
             throw new InvalidDataException("The HFS volume's catalog has no root directory.");
         }
 
-        AddDirectory("", DirectoryNumber(root.Span), depth: 0);
-        if (_entries.Count != 0)
+        if (roots.Count != 1)
         {
-            _volume.Report($"{_entries.Sum(entry => entry.Value.Count)} files and directories are in no directory, so they are not listed.");
+            Report("The catalog has more beside the root directory, which is not listed.");
         }
+
+        _keys[""] = root.Key;
+        AddEntries(entries, "", DirectoryNumber(root.Data), depth: 0);
+        if (entries.Count != 0)
+        {
+            Report($"{entries.Sum(entry => entry.Value.Count)} files and directories are in no directory, so they are not listed.");
+        }
+
+        ReportTables();
+        if (Problems.Count == 0) { ReportBlocks(); }
     }
 
     /// <summary>
@@ -119,172 +158,702 @@ internal sealed class HfsVolume
     /// </summary>
     /// <param name="blocks">The blocks.</param>
     /// <returns>Whether they do.</returns>
-    public static bool IsVolume(ReadOnlySpan<byte> blocks) => blocks.Length >= Information + BlockSize
-        && BinaryPrimitives.ReadUInt16BigEndian(blocks[Information..]) == Signature;
+    public static bool IsVolume(ReadOnlySpan<byte> blocks) => blocks.Length >= InformationStart + BlockSize
+        && BinaryPrimitives.ReadUInt16BigEndian(blocks[InformationStart..]) == Signature;
 
     /// <summary>
     ///  Reads a volume.
     /// </summary>
-    /// <param name="blocks">Its blocks.</param>
+    /// <param name="blocks">Its blocks, copied for it.</param>
+    /// <param name="container">
+    ///  Makes the image that a change gives of the changed blocks, or null when they are it.
+    /// </param>
+    /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
     /// <returns>The volume.</returns>
     /// <exception cref="InvalidDataException">The blocks don't hold one, or its catalog doesn't read.</exception>
-    public static IMediaVolume Read(ReadOnlyMemory<byte> blocks) => IsVolume(blocks.Span)
-        ? new HfsVolume(blocks)._volume
-        : throw new InvalidDataException("The blocks have no HFS volume.");
+    public static HfsVolume Read(
+        ReadOnlySpan<byte> blocks,
+        Func<byte[], byte[]>? container = null,
+        TimeProvider? clock = null) => IsVolume(blocks)
+            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System)
+            : throw new InvalidDataException("The blocks have no HFS volume.");
+
+    /// <inheritdoc/>
+    public byte[] MakeDirectory(string path)
+    {
+        HfsVolume work = (HfsVolume)Copy();
+        (string directory, string name) = work.Place(path);
+        byte[] codes = Codes(name);
+        string whole = Joined(directory, name);
+        work.CheckFree(whole);
+        if (whole.Count(character => character == '/') >= DeepestDirectory)
+        {
+            throw new IOException("The directories go too deep.");
+        }
+
+        uint number = work.NextNumber();
+        uint parent = work._numbers[directory];
+        byte[] record = new byte[DirectoryRecordSize];
+        record[0] = DirectoryRecord;
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(6), number);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(10), Now);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(14), Now);
+        work._catalog.Add(CatalogKey(parent, codes), record);
+        byte[] thread = new byte[ThreadRecordSize];
+        thread[0] = DirectoryThread;
+        SetThread(thread, parent, codes);
+        work._catalog.Add(CatalogKey(number, []), thread);
+        work.Count(directory, isDirectory: true, 1);
+        return Finish(work);
+    }
+
+    /// <inheritdoc/>
+    protected override MacVolume Open(byte[] image) => new HfsVolume(image, changed => changed, Clock);
+
+    // What is wrong with the trees and the map of blocks themselves.
+    private void ReportTables()
+    {
+        if (!_extents.Records.All(record => record.Key.Length == ExtentKeySize && record.Data.Length >= ExtentRecordSize)
+            || !_catalog.Records.All(record => IsCatalogKey(record.Key) && record.Data.Length != 0)
+            || !_extents.IsInOrder
+            || !_catalog.IsInOrder)
+        {
+            Report("Its catalog or extents tree is not in order.");
+            return;
+        }
+
+        if (!HasMap)
+        {
+            Report(MapOutside);
+        }
+        else if (MapStart < InformationStart + BlockSize || MapStart + ((_count + 7) / 8) > _first)
+        {
+            Report("Its map of blocks is not between its information and its first block.");
+        }
+
+        // The records of a file's or directory's number are its own, and those below 16 are the system's, with the root's.
+        HashSet<uint> numbers = [];
+        foreach (HfsRecord record in Entries.Where(record => record.Data.Length >= NeededBy(record)))
+        {
+            uint number = NumberOf(record.Data);
+            if (!numbers.Add(number) || (number < FirstNumber && ParentOf(record.Key) != RootParent))
+            {
+                Report($"'{NameOf(record.Key.AsSpan(5), LongestName)}' has a number of another's, or of the system's.");
+            }
+        }
+    }
+
+    // The catalog's records of files and directories.
+    private IEnumerable<HfsRecord> Entries =>
+        _catalog.Records.Where(record => record.Data is [DirectoryRecord or FileRecord, ..]);
+
+    private static int NeededBy(HfsRecord entry) => entry.Data[0] == DirectoryRecord ? DirectoryRecordSize : FileRecordSize;
+
+    /// <inheritdoc/>
+    protected override int FirstBlock => (int)(_first / BlockSize);
+
+    /// <inheritdoc/>
+    protected override int AllocationBlocks => _count;
+
+    /// <inheritdoc/>
+    protected override bool IsFree(int block) => HasMap ? !IsUsed(block) : throw new InvalidDataException(MapOutside);
+
+    /// <inheritdoc/>
+    protected override void Mark(int block, bool free) => SetUsed((block, 1), !free);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A run past a file's end is the file's too, and so are those of the extents tree that nothing leads to.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<(string Path, SectorKind Kind, IEnumerable<int> Blocks)> Owners()
+    {
+        Dictionary<uint, List<int>> extents = [];
+        foreach (HfsRecord record in _extents.Records.Where(record => record.Key.Length == ExtentKeySize && record.Data.Length >= ExtentRecordSize))
+        {
+            uint number = ParentOf(record.Key);
+            if (!extents.TryGetValue(number, out List<int>? blocks))
+            {
+                extents[number] = blocks = [];
+            }
+
+            blocks.AddRange(BlocksOf(Runs(record.Data)));
+        }
+
+        IEnumerable<int> Extents(uint number) => extents.Remove(number, out List<int>? blocks) ? blocks : [];
+
+        // By the very array that is a record's key, not by what is in it: a damaged catalog can have two alike, or one
+        // that doesn't compare.
+        Dictionary<byte[], byte[]> records = _catalog.Records.ToDictionary(record => record.Key, record => record.Data);
+        yield return ("The extents tree", SectorKind.Directory, BlocksOf(Runs(ExtentsFile)));
+        yield return ("The catalog", SectorKind.Directory, BlocksOf(Runs(CatalogFile)).Concat(Extents(CatalogNumber)));
+        yield return ("The list of bad blocks", SectorKind.System, Extents(BadBlocksNumber));
+        foreach ((string path, byte[] key) in _keys)
+        {
+            if (!records.TryGetValue(key, out byte[]? record) || record[0] != FileRecord) { continue; }
+            yield return (
+                path,
+                SectorKind.Used,
+                BlocksOf(Runs(record.AsSpan(DataExtents))).Concat(BlocksOf(Runs(record.AsSpan(ResourceExtents)))).Concat(Extents(NumberOf(record))));
+        }
+
+        foreach ((uint number, List<int> blocks) in extents)
+        {
+            yield return ($"File {number}", SectorKind.Used, blocks);
+        }
+    }
+
+    private static IEnumerable<int> BlocksOf(List<(int First, int Count)> runs) =>
+        runs.SelectMany(run => Enumerable.Range(run.First, run.Count));
+
+    /// <inheritdoc/>
+    protected override void MarkTables(SectorMapBuilder map)
+    {
+        for (int block = 0; block * BlockSize < (_count + 7) / 8; block++)
+        {
+            map.Mark((MapStart / BlockSize) + block, SectorKind.Directory);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool CountsAgree(bool exactly)
+    {
+        // What the volume, its trees and each directory count is what is there, and each thread and piece is of one of those.
+        HashSet<uint> numbers = [.. Entries.Select(record => NumberOf(record.Data))];
+        HashSet<uint> files = [.. Entries.Where(record => record.Data[0] == FileRecord).Select(record => NumberOf(record.Data))];
+        if (!_extents.HasEveryRecord
+            || !_catalog.HasEveryRecord
+            || BinaryPrimitives.ReadInt32BigEndian(Information[84..]) != files.Count
+            || BinaryPrimitives.ReadInt32BigEndian(Information[88..]) != numbers.Count - files.Count - 1
+            || _catalog.Records.Any(record => record.Data[0] is not (DirectoryRecord or FileRecord) && !numbers.Contains(ParentOf(record.Key)))
+            || _extents.Records.Any(record => ParentOf(record.Key) is not (CatalogNumber or BadBlocksNumber) && !files.Contains(ParentOf(record.Key)))
+            || !_numbers.Keys.All(path => BinaryPrimitives.ReadUInt16BigEndian(Record(path).AsSpan(4)) == List(path).Count))
+        {
+            return false;
+        }
+
+        return Owners().Where(owner => owner.Kind == SectorKind.Used).All(owner =>
+        {
+            byte[] record = Record(owner.Path);
+            long counted = BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(30)) + (long)BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(40));
+            long has = owner.Blocks.Count() * (long)_size;
+            return exactly ? has == counted : has >= counted;
+        });
+    }
+
+    /// <inheritdoc/>
+    protected override void Put(string directory, string? replaced, MacFileContents file)
+    {
+        byte[] record;
+        uint number;
+        if (replaced is null)
+        {
+            number = NextNumber();
+            record = new byte[FileRecordSize];
+            record[0] = FileRecord;
+            BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(20), number);
+            _catalog.Add(CatalogKey(_numbers[directory], file.Name), record);
+            Count(directory, isDirectory: false, 1);
+        }
+        else
+        {
+            // The number, the Finder's second part and the bytes that the file grows by stay.
+            record = Record(replaced);
+            number = BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(20));
+            Release(record, number);
+        }
+
+        record[2] = (byte)(file.Locked ? record[2] | LockedFlag : record[2] & ~LockedFlag);
+        file.FinderInfo.CopyTo(record.AsSpan(4));
+        Store(record, number, 0, 24, DataExtents, file.Data);
+        Store(record, number, ResourceFork, 34, ResourceExtents, file.Resources);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(44), file.Created);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(48), file.Modified);
+    }
+
+    /// <inheritdoc/>
+    protected override void Remove(string path)
+    {
+        byte[] record = Record(path);
+        bool isDirectory = record[0] == DirectoryRecord;
+        uint number = NumberOf(record);
+        if (!isDirectory) { Release(record, number); }
+        _catalog.Remove(_keys[path]);
+        _catalog.Remove(CatalogKey(number, []));
+        Count(DirectoryOf(path), isDirectory, -1);
+    }
+
+    /// <inheritdoc/>
+    protected override void Rename(string path, byte[] name)
+    {
+        byte[] record = Record(path);
+        uint parent = ParentOf(_keys[path]);
+        _catalog.Remove(_keys[path]);
+        _catalog.Add(CatalogKey(parent, name), record);
+        if (_catalog.Find(CatalogKey(NumberOf(record), [])) is { Data: [DirectoryThread or FileThread, ..] thread }
+            && thread.Length >= ThreadRecordSize)
+        {
+            SetThread(thread, parent, name);
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(Record(DirectoryOf(path)).AsSpan(14), Now);
+    }
+
+    /// <inheritdoc/>
+    protected override void Lock(string path, bool locked)
+    {
+        byte[] record = Record(path);
+        record[2] = (byte)(locked ? record[2] | LockedFlag : record[2] & ~LockedFlag);
+    }
+
+    /// <inheritdoc/>
+    protected override void Flush()
+    {
+        // The catalog's blocks can go into the extents, so it is first.
+        _catalog.Write(bytes => Grow(CatalogFile, CatalogClump, CatalogRuns(), bytes, PutCatalogRuns));
+        _extents.Write(bytes => Grow(ExtentsFile, ExtentsClump, Runs(ExtentsFile), bytes, PutExtentsRuns));
+        Write(CatalogRuns(), _catalog.File);
+        Write(Runs(ExtentsFile), _extents.File);
+        int free = 0;
+        for (int block = 0; block < _count; block++)
+        {
+            if (!IsUsed(block)) { free++; }
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(Information[6..], Now);
+        BinaryPrimitives.WriteUInt16BigEndian(Information[34..], (ushort)free);
+        BinaryPrimitives.WriteUInt32BigEndian(Information[70..], BinaryPrimitives.ReadUInt32BigEndian(Information[70..]) + 1);
+
+        // The information's copy, in the volume's last block but one, is only for finding the trees again.
+        Span<byte> copy = InformationCopy;
+        if (_grew && BinaryPrimitives.ReadUInt16BigEndian(copy) == Signature)
+        {
+            Information[ExtentsFile..(CatalogFile + 4 + ExtentRecordSize)].CopyTo(copy[ExtentsFile..]);
+        }
+    }
+
+    // The extents are in order by the file, its fork and the block in it.
+    private static int CompareExtents(byte[] first, byte[] second)
+    {
+        int order = first.AsSpan(1, 4).SequenceCompareTo(second.AsSpan(1, 4));
+        if (order == 0) { order = first[0].CompareTo(second[0]); }
+        return order == 0 ? first.AsSpan(5, 2).SequenceCompareTo(second.AsSpan(5, 2)) : order;
+    }
+
+    // The catalog is in order by the parent and the name.
+    private static int CompareNames(byte[] first, byte[] second)
+    {
+        int order = first.AsSpan(1, 4).SequenceCompareTo(second.AsSpan(1, 4));
+        return order == 0 ? MacText.Compare(first.AsSpan(CatalogKeySize, first[5]), second.AsSpan(CatalogKeySize, second[5])) : order;
+    }
+
+    // A key has a byte of its own, the parent's number, and the name with its length.
+    private static byte[] CatalogKey(uint parent, ReadOnlySpan<byte> name)
+    {
+        byte[] key = new byte[CatalogKeySize + name.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(key.AsSpan(1), parent);
+        key[5] = (byte)name.Length;
+        name.CopyTo(key.AsSpan(CatalogKeySize));
+        return key;
+    }
+
+    private static bool IsCatalogKey(byte[] key) =>
+        key.Length >= CatalogKeySize && key[5] <= LongestName && key.Length >= CatalogKeySize + key[5];
+
+    private static byte[] ExtentKey(byte fork, uint file, int block)
+    {
+        byte[] key = new byte[ExtentKeySize];
+        key[0] = fork;
+        BinaryPrimitives.WriteUInt32BigEndian(key.AsSpan(1), file);
+        BinaryPrimitives.WriteUInt16BigEndian(key.AsSpan(5), (ushort)block);
+        return key;
+    }
+
+    private static uint ParentOf(byte[] key) => BinaryPrimitives.ReadUInt32BigEndian(key.AsSpan(1));
 
     private static uint DirectoryNumber(ReadOnlySpan<byte> record) => BinaryPrimitives.ReadUInt32BigEndian(record[6..]);
 
-    // Adds what a directory holds. Its entries are taken from the list, so one that leads back to itself ends there.
-    private void AddDirectory(string path, uint number, int depth)
+    private static uint NumberOf(byte[] record) => record[0] == DirectoryRecord
+        ? DirectoryNumber(record)
+        : BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(20));
+
+    private static string DirectoryOf(string path) => path.LastIndexOf('/') is int slash and >= 0 ? path[..slash] : "";
+
+    private static void SetThread(byte[] thread, uint parent, byte[] name)
     {
-        if (!_entries.Remove(number, out List<(string Name, byte[] Codes, ReadOnlyMemory<byte> Record)>? entries))
+        BinaryPrimitives.WriteUInt32BigEndian(thread.AsSpan(ThreadParent), parent);
+        thread.AsSpan(ThreadName).Clear();
+        thread[ThreadName] = (byte)name.Length;
+        name.CopyTo(thread.AsSpan(ThreadName + 1));
+    }
+
+    // The runs that are in a record: each its first block and count, without those of no blocks.
+    private static List<(int First, int Count)> Runs(ReadOnlySpan<byte> extents)
+    {
+        List<(int, int)> runs = [];
+        for (int run = 0; run < ExtentRecordSize; run += RunSize)
         {
-            return;
+            int count = BinaryPrimitives.ReadUInt16BigEndian(extents[(run + 2)..]);
+            if (count != 0)
+            {
+                runs.Add((BinaryPrimitives.ReadUInt16BigEndian(extents[run..]), count));
+            }
         }
 
+        return runs;
+    }
+
+    // Writes up to three runs, and nothing in the places of the others.
+    private static void PutRuns(Span<byte> extents, IEnumerable<(int First, int Count)> runs)
+    {
+        extents[..ExtentRecordSize].Clear();
+        foreach ((int first, int count) in runs.Take(ExtentRecordSize / RunSize))
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(extents, (ushort)first);
+            BinaryPrimitives.WriteUInt16BigEndian(extents[2..], (ushort)count);
+            extents = extents[RunSize..];
+        }
+    }
+
+    // The first three runs of a tree's file.
+    private List<(int First, int Count)> Runs(int tree) => Runs(Information[(tree + 4)..]);
+
+    private List<(int First, int Count)> CatalogRuns() => AllRuns(Information[(CatalogFile + 4)..], 0, CatalogNumber);
+
+    // The runs in a file's record and in the extents after it, as far as they go on.
+    private List<(int First, int Count)> AllRuns(ReadOnlySpan<byte> extents, byte fork, uint file)
+    {
+        List<(int First, int Count)> runs = Runs(extents);
+        for (int blocks = runs.Sum(run => run.Count); blocks is > 0 and <= ushort.MaxValue;)
+        {
+            if (_extents.Find(ExtentKey(fork, file, blocks)) is not { } more || more.Data.Length < ExtentRecordSize)
+            {
+                break;
+            }
+
+            List<(int First, int Count)> next = Runs(more.Data);
+            if (next.Count == 0) { break; }
+            runs.AddRange(next);
+            blocks += next.Sum(run => run.Count);
+        }
+
+        return runs;
+    }
+
+    private byte[] Record(string path) =>
+        _catalog.Find(_keys[path])?.Data ?? throw new InvalidOperationException($"The catalog has no '{path}'.");
+
+    // Adds what a directory holds. Its entries are taken from the list, so one that leads back to itself ends there.
+    private void AddEntries(Dictionary<uint, List<HfsRecord>> entries, string path, uint number, int depth)
+    {
+        _numbers[path] = number;
+        if (!entries.Remove(number, out List<HfsRecord>? inside)) { return; }
         if (depth > DeepestDirectory)
         {
-            _volume.Report($"The directories in '{path}' go too deep, so they are not listed.");
+            Report($"The directories in '{path}' go too deep, so they are not listed.");
             return;
         }
 
-        foreach ((string name, byte[] codes, ReadOnlyMemory<byte> place) in entries)
+        foreach (HfsRecord entry in inside)
         {
-            ReadOnlySpan<byte> record = place.Span;
+            string name = NameOf(entry.Key.AsSpan(5), LongestName);
+            byte[] record = entry.Data;
             if (record[0] == DirectoryRecord)
             {
-                string inner = _volume.AddDirectory(
+                string inner = AddDirectory(
                     path,
                     name,
-                    MacText.ReadTime(BinaryPrimitives.ReadUInt32BigEndian(record[14..])),
-                    MacVolume.IsHidden(record.Slice(22, 16)));
+                    MacText.ReadTime(BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(14))),
+                    IsHidden(record.AsSpan(22, 16)));
 
-                AddDirectory(inner, DirectoryNumber(record), depth + 1);
+                _keys[inner] = entry.Key;
+                AddEntries(entries, inner, DirectoryNumber(record), depth + 1);
                 continue;
             }
 
-            uint file = BinaryPrimitives.ReadUInt32BigEndian(record[20..]);
-            MacFile entry = new(
+            uint file = NumberOf(record);
+            MacFile found = new(
                 name,
-                codes,
-                place.Slice(4, 16),
-                (record[2] & 1) != 0,
-                BinaryPrimitives.ReadUInt32BigEndian(record[44..]),
-                BinaryPrimitives.ReadUInt32BigEndian(record[48..]),
-                Fork(file, 0, record[26..], place.Slice(74, ExtentRecordSize)),
-                Fork(file, ResourceFork, record[36..], place.Slice(86, ExtentRecordSize)));
+                entry.Key.AsSpan(CatalogKeySize, entry.Key[5]).ToArray(),
+                record.AsMemory(4, 16),
+                (record[2] & LockedFlag) != 0,
+                BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(44)),
+                BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(48)),
+                Fork(file, 0, record.AsSpan(26), record.AsSpan(DataExtents)),
+                Fork(file, ResourceFork, record.AsSpan(36), record.AsSpan(ResourceExtents)));
 
-            _volume.AddFile(path, entry, (int)((entry.Data.Allocated + entry.Resources.Allocated) / _size));
+            _keys[AddFile(path, found, (int)((found.Data.Allocated + found.Resources.Allocated) / _size))] = entry.Key;
         }
     }
 
-    private MacFork Fork(uint file, byte fork, ReadOnlySpan<byte> lengths, ReadOnlyMemory<byte> extents)
+    private MacFork Fork(uint file, byte fork, ReadOnlySpan<byte> lengths, ReadOnlySpan<byte> extents)
     {
         uint length = BinaryPrimitives.ReadUInt32BigEndian(lengths);
         uint allocated = BinaryPrimitives.ReadUInt32BigEndian(lengths[4..]);
-        try
-        {
-            Walk(length, extents, (file, fork), into: null);
-            return new(length, allocated, () => Contents(length, extents, (file, fork)), Problem: null);
-        }
-        catch (InvalidDataException exception)
-        {
-            return new(length, allocated, Contents: null, exception.Message);
-        }
+        List<(int First, int Count)> runs = AllRuns(extents, fork, file);
+        return ProblemOf(runs, length) is { } problem
+            ? new(length, allocated, Contents: null, problem)
+            : new(length, allocated, () => Contents(runs, length), Problem: null);
     }
 
-    // One of the two trees' files, from its length and its first extents in the volume's information. The extents'
-    // own has no more of them.
-    private byte[] Tree(int offset, uint? file)
+    // One of the two trees' files.
+    private byte[] Tree(int tree, List<(int First, int Count)> runs)
     {
-        ReadOnlyMemory<byte> place = _blocks.Slice(Information + offset, 4 + ExtentRecordSize);
-        return Contents(
-            BinaryPrimitives.ReadUInt32BigEndian(place.Span),
-            place[4..],
-            file is { } number ? (number, (byte)0) : null);
+        uint length = BinaryPrimitives.ReadUInt32BigEndian(Information[tree..]);
+        return ProblemOf(runs, length) is { } problem ? throw new InvalidDataException(problem) : Contents(runs, length);
     }
 
-    private byte[] Contents(uint length, ReadOnlyMemory<byte> extents, (uint File, byte Fork)? more)
+    // Why a fork doesn't read, or null when it does.
+    private string? ProblemOf(List<(int First, int Count)> runs, uint length)
     {
-        CheckLength(length);
+        if (length > _count * (long)_size) { return "It is longer than the volume."; }
+        long blocks = 0;
+        foreach ((int first, int count) in runs)
+        {
+            if (blocks * _size >= length) { break; }
+            if (first + count > _count) { return "Its blocks are outside the volume."; }
+            blocks += count;
+        }
+
+        return blocks * _size < length ? "Its blocks end before it does." : null;
+    }
+
+    private byte[] Contents(List<(int First, int Count)> runs, uint length)
+    {
         byte[] contents = new byte[length];
-        Walk(length, extents, more, contents);
+        int done = 0;
+        foreach ((int first, int count) in runs)
+        {
+            int part = (int)Math.Min(count * (long)_size, length - done);
+            if (part == 0) { break; }
+            Blocks(first, count)[..part].CopyTo(contents.AsSpan(done));
+            done += part;
+        }
+
         return contents;
     }
 
-    private void CheckLength(uint length)
+    private Span<byte> Blocks(int first, int count) =>
+        Image.AsSpan((int)(_first + (first * (long)_size)), (int)(count * (long)_size));
+
+    // Writes contents to runs with room for them, and zeros after them.
+    private void Write(List<(int First, int Count)> runs, ReadOnlySpan<byte> contents)
     {
-        if (length > _count * (long)_size) { throw new InvalidDataException("It is longer than the volume."); }
+        foreach ((int first, int count) in runs)
+        {
+            Span<byte> blocks = Blocks(first, count);
+            int part = Math.Min(blocks.Length, contents.Length);
+            contents[..part].CopyTo(blocks);
+            blocks[part..].Clear();
+            contents = contents[part..];
+        }
     }
 
-    // Goes through the blocks that extents give, each run's first block and count, three to a record, and copies them.
-    private void Walk(uint length, ReadOnlyMemory<byte> extents, (uint File, byte Fork)? more, byte[]? into)
+    private bool HasMap => MapStart + ((_count + 7) / 8) <= Image.Length;
+
+    // Where the map of blocks is.
+    private int MapStart => BinaryPrimitives.ReadUInt16BigEndian(Information[14..]) * BlockSize;
+
+    // The place in the map of blocks of a block's bit, whose byte's first bit is its highest.
+    private ref byte MapByte(int block) =>
+        ref Image[MapStart + (block / 8)];
+
+    private bool IsUsed(int block) => (MapByte(block) & (0x80 >> (block % 8))) != 0;
+
+    private void SetUsed((int First, int Count) run, bool used)
     {
-        CheckLength(length);
-        int done = 0;
+        for (int block = run.First; block < run.First + run.Count; block++)
+        {
+            ref byte map = ref MapByte(block);
+            int bit = 0x80 >> (block % 8);
+            map = (byte)(used ? map | bit : map & ~bit);
+        }
+    }
+
+    // Takes free blocks: the first ones that are all in a row, or else the longest rows there are.
+    private List<(int First, int Count)> Take(int count)
+    {
+        if (count == 0) { return []; }
+        List<(int First, int Count)> free = [];
+        for (int block = 0; block < _count; block++)
+        {
+            if (IsUsed(block)) { continue; }
+            if (free.Count != 0 && free[^1].First + free[^1].Count == block)
+            {
+                free[^1] = (free[^1].First, free[^1].Count + 1);
+            }
+            else
+            {
+                free.Add((block, 1));
+            }
+        }
+
+        int all = free.Sum(run => run.Count);
+        if (all < count)
+        {
+            throw new IOException($"The volume has {all:N0} blocks free, and the change needs {count:N0} more.");
+        }
+
+        List<(int First, int Count)> taken = [];
+        int place = free.FindIndex(run => run.Count >= count);
+        IEnumerable<(int First, int Count)> from = place >= 0 ? free.GetRange(place, 1) : free.OrderByDescending(run => run.Count);
+        foreach ((int first, int length) in from)
+        {
+            (int First, int Count) run = (first, Math.Min(length, count));
+            SetUsed(run, used: true);
+            taken.Add(run);
+            count -= run.Count;
+            if (count == 0) { break; }
+        }
+
+        return taken;
+    }
+
+    // Writes a fork, and into its file's record its first block, which is always 0, its length and the bytes of its
+    // blocks.
+    private void Store(byte[] record, uint number, byte fork, int place, int extents, byte[] contents)
+    {
+        int blocks = (int)((contents.Length + (long)_size - 1) / _size);
+        List<(int First, int Count)> runs = Take(blocks);
+        Write(runs, contents);
+        BinaryPrimitives.WriteUInt16BigEndian(record.AsSpan(place), 0);
+        BinaryPrimitives.WriteInt32BigEndian(record.AsSpan(place + 2), contents.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(place + 6), (uint)blocks * _size);
+        PutAllRuns(record.AsSpan(extents), fork, number, runs);
+    }
+
+    // Puts a fork's first three runs in its place, and the others in the extents tree.
+    private void PutAllRuns(Span<byte> place, byte fork, uint number, List<(int First, int Count)> runs)
+    {
+        PutRuns(place, runs);
         int blocks = 0;
-        while (true)
+        foreach ((int First, int Count)[] part in runs.Chunk(ExtentRecordSize / RunSize))
         {
-            int before = blocks;
-            for (int run = 0; run < ExtentRecordSize && done < length; run += 4)
+            if (blocks != 0)
             {
-                int first = BinaryPrimitives.ReadUInt16BigEndian(extents.Span[run..]);
-                int count = BinaryPrimitives.ReadUInt16BigEndian(extents.Span[(run + 2)..]);
-                if (first + count > _count) { throw new InvalidDataException("Its blocks are outside the volume."); }
-                int part = (int)Math.Min(count * (long)_size, length - done);
-                if (into is not null)
-                {
-                    _blocks.Span.Slice((int)(_first + (first * (long)_size)), part).CopyTo(into.AsSpan(done));
-                }
-
-                done += part;
-                blocks += count;
+                byte[] more = new byte[ExtentRecordSize];
+                PutRuns(more, part);
+                _extents.Add(ExtentKey(fork, number, blocks), more);
             }
 
-            if (done == length) { return; }
-            if (blocks == before || more is not { } fork || !_extents.TryGetValue((fork.Fork, fork.File, blocks), out extents))
-            {
-                throw new InvalidDataException("Its blocks end before it does.");
-            }
+            blocks += part.Sum(run => run.Count);
         }
     }
 
-    // The records of a tree's leaves, each its key without its length and what follows the key.
-    private static List<(ReadOnlyMemory<byte> Key, ReadOnlyMemory<byte> Record)> Records(byte[] tree)
+    // Frees the blocks of a file's forks, and removes its extents.
+    private void Release(byte[] record, uint number)
     {
-        const string Damaged = "The HFS volume's catalog or extents tree is damaged.";
-        List<(ReadOnlyMemory<byte>, ReadOnlyMemory<byte>)> records = [];
-        if (tree.Length < BlockSize) { throw new InvalidDataException(Damaged); }
-
-        // Node 0's first record is the tree's header, whose first leaf node's number is after the depth, the root's
-        // number and the records' count. A node starts with the number of the next one of its kind.
-        uint node = BinaryPrimitives.ReadUInt32BigEndian(tree.AsSpan(14 + 10));
-        for (int left = tree.Length / BlockSize; node != 0; left--)
+        foreach ((int First, int Count) run in Runs(record.AsSpan(DataExtents)).Concat(Runs(record.AsSpan(ResourceExtents))))
         {
-            if (left == 0 || node >= tree.Length / BlockSize) { throw new InvalidDataException(Damaged); }
-            ReadOnlyMemory<byte> bytes = tree.AsMemory((int)node * BlockSize, BlockSize);
-            ReadOnlySpan<byte> span = bytes.Span;
-            int count = BinaryPrimitives.ReadUInt16BigEndian(span[10..]);
-            if (span[8] != LeafNode || count > (BlockSize / 2) - 8) { throw new InvalidDataException(Damaged); }
-
-            // The records' places are at the node's end, the first's last.
-            for (int record = 0; record < count; record++)
-            {
-                int start = BinaryPrimitives.ReadUInt16BigEndian(span[(BlockSize - 2 - (2 * record))..]);
-                int end = BinaryPrimitives.ReadUInt16BigEndian(span[(BlockSize - 4 - (2 * record))..]);
-                if (start < 14 || end <= start || end > BlockSize) { throw new InvalidDataException(Damaged); }
-
-                // A key with no length is a deleted record's. What follows a key starts at an even place.
-                int length = span[start];
-                int data = (start + 1 + length + 1) & ~1;
-                if (length == 0) { continue; }
-                if (data > end) { throw new InvalidDataException(Damaged); }
-                records.Add((bytes.Slice(start + 1, length), bytes[data..end]));
-            }
-
-            node = BinaryPrimitives.ReadUInt32BigEndian(span);
+            Free(run);
         }
 
-        return records;
+        foreach (HfsRecord extents in ExtentsOf(number))
+        {
+            foreach ((int First, int Count) run in Runs(extents.Data)) { Free(run); }
+            _extents.Remove(extents.Key);
+        }
+    }
+
+    private void Free((int First, int Count) run)
+    {
+        for (int block = run.First; block < run.First + run.Count; block++)
+        {
+            if (!Kept.Contains(block)) { SetUsed((block, 1), used: false); }
+        }
+    }
+
+    private HfsRecord[] ExtentsOf(uint number) =>
+        [.. _extents.Records.Where(record => BinaryPrimitives.ReadUInt32BigEndian(record.Key.AsSpan(1)) == number)];
+
+    // The number of a new file or directory.
+    private uint NextNumber()
+    {
+        // A damaged volume can have records of a number that no file or directory has, which a new one doesn't take over.
+        uint next = Math.Max(BinaryPrimitives.ReadUInt32BigEndian(Information[30..]), FirstNumber);
+        foreach (HfsRecord record in _extents.Records)
+        {
+            next = Math.Max(next, BinaryPrimitives.ReadUInt32BigEndian(record.Key.AsSpan(1)) + 1);
+        }
+
+        foreach (HfsRecord record in _catalog.Records)
+        {
+            next = Math.Max(next, ParentOf(record.Key) + 1);
+            if (record.Data[0] is DirectoryRecord or FileRecord)
+            {
+                next = Math.Max(next, NumberOf(record.Data) + 1);
+            }
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(Information[30..], next + 1);
+        return next;
+    }
+
+    // Counts one more or less in a directory and on the volume, and dates the directory.
+    private void Count(string directory, bool isDirectory, int change)
+    {
+        byte[] record = Record(directory);
+        AddTo(record.AsSpan(4));
+        BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(14), Now);
+        if (directory.Length == 0) { AddTo(Information[(isDirectory ? 82 : 12)..]); }
+        Span<byte> total = Information[(isDirectory ? 88 : 84)..];
+        BinaryPrimitives.WriteInt32BigEndian(total, BinaryPrimitives.ReadInt32BigEndian(total) + change);
+
+        void AddTo(Span<byte> count) =>
+            BinaryPrimitives.WriteUInt16BigEndian(count, (ushort)(BinaryPrimitives.ReadUInt16BigEndian(count) + change));
+    }
+
+    // Makes a tree's file longer, to so many bytes at least, and gives its new length.
+    private int Grow(
+        int tree,
+        int clump,
+        List<(int First, int Count)> runs,
+        long bytes,
+        Action<List<(int First, int Count)>> put)
+    {
+        int blocks = runs.Sum(run => run.Count);
+        int needed = (int)((bytes + _size - 1) / _size) - blocks;
+        if (needed > 0)
+        {
+            int free = Enumerable.Range(0, _count).Count(block => !IsUsed(block));
+            int more = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(Information[clump..]) / _size, _count);
+            int taken = more > needed && more <= free ? more : needed;
+            foreach ((int First, int Count) run in Take(taken))
+            {
+                // One right after the last makes it longer.
+                if (runs[^1].First + runs[^1].Count == run.First)
+                {
+                    runs[^1] = (runs[^1].First, runs[^1].Count + run.Count);
+                }
+                else
+                {
+                    runs.Add(run);
+                }
+            }
+
+            blocks += taken;
+            put(runs);
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(Information[tree..], (uint)blocks * _size);
+        _grew = true;
+        return (int)(blocks * (long)_size);
+    }
+
+    private void PutCatalogRuns(List<(int First, int Count)> runs)
+    {
+        foreach (HfsRecord extents in ExtentsOf(CatalogNumber)) { _extents.Remove(extents.Key); }
+        PutAllRuns(Information[(CatalogFile + 4)..], 0, CatalogNumber, runs);
+    }
+
+    private void PutExtentsRuns(List<(int First, int Count)> runs)
+    {
+        if (runs.Count > ExtentRecordSize / RunSize)
+        {
+            throw new IOException("The volume's files are in too many pieces for its extents tree.");
+        }
+
+        PutRuns(Information[(ExtentsFile + 4)..], runs);
     }
 }

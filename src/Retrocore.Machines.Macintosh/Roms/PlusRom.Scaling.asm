@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's mapping of points from a rectangle to another ($40E512-$40E5E3)
+;; Macintosh Plus and SE ROMs: QuickDraw's mapping of points from a rectangle to another ($40E512-$40E5E3 and
+;; $418C9E-$418D6F)
 ;;
 ;; *Inside Macintosh*, Volume III (INSIDEMAC3), lists the calls. <MapCall> has their parameters.
 

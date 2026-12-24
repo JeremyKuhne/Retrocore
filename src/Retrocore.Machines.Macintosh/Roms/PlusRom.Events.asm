@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Operating System's Event Manager ($4026EC-$402851)
+;; Macintosh Plus and SE ROMs: the Operating System's Event Manager ($4026EC-$402851 and $403EE6-$40404B)
 ;;
 ;; The event queue: what the user and the system do, such as a key going down, until a program takes it out. Its entries
 ;; are in <EventBuffer>, made by <InitEventQueue>. When all are in use, a new event takes the place of the oldest.
@@ -77,7 +77,11 @@ KEY_REPEATED = 5
     moveq #FREE_ENTRY,d1
     suba.w d0,a0
     move.w [EventLimit].w,d2
+    .if SE_ROM
+    ori #INTERRUPTS_HELD,sr
+    .else
     ori #LEVEL_1_HELD,sr
+    .endif
     NextEntry:
     adda.w d0,a0
     cmp.w [a0],d1
@@ -123,7 +127,11 @@ KEY_REPEATED = 5
 .proc OSEventAvail
     lea [EventQueue].w,a1
     move sr,-[a7]
+    .if SE_ROM
+    ori #INTERRUPTS_HELD,sr
+    .else
     ori #LEVEL_1_HELD,sr
+    .endif
     move.l [Queue::HEAD,a1],d1
     beq NoneThere
     NextEntry:
@@ -137,7 +145,11 @@ KEY_REPEATED = 5
     ; Does a key repeat?
     NoneThere:
     and.w [SysEvtMask].w,d0
+    .if SE_ROM
+    tst.l [HeldKeyMessage].w
+    .else
     tst.w [RepeatingKey].w
+    .endif
     beq None
     btst #KEY_REPEATED,d0
     beq None
@@ -153,7 +165,11 @@ KEY_REPEATED = 5
     move.l a0,-[a7]
     movea.w #KEY_REPEATED,a0
     moveq #0,d0
+    .if SE_ROM
+    move.l [HeldKeyMessage].w,d0
+    .else
     move.w [RepeatingKey].w,d0
+    .endif
     bsr.w PostEvent
     movea.l a0,a1
     movea.l [a7]+,a0
@@ -216,7 +232,11 @@ KEY_REPEATED = 5
     move.w d0,d4
     and.w [RemovableEvents].w,d4
     lea [EventQueue].w,a1
+    .if SE_ROM
+    ori #INTERRUPTS_HELD,sr
+    .else
     ori #LEVEL_1_HELD,sr
+    .endif
     move.l [Queue::HEAD,a1],d3
     beq End
     NextEntry:

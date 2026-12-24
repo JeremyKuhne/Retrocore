@@ -281,7 +281,7 @@ public class MacSETests
     [DataRow("system-6.0.8-system-tools.img")]
     public void SystemDiskStartsTheFinder(string name)
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSE);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip(name));
         ShowsTheFinder(machine).Should().BeTrue();
     }
@@ -293,7 +293,7 @@ public class MacSETests
     [TestCategory("Conformance")]
     public void FinderWritesTheDisk()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSE);
         DiskCopyImage disk = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img");
         disk.IsWriteProtected = false;
         machine.Bus.Drives.Internal.Insert(disk);
@@ -324,7 +324,7 @@ public class MacSETests
     [TestCategory("Conformance")]
     public void RomTakesTheKeyboardAndTheMouse()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSE);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
         machine.RunTo(45 * MacintoshMachine.ClocksPerSecond);
         machine.Bus.Ram[KeyboardType].Should().Be(0x01, "the Apple Standard Keyboard");
@@ -386,7 +386,7 @@ public class MacSETests
     public void RomFindsTheThreeDrives()
     {
         const int DriveQueueHead = 0x30A;
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacSE);
         MacDrives drives = machine.Bus.Drives;
         drives.HasUpper = true;
         drives.HasExternal = true;

@@ -54,7 +54,7 @@
     bne IsKey
     btst #CLICK_BIT,[conterm,a5]
     beq Flip
-    move.l #$FE843A,[SoundPlace,a5]
+    move.l #KeySound,[SoundPlace,a5]
     move.b #0,[SoundDelay,a5]
     Flip:
     bchg #CAPS_LOCK_BIT,d1
@@ -96,7 +96,7 @@
 .proc MakeKey
     btst #CLICK_BIT,[conterm,a5]
     beq Clicked
-    move.l #$FE843A,[SoundPlace,a5]
+    move.l #KeySound,[SoundPlace,a5]
     move.b #0,[SoundDelay,a5]
 
     ; The table, by Caps Lock and Shift. Shift makes other numbers of the function keys.
@@ -648,9 +648,9 @@ TimerInterrupts:
 
 ;; The XBIOS call `Bioskeys`: goes back to the ROM's tables.
 .proc ResetKeyTables
-    move.l #$FE829C,[Keys,a5]
-    move.l #$FE831C,[Keys + KeyTables::SHIFTED,a5]
-    move.l #$FE839C,[Keys + KeyTables::CAPS_LOCK,a5]
+    move.l #PlainKeys,[Keys,a5]
+    move.l #ShiftedKeys,[Keys + KeyTables::SHIFTED,a5]
+    move.l #CapsLockKeys,[Keys + KeyTables::CAPS_LOCK,a5]
     rts
 .endproc
 

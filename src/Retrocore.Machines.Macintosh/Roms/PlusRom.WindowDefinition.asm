@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the windows' definition procedure ($41C33E-$41C9D7)
+;; Macintosh Plus and SE ROMs: the windows' definition procedure ($41C33E-$41C9D7 and $4395A4-$439C3F)
 ;;
 ;; The resource 'WDEF' 0, version 5, for the standard windows. The Window Manager calls it with a <WindowMessage>: it
 ;; draws a window's frame, says which part of it a point is in, and makes the regions for the frame and the content.
@@ -89,7 +89,11 @@ DIALOG_FRAME = 7
 ;; How many lines and points a scroll bar and the size box have inside the frame.
 SIZE_BOX_POINTS = 14
 
+    .if SE_ROM
+    RomBlock 18, WindowDefinition, WatchCursor
+    .else
     RomBlock 7, WindowDefinition, DecimalPackage
+    .endif
 
 ;; Draws a window's frame, finds a point's part, makes its regions, or does what else a <WindowMessage> asks for.
 ;; In: 4(a7) = the message's parameter, 8(a7) = one of <WindowMessage>, a word, 10(a7) = the window (<WindowRecord>),
@@ -107,7 +111,12 @@ SIZE_BOX_POINTS = 14
     ; All but the size box is drawn in the Window Manager's port.
     movea.l [a5],a0
     move.l [a0],-[a7]
+    .if SE_ROM
+    move.l [WMgrPort].w,-[a7]
+    Trap SetPort
+    .else
     move.l [WMgrPort].w,[a0]
+    .endif
     lea [WindowDefinitionCall::ASCENT,a6],a3
     move.l a3,-[a7]
     Trap GetFontInfo
@@ -254,7 +263,11 @@ WindowRoutines:
 ;; Keeps: d0-d7, a0-a7
 .proc CanZoom
     btst #ZOOM_BOX_BIT,d6
+    .if SE_ROM
+    beq Done
+    .else
     beq.w Done
+    .endif
     tst.b [WindowRecord::ZOOMS,a3]
     Done:
     rts
@@ -577,10 +590,18 @@ CloseBoxPressed:
     bra.w Answer
     Content:
     moveq #WindowHit::CONTENT,d0
+    .if SE_ROM
+    bra Answer
+    .else
     bra.w Answer
+    .endif
     NotContent:
     tst.w d5
+    .if SE_ROM
+    bne Nothing
+    .else
     bne.w Nothing
+    .endif
     bsr.w GetTitle
     clr.w -[a7]
     move.l d3,-[a7]
@@ -791,6 +812,10 @@ CloseBoxPressed:
 ;; Draws the size box in a window, or clears its place in one that isn't active, with the scroll bars' lines:
 ;; <WindowMessage::SIZE_BOX>.
 .proc DrawSizeBox
+    .if SE_ROM
+    movea.l [a5],a0
+    move.l [a0],-[a7]
+    .endif
     move.l a3,-[a7]
     Trap SetPort
     lea [Scratch8].w,a4
@@ -817,6 +842,9 @@ CloseBoxPressed:
     move.w [DrawingPort::RECTANGLE + Rectangle::RIGHT,a3],-[a7]
     move.w [a4],-[a7]
     Trap LineTo
+    .if SE_ROM
+    Trap SetPort
+    .endif
     rts
     Inactive:
     pea [Scratch8].w

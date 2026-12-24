@@ -48,8 +48,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     private readonly AltoMachine _machine;
     private readonly AltoCallStack _calls;
     private readonly byte[] _pixels;
-    private readonly IReadOnlyList<IDebugProcessor>? _processors;
-    private readonly IReadOnlyList<DebugMemoryBank>? _banks;
+    private readonly IReadOnlyList<IDebugProcessor> _processors;
+    private readonly IReadOnlyList<DebugMemoryBank> _banks;
     private string _screen = DebugScreens.White;
     private bool _resetPending;
 
@@ -61,13 +61,9 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         : base(machine)
     {
         _machine = machine;
-        if (machine.MesaStarts is { } starts)
-        {
-            Mesa = new(this, starts);
-            _processors = [this, Mesa];
-            _banks = [Mesa.Bank];
-        }
-
+        Mesa = new(this, AltoMachine.MesaStarts);
+        _processors = [this, Mesa];
+        _banks = [Mesa.Bank];
         _calls = new(machine);
         Stepper = new(machine, _calls, Mesa);
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
@@ -98,9 +94,10 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     internal AltoMachine Machine => _machine;
 
     /// <summary>
-    ///  Gets the view of Mesa, or null on an Alto without ROM1, whose Mesa programs bring microcode of their own.
+    ///  Gets the view of Mesa. An Alto without ROM1 has Mesa's microcode in the control RAM once a program puts it
+    ///  there.
     /// </summary>
-    internal MesaDebugProcessor? Mesa { get; }
+    internal MesaDebugProcessor Mesa { get; }
 
     /// <inheritdoc/>
     /// <remarks>
@@ -108,7 +105,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     ///   The emulated instruction set, then <see cref="Mesa"/>.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<IDebugProcessor> Processors => _processors ?? base.Processors;
+    public override IReadOnlyList<IDebugProcessor> Processors => _processors;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -116,7 +113,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     ///   Memory in the order of Mesa's bytes, <c>mesa</c>, with <see cref="Mesa"/>.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<DebugMemoryBank> Banks => _banks ?? base.Banks;
+    public override IReadOnlyList<DebugMemoryBank> Banks => _banks;
 
     /// <inheritdoc/>
     public override string ThreadName => "Alto emulator";
@@ -292,7 +289,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "memory",
             "Memory",
             _machine.Memory.Extended ? "4 banks of 64K words" : "64K words",
-            "16-bit words; the debugger shows them as bytes, high byte first" + (Mesa is null ? "." : ", or low byte first in Mesa's order.")),
+            "16-bit words; the debugger shows them as bytes, high byte first, or low byte first in Mesa's order."),
         new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory."),
         new(
             "disk",
@@ -422,7 +419,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     public override void Reset()
     {
         base.Reset();
-        Mesa?.Forget();
+        Mesa.Forget();
         _calls.Reset();
         Stepper = new(_machine, _calls, Mesa);
         _resetPending = true;

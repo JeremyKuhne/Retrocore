@@ -406,6 +406,16 @@ const macSEDrive: MachineChoice = {
     default: false
 };
 
+const macPrinter: MachineChoice = {
+    option: "imageWriter",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "Nothing on the printer port but its file or terminal", value: false },
+        { label: "ImageWriter", detail: "On the printer port; its pages go into a PDF file", value: true }
+    ],
+    default: false
+};
+
 const altoDrives: MachineChoice = {
     option: "diabloModel",
     label: "Disk drives",
@@ -504,12 +514,11 @@ const macSound: MachineChoice = {
 };
 
 // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
-// The host starts an ST with neither a tos nor dumps with the boot ROM, so 1.04 says so.
 const stTos: MachineChoice = {
     option: "tos",
     label: "TOS",
     values: [
-        { label: "1.04", detail: "April 1989, or without its dump the first 520STs' boot ROM", value: "1.04" },
+        { label: "1.04", detail: "April 1989", value: "1.04" },
         { label: "1.02", detail: "April 1987", value: "1.02" },
         { label: "1.00", detail: "November 1985", value: "1.00" },
         { label: "On a disk", detail: "The first 520STs' boot ROM, which starts a disk", value: "boot" }
@@ -1828,8 +1837,9 @@ export const machines: readonly Machine[] = [
         choices: atariXeChoices
     },
     // The Atari ST, Mega ST, STacy, STE and Mega STE run MAME's dumps of TOS and the keyboard's firmware, from
-    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds the
-    // keyboard's and the ST's boot ROM, which an ST with no dumps starts with, but not TOS.
+    // romDirectory (or RETROCORE_ATARIST_ROMS, or the cache's atarist-roms/extract). The SDK builds
+    // TOS 1.04, the ST's boot ROM and the keyboard's where there is no dump, but
+    // no other TOS, so the STE and Mega STE need theirs.
     {
         id: "atarist",
         label: "Atari ST",
@@ -2147,8 +2157,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
-    // the cache's mac-roms/extract); the SDK builds every one's but the SE's. A disk is a DiskCopy 4.2 or raw image, in the
+    // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or
+    // RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or the SDK's build. A disk is a DiskCopy 4.2 or raw image, in the
     // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",
@@ -2159,7 +2169,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macSound]
+        choices: [macDrive, macPrinter, macSound]
     },
     {
         id: "mac512k",
@@ -2170,7 +2180,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macSound]
+        choices: [macDrive, macPrinter, macSound]
     },
     {
         id: "mac512ke",
@@ -2181,7 +2191,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusDrive, macSound]
+        choices: [macPlusDrive, macPrinter, macSound]
     },
     {
         id: "macplus",
@@ -2192,7 +2202,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macPlusDrive, macSound]
+        choices: [macPlusRam, macPlusDrive, macPrinter, macSound]
     },
     {
         id: "macse",
@@ -2203,7 +2213,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macSEDrive, macPlusDrive, macSound]
+        choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in

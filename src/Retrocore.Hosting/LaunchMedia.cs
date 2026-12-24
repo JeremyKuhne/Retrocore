@@ -44,7 +44,8 @@ internal static class LaunchMedia
     /// <summary>
     ///  Gets the launch options that each list images, or a program's files.
     /// </summary>
-    internal static IReadOnlyList<string> StartLists { get; } = ["disks", "hardDisks", "programFiles", "bcpl"];
+    internal static IReadOnlyList<string> StartLists { get; } =
+        ["disks", "hardDisks", "hd20Disks", "programFiles", "bcpl"];
 
     /// <summary>
     ///  Changes the paths of the images a machine starts with, wherever a set of options names them.
@@ -104,8 +105,8 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE or an
-    ///  Atari ST had, CoCo, Dragon, Coleco and Atari ST cartridges, or the saved slot 7 block image in place of the
+    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> or <c>hd20Disks</c> as a Macintosh
+    ///  or an Atari ST had, CoCo, Dragon, Coleco and Atari ST cartridges, or the saved slot 7 block image in place of the
     ///  launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file launches
     ///  stay their own.
     /// </returns>
@@ -144,10 +145,16 @@ internal static class LaunchMedia
 
         switch (Text(configuration, "machine"))
         {
+            case DebugMachines.Mac512K:
+                return Hard20Places(configuration, media);
             case DebugMachines.MacPlus or DebugMachines.MacSE:
-                return HardDiskPlaces(configuration, media, MacBus.MostHardDisks, MacBus.HardDiskId);
+                JsonObject withScsi =
+                    HardDiskPlaces(configuration, "hardDisks", media, MacBus.MostHardDisks, MacBus.HardDiskId);
+
+                return Hard20Places(withScsi, media);
             case DebugMachines.AtariSt:
-                return HardDiskPlaces(Cartridges(configuration, media), media, StBus.MostHardDisks, StBus.HardDiskId);
+                JsonObject withCartridge = Cartridges(configuration, media);
+                return HardDiskPlaces(withCartridge, "hardDisks", media, StBus.MostHardDisks, StBus.HardDiskId);
         }
 
         JsonObject moved = Cartridges(configuration, media);
@@ -184,15 +191,20 @@ internal static class LaunchMedia
         return moved;
     }
 
-    // Gives a Macintosh Plus or SE or an Atari ST the places on its hard disk port that its saved media go in, those
-    // the launch doesn't have empty.
+    // The most that any Macintosh has; the launch refuses more than the model's.
+    private static JsonObject Hard20Places(JsonObject configuration, JsonObject media) =>
+        HardDiskPlaces(configuration, "hd20Disks", media, most: 4, MacHardDisk20Slot.DeviceId);
+
+    // Gives a Macintosh or an Atari ST the places on a hard disk port that its saved media go in, those the launch
+    // doesn't have empty.
     private static JsonObject HardDiskPlaces(
         JsonObject configuration,
+        string option,
         JsonObject media,
         int most,
         Func<int, string> deviceId)
     {
-        JsonArray? given = configuration["hardDisks"] as JsonArray;
+        JsonArray? given = configuration[option] as JsonArray;
         int count = Math.Max(given?.Count ?? 0, 1);
         int needed = Enumerable.Range(1, most)
             .LastOrDefault(places => media.ContainsKey(deviceId(places - 1)));
@@ -201,7 +213,7 @@ internal static class LaunchMedia
         JsonObject launch = (JsonObject)configuration.DeepClone();
         JsonArray disks = given is null ? [] : (JsonArray)given.DeepClone();
         while (disks.Count < needed) { disks.Add(item: null); }
-        launch["hardDisks"] = disks;
+        launch[option] = disks;
         return launch;
     }
 

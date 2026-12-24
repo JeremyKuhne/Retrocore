@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Segment Loader ($40F456-$40F72B)
+;; Macintosh Plus and SE ROMs: the Segment Loader ($40F456-$40F72B and $409896-$409B75)
 ;;
 ;; A program is a file whose resources of the type <CODE_RESOURCE> are its segments. A call from one segment to another
 ;; goes through the jump table, which has 8 bytes for each routine that is called that way (<LoadedEntry>,
@@ -132,12 +132,24 @@ SEGMENT_HEADER_BYTES = 4
     move.w [4 + 5 * 4,a7],d0
     bsr GetSegment
     beq Failed
+    .if SE_ROM
+    Trap HGetState
+    btst #7,d0
+    .else
     btst #LOCKED_BIT,[a0]
+    .endif
     bne Locked
     tst.b [MoveSegmentsHigh].w
     beq Lock
     Trap MoveHHi
     Lock:
+    .if SE_ROM
+    Trap HLock
+    Locked:
+    move.l [a0],d0
+    Trap StripAddress
+    movea.l d0,a0
+    .else
     bset #LOCKED_BIT,[a0]
 
     ; The master pointer's first byte is its flags.
@@ -145,6 +157,7 @@ SEGMENT_HEADER_BYTES = 4
     move.l [a0],-[a7]
     clr.b [a7]
     movea.l [a7]+,a0
+    .endif
 
     ; The segment's first entry, unless it is a jump already.
     movea.l a5,a1
@@ -188,10 +201,15 @@ SEGMENT_HEADER_BYTES = 4
 ;; Out: a0 = a handle to it, or 0, d0 = the same, zero = set for 0
 ;; Keeps: d3-d7, a2-a6
 .proc GetSegment
+    .if SE_ROM
+    st [ResLoad].w
+    .endif
     subq.w #4,a7
     move.l #CODE_RESOURCE,-[a7]
     move.w d0,-[a7]
+    .if SE_ROM = 0
     st [ResLoad].w
+    .endif
     Trap GetResource
     movea.l [a7]+,a0
     move.l a0,d0
@@ -209,7 +227,11 @@ SEGMENT_HEADER_BYTES = 4
     bne Return
     move.w [LoadedEntry::SEGMENT - LoadedEntry::JUMP,a0],d0
     bsr GetSegment
+    .if SE_ROM
+    Trap HUnlock
+    .else
     bclr #LOCKED_BIT,[a0]
+    .endif
     movea.l [a0],a0
 
     ; Goes through its entries.
@@ -234,8 +256,27 @@ SEGMENT_HEADER_BYTES = 4
     rts
 .endproc
 
+.if SE_ROM
+;; Checks if a routine is in the memory for programs, from <ApplZone> to <BufPtr>.
+;; In: d0 = its address
+;; Out: d0 = 0 if it is there, otherwise its address without the first byte, zero = set if it is there, or for an
+;;   address of 0
+;; Keeps: d1-d7, a0-a7
+.proc IsProgramRoutine
+    Trap StripAddress
+    cmp.l [ApplZone].w,d0
+    bcs Elsewhere
+    cmp.l [BufPtr].w,d0
+    bcc Elsewhere
+    moveq #0,d0
+    Elsewhere:
+    tst.l d0
+    rts
+.endproc
+.endif
+
 ;; Takes the tasks whose routines are in the application's heap out of the vertical blanking's queue. The address is
-;; compared with <ROMBase>, so that a routine above the heap counts too, but not one in the ROM.
+;; compared with <ROMBase>, or in the Macintosh SE with <BufPtr>, so that a routine above the heap counts too.
 ;; Out: d0 = 0
 ;; Keeps: d1-d7, a2-a6
 .proc RemoveProgramTasks
@@ -246,11 +287,16 @@ SEGMENT_HEADER_BYTES = 4
     movea.l a1,a0
     movea.l [a0],a1
     move.l [Task::ROUTINE,a0],d0
+    .if SE_ROM
+    bsr IsProgramRoutine
+    bne Next
+    .else
     and.l [Lo3Bytes].w,d0
     cmp.l [ApplZone].w,d0
     bcs Next
     cmp.l [ROMBase].w,d0
     bcc Next
+    .endif
     Trap VRemove
     bra Next
     Return:
@@ -307,6 +353,14 @@ SecondSoundBuffer:
     lea [CurApName].w,a1
     moveq #PROGRAM_NAME_BYTES,d0
     Trap BlockMove
+    .if SE_ROM
+    moveq #0,d3
+    cmpi.w #LAUNCH_OPTIONS,[a3]+ ; <LaunchBlock::MARK>
+    bne NoOptions
+    addq.w #4,a3
+    move.w [a3]+,d3
+    NoOptions:
+    .endif
 
     ; The old one's resources.
     move.w [CurApRefNum].w,d0
@@ -368,15 +422,30 @@ SecondSoundBuffer:
 
     ; Opens the program's resources, for reading only if the options say so.
     OpenProgram:
+    .if SE_ROM
+    subq.w #2,a7
+    .else
     subq.l #2,a7
+    .endif
     pea [CurApName].w
+    .if SE_ROM
+    moveq #0,d0
+    btst #READ_ONLY_BIT,d3
+    .else
     cmpi.w #LAUNCH_OPTIONS,[a3]+ ; <LaunchBlock::MARK>
     bne Open
     addq.l #LaunchBlock::FINDER_FLAGS + 1 - LaunchBlock::OPTION_BYTES,a3
     btst #READ_ONLY_BIT,[a3]+
+    .endif
     beq Open
+    .if SE_ROM
+    moveq #1,d0
+    Open:
+    move.b d0,[ResourcePermission].w
+    .else
     move.b #READ_ONLY,[ResourcePermission].w
     Open:
+    .endif
     Trap OpenResFile
     move.w [a7]+,[CurApRefNum].w
     ble.w StartFailed
@@ -476,7 +545,11 @@ SecondSoundBuffer:
     pea [FinderName].w
     move.l [a7]+,[a1]+ ; <LaunchBlock::NAME>
     clr.l [a1]+ ; <LaunchBlock::BUFFERS> and <LaunchBlock::MARK>
+    .if SE_ROM
+    Trap Launch
+    .else
     bra.w ChainRoutine::LaunchRoutine
+    .endif
 .endproc
 
 ;; Stops the computer, as a program can't be started.

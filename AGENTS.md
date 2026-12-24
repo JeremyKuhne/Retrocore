@@ -4,7 +4,7 @@
 
 Retrocore is MIT-licensed, and nothing may go into it that would need that license to change. New machines, chips,
 devices, formats and ROM sources, and parts being reworked, are designed from reference material first.
-[XeroxAlto.md](docs/backlog/XeroxAlto.md#how-it-is-designed) is a worked example.
+[XeroxAltoHardware.md](docs/XeroxAltoHardware.md#how-it-is-designed) is a worked example.
 
 - **The documentation is the primary source**: the maker's manuals, data sheets, schematics and technical
   references, published specifications, articles and books the plan lists, and the dumps' contents (read, never

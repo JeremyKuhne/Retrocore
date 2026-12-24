@@ -94,7 +94,7 @@ public class MacintoshMachineInterfaceTests
     [TestCategory("Conformance")]
     public void RomReadsTheKeyboardAndTheMouse()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac128K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac128K);
         CollectingAudioSink sink = new();
         machine.Bus.Audio.Sink = sink;
         machine.RunTo(MacintoshMachine.ClocksPerSecond / 2);
@@ -152,7 +152,7 @@ public class MacintoshMachineInterfaceTests
     [TestCategory("Conformance")]
     public void PlusRomTakesItsKeyboard()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
         machine.RunTo(45 * MacintoshMachine.ClocksPerSecond);
         machine.Bus.Ram[KeyboardType].Should().Be(0x0B);

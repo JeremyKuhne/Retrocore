@@ -153,7 +153,7 @@ public sealed class Mac64KRomSourceTests
     [TestMethod]
     public void ManagersKeepWhatTheirSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac512K);
         DiskCopyImage image = MacRoms.LoadDiskOrSkip("system-1.1.img");
         string[] modules =
         [
@@ -165,7 +165,7 @@ public sealed class Mac64KRomSourceTests
         // another has started.
         string[] names =
         [
-            .. modules.SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps("Rom64K", module)).Except([
+            .. MacRomSources.Entries("mac512k", modules).Except([
                 "EnterForZone::RestoreRegisters", "PushRegion", "StopIfEmpty", "SetUpFolding", "EnterForPointer",
                 "EnterForHandle", "EnterForZone", "ExitWithResult", "GetMasterPointer", "UseControlPort", "BeginCall",
                 "PushDrawnBox", "BeginDialogCall", "LoadSeg", "CallPackage", "NoProcedure"
@@ -205,14 +205,15 @@ public sealed class Mac64KRomSourceTests
     [TestMethod]
     public void DrawingKeepsWhatItsSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac512K);
         DiskCopyImage image = MacRoms.LoadDiskOrSkip("system-1.1.img");
 
         // Two leave something on the stack for their caller.
         string[] names =
         [
-            .. MacPlusRomSourceTests.DrawingModules
-                .SelectMany(module => MacPlusRomSourceTests.RoutinesWithKeeps("Rom64K", module))
+            .. MacRomSources.Routines(
+                    "mac512k",
+                    [.. MacPlusRomSourceTests.DrawingModules.Except(["AddRegionEdges", "PackRegion"])])
                 .Except(["PushVerbPattern", "StartRegionMask"])
         ];
 
@@ -235,7 +236,7 @@ public sealed class Mac64KRomSourceTests
     [TestMethod]
     public void DriversKeepWhatTheirSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512K);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac512K);
         string[] modules =
         [
             "Sound", "SonyDriver", "SonyDrives", "SonySectors", "Serial", "SerialCalls", "Devices", "Keyboard",
@@ -245,7 +246,7 @@ public sealed class Mac64KRomSourceTests
         // Those left out wait with a timer's interrupt, or return to another place than they were called from.
         string[] names =
         [
-            .. modules.SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps(Source, module)).Except([
+            .. MacRomSources.Entries("mac512k", modules).Except([
                 "WaitWithTimer", "MoveHeads", "FindTrack0", "FindSpeeds"
             ])
         ];

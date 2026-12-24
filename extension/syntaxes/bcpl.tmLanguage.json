@@ -1,0 +1,49 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BCPL",
+  "scopeName": "source.retrocore-bcpl",
+  "comment": "BCPL as the Xerox Alto's compiler takes it (BCPL Reference Manual, September 1979). Case matters, and the words of a source all in upper case, which the compiler also takes, are not known here.",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#number" },
+    { "include": "#procedure" },
+    { "include": "#keyword" }
+  ],
+  "repository": {
+    "comment": { "name": "comment.line.double-slash.bcpl.retrocore", "match": "//.*$" },
+    "string": {
+      "name": "string.quoted.double.bcpl.retrocore",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [{ "name": "constant.character.escape.bcpl.retrocore", "match": "\\*([0-7]{3}|.)" }]
+    },
+    "character": { "name": "constant.character.bcpl.retrocore", "match": "\\$(\\*([0-7]{3}|.)|\\S)" },
+    "number": { "name": "constant.numeric.bcpl.retrocore", "match": "#[0-7]+|\\b[0-9]+([Bb][0-9]*)?\\b" },
+    "procedure": {
+      "match": "\\b(let|and)\\s+([A-Za-z][A-Za-z0-9]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "keyword.other.bcpl.retrocore" },
+        "2": { "name": "entity.name.function.bcpl.retrocore" }
+      }
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.bcpl.retrocore",
+          "match": "\\b(abort|be|break|by|case|compileif|compiletest|default|do|docase|endcase|finish|for|get|goto|if|ifnot|ifso|into|loop|repeat|repeatuntil|repeatwhile|resultis|return|switchon|test|then|to|unless|until|valof|while)\\b"
+        },
+        {
+          "name": "keyword.operator.word.bcpl.retrocore",
+          "match": "\\b(eq|eqv|ge|gr|le|logand|logor|ls|lshift|lv|ne|neg|neqv|not|offset|or|rem|rshift|rv|selecton|size|xor)\\b"
+        },
+        {
+          "name": "keyword.other.bcpl.retrocore",
+          "match": "\\b(and|bit|blank|byte|external|let|manifest|newname|numargs|static|structure|table|vec|word)\\b"
+        },
+        { "name": "constant.language.bcpl.retrocore", "match": "\\b(false|nil|true)\\b" }
+      ]
+    }
+  }
+}

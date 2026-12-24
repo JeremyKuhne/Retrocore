@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Devices;
-using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 using System.Globalization;
@@ -36,17 +36,18 @@ internal sealed partial class MacDebugTarget
     ///  memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
     ///  which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
     ///  <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI hard disks in <c>hardDisks</c>, by their
-    ///  IDs from 0, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
-    ///  sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>.
+    ///  IDs from 0, Apple's Hard Disk 20s on the external drive port of all but the 128K in <c>hd20Disks</c>, in their
+    ///  order there, an ImageWriter on the printer port with <c>imageWriter</c>, the clock chip's parameter RAM from
+    ///  the <c>parameterMemory</c> file, which keeps it between sessions (see <see cref="SaveRecordings"/>), the clock
+    ///  from <c>time</c> or the host's, and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, or its
-    ///   <c>macse</c> set's one file with the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. For
-    ///   every model but the SE <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c> or <c>PlusRom.asm</c>,
-    ///   in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses.
+    ///   <c>macse</c> set's one file, and that of the Apple Desktop Bus transceiver's firmware, in <c>romDirectory</c>,
+    ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's.
+    ///   <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or <c>SeRom.asm</c>, the
+    ///   last with <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -99,6 +100,11 @@ internal sealed partial class MacDebugTarget
 
         string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         if (hardDisks.Length != 0) { InsertHardDisks(machine.Bus, hardDisks); }
+
+        string?[] hd20Disks = args.ImagePaths("hd20Disks", "HD20.img");
+        if (hd20Disks.Length != 0) { InsertHd20Disks(machine, hd20Disks); }
+
+        if (args.Bool("imageWriter") == true) { machine.Bus.ConnectImageWriter(); }
 
         MacDebugTarget target = new(machine) { BuiltRom = built };
         if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }
@@ -177,15 +183,10 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
-                if (model.IsSE)
-                {
-                    throw new MissingRomsException(
-                        $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or "
-                            + $"{RomVariable} to {needed}.");
-                }
-
-                AssemblyResult built = BuildRom(model, args.FullPath("sdkRoms"));
-                return (RomBytes(built).ToArray(), [], built);
+                string? sources = args.FullPath("sdkRoms");
+                AssemblyResult built = BuildRom(model, sources);
+                byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];
+                return (RomBytes(built).ToArray(), transceiver, built);
             }).Roms;
     }
 
@@ -283,6 +284,24 @@ internal sealed partial class MacDebugTarget
         }
     }
 
+    // Connects the launch's Hard Disk 20s, a null one's place empty.
+    private static void InsertHd20Disks(MacintoshMachine machine, string?[] paths)
+    {
+        MacDrives drives = machine.Bus.Drives;
+        if (paths.Length > drives.MostHardDisks)
+        {
+            throw new ArgumentException(drives.MostHardDisks == 0
+                ? $"The {machine.Model.Name} takes no Hard Disk 20: hd20Disks is for the 512K and later."
+                : $"The {machine.Model.Name}'s external drive port takes {drives.MostHardDisks} Hard Disk 20s.");
+        }
+
+        drives.SetHardDiskCount(paths.Length);
+        for (int i = 0; i < paths.Length; i++)
+        {
+            if (paths[i] is { } path) { HardDiskMedia.Insert(drives.HardDisks[i], path); }
+        }
+    }
+
     // Puts a DiskCopy or raw image in a drive, which saves back to its file. The image is read before the disk in it
     // comes out, so a file that cannot be read leaves that disk in.
     private static void InsertFloppy(MacFloppyDrive drive, string path)
@@ -311,7 +330,7 @@ internal sealed partial class MacDebugTarget
             case (MacFloppyDrive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected(args));
                 break;
-            case (ScsiHardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
+            case (HardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -337,7 +356,8 @@ internal sealed partial class MacDebugTarget
     }
 
     // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, the internal one, 1, the external
-    // one, or 2, the Macintosh SE's upper one, or the hard disk with the SCSI ID that drive gives.
+    // one, or 2, the Macintosh SE's upper one, or the hard disk with the SCSI ID that drive gives, or the Hard Disk 20 in
+    // that place.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
@@ -345,8 +365,10 @@ internal sealed partial class MacDebugTarget
         {
             "disk" => Drives,
             "hardDisk" => _machine.Bus.HardDisks,
+            "hd20Disk" => _machine.Bus.Drives.HardDisks,
             _ => throw new ArgumentException(
-                "device must be disk or hardDisk; actions include insert, eject, writeProtect, save, revert and undo.")
+                "device must be disk, hardDisk or hd20Disk; actions include insert, eject, writeProtect, save, revert "
+                    + "and undo.")
         };
 
         int number = args.Int("drive") ?? 0;
@@ -374,6 +396,7 @@ internal sealed partial class MacDebugTarget
             ["cylinder"] = place.Item?.Head.Track,
             ["selected"] = place.Item?.Head.Selected
         }).ToJsonArray(),
-        ["hardDisks"] = HardDiskMedia.State(_machine.Bus.HardDisks)
+        ["hardDisks"] = HardDiskMedia.State(_machine.Bus.HardDisks),
+        ["hd20Disks"] = HardDiskMedia.State(_machine.Bus.Drives.HardDisks)
     };
 }

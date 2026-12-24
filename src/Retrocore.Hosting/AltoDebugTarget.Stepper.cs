@@ -33,7 +33,7 @@ internal sealed partial class AltoDebugTarget
     ///   <see cref="AltoCallStack"/> follows them from each instruction's start and the next one's.
     ///  </para>
     ///  <para>
-    ///   While the emulator task runs Mesa, in ROM1, it doesn't come to <c>EmuStart</c>, so all of that is within the
+    ///   While the emulator task runs Mesa, it doesn't come to <c>EmuStart</c>, so all of that is within the
     ///   one emulated instruction that started it. <see cref="MesaDebugProcessor"/> follows Mesa's byte codes.
     ///  </para>
     /// </remarks>
@@ -44,7 +44,7 @@ internal sealed partial class AltoDebugTarget
 
         private readonly AltoMachine _machine;
         private readonly int _start;
-        private readonly MesaDebugProcessor? _mesa;
+        private readonly MesaDebugProcessor _mesa;
         private readonly AltoCallStack _calls;
         private bool _responding;
         private bool _left;
@@ -54,8 +54,8 @@ internal sealed partial class AltoDebugTarget
         /// </summary>
         /// <param name="machine">The machine.</param>
         /// <param name="calls">The calls to follow.</param>
-        /// <param name="mesa">The view of Mesa to tell of each cycle, or null on an Alto without ROM1.</param>
-        public EmulatorStepper(AltoMachine machine, AltoCallStack calls, MesaDebugProcessor? mesa)
+        /// <param name="mesa">The view of Mesa to tell of each cycle.</param>
+        public EmulatorStepper(AltoMachine machine, AltoCallStack calls, MesaDebugProcessor mesa)
         {
             _mesa = mesa;
             _calls = calls;
@@ -115,7 +115,7 @@ internal sealed partial class AltoDebugTarget
             if (!starting)
             {
                 _machine.Step();
-                _mesa?.Follow();
+                _mesa.Follow();
                 if (_left && IsInstructionBoundary)
                 {
                     _left = false;

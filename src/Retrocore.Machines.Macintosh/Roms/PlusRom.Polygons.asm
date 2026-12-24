@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: QuickDraw's polygons ($40B982-$40BBF5)
+;; Macintosh Plus and SE ROMs: QuickDraw's polygons ($40B982-$40BBF5 and $4160F2-$416365)
 ;;
 ;; A <Polygon> is the points that lines were drawn to while it was open. Drawing around it draws the lines again. To
 ;; fill it opens a region, draws the lines in that, and fills the region. *Inside Macintosh*, Volume III (INSIDEMAC3),

@@ -67,7 +67,14 @@ internal sealed class MacRomContractChecker
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="offset">How far from it.</param>
-    public void RunTo(string name, uint offset = 0) => RunTo((uint)_assembled.Symbols[name] + offset);
+    public void RunTo(string name, uint offset = 0) => RunTo(AddressOf(name) + offset);
+
+    /// <summary>
+    ///  Finds a name of the source's.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Its address.</returns>
+    public uint AddressOf(string name) => (uint)_assembled.Symbols[name];
 
     /// <summary>
     ///  Runs to the next instruction at an address.

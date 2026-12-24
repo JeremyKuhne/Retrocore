@@ -184,7 +184,7 @@ public class AdbTransceiverTests
     private (AdbTransceiver Transceiver, Via6522 Via) Start()
     {
         Via6522 via = new(_viaClock);
-        AdbTransceiver transceiver = new(via, MacRoms.LoadTransceiverOrSkip());
+        AdbTransceiver transceiver = new(via, MacRoms.LoadTransceiver());
 
         // The devices take the line, low from power-up, for a moment.
         Run(transceiver, MacintoshMachine.ClocksPerSecond / 100);

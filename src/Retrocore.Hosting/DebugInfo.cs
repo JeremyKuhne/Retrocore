@@ -19,7 +19,8 @@ internal sealed class DebugInfo
     private uint _lastPageNumber;
 
     /// <summary>
-    ///  Gets the modules, searched in the order they were added, but for those whose places <see cref="Swap"/> exchanged.
+    ///  Gets the modules, searched in the order they were added, but for those whose places <see cref="Swap"/>
+    ///  exchanged.
     /// </summary>
     internal IReadOnlyList<IDebugModule> Modules => _modules;
 
@@ -117,6 +118,24 @@ internal sealed class DebugInfo
         module.Area is not { } area
             ? memory is not IAreaScopedMemory { ScopesAreas: true }
             : area.Equals(read ??= memory.ReadArea(address));
+
+    /// <summary>
+    ///  Gets the local variables of a call from the first module that knows of some.
+    /// </summary>
+    /// <param name="memory">The machine's memory.</param>
+    /// <param name="address">Where the call's code is.</param>
+    /// <param name="register">Gives the call's registers by name.</param>
+    /// <returns>The variables.</returns>
+    internal IReadOnlyList<DebugLocal> Locals(IDebugMemory memory, uint address, Func<string, long?> register)
+    {
+        foreach (IDebugModule module in Covering(address))
+        {
+            IReadOnlyList<DebugLocal> locals = module.Locals(memory, address, register);
+            if (locals.Count != 0 && Active(module, memory, address)) { return locals; }
+        }
+
+        return [];
+    }
 
     /// <summary>
     ///  Gets the source behind an address from the first module that applies to it.

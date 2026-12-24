@@ -1,8 +1,8 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the lines, edges and points of QuickDraw's regions ($40C2C6-$40C8CB)
+;; Macintosh Plus and SE ROMs: the lines, edges and points of QuickDraw's regions ($40C2C6-$40C78D and $416A36-$416EFD)
 ;;
-;; This makes masks of a region's lines, combines two regions line by line, and makes a region of points. In a line, a
-;; region is a row: the columns where it starts and stops, in pairs, and <REGION_END>.
+;; This makes masks of a region's lines, combines two regions line by line, and sorts a region's points and takes out
+;; the pairs. In a line, a region is a row: the columns where it starts and stops, in pairs, and <REGION_END>.
 
 ;; How <CombineRegions> combines: what is in both regions.
 COMBINE_SECT = 0
@@ -601,7 +601,11 @@ CheckRowsEnd:
     movea.l [SortCall::POINTS,a6],a3
     move.w a3,d3 ; the middle's address is a multiple of 4 further than the first one's
     andi.w #3,d3
+    .if SE_ROM
+    moveq #0,d0
+    .else
     clr.l d0
+    .endif
     move.w [SortCall::COUNT,a6],d0
     ble Done
     lsl.l #2,d0
@@ -717,157 +721,5 @@ CheckRowsEnd:
     unlk a6
     movea.l [a7]+,a0
     addq.w #8,a7
-    jmp [a0]
-.endproc
-
-;; Makes a region of sorted points, two for each edge.
-;; In: 4(a7) = a handle to the region, 8(a7) = how many points there are, a word, 10(a7) = a handle to them
-;; Out: a7 = after the three
-;; Keeps: d0-d7, a1-a6
-.proc PackRegion
-    link a6,#PackFrame::LOCALS
-    movem.l d0-d7/a1-a4,-[a7]
-    movea.l [PackFrame::POINTS,a6],a4
-    movea.l [PackFrame::REGION,a6],a3
-    move.w [PackFrame::COUNT,a6],d6
-    movea.l [a3],a1
-    move.w [a1],d5
-    movea.l [a4],a0
-    moveq #RECTANGLE_REGION_BYTES,d7
-    clr.l [PackFrame::BOX,a6]
-    clr.l [PackFrame::BOX + Rectangle::BOTTOM,a6]
-    cmpi.w #4,d6
-    bgt NotRectangle
-    blt SetBox ; less than a rectangle is nothing
-    move.l [a0],[PackFrame::BOX,a6]
-    move.l [3 * POINT_BYTES,a0],[PackFrame::BOX + Rectangle::BOTTOM,a6]
-    bra SetBox
-
-    ; The rectangle around them: the first line and the last, and the first and the last column of all.
-    NotRectangle:
-    move.w [a0],[PackFrame::BOX,a6]
-    move.w [2,a0],d1
-    move.w d1,d2
-    move.w d6,d3
-    NextPoint:
-    subq.w #1,d3
-    blt HasBox
-    move.l [a0]+,d0
-    cmp.w d1,d0
-    bge CheckRight
-    move.w d0,d1
-    bra NextPoint
-    CheckRight:
-    cmp.w d2,d0
-    ble NextPoint
-    move.w d0,d2
-    bra NextPoint
-    HasBox:
-    move.w d1,[PackFrame::BOX + Rectangle::LEFT,a6]
-    move.w d2,[PackFrame::BOX + Rectangle::RIGHT,a6]
-    move.w [-4,a0],[PackFrame::BOX + Rectangle::BOTTOM,a6]
-
-    ; The room for the rectangle, the columns and as many lines and ends, which is always enough.
-    moveq #3,d5
-    add.w d6,d5
-    lsl.w #2,d5
-    move.l a3,-[a7]
-    move.w d5,-[a7]
-    jsr [SetBlockSize,pc]
-    movea.l [a4],a0
-    movea.l [a3],a1
-    adda.w d7,a1
-    subq.w #1,d6
-    move.w [a0]+,d0
-    move.w #REGION_END,d1
-    bra SetLine
-    NextColumn:
-    cmp.w [a0]+,d0
-    beq SetColumn
-    move.w d1,[a1]+
-    move.w [-2,a0],d0
-    SetLine:
-    move.w d0,[a1]+
-    SetColumn:
-    move.w [a0]+,[a1]+
-    dbf d6,NextColumn
-    move.w d1,[a1]+
-    move.w d1,[a1]+
-    movea.l [a3],a0
-    suba.l a0,a1
-    move.w a1,d7
-    SetBox:
-    movea.l [a3],a0
-    move.w d7,[a0]+
-    move.l [PackFrame::BOX,a6],[a0]+
-    move.l [PackFrame::BOX + Rectangle::BOTTOM,a6],[a0]+
-    cmp.w d7,d5
-    beq Done
-    move.l a3,-[a7]
-    move.w d7,-[a7]
-    jsr [SetBlockSize,pc]
-    Done:
-    movem.l [a7]+,d0-d7/a1-a4
-    unlk a6
-    movea.l [a7]+,a0
-    adda.w #$000A,a7
-    jmp [a0]
-.endproc
-
-;; Adds a region to the edges of another, as <AddLineEdges> does for a line. Of one that is a rectangle it only adds the
-;; top left and the bottom right corner, a mistake, as <PackRegion> needs all four.
-;; In: 4(a7) = where the edges' room in bytes is, a word, 8(a7) = where the number of bytes used is, a word, 12(a7) = a
-;; handle to the edges, 16(a7) = a handle to the region
-;; Out: a7 = after the four
-;; Keeps: d3-d7, a2-a6
-.proc AddRegionEdges
-    link a6,#0
-    movem.l d7/a2-a4,-[a7]
-    movea.l [RectangleEdgesCall::EDGES,a6],a4
-    movea.l [RectangleEdgesCall::SHAPE,a6],a3
-    movea.l [RectangleEdgesCall::BYTES,a6],a2
-    movea.l [a3],a0
-    move.w [a0],d7
-    add.w d7,d7
-    add.w [a2],d7
-    movea.l [RectangleEdgesCall::ROOM,a6],a1
-    cmp.w [a1],d7
-    ble HasRoom
-    addi.w #EDGES_START_BYTES,d7
-    move.w d7,[a1]
-    move.l a4,-[a7]
-    move.w d7,-[a7]
-    jsr [SetBlockSize,pc]
-    movea.l [a3],a0
-    movea.l [RectangleEdgesCall::BYTES,a6],a2
-    HasRoom:
-    movea.l [a4],a1
-    adda.w [a2],a1
-    cmpi.w #$000A,[a0]
-    bne NotRectangle
-    addq.w #2,a0
-    move.l [a0]+,[a1]+
-    move.l [a0]+,[a1]+
-    bra SetBytes
-    NotRectangle:
-    lea [RECTANGLE_REGION_BYTES,a0],a0
-    NextLine:
-    move.l [a0]+,d7
-    NextPair:
-    move.l d7,[a1]+
-    move.w [a0]+,d7
-    move.l d7,[a1]+
-    move.w [a0]+,d7
-    cmpi.w #REGION_END,d7
-    bne NextPair
-    cmpi.w #REGION_END,[a0]
-    bne NextLine
-    SetBytes:
-    suba.l [a4],a1
-    move.w a1,[a2]
-    movem.l [a7]+,d7/a2-a4
-    unlk a6
-    movea.l [a7]+,a0
-    adda.w #$0010,a7
     jmp [a0]
 .endproc

@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
@@ -74,15 +75,17 @@ public sealed class MacDebugTargetTests
             target.ContractModel.Should().Be(name);
             target.Machine.Bus.Ram.Length.Should().Be(kilobytes * 1024);
             bool hasScsi = id is "macplus" or "macse";
-            string[] rows = hasScsi
-                ? ["model", "rom", "memory", "chips", "sound", "disk", "hardDisk", "serial", "parameterMemory"]
-                : ["model", "rom", "memory", "chips", "sound", "disk", "serial", "parameterMemory"];
+            string[] hardDisks = hasScsi ? ["hardDisk", "hd20Disk"] : id == "mac512k" ? ["hd20Disk"] : [];
+            string[] rows =
+            [
+                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "parameterMemory"
+            ];
 
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Hardware()[2].Value.Should().Be($"{kilobytes} KB");
             target.Devices.Installed.Should().HaveCount(
-                hasScsi ? 4 : 3,
-                "the internal drive and the two ports, and the Plus's and the SE's place for a hard disk");
+                3 + hardDisks.Length,
+                "the internal drive, the two ports, and a place for a hard disk on each port that takes them");
 
             target.MachineState().String("machine").Should().Be(id);
             ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
@@ -173,15 +176,13 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  A launch without the dumps, or that asks for the SDK's ROMs, says what it needs where the
-    ///  SDK can't build the ROM.
+    ///  A launch that asks for the dumps, and doesn't have them, says what it needs.
     /// </summary>
     /// <param name="machine">The launch's machine.</param>
     /// <param name="roms">The launch's <c>roms</c>.</param>
     [TestMethod]
     [DataRow("mac128k", "dumps")]
     [DataRow("macse", "dumps")]
-    [DataRow("macse", "sdk")]
     public void LaunchNeedsTheDumps(string machine, string roms)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
@@ -198,7 +199,7 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  Every ROM but the SE's can be the SDK's own build, which the debugger shows. A folder of sources without it is a
+    ///  Every ROM can be the SDK's own build, which the debugger shows. A folder of sources without it is a
     ///  fault.
     /// </summary>
     /// <param name="machine">The launch's machine.</param>
@@ -209,6 +210,7 @@ public sealed class MacDebugTargetTests
     [DataRow("mac512k", "512ke", "PlusRom.asm")]
     [DataRow("mac512k", null, "Rom64K.asm")]
     [DataRow("mac128k", null, "Rom64K.asm")]
+    [DataRow("macse", null, "SeRom.asm")]
     public void LaunchBuildsTheRom(string machine, string? model, string source)
     {
         JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };
@@ -217,7 +219,7 @@ public sealed class MacDebugTargetTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, directory: null);
         target.Hardware()[1].Description.Should().Contain("SDK's build");
-        debug.Resolve("FindStartupDisk").Should().BeInRange(0x40_0000, 0x41_FFFF);
+        debug.Resolve("FindStartupDisk").Should().BeInRange(0x40_0000, 0x43_FFFF);
 
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
@@ -255,7 +257,7 @@ public sealed class MacDebugTargetTests
             MacDebugTarget.MissingRoms("macse", args).Should().Contain("342s0440-b.bin is missing");
             args["roms"] = "sdk";
             MacDebugTarget.MissingRoms("mac128k", args).Should().BeNull();
-            MacDebugTarget.MissingRoms("macse", args).Should().StartWith("The Macintosh SE needs its ROM");
+            MacDebugTarget.MissingRoms("macse", args).Should().BeNull("the SDK builds it");
 
             args["roms"] = "auto";
             File.WriteAllBytes(Path.Join(folder, "342-0221-a.u8d"), [0]);
@@ -379,6 +381,33 @@ public sealed class MacDebugTargetTests
         }
 
         static JsonNode?[] Disks(JsonNode? media) => [.. media.Array("disks") ?? []];
+    }
+
+    /// <summary>
+    ///  The launch's <c>imageWriter</c> connects the printer, which is a device beside its port.
+    /// </summary>
+    [TestMethod]
+    public void ImageWriterIsOnThePrinterPort()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["machine"] = "macplus", ["romDirectory"] = folder };
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            Row(target).Value.Should().Be("None");
+            args["imageWriter"] = true;
+            target = MacDebugTarget.Launch(args);
+            Row(target).Value.Should().Be("ImageWriter");
+            Row(target).Devices.Should().Equal("printer");
+            ((IMachine)target.Machine).Devices.Select(device => device.Id).Should()
+                .EndWith(["serialA", "serialB", "printer"]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static HardwareRow Row(MacDebugTarget target) => target.Hardware().Single(row => row.Id == "printer");
     }
 
     /// <summary>
@@ -538,6 +567,58 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
+    ///  <c>hd20Disks</c> connects Hard Disk 20s to the external drive port, in their order there; the media request takes
+    ///  them by it, and a model takes no more than its driver looks for.
+    /// </summary>
+    [TestMethod]
+    public void Hd20DisksGoOnTheDrivePort()
+    {
+        string folder = RomFolder();
+        string first = Path.Join(folder, "first.img"), second = Path.Join(folder, "second.hda");
+        try
+        {
+            File.WriteAllBytes(first, new byte[8 * 512]);
+            File.WriteAllBytes(second, new byte[16 * 512]);
+            JsonObject args = new()
+            {
+                ["machine"] = "mac512k",
+                ["romDirectory"] = folder,
+                ["hd20Disks"] = new JsonArray(null, first, null)
+            };
+
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            IReadOnlyList<MacHardDisk20Slot> places = target.Machine.Bus.Drives.HardDisks;
+            places.Select(place => place.BlockCount).Should().Equal(0, 8, 0);
+            target.InstalledDevices.Select(device => device.Id).Should().ContainInOrder("hd20-0", "hd20-1", "hd20-2");
+            HardwareRow row = target.Hardware().Single(row => row.Id == "hd20Disk");
+            row.Value.Should().Be("1");
+            row.Devices.Should().Equal("hd20-0", "hd20-1", "hd20-2");
+
+            JsonObject insert = new()
+            {
+                ["device"] = "hd20Disk",
+                ["drive"] = 2,
+                ["action"] = "insert",
+                ["path"] = second
+            };
+
+            JsonNode?[] states = [.. target.Requests["retro/media"](insert).Array("hd20Disks") ?? []];
+            states.Select(state => state.Bool("mounted")).Should().Equal(false, true, true);
+            places[2].BlockCount.Should().Be(16);
+
+            Action launch = () => MacDebugTarget.Launch(args);
+            args["machine"] = "macse";
+            launch.Should().Throw<ArgumentException>().WithMessage("*takes 2 Hard Disk 20s.");
+            args["machine"] = "mac128k";
+            launch.Should().Throw<ArgumentException>().WithMessage("The Macintosh 128K takes no Hard Disk 20*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch has the places on the SCSI port that its saved machine's media go in, whatever its own option gives.
     /// </summary>
     [TestMethod]
@@ -556,6 +637,14 @@ public sealed class MacDebugTargetTests
         LaunchMedia.WithSaved(one, saved)["hardDisks"]?.ToJsonString().Should().Be("[\"a.img\",null,null]");
         saved["media"]?.AsObject().Remove("scsi2");
         LaunchMedia.WithSaved(bare, saved).Should().BeSameAs(bare);
+
+        // The Hard Disk 20s' places are in an option of their own.
+        saved["media"]?["hd20-1"] = new JsonObject { ["path"] = "/disk.img" };
+        JsonObject both = LaunchMedia.WithSaved(one, saved);
+        both["hd20Disks"]?.ToJsonString().Should().Be("[null,null]");
+        both["hardDisks"]?.ToJsonString().Should().Be("[\"a.img\"]");
+        JsonObject small = new() { ["machine"] = "mac512k" };
+        LaunchMedia.WithSaved(small, saved)["hd20Disks"]?.ToJsonString().Should().Be("[null,null]");
     }
 
     /// <summary>
@@ -695,7 +784,7 @@ public sealed class MacDebugTargetTests
     public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null, string? variant = null)
     {
         MacModel model = variant is null ? Model(id) : MacModel.Mac512KEnhanced;
-        string roms = MacRoms.LaunchRomsOrSkip(model);
+        string roms = MacRoms.LaunchRoms(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -769,7 +858,7 @@ public sealed class MacDebugTargetTests
     public void TrapsAreCallsByName(string id)
     {
         bool isLarge = id is "macplus" or "macse";
-        string roms = MacRoms.LaunchRomsOrSkip(Model(id));
+        string roms = MacRoms.LaunchRoms(Model(id));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {
@@ -873,7 +962,7 @@ public sealed class MacDebugTargetTests
     [TestMethod]
     public void BreakpointsNameTraps()
     {
-        string roms = MacRoms.LaunchRomsOrSkip(Model("macplus"));
+        string roms = MacRoms.LaunchRoms(Model("macplus"));
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
         {

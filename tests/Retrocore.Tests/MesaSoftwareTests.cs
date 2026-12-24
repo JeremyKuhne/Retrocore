@@ -31,13 +31,16 @@ public class MesaSoftwareTests
     /// <param name="pack">The disk.</param>
     /// <param name="command">What starts the program.</param>
     /// <param name="hostAddress">The Ethernet host, or 0 for an Alto without the board.</param>
+    /// <param name="controlStore">Where Mesa's microcode is: in ROM1, or in either kind of control RAM.</param>
     [TestMethod]
     [Timeout(300000)]
-    [DataRow("nonprog.dsk", "Laurel", 0)]
-    [DataRow("allgames.dsk", "Chess", 1)]
-    public void Follows(string pack, string command, int hostAddress)
+    [DataRow("nonprog.dsk", "Laurel", 0, AltoControlStoreConfiguration.TwoKRom)]
+    [DataRow("nonprog.dsk", "Laurel", 0, AltoControlStoreConfiguration.OneKRam)]
+    [DataRow("nonprog.dsk", "Laurel", 0, AltoControlStoreConfiguration.ThreeKRam)]
+    [DataRow("allgames.dsk", "Chess", 1, AltoControlStoreConfiguration.TwoKRom)]
+    public void Follows(string pack, string command, int hostAddress, AltoControlStoreConfiguration controlStore)
     {
-        AltoMachine alto = new(hostAddress: hostAddress == 0 ? null : hostAddress);
+        AltoMachine alto = new(hostAddress: hostAddress == 0 ? null : hostAddress, controlStore: controlStore);
         byte[] image = File.ReadAllBytes(AltoDiskTests.MediaFile(pack));
         alto.Disk.Drives[0].Insert(DiabloPack.FromImage(image), pack, DiabloPackCodec.Name);
         alto.Boot();
@@ -50,7 +53,7 @@ public class MesaSoftwareTests
         }
 
         AltoDebugTarget target = new(alto);
-        MesaDebugProcessor mesa = target.Mesa ?? throw new AssertFailedException("The Alto has ROM1.");
+        MesaDebugProcessor mesa = target.Mesa;
         ulong last = alto.Engine.Cycles + LongestStart;
         SortedSet<string> strays = [];
         SortedSet<string> unnamed = [];

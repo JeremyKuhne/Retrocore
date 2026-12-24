@@ -13,14 +13,14 @@ namespace Retrocore.Machines.Alto;
 ///  <para>
 ///   This is the machine's core, which the devices join as they are built: the processor's host, answering its memory
 ///   references from <see cref="AltoMemory"/>. The display (<see cref="AltoDisplay"/>) wakes the memory refresh,
-///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset
-///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk controller
-///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
-///   Diablo Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine
-///   is given a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing.
-///   The Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any,
-///   and the Orbit (<see cref="AltoOrbit"/>) with its Dover printer, and the music hardware (<see cref="AltoAudio"/>), when they
-///   are asked for.
+///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset (<see
+///   cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk controller (<see
+///   cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two Diablo
+///   Model 31 drives or a Model 44. The Ethernet board (<see cref="AltoEthernet"/>) is fitted when the machine is given
+///   a host address; without it the Ethernet task's functions read all ones onto the bus and change nothing. The
+///   Trident controller (<see cref="TridentController"/>) and its drives are fitted when the machine is given any, and
+///   the Orbit (<see cref="AltoOrbit"/>) with its Dover printer, and the music hardware (<see cref="AltoAudio"/>), when
+///   they are asked for.
 ///  </para>
 ///  <para>
 ///   The Alto II's control store is the 2K ROM configuration unless the machine is made with another: ROM0, ROM1 with
@@ -57,7 +57,8 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  usual memory: with it on the Alto II, without it on the Alto I, which can't have it.
     /// </param>
     /// <param name="diskModel">
-    ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see cref="AltoDiskController"/>).
+    ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see
+    ///  cref="AltoDiskController"/>).
     /// </param>
     /// <param name="controlStore">
     ///  The control store's configuration, or <see langword="null"/> for the model's: the 2K ROM, which alone has ROM1,
@@ -148,10 +149,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public int EmulatorStart => (_altoI ? s_altoIMicrocode : s_sdkMicrocode).Value.EmulatorStart;
 
     /// <summary>
-    ///  Gets the words of ROM1 that start Mesa's byte codes, or <see langword="null"/> on an Alto without ROM1.
+    ///  Gets the microinstructions that start Mesa's byte codes, in ROM1 or, without it, in the control RAM.
     /// </summary>
-    public AltoMesaStarts? MesaStarts =>
-        Engine.Configuration == AltoControlStoreConfiguration.TwoKRom ? s_sdkRom1.Value.Mesa : null;
+    public static AltoMesaStarts MesaStarts => s_sdkRom1.Value.Mesa;
 
     /// <summary>
     ///  Gets the processor.
@@ -438,12 +438,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
                 $"The SDK's ROM1 source doesn't assemble: {assembly.Diagnostics[0]}");
         }
 
-        return (
-            AltoSdkMicrocode.RomImage(assembly),
-            new(
-                assembly.Labels["MesaNextByte"],
-                assembly.Labels["MesaNextWordKeep"],
-                assembly.Labels["MesaBreakRunEven"],
-                assembly.Labels["MesaBreakRunOdd"]));
+        uint[] rom1 = AltoSdkMicrocode.RomImage(assembly);
+        return (rom1, new(At("MesaNextByte"), At("MesaNextWordKeep"), At("MesaBreakRunEven"), At("MesaBreakRunOdd")));
+
+        AltoMicroinstruction At(string label) => new(rom1[assembly.Labels[label]]);
     }
 }

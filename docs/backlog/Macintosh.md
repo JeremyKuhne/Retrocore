@@ -89,7 +89,7 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 15. `swim-chip-spec-1987-07` and `swim-chip-users-ref-1988-01`: the SWIM's specification and user's reference
     (Apple, 1987-1988), for the SE FDHD, later.
 16. `hd20-directly-connected-disks-spec-1.2a` and `hd20-software-protocol-1985-03`: the Hard Disk 20 on the floppy
-    port (Apple, 1985), later.
+    port (Apple, 1985). The first is the one that was followed.
 17. `ncr5380-53c80-design-manual-1986-03`: *NCR 5380-53C80 SCSI Interface Chip Design Manual* (NCR, March 1986).
 18. `z8530-scc-technical-manual-1986-09`: *Z8030/Z8530 SCC Technical Manual* (Zilog, September 1986).
 19. `r6522`: Rockwell's R6522 data sheet (the 128K's VIA is a Synertek SY6522 by [2], a Rockwell or VTI
@@ -126,6 +126,8 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 35. Not in the plans repository: *Macintosh Binary Transfer Format "MacBinary II" Standard Proposal* (1987),
     `mac-binary-ii.txt` in the info-mac archive's `dev/info`. Its mirrors weren't reachable, so the header's offsets are
     from excerpts and secondary descriptions, and are to be checked against it.
+36. In `docs/imagewriter`: *Apple ImageWriter User's Manual, Part I: Reference* (Apple, 030-0730-B): the commands,
+    the characters' dots and the handshake. The *ImageWriter II Owner's Guide* there tells the later printer's apart.
 
 Not found (searched December 2026: archive.org, Bitsavers, vintageapple.org): the *Macintosh Family Hardware
 Reference* (1988; archive.org lends it only, and [1] supersedes it), and any specification of the real-time clock chip
@@ -210,7 +212,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    their own (phase 7), starting with the Plus's ROM, which also runs the 512Ke. Once a ROM has a source, the launch
    and the tests take the SDK's build when the dump is missing, as every other machine's do.
 7. **Media.** 400K and 800K disks as DiskCopy 4.2 images (`DiskCopyCodec` exists) and raw sector images; SCSI disks as
-   raw images with Apple's partition map; the MFS (400K) and HFS volume formats read for listing and extracting files
+   raw images with Apple's partition map; the MFS (400K) and HFS volume formats read, and their files changed
    (phase 6). System software comes from Apple's own releases, with their provenance recorded in phase 0.
 
 ## Shape in the code base
@@ -231,10 +233,6 @@ What it reuses:
 - **The Lisa's debugger work:** 24-bit memory views, `M68000Stepper` and `M68000CallStack`, the debug target's shape
   (`LisaDebugTarget`), the desktop window's mouse and screen, ejecting slots.
 - **The device model, extension and Desktop**, unchanged in shape: catalog entries, key maps and icons for each model.
-
-What is missing:
-
-- changing the files on MFS and HFS volumes.
 
 ## Evidence
 
@@ -273,9 +271,13 @@ What is missing:
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
-  `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `upperDrive`,
-  `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded
-  once the ROM has set up the system (`MacDebugTargetTests`).
+  `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `hd20Disks`, `disks`, `externalDrive`,
+  `upperDrive`, `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM
+  and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The Hard Disk 20** (phase 8): `MacHardDisk20`, on the external drive port of all but the 128K, with others and the
+  floppy drive after it, from [16] and the driver in the Plus's ROM. The Finder initializes it, the 512K enhanced, the
+  Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
+  (`MacHardDisk20Tests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
   whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
   System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
@@ -306,17 +308,27 @@ What is missing:
   drive too, and from the hard disk that HD SC Setup made on the Plus; the Finder writes the disk; and the keys, the
   button and the pointer reach low memory (`MacSETests`, `AdbTransceiverTests`, `Pic1654ProcessorTests`,
   `MacPlusTests`). Its processor-direct slot is empty.
-- **The volumes** (phase 6): MFS and HFS in `Retrocore.Media/Macintosh`, from *Inside Macintosh* Volumes II
-  [4], IV [24] and V [25], the last for the partitions' map, and *Files* [34] for the trees' header records. An
-  exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
-  disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
-  HD SC Setup and the Finder wrote (`MacPlusTests`).
+- **The volumes** (phase 6): MFS and HFS in `Retrocore.Media/Macintosh`, read and changed, from *Inside Macintosh*
+  Volumes II [4], IV [24] and V [25], the last for the partitions' map, and *Files* [34] for the trees' header records.
+  An exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
+  disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that HD SC
+  Setup and the Finder wrote (`MacPlusTests`). Hundreds of changes in any order leave every table right, and the 512K,
+  the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
+  writes and deletes among them is right too (`MacVolumeChangeTests`). A new disk has the same tables as the Systems'
+  own Disk Initialization Package writes.
+- **The ImageWriter** (phase 6): `ImageWriter`, a chip-level device of `Retrocore.Machines.Chips` that other machines
+  can use, from Apple's *ImageWriter User's Manual, Part I: Reference* [36]: its commands, its speed, its handshake, and
+  its characters read dot by dot from appendix D. MacWrite of 1984 prints on it in each quality, and so does the
+  TeachText of System 4.1, whose Read Me is a test (`ImageWriterTests`, `MacPrintingTests`).
 - **The Plus's ROM as source** (phase 7): `PlusRom.asm` has the whole ROM, byte for byte. The debugger maps it over the
   running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
   `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
   build when there is no dump. Its [log](../conversions/MacPlusRom.md) has the method and the decisions.
 - **The 128K's and 512K's ROM as source** (phase 7): `Rom64K.asm` has all of both, byte for byte, checked and used in the
   same way (`Mac64KRomSourceTests`; [log](../conversions/Mac64KRom.md)).
+- **The SE's ROM as source** (phase 7): `SeRom.asm` has the whole ROM, and `AdbTransceiver.asm` its transceiver's
+  firmware, byte for byte, checked and used in the same way (`MacSeRomSourceTests`;
+  [log](../conversions/MacSeRom.md)). With it, every model runs without dumps.
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).
@@ -355,8 +367,9 @@ What is missing:
   ready device, whose line is at a positive voltage, leaves CTS off, and the ROM's driver holds its output while CTS is
   on. The driver compares the SCC's status with the last interrupt's, which starts as `$FF`, so it takes the first
   change on each port for the end of a break and misses it if it is the handshake's, unless the mouse has moved:
-  sideways for the modem port, up or down for the printer port. RTS turns on a port's line driver [2], so what the SCC
-  sends with the pin off doesn't leave the port.
+  sideways for the modem port, up or down for the printer port. The SE's mouse isn't on the SCC, and its driver held
+  its output at an ImageWriter's first change. RTS turns on a port's line driver [2], so what the SCC sends with the pin
+  off doesn't leave the port.
 - **The SE's cycles.** The clocks of [28]'s timing are the 15.6672 MHz clock's, two to one of the 68000's: only so does
   its RAM, a slot in four of a line's taken by the screen, give the 3.22 MB a second of [1 ch. 5]. A SCSI transfer waits
   for DRQ and nothing else; here a disk's byte is there at once or never.
@@ -440,23 +453,22 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 6. Media and software
 
-- MFS and HFS volumes read for listing and extracting files, partitioned disks' too, and raw and DiskCopy images
-  converted, built. Changing the files on them is not.
+- MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
+  with the map, the check, the repairs and the new 400K and 800K disks that other systems' have, built. Not built: new
+  tags for the blocks of a DiskCopy image that change, and recovering deleted files.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
-- The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.
+- The serial ports in the clients as more than files, built: a terminal, and an ImageWriter on the printer port.
 
 ### 7. ROM sources
 
-- The Plus's ROM (revision 3) as native 68000 source, byte-identical, with *Inside Macintosh*'s names for its traps,
-  globals and equates, written, and used by the tests and by the launch of the Plus and the 512Ke when the dump is
-  missing, and with a switch its revisions 1 and 2, which a launch doesn't offer. The 128K's and 512K's 64 KB ROM in the
-  same way, also written. Next, the SE's, which lets it launch and test without dumps.
+Done: every model's ROM is there as native source, byte for byte (see the progress above), and with a switch the Plus's
+revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
-- The SE FDHD with the SWIM [15] and 1.4 MB disks, the Hard Disk 20 on the floppy port [16], the Macintosh Classic,
-  LocalTalk and AppleTalk on the SCC, the ImageWriter, and the 68000 processor-direct slot's cards.
+- The SE FDHD with the SWIM [15] and 1.4 MB disks, the Macintosh Classic, LocalTalk and AppleTalk on the
+  SCC, and the 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

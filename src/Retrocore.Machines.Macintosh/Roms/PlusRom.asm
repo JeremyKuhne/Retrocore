@@ -27,6 +27,9 @@ REVISION = 3
 ;; The size of the ROM, which the memory at the top's names depend on.
 ROM_BYTES = $020000
 
+;; Whether to build the Macintosh SE's ROM, which has much of this source, as `SeRom.asm` does.
+SE_ROM = 0
+
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"
 .include "PlusRom.Variables.asm"
@@ -59,6 +62,7 @@ ROM_BYTES = $020000
 .include "PlusRom.Trees.asm"
 .include "PlusRom.Caches.asm"
 .include "PlusRom.ScsiStart.asm"
+.include "PlusRom.TrapEntries.asm"
 .include "PlusRom.PackedTraps.asm"
 .include "PlusRom.Quickdraw.asm"
 .include "PlusRom.Text.asm"
@@ -70,6 +74,8 @@ ROM_BYTES = $020000
 .include "PlusRom.Polygons.asm"
 .include "PlusRom.Regions.asm"
 .include "PlusRom.RegionEdges.asm"
+.include "PlusRom.PackRegion.asm"
+.include "PlusRom.AddRegionEdges.asm"
 .include "PlusRom.ImageCalls.asm"
 .include "PlusRom.Stretch.asm"
 .include "PlusRom.Pictures.asm"
@@ -93,6 +99,7 @@ ROM_BYTES = $020000
 .include "PlusRom.Numbers.asm"
 .include "PlusRom.Desk.asm"
 .include "PlusRom.TextEdit.asm"
+.include "PlusRom.Scrap.asm"
 .include "PlusRom.Packages.asm"
 .include "PlusRom.Scsi.asm"
 .include "PlusRom.TimeManager.asm"

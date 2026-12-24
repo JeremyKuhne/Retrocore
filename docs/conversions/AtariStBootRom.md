@@ -10,8 +10,8 @@ known, so most names are the SDK's own.
   The variables have its names (`SystemVariables.asm`), and the calls are named in the routines' comments.
 - **GEMDOS90**: the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
-- The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own
-  classes have them.
+- The chips' registers are those of the machine's documents ([AtariST.md](../AtariST.md#the-documents)), as the
+  machine's own classes have them.
 - The ROMs of TOS 1.00 to 2.06, for what this program shares with them, such as the two counts of vertical blanking
   interrupts (BOOT-5).
 - No other listing, disassembly or emulator of the program was read.

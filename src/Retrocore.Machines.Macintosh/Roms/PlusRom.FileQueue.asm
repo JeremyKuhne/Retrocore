@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the File Manager's queue ($402852-$402C4F)
+;; Macintosh Plus and SE ROMs: the File Manager's queue ($402852-$402C4F and $404294-$404697)
 ;;
 ;; The File Manager works on one call at a time. A trap's routine starts with <StartFileCall>, which puts the caller's
 ;; parameter block in the queue, <FSQHdr>, with the rest of the routine as what to run, and runs it once it is the
@@ -398,7 +398,8 @@ HfsRoutines:
 
 ;; Asks for the disk of the volume that a call needs, <CallVolume>, and then makes the call again. An alert says which,
 ;; and waits for a disk; any but the right one can come, as the call then asks again. With a period, with the Command
-;; key held, the user gives up, and Command, Shift and 1 or 2 eject a drive's disk.
+;; key held, the user gives up, and Command, Shift and 1 or 2 eject a drive's disk. In the Macintosh SE they don't, by a
+;; mistake: it takes the character for the digit's value, while its keyboard map gives the digit.
 ;; In: a0 = the call's parameter block, a5 = where the address of QuickDraw's variable for the current port is
 ;; Out: d0 = the call's result, or <ERROR_VOLUME_OFFLINE> when the user gave up or a disk didn't fit in memory
 .proc AskForDisk
@@ -506,18 +507,36 @@ HfsRoutines:
     ; A key.
     cmpi.b #'.',d0
     beq Period
+    .if SE_ROM = 0
     cmpi.b #2,d0
     bhi WaitForEvent
     tst.b d0
     beq WaitForEvent
+    .endif
     moveq #MODIFIER_KEYS,d2
     lsr.w #8,d1
     and.b d1,d2
     subq.b #COMMAND_SHIFT,d2
     bne WaitForEvent
+    .if SE_ROM
+    cmpi.b #2,d0
+    bgt WaitForEvent
+    tst.b d0
+    bmi WaitForEvent
+    bne HasDrive
+    moveq #3,d0
+    HasDrive:
+    .else
     moveq #EJECT_BY_KEYS,d2
+    .endif
     move.b d0,d1
+    .if SE_ROM
+    moveq #1,d2
+    movea.l [EjectDriveVector].w,a0
+    jsr [a0]
+    .else
     bsr.w EjectDrive
+    .endif
     bra WaitForEvent
     Period:
     btst #COMMAND_KEY_BIT,d1

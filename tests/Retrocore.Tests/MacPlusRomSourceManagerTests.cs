@@ -17,7 +17,7 @@ public sealed class MacPlusRomSourceManagerTests
     private static readonly string[] s_modules =
     [
         "Segments", "Utilities", "Memory", "BlockMove", "ToolEvents", "Windows", "Menus", "Controls", "Resources",
-        "Dialogs", "HandleCalls", "Numbers", "Desk", "TextEdit", "Packages"
+        "Dialogs", "HandleCalls", "Numbers", "Desk", "TextEdit", "Scrap", "Packages"
     ];
 
     private static readonly string[] s_drivers =
@@ -32,16 +32,17 @@ public sealed class MacPlusRomSourceManagerTests
     [TestMethod]
     public void ManagersKeepWhatTheirSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
         DiskCopyImage image = MacRoms.LoadDiskOrSkip("system-tools-2.0.img");
 
-        // These leave something on the stack for their caller, or go on into a program or a package.
+        // These leave something on the stack for their caller, go on into a program or a package, or return
+        // through an address register.
         string[] names =
         [
-            .. s_modules.SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps("PlusRom", module)).Except([
+            .. MacRomSources.Entries("macplus", s_modules).Except([
                 "SetUpFolding", "EnterForPointer", "EnterForHandle", "EnterForZone", "ExitWithResult", "GetMasterPointer",
                 "PushRegion", "StopIfEmpty", "UseControlPort", "BeginCall", "PushDrawnBox", "BeginDialogCall", "EnterMath",
-                "LoadSeg", "CallPackage", "NoProcedure"
+                "LoadSeg", "CallPackage", "NoProcedure", "ClockCommand", "SendClockByte", "ReceiveClockByte"
             ])
         ];
 
@@ -65,7 +66,7 @@ public sealed class MacPlusRomSourceManagerTests
         calls.UseDialogs();
         calls.UseScrap();
         calls.UseAccessories();
-        checker.Running.Should().Be(0);
+        checker.Unfinished.Distinct().Should().BeEmpty();
 
         // Nothing calls the one, and the other is for files that no program makes.
         names.Except(checker.Returned).Should().BeEquivalentTo("IsItemEnabled", "GetBufferedData");
@@ -77,12 +78,12 @@ public sealed class MacPlusRomSourceManagerTests
     [TestMethod]
     public void DriversKeepWhatTheirSourceSays()
     {
-        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacPlus);
 
         // Those left out wait with a timer's interrupt, or return to another place than they were called from.
         string[] names =
         [
-            .. s_drivers.SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps("PlusRom", module)).Except([
+            .. MacRomSources.Entries("macplus", s_drivers).Except([
                 "BeginScsiCall", "WaitWithTimer", "MoveHeads", "FindTrack0", "FindSpeeds"
             ])
         ];
@@ -98,6 +99,8 @@ public sealed class MacPlusRomSourceManagerTests
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.External.Insert((DiskCopyImage)machine.Bus.Drives.External.CreateBlank("800K", size: null));
         machine.Bus.HardDisks[0].Mount(machine.Bus.HardDisks[0].CreateBlank("MB", 1), "disk.hda", "HDA");
+        MacHardDisk20Slot hardDisk = machine.Bus.Drives.HardDisks[0];
+        hardDisk.Insert((MemoryBlockDevice)hardDisk.CreateBlank("MB", 1));
         checker.RunFor(6 * MacintoshMachine.ClocksPerSecond);
         MacManagerCalls calls = new(machine, checker);
         checker.Step();
@@ -105,15 +108,15 @@ public sealed class MacPlusRomSourceManagerTests
         calls.UseSound();
         calls.UseSerialPorts();
         calls.UseScsi(id: 0);
+        calls.UseHardDisk(drive: 3, (uint)hardDisk.BlockCount);
         calls.UseDisks();
-        checker.Running.Should().Be(0);
+        checker.Unfinished.Distinct().Should().BeEmpty();
 
-        // Nothing calls the first three. The printer's need a System file with a printer's driver, the cache is only
-        // given back when memory runs out, and the last three need a Hard Disk 20.
+        // Nothing calls the first three. The printer's need a System file with a printer's driver, and the cache is only
+        // given back when memory runs out.
         names.Except(checker.Returned).Should().BeEquivalentTo(
             "ScsiInstall", "GetControlLines", "WaitForFree",
             "UseVolume", "UseVolume::SetFirst", "FindPrinterEntry",
-            "GiveCacheBack", "FreeCache",
-            "PrepareTransfer", "ReceiveMessage", "SendMessage");
+            "GiveCacheBack", "FreeCache");
     }
 }

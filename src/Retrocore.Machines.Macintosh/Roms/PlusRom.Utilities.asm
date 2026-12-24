@@ -1,9 +1,9 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the Operating System's utilities ($40F72C-$40FEE3)
+;; Macintosh Plus and SE ROMs: the Operating System's utilities ($40F72C-$40FEE3 and $409B76-$40A3C9)
 ;;
 ;; The clock chip has the date and time, as the seconds since the start of 1904, and 20 bytes of settings, the parameter
-;; RAM, which a battery keeps. The ROM keeps a copy of both, at <Time> and <SPValid>. The Plus's chip has 256 bytes, of
-;; which the 20 are a part. The chip takes a byte at a time, by <ClockCommand>.
+;; RAM, which a battery keeps. The ROM keeps a copy of both, at <Time> and <SPValid>. These computers' chip has 256
+;; bytes, of which the 20 are a part. The chip takes a byte at a time, by <ClockCommand>.
 ;;
 ;; The rest compares strings, waits, and makes the application's heap zone. *Inside Macintosh*, Volumes II (INSIDEMAC2)
 ;; and III (INSIDEMAC3), describes the calls.
@@ -24,6 +24,12 @@ SETTINGS_GOOD = $A8
 
 ;; Of a command of the clock chip, set to read.
 CLOCK_READ = $80
+
+;; The bits of a command that tell a two-byte one.
+CLOCK_LONG_MASK = $78
+
+;; What those bits are in a two-byte command.
+CLOCK_LONG = $38
 
 ;; The command of the clock chip that tests it: a byte to write that has no effect.
 CLOCK_TEST = $31
@@ -89,7 +95,8 @@ APPLICATION_MASTER_POINTERS = 64
 
 ;; Mends the entries of the drivers whose <DeviceEntry::DRIVER> is a handle after the application's heap was emptied:
 ;; the RDrvrInstall trap, which only the system uses. A driver in that heap has gone, so its entry is cleared, but for
-;; its number and its storage. The others lose their window, and their storage if it is in that heap.
+;; its number and its storage, in the Macintosh SE the latter only if it isn't in that heap. The others lose their
+;; window, and their storage if it is in that heap.
 ;; Out: a7 = as it was
 ;; Keeps: d0-d7, a0-a6
 .proc RDrvrInstallRoutine
@@ -109,8 +116,13 @@ APPLICATION_MASTER_POINTERS = 64
     move.l [a1],d0
     beq Skip
     move.l [DeviceEntry::STORAGE,a1],d1
+    .if SE_ROM
+    bsr.w IsProgramRoutine
+    bne InSystemHeap
+    .else
     cmp.l [ApplZone].w,d0
     blt InSystemHeap
+    .endif
     moveq #DEVICE_ENTRY_BYTES - 1,d0
     movea.l a1,a0
     Clear:
@@ -119,13 +131,19 @@ APPLICATION_MASTER_POINTERS = 64
     bset #IN_HEAP_BIT,[DeviceEntry::STATE,a1]
     move.w d4,[DeviceEntry::REFERENCE,a1]
 
-    ; The windows have gone, and so has a driver's memory in the application's heap. An entry just cleared gets the old
-    ; handle back all the same, as it holds 0 here, which is below the heap.
+    ; The windows have gone, and so has a driver's memory in the application's heap. In the Macintosh Plus an
+    ; entry just cleared gets the old handle back all the same, as it holds 0 here, which is below the heap.
     InSystemHeap:
     clr.l [DeviceEntry::WINDOW,a1]
+    .if SE_ROM
+    move.l d1,d0
+    bsr.w IsProgramRoutine
+    bne SetStorage
+    .else
     move.l [DeviceEntry::STORAGE,a1],d0
     cmp.l [ApplZone].w,d0
     blt SetStorage
+    .endif
     moveq #0,d1
     SetStorage:
     move.l d1,[DeviceEntry::STORAGE,a1]
@@ -135,6 +153,13 @@ APPLICATION_MASTER_POINTERS = 64
     bne Next
     movem.l [a7]+,d0-d4/a0-a3
     rts
+    .if SE_ROM
+
+    ;; Does nothing: the routine of trap $A0BE, which isn't documented.
+    ;; Keeps: d0-d7, a0-a7
+    DoNothing:
+    rts
+    .endif
 .endproc
 
 ;; Copies bytes of the settings' copy: the routine of trap $A037, which isn't documented.
@@ -703,6 +728,91 @@ OpenClock:
     bra Return
 .endproc
 
+.if SE_ROM
+;; Sends the clock chip a command, and its data or reads its answer. A command with $38 in its bits 3 to 6 is two
+;; bytes long, for the newer chip's further memory. Leaves the interrupts of levels 1 to 3 held off.
+;; In: d1 = the command, whose bit 7 says to read, d2 = the data to write, a5 = where to return to
+;; Out: d2 = the data read
+;; Keeps: d0, d7, a0, a2-a5, a7
+.proc ClockCommand
+    ori #INTERRUPTS_HELD,sr
+    movea.l #ViaBase,a1
+    move.b [a1],d3
+    moveq #PortB::CLOCK_SHIFT_BIT,d4
+    andi.b #~(1 << PortB::CLOCK_SHIFT_BIT | 1 << PortB::CLOCK_ENABLE_BIT),d3
+    move.w d1,d6
+
+    ; A two-byte command's low byte goes first.
+    andi.w #CLOCK_LONG_MASK,d6
+    cmpi.w #CLOCK_LONG,d6
+    bne OneByte
+    move.w d1,d6
+    lea [FirstByteSent,pc],a6
+    jmp [SendClockByte,pc]
+    FirstByteSent:
+    lsr.w #8,d1
+    tst.b d6
+    bra Direction
+    OneByte:
+    tst.b d1
+    Direction:
+    bmi Read
+    lea [CommandSent,pc],a6
+    jmp [SendClockByte,pc]
+    CommandSent:
+    move.w d2,d1
+    lea [DataSent,pc],a6
+    jmp [SendClockByte,pc]
+    DataSent:
+    bra Done
+    Read:
+    lea [ReadCommandSent,pc],a6
+    jmp [SendClockByte,pc]
+    ReadCommandSent:
+    lea [Done,pc],a6
+    jmp [ReceiveClockByte,pc]
+    Done:
+    bset #PortB::CLOCK_ENABLE_BIT,[a1]
+    jmp [a5]
+.endproc
+
+;; Shifts a byte out to the clock chip, high bit first.
+;; In: d1 = the byte, d3 = port B with the chip selected, d4 = <PortB::CLOCK_SHIFT_BIT>, a1 = <ViaBase>, a6 = where to
+;; return to
+;; Keeps: d0, d2, d4, d6, d7, a0-a7
+.proc SendClockByte
+    moveq #8 - 1,d5
+    NextBit:
+    ror.b #1,d3
+    roxl.b #1,d1
+    roxl.b #1,d3
+    move.b d3,[a1]
+    bset d4,[a1]
+    dbf d5,NextBit
+    jmp [a6]
+.endproc
+
+;; Shifts a byte in from the clock chip, high bit first.
+;; In: d3 = port B with the chip selected, a1 = <ViaBase>, a6 = where to return to
+;; Out: d2 = the byte
+;; Keeps: d0, d3, d6, d7, a0-a7
+.proc ReceiveClockByte
+    moveq #8 - 1,d5
+    bclr #PortB::CLOCK_DATA_BIT,[Via::DIRECTION_B,a1]
+    move.b d3,d4
+    bset #PortB::CLOCK_SHIFT_BIT,d4
+    NextBit:
+    move.b d3,[a1]
+    move.b d4,[a1]
+    move.b [a1],d1
+    lsr.b #1,d1
+    roxl.b #1,d2
+    dbf d5,NextBit
+    bset #PortB::CLOCK_DATA_BIT,[Via::DIRECTION_B,a1]
+    jmp [a6]
+.endproc
+.endif
+
 ;; Moves the start of the application's heap zone, and makes the zone anew: the SetAppBase trap. The system's zone gets
 ;; the memory before it.
 ;; In: a0 = the start. If it isn't above where the application's zone starts, that stays.
@@ -710,6 +820,12 @@ OpenClock:
 .proc SetAppBaseRoutine
     movem.l d3/a2-a6,-[a7]
     movea.l [SysZone].w,a6
+    .if SE_ROM
+    move.l a0,d0
+    addq.l #3,d0
+    andi.w #$FFFC,d0
+    movea.l d0,a0
+    .endif
     suba.w #HEAP_END_BYTES,a0
     cmpa.l [a6],a0
     bls MakeZone

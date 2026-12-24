@@ -19,6 +19,7 @@ public interface ISectorVolume : IMediaVolume
     ///  Gets what has each sector, as far as the directory and the files' own lists can be followed.
     /// </summary>
     /// <returns>The map.</returns>
+    /// <exception cref="InvalidDataException">The image does not have a table that the map is made from.</exception>
     SectorMap Map();
 
     /// <summary>

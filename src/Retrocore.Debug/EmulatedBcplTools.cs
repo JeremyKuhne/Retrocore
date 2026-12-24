@@ -42,6 +42,7 @@ internal static partial class EmulatedBcplTools
     ///  The paths of its sources, assembly's (<c>.asm</c>) among them, and of any compiled (<c>.br</c>) files, in the
     ///  order the loader takes them. It starts in the first, which can't be assembly.
     /// </param>
+    /// <param name="lines">Whether to find which source line the code is for, for a debugger.</param>
     /// <param name="poll">Runs now and then on the way, and throws to stop.</param>
     /// <returns>The program, or its errors.</returns>
     /// <exception cref="ArgumentException">
@@ -50,7 +51,12 @@ internal static partial class EmulatedBcplTools
     /// <exception cref="InvalidDataException">The pack doesn't have what it needs, or never starts.</exception>
     /// <exception cref="IOException">A file doesn't read, or the pack has no room.</exception>
     /// <exception cref="TimeoutException">A tool never finished.</exception>
-    internal static BcplProgram Build(byte[] pack, string name, IReadOnlyList<string> files, Action? poll = null)
+    internal static BcplProgram Build(
+        byte[] pack,
+        string name,
+        IReadOnlyList<string> files,
+        bool lines = false,
+        Action? poll = null)
     {
         IEditableVolume volume = EmulatedAltoExecutive.Volume(pack);
         if (s_taken.Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -111,6 +117,7 @@ internal static partial class EmulatedBcplTools
         {
             pack = Remove(pack, Path.ChangeExtension(source, ".BR"));
             pack = Remove(pack, Listing(source));
+            pack = Remove(pack, AssemblyListing(source));
         }
 
         foreach (string extension in (string[])[".RUN", ".BS", ".SYMS"])
@@ -118,8 +125,18 @@ internal static partial class EmulatedBcplTools
             pack = Remove(pack, name + extension);
         }
 
-        if (translated.Length != 0) { pack = Translate(pack, translated, sources, errors, poll); }
+        Dictionary<string, string>? listings = lines ? [with(StringComparer.OrdinalIgnoreCase)] : null;
+        pack = Translate(pack, translated, sources, errors, listings, poll);
         if (errors.Count != 0) { return Failed(errors); }
+
+        Dictionary<string, BcplCode> code = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string source, string listing) in listings ?? [])
+        {
+            string path = sources[source];
+            code[Path.ChangeExtension(source, ".BR")] = IsAssembly(source)
+                ? new(AltoAssemblyListing.Read(listing, path, (from, line) => Gotten(from, line, assembly: true)), [])
+                : BcplListing.Read(listing, BcplListing.Lines(path, (from, line) => Gotten(from, line, assembly: false)));
+        }
 
         string stemsInOrder = string.Join(' ', files.Select(Path.GetFileNameWithoutExtension));
         volume = EmulatedAltoExecutive.Volume(RunImage(pack, [$"BLDR/L/V/F {name}/S {stemsInOrder}"], poll));
@@ -144,7 +161,24 @@ internal static partial class EmulatedBcplTools
             if (Has(volume, file)) { made[file] = volume.Read(file); }
         }
 
-        return new(made, []);
+        return new(made, []) { Code = code };
+
+        // The files that a line gets, on the host or on the pack.
+        IEnumerable<(string Name, string? Path, string[] Text)> Gotten(string? path, string line, bool assembly)
+        {
+            foreach (string file in Gets(line, assembly))
+            {
+                if (path is not null && Beside(path, file) is { } beside)
+                {
+                    yield return (file, beside, File.ReadAllLines(beside));
+                }
+                else if (Has(volume, file))
+                {
+                    string[] text = Text(volume.Read(file)).Split('\n');
+                    yield return (file, null, text[^1].Length == 0 ? text[..^1] : text);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -281,52 +315,81 @@ internal static partial class EmulatedBcplTools
     }
 
     // Compiles and assembles the sources, adding what is wrong with them to the errors, and gives the pack with the
-    // compiled files.
+    // compiled files. Their listings go in listings, or they make none where that is null.
     private static byte[] Translate(
         byte[] pack,
         string[] translated,
         Dictionary<string, string> sources,
         List<BcplError> errors,
+        Dictionary<string, string>? listings,
         Action? poll)
     {
-        // The compiler goes first: an assembler that stops early can lose the commands after it.
-        string[] ordered = [.. translated.OrderBy(IsAssembly)];
-        byte[] compiled = RunImage(
-            pack,
-            [.. ordered.Select(source => IsAssembly(source) ? $"ASM/E {source}" : $"BCPL/F {source}")],
-            poll);
-
-        IEditableVolume volume = EmulatedAltoExecutive.Volume(compiled);
-        bool stopped = false;
-        foreach (string source in ordered)
+        // A tool that stops without an error in what it writes keeps the ones after it from running: an assembler that
+        // finds too many levels of .GET, or a compiler that has filled the pack, as listings can. So what is done is
+        // kept, without the listings, and the rest runs again.
+        string[] waiting = translated;
+        string? unlisted = null;
+        while (waiting.Length != 0)
         {
-            string listing = Has(volume, Listing(source)) ? Text(volume.Read(Listing(source))) : "";
-            BcplError[] found = IsAssembly(source)
-                ? [.. AssemblerErrors(listing, sources)]
-                : [.. CompilerErrors(listing, source, sources, Lines)];
+            byte[] image = RunImage(pack, [.. waiting.Select(Command)], poll);
+            IEditableVolume volume = EmulatedAltoExecutive.Volume(image);
+            int done = 0;
+            foreach (string source in waiting)
+            {
+                string listing = Has(volume, Listing(source)) ? Text(volume.Read(Listing(source))) : "";
+                BcplError[] found = IsAssembly(source)
+                    ? [.. AssemblerErrors(listing, sources)]
+                    : [.. CompilerErrors(listing, source, sources, name => Lines(volume, name))];
 
-            errors.AddRange(found);
-            if (found.Length != 0 || stopped) { continue; }
+                errors.AddRange(found);
+                string code = Path.ChangeExtension(source, ".BR");
+                if (found.Length == 0)
+                {
+                    byte[] compiled = Has(volume, code) ? volume.Read(code) : [];
+                    if (IsAssembly(source) ? !Assembled(listing) : compiled.Length == 0) { break; }
+                    pack = Put(pack, code, compiled);
+                    if (IsAssembly(source))
+                    {
+                        listing = Has(volume, AssemblyListing(source)) ? Text(volume.Read(AssemblyListing(source))) : "";
+                    }
 
-            // A tool that stops without an error in the listing, such as for want of room, leaves no code, and may keep
-            // the ones after it from running.
-            string code = Path.ChangeExtension(source, ".BR");
-            bool finished = IsAssembly(source)
-                ? Assembled(listing)
-                : Has(volume, code) && volume.Read(code).Length != 0;
+                    listings?.Add(source, listing);
+                }
 
-            if (finished) { continue; }
-            string why = IsAssembly(source)
-                ? "The assembler stopped without saying why. It does with more than three levels of .GET."
-                : "The compiler stopped without saying why.";
+                done++;
+            }
 
-            errors.Add(new(sources[source], Line: null, why));
-            stopped = true;
+            if (done == 0 && listings is not null && unlisted != waiting[0])
+            {
+                // Its listing alone may be more than the pack has room for.
+                unlisted = waiting[0];
+                continue;
+            }
+
+            if (done == 0)
+            {
+                string why = IsAssembly(waiting[0])
+                    ? "The assembler stopped without saying why. It does with more than three levels of .GET."
+                    : "The compiler stopped without saying why.";
+
+                errors.Add(new(sources[waiting[0]], Line: null, why));
+                done = 1;
+            }
+
+            waiting = waiting[done..];
         }
 
-        return compiled;
+        return pack;
 
-        string[] Lines(string name)
+        string Command(string source)
+        {
+            bool listed = listings is not null && source != unlisted;
+            return IsAssembly(source)
+                ? $"ASM/E{(listed ? "/L" : "")} {source}"
+                : $"BCPL/F{(listed ? "/A" : "")} {source}";
+        }
+
+        string[] Lines(IEditableVolume volume, string name)
         {
             if (sources.TryGetValue(name, out string? path)) { return File.ReadAllLines(path); }
             return Has(volume, name) ? Text(volume.Read(name)).Split('\n') : [];
@@ -354,13 +417,8 @@ internal static partial class EmulatedBcplTools
             string[] lines = File.ReadAllLines(path);
             for (int line = 0; line < lines.Length; line++)
             {
-                MatchCollection matches = assembly
-                    ? AssemblyGet().Matches(AssemblyComment().Replace(lines[line], ""))
-                    : Get().Matches(Comment().Replace(lines[line], ""));
-
-                foreach (Match match in matches)
+                foreach (string name in Gets(lines[line], assembly))
                 {
-                    string name = match.Groups["name"].Value;
                     string? beside = Beside(path, name);
                     gets.Add((path, line + 1, name, beside));
                     if (beside is not null && sources.TryAdd(name, beside))
@@ -386,6 +444,16 @@ internal static partial class EmulatedBcplTools
         }
 
         return sources;
+    }
+
+    // The names of the files a source's line gets.
+    private static IEnumerable<string> Gets(string line, bool assembly)
+    {
+        MatchCollection matches = assembly
+            ? AssemblyGet().Matches(AssemblyComment().Replace(line, ""))
+            : Get().Matches(Comment().Replace(line, ""));
+
+        return matches.Select(match => match.Groups["name"].Value);
     }
 
     private static byte[] RunImage(byte[] pack, IReadOnlyList<string> commands, Action? poll)

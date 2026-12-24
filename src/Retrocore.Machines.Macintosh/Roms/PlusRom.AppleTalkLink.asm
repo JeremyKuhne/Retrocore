@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: AppleTalk's packets on the line ($41A992-$41AE6D)
+;; Macintosh Plus and SE ROMs: AppleTalk's packets on the line ($41A992-$41AE6D and $4334F2-$433B33)
 ;;
 ;; The AppleTalk Link Access Protocol, on the SCC's channel B: the port sends and receives frames of SDLC, with a clock
 ;; in the data (FM0), 230,400 bits a second.
@@ -60,19 +60,17 @@ SCC_FORGET_ERRORS = $30
 SCC_START_CHECKSUM = $80
 SCC_END_WITH_CHECKSUM = $C0
 
-;; Writes an SCC register's setting for <WriteScc>.
-;; Parameters:
-;;   register = the register's number
-;;   value = what to write to it
-.macro SccPair register, value
-    .byte value, register
-.endmacro
-
 ;; How often a packet can find the line busy, and how often it can meet another or get no answer.
 LINE_TRIES = 32
+.if SE_ROM
+
+;; The least <MppVariable::QUIET_WAIT>, of a processor twice as fast, with which a packet to all waits twice.
+LONG_QUIET_WAIT = 114
+.endif
 
 ;; Sends a packet when the line is free. It returns to its caller's caller, and to its caller when the packet is sent,
-;; or can't be.
+;; or can't be. In the Macintosh SE, with `MppVariable::SELF_SEND` set, a packet for this computer goes to its own
+;; routine for the packet's type instead, and one for all to both.
 ;; In: a1 = the packet's parts, a2 = <MppVariable>, d2 = the node that it goes to, or $FF for all, a byte
 ;; Out: d0 = 0, or <ERROR_LINE_BUSY>, a word, d1-d3, a0-a1, a3 = changed
 .proc SendPacket
@@ -84,10 +82,118 @@ LINE_TRIES = 32
     ble NoHook
     movea.l d3,a3
     jsr [a3]
+    NoHook:
+    .if SE_ROM
+    tst.b [MppVariable::SELF_SEND,a2]
+    beq.w OnTheLine
+    tst.b [MppVariable::TRYING,a2]
+    bne CheckNode
+    cmp.b [a2],d2
+    beq ToItself
+    cmpi.b #$FF,d2
+    CheckNode:
+    bne.w OnTheLine
 
+    ; The packet is for this computer, or it too: it is handed to the routine for its type, as if it came.
+    ToItself:
+    movem.l d2/a1-a2/a4-a5,-[a7]
+    move sr,-[a7]
+    lea [MppVariable::TO,a2],a3
+    moveq #MppVariable::CHECKSUM - MppVariable::TO,d3
+    suba.l a0,a0
+    move #APPLETALK_HELD,sr
+    bsr ReadOwnPacket::CopyParts
+    move.b [a2],[MppVariable::FROM,a2]
+    moveq #TYPE_PLACES - 1,d2
+    move.b [MppVariable::TYPE,a2],d0
+    move.w [MppVariable::LENGTH,a2],d1
+    andi.w #DATAGRAM_LENGTH_MASK,d1
+    subq.w #2,d1
+    NextType:
+    cmp.b [MppVariable::TYPES,a2,d2.w],d0
+    dbeq d2,NextType
+    bne Handed
+    lsl.w #2,d2
+    movea.l [MppVariable::TYPE_ROUTINES,a2,d2.w],a5
+    lea [ReadOwnPacket,pc],a4
+    jsr [a5]
+    Handed:
+    move [a7]+,sr
+    movem.l [a7]+,d2/a1-a2/a4-a5
+    cmpi.b #$FF,d2
+    beq OnTheLine
+    movea.l [MppVariable::CALLER,a2],a0
+    moveq #0,d0
+    jmp [a0]
+    .endif
+.endproc
+.if SE_ROM
+
+;; The two routines that a type's routine and a socket's listener get in A4 for a packet of this computer's own, as
+;; <PacketRoutines> for others: the first reads some bytes, and the second, at <REST_OF_PACKET>, the rest.
+;; In: a0 = how much of the part at A1 has been read, a1 = the packet's part that is read, a3 = where to, d1 = how many
+;;   bytes there are, a word, d3 = for the first, how many to read, and for the second, how many there is room for, a
+;;   word
+;; Out: d0 = 0, or -4 if there aren't as many, with the flags for it, a0-a1, a3 = after them, d1 = for the first, how
+;;   many are left, d3 = for the second, how much room is left, a word, or below 0 if there wasn't enough
+;; Keeps: d2, d4-d7, a2, a4-a7
+.proc ReadOwnPacket
+    bra Some
+    tst.w d3
+    beq RestRead
+    sub.w d3,d1
+    bsr CopyParts
+    RestRead:
+    move.w d1,d3
+    neg.w d3
+    moveq #0,d0
+    rts
+    Some:
+    sub.w d3,d1
+    bsr CopyParts
+    beq Done
+    moveq #-4,d0
+    Done:
+    rts
+
+    ;; Copies bytes from a packet's parts, each a word for its length and its address, with a word of 0 after them.
+    ;; In: a1 = the part, a0 = how much of it has been copied, a3 = where to, d3 = how many bytes, a word
+    ;; Out: d0 = how many weren't there, a word, with the flags for it, d3 = the same, a0-a1, a3 = after them
+    ;; Keeps: d1-d2, d4-d7, a2, a4-a7
+    CopyParts:
+    moveq #0,d0
+    move.w [a1],d0
+    sub.w a0,d0
+    bne HasSome
+    addq.w #6,a1
+    suba.l a0,a0
+    move.w [a1],d0
+    beq NoMore
+    HasSome:
+    cmp.w d0,d3
+    bcc SizeKnown
+    move.w d3,d0
+    SizeKnown:
+    movem.l d0/a0-a1,-[a7]
+    adda.l [2,a1],a0
+    movea.l a3,a1
+    Trap BlockMove
+    movem.l [a7]+,d0/a0-a1
+    adda.w d0,a0
+    adda.w d0,a3
+    sub.w d0,d3
+    bne CopyParts
+    NoMore:
+    move.w d3,d0
+    rts
+.endproc
+.endif
+
+;; Sends a packet to the line: the rest of <SendPacket>.
+;; In: a2 = <MppVariable>, d2 = the node that it goes to, a byte
+.proc OnTheLine
     ; The longest wait doubles if more than two of the last 8 packets met another, and is halved if fewer than two had
     ; to wait.
-    NoHook:
     move.b d2,[MppVariable::SEND_TO,a2]
     lea [MppVariable::NEXT_WAIT_MASK,a2],a3
     move.b [a3]+,d3
@@ -194,6 +300,9 @@ LINE_TRIES = 32
     bra NoError
     CheckAnswer:
     tst.b [MppVariable::CLEAR_TO_SEND,a2]
+    .if SE_ROM
+    st [MppVariable::CLEAR_TO_SEND,a2]
+    .endif
     beq Collided
     bra SendIt
 
@@ -201,18 +310,40 @@ LINE_TRIES = 32
     ;; Out: zero = set if there is a frame on the line, d1 = -1, a word
     ;; Keeps: d0, d2-d7, a0-a7
     WaitABit:
+    .if SE_ROM
+    move.w [MppVariable::QUIET_WAIT,a2],d1
+    bra ToTurns
+    .else
     moveq #$3C,d1
+    .endif
     NextTurn:
     dbf d1,NextTurn
+    .if SE_ROM
+    bra Waited
+
+    ; Jumps back here only to take time.
+    ToTurns:
+    bra NextTurn
+    Waited:
+    .endif
     btst #SCC_HUNTING_BIT,[a0]
     rts
     ToAll:
+    .if SE_ROM
+    bsr WaitABit
+    beq Collided
+    cmpi.w #LONG_QUIET_WAIT,[MppVariable::QUIET_WAIT,a2]
+    bcs SendIt
+    .endif
     bsr WaitABit
     beq Collided
     SendIt:
     bsr.w SendFrame
     NoError:
     moveq #0,d0
+    .if SE_ROM
+    addq.l #1,[MppVariable::SENT,a2]
+    .endif
     End:
     move [a7]+,sr
     movea.l [MppVariable::CALLER,a2],a0
@@ -220,6 +351,9 @@ LINE_TRIES = 32
 
     ; The other's packet was there at the same time, or it didn't answer.
     Collided:
+    .if SE_ROM
+    addq.l #1,[MppVariable::MET,a2]
+    .endif
     move [a7],sr
     bset #0,[MppVariable::COLLISIONS,a2]
     move.b [MppVariable::WAIT_MASK,a2],d0
@@ -236,6 +370,9 @@ LINE_TRIES = 32
     sub.w d0,d3
     subq.w #4,d3
     blt WaitForEnd
+    .if SE_ROM
+    addq.l #1,[MppVariable::WAITED,a2]
+    .endif
     moveq #ERROR_LINE_BUSY,d0
     subq.b #1,[MppVariable::DEFERRALS_LEFT,a2]
     beq End
@@ -252,7 +389,7 @@ LINE_TRIES = 32
     rts
 .endproc
 
-;; Channel B's routine for its lines: the packet's end that <WaitForLine> waits for, or the mouse.
+;; Channel B's routine for its lines: the packet's end that <WaitForLine> waits for, or in the Macintosh Plus the mouse.
 ;; In: d1 = which lines have changed, a byte, a0-a1 = the SCC
 .proc LineChanged
     movea.l [ABusVars].w,a2
@@ -289,6 +426,9 @@ LINE_TRIES = 32
     movem.l [SCCRd].w,a0-a1
     move #APPLETALK_HELD,sr
     bsr.w EndPacket::ResetReceiver
+    .if SE_ROM
+    addq.l #1,[MppVariable::STUCK,a2]
+    .endif
     bra LineChanged::Retry
 .endproc
 
@@ -297,7 +437,11 @@ LINE_TRIES = 32
 ;; Keeps: d4-d7, a0-a2, a4-a7
 .proc PollPacket
     movem.l a0-a2,-[a7]
+    .if SE_ROM
+    move.w [MppVariable::ANSWER_WAIT,a2],d1
+    .else
     moveq #$7D,d1
+    .endif
     NextTurn:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d1,NextTurn
@@ -330,11 +474,15 @@ SenderStart:
     SccWrite SCC_RECEIVER, RECEIVER_OFF
 
 ;; Sends a byte as soon as the SCC can take it.
-;; In: a0-a1 = the SCC, d3 = the byte, a byte
+;; In: a0-a1 = the SCC, d3 = the byte, a byte, in the Macintosh SE a2 = <MppVariable>
 ;; Out: d1 = -1 if it couldn't be sent, else 0 or more, a word, with the flags for it
 ;; Keeps: d0, d2-d7, a0-a7
 .proc SendLinkByte
+    .if SE_ROM
+    move.w [MppVariable::SEND_WAIT,a2],d1
+    .else
     moveq #$1E,d1
+    .endif
     NextTurn:
     btst #SCC_SEND_READY_BIT,[a0]
     dbne d1,NextTurn
@@ -346,14 +494,18 @@ SenderStart:
 .endproc
 
 ;; Turns the sender on, and waits until the frame's start is on the line.
-;; In: a0-a1 = the SCC
+;; In: a0-a1 = the SCC, in the Macintosh SE a2 = <MppVariable>
 ;; Out: d3, a3 = changed
 ;; Keeps: d0-d2, d4-d7, a0-a2, a4-a7
 .proc StartSender
     lea [SenderStart,pc],a3
     moveq #4,d3
     bsr.w EndFrame::WriteRegisters
+    .if SE_ROM
+    move.w [MppVariable::START_WAIT,a2],d3
+    .else
     moveq #$28,d3
+    .endif
     NextTurn:
     dbf d3,NextTurn
     move.b #SCC_START_CHECKSUM,[a1]
@@ -381,12 +533,20 @@ SenderStart:
     subq.w #1,d3
     move.b [a2],[a3] ; The node that sends it.
     NextByte:
+    .if SE_ROM
+    move.w [MppVariable::SEND_WAIT,a2],d0
+    .else
     moveq #$1E,d0
+    .endif
     NextTurn:
     btst #SCC_SEND_READY_BIT,[a0]
     dbne d0,NextTurn
     bne Ready
+    .if SE_ROM
+    bsr.w EndFrame::StopSender
+    .else
     bsr EndFrame::StopSender
+    .endif
     bra GiveCharacters
     Ready:
     move.b [a3]+,[SCC_DATA,a1]
@@ -425,10 +585,18 @@ SenderStart:
     move.b d2,[SCC_DATA,a1]
     move.b [a2],d3
     bsr.w SendLinkByte
+    .if SE_ROM
+    bmi EndFrame::StopSender
+    .else
     beq EndFrame::StopSender
+    .endif
     move.b d0,d3
     bsr.w SendLinkByte
+    .if SE_ROM
+    bmi EndFrame::StopSender
+    .else
     beq EndFrame::StopSender
+    .endif
 .endproc
 
 ;; Ends a frame that is sent: the checksum, the end, and a while of ones, by which the others see that it is over.
@@ -447,7 +615,11 @@ SenderStart:
     move.b #SCC_SENDER,[a1]
     moveq #0,d3
     move.b #SENDER_DRIVES,[a1]
+    .if SE_ROM
+    move.w [MppVariable::END_WAIT,a2],d3
+    .else
     move.b [MppVariable::END_WAIT,a2],d3
+    .endif
     NextTurn:
     dbf d3,NextTurn
 
@@ -469,6 +641,9 @@ SenderStart:
 ;; In: a0-a1 = the SCC
 .proc PacketComes
     movea.l [ABusVars].w,a2
+    .if SE_ROM
+    addq.l #1,[MppVariable::STARTED,a2]
+    .endif
 
     ;; Takes a packet whose first byte has come: does what a short packet asks for, or calls the routine for the
     ;; packet's type.
@@ -476,7 +651,12 @@ SenderStart:
     TakeIt:
     lea [MppVariable::TO,a2],a3
     move.b [SCC_DATA,a0],[a3]+
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d1
+    add.w d1,d1
+    .else
     moveq #$28,d1
+    .endif
     NextTurn:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d1,NextTurn
@@ -496,7 +676,12 @@ SenderStart:
     lsl.w #2,d2
 
     ; D2 becomes negative if there is no routine. The length is two bits of the first byte, and the second.
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d0
+    add.w d0,d0
+    .else
     moveq #$28,d0
+    .endif
     NextTurn3:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d0,NextTurn3
@@ -510,27 +695,44 @@ SenderStart:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d0,NextTurn4
     CheckTime:
+    .if SE_ROM
+    beq.w BrokenOff
+    .else
     beq BadPacket
+    .endif
     move.b [SCC_DATA,a0],d1
     move.b d1,[a3]+
     subq.w #2,d1 ; What is left without the length's own two bytes.
     tst.w d2
     bmi NoRoutine
     movea.l [MppVariable::TYPE_ROUTINES,a2,d2.w],a5
+    .if SE_ROM
+    lea [PacketRoutines::Both,pc],a4
+    .else
     lea [PacketRoutines,pc],a4
+    .endif
     jmp [a5]
     NoRoutine:
     move.b #SCC_BYTE_STATUS,[a1]
     moveq #SCC_ENDED_OR_OVERRUN - 256,d0
     and.b [a0],d0
+    .if SE_ROM
+    bne.w EndPacket::HasEnded
+    addq.l #1,[MppVariable::WITHOUT_ROUTINE,a2]
+    .else
     bne.w EndPacket::Failed
+    .endif
     clr.w d3
     bra.w ReadRest
     ShortPacket:
     moveq #$7F,d2
     and.b d0,d2
     cmpi.b #LinkType::CLEAR_TO_SEND & $7F,d2
+    .if SE_ROM
+    bgt WrongType
+    .else
     bgt BadPacket
+    .endif
     bsr EndPacket
     bne Done
     cmpi.b #$FF,[MppVariable::TO,a2]
@@ -546,6 +748,12 @@ SenderStart:
     beq Enquiry
     subq.b #LinkType::REQUEST_TO_SEND - LinkType::ENQUIRY,d2
     beq CheckRequest
+    .if SE_ROM
+    tst.b [MppVariable::CLEAR_TO_SEND,a2]
+    beq AnswerCounted
+    addq.l #1,[MppVariable::SECOND_ANSWER,a2]
+    AnswerCounted:
+    .endif
     subq.b #1,d2
     seq [MppVariable::CLEAR_TO_SEND,a2]
     rts
@@ -554,18 +762,43 @@ SenderStart:
     CheckRequest:
     tst.b d1
     bne TakeNext
+    .if SE_ROM
+    move.w [MppVariable::REPLY_WAIT,a2],d0
+    .else
     moveq #$14,d0
+    .endif
     NextWait:
     dbf d0,NextWait
     moveq #LinkType::CLEAR_TO_SEND - 256,d0
     bsr Answer
     TakeNext:
+    .if SE_ROM
+    move.w [MppVariable::PACKET_WAIT,a2],d1
+    NextLook:
+    btst #SCC_RECEIVED_BIT,[a0]
+    dbne d1,NextLook
+    bne.w TakeIt
+    addq.l #1,[MppVariable::NOTHING_CAME,a2]
+    rts
+    .else
     bra.w PollPacket
+    .endif
     Enquiry:
     moveq #LinkType::ACKNOWLEDGE - 256,d0
     Answer:
     move.b [MppVariable::FROM,a2],d2
     bra.w SendShortPacket
+    .if SE_ROM
+
+    ; Nothing gets here.
+    addq.l #1,[MppVariable::WITHOUT_ROUTINE,a2]
+    bra BadPacket
+    WrongType:
+    addq.l #1,[MppVariable::WRONG_TYPE,a2]
+    bra BadPacket
+    BrokenOff:
+    addq.l #1,[MppVariable::BROKEN_OFF,a2]
+    .endif
 .endproc
 
 ;; Channel B's routine for a frame's end or an error, and for a packet that can't be used: gets the receiver ready for
@@ -583,7 +816,11 @@ SenderStart:
 ;; Keeps: d2-d7, a0-a7
 .proc EndPacket
     clr.w d0
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d1
+    .else
     moveq #$10,d1
+    .endif
     NextTurn:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d1,NextTurn
@@ -591,7 +828,11 @@ SenderStart:
     bsr ByteStatus
     bmi Failed
     tst.b [SCC_DATA,a0]
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d1
+    .else
     moveq #$10,d1
+    .endif
     NextTurn2:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d1,NextTurn2
@@ -640,23 +881,53 @@ SenderStart:
     nop
     move.b [a0],d1
     rts
+    .if SE_ROM
+
+    ; For <PacketComes>, with the status in D0.
+    HasEnded:
+    move.b d0,d1
+    moveq #0,d0
+    .endif
     Failed:
     btst #SCC_OVERRUN_BIT,d1
     bne Lost
+    .if SE_ROM
+    addq.l #1,[MppVariable::WRONG_LENGTH,a2]
+    moveq #-4,d0
+    bra ResetReceiver
+    TooShort:
+    addq.l #1,[MppVariable::BROKEN_OFF,a2]
+    moveq #-3,d0
+    bra ResetReceiver
+    BadChecksum:
+    addq.l #1,[MppVariable::WRONG_CHECKSUM,a2]
+    moveq #-2,d0
+    bra ResetReceiver
+    Lost:
+    addq.l #1,[MppVariable::LOST,a2]
+    .endif
     moveq #-1,d0
+    .if SE_ROM = 0
     TooShort:
     subq.w #1,d0
     BadChecksum:
     subq.w #1,d0
     Lost:
     subq.w #1,d0
+    .endif
     bra ResetReceiver
 .endproc
 
 ;; The two routines that a type's routine and a socket's listener get in A4: the first branches to <ReadBytes>, and the
 ;; second, at <REST_OF_PACKET>, is <ReadRest>.
 .proc PacketRoutines
+    .if SE_ROM
+    bra.w ReadBytes
+    Both:
+    bra PacketRoutines
+    .else
     bra ReadBytes
+    .endif
 .endproc
 
 ;; Reads the rest of a packet, and ends it.
@@ -670,7 +941,11 @@ SenderStart:
     movea.l [MppVariable::PORT_A,a2],a5
     movea.l a7,a4
     NextByte:
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d0
+    .else
     moveq #$10,d0
+    .endif
     subq.w #1,d1
     bmi AllRead
     NextTurn:
@@ -706,6 +981,12 @@ SenderStart:
     End:
     movem.l [MppVariable::SAVED_A4,a2],a4-a5
     tst.w d0
+    .if SE_ROM
+    bne NotTaken
+    addq.l #1,[MppVariable::TAKEN,a2]
+    NotTaken:
+    tst.w d0
+    .endif
     Done:
     rts
 .endproc
@@ -718,7 +999,11 @@ SenderStart:
 .proc ReadBytes
     sub.w d3,d1
     NextByte:
+    .if SE_ROM
+    move.w [MppVariable::RECEIVE_WAIT,a2],d0
+    .else
     moveq #$10,d0
+    .endif
     NextTurn:
     btst #SCC_RECEIVED_BIT,[a0]
     dbne d0,NextTurn
@@ -731,12 +1016,21 @@ SenderStart:
     and.b [a0],d0
     beq ReadRest::Done
     bmi Ended
+    .if SE_ROM
+    addq.l #1,[MppVariable::LOST,a2]
+    .endif
     moveq #-1,d0
     bra Failed
     TooShort:
+    .if SE_ROM
+    addq.l #1,[MppVariable::BROKEN_OFF,a2]
+    .endif
     moveq #-3,d0
     bra Failed
     Ended:
+    .if SE_ROM
+    addq.l #1,[MppVariable::WRONG_LENGTH,a2]
+    .endif
     moveq #-4,d0
     Failed:
     bsr.w EndPacket::ResetReceiver

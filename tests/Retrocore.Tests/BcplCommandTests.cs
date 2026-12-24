@@ -145,15 +145,160 @@ public class BcplCommandTests
         client.Event("stopped").String("reason").Should().Be("step");
         Names().Should().Equal(["Add", "Main"], "its name stands for the code after it too");
 
+        string? assembly = files[1]?.GetValue<string>();
+        Place().Should().Be((assembly, 7));
+        Break(new JsonObject { ["line"] = 10 });
+        client.Request("continue", new() { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        Place().Should().Be((assembly, 10));
+        Break();
+
         // The next call of it finds 1 in the sum, a word whose address the map's static gives.
         client.Request("continue", new() { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("function breakpoint");
         client.Request("evaluate", new() { ["expression"] = "[Total] * 256 + [Total + 1]" }).String("result")
             .Should().Be("$1 (1)");
 
+        void Break(params JsonNode[] breakpoints)
+        {
+            JsonObject arguments = new()
+            {
+                ["source"] = new JsonObject { ["path"] = assembly },
+                ["breakpoints"] = new JsonArray(breakpoints)
+            };
+
+            client.Request("setBreakpoints", arguments);
+        }
+
+        (string? Path, int? Line) Place()
+        {
+            JsonNode? frame = client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"]?[0];
+            return (frame?["source"]?["path"]?.GetValue<string>(), frame?["line"]?.GetValue<int>());
+        }
+
         IEnumerable<string?> Names() =>
             (client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [])
                 .Select(frame => frame?["name"]?.GetValue<string>());
+    }
+
+    /// <summary>
+    ///  A launch stops at the lines of the sources and steps through them, into a file that one gets too.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchStepsThroughTheSources()
+    {
+        string main = Write("lines.bcpl", """
+            // What it adds is in the file it gets.
+            external [ Main; Ws; Add ]
+
+            let Main() be
+            [
+              let sum = 0
+              // The same line is here twice.
+              sum = Add(sum, 5)
+              sum = Add(sum, 5)
+
+              test sum eq 10
+                ifso Ws("ten")
+                ifnot Ws("no")
+              [ ] repeat
+            ]
+
+            get "adds.d"
+            """);
+
+        string adds = Write("adds.d", "// Adds.\nand Add(a, b) = valof\n[\n  let c = a + b\n  resultis c\n]\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(AltoDiskTests.MediaFile("tdisk4.dsk")),
+            ["bcpl"] = new JsonArray(main)
+        });
+
+        Break(main, 9, "sum == 5");
+        Break(adds, 4, "a == 5 && b == 6");
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Place().Should().Be((main, 4));
+        Go("continue", "breakpoint");
+        Place().Should().Be((main, 9));
+        Go("stepIn", "step");
+        Place().Path.Should().Be(adds);
+        Go("next", "step");
+        Place().Should().Be((adds, 4));
+        Go("next", "step");
+        Place().Should().Be((adds, 5));
+        int[] frames = [.. Frames().Select(frame => frame.Int("id") ?? 0)];
+        Locals(frames[0]).Should().Equal("a = $0005 (5)", "b = $0005 (5)", "c = $000A (10)");
+        Locals(frames[1]).Should().Equal("sum = $0005 (5)");
+        Value("sum", frames[1]).Should().Be("$0005 (5)");
+        Value("c + a", frames[0]).Should().Be("$F (15)");
+        Value("a - 6 & $FFFF", frames[0]).Should().Be("$FFFF (65535)");
+        Watched("sum", frames[1]).Should().EndWith(":2");
+        Watched("[sum * 2].w", frames[1]).Should().Be("mem:000A:2");
+        Watched("[$0400]", 40000).Should().Be("mem:0400:1", "a frame that isn't a CPU's has no variables");
+        Go("stepOut", "step");
+        Place().Should().Be((main, 9));
+        Go("next", "step");
+        Place().Should().Be((main, 11));
+        Go("next", "step");
+        Place().Should().Be((main, 12));
+
+        void Break(string path, int line, string condition)
+        {
+            JsonObject source = new() { ["path"] = path };
+            JsonObject breakpoint = new() { ["line"] = line, ["condition"] = condition };
+            client.Request("setBreakpoints", new() { ["source"] = source, ["breakpoints"] = new JsonArray(breakpoint) })
+                .ToJsonString().Should().Contain("\"verified\":true");
+        }
+
+        void Go(string how, string reason)
+        {
+            client.Request(how, new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be(reason);
+        }
+
+        (string? Path, int? Line) Place()
+        {
+            JsonObject frame = Frames().First();
+            return (frame["source"]?["path"]?.GetValue<string>(), frame["line"]?.GetValue<int>());
+        }
+
+        IEnumerable<JsonObject> Frames()
+        {
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            return Items(trace, "stackFrames");
+        }
+
+        IEnumerable<string> Locals(int frame)
+        {
+            JsonObject scope = Items(client.Request("scopes", new() { ["frameId"] = frame }), "scopes").First();
+            scope.String("name").Should().Be("Locals");
+            JsonObject variables = client.Request(
+                "variables",
+                new() { ["variablesReference"] = scope.Int("variablesReference") });
+
+            return Items(variables, "variables").Select(variable => $"{variable.String("name")} = {variable.String("value")}");
+        }
+
+        string? Watched(string name, int frame)
+        {
+            JsonObject arguments = new()
+            {
+                ["name"] = name,
+                ["frameId"] = frame
+            };
+
+            return client.Request("dataBreakpointInfo", arguments).String("dataId");
+        }
+
+        string? Value(string expression, int frame) =>
+            client.Request("evaluate", new() { ["expression"] = expression, ["frameId"] = frame }).String("result");
+
+        static IEnumerable<JsonObject> Items(JsonObject reply, string name) =>
+            (reply[name] as JsonArray ?? []).OfType<JsonObject>();
     }
 
     /// <summary>
@@ -199,12 +344,32 @@ public class BcplCommandTests
         string made = Path.Join(_folder, "made.dsk");
         Run(1, tools, first, third, second, "--output", made).TrimEnd().Split('\n').Should().Equal(
             $"{declarations}(3): error: CLOSING  ]  EXPECTED",
-            $"{second}(5): error: UNDEFINED NAME: zork",
-            $"{second}(5): error: UNDEFINED NAME: foo",
             $"{names}(3): error: UNUSED CHARACTERS IN LINE TAIL",
-            $"{third}(3): error: BAD ADDRESS FIELD");
+            $"{third}(3): error: BAD ADDRESS FIELD",
+            $"{second}(5): error: UNDEFINED NAME: zork",
+            $"{second}(5): error: UNDEFINED NAME: foo");
 
         File.Exists(made).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A tool that stops without a word is the only source blamed: those after it are still compiled, with their errors.
+    /// </summary>
+    [TestMethod]
+    [Timeout(600_000)]
+    public void AToolThatStopsHidesNoOthersErrors()
+    {
+        string first = Write("first.bcpl", "external [ First; Ws ]\nlet First() be Ws(\"Hi\")\n");
+        string deep = Write("deep.asm", ".get \"d1.d\"\n.end\n");
+        Write("d1.d", ".get \"d2.d\"\n");
+        Write("d2.d", ".get \"d3.d\"\n");
+        Write("d3.d", ".get \"d4.d\"\n");
+        Write("d4.d", "a4=4\n");
+        string wrong = Write("wrong.asm", ".nrel\n  zork\n.end\n");
+        string made = Path.Join(_folder, "made.dsk");
+        Run(1, AltoDiskTests.MediaFile("tdisk4.dsk"), first, deep, wrong, "--output", made).TrimEnd().Split('\n').Should().Equal(
+            $"{deep}: error: The assembler stopped without saying why. It does with more than three levels of .GET.",
+            $"{wrong}(2): error: BAD VALUE");
     }
 
     /// <summary>

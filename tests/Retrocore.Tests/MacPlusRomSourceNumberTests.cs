@@ -80,11 +80,10 @@ public sealed class MacPlusRomSourceNumberTests
         AssemblyResult assembled = MacPlusRomSourceTests.Assemble();
         string[] names =
         [
-            .. ((string[])["DecimalPackage", "ElementaryPackage", "FloatingPointPackage"])
-                .SelectMany(module => MacPlusRomSourceTests.EntriesWithKeeps("PlusRom", module))
+            .. MacRomSources.Entries("macplus", "DecimalPackage", "ElementaryPackage", "FloatingPointPackage")
         ];
 
-        _machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        _machine = MacRoms.LoadMachine(MacModel.MacPlus);
         _checker = new(_machine, assembled, names.ToDictionary(name => name, _ => 7));
         _checker.RunTo("FindStartupDisk");
         _checker.Forget();

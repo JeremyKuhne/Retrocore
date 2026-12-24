@@ -105,6 +105,13 @@ internal static class MachineCatalog
         [new("None", Value: false), new("800K", Value: true, "Above the first, where a hard disk could be fitted")],
         Default: false);
 
+    // The Macintosh's printer, on its printer port.
+    private static readonly MachineChoice s_macPrinter = new("imageWriter", "Printer",
+    [
+        new("None", Value: false, "Nothing on the printer port but its file or terminal"),
+        new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
+    ], Default: false);
+
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
@@ -390,10 +397,9 @@ internal static class MachineCatalog
         [new("On", "speaker", "POKEY and the console speaker through the TV"), new("Off", "off")], "speaker");
 
     // The Atari ST's TOS, memory, monitor, which the machine can't change as it runs, and sound.
-    // The host starts an ST with neither a tos nor dumps with the boot ROM, so 1.04 says so.
     private static readonly MachineChoice s_stTos = new("tos", "TOS",
     [
-        new("1.04", "1.04", "April 1989, or without its dump the first 520STs' boot ROM"),
+        new("1.04", "1.04", "April 1989"),
         new("1.02", "1.02", "April 1987"),
         new("1.00", "1.00", "November 1985"),
         new("On a disk", "boot", "The first 520STs' boot ROM, which starts a disk"),
@@ -821,17 +827,17 @@ internal static class MachineCatalog
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac128k")), [s_macDrive, s_macSound]),
+            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac512k")), [s_macDrive, s_macSound]),
+            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macSound]),
         new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
-            Options(("machine", "mac512k"), ("model", "512ke")), [s_macPlusDrive, s_macSound]),
+            Options(("machine", "mac512k"), ("model", "512ke")), [s_macPlusDrive, s_macPrinter, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
-            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macSound]),
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macSound]),
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
-            Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macSound]),
+            Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),

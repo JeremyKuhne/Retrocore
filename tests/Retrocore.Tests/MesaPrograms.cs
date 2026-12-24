@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Puts small Mesa programs in an Alto's memory, ready to start as Xerox's loader starts Mesa: Nova code jumps to
-///  ROM1's 420B with <c>JMPRAM</c>, AC0 holding the address of a process state.
+///  420B in ROM1 or the control RAM with <c>JMPRAM</c>, AC0 holding the address of a process state.
 /// </summary>
 internal static class MesaPrograms
 {
@@ -149,6 +149,41 @@ internal static class MesaPrograms
         ICpuDebugView view = alto.Engine;
         view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
         view.TrySetRegister("PC", (uint)alto.EmulatorStart);
+    }
+
+    /// <summary>
+    ///  Puts ROM1's microcode, with <c>MAR_</c> for each <c>XMAR_</c>, in an Alto's control RAM, a word at a time with
+    ///  <c>WRTRAM</c>, to stand in for the microcode that a program brings for the 1K RAM.
+    /// </summary>
+    /// <param name="alto">The Alto.</param>
+    internal static void PutInControlRam(AltoMachine alto)
+    {
+        const ushort WriteRam = 0x620A;
+        uint[] words = AltoSdkMicrocode.RomImage(AltoSdkMicrocode.AssembleRom1());
+        alto.Memory.Bank(0)[LocalFrame] = WriteRam;
+        ICpuDebugView view = alto.Engine;
+        foreach ((int address, uint word) in words.Index())
+        {
+            // XMAR_ is MAR_ with 6 for F2.
+            const uint ExtendedF2 = 6u << 12;
+            const uint F2 = 0xFu << 12;
+            bool extended = new AltoMicroinstruction(word).Function1 == AltoFunction1.LoadMar && (word & F2) == ExtendedF2;
+            uint stored = new AltoMicroinstruction(extended ? word & ~F2 : word).ToControlRamForm();
+            alto.Engine.R[0] = (ushort)stored;
+            alto.Engine.R[2] = (ushort)address;
+            alto.Engine.R[3] = (ushort)(stored >> 16);
+            alto.Engine.R[4] = 0;
+            alto.Engine.R[6] = LocalFrame;
+            view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
+            view.TrySetRegister("PC", (uint)alto.EmulatorStart);
+            do { alto.Step(); } while (alto.Engine.R[6] == LocalFrame || !AtStart());
+        }
+
+        alto.Memory.Bank(0)[LocalFrame] = 0;
+
+        bool AtStart() => alto.Engine.InstructionTask == AltoTasks.Emulator
+            && alto.Engine.InstructionBank == AltoMicrocodeBank.Rom0
+            && alto.Engine.InstructionAddress == alto.EmulatorStart;
     }
 
     // Puts a program's bytes in the code segment. The even byte of each word, which runs first, is its right half.

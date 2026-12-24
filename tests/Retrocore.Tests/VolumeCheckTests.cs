@@ -68,7 +68,8 @@ public sealed class VolumeCheckTests
         foreach (NewImageKind kind in NewImage.Kinds)
         {
             string extension = kind.Extensions[0];
-            if (WithFiles(kind, extension) is not IRepairableVolume volume || !volume.CanMark(free: false))
+            // MFS has where a file goes on in the same table, so only its last block can be marked, which its own test does.
+            if (kind.Id == "mac400" || WithFiles(kind, extension) is not IRepairableVolume volume || !volume.CanMark(free: false))
             {
                 continue;
             }

@@ -119,9 +119,9 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced and Plus
-run their ROMs from their sources in the same way; the SE needs MAME's `macse` dumps
-([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST starts with the SDK's build of its first boot ROM), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
+([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE
+run their ROMs from their sources in the same way
+([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST, Mega ST or STacy starts with the SDK's build of TOS 1.04), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
@@ -130,17 +130,17 @@ for its disk drives and `adam_prn` for its printer, and without a folder or a wh
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
 the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
-`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
 emulated instructions, shown in octal, with `JSR`'s callers and the interrupts as its call stack, as in Bravo and other
 programs written in BCPL, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. With the 2K ROM, a program written in Mesa, such as Laurel, shows its byte codes on a thread of
+red, yellow and blue. A program written in Mesa, such as Laurel, shows its byte codes on a thread of
 their own, **Mesa**, to break at, pause and step in, with the local frames of the procedures that called each other as
 its call stack. The emulated instructions run only for interrupts and what the program calls them for, so step on that
 thread. Its memory
-references name the four banks in the order the byte codes run, as `mesa:0x04020`: a word's right half first.
+references name the memory, on the Alto II its four banks, in the order the byte codes run, as `mesa:0x04020`: a word's right half first.
 `ethernet` fits its Ethernet board, on a cable with the Altos on this computer (`computer`) or on the
 local network (`network`, UDP port 42424, which ContrAlto also uses) that are set the same, at the address in
 `hostAddress` or a random one. Home and the arrow keys are its five-key keyset, from the left, which Maze War is played
@@ -270,7 +270,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
-external drive and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
+external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
@@ -1532,9 +1532,10 @@ for what is emulated.
 ## Debugging on the Atari ST
 
 `"machine": "atarist"` debugs an Atari ST's 68000, with its keyboard's HD6301 as a second thread, on MAME's
-dumps of TOS and the keyboard's firmware, or without them an ST on the SDK's build of the first 520STs' boot ROM.
-`model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for that ROM,
-`ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the images in drives A and B, and
+dumps of TOS and the keyboard's firmware, or without them runs an ST, Mega ST or STacy on the SDK's build of TOS 1.04.
+`model` picks the ST, the Mega ST, the STacy, the STE or the Mega STE, `tos` the version of TOS or `boot` for the first
+520STs' boot ROM, which starts a disk, `ramKilobytes` the memory, `monitor` the color or monochrome screen, `disks` the
+images in drives A and B, and
 `cartridge` a ROM in the cartridge port. `executable` starts a GEMDOS program from a disk built for it, stopping
 at its first instruction with its symbols' names, with `programFiles` beside it and a `commandLine`.
 Function breakpoints such as `gemdos Fopen` stop at TOS's calls by name. The key bar has Help, Undo, F1 to F10 and

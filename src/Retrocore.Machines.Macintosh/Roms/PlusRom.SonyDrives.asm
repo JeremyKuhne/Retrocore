@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the disk's driver, its drives ($4185AC-$418BDD)
+;; Macintosh Plus and SE ROMs: the disk's driver, its drives ($4185AC-$418BDD and $434F46-$435607)
 ;;
 ;; What the driver (PlusRom.SonyDriver.asm) does with the drives before it can read a disk: it sets their lines, runs
 ;; their motors, moves their heads, and looks for new disks. A drive has registers of one bit, which it chooses by the
@@ -47,6 +47,8 @@
     ;;
     ;; *Inside Macintosh* gives DRVIN the lines of <DriveLine::OWN_SPEED>.
     NO_DRIVE = $0D
+    ;; The disk has been changed since <DriveCommand::CLEAR_CHANGED>. Only the Macintosh SE's driver asks.
+    CHANGED = $0C
     ;; The motor's tachometer: 60 pulses for each turn.
     ;; Also: TACH (INSIDEMAC3)
     TACHOMETER = $0E
@@ -61,6 +63,8 @@
     STEP_INWARD = 0
     ;; The steps go towards track 0 from now on.
     STEP_OUTWARD = 1
+    ;; Has the drive forget that its disk was changed, <DriveLine::CHANGED>.
+    CLEAR_CHANGED = 3
     ;; Moves the heads by a track.
     STEP = 4
     ;; Turns the motor on.
@@ -126,11 +130,25 @@ PULSES = 15
 ;; about 11.4 times the turns in a minute.
 SPEED_DIVIDEND = $04000000
 
-;; Finds the hardware and the drive's record.
+;; Finds the hardware and the drive's record. In the Macintosh SE, a drive's number is given to it when the driver is
+;; opened, and `DiskVariable::DRIVES` says which drive has it; for this entry <DiskVariable::DRIVE> is the drive itself,
+;; but nothing uses it.
 ;; Out: a0 = the IWM, <IwmBase>, a1 = <DiskVariables>, a2 = the VIA, <ViaBase>, d1 = the record of <DiskVariable::DRIVE>
 ;;   in A1's variables, a word
 ;; Keeps: d0, d2-d7, a3-a7
 .proc PointToDrive
+    .if SE_ROM
+    movea.l [IwmAddress].w,a0
+    movea.l [ViaAddress].w,a2
+    bsr GetNumber
+    move.w [DriveRecords - 2,pc,d1.w],d1
+    rts
+
+    ;; The same by the drive's number, which <DiskVariable::DRIVE> usually is.
+    ;; Out: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word
+    ;; Keeps: d0, d2-d7, a3-a7
+    ByNumber:
+    .endif
     movea.l [IwmAddress].w,a0
     movea.l [ViaAddress].w,a2
 
@@ -138,10 +156,28 @@ SPEED_DIVIDEND = $04000000
     ;; Out: a1 = <DiskVariables>, d1 = the record of <DiskVariable::DRIVE> in them, a word
     ;; Keeps: d0, d2-d7, a0, a2-a7
     Record:
+    .if SE_ROM
+    bsr GetNumber
+    lea [DiskVariable::DRIVES,a1],a1
+    move.w [0,a1,d1.w],d1
+    .else
     movea.l [DiskVariables].w,a1
     move.w [DiskVariable::DRIVE,a1],d1
+    .endif
     add.w d1,d1
     move.w [DriveRecords - 2,pc,d1.w],d1
+    .if SE_ROM
+    movea.l [DiskVariables].w,a1
+    rts
+    GetNumber:
+    movea.l [DiskVariables].w,a1
+    move.w [DiskVariable::DRIVE,a1],d1
+    cmpi.w #LAST_DRIVE_NUMBER,d1
+    ble Double
+    move.w #LAST_DRIVE_NUMBER,d1
+    Double:
+    add.w d1,d1
+    .endif
     rts
 .endproc
 
@@ -151,7 +187,11 @@ SPEED_DIVIDEND = $04000000
 ;;   word
 ;; Keeps: d2-d7, a3-a7
 .proc SetDriveLine
+    .if SE_ROM
+    bsr PointToDrive::ByNumber
+    .else
     bsr PointToDrive
+    .endif
 
     ; CA0 and CA1 stay on while SEL changes, so that the drive doesn't see some other register in between.
     tst.b [Iwm::CA0_ON,a0]
@@ -479,20 +519,36 @@ SlowerBytes:
 .endproc
 
 ;; Has the <TimeManager> go on with the caller after a while, and returns to the caller's caller, with 0 in D0.
-;; In: d0 = how long, in tenths of a millisecond, a word
+;; In: d0 = how long, in tenths of a millisecond, a word, in the Macintosh SE a1 = <DiskVariables>
 ;; Out: d0 = 0, a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word: all
 ;;   this when the caller goes on, d2 = changed
 ;; Keeps: d3-d7, a3-a6
 .proc WaitWithTimer
+    .if SE_ROM
+    movem.l d3-d7/a3-a6,[DiskVariable::REGISTERS,a1]
+    move.l [a7]+,[DiskResume].w
+    .endif
     bsr StartDiskTimer
+    .if SE_ROM
+    bra Leave
+    Return:
+    movem.l d3-d7/a3-a6,[DiskVariable::REGISTERS,a1]
+    .endif
 
     ;; Goes on with the caller when the task of <StartDiskTimer> runs, and returns to the caller's caller, with
     ;; interrupts on.
     ;; In: a1 = <DiskVariables>
+    .if SE_ROM = 0
     Return:
+    .endif
     move.l [a7]+,[DiskResume].w
+    .if SE_ROM
+    Leave:
+    .endif
     moveq #0,d0
+    .if SE_ROM = 0
     movem.l d3-d7/a3-a6,[DiskVariable::REGISTERS,a1]
+    .endif
     andi #LET_INTERRUPTS,sr
     rts
 .endproc
@@ -530,13 +586,19 @@ SlowerBytes:
 ;; Keeps: d0-d7, a0-a6
 .proc ResumeDisk
     movem.l d0-d7/a0-a6,-[a7]
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    .else
     bsr.w PointToDrive
+    .endif
     movem.l [DiskVariable::REGISTERS,a1],d3-d7/a3-a6
     moveq #0,d0
     bsr.w WaitPulse::Resume
     movem.l [a7]+,d0-d7/a0-a6
     rts
 .endproc
+
+.if SE_ROM = 0
 
 ;; Forgets what is in the cache if it is of the drive that is used.
 ;; In: a1 = <DiskVariables>
@@ -550,6 +612,7 @@ SlowerBytes:
     Done:
     rts
 .endproc
+.endif
 
 ;; Goes to <FindTrack0> through <FindTrack0Vector>.
 .proc GoToTrack0
@@ -560,10 +623,16 @@ SlowerBytes:
 ;; Sets the IWM's mode, if it hasn't got it, and moves the heads to track 0.
 ;; Out: d0 = 0, or one of the errors, a word, negative = set for an error, a0 = the IWM, a1 = <DiskVariables>, a2 = the
 ;;   VIA, d1 = the drive's record in A1's variables, d2, d5, d7, a4-a5 = changed. For <ERROR_IWM> it doesn't return: D1
-;;   is odd then, and writing the track with it is an address error
+;;   is odd then, and writing the track with it is an address error. The Macintosh SE doesn't have that mistake
 ;; Keeps: d3-d4, d6, a3, a6
 .proc FindTrack0
     movea.l [a7]+,a5
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    bsr.w ForgetCachedTrack
+    bsr SetIwmMode
+    bne Done
+    .else
     bsr.w PointToDrive
     bsr ForgetCachedTrack
     moveq #IWM_MODE_AND_DRIVE,d1
@@ -596,6 +665,7 @@ SlowerBytes:
     ModeSet:
     tst.b [Iwm::Q6_OFF,a0]
     bsr TurnMotorOn::AndWait
+    .endif
     ModeRight:
     moveq #STEP_LOOKS,d7
     NextStep:
@@ -630,6 +700,48 @@ SlowerBytes:
     jmp [a5]
 .endproc
 
+.if SE_ROM
+;; Sets the IWM's mode, if it hasn't got it, and turns the drive's motor on again after that. By a mistake it doesn't
+;; wait for the motor, as the wait returns here at once, and the next wait takes its place.
+;; In: a0 = the IWM, a1 = <DiskVariables>
+;; Out: zero = set when it has the mode, or otherwise d0 = <ERROR_IWM>, d0, d2 = changed, and when it has turned the
+;;   motor on, d1, d5, a0, a2, a4 too
+;; Keeps: d3-d4, d6-d7, a1, a3, a5-a7
+.proc SetIwmMode
+    tst.b [Iwm::Q6_ON,a0]
+    move.b [Iwm::Q7_OFF,a0],d0
+    tst.b [Iwm::Q6_OFF,a0]
+    andi.b #IWM_MODE,d0
+    cmpi.b #SE_IWM_MODE,d0
+    beq Return
+    moveq #IWM_MODE_TRIES,d2
+    swap d2
+    TryMode:
+    moveq #ERROR_IWM,d0
+    subq.l #1,d2
+    bmi Return
+    tst.b [Iwm::MOTOR_OFF,a0]
+
+    ; The mode can only be set when the drive is off.
+    tst.b [Iwm::Q6_ON,a0]
+    move.b [Iwm::Q7_OFF,a0],d0
+    btst #IWM_DRIVE_ON_BIT,d0
+    bne TryMode
+    andi.b #IWM_MODE,d0
+    cmpi.b #SE_IWM_MODE,d0
+    beq ModeSet
+    move.b #SE_IWM_MODE,[Iwm::Q7_ON,a0]
+    tst.b [Iwm::Q7_OFF,a0]
+    bra TryMode
+    ModeSet:
+    tst.b [Iwm::Q6_OFF,a0]
+    bsr TurnMotorOn::AndWait
+    moveq #0,d0
+    Return:
+    rts
+.endproc
+.endif
+
 ;; Has the drive's motor go off after a while, or at once.
 ;; In: d0 = after how many half seconds, or 0, a word
 ;; Out: a1 = <DiskVariables>, d1 = the drive's record in them, a word; for 0: d0 = 0, a0 = the IWM, a2 = the VIA
@@ -646,6 +758,21 @@ SlowerBytes:
     tst.b [Iwm::MOTOR_OFF,a0]
     rts
 .endproc
+.if SE_ROM
+
+;; Forgets what is in the cache if it is of the drive that is used.
+;; In: a1 = <DiskVariables>
+;; Out: d0 = changed
+;; Keeps: d1-d7, a0-a7
+.proc ForgetCachedTrack
+    move.w [DiskVariable::CACHED_DRIVE,a1],d0
+    cmp.w [DiskVariable::DRIVE,a1],d0
+    bne Done
+    clr.w [DiskVariable::CACHED_DRIVE,a1]
+    Done:
+    rts
+.endproc
+.endif
 
 ;; Selects the drive and turns its motor on, without waiting for a drive that doesn't regulate its speed itself.
 .proc TurnMotorOn
@@ -678,7 +805,11 @@ SlowerBytes:
 ;;   d0 = changed
 ;; Keeps: d2-d7, a3-a7
 .proc SelectDrive
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    .else
     bsr.w PointToDrive
+    .endif
 
     ;; Selects the drive.
     ;; In: a0 = the IWM, a1 = <DiskVariables>, a2 = the VIA, d1 = the drive's record in A1's variables, a word
@@ -707,8 +838,19 @@ SlowerBytes:
     bsr TurnMotorOff
     Select:
     clr.w [DiskVariable::MOTOR_TIME,a1]
+    .if SE_ROM
+    cmpi.w #DiskVariable::SECOND_DRIVE,d1
+    bgt External
+    bset #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    .endif
     cmpi.w #DiskVariable::FIRST_DRIVE,d1
+    .if SE_ROM
+    beq Internal
+    bclr #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    Internal:
+    .else
     bne External
+    .endif
     tst.b [Iwm::INTERNAL,a0]
     tst.b [Iwm::DRIVE_ON,a0]
     rts
@@ -725,11 +867,15 @@ SlowerBytes:
     tst.b [Iwm::DRIVE_ON,a0]
     rts
     Several:
+    .if SE_ROM
+    cmpi.w #DiskVariable::THIRD_DRIVE,d1
+    .else
     cmpi.w #DiskVariable::SECOND_DRIVE,d1
+    .endif
     bne HardDisk
     tst.b [Iwm::DRIVE_ON,a0]
 
-    ; The disk drive is after the last of up to four hard disks.
+    ; The disk drive is after the last of up to four hard disks, or two in the Macintosh SE.
     moveq #LAST_DRIVE_NUMBER - LAST_DISK_DRIVE,d0
     PassOn:
     move sr,-[a7]
@@ -902,13 +1048,24 @@ SpeedLimits:
     Done:
     tst.b [Iwm::Q6_OFF,a0]
     bsr.w FinishPolling
+    .if SE_ROM
+    moveq #1,d1
+    movea.l [ViaAddress].w,a2
+    bsr StartTimer
+    .endif
     movem.l [a7]+,d1-d7/a0-a6
     move [a7]+,sr
     tst.l d0
     rts
     StartTimer:
     move.b d1,[Via::TIMER_2_LOW,a2]
+    .if SE_ROM
+    ror.w #8,d1
+    .endif
     move.b d1,[Via::TIMER_2_HIGH,a2]
+    .if SE_ROM
+    ror.w #8,d1
+    .endif
     rts
     Synchronized:
     bsr StartTimer
@@ -957,6 +1114,10 @@ SpeedLimits:
     TooLong:
     moveq #ERROR_NO_DRIVE,d0
 
+    .if SE_ROM
+    bra Resume
+    .else
+
     ;; Goes on at <DiskResume>.
     ;; In: d0 = the result, a word
     ;; Out: zero = set for 0, negative = set for an error
@@ -964,6 +1125,7 @@ SpeedLimits:
     move.l [DiskResume].w,-[a7]
     tst.w d0
     rts
+    .endif
     WaitOff:
     tst.b [a5]
     bmi CheckOff
@@ -976,7 +1138,15 @@ SpeedLimits:
     tst.b [a1]
     bpl WaitOff
     moveq #0,d0
+    .if SE_ROM
+    nop
+    Resume:
+    move.l [DiskResume].w,-[a7]
+    tst.w d0
+    rts
+    .else
     bra Resume
+    .endif
 .endproc
 
 ;; The driver's task of the vertical blanking's, every <DiskVariable::WATCH_TICKS>: turns off the motor when its time is
@@ -985,7 +1155,11 @@ SpeedLimits:
 ;; Out: d0-d3, a0-a2 = changed
 .proc WatchDrives
     move sr,-[a7]
+    .if SE_ROM
+    ori #INTERRUPTS_HELD,sr
+    .else
     ori #LEVEL_1_HELD,sr
+    .endif
     movea.l [DiskVariables].w,a1
     move.w [DiskVariable::WATCH_TICKS,a1],[Task::COUNT,a0]
     tst.b [DiskVariable::BUSY,a1]
@@ -1016,38 +1190,88 @@ SpeedLimits:
 
 ;; Checks if there is a new disk in a drive, and posts the event for it.
 ;; In: d3 = the drive's number, a word, a1 = <DiskVariables>
-;; Out: a0 = the IWM, a1 = <DiskVariables>, d0-d2, a2 = changed
+;; Out: a0 = the IWM, but not in the Macintosh SE when a disk was changed for another, a1 = <DiskVariables>,
+;;   d0-d2, a2 = changed
 ;; Keeps: d3-d7, a3-a7
 .proc CheckDrive
     move.w d3,[DiskVariable::DRIVE,a1]
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    .else
     bsr.w PointToDrive
+    .endif
     tst.b [DriveRecord::INSTALLED,a1,d1.w]
     bmi Done
     tst.b [DriveRecord::DISK,a1,d1.w]
+    .if SE_ROM
+    bgt IsIn
+    .else
     bgt Done
+    .endif
     beq NoDiskYet
 
     ; It has just been ejected: counts up to 0.
     addq.b #1,[DriveRecord::DISK,a1,d1.w]
     bmi TrackUnknown
+    .if SE_ROM
+    bra NoDiskYet
+
+    ; It has a disk: is it still the same one?
+    IsIn:
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    bge Done
+    .else
+    NoDiskYet:
+    .endif
+    bsr.w SelectDrive::Select
+    .if SE_ROM
+    bsr WasDiskChanged
+    bpl Done
+
+    ; Another one: the event with an error in the message's high word.
+    moveq #0,d0
+    subq.l #1,d0
+    move.w [DiskVariable::DRIVE,a1],d0
+    movea.w #DISK_INSERTED,a0
+    Trap PostEvent
+    bra Done
     NoDiskYet:
     bsr.w SelectDrive::Select
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    blt DiskDrive
+    .else
     cmpi.w #LAST_DISK_DRIVE,[DiskVariable::DRIVE,a1]
     ble DiskDrive
+    .endif
 
     ; A hard disk says with CA1 alone whether it has a disk.
     tst.b [a0]
     tst.b [Iwm::CA2_OFF,a0]
     bsr.w ReadDriveLine::Again
     bmi HasDisk
+    .if SE_ROM
+    bra Done
+    .else
     bra TrackUnknown
+    .endif
     DiskDrive:
     moveq #DriveLine::NO_DISK,d0
     bsr.w ReadDriveLine
+    .if SE_ROM
+    bmi Done
+    .else
     bmi TrackUnknown
+    .endif
     HasDisk:
+    .if SE_ROM
+    bsr WasDiskChanged
+    moveq #0,d0
+    move.w [DiskVariable::DRIVE,a1],d0
+    .endif
     movea.w #DISK_INSERTED,a0
+    .if SE_ROM = 0
     move.l d3,d0
+    .endif
     Trap PostEvent
     bne TrackUnknown
     addq.b #1,[DriveRecord::DISK,a1,d1.w] ; <DISK_IN_DRIVE>

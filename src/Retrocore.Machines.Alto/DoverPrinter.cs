@@ -63,7 +63,7 @@ public sealed class DoverPrinter
     private const int PaperSpeedTenths = 102;
     private const int ScanTenths = 117;
 
-    private readonly PdfPageWriter _pages = new();
+    private readonly PdfPageOutput _pages;
 
     private long _now;
     private long _cycleStart;
@@ -80,6 +80,11 @@ public sealed class DoverPrinter
     private int _width;
     private int _height;
     private int _column;
+
+    /// <summary>
+    ///  Creates the printer, its motor off.
+    /// </summary>
+    public DoverPrinter() => _pages = new(Device);
 
     /// <summary>
     ///  Gets the printer as a device, whose file takes the pages.
@@ -261,28 +266,6 @@ public sealed class DoverPrinter
         _image = null;
         _exposureStart = long.MaxValue;
         Sheets++;
-        if (Device.Written == 0 && Device.Held.IsEmpty)
-        {
-            _pages.StartDocument();
-        }
-
-        bool failedBefore = HasFailed;
-        foreach (byte value in WritePage(image))
-        {
-            Device.Send(value);
-        }
-
-        Device.Flush();
-        if (HasFailed && !failedBefore)
-        {
-            // Another file can't go on with this one's document, so it starts with the page that failed.
-            _pages.StartDocument();
-            Device.Restart(WritePage(image));
-        }
+        _pages.AddPage(image, _width, _height, PaperWidthTenths * 7.2, PaperHeightTenths * 7.2);
     }
-
-    private bool HasFailed => Device.Media is { Warning: not null };
-
-    private byte[] WritePage(byte[] image) =>
-        _pages.WritePage(image, _width, _height, PaperWidthTenths * 7.2, PaperHeightTenths * 7.2);
 }

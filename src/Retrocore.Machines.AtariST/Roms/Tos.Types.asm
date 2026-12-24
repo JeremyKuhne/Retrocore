@@ -712,7 +712,7 @@
     ;; For `vst_load_fonts`, the first font's address: a long.
     FONTS = $14
     ;; The size.
-    SIZE = $C
+    SIZE = $18
 .endenum
 
 ;; A picture in memory, or with the address 0 the screen.
@@ -1291,4 +1291,1738 @@
     TARGET_BOTTOM = $E
     ;; The size.
     SIZE = $10
+.endenum
+
+;; A rectangle of pixels.
+.enum Rectangle
+    ;; The first column: a word.
+    X = 0
+    ;; The first line: a word.
+    Y = 2
+    ;; The width: a word.
+    WIDTH = 4
+    ;; The height: a word.
+    HEIGHT = 6
+    ;; The size.
+    SIZE = 8
+.endenum
+
+;; A piece of a dialog, a menu or a window: an object of the AES. A tree of them is an array whose first object, the
+;; root, contains the others. Objects name each other by their numbers in the array, and -1 stands for none.
+.enum ScreenObject
+    ;; The next object in the one that contains it, and for the last of them, that one: a word.
+    ;; Also: ob_next (COMPENDIUM92)
+    NEXT = 0
+    ;; The first of the objects that it contains: a word.
+    ;; Also: ob_head (COMPENDIUM92)
+    FIRST = 2
+    ;; The last of the objects that it contains: a word.
+    ;; Also: ob_tail (COMPENDIUM92)
+    LAST = 4
+    ;; What it is, <ObjectKind>, in the low byte. The high byte is free for programs: a word.
+    ;; Also: ob_type (COMPENDIUM92)
+    KIND = 6
+    ;; How it can be used, <ObjectFlag>: a word.
+    ;; Also: ob_flags (COMPENDIUM92)
+    FLAGS = 8
+    ;; How it looks, <ObjectState>: a word.
+    ;; Also: ob_state (COMPENDIUM92)
+    STATE = $A
+    ;; Its colors and its border, or an address, depending on the kind: a long.
+    ;; Also: ob_spec (COMPENDIUM92)
+    DETAILS = $C
+    ;; Its place from the left of the object that contains it: a word.
+    ;; Also: ob_x (COMPENDIUM92)
+    X = $10
+    ;; Its place from the top of the object that contains it: a word.
+    ;; Also: ob_y (COMPENDIUM92)
+    Y = $12
+    ;; Its width: a word.
+    ;; Also: ob_width (COMPENDIUM92)
+    WIDTH = $14
+    ;; Its height: a word.
+    ;; Also: ob_height (COMPENDIUM92)
+    HEIGHT = $16
+    ;; The size.
+    SIZE = $18
+.endenum
+
+;; What <ScreenObject::KIND>'s low byte says.
+.enum ObjectKind
+    ;; A box.
+    ;; Also: G_BOX (COMPENDIUM92)
+    BOX = $14
+    ;; Text with a font and a color: an <EditedText>.
+    ;; Also: G_TEXT (COMPENDIUM92)
+    TEXT = $15
+    ;; The same in a box.
+    ;; Also: G_BOXTEXT (COMPENDIUM92)
+    BOXED_TEXT = $16
+    ;; A picture of one plane, a <PictureDetails>.
+    ;; Also: G_IMAGE (COMPENDIUM92)
+    PICTURE = $17
+    ;; What a routine of the program draws, an <OwnDrawing>.
+    ;; Also: G_USERDEF (COMPENDIUM92)
+    OWN_DRAWING = $18
+    ;; A box that isn't filled.
+    ;; Also: G_IBOX (COMPENDIUM92)
+    FRAME = $19
+    ;; Text in a box, to be clicked.
+    ;; Also: G_BUTTON (COMPENDIUM92)
+    BUTTON = $1A
+    ;; A character in a box.
+    ;; Also: G_BOXCHAR (COMPENDIUM92)
+    BOXED_LETTER = $1B
+    ;; Text.
+    ;; Also: G_STRING (COMPENDIUM92)
+    LABEL = $1C
+    ;; Text with places that can be typed in: an <EditedText>.
+    ;; Also: G_FTEXT (COMPENDIUM92)
+    FORM_TEXT = $1D
+    ;; The same in a box.
+    ;; Also: G_FBOXTEXT (COMPENDIUM92)
+    BOXED_FORM_TEXT = $1E
+    ;; A picture with its mask and a name: an <IconDetails>.
+    ;; Also: G_ICON (COMPENDIUM92)
+    ICON = $1F
+    ;; The title of a menu.
+    ;; Also: G_TITLE (COMPENDIUM92)
+    TITLE = $20
+.endenum
+
+;; The bits of <ScreenObject::FLAGS>.
+.enum ObjectFlag
+    ;; A click selects it.
+    ;; Also: SELECTABLE (COMPENDIUM92)
+    SELECTABLE = 1
+    ;; The key Return stands for a click on it.
+    ;; Also: DEFAULT (COMPENDIUM92)
+    IS_DEFAULT = 2
+    ;; A click on it ends the dialog.
+    ;; Also: EXIT (COMPENDIUM92)
+    ENDS_DIALOG = 4
+    ;; Its text can be typed in.
+    ;; Also: EDITABLE (COMPENDIUM92)
+    EDITABLE = 8
+    ;; Selecting it takes the selection from the others in the same object.
+    ;; Also: RBUTTON (COMPENDIUM92)
+    ONE_OF_GROUP = $10
+    ;; It is the last object of its tree.
+    ;; Also: LASTOB (COMPENDIUM92)
+    IS_LAST = $20
+    ;; Pressing the button on it ends the dialog.
+    ;; Also: TOUCHEXIT (COMPENDIUM92)
+    ENDS_ON_PRESS = $40
+    ;; It isn't drawn or found, nor what it contains.
+    ;; Also: HIDETREE (COMPENDIUM92)
+    HIDDEN = $80
+    ;; <ScreenObject::DETAILS> isn't what the object needs, but the address of it.
+    ;; Also: INDIRECT (COMPENDIUM92)
+    INDIRECT_DETAILS = $100
+.endenum
+
+;; The bits of <ScreenObject::STATE>.
+.enum ObjectState
+    ;; It is selected, and its colors are inverted.
+    ;; Also: SELECTED (COMPENDIUM92)
+    SELECTED = 1
+    ;; It has a cross over it.
+    ;; Also: CROSSED (COMPENDIUM92)
+    CROSSED = 2
+    ;; It has a check mark.
+    ;; Also: CHECKED (COMPENDIUM92)
+    CHECKED = 4
+    ;; It is pale and can't be selected.
+    ;; Also: DISABLED (COMPENDIUM92)
+    DISABLED = 8
+    ;; It has a second frame.
+    ;; Also: OUTLINED (COMPENDIUM92)
+    OUTLINED = $10
+    ;; It has a shadow.
+    ;; Also: SHADOWED (COMPENDIUM92)
+    SHADOWED = $20
+    ;; For an icon: its mask isn't drawn while the background is white.
+    WITHOUT_MASK = $40
+.endenum
+
+;; A text that can be typed in: the AES's TEDINFO.
+.enum EditedText
+    ;; The address of what is typed in, ending with a 0: a long. The first character `@` stands for no text.
+    ;; Also: te_ptext (COMPENDIUM92)
+    TEXT = 0
+    ;; The address of what is shown, with an underline character for each place to type in: a long.
+    ;; Also: te_ptmplt (COMPENDIUM92)
+    TEMPLATE = 4
+    ;; The address of a text that says which characters each place takes: a long.
+    ;; Also: te_pvalid (COMPENDIUM92)
+    ALLOWED = 8
+    ;; The font, 3 for the normal and 5 for the small one: a word.
+    ;; Also: te_font (COMPENDIUM92)
+    FONT = $C
+    ;; Where the text is in its box: 0 at the left, 1 at the right, 2 in the middle. A word.
+    ;; Also: te_just (COMPENDIUM92)
+    ALIGN = $10
+    ;; The colors and the pattern: a word.
+    ;; Also: te_color (COMPENDIUM92)
+    COLOR = $12
+    ;; How thick the border is, to the inside, or to the outside when it is below 0: a word.
+    ;; Also: te_thickness (COMPENDIUM92)
+    BORDER = $16
+    ;; The bytes of the text with its 0: a word.
+    ;; Also: te_txtlen (COMPENDIUM92)
+    TEXT_BYTES = $18
+    ;; The bytes of the template with its 0: a word.
+    ;; Also: te_tmplen (COMPENDIUM92)
+    TEMPLATE_BYTES = $1A
+    ;; The size.
+    SIZE = $1C
+.endenum
+
+;; The start of a resource file: the distances of its parts from its start, and how many there are of each. All are
+;; words.
+.enum ResourceHeader
+    ;; The version.
+    VERSION = 0
+    ;; The objects.
+    OBJECTS = 2
+    ;; The <EditedText> records.
+    TEXTS = 4
+    ;; The <IconDetails> records.
+    ICONS = 6
+    ;; The <PictureDetails> records.
+    PICTURES = 8
+    ;; The table of the free texts' addresses.
+    TEXT_PLACES = $A
+    ;; The characters of the texts.
+    LETTERS = $C
+    ;; The words of the pictures.
+    PICTURE_DATA = $E
+    ;; The table of the free pictures' addresses.
+    PICTURE_PLACES = $10
+    ;; The table of the trees' addresses.
+    TREES = $12
+    ;; How many objects there are.
+    OBJECT_COUNT = $14
+    ;; How many trees.
+    TREE_COUNT = $16
+    ;; How many <EditedText> records.
+    TEXT_COUNT = $18
+    ;; How many <IconDetails> records.
+    ICON_COUNT = $1A
+    ;; How many <PictureDetails> records.
+    PICTURE_COUNT = $1C
+    ;; How many free texts.
+    TEXT_PLACE_COUNT = $1E
+    ;; How many free pictures.
+    PICTURE_PLACE_COUNT = $20
+    ;; The size of all.
+    BYTES = $22
+    ;; The size.
+    SIZE = $24
+.endenum
+
+;; An icon: the AES's ICONBLK.
+.enum IconDetails
+    ;; The address of its mask: a long.
+    ;; Also: ib_pmask (COMPENDIUM92)
+    MASK = 0
+    ;; The address of its picture: a long.
+    ;; Also: ib_pdata (COMPENDIUM92)
+    PICTURE = 4
+    ;; The address of its name: a long.
+    ;; Also: ib_ptext (COMPENDIUM92)
+    LABEL = 8
+    ;; Its colors, and in the low byte a character that is drawn in it, as a drive's letter: a word.
+    ;; Also: ib_char (COMPENDIUM92)
+    LETTER = $C
+    ;; The column of the character: a word.
+    ;; Also: ib_xchar (COMPENDIUM92)
+    LETTER_X = $E
+    ;; The line of the character: a word.
+    ;; Also: ib_ychar (COMPENDIUM92)
+    LETTER_Y = $10
+    ;; Where the picture is in the object.
+    ;; Also: ib_xicon (COMPENDIUM92)
+    AREA = $12
+    ;; Where the name is in the object.
+    ;; Also: ib_xtext (COMPENDIUM92)
+    LABEL_AREA = $1A
+    ;; The size.
+    SIZE = $22
+.endenum
+
+;; A picture of one plane: the AES's BITBLK.
+.enum PictureDetails
+    ;; The address of its words: a long.
+    ;; Also: bi_pdata (COMPENDIUM92)
+    DATA = 0
+    ;; The bytes of a line: a word.
+    ;; Also: bi_wb (COMPENDIUM92)
+    WIDTH_BYTES = 4
+    ;; The number of its lines: a word.
+    ;; Also: bi_hl (COMPENDIUM92)
+    HEIGHT = 6
+    ;; The first column to draw: a word.
+    ;; Also: bi_x (COMPENDIUM92)
+    X = 8
+    ;; The first line to draw: a word.
+    ;; Also: bi_y (COMPENDIUM92)
+    Y = $A
+    ;; Its color: a word.
+    ;; Also: bi_color (COMPENDIUM92)
+    COLOR = $C
+    ;; The size.
+    SIZE = $E
+.endenum
+
+;; An object that a routine draws: the AES's USERBLK.
+.enum OwnDrawing
+    ;; The routine's address: a long.
+    ;; Also: ub_code (COMPENDIUM92)
+    ROUTINE = 0
+    ;; What the routine is given in <DrawingRequest::ARGUMENT>: a long.
+    ;; Also: ub_parm (COMPENDIUM92)
+    ARGUMENT = 4
+    ;; The size.
+    SIZE = 8
+.endenum
+
+;; What the routine of an <OwnDrawing> is given: the AES's PARMBLK.
+.enum DrawingRequest
+    ;; The address of the tree: a long.
+    ;; Also: pb_tree (COMPENDIUM92)
+    TREE = 0
+    ;; The object's number: a word.
+    ;; Also: pb_obj (COMPENDIUM92)
+    OBJECT = 4
+    ;; Its state before, <ObjectState>: a word.
+    ;; Also: pb_prevstate (COMPENDIUM92)
+    OLD_STATE = 6
+    ;; Its state from now on. When the two are the same, all of it is to be drawn: a word.
+    ;; Also: pb_currstate (COMPENDIUM92)
+    NEW_STATE = 8
+    ;; Where it is on the screen.
+    ;; Also: pb_x (COMPENDIUM92)
+    AREA = $A
+    ;; What may be drawn in.
+    ;; Also: pb_xc (COMPENDIUM92)
+    CLIP = $12
+    ;; <OwnDrawing::ARGUMENT>: a long.
+    ;; Also: pb_parm (COMPENDIUM92)
+    ARGUMENT = $1A
+    ;; The size.
+    SIZE = $1E
+.endenum
+
+;; What a program gives the AES for a call: the addresses of six arrays.
+.enum GemArguments
+    ;; The address of the <GemControl>: a long.
+    CONTROL = 0
+    ;; The address of the program's <GlobalArray>: a long.
+    GLOBAL = 4
+    ;; The address of the arguments that are words: a long.
+    WORDS = 8
+    ;; The address for the answers, words: a long.
+    ANSWERS = $C
+    ;; The address of the arguments that are addresses, longs: a long.
+    ADDRESSES = $10
+    ;; The address for an answer that is an address: a long.
+    ANSWERED_ADDRESSES = $14
+    ;; The size.
+    SIZE = $18
+.endenum
+
+;; Which function of the AES is called, and the sizes of its arrays.
+.enum GemControl
+    ;; The function's number: a word.
+    FUNCTION = 0
+    ;; The number of the arguments that are words: a word.
+    WORD_COUNT = 2
+    ;; The number of the answers that are words: a word.
+    ANSWER_COUNT = 4
+    ;; The number of the arguments that are addresses: a word.
+    ADDRESS_COUNT = 6
+    ;; The number of the answers that are addresses: a word.
+    ANSWERED_ADDRESS_COUNT = 8
+    ;; The size.
+    SIZE = $A
+.endenum
+
+;; What the AES tells each program when it starts, and what it keeps there.
+.enum GlobalArray
+    ;; The AES's version: a word.
+    ;; Also: ap_version (COMPENDIUM92)
+    VERSION = 0
+    ;; How many programs can run at a time: a word.
+    ;; Also: ap_count (COMPENDIUM92)
+    PROGRAMS = 2
+    ;; The program's number: a word.
+    ;; Also: ap_id (COMPENDIUM92)
+    ID = 4
+    ;; The address of the resource's table of trees: a long.
+    ;; Also: ap_ptree (COMPENDIUM92)
+    TREES = $A
+    ;; The address of the program's resource: a long.
+    RESOURCE = $E
+    ;; The resource's size: a word.
+    RESOURCE_BYTES = $12
+    ;; The screen's planes: a word.
+    PLANES = $14
+    ;; The address of <GemData>: a long.
+    MEMORY = $16
+    ;; A copy of <IconDrives>: a word.
+    ICON_DRIVES = $1A
+    ;; A copy of <NoDrives>: a word.
+    NO_DRIVES = $1C
+    ;; The size.
+    SIZE = $1E
+.endenum
+
+;; A message to a program about its windows and menus.
+.enum GemMessage
+    ;; What it is about, <GemMessageKind>: a word.
+    KIND = 0
+    ;; The number of the program that sent it: a word.
+    SENDER = 2
+    ;; The bytes that follow these 16: a word.
+    MORE_BYTES = 4
+    ;; The window, or for a menu the title's object: a word.
+    WINDOW = 6
+    ;; Four words that depend on the kind, the rectangle for some.
+    WORDS = 8
+    ;; The size.
+    SIZE = $10
+.endenum
+
+;; The messages' numbers.
+.enum GemMessageKind
+    ;; A choice from a menu: the object of the title and that of the choice.
+    ;; Also: MN_SELECTED (COMPENDIUM92)
+    MENU_CHOSEN = $A
+    ;; A part of a window has to be drawn: its rectangle.
+    ;; Also: WM_REDRAW (COMPENDIUM92)
+    REDRAW = $14
+    ;; A window below another was clicked.
+    ;; Also: WM_TOPPED (COMPENDIUM92)
+    TO_TOP = $15
+    ;; A window's closing box was clicked.
+    ;; Also: WM_CLOSED (COMPENDIUM92)
+    CLOSE = $16
+    ;; A window's full box was clicked.
+    ;; Also: WM_FULLED (COMPENDIUM92)
+    FULL_SIZE = $17
+    ;; A scroll bar's arrow or its page was clicked: <ScrollStep>.
+    ;; Also: WM_ARROWED (COMPENDIUM92)
+    STEP = $18
+    ;; The horizontal slider was moved: its place, 0 to 1000.
+    ;; Also: WM_HSLID (COMPENDIUM92)
+    SLIDE_ACROSS = $19
+    ;; The vertical slider was moved: its place, 0 to 1000.
+    ;; Also: WM_VSLID (COMPENDIUM92)
+    SLIDE_DOWN = $1A
+    ;; A window's size box was dragged: its new rectangle.
+    ;; Also: WM_SIZED (COMPENDIUM92)
+    SIZE = $1B
+    ;; A window's title was dragged: its new rectangle.
+    ;; Also: WM_MOVED (COMPENDIUM92)
+    MOVE = $1C
+    ;; An accessory's line of the menu was chosen: the title, and the line's number among theirs.
+    ;; Also: AC_OPEN (COMPENDIUM92)
+    OPEN_ACCESSORY = $28
+    ;; The main program ends: the line's number.
+    ;; Also: AC_CLOSE (COMPENDIUM92)
+    CLOSE_ACCESSORY = $29
+.endenum
+
+;; What a window has at its borders: the bits of <WindowRecord::PARTS>.
+.enum WindowPart
+    ;; The line with its title.
+    ;; Also: NAME (COMPENDIUM92)
+    TITLE = 1
+    ;; The box that closes it.
+    ;; Also: CLOSER (COMPENDIUM92)
+    CLOSE_BOX = 2
+    ;; The box that makes it large.
+    ;; Also: FULLER (COMPENDIUM92)
+    FULL_BOX = 4
+    ;; It can be moved by its title.
+    ;; Also: MOVER (COMPENDIUM92)
+    MOVES = 8
+    ;; The information line.
+    INFO = $10
+    ;; The box that changes its size.
+    ;; Also: SIZER (COMPENDIUM92)
+    SIZE_BOX = $20
+    ;; The arrow up.
+    ;; Also: UPARROW (COMPENDIUM92)
+    UP_ARROW = $40
+    ;; The arrow down.
+    ;; Also: DNARROW (COMPENDIUM92)
+    DOWN_ARROW = $80
+    ;; The vertical slider.
+    ;; Also: VSLIDE (COMPENDIUM92)
+    SLIDER_Y = $100
+    ;; The arrow to the left.
+    ;; Also: LFARROW (COMPENDIUM92)
+    LEFT_ARROW = $200
+    ;; The arrow to the right.
+    ;; Also: RTARROW (COMPENDIUM92)
+    RIGHT_ARROW = $400
+    ;; The horizontal slider.
+    ;; Also: HSLIDE (COMPENDIUM92)
+    SLIDER_X = $800
+.endenum
+
+;; The objects of <BorderObjects>, the tree that a window's borders are drawn and found with.
+.enum WindowObject
+    ;; The whole window.
+    WHOLE = 0
+    ;; The line at the top with the title and two boxes.
+    TITLE_LINE = 1
+    ;; The box that closes the window.
+    CLOSE_BOX = 2
+    ;; The title.
+    TITLE = 3
+    ;; The box that makes the window large.
+    FULL_BOX = 4
+    ;; The information line.
+    INFO = 5
+    ;; What is under these lines.
+    INSIDE = 6
+    ;; The part that the program draws in.
+    WORK_AREA = 7
+    ;; The box in the corner that changes the size.
+    SIZE_BOX = 8
+    ;; The bar at the right.
+    BAR_Y = 9
+    ;; Its arrow up.
+    UP_ARROW = $A
+    ;; Its arrow down.
+    DOWN_ARROW = $B
+    ;; What its slider moves in.
+    TRACK_Y = $C
+    ;; Its slider.
+    SLIDER_Y = $D
+    ;; The bar at the bottom.
+    BAR_X = $E
+    ;; Its arrow to the left.
+    LEFT_ARROW = $F
+    ;; Its arrow to the right.
+    RIGHT_ARROW = $10
+    ;; What its slider moves in.
+    TRACK_X = $11
+    ;; Its slider.
+    SLIDER_X = $12
+.endenum
+
+;; Which of a window's rectangles <GetWindowPlace> tells.
+.enum WindowPlace
+    ;; <WindowRecord::FULL_AREA>.
+    FULL = 0
+    ;; Where it is, which is in <WindowObjects>.
+    NOW = 1
+    ;; <WindowRecord::AREA_BEFORE>.
+    BEFORE = 2
+    ;; <WindowRecord::WORK_AREA>.
+    WORK = 3
+    ;; Where it is, with 2 pixels more at the right and at the bottom for its shadow, unless it has no size.
+    WITH_SHADOW = 4
+.endenum
+
+;; What `wind_get` tells and `wind_set` sets.
+.enum WindowField
+    ;; The title's text: its address.
+    ;; Also: WF_NAME (COMPENDIUM92)
+    NAME = 2
+    ;; The information line's text: its address.
+    ;; Also: WF_INFO (COMPENDIUM92)
+    INFO = 3
+    ;; The rectangle that the program draws in.
+    ;; Also: WF_WORKXYWH (COMPENDIUM92)
+    WORK_AREA = 4
+    ;; The whole window's rectangle.
+    ;; Also: WF_CURRXYWH (COMPENDIUM92)
+    AREA = 5
+    ;; The rectangle before the last change.
+    ;; Also: WF_PREVXYWH (COMPENDIUM92)
+    AREA_BEFORE = 6
+    ;; The largest rectangle.
+    ;; Also: WF_FULLXYWH (COMPENDIUM92)
+    FULL_AREA = 7
+    ;; The horizontal slider's place, 0 to 1000.
+    ;; Also: WF_HSLIDE (COMPENDIUM92)
+    SLIDER_X = 8
+    ;; The vertical slider's place, 0 to 1000.
+    ;; Also: WF_VSLIDE (COMPENDIUM92)
+    SLIDER_Y = 9
+    ;; The window on top.
+    ;; Also: WF_TOP (COMPENDIUM92)
+    TOP = $A
+    ;; The first of the rectangles that make up the visible part.
+    ;; Also: WF_FIRSTXYWH (COMPENDIUM92)
+    FIRST_VISIBLE = $B
+    ;; The next of them, whose width and height are 0 after the last one.
+    ;; Also: WF_NEXTXYWH (COMPENDIUM92)
+    NEXT_VISIBLE = $C
+    ;; Not in Atari's documents. Setting it for another window than 0 stops the drawing of all windows, and for window 0
+    ;; it starts again and draws a rectangle of the screen.
+    STOP = $D
+    ;; The tree that is drawn behind the windows, and its first object.
+    ;; Also: WF_NEWDESK (COMPENDIUM92)
+    DESKTOP = $E
+    ;; The horizontal slider's size, 0 to 1000.
+    ;; Also: WF_HSLSIZE (COMPENDIUM92)
+    SLIDER_WIDTH = $F
+    ;; The vertical slider's size, 0 to 1000.
+    ;; Also: WF_VSLSIZE (COMPENDIUM92)
+    SLIDER_HEIGHT = $10
+    ;; The address and the size of the memory for what is under the menus.
+    ;; Also: WF_SCREEN (COMPENDIUM92)
+    MENU_MEMORY = $11
+.endenum
+
+;; What <GemMessageKind::STEP> asks for.
+.enum ScrollStep
+    ;; A page up.
+    PAGE_UP = 0
+    ;; A page down.
+    PAGE_DOWN = 1
+    ;; A row up.
+    ROW_UP = 2
+    ;; A row down.
+    ROW_DOWN = 3
+    ;; A page to the left.
+    PAGE_LEFT = 4
+    ;; A page to the right.
+    PAGE_RIGHT = 5
+    ;; A column to the left.
+    COLUMN_LEFT = 6
+    ;; A column to the right.
+    COLUMN_RIGHT = 7
+.endenum
+
+;; The bits of what `evnt_multi` waits for.
+.enum GemEvent
+    ;; A key.
+    ;; Also: MU_KEYBD (COMPENDIUM92)
+    KEY = 1
+    ;; The mouse's button.
+    ;; Also: MU_BUTTON (COMPENDIUM92)
+    BUTTON = 2
+    ;; The mouse goes into a rectangle, or out of it.
+    ;; Also: MU_M1 (COMPENDIUM92)
+    PLACE_1 = 4
+    ;; The same for a second rectangle.
+    ;; Also: MU_M2 (COMPENDIUM92)
+    PLACE_2 = 8
+    ;; A message.
+    ;; Also: MU_MESAG (COMPENDIUM92)
+    MESSAGE = $10
+    ;; A time.
+    ;; Also: MU_TIMER (COMPENDIUM92)
+    TIMER = $20
+.endenum
+
+;; What only one process may use at a time.
+.enum LockRecord
+    ;; How often its owner has it: a word.
+    COUNT = 0
+    ;; The owner's <ProcessRecord>, or 0: a long.
+    OWNER = 2
+    ;; The first <EventBlock> of those that wait for it: a long.
+    WAITING = 6
+    ;; The size.
+    SIZE = $A
+.endenum
+
+;; A program that the AES runs beside others: the main program with the Desktop, the screen manager, or an accessory.
+.enum ProcessRecord
+    ;; The next in the list that the process is in: a long.
+    NEXT = 0
+    ;; The address of its <ProcessContext>: a long.
+    CONTEXT = 8
+    ;; Its name, 8 characters with spaces behind.
+    NAME = $C
+    ;; The address of its <ProcessInput>: a long.
+    INPUT = $14
+    ;; The address of its base page, or for the screen manager that of its routine: a long.
+    START = $18
+    ;; Its number: a word.
+    ID = $1C
+    ;; 0 when it can run, 1 when it waits: a word.
+    STATE = $1E
+    ;; The bits of its event blocks that are in use: a word.
+    USED_EVENTS = $20
+    ;; The bits that it waits for: a word.
+    AWAITED_EVENTS = $22
+    ;; The bits that have come: a word.
+    HAPPENED_EVENTS = $24
+    ;; Its first <EventBlock>: a long.
+    EVENTS = $26
+    ;; The event blocks that wait to read from its queue: a long.
+    READERS = $2A
+    ;; The event blocks that wait to write to its queue: a long.
+    WRITERS = $2E
+    ;; The address of <ProcessRecord::QUEUE>: a long.
+    QUEUE_ADDRESS = $32
+    ;; How many bytes wait in the queue: a word.
+    QUEUE_BYTES = $36
+    ;; The messages for it, 128 bytes.
+    QUEUE = $38
+    ;; The size.
+    SIZE = $B8
+.endenum
+
+;; Where a process's registers and stack are while another runs.
+.enum ProcessContext
+    ;; 1 while the process is in a call of the AES, and from its start until its first call ends: a word.
+    IS_CALLING = 0
+    ;; D0 to D7 and A0 to A5, 14 longs.
+    REGISTERS = 2
+    ;; A0 among them: a long.
+    KEPT_A0 = $22
+    ;; A6: a long.
+    KEPT_A6 = $3A
+    ;; Its supervisor stack: a long.
+    STACK = $3E
+    ;; Its user stack: a long.
+    USER_STACK = $42
+    ;; Its supervisor stack at the call: a long.
+    CALL_STACK = $46
+    ;; The size.
+    SIZE = $4A
+.endenum
+
+;; What waits for a process from the keyboard and the mouse.
+.enum ProcessInput
+    ;; The first <EventBlock> that waits for a key: a long.
+    KEY_EVENTS = 2
+    ;; The first that waits for the mouse to come somewhere: a long.
+    MOVE_EVENTS = 6
+    ;; The first that waits for the mouse's button: a long.
+    BUTTON_EVENTS = $A
+    ;; The keys that nobody has asked for yet, 8 words.
+    KEYS = $E
+    ;; Which of them is the next to be taken: a word.
+    KEYS_OUT = $1E
+    ;; Where the next one goes: a word.
+    KEYS_IN = $20
+    ;; How many there are: a word.
+    KEY_COUNT = $22
+    ;; The size.
+    SIZE = $24
+.endenum
+
+;; Something that a process waits for.
+.enum EventBlock
+    ;; The next of the same process, or the next free one: a long.
+    NEXT_OF_PROCESS = 0
+    ;; The next in the list for this kind of event: a long.
+    NEXT = 4
+    ;; The one before. For the first one it is the address of the list's start less <LinkDistance>, so that its
+    ;; <EventBlock::NEXT> is that start: a long.
+    BEFORE = 8
+    ;; The <ProcessRecord>: a long.
+    PROCESS = $C
+    ;; What it waits for, depending on the kind: a long.
+    WAITS_FOR = $10
+    ;; The bits of <EventFlag>: a word.
+    FLAGS = $14
+    ;; Its bit in <ProcessRecord::USED_EVENTS> and the two behind it: a word.
+    MASK = $16
+    ;; What the event brought, and before that, for the mouse's place, the rectangle's width and height: a long.
+    ANSWER = $18
+    ;; The size.
+    SIZE = $1C
+.endenum
+
+;; What <EventKind::READ> and <EventKind::WRITE> take: a process's queue, and the bytes.
+.enum QueueRequest
+    ;; The process's number: a word.
+    PROCESS = 0
+    ;; How many bytes: a word.
+    BYTES = 2
+    ;; Where they go, or come from: a long.
+    ADDRESS = 4
+    ;; The size.
+    SIZE = 8
+.endenum
+
+;; What <StartEvent> can wait for.
+.enum EventKind
+    ;; Bytes from a process's queue. The argument is the address of a <QueueRequest>.
+    READ = 1
+    ;; Room in a process's queue, in the same way.
+    WRITE = 2
+    ;; Time. The argument is a number of the timer's interrupts.
+    TIME = 3
+    ;; A <LockRecord>, which is the argument.
+    LOCK = 4
+    ;; A key.
+    KEY = 5
+    ;; The mouse. The argument is the address of a word, 0 to wait until it is in a rectangle and 1 until it isn't, and
+    ;; of the rectangle behind it.
+    PLACE = 6
+    ;; The mouse's buttons. The argument is what <MatchButtons> takes.
+    BUTTON = 7
+.endenum
+
+;; The bits of <EventBlock::FLAGS>.
+.enum EventFlag
+    ;; Set for an event of a queue while its bytes are copied.
+    IS_MOVED = 1
+    ;; It has happened, and its block is in <FinishedEvents>.
+    HAS_HAPPENED = 2
+    ;; It waits for a time.
+    IS_TIME = 4
+    ;; It waits until the mouse isn't in the rectangle.
+    UNTIL_LEFT = 8
+.endenum
+
+;; One of the rectangles that make up the visible part of a window.
+.enum VisiblePiece
+    ;; The next of the same window, or the next free one: a long.
+    NEXT = 0
+    ;; Where it is.
+    AREA = 4
+    ;; The size.
+    SIZE = $C
+.endenum
+
+;; A routine that an interrupt wants to be run when the AES comes to it.
+.enum PendingCall
+    ;; The routine's address: a long.
+    ROUTINE = 0
+    ;; Its argument: a long.
+    ARGUMENT = 4
+    ;; The size.
+    SIZE = 8
+.endenum
+
+;; What the AES keeps of a window.
+.enum WindowRecord
+    ;; Bit 0 is set when it exists, and bit 1 when a higher window covers some of it: a word.
+    FLAGS = 0
+    ;; The <ProcessRecord> that it belongs to: a long.
+    PROCESS = 2
+    ;; Its title, borders and boxes: a word.
+    PARTS = 6
+    ;; The address of its title: a long.
+    NAME = 8
+    ;; The address of its information line: a long.
+    INFO = $C
+    ;; Its largest rectangle.
+    FULL_AREA = $10
+    ;; The part that its program draws in.
+    WORK_AREA = $18
+    ;; Where it was before the last change.
+    AREA_BEFORE = $20
+    ;; The horizontal slider's place: a word.
+    SLIDER_X = $28
+    ;; The vertical slider's place: a word.
+    SLIDER_Y = $2A
+    ;; The horizontal slider's size: a word.
+    SLIDER_WIDTH = $2C
+    ;; The vertical slider's size: a word.
+    SLIDER_HEIGHT = $2E
+    ;; The first <VisiblePiece>: a long.
+    VISIBLE = $30
+    ;; The next that `wind_get` gives: a long.
+    NEXT_VISIBLE = $34
+    ;; The size.
+    SIZE = $38
+.endenum
+
+;; The AES's own memory, <GemData>.
+.enum GemMemory
+    ;; The <ProcessContext> of the main program, with its stack, $74A bytes.
+    MAIN_CONTEXT = 0
+    ;; That of the screen manager, $4FA bytes.
+    SCREEN_CONTEXT = $74A
+    ;; That of a third process, $5C2 bytes.
+    THIRD_CONTEXT = $C44
+    ;; The first three <ProcessRecord> records. The third is the first accessory's, and those of further ones are with
+    ;; their other memory.
+    PROCESSES = $1206
+    ;; Their <ProcessInput> records.
+    INPUTS = $142E
+    ;; The first of the <EventBlock> records.
+    EVENTS = $149A
+    ;; The queue of the calls that wait.
+    CALLS = $163E
+    ;; The records for the windows' visible parts.
+    PIECES = $173E
+    ;; The text that is in the text field that is typed in, 81 bytes.
+    FIELD_TEXT = $1AFE
+    ;; Its template, 81 bytes.
+    FIELD_TEMPLATE = $1B4F
+    ;; What says which characters each place takes, 81 bytes.
+    FIELD_ALLOWED = $1BA0
+    ;; The text in its template, as it is drawn, 81 bytes.
+    FIELD_LINE = $1BF1
+    ;; What `Fsfirst` finds for the AES, a <FileMatch>, or the copy of one of the AES's own texts that <FindSystemText>
+    ;; makes: 256 bytes.
+    SEARCH = $1C42
+    ;; The text of an alert into which <FormatText> has put values.
+    ALERT_TEXT = $1D42
+    ;; The clipboard's directory, for `scrp_read` and `scrp_write`.
+    SCRAP_PATH = $1E42
+    ;; The path of a file that is looked for, 128 bytes.
+    SEARCH_PATH = $1EE6
+    ;; The AES's own <GlobalArray>.
+    ARRAYS = $1F66
+    ;; The path of the program to run, 128 bytes.
+    PROGRAM = $2004
+    ;; The text of DESKTOP.INF, 4,192 bytes.
+    DESKTOP_TEXT = $2084
+    ;; The command line for the program, 128 bytes.
+    COMMAND = $30E4
+    ;; The windows.
+    WINDOWS = $3164
+.endenum
+
+;; A drive or another thing with an icon on the desktop, or a rule for some files' icons and how they are opened: a line
+;; of DESKTOP.INF.
+.enum InstalledItem
+    ;; The next: a long.
+    NEXT = 0
+    ;; <ItemFlag>: a word.
+    FLAGS = 4
+    ;; What it is, <ItemKind>: a word.
+    KIND = 6
+    ;; Its object among <DesktopData::ITEMS>, or 0 or -1 when it has none: a word.
+    ITEM = 8
+    ;; The address of the icon's name, or of the pattern that a program's name has: a long.
+    NAME = $A
+    ;; The address of the pattern that the names of the files have, with which the program is opened: a long.
+    DOCUMENT = $E
+    ;; The number of its icon, <IconNumber>, or -1: a word.
+    ICON = $12
+    ;; That of its files, or -1: a word.
+    DOCUMENT_ICON = $14
+    ;; The drive's letter, or 0: a word.
+    LETTER = $16
+    ;; Where its icon is: a word.
+    X = $18
+    ;; Where its icon is: a word.
+    Y = $1A
+    ;; The size.
+    SIZE = $1C
+.endenum
+
+;; The bits of <InstalledItem::FLAGS>.
+.enum ItemFlag
+    ;; The program is one for GEM, with the screen in graphics.
+    USES_GEM = 1
+    ;; Set together with <ItemFlag::USES_GEM>. Only this one is looked at when a program is started.
+    IS_GEM_PROGRAM = 2
+    ;; It has an icon on the desktop.
+    ON_DESKTOP = 4
+    ;; The Desktop asks for the command line first.
+    TAKES_PARAMETERS = 8
+    ;; The command line is one that is kept as it is. Nothing sets it.
+    KEEPS_COMMAND = $10
+.endenum
+
+;; What <InstalledItem::KIND> says.
+.enum ItemKind
+    ;; A program, or a file.
+    PROGRAM = 0
+    ;; A folder.
+    FOLDER = 1
+    ;; A drive.
+    DRIVE = 2
+    ;; The trash can.
+    TRASH = 3
+    ;; The cartridge.
+    CARTRIDGE = 4
+.endenum
+
+;; The Desktop's icons.
+.enum IconNumber
+    ;; A drive.
+    DRIVE = 0
+    ;; A folder.
+    FOLDER = 1
+    ;; The trash can.
+    TRASH = 2
+    ;; A program.
+    PROGRAM = 3
+    ;; Another file.
+    FILE = 4
+.endenum
+
+;; A file or a folder in a window.
+.enum ListedFile
+    ;; The next: a long.
+    NEXT = 0
+    ;; In the record with number n of the block, the address of the nth record, while they are sorted: a long.
+    BY_NUMBER = 4
+    ;; The bytes from here to the name are those of <FileMatch>: the attributes, a byte.
+    ATTRIBUTES = 9
+    ;; The time of the last change: a word.
+    TIME = $A
+    ;; The date of the last change: a word.
+    DATE = $C
+    ;; The file's size: a long.
+    BYTES = $E
+    ;; Its name, up to 12 characters and a 0.
+    NAME = $12
+    ;; Its object among <DesktopData::ITEMS>, or -1 when it isn't on the screen: a word.
+    ITEM = $20
+    ;; The <InstalledItem> whose pattern its name has: a long.
+    KIND = $22
+    ;; Not 0 when it is that of <InstalledItem::NAME>, and 0 for <InstalledItem::DOCUMENT>: a word.
+    IS_PROGRAM = $26
+    ;; The size.
+    SIZE = $28
+.endenum
+
+;; A directory that a window shows, or that something is copied from.
+.enum FolderRecord
+    ;; The next: a long.
+    NEXT = 0
+    ;; Set to 0 and not used: a word.
+    FLAGS = 4
+    ;; Which files to list, as `Fsfirst` takes it: a word.
+    ATTRIBUTES = 6
+    ;; Its path with the pattern for the files, up to 121 characters and a 0.
+    PATH = 8
+    ;; The first <ListedFile>, and the address of the block that all are in: a long.
+    FILES = $82
+    ;; The number of its files and folders: a word.
+    FILE_COUNT = $86
+    ;; What they take together: a long.
+    BYTES = $88
+    ;; The size.
+    SIZE = $8C
+.endenum
+
+;; What the Desktop keeps of a window.
+.enum DesktopWindow
+    ;; Set to 0 and not used: a word.
+    FLAGS = 4
+    ;; The window's number for the AES, or 0 when the record is free: a word.
+    WINDOW = 6
+    ;; The object on the desktop that it was opened from, or 0: a word.
+    ITEM = 8
+    ;; The object that contains its icons, 2 to 5: a word.
+    ROOT = $A
+    ;; The first column that is shown: a word.
+    COLUMN = $C
+    ;; The first row that is shown: a word.
+    ROW = $E
+    ;; How many columns are shown: a word.
+    COLUMNS_SHOWN = $10
+    ;; How many rows are shown: a word.
+    ROWS_SHOWN = $12
+    ;; How many columns there are: a word.
+    COLUMNS = $14
+    ;; How many rows there are: a word.
+    ROWS = $16
+    ;; The <FolderRecord> that it shows: a long.
+    FOLDER = $18
+    ;; Its title: a space, the path without the pattern, and a space. For the cartridge it is the text at
+    ;; <DesktopData::CARTRIDGE_NAME>.
+    TITLE = $1C
+    ;; Its information line.
+    INFO = $95
+    ;; Where it is on the screen.
+    AREA = $E6
+    ;; The size.
+    SIZE = $EE
+.endenum
+
+;; Where a window is, for DESKTOP.INF.
+.enum SavedWindow
+    ;; Where it is on the screen.
+    AREA = 0
+    ;; <DesktopWindow::COLUMN>: a word.
+    COLUMN = 8
+    ;; <DesktopWindow::ROW>: a word.
+    ROW = $A
+    ;; <DesktopWindow::ITEM>: a word.
+    ITEM = $C
+    ;; The path that it shows, or an empty text for no window.
+    PATH = $E
+    ;; The size.
+    SIZE = $88
+.endenum
+
+;; What the Desktop works with. <DesktopState> has its address.
+.enum DesktopData
+    ;; The memory for the files that are being listed, or 0: a long.
+    FILES = 0
+    ;; The records for directories.
+    FOLDERS = 4
+    ;; The first of those that aren't used: a long.
+    FREE_FOLDER = $2C0
+    ;; The first of those that are used: a long.
+    USED_FOLDER = $2C4
+    ;; What `Fsfirst` has found for a window.
+    FOUND = $2C8
+    ;; The address of <DesktopData::FOUND>: a long.
+    FOUND_ADDRESS = $348
+    ;; How many windows are open: a word.
+    WINDOW_COUNT = $34C
+    ;; The icon of each of the <DesktopData::ITEMS>.
+    ICONS = $34E
+    ;; The number of each one's icon, <IconNumber>: 260 words.
+    ICON_NUMBERS = $25D6
+    ;; In place of the icons, the files' lines of text, which <DrawFileText> draws.
+    TEXT_LINES = $27DE
+    ;; How many points the outline of a file has in a window: a word.
+    OUTLINE_POINTS = $2FFE
+    ;; The address of these points: a long.
+    OUTLINE = $3000
+    ;; 0 when the windows show icons, and 1 when they show text: a word.
+    SHOWS_TEXT = $3004
+    ;; The width of a file in a window: a word.
+    FILE_WIDTH = $3006
+    ;; The height of a file in a window: a word.
+    FILE_HEIGHT = $3008
+    ;; What is free to the left of it: a word.
+    FILE_GAP_X = $300A
+    ;; What is free above it: a word.
+    FILE_GAP_Y = $300C
+    ;; The width of a column in a window: a word.
+    COLUMN_WIDTH = $300E
+    ;; The height of a row in a window: a word.
+    ROW_HEIGHT = $3010
+    ;; How many columns fit into the largest window: a word.
+    COLUMNS_ACROSS = $3012
+    ;; How the files are sorted, <SortOrder>: a word.
+    SORT_ORDER = $3014
+    ;; The path of the file that is copied, moved or deleted, 128 bytes.
+    SOURCE_PATH = $3016
+    ;; The path that it goes to, 128 bytes.
+    TARGET_PATH = $3096
+    ;; The memory that files are copied through: a long.
+    COPY_BUFFER = $3116
+    ;; The size of this memory: a long.
+    COPY_BYTES = $311A
+    ;; What `Fsfirst` keeps for each depth of directories.
+    SEARCHES = $311E
+    ;; How many files are counted, or left: a long.
+    FILE_COUNT = $32AA
+    ;; How many folders are counted, or left: a long.
+    FOLDER_COUNT = $32AE
+    ;; The bytes of the files that are counted: a long.
+    BYTE_COUNT = $32B2
+    ;; A path or a line of text, 128 bytes.
+    TEXT = $32B6
+    ;; The places of the dragged icons, two words for each, on the screen, and while the mouse moves them as distances
+    ;; from the corner of the area around them: 60 of them.
+    DRAGGED = $3336
+    ;; The message that has come.
+    MESSAGE = $3426
+    ;; The address of <DesktopData::MESSAGE>: a long.
+    MESSAGE_ADDRESS = $3436
+    ;; The desktop: the screen without the menu bar.
+    AREA = $343A
+    ;; The part of the largest window that shows files.
+    FULL_AREA = $3442
+    ;; The program to start, 128 bytes.
+    PROGRAM = $344A
+    ;; The address of <DesktopData::PROGRAM>: a long.
+    PROGRAM_ADDRESS = $34CA
+    ;; The command line for it: the number of its characters, and then these, 128 bytes.
+    COMMAND = $34CE
+    ;; The address of <DesktopData::COMMAND>: a long.
+    COMMAND_ADDRESS = $354E
+    ;; The address of a text of the resource, or of <DesktopBuffer> when it is filled in: a long.
+    MESSAGE_TEXT = $3552
+    ;; The addresses of the dialogs, <DesktopDialog>: the menu, a long, and those that follow.
+    MENU_TREE = $3556
+    ;; <DesktopDialog::FILE>.
+    FILE_TREE = $355A
+    ;; <DesktopDialog::DISK>.
+    DISK_TREE = $355E
+    ;; <DesktopDialog::ABOUT>.
+    ABOUT_TREE = $3562
+    ;; <DesktopDialog::OPEN>.
+    OPEN_TREE = $3566
+    ;; <DesktopDialog::INSTALL_DRIVE>.
+    DRIVE_TREE = $356A
+    ;; <DesktopDialog::INSTALL_PROGRAM>.
+    PROGRAM_TREE = $356E
+    ;; <DesktopDialog::COPY>.
+    COPY_TREE = $3572
+    ;; <DesktopDialog::CONFLICT>.
+    CONFLICT_TREE = $3576
+    ;; <DesktopDialog::NEW_FOLDER>.
+    FOLDER_TREE = $357A
+    ;; <DesktopDialog::PREFERENCES>.
+    PREFERENCES_TREE = $357E
+    ;; <DesktopDialog::FORMAT>.
+    FORMAT_TREE = $3582
+    ;; <DesktopDialog::ICONS>.
+    ICONS_TREE = $3586
+    ;; <DesktopDialog::PRINT>.
+    PRINT_TREE = $358A
+    ;; The room for two more, which the resource doesn't have.
+    NO_TREES = $358E
+    ;; The object that contains the selected icons: 1 for the desktop, 2 to 5 for a window. A word.
+    ROOT = $3596
+    ;; The AES's number of the window with the selected icons, or 0 for the desktop: a word.
+    WINDOW = $3598
+    ;; The window that was clicked last or came to the top, or 0 for the desktop: a word.
+    CLICKED_WINDOW = $359A
+    ;; The menu's object with the check mark, <MenuItem::ICONS> or <MenuItem::TEXT>: a word.
+    VIEW_CHOICE = $359C
+    ;; The menu's object with the check mark, <MenuItem::BY_NAME> to <MenuItem::BY_KIND>: a word.
+    SORT_CHOICE = $359E
+    ;; Not 0 to ask before files are copied: a word.
+    ASKS_TO_COPY = $35A0
+    ;; Not 0 to ask before files are deleted: a word.
+    ASKS_TO_DELETE = $35A2
+    ;; Not 0 when the menu's `Blitter` is checked: a word.
+    USES_BLITTER = $35A4
+    ;; Not 0 to write over a file of the same name without asking: a word.
+    OVERWRITES = $35A6
+    ;; The address of the title of the cartridge's window: a long.
+    CARTRIDGE_NAME = $35A8
+    ;; The distance between the desktop's icons: a word.
+    GRID_WIDTH = $35AC
+    ;; The distance between their rows: a word.
+    GRID_HEIGHT = $35AE
+    ;; The number of points of <DesktopData::ICON_OUTLINE>, 9: a word.
+    ICON_OUTLINE_POINTS = $35B0
+    ;; The number of points of <DesktopData::TEXT_OUTLINE>, 5: a word.
+    TEXT_OUTLINE_POINTS = $35B2
+    ;; The outline of an icon that is dragged, 9 points of two words each.
+    ICON_OUTLINE = $35B4
+    ;; The outline of a line of text that is dragged, 5 points.
+    TEXT_OUTLINE = $35D8
+    ;; The width of an icon with its name: a word.
+    ICON_WIDTH = $35FC
+    ;; The height of an icon with its name: a word.
+    ICON_HEIGHT = $35FE
+    ;; The text of DESKTOP.INF, 4,192 bytes. When it is written, it starts with 128 bytes for other programs.
+    SETTINGS = $3600
+    ;; Its length: a word.
+    SETTINGS_BYTES = $4660
+    ;; The names and patterns of the <DesktopData::INSTALLED>: 121 characters and 6 for each.
+    NAMES = $4662
+    ;; The address of <DesktopData::NAMES>, set and not used: a long.
+    NAMES_ADDRESS = $56C2
+    ;; The records for icons and programs.
+    INSTALLED = $56C6
+    ;; The first of those that aren't used: a long.
+    FREE_INSTALLED = $5A46
+    ;; The first of those that are used: a long.
+    FIRST_INSTALLED = $5A4A
+    ;; The icons, by <IconNumber>, with which a click is compared.
+    PICTURES = $5A4E
+    ;; The icons, of which each item gets a copy.
+    FILE_PICTURES = $5B1A
+    ;; The settings that go into DESKTOP.INF: the order, <SortOrder>, a word.
+    SAVED_SORT = $5BFE
+    ;; <DesktopData::SHOWS_TEXT>: a word.
+    SAVED_VIEW = $5C00
+    ;; <DesktopData::ASKS_TO_COPY>: a word.
+    SAVED_ASKS_TO_COPY = $5C02
+    ;; <DesktopData::ASKS_TO_DELETE>: a word.
+    SAVED_ASKS_TO_DELETE = $5C04
+    ;; <DesktopData::USES_BLITTER>: a word.
+    SAVED_BLITTER = $5C06
+    ;; <NextResolution> less 1: a word.
+    SAVED_RESOLUTION = $5C08
+    ;; <DesktopData::OVERWRITES>: a word.
+    SAVED_OVERWRITES = $5C0A
+    ;; The windows, from the lowest to the top.
+    SAVED_WINDOWS = $5C0C
+    ;; The address of <DesktopData::ITEMS>: a long.
+    ITEMS_ADDRESS = $5E2C
+    ;; The number of files as text: room for 3 digits and a 0.
+    FILES_TEXT = $5E30
+    ;; The number of folders as text, 12 bytes.
+    FOLDERS_TEXT = $5E34
+    ;; Not 0 when the dialog about two files of the same name has been shown: a word.
+    SHOWED_CONFLICT = $5E40
+    ;; Not 0 when a dialog shows what is being done: a word.
+    SHOWS_PROGRESS = $5E42
+    ;; The name of a file that is printed, 26 bytes.
+    PRINTED_NAME = $5E44
+    ;; The name that was typed in for a copy, 13 bytes.
+    NEW_NAME = $5E5E
+    ;; A name with its point, 29 bytes.
+    PLAIN_NAME = $5E6B
+    ;; What is on the desktop and in the windows, as a tree: the root, the desktop, four windows, and 254 icons or lines
+    ;; of text.
+    ITEMS = $5E88
+    ;; The program that is started with the system: `0`, `0` or `1` for one that uses GEM, a space, and its path. The
+    ;; first byte is 0 for none.
+    AUTO_START = $76E8
+    ;; How many of the files' records are used: a word.
+    LISTED = $7768
+    ;; How many there is memory for: a word.
+    MOST_LISTED = $776A
+    ;; The size.
+    SIZE = $776C
+.endenum
+
+;; What <DesktopData::SORT_ORDER> says.
+.enum SortOrder
+    ;; By their names.
+    BY_NAME = 0
+    ;; By the date and time, the latest first.
+    BY_DATE = 1
+    ;; By their size, the largest first.
+    BY_SIZE = 2
+    ;; By what follows the point in their names.
+    BY_KIND = 3
+.endenum
+
+;; The texts of the Desktop's resource. Those from <DesktopText::DOCUMENT> on are alerts. <DesktopText::ERASES_DISK>,
+;; <DesktopText::COPIES_DISK> and <DesktopText::DISK_SPACE> get their values first.
+.enum DesktopText
+    ;; A window's information line, with the bytes and the number of its files.
+    WINDOW_INFO = 0
+    ;; `-More-`, after a page of text.
+    MORE = 1
+    ;; `-End of file-`.
+    END_OF_FILE = 2
+    ;; The title for the cartridge's window.
+    CARTRIDGE = 3
+    ;; The title of <DesktopDialog::COPY> while files are copied.
+    COPIES = 4
+    ;; The title while files are deleted.
+    DELETES = 5
+    ;; The title of <DesktopDialog::FILE> for a file.
+    FILE_INFO = 6
+    ;; The title for a folder.
+    FOLDER_INFO = 7
+    ;; The title of <DesktopDialog::COPY> while files are moved.
+    MOVES = 8
+    ;; A file that is shown can't be read.
+    READ_ERROR = 9
+    ;; A file that is shown can't be opened, with its path behind.
+    CANNOT_OPEN = $A
+    ;; There is no memory to show a file.
+    NO_MEMORY = $B
+    ;; A document without a program: to show it, to print it, or neither.
+    DOCUMENT = $C
+    ;; Four windows are open.
+    NO_WINDOW = $D
+    ;; The trash can can't be opened.
+    OPENS_TRASH = $E
+    ;; Whether to format the disk.
+    ERASES_DISK = $F
+    ;; An icon was dropped on another one.
+    ON_ICON = $10
+    ;; A drive was dragged to the trash can.
+    DISK_TO_TRASH = $11
+    ;; Whether to copy a disk onto another.
+    COPIES_DISK = $12
+    ;; A file was dragged to the desktop.
+    FILE_TO_DESKTOP = $13
+    ;; The trash can was dragged into a window.
+    TRASH_TO_WINDOW = $14
+    ;; A folder can't be made with this name.
+    BAD_FOLDER_NAME = $15
+    ;; The disk is full.
+    DISK_FULL = $16
+    ;; The path of the folders is too long.
+    TOO_DEEP = $17
+    ;; Files can't be copied to or from the cartridge.
+    TO_CARTRIDGE = $18
+    ;; A folder would be copied into itself, or the like.
+    BAD_COPY = $19
+    ;; What the trash can is for.
+    TRASH_INFO = $1A
+    ;; There is no memory left.
+    OUT_OF_MEMORY = $1B
+    ;; Formatting or copying a disk has failed.
+    DISK_ERROR = $1C
+    ;; How many bytes a disk has after formatting.
+    DISK_SPACE = $1D
+    ;; The two disks have another format.
+    OTHER_DISK_KIND = $1E
+    ;; Whether to save DESKTOP.INF.
+    SAVE_DESKTOP = $1F
+    ;; Whether to print the screen.
+    PRINT_SCREEN = $20
+    ;; Only floppy disks can be formatted or copied.
+    FLOPPY_ONLY = $21
+    ;; Whether to stop copying or deleting.
+    ABORT = $22
+    ;; There is no record left for a drive.
+    NO_MORE_ICONS = $23
+    ;; There is no record left for a program.
+    NO_MORE_PROGRAMS = $24
+.endenum
+
+;; The trees of the Desktop's resource.
+.enum DesktopDialog
+    ;; The menu bar with its menus.
+    MENU = 0
+    ;; What is known of a file or a folder.
+    FILE = 1
+    ;; What is known of a disk.
+    DISK = 2
+    ;; About the Desktop.
+    ABOUT = 3
+    ;; The parameters for a program.
+    OPEN = 4
+    ;; An icon for a drive.
+    INSTALL_DRIVE = 5
+    ;; How a program is started, and its documents.
+    INSTALL_PROGRAM = 6
+    ;; What is copied, moved or deleted.
+    COPY = 7
+    ;; A file of the same name is there already.
+    CONFLICT = 8
+    ;; The name for a new folder.
+    NEW_FOLDER = 9
+    ;; The Desktop's choices.
+    PREFERENCES = $A
+    ;; Formatting and copying floppy disks.
+    FORMAT = $B
+    ;; The icons, not a dialog.
+    ICONS = $C
+    ;; The file that is printed.
+    PRINT = $D
+.endenum
+
+;; The objects of <DesktopDialog::MENU>. The first four are the titles, and the others the lines of the menus, but for
+;; <MenuItem::OPTIONS_MENU>, which is a menu's box.
+.enum MenuItem
+    ;; `Desk`.
+    DESK = 3
+    ;; `File`.
+    FILE = 4
+    ;; `View`.
+    VIEW = 5
+    ;; `Options`.
+    OPTIONS = 6
+    ;; `Desktop Info`.
+    DESKTOP_INFO = 9
+    ;; `Open`.
+    OPEN = $12
+    ;; `Show Info`.
+    SHOW_INFO = $13
+    ;; `New Folder`.
+    NEW_FOLDER = $15
+    ;; `Close`.
+    CLOSE = $16
+    ;; `Close Window`.
+    CLOSE_WINDOW = $17
+    ;; `Format`.
+    FORMAT = $19
+    ;; `Show as Icons`.
+    ICONS = $1B
+    ;; `Show as Text`.
+    TEXT = $1C
+    ;; `Sort by Name`.
+    BY_NAME = $1E
+    ;; `Sort by Date`.
+    BY_DATE = $1F
+    ;; `Sort by Size`.
+    BY_SIZE = $20
+    ;; `Sort by Type`.
+    BY_KIND = $21
+    ;; The box with the menu `Options`.
+    OPTIONS_MENU = $22
+    ;; `Install Disk Drive`.
+    INSTALL_DRIVE = $23
+    ;; `Install Application`.
+    INSTALL_PROGRAM = $24
+    ;; `Set Preferences`.
+    PREFERENCES = $26
+    ;; `Save Desktop`.
+    SAVE_DESKTOP = $27
+    ;; `Print Screen`.
+    PRINT_SCREEN = $28
+    ;; The line above `Blitter`.
+    LINE = $29
+    ;; `Blitter`.
+    BLITTER = $2A
+.endenum
+
+;; The objects of <DesktopDialog::FILE>.
+.enum FileDialog
+    ;; What it is about.
+    TITLE = 1
+    ;; The name.
+    NAME = 2
+    ;; The size.
+    BYTES = 3
+    ;; The date of the last change.
+    DATE = 4
+    ;; The time of the last change.
+    TIME = 5
+    ;; The number of the folders in a folder.
+    FOLDERS = 6
+    ;; The number of the files in a folder.
+    FILES = 7
+    ;; The button for a protected file.
+    READ_ONLY = 8
+    ;; The button for one that can be written.
+    READ_WRITE = 9
+    ;; The button to go on.
+    OK = $B
+    ;; The button to change nothing.
+    CANCEL = $C
+.endenum
+
+;; The objects of <DesktopDialog::DISK>.
+.enum DiskDialog
+    ;; The drive's letter.
+    DRIVE = 1
+    ;; The disk's name.
+    LABEL = 2
+    ;; The number of the folders.
+    FOLDERS = 3
+    ;; The number of the files.
+    FILES = 4
+    ;; The bytes that are used.
+    USED = 5
+    ;; The bytes that are free.
+    FREE = 6
+    ;; The button to go on.
+    OK = 7
+.endenum
+
+;; The objects of <DesktopDialog::ABOUT>.
+.enum AboutDialog
+    ;; Atari's emblem.
+    EMBLEM = 4
+    ;; The button to go on.
+    OK = 9
+.endenum
+
+;; The objects of <DesktopDialog::OPEN>.
+.enum OpenDialog
+    ;; The program's name.
+    NAME = 1
+    ;; The command line.
+    PARAMETERS = 3
+    ;; The button to start the program.
+    OK = 4
+    ;; The button to change nothing.
+    CANCEL = 5
+.endenum
+
+;; The objects of <DesktopDialog::FORMAT>.
+.enum FormatDialog
+    ;; The box with the drives for a copy.
+    COPY_CHOICES = 2
+    ;; The button to copy from drive A.
+    FROM_A = 4
+    ;; The button to copy from drive B.
+    FROM_B = 5
+    ;; The letter of the drive to copy to.
+    TARGET = 6
+    ;; The button to choose copying.
+    COPY = 7
+    ;; The box with the drives, the name and the sides for formatting.
+    FORMAT_CHOICES = 9
+    ;; The button for drive A.
+    FORMAT_A = $B
+    ;; The button for drive B.
+    FORMAT_B = $C
+    ;; The disk's new name.
+    LABEL = $D
+    ;; The button for one side.
+    SINGLE = $10
+    ;; The button for two sides.
+    DOUBLE = $11
+    ;; The button to choose formatting.
+    FORMAT = $12
+    ;; The bar for what is done on drive A.
+    PROGRESS_A = $14
+    ;; The bar for drive B.
+    PROGRESS_B = $16
+    ;; The button to start.
+    OK = $17
+    ;; The button to leave the dialog.
+    CANCEL = $18
+.endenum
+
+;; What the ROM has for the AES and the Desktop: this record, and behind it the AES's resource, the Desktop's one, and
+;; the text of DESKTOP.INF.
+.enum RomResources
+    ;; Where the Desktop's resource starts, from this record's start: a word.
+    DESKTOP = 0
+    ;; Where the text starts: a word.
+    SETTINGS = 2
+    ;; The size of all: a word.
+    END = 4
+.endenum
+
+;; The objects of <DesktopDialog::INSTALL_DRIVE>.
+.enum DriveDialog
+    ;; The drive's letter.
+    LETTER = 1
+    ;; The icon's name.
+    NAME = 2
+    ;; The button for a new icon.
+    INSTALL = 3
+    ;; The button to take the icon away.
+    REMOVE = 4
+    ;; The button to change nothing.
+    CANCEL = 5
+.endenum
+
+;; The objects of <DesktopDialog::INSTALL_PROGRAM>.
+.enum ProgramDialog
+    ;; The program's name.
+    NAME = 2
+    ;; What follows the point in its documents' names.
+    DOCUMENTS = 3
+    ;; The button to start it with the system.
+    AUTO = 5
+    ;; The button not to do so.
+    NORMAL = 6
+    ;; The button for a program that uses GEM.
+    GEM = 9
+    ;; The button for one that doesn't.
+    TOS = $A
+    ;; The button for one that has parameters too.
+    PARAMETERS = $B
+    ;; The button to keep the choices.
+    INSTALL = $C
+    ;; The button to forget the program.
+    REMOVE = $D
+    ;; The button to change nothing.
+    CANCEL = $E
+.endenum
+
+;; The objects of <DesktopDialog::COPY>.
+.enum CopyDialog
+    ;; The number of folders that are left.
+    FOLDERS = 1
+    ;; The number of files that are left.
+    FILES = 2
+    ;; The folder in hand.
+    FOLDER = 3
+    ;; The file in hand.
+    FILE = 4
+    ;; The button to start.
+    OK = 5
+    ;; The button not to.
+    CANCEL = 6
+    ;; What is done.
+    TITLE = 7
+.endenum
+
+;; The objects of <DesktopDialog::CONFLICT>.
+.enum ConflictDialog
+    ;; The name that is there already.
+    NAME = 1
+    ;; The name for the copy.
+    NEW_NAME = 2
+    ;; The button to copy under this name, or over the file with the same one.
+    COPY = 3
+    ;; The button to stop.
+    QUIT = 4
+    ;; The button to leave this file out.
+    SKIP = 5
+.endenum
+
+;; The objects of <DesktopDialog::NEW_FOLDER>.
+.enum FolderDialog
+    ;; The name.
+    NAME = 1
+    ;; The button to make the folder.
+    OK = 2
+    ;; The button not to.
+    CANCEL = 3
+.endenum
+
+;; The objects of <DesktopDialog::PREFERENCES>.
+.enum PreferencesDialog
+    ;; `Yes` for a question before files are deleted.
+    ASK_TO_DELETE = 4
+    ;; `No`.
+    DELETE_UNASKED = 5
+    ;; `Yes` for a question before files are copied.
+    ASK_TO_COPY = 7
+    ;; `No`.
+    COPY_UNASKED = 8
+    ;; `Yes` for a question before a file is written over.
+    ASK_TO_OVERWRITE = $A
+    ;; `No`.
+    OVERWRITE_UNASKED = $B
+    ;; The low resolution.
+    LOW = $E
+    ;; The medium resolution.
+    MEDIUM = $F
+    ;; The high resolution.
+    HIGH = $10
+    ;; The button to keep the choices.
+    OK = $11
+    ;; The button to change nothing.
+    CANCEL = $12
+.endenum
+
+;; The objects of <DesktopDialog::PRINT>.
+.enum PrintDialog
+    ;; The file's name.
+    NAME = 1
+.endenum
+
+;; What <WorkOnFiles> does.
+.enum FileWork
+    ;; Count the files, the folders and their bytes.
+    COUNT = 0
+    ;; Delete them.
+    DELETE = 1
+    ;; Copy them.
+    COPY = 2
+    ;; Move them.
+    MOVE = 3
+.endenum
+
+;; The objects of the file selector's dialog.
+.enum FileSelector
+    ;; What the file is for.
+    TITLE = 1
+    ;; The path with the pattern, which can be typed in.
+    PATH = 3
+    ;; The name, which can be typed in.
+    NAME = 5
+    ;; The box that leads to the folder above.
+    CLOSE = 7
+    ;; The pattern above the list.
+    PATTERN = 8
+    ;; The button for drive A.
+    FIRST_DRIVE = $A
+    ;; The button for drive P.
+    LAST_DRIVE = $19
+    ;; The box with the names.
+    LIST = $1A
+    ;; The first of nine lines.
+    FIRST_LINE = $1B
+    ;; The last line.
+    LAST_LINE = $23
+    ;; The arrow down.
+    DOWN = $25
+    ;; What the slider moves in.
+    TRACK = $26
+    ;; The slider.
+    SLIDER = $27
+    ;; The arrow up.
+    UP = $28
+    ;; The button to take the name.
+    OK = $29
+    ;; The button to take none.
+    CANCEL = $2A
+.endenum
+
+;; The addresses of the arrays for a call of the VDI.
+.enum ArrayAddresses
+    ;; The <ControlArray>: a long.
+    CONTROL = 0
+    ;; The words that are given: a long.
+    WORDS = 4
+    ;; The points that are given: a long.
+    POINTS = 8
+    ;; The words that are answered: a long.
+    ANSWERS = $C
+    ;; The points that are answered: a long.
+    ANSWERED_POINTS = $10
+    ;; The size.
+    SIZE = $14
 .endenum

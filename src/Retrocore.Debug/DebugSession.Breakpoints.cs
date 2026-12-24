@@ -838,9 +838,10 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A memory variable watches its byte, and registers cannot be watched. An expression watches the bytes
-    ///   <c>[address]</c>, <c>[address].w</c> or <c>[address].l</c> read, the byte at a label, or <c>port N</c>'s I/O
-    ///   port; an address from Add Data Breakpoint at Address watches the bytes it asks for.
+    ///   A memory variable watches its byte, a local variable its word, and registers cannot be watched. An expression
+    ///   watches the bytes <c>[address]</c>, <c>[address].w</c> or <c>[address].l</c> read, a local variable's word, the
+    ///   byte at a label, or <c>port N</c>'s I/O port; an address from Add Data Breakpoint at Address watches the bytes
+    ///   it asks for.
     ///  </para>
     /// </remarks>
     private JsonObject DataBreakpointInfo(JsonObject args)
@@ -863,11 +864,12 @@ internal sealed partial class DebugSession
         (bool Port, DebugMemoryBank? Bank, int Start, int Length)? watch = null;
         try
         {
+            int frameId = args.Int("frameId") ?? 1;
             watch = reference != 0
                 ? Variable(reference, name, out reason)
                 : args.Bool("asAddress") == true
                     ? AddressWatch(name, args.Int("bytes") ?? 1)
-                    : Expression(name, out reason);
+                    : LocalWatch(frameId, name) ?? Expression(name, () => LocalsOf(frameId), out reason);
         }
         catch (Exception exception) when (IsEvaluationError(exception))
         {
@@ -917,11 +919,17 @@ internal sealed partial class DebugSession
         };
     }
 
-    // A variable in the Variables view: the memory scope's bytes can be watched, and registers cannot. A coprocessor
-    // frame's scope, whose reference is twice its frame's id, is in that CPU's address space, such as the Z80's.
+    // A variable in the Variables view: the memory scope's bytes and local variables can be watched, and registers
+    // cannot. A coprocessor frame's scope, whose reference is twice its frame's id, is in that CPU's address space, such
+    // as the Z80's.
     private (bool, DebugMemoryBank?, int, int)? Variable(int reference, string name, out string? reason)
     {
         reason = null;
+        if (reference is > LocalsScope and < ChipScope && LocalWatch(reference - LocalsScope, name) is { } local)
+        {
+            return local;
+        }
+
         if (reference > DocumentationScope || (reference & 1) != 0)
         {
             reason = "Only memory can be watched; registers and documentation cannot.";
@@ -953,7 +961,10 @@ internal sealed partial class DebugSession
         return null;
     }
 
-    private (bool, DebugMemoryBank?, int, int)? Expression(string name, out string? reason)
+    private (bool, DebugMemoryBank?, int, int)? Expression(
+        string name,
+        Func<IReadOnlyList<DebugLocal>> locals,
+        out string? reason)
     {
         reason = null;
         if (PortExpression().Match(name) is { Success: true } port)
@@ -964,13 +975,13 @@ internal sealed partial class DebugSession
                 return null;
             }
 
-            int value = checked((ushort)Evaluate(port.Groups[1].Value));
+            int value = checked((ushort)Evaluate(port.Groups[1].Value, locals));
             return (true, null, value, 1);
         }
 
         if (MemoryExpression().Match(name) is { Success: true } memory)
         {
-            long address = MemoryReference(memory.Groups[1].Value, out DebugMemoryBank? bank);
+            long address = MemoryReference(memory.Groups[1].Value, out DebugMemoryBank? bank, locals);
             return (false, bank, (int)CheckedAddress(address, bank), ReadLength(memory));
         }
 
@@ -980,7 +991,7 @@ internal sealed partial class DebugSession
             return null;
         }
 
-        return (false, null, (int)CheckedAddress(Evaluate(name)), 1);
+        return (false, null, (int)CheckedAddress(Evaluate(name, locals)), 1);
     }
 
     /// <summary>
@@ -1442,7 +1453,14 @@ internal sealed partial class DebugSession
             try
             {
                 state.ConditionTokens ??= ExpressionEvaluator.Tokenize(condition);
-                ExpressionEvaluator evaluator = new(Target, TriggeringCpu, _debug, state.ConditionTokens);
+                ExpressionEvaluator evaluator = new(
+                    Target,
+                    TriggeringCpu,
+                    _debug,
+                    state.ConditionTokens,
+                    locals: () => LocalsAt(TriggeringCpu));
+
+
                 if (evaluator.Evaluate() == 0) { return false; }
             }
             catch (Exception exception) when (IsEvaluationError(exception))
@@ -1569,7 +1587,14 @@ internal sealed partial class DebugSession
         try
         {
             // The CPU that reached the logpoint, as its condition uses: a Z80 logpoint's {A} is the Z80's.
-            long value = new ExpressionEvaluator(Target, TriggeringCpu, _debug, expression).Evaluate();
+            ExpressionEvaluator evaluator = new(
+                Target,
+                TriggeringCpu,
+                _debug,
+                expression,
+                locals: () => LocalsAt(TriggeringCpu));
+
+            long value = evaluator.Evaluate();
             return format switch
             {
                 "d" => value.ToString(CultureInfo.InvariantCulture),
@@ -1585,7 +1610,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    private long Evaluate(string expression) => new ExpressionEvaluator(Target, Target.Processor, _debug, expression).Evaluate();
+    private long Evaluate(string expression, Func<IReadOnlyList<DebugLocal>>? locals = null) =>
+        new ExpressionEvaluator(Target, Target.Processor, _debug, expression, locals: locals).Evaluate();
 
     private static bool IsEvaluationError(Exception exception) =>
         exception is FormatException or OverflowException or DivideByZeroException or ArgumentException;

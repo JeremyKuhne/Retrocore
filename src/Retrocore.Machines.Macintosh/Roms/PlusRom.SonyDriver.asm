@@ -1,10 +1,10 @@
 ; retrocore: style=strict
-;; Macintosh Plus ROM: the disk's driver, its calls ($417D28-$4185AB)
+;; Macintosh Plus and SE ROMs: the disk's driver, its calls ($417D28-$4185AB and $434678-$434F45)
 ;;
 ;; The driver .Sony, resource 'DRVR' 4, for up to two drives of 400 or 800 KB and up to four of the Hard Disk 20 or its
-;; kind. This part opens the driver, takes its calls, and goes through the tracks of a read or a write.
-;; PlusRom.SonyDrives.asm has the drives' lines, motors and heads, PlusRom.SonySectors.asm the bytes on the disk, and
-;; PlusRom.HardDisk20.asm the hard disks.
+;; kind, or in the Macintosh SE three and two. This part opens the driver, takes its calls, and goes through the tracks
+;; of a read or a write. PlusRom.SonyDrives.asm has the drives' lines, motors and heads, PlusRom.SonySectors.asm the
+;; bytes on the disk, and PlusRom.HardDisk20.asm the hard disks.
 ;;
 ;; The driver doesn't loop until a head has settled or a motor is up to speed. It keeps its place in <DiskResume>, has
 ;; the <TimeManager> call it back, and returns to whoever called it (<WaitWithTimer>). So a routine that waits must not
@@ -24,7 +24,8 @@
     ENTRY = 0
     ;; The <Task> that looks after the drives, <WatchDrives>.
     WATCH_TASK = 4
-    ;; The number of the drive that is used: 1 or 2 for a disk drive, 3 to 6 for a hard disk.
+    ;; The number of the drive that is used: 1 or 2 for a disk drive, 3 to 6 for a hard disk. In the Macintosh SE
+    ;; it is 1 to 3 for a disk drive, 4 or 5 for a hard disk, and `DiskVariable::DRIVES` has which drive that is.
     DRIVE = $12
     ;; How long to wait yet until the motor is up to speed, in tenths of a millisecond.
     SPEED_WAIT = $14
@@ -81,74 +82,83 @@
     SPEED_CHECK_TICKS = $44
     ;; What <DriveRecord::DISK> is after the disk is ejected.
     EJECTED = $48
-    ;; The <DriveRecord>s of the two disk drives, <DriveRecord::SIZE> bytes each.
+    ;; The <DriveRecord>s of the two disk drives, <DriveRecord::SIZE> bytes each. The Macintosh SE has a third one after
+    ;; them, <DiskVariable::THIRD_DRIVE>.
     FIRST_DRIVE = $4A
     SECOND_DRIVE = $8C
+    .if SE_ROM
+    THIRD_DRIVE = $CE
+    .endif
     ;; The registers that are kept while the driver waits.
-    REGISTERS = $D0
+    REGISTERS = $D0 + SE_ROM * $42
     ;; The address of a buffer for the tags, <TAG_BYTES> of each block, or 0. A control call sets it.
-    TAG_BUFFER = $F4
+    TAG_BUFFER = $F4 + SE_ROM * $42
     ;; Where a block's tags are in that buffer: a word.
-    TAG_OFFSET = $F8
+    TAG_OFFSET = $F8 + SE_ROM * $42
     ;; How many errors there have been.
-    ERRORS = $FA
+    ERRORS = $FA + SE_ROM * $42
     ;; Other than 0 if there is one hard disk that can't have another one behind it.
-    SINGLE_HARD_DISK = $FC
+    SINGLE_HARD_DISK = $FC + SE_ROM * $42
     ;; The number of the sector that is under the heads.
-    SECTOR = $FE
+    SECTOR = $FE + SE_ROM * $42
     ;; Other than 0 if the other sectors of the track go into the cache as they go by.
-    FILLS_CACHE = $100
+    FILLS_CACHE = $100 + SE_ROM * $42
     ;; Other than 0 if the cache is on.
-    CACHE_ON = $101
+    CACHE_ON = $101 + SE_ROM * $42
     ;; The drive whose track is in the cache, or 0, that track as in <DiskVariable::TRACK>, and a long with a bit for
     ;; each of its sectors that is there.
-    CACHED_DRIVE = $102
-    CACHED_TRACK = $104
-    CACHED_SECTORS = $106
+    CACHED_DRIVE = $102 + SE_ROM * $42
+    CACHED_TRACK = $104 + SE_ROM * $42
+    CACHED_SECTORS = $106 + SE_ROM * $42
     ;; The cache's address, or 0. Each sector has <CACHED_SECTOR_BYTES>, its tags first.
-    CACHE = $10A
+    CACHE = $10A + SE_ROM * $42
     ;; How many sectors were read into the cache, and how many were found there.
-    CACHE_READS = $10E
-    CACHE_HITS = $110
+    CACHE_READS = $10E + SE_ROM * $42
+    CACHE_HITS = $110 + SE_ROM * $42
     ;; The drive before <DiskVariable::DRIVE>.
-    LAST_DRIVE = $112
+    LAST_DRIVE = $112 + SE_ROM * $42
     ;; The drive whose motor is to go off.
-    MOTOR_DRIVE = $116
+    MOTOR_DRIVE = $116 + SE_ROM * $42
     ;; The <TimeManager>'s task, with which the driver waits.
     ;;
     ;; It has only 12 bytes, while <PrimeTimeRoutine> writes 14: the time's low word goes over the high word of
     ;; <DiskVariable::GROW_ZONE>. *Inside Macintosh*, Volume IV, gives a task 12 bytes too.
-    WAIT_TASK = $118
-    ;; The grow zone function that the system's heap had before the driver was opened.
-    GROW_ZONE = $124
-    ;; The <DriveRecord>s of the four hard disks, <DriveRecord::HARD_DISK_SIZE> bytes each.
-    HARD_DISKS = $128
+    WAIT_TASK = $118 + SE_ROM * $42
+    ;; The grow zone function that the system's heap had before the driver was opened. The Macintosh SE doesn't use it.
+    GROW_ZONE = $124 + SE_ROM * $42
+    .if SE_ROM
+    ;; Which drive has each of the numbers 0 to <LAST_DRIVE_NUMBER>: words. The drives are 1 for the lower one inside, 2
+    ;; for the upper one, 3 for the disk drive at the connector, and then the hard disks there.
+    DRIVES = $16C
+    .endif
+    ;; The <DriveRecord>s of the four hard disks, or two in the Macintosh SE, <DriveRecord::HARD_DISK_SIZE> bytes each.
+    HARD_DISKS = $128 + SE_ROM * $50
     ;; Where <GetDiskState> goes on.
-    AFTER_STATE = $198
+    AFTER_STATE = $198 + SE_ROM * $34
     ;; The message for the hard disk, or from it: a <DiskMessage>.
-    MESSAGE = $19C
+    MESSAGE = $19C + SE_ROM * $34
     ;; How many bytes of the caller's buffer go into a message, or come from it: a long.
-    BUFFER_BYTES = $1B6
+    BUFFER_BYTES = $1B6 + SE_ROM * $34
     ;; What went wrong last with a hard disk: a long. After <TRANSFER_FAILED> its first byte is one of <HardDiskError>,
     ;; and for an answer to something else what the hard disk sent follows; after <STATUS_FAILED> it is what is from
     ;; <DiskMessage::STATUS> on.
-    HARD_DISK_ERROR = $1BA
+    HARD_DISK_ERROR = $1BA + SE_ROM * $34
     ;; How it went wrong: <STATUS_FAILED> or <TRANSFER_FAILED>.
-    ERROR_KIND = $1BE
+    ERROR_KIND = $1BE + SE_ROM * $34
     ;; What has been tried after an error: <RESET_BIT> and <ANSWER_BIT>, or $FF.
-    RETRIED = $1BF
+    RETRIED = $1BF + SE_ROM * $34
     ;; How long to wait for a hard disk before looking again, in tenths of a millisecond, and how often to look yet:
     ;; words.
-    POLL_TIME = $1C0
-    POLLS_LEFT = $1C2
+    POLL_TIME = $1C0 + SE_ROM * $34
+    POLLS_LEFT = $1C2 + SE_ROM * $34
     ;; Where what a hard disk says of itself goes on after the message: 44 bytes of its maker's.
     ;; Also: Manuf_Reserved (MACDCD)
-    MAKERS_BYTES = $1C4
+    MAKERS_BYTES = $1C4 + SE_ROM * $34
     ;; The hard disk's icon and its mask.
     ;; Also: Icon (MACDCD)
-    ICON = $1F0
+    ICON = $1F0 + SE_ROM * $34
     ;; How many bytes the variables have.
-    SIZE = $310
+    SIZE = $310 + SE_ROM * $34
 .endenum
 
 ;; What the driver keeps of a drive, as offsets. The status call gives its first 22 bytes to a program.
@@ -223,17 +233,27 @@
     ;; Turns the cache on or off. The first byte of the parameters is 0 for off, the second below 0 to give its memory
     ;; back.
     SET_CACHE = 9
-    ;; Gets a hard disk's icon.
+    ;; Gets a hard disk's icon. In the Macintosh SE, also a disk drive's, which shows where it is: the address of the
+    ;; icon, its mask and a string.
     ICON = 21
+    .if SE_ROM
+    ;; Gets the icon of a disk drive's disks, or a hard disk's icon, in the same way. *Inside Macintosh*, Volume V, has
+    ;; this call and the last one the other way round.
+    MEDIA_ICON = 22
+    ;; Gets what kind of drive it is, a long. The low byte is 2 for 400 KB, 3 for 800 KB and 7 for a hard disk, and bits
+    ;; 8 to 11 are set for one outside, on the SCSI bus, not to be taken out, and not the first of its kind.
+    DRIVE_INFO = 23
+    .endif
 .endenum
 
 ;; The status call that gets a drive's record.
 DRIVE_STATUS = 8
 
-;; The most drives: 2 for disks and 4 hard disks. The first hard disk is drive 3.
-LAST_DRIVE_NUMBER = 6
-LAST_DISK_DRIVE = 2
-FIRST_HARD_DISK = 3
+;; The most drives: 2 for disks and 4 hard disks, or in the Macintosh SE 3 and 2. Then, the last disk drive and the
+;; first hard disk.
+LAST_DRIVE_NUMBER = 6 - SE_ROM * 1
+LAST_DISK_DRIVE = 2 + SE_ROM * 1
+FIRST_HARD_DISK = 3 + SE_ROM * 1
 
 ;; How many words the status call gives.
 STATUS_WORDS = 11
@@ -299,7 +319,11 @@ ERASE_TIME = 7
 ;; The calls that <SonyDriver> takes.
 DISK_CALLS = RomDriver::READS | RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
 
+    .if SE_ROM
+    RomBlock 8, SonyDriver, SoundDriver
+    .else
     RomBlock 2, SonyDriver, AtpDriver
+    .endif
 
 ;; The driver .Sony, from its <DriverHeader> on.
 SonyDriver:
@@ -345,9 +369,10 @@ DiskConstants:
 .endproc
 
 ;; Opens the disk's driver: makes its variables, sets its vectors, starts <WatchDrives>, and puts the drives that are
-;; there into the drive queue. The driver gets first in the system heap's grow zone functions, to give the cache back.
+;; there into the drive queue. In the Macintosh Plus the driver gets first in the system heap's grow zone functions, to
+;; give the cache back.
 ;; In: a1 = the driver's <DeviceEntry>
-;; Out: d0 = 0, d1-d3, a0-a2 = changed
+;; Out: d0 = 0, d1-d3, a0-a2, and in the Macintosh SE d5 = changed
 .proc OpenDisk
     move.l #DiskVariable::SIZE,d0
     Trap NewPtr, IN_SYSTEM | CLEAR
@@ -361,6 +386,17 @@ DiskConstants:
 
     ; Nothing else uses the driver before it is open.
     st [DiskVariable::BUSY,a0]
+    .if SE_ROM
+
+    ; For now each drive has its own number.
+    lea [DiskVariable::DRIVES,a0],a2
+    moveq #0,d0
+    NextNumber:
+    move.w d0,[a2]+
+    addq.w #1,d0
+    cmpi.w #LAST_DRIVE_NUMBER,d0
+    ble NextNumber
+    .endif
     movea.l a0,a2
 
     ; The vectors.
@@ -398,18 +434,31 @@ DiskConstants:
 
     ; Each drive.
     moveq #1,d2
+    .if SE_ROM
+    move.l d2,d5
+    .endif
     NextDrive:
     move.w d2,[DiskVariable::DRIVE,a1]
+    .if SE_ROM
+    bsr.w PointToDrive::ByNumber
+    .else
     bsr.w PointToDrive
+    .endif
     st [DriveRecord::INSTALLED,a1,d1.w]
     cmpi.w #FIRST_HARD_DISK,d2
     ble LookAtDrive
     tst.b [DiskVariable::SINGLE_HARD_DISK,a1]
     bmi DriveDone
     LookAtDrive:
+    .if SE_ROM
+    tst.b [Iwm::MOTOR_OFF,a0]
+    .endif
     bsr.w SelectDrive
     cmpi.w #FIRST_HARD_DISK,d2
     blt DiskDrive
+    .if SE_ROM
+    move.w [DiskVariable::DRIVE,a1],d5
+    .endif
     bsr.w CheckHardDisk
     bmi DriveDone
     move.w #1,[DriveRecord::QUEUE_TYPE,a1,d1.w]
@@ -427,15 +476,42 @@ DiskConstants:
     smi [DriveRecord::OWN_SPEED,a1,d1.w]
     moveq #DISK_DRIVER,d3
     AddToQueue:
+    .if SE_ROM
+
+    ; The disk drives that there are get the numbers from 1 on, without gaps: exchanges this one's with the next
+    ; number's. A hard disk keeps its own.
+    lea [DiskVariable::DRIVES,a1],a1
+    lsl.w #1,d5
+    lsl.w #1,d2
+    move.w [0,a1,d2.w],d0
+    swap d0
+    move.w [0,a1,d5.w],d0
+    move.w d0,[0,a1,d2.w]
+    swap d0
+    move.w d0,[0,a1,d5.w]
+    lsr.w #1,d2
+    lsr.w #1,d5
+    movea.l [DiskVariables].w,a1
+    .endif
     move.b #1,[DriveRecord::INSTALLED,a1,d1.w]
+    .if SE_ROM
+    move.w d5,d0
+    .else
     move.w d2,d0
+    .endif
     swap d0
     move.w d3,d0
     lea [DriveRecord::QUEUE_ENTRY,a1,d1.w],a0
     Trap AddDrive
+    .if SE_ROM
+    addq.w #1,d5
+    .endif
     DriveDone:
     addq.w #1,d2
     cmpi.w #LAST_DRIVE_NUMBER,d2
+    .if SE_ROM
+    ble.w NextDrive
+    .else
     ble NextDrive
 
     ; The system heap's grow zone function.
@@ -443,10 +519,13 @@ DiskConstants:
     lea [GiveCacheBack,pc],a0
     move.l [Zone::GROW,a2],[DiskVariable::GROW_ZONE,a1]
     move.l a0,[Zone::GROW,a2]
+    .endif
     clr.b [DiskVariable::BUSY,a1]
     moveq #0,d0
     rts
 .endproc
+
+.if SE_ROM = 0
 
 ;; The driver's grow zone function for the system's heap: gives the cache's memory back, or, if there is no cache, calls
 ;; the function that was there before.
@@ -486,12 +565,16 @@ DiskConstants:
     move.l [a7]+,d0
     rts
 .endproc
+.endif
 
-;; Ends the driver's request. This entry is for a hard disk's <DiskControl::EJECT>: has <WatchDrives> look at the drive
-;; again, and gives the error of a call that there isn't.
+;; Ends the driver's request. This entry is for a hard disk's <DiskControl::EJECT> in the Macintosh Plus: has
+;; <WatchDrives> look at the drive again, and gives the error of a call that there isn't. The Macintosh SE has
+;; `EjectHardDisk`.
 ;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
 .proc EndDiskCall
+    .if SE_ROM = 0
     clr.b [DriveRecord::DISK,a1,d1.w]
+    .endif
 
     ;; Ends a control call that the driver doesn't know.
     ;; Out: d0 = <ERROR_CONTROL>
@@ -512,13 +595,26 @@ DiskConstants:
     rts
 .endproc
 
-;; The control calls that need a drive: each one's code, its routine for a hard disk, and the one for a disk drive, all
-;; words, the routines from here. A word of 0 ends the table.
+;; The control calls: each one's code, its routine for a hard disk, and the one for a disk drive, all words, the
+;; routines from here. A word of 0 ends the table. In the Macintosh SE it is the other way round, first the routine for
+;; a disk drive, and it has the calls too that need no drive.
 ControlTable:
+    .if SE_ROM
+    .dbyt CONTROL_KILL, EndKill - ControlTable, EndKill - ControlTable
+    .dbyt DiskControl::VERIFY, StartVerifyDisk - ControlTable, StartVerifyHardDisk - ControlTable
+    .dbyt DiskControl::FORMAT, StartFormatDisk - ControlTable, StartFormatHardDisk - ControlTable
+    .dbyt DiskControl::EJECT, EjectDisk - ControlTable, EjectHardDisk - ControlTable
+    .dbyt DiskControl::SET_TAGS, SetTagBuffer - ControlTable, SetTagBuffer - ControlTable
+    .dbyt DiskControl::SET_CACHE, SetCache - ControlTable, SetCache - ControlTable
+    .dbyt DiskControl::ICON, GetDriveIcon - ControlTable, GetDiskIcon - ControlTable
+    .dbyt DiskControl::MEDIA_ICON, GetMediaIcon - ControlTable, GetDiskIcon - ControlTable
+    .dbyt DiskControl::DRIVE_INFO, GetDriveInfo - ControlTable, GetDriveInfo - ControlTable
+    .else
     .dbyt DiskControl::EJECT, (EndDiskCall - ControlTable) & $FFFF, EjectDisk - ControlTable
     .dbyt DiskControl::FORMAT, FormatHardDisk - ControlTable, FormatDisk - ControlTable
     .dbyt DiskControl::VERIFY, VerifyHardDisk - ControlTable, VerifyDisk - ControlTable
     .dbyt DiskControl::ICON, GetDiskIcon - ControlTable, (EndDiskCall::NoSuchCall - ControlTable) & $FFFF
+    .endif
     .dbyt 0
 
 ;; The driver's control calls, through <DiskControlVector>.
@@ -531,6 +627,68 @@ ControlTable:
 ;; In: a0 = the request, an <IoParam>
 ;; Out: d0 = the result, for a call that has ended, or 0, d1-d7, a0-a6 = changed
 .proc ControlDisk
+    .if SE_ROM
+    bsr.w FindRequestDrive
+    bne.w Installed
+    tst.b [DriveRecord::INSTALLED,a1,d1.w]
+    bpl Installed
+    moveq #ERROR_NO_DRIVE,d0
+
+    ; Each routine starts with D0 as the drive's error, or 0, and zero for that.
+    Installed:
+    lea [ControlTable,pc],a3
+    movea.l a3,a4
+    NextCode:
+    move.w [a3],d2
+    beq NoSuchCall
+    cmp.w [IoParam::CONTROL_CODE,a0],d2
+    bne NextEntry
+    addq.w #2,a3
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    blt GoTo
+    addq.w #2,a3
+    GoTo:
+    adda.w [a3],a4
+    tst.w d0
+    jmp [a4]
+    NextEntry:
+    addq.w #6,a3
+    bra NextCode
+    NoSuchCall:
+    moveq #ERROR_CONTROL,d0
+    bra.w EndDiskCall::End
+.endproc
+
+;; The control call <CONTROL_KILL>, which the driver doesn't do: ends with an error.
+.proc EndKill
+    moveq #-1,d0
+    bra.w EndDiskCall::End
+.endproc
+
+;; <DiskControl::FORMAT> of a disk drive: goes to <FormatDisk> if there is such a drive.
+.proc StartFormatDisk
+    bne.w EndDiskCall::End
+    bra.w FormatDisk
+.endproc
+
+;; <DiskControl::VERIFY> of a disk drive: goes to <VerifyDisk> if there is such a drive.
+.proc StartVerifyDisk
+    bne.w EndDiskCall::End
+    bra.w VerifyDisk
+.endproc
+
+;; Sets the buffer for tags: <DiskControl::SET_TAGS>.
+;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>
+.proc SetTagBuffer
+    move.l [IoParam::CONTROL_PARAMETERS,a0],[DiskVariable::TAG_BUFFER,a1]
+    moveq #0,d0
+    bra.w EndDiskCall::End
+.endproc
+
+;; Turns the cache on or off: <DiskControl::SET_CACHE>.
+;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>
+.proc SetCache
+    .else
     move.w [IoParam::CONTROL_CODE,a0],d0
     cmpi.w #CONTROL_KILL,d0
     bne NotKill
@@ -545,6 +703,7 @@ ControlTable:
     NotTags:
     cmpi.w #DiskControl::SET_CACHE,d0
     bne NeedsDrive
+    .endif
 
     ; D1 is whether to use the cache, D0 whether to have one.
     adda.w #IoParam::CONTROL_PARAMETERS,a0
@@ -571,6 +730,10 @@ ControlTable:
     tst.b d1
     sne [DiskVariable::CACHE_ON,a1]
     CallDone:
+    .if SE_ROM
+    moveq #0,d0
+    bra.w EndDiskCall::End
+    .else
     bra.w EjectDisk::CallDone
     NeedsDrive:
     move.w d0,d2
@@ -597,11 +760,38 @@ ControlTable:
     GoTo:
     adda.w [a4],a3
     jmp [a3]
+    .endif
 .endproc
 
+.if SE_ROM
+
+;; Turns the cache off and frees its memory.
+;; In: a1 = <DiskVariables>
+;; Out: d0 = how many bytes it had, or 0, zero = set for 0, a0 = changed
+;; Keeps: d1-d7, a1-a7
+.proc FreeCache
+    clr.l -[a7]
+    move.l [DiskVariable::CACHE,a1],d0
+    beq NoCache
+    movea.l d0,a0
+    Trap GetPtrSize
+    move.l d0,[a7]
+    Trap DisposPtr
+    clr.l [DiskVariable::CACHE,a1]
+    clr.b [DiskVariable::CACHE_ON,a1]
+    NoCache:
+    move.l [a7]+,d0
+    rts
+.endproc
+.endif
+
 ;; The control call that ejects a disk drive's disk.
-;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, in the Macintosh SE d0 = 0, or an error to end
+;;   with, a word, and zero = set for 0
 .proc EjectDisk
+    .if SE_ROM
+    bne.w EndDiskCall::End
+    .endif
     bsr.w ForgetCachedTrack
     moveq #0,d0
     bsr.w TurnMotorOff
@@ -617,10 +807,14 @@ ControlTable:
     bsr.w StartWait
     tst.b [Iwm::STROBE_OFF,a0]
     Ejected:
+    .if SE_ROM
+    bra IsOut
+    .else
     move.b [DiskVariable::EJECTED,a1],[DriveRecord::DISK,a1,d1.w]
     CallDone:
     moveq #0,d0
     bra.w EndDiskCall::End
+    .endif
 
     ; A drive that regulates its speed itself needs no long pulse, and the driver looks whether the disk is out.
     Watched:
@@ -634,8 +828,39 @@ ControlTable:
     dbmi d3,LookAgain
     moveq #EJECT_END_TIME,d0
     bsr.w StartWait
+    .if SE_ROM
+    IsOut:
+    move.b [DiskVariable::EJECTED,a1],[DriveRecord::DISK,a1,d1.w]
+    moveq #0,d0
+    bra.w EndDiskCall::End
+    .else
     bra Ejected
+    .endif
 .endproc
+.if SE_ROM
+
+;; <DiskControl::FORMAT> of a hard disk: goes to <FormatHardDisk> if there is such a drive.
+.proc StartFormatHardDisk
+    bne.w EndDiskCall::End
+    bra.w FormatHardDisk
+.endproc
+
+;; <DiskControl::VERIFY> of a hard disk: goes to <VerifyHardDisk> if there is such a drive.
+.proc StartVerifyHardDisk
+    bne.w EndDiskCall::End
+    bra.w VerifyHardDisk
+.endproc
+
+;; <DiskControl::EJECT> of a hard disk: has <WatchDrives> look at the drive again.
+;; In: a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = 0, or an error to end with, a word, zero =
+;;   set for 0
+.proc EjectHardDisk
+    bne.w EndDiskCall::End
+    clr.b [DriveRecord::DISK,a1,d1.w]
+    moveq #0,d0
+    bra.w EndDiskCall::End
+.endproc
+.endif
 
 ;; The driver's status call: gives the first <STATUS_WORDS> of the drive's <DriveRecord>.
 ;; In: a0 = the request, an <IoParam>, whose <IoParam::CONTROL_CODE> is <DRIVE_STATUS>
@@ -697,8 +922,13 @@ ControlTable:
     tst.b [DriveRecord::INSTALLED,a1,d1.w]
     bmi End
     bsr.w SelectDrive
+    .if SE_ROM
+    cmpi.w #FIRST_HARD_DISK,[DiskVariable::DRIVE,a1]
+    bge.w TransferHardDisk
+    .else
     cmpi.w #LAST_DISK_DRIVE,[DiskVariable::DRIVE,a1]
     bgt.w TransferHardDisk
+    .endif
     moveq #DriveLine::NO_DISK,d0
     bsr.w ReadDriveLine
     bpl DiskThere
@@ -867,7 +1097,9 @@ ControlTable:
     move.l d5,d0
     not.l d0
     and.l d0,[DiskVariable::CACHED_SECTORS,a1]
+    .if SE_ROM = 0
     bsr.w ChooseCaching
+    .endif
     FromDisk:
     bra.w StartTrack
     Reading:
@@ -995,6 +1227,10 @@ ControlTable:
     bsr.w GoToTrack
     bmi GoToFailed
     move.b [DiskVariable::READ_TRIES,a1],[DiskVariable::READS_LEFT,a1]
+    .if SE_ROM
+    tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
+    bmi SpeedChecked
+    .endif
 
     ; A2 is the time in the <ZoneSpeed> for the track.
     lsr.w #4,d6
@@ -1027,8 +1263,10 @@ ControlTable:
     cmp.w [a0],d4
     bgt SpeedChecked
     WrongSpeed:
+    .if SE_ROM = 0
     tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
     bmi Again
+    .endif
     sub.w d0,-[a2]
     clr.l [ZoneSpeed::TIME,a2]
     Again:
@@ -1289,10 +1527,15 @@ ControlTable:
 .endproc
 
 ;; Where the drives' records are in <DiskVariable>: a word for each drive from 1 on, and one for a drive after the last,
-;; which only <OpenDisk> uses.
+;; which only <OpenDisk> uses. In the Macintosh SE it goes by the drive itself, from `DiskVariable::DRIVES`, and there
+;; is none after the last.
 DriveRecords:
     .dbyt DiskVariable::FIRST_DRIVE, DiskVariable::SECOND_DRIVE
+    .if SE_ROM
+    .dbyt DiskVariable::THIRD_DRIVE, DiskVariable::HARD_DISKS, DiskVariable::HARD_DISKS + DriveRecord::HARD_DISK_SIZE
+    .else
     .repeat 4, Disk
     .dbyt DiskVariable::HARD_DISKS + Disk * DriveRecord::HARD_DISK_SIZE
     .endrepeat
     .dbyt DiskVariable::HARD_DISKS + 3 * DriveRecord::HARD_DISK_SIZE
+    .endif

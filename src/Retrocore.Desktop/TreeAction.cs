@@ -25,4 +25,9 @@ internal sealed record TreeAction(string? Icon, string Title, Action Run, KeyGes
     ///  Gets whether the action's button waits for the pointer on a row whose others always show.
     /// </summary>
     internal bool Quiet { get; init; }
+
+    /// <summary>
+    ///  Gets whether the action's button opens the row's menu, which then needs no ellipsis, in place of running it.
+    /// </summary>
+    internal bool OpensMenu { get; init; }
 }

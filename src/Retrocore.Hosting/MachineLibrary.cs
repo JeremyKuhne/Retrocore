@@ -75,7 +75,7 @@ internal sealed class MachineLibrary
     /// </param>
     /// <returns>
     ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
-    ///  (a folder <c>locations.json</c> names that is not there, as a NAS offline) and its <c>machines</c>;
+    ///  (not there, as a NAS offline; never the built-in one, made with its first machine) and its <c>machines</c>;
     ///  <c>files</c>; <c>recent</c>; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
     ///  as <see cref="Entry"/> gives it.
     /// </returns>
@@ -94,9 +94,9 @@ internal sealed class MachineLibrary
             if (!folders.Any(folder => PathComparer.Equals(folder.Path, full))) { folders.Add((full, false)); }
         }
 
-        // The folders locations.json names, so a default it names that is not there, as a NAS offline, is missing too;
-        // the built-in default is made with its first machine.
-        HashSet<string> named = [with(PathComparer), .. locations.DataFolders.Select(location => Path.GetFullPath(location.Path))];
+        // The built-in folder, or the one RETROCORE_DATA_FOLDER names in its place, is made with its first machine, so it
+        // isn't missing before it, even where locations.json names it; any other that is not there, as a NAS offline, is.
+        string builtIn = Path.GetFullPath(_places.DataFolder);
         JsonArray dataFolders = [];
         foreach ((string folder, bool isDefault) in folders)
         {
@@ -116,7 +116,7 @@ internal sealed class MachineLibrary
             {
                 ["path"] = folder,
                 ["default"] = isDefault,
-                ["missing"] = (!isDefault || named.Contains(folder)) && !Directory.Exists(folder),
+                ["missing"] = !PathComparer.Equals(folder, builtIn) && !Directory.Exists(folder),
                 ["machines"] = machines,
             });
         }
@@ -447,6 +447,78 @@ internal sealed class MachineLibrary
         {
             file.State = (JsonObject)state.DeepClone();
         }
+    }
+
+    /// <summary>
+    ///  Lists a data folder in <c>locations.json</c>, whose machines are listed from then on.
+    /// </summary>
+    /// <param name="folder">The folder, or the <c>Machines</c> folder in it, which is what holds the machines.</param>
+    /// <returns>The data folder.</returns>
+    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal string AddDataFolder(string folder)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Path.GetFileName(full).Equals("Machines", StringComparison.OrdinalIgnoreCase))
+        {
+            full = Path.GetDirectoryName(full) ?? full;
+        }
+
+        ChangeDataFolders(folders =>
+        {
+            if (!folders.Exists(Is(full))) { folders.Add(new DataFolderLocation(full)); }
+        });
+
+        return full;
+    }
+
+    /// <summary>
+    ///  Takes a data folder off <c>locations.json</c>. The folder and its machines stay as they are.
+    /// </summary>
+    /// <param name="folder">The folder, which is not the default one.</param>
+    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void RemoveDataFolder(string folder) => ChangeDataFolders(folders => folders.RemoveAll(Is(folder)));
+
+    /// <summary>
+    ///  Makes a data folder the default one, where new machines go. The one that was stays listed, and both folders'
+    ///  libraries keep their names, which saved machines find their disks by.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <exception cref="InvalidDataException">A library's file cannot be understood, so the default stays.</exception>
+    /// <exception cref="IOException">
+    ///  <c>locations.json</c>, or a library's file, cannot be read or written, so the default stays.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void SetDefaultDataFolder(string folder)
+    {
+        MediaLibrary.KeepName(_places, DefaultDataFolder());
+        MediaLibrary.KeepName(_places, folder);
+        ChangeDataFolders(folders =>
+        {
+            for (int index = 0; index < folders.Count; index++)
+            {
+                folders[index] = folders[index] with { IsDefault = Is(folder)(folders[index]) };
+            }
+        });
+    }
+
+    private static Predicate<DataFolderLocation> Is(string folder) =>
+        location => PathComparer.Equals(Path.GetFullPath(location.Path), Path.GetFullPath(folder));
+
+    // Changes the data folders locations.json lists. The default is listed first when it isn't, so it stays when another
+    // takes its place.
+    private void ChangeDataFolders(Action<List<DataFolderLocation>> change)
+    {
+        string standard = DefaultDataFolder();
+        Locations locations = Locations.Load(_places.LocationsFile);
+        if (!_places.DefaultDataFolderIsSet && !locations.DataFolders.Exists(Is(standard)))
+        {
+            locations.DataFolders.Insert(0, new DataFolderLocation(standard, IsDefault: true));
+        }
+
+        change(locations.DataFolders);
+        locations.Save(_places.LocationsFile);
     }
 
     // locations.json, or none when it cannot be read, which the answer says.

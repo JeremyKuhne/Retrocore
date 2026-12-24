@@ -145,19 +145,16 @@ public sealed class DesktopExpansionTests
     public void EachPrinterHasItsPaper()
     {
         using MachineSession session = Session("apple2-iie");
-        PrinterId().Should().BeNull();
+        PrinterIds().Should().BeEmpty();
         JsonObject add = new() { ["action"] = "addSuperSerialImageWriter" };
         session.Hardware("slot1", (JsonObject)add.DeepClone());
         session.Hardware("slot2", add);
-        PrinterId().Should().Be("slot1printer");
-        PrinterId("slot2printer").Should().Be("slot2printer");
-        PrinterId("slot3printer").Should().BeNull();
+        PrinterIds().Should().Equal("slot1printer", "slot2printer");
 
         session.Hardware("slot1", new() { ["action"] = "removeCard" });
-        PrinterId("slot1printer").Should().BeNull();
-        PrinterId().Should().Be("slot2printer");
+        PrinterIds().Should().Equal("slot2printer");
 
-        string? PrinterId(string? id = null) => session.Host.PagePrinter(id)?.Id;
+        IEnumerable<string> PrinterIds() => session.Host.PagePrinters.Select(printer => printer.Id);
     }
 
     /// <summary>
@@ -265,6 +262,50 @@ public sealed class DesktopExpansionTests
         insert.Should().Throw<ArgumentException>();
         session.Configuration.ContainsKey("cartridge").Should().BeFalse();
         (MachineFile.Read(file).Options?.ContainsKey("cartridge") ?? false).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The printer settings of an Apple IIgs count for a Grappler+'s own printer, also after a switch of the card was
+    ///  changed, which stays; and a printer in another's place is another one.
+    /// </summary>
+    [TestMethod]
+    public void PrinterSettingsReachAGrapplersPrinter()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        JsonObject configuration = MachineCatalog.Configuration(
+            MachineCatalog.ById("apple2gs") ?? throw new InvalidOperationException("No apple2gs."));
+
+        configuration["roms"] = "sdk";
+        configuration["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 1, ["printer"] = "mx80" });
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        session.Host.SoundOn = false;
+        Set("switch4", value: false);
+        MachineChoice speed = session.CatalogMachine?.Choices.Single(choice => choice.Option == "printerSpeed")
+            ?? throw new InvalidOperationException("No printerSpeed.");
+
+        session.SetSetting(speed, "full");
+        Settings().Should().Equal(false, true, true, false, true, false);
+        Set("keepsLines", value: true);
+        session.SetSetting(speed, "real");
+        Settings().Should().Equal(false, true, true, false, false, true);
+
+        OutputDevice printer = session.Host.PagePrinters.Should().ContainSingle().Which;
+        session.Hardware("slot1", new JsonObject { ["action"] = "removeCard" });
+        session.Host.PagePrinters.Should().BeEmpty();
+        session.Hardware("slot1", new JsonObject { ["action"] = "addGrappler", ["printer"] = "fx80" });
+        OutputDevice other = session.Host.PagePrinters.Should().ContainSingle().Which;
+        other.Id.Should().Be(printer.Id);
+        other.Should().NotBeSameAs(printer);
+
+        void Set(string setting, bool value) => session.Hardware("slot1", new JsonObject
+        {
+            ["action"] = "setSetting",
+            ["setting"] = setting,
+            ["value"] = value
+        });
+
+        IEnumerable<bool>? Settings() =>
+            session.Host.Hardware().Single(row => row.Id == "slot1").Settings?.Select(setting => setting.Value);
     }
 
     private static IReadOnlyList<Expansion> For(MachineSession session) => ExpansionCatalog.For(

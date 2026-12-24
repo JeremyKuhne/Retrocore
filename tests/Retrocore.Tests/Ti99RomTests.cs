@@ -113,7 +113,6 @@ public partial class Ti99RomTests
     public void TheOriginalConsoleRunsTiBasic()
     {
         const string Left = "\u0088", Insert = "\u0084", Erase = "\u0087", Clear = "\u0082", Quit = "\u0085";
-        RequireDumps(s_original);
         using Ti99DebugTarget target = Launch(new() { ["model"] = "99-4", ["diskController"] = true }, s_original);
         Ti99Machine machine = target.Machine;
         string Shown() => string.Concat(target.ReadTextSurface("visibleText")?.Rows ?? []);
@@ -158,6 +157,35 @@ public partial class Ti99RomTests
         Shown().Should().Contain(" 4  4 -4 -4  18  18 ");
 
         Type(machine, Quit);
+        machine.Run(4 * Second);
+        Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN");
+    }
+
+    /// <summary>
+    ///  The TI-99/4's Equation Calculator shows the values of expressions and keeps those of variables, and BYE leaves it.
+    /// </summary>
+    [TestMethod]
+    public void TheOriginalConsoleRunsEquationCalculator()
+    {
+        using Ti99DebugTarget target = Launch(new() { ["model"] = "99-4" }, s_original);
+        Ti99Machine machine = target.Machine;
+        string Shown() => string.Join('\n', target.ReadTextSurface("visibleText")?.Rows ?? []);
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "2");
+        machine.Run(4 * Second);
+        Type(machine, "A=6\r");
+        machine.Run(Second);
+        Type(machine, "A*7+.5\r");
+        machine.Run(Second);
+        Shown().Should().Contain("42.5").And.NotContain("TI BASIC READY");
+
+        Type(machine, "GOTO 10\r");
+        machine.Run(Second);
+        Shown().Should().Contain("CAN'T DO THAT");
+
+        Type(machine, "BYE\r");
         machine.Run(4 * Second);
         Shown().Should().Contain("READY-PRESS ANY KEY TO BEGIN");
     }

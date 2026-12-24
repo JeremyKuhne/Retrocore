@@ -1,8 +1,9 @@
-# The TI-99/4A's console GROM 0: naming log
+# The TI-99/4A's and the TI-99/4's console GROM 0: naming log
 
 `src/Retrocore.Machines.Ti99/Roms/Ti99Monitor.asm`: the first of the TI-99/4A's three console GROMs (`G$0000`-`G$17FF`),
-in GPL. It assembles byte for byte to MAME's `ti99_4a` set's `994a_grom0.u500` (`Ti99RomSourceTests`). With the symbol `QI` 1 it assembles to the
-99/4QI's GROM 0, `994qi_grom0.u29` of MAME's `ti99_4qi` set.
+in GPL. It assembles byte for byte to MAME's `ti99_4a` set's `994a_grom0.u500` (`Ti99RomSourceTests`). With the symbol
+`QI` 1 it assembles to the 99/4QI's GROM 0, `994qi_grom0.u29` of MAME's `ti99_4qi` set, and with `TI99_4` 1 to the
+TI-99/4's, `994_grom0.u500` of the `ti99_4` set, which has the Equation Calculator in `Ti994Calculator.asm`.
 
 ## Sources and citations
 
@@ -38,11 +39,17 @@ The IDs are TIMON.
 - TIMON-6. The coefficients of the functions' polynomials stay as bytes in TI's format, a digit in base 100 each.
 - TIMON-7. The errors have the Editor/Assembler manual's meanings (section 18.2: 3 is an illegal operation, 6 a device
   error). The GPL guide's appendix I numbers them differently.
-
 - TIMON-8. The 99/4QI's GROM differs from the 99/4A's in what is under `.if QI`, and every other difference is an
   address moved by it. Its menu doesn't look for programs in the cartridge's ROM. Power-up clears 22 bytes from
   `InterruptFlags` where the 99/4A's clears 8.
+- TIMON-9. The TI-99/4's GROM differs from the 99/4A's in what is under `.if TI99_4`. Its power-up sets the
+  interpreter's registers R14 and R15, which the 99/4A's console ROM does, and leaves the VDP's register 0 as the VDP's
+  reset has it. Its menu takes programs only from GROM, and a digit from the keyboard or any handset, whose code for a
+  digit is the number itself. It has no lower case, and six bytes for each small capital.
+- TIMON-10. The Equation Calculator's place is GROM 0, but it is TI BASIC's program: its menu item is in GROM 1, and it
+  uses TI BASIC's entries. The names it needs from there are in its file, with TI BASIC's names.
 
 ## Open questions
 
+- What `Unused138E` and `Unused1784` in the TI-99/4's GROM are.
 - What the bytes at `G$0045`-`G$0049` and `G$17FE`-`G$17FF` are. Nothing in the console's ROM or GROMs reads them.

@@ -1,7 +1,8 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, or to its serial port, and what it prints comes out as pages.
+parallel port, or to its serial port, and what it prints comes out as pages. An Apple II, II Plus or IIe has its printer
+on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 
 | Printer | Option |
 | --- | --- |
@@ -9,16 +10,19 @@ parallel port, or to its serial port, and what it prints comes out as pages.
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson JX-80](#the-jx-80), 1984, an FX-80 with color | `jx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
 | [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
-and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
-and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs them
-or an Epson. The first ImageWriter also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)).
+and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
+the IMSAI 8080 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the
+Apple IIgs them or any of the others. The first ImageWriter also goes on an Apple II's Super Serial Card
+([Apple II guide](Apple2.md)).
 
-Most programs that print on an Epson work with any of the Epsons. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters.
+Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
+FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best
+letters. The Centronics 779 is for plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -37,14 +41,15 @@ out goes into it, also what came before it was named, so a page can be had in an
 
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
-after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too.
+after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too, but on the
+[Centronics 779](#the-centronics-779) only from a TRS-80 Model I, III or 4.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away. With more than one printer, the window goes to the one whose row was asked last.
 
-**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
-line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
+**The speed.** Each printer takes the time that its original did, on the MX-80 80 characters a second and a fifth of a
+second for a line feed, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
 come.
 
 ## Word documents
@@ -70,13 +75,14 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
+    [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
 or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
-Model I needs. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
+Model I needs. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
 `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced. The ImageWriter's are `imagewriter` and
 `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
 `iw2-nlq-ps`.
@@ -96,7 +102,9 @@ return.
 | BBC Micro Model B | The printer port | the printer's |
 | Atari ST family | The parallel port | the computer's |
 | Kaypro II and 4 | The parallel port | the computer's |
+| Apple II, II Plus and IIe | A [Grappler+](Apple2.md) card, with its own `printer`; the launch's goes on the first that names none, or on one it puts in slot 1 | the card's |
 | Apple IIgs | Port 1, the printer port | the computer's |
+| | A Grappler+ card with its own `printer`, as on the Apple II | the card's |
 | Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
@@ -113,6 +121,8 @@ What prints from each:
   `POKE 150,41` has it send 120, with `"serialBaud": 1200` in the launch.
 - **Atari 8-bit.** `LPRINT` and `LIST "P:"`.
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
+- **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
+  screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
   `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it.
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
@@ -182,6 +192,31 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The Centronics 779
+
+Radio Shack sold it as the TRS-80 Line Printer, 26-1150 with a roll of paper and 26-1152 with a tractor. It is built from
+their operator's and service manuals, with the schematic in the second:
+
+- 64 characters of 5 by 7 dots, drawn again from the operator's manual's chart: capitals, digits and signs. Small letters
+  print as capitals.
+- No commands. A carriage return prints the line. A line feed moves the paper, and characters before it that no carriage
+  return has printed are lost. Every other control code is ignored.
+- From 10 to 16.5 characters to the inch, by a knob at its rear: `printerDensity` in a launch, or **Print density** among
+  the machine's choices. The head goes 8 inches, 80 characters at 10 to the inch and 132 at 16.5, and what is left of a
+  line there is lost.
+- 60 characters a second at 10 to the inch and 99 at 16.5, 21 full lines a minute.
+
+Two of its ways surprise programs:
+
+- **Blank lines.** A carriage return with nothing before it does nothing. On a Model I, `LPRINT` alone leaves no blank
+  line, and `LPRINT " "` does. The Models III and 4 send a line feed instead.
+- **The top of the page.** It has no form feed. A Model I's ROM sends line feeds instead for `LPRINT CHR$(11)` and
+  `CHR$(12)`, by its own count of the lines on the page, and a Model III's or 4's does for `CHR$(12)`. Other computers'
+  form feeds do nothing.
+
+The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are
+or how far apart, so they are as Epson's.
 
 ## The ImageWriter
 

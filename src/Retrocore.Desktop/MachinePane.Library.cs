@@ -139,7 +139,7 @@ internal sealed partial class MachinePane
                         folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
                     }.OfType<string>()) is { Length: > 0 } description ? description : null,
                     Icon = missing ? "warning" : "folder",
-                    Tooltip = missing ? $"{path} (unavailable)" : path,
+                    Tooltip = missing ? $"{Tip.Escape(path)} (unavailable)" : Tip.Escape(path),
                     State = TreeState.Expanded,
                     Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
                 });
@@ -230,7 +230,7 @@ internal sealed partial class MachinePane
         CatalogMachine? picked = await _window.PickMachine("New Machine", _session.CatalogMachine, RecentMachines());
         if (picked is not { } chosen) { return; }
         JsonObject configuration = MachineCatalog.Configuration(chosen);
-        if (!await RomsFor(configuration) || !await LeavesProgram(chosen.Label)) { return; }
+        if (!await LeavesProgram(chosen.Label)) { return; }
 
         // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         MachineHost before = _session.Host;
@@ -276,63 +276,33 @@ internal sealed partial class MachinePane
         return false;
     }
 
-    // Whether a machine has the ROMs it needs, asking for the folder that has them when the SDK can't build them. The
-    // folder is kept, for this machine and any other whose ROMs are in it.
-    private async Task<bool> RomsFor(JsonObject configuration)
-    {
-        while (_session.MissingRoms(configuration) is { } missing)
-        {
-            string machine = MachineCatalog.Find(configuration)?.Label ?? "This machine";
-            if (await _window.Ask(
-                $"{machine} needs its ROM files, which Retrocore can't include. Choose the folder that has {missing}. It is remembered.",
-                ["Choose ROM Folder..."]) is null)
-            {
-                return false;
-            }
-
-            IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = $"ROM Folder for {machine}",
-                AllowMultiple = false,
-            });
-
-            if (folders.Count == 0) { return false; }
-            if (folders[0].TryGetLocalPath() is not { } folder)
-            {
-                _window.Notify($"Cannot use {folders[0].Name}: only local folders are supported.");
-                return false;
-            }
-
-            if (_session.AddRomFolder(configuration, folder) is { } problem)
-            {
-                _window.Notify($"{folder} can't be used: {problem}.", "warning");
-            }
-        }
-
-        return true;
-    }
-
     /// <summary>
-    ///  Asks for a folder of ROM files, and keeps it when a machine that needs them has its own there.
+    ///  Asks for a folder of ROM files, and keeps it when it has those of a machine that takes them.
     /// </summary>
     /// <returns>Whether it was kept.</returns>
     internal async Task<bool> AddRomFolder()
     {
         IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Add a Folder of ROM Files",
+            Title = "Choose a Folder with ROM Files",
             AllowMultiple = false,
         });
 
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
-        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
-        if (found.Count == 0)
+        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
         {
-            _window.Notify($"{folder} has no ROM files that a machine here needs.", "warning");
+            _window.Notify($"{folder} is already one of the ROM folders.", "info");
             return false;
         }
 
-        _window.Notify($"Found the ROM files for {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
+        if (found.Count == 0)
+        {
+            _window.Notify($"{folder} doesn't have all the ROM files of a machine that can use them.", "warning");
+            return false;
+        }
+
+        _window.Notify($"Added {folder}. It has the ROM files of the {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
         return true;
     }
 

@@ -26,7 +26,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The window: an activity bar on the left, a side pane that collapses, the machine's screen, and a status bar
-///  across the bottom, laid out as VS Code lays out its own, in its light or dark colours, and zoomed as it zooms.
+///  across the bottom, laid out as VS Code lays out its own, in its light or dark colours. The zoom in the
+///  settings sizes all of it but the screen.
 /// </summary>
 internal sealed class MainWindow : Window
 {
@@ -141,18 +142,10 @@ internal sealed class MainWindow : Window
     }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
 
     private readonly StackPanel _keys = new() { Orientation = Orientation.Horizontal };
-    private readonly FlatButton _zoomStatus;
-    private readonly TextBlock _zoomStatusText = new();
     private readonly FlatButton _keyboardStatus;
     private readonly KeysPanel _keysPanel;
+    private readonly ComboBox _zoomChoice = Options.Choice([.. DesktopSettings.Zooms.Select(zoom => $"{zoom}%")], selected: -1);
     private readonly MachineControls _controls;
-    private readonly TextBlock _zoomSetting = new TextBlock
-    {
-        VerticalAlignment = VerticalAlignment.Center,
-        MinWidth = 48,
-        FontSize = 13,
-        TextAlignment = TextAlignment.Center,
-    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
@@ -248,7 +241,6 @@ internal sealed class MainWindow : Window
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
-        _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
@@ -550,7 +542,7 @@ internal sealed class MainWindow : Window
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
-        MachinePicker.Show(_overlay, title, current, recent, _session.NeedsRoms);
+        MachinePicker.Show(_overlay, title, current, recent);
 
     /// <summary>
     ///  Asks a question in a modal dialog.
@@ -613,7 +605,7 @@ internal sealed class MainWindow : Window
         MediaWindow media = _media = new MediaWindow(_session, _settings);
         media.Closed += (_, _) => _media = null;
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
-        media.ZoomAsked += (_, level) => ZoomTo(level);
+        media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();
         return media;
     }
@@ -647,20 +639,20 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
-    ///  Opens the window of the paper in one of the machine's printers, or brings it to the front.
+    ///  Opens the window of the paper in a printer, or brings it to the front with that printer's paper.
     /// </summary>
-    /// <param name="id">The printer's device's identifier, or null for the window's own or the first one's.</param>
-    /// <returns>The window, or null for a machine without a dot matrix printer.</returns>
+    /// <param name="id">The printer's device, or null for the one it shows or else the machine's first.</param>
+    /// <returns>The window, or null for a machine without a printer that has pages.</returns>
     internal PaperWindow? ShowPaper(string? id = null)
     {
         if (_paper is { } open)
         {
-            if (id is not null && open.Printer.Id != id && Paper(id) is { } other)
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            if (id is not null && id != open.Printer.Id && Paper(id) is { } other)
             {
                 open.Show(_session.Host, other.Watch, other.Printer);
             }
 
-            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
             open.Activate();
             return open;
         }
@@ -672,23 +664,27 @@ internal sealed class MainWindow : Window
         return window;
     }
 
-    // Starts to look at the paper in a printer of the machine's, or in its first without an identifier.
-    private (PaperWatch Watch, OutputDevice Printer)? Paper(string? id = null)
+    // Starts to look at the paper in a printer, or in the machine's first when it isn't there, if one has pages.
+    private (PaperWatch Watch, OutputDevice Printer)? Paper(string? id)
     {
-        if (_session.Host.PagePrinter(id) is not { Job: PrinterJob job } printer) { return null; }
+        IReadOnlyList<OutputDevice> printers = _session.Host.PagePrinters;
+        OutputDevice? printer = printers.FirstOrDefault(candidate => candidate.Id == id) ?? printers.FirstOrDefault();
+        if (printer is not { Job: PrinterJob job }) { return null; }
         PaperWatch? watch = null;
         _session.Host.WhilePaused(() => watch = job.Watch());
         return watch is null ? null : (watch, printer);
     }
 
-    // When the window's printer is gone, as with a card that comes out or another machine, it shows the one that now has
-    // the same identifier, or else the machine's first. Without a printer it closes.
+    // Once its printer is gone, with its machine or with its card, the paper's window shows the one in its place, or else
+    // the machine's first, or closes when that has none.
     private void FollowPaper()
     {
-        if (_paper is not { } window) { return; }
-        OutputDevice? same = _session.Host.PagePrinter(window.Printer.Id);
-        if (same == window.Printer) { return; }
-        if (Paper(same?.Id) is { } paper) { window.Show(_session.Host, paper.Watch, paper.Printer); }
+        if (_paper is not { } window || _session.Host.PagePrinters.Contains(window.Printer))
+        {
+            return;
+        }
+
+        if (Paper(window.Printer.Id) is { } paper) { window.Show(_session.Host, paper.Watch, paper.Printer); }
         else { window.Close(); }
     }
 
@@ -730,20 +726,14 @@ internal sealed class MainWindow : Window
     internal void CloseOverlays() => _overlay.Children.Clear();
 
     /// <summary>
-    ///  Zooms the window's chrome by steps of 20%.
+    ///  Zooms the window's chrome.
     /// </summary>
-    /// <param name="steps">The steps, in or out.</param>
-    internal void ZoomBy(int steps) => ZoomTo(_settings.Zoom + steps);
-
-    /// <summary>
-    ///  Zooms the window's chrome to a level.
-    /// </summary>
-    /// <param name="level">The level, 0 for 100%.</param>
-    internal void ZoomTo(int level)
+    /// <param name="percent">The zoom, in percent.</param>
+    internal void ZoomTo(int percent)
     {
-        level = Math.Clamp(level, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
-        if (level == _settings.Zoom) { return; }
-        _settings.Zoom = level;
+        percent = Math.Clamp(percent, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
+        if (percent == _settings.Zoom) { return; }
+        _settings.Zoom = percent;
         ApplyZoom();
         _media?.ApplyZoom();
         _settings.Save();
@@ -826,10 +816,8 @@ internal sealed class MainWindow : Window
         _overlayZoom.LayoutTransform = transform;
         _offZoom.LayoutTransform = transform;
         _crashZoom.LayoutTransform = transform;
-        string percent = $"{scale * 100:0}%";
-        _zoomSetting.Text = percent;
-        _zoomStatusText.Text = "Zoom " + percent;
-        _zoomStatus.IsVisible = _settings.Zoom != 0;
+        _zoomChoice.SelectedIndex = DesktopSettings.Zooms.IndexOf(_settings.Zoom);
+        _zoomChoice.Text = $"{_settings.Zoom}%";
     }
 
     private void OnZoomKey(object? sender, KeyEventArgs e)
@@ -861,8 +849,8 @@ internal sealed class MainWindow : Window
         }
 
         if (FocusManager?.GetFocusedElement() == _screen) { return; }
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } level) { return; }
-        ZoomTo(level);
+        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } zoom) { return; }
+        ZoomTo(zoom);
         e.Handled = true;
     }
 
@@ -881,7 +869,7 @@ internal sealed class MainWindow : Window
     private void OnZoomWheel(object? sender, PointerWheelEventArgs e)
     {
         if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
-        ZoomBy(Math.Sign(e.Delta.Y));
+        ZoomTo(_settings.NextZoom(larger: e.Delta.Y > 0));
         e.Handled = true;
     }
 
@@ -939,24 +927,39 @@ internal sealed class MainWindow : Window
 
         appearance.Children.Add(Options.Row("Theme", theme, "Match the system theme, or use Light or Dark"));
 
-        FlatButton zoomOut = FlatButton.Icon("zoom-out", "Zoom Out (Ctrl+-)");
-        FlatButton zoomIn = FlatButton.Icon("zoom-in", "Zoom In (Ctrl+=)");
-        FlatButton reset = FlatButton.Text("Reset", primary: false, "Reset Zoom (Ctrl+0)");
-        zoomOut.Focusable = zoomIn.Focusable = true;
-        zoomOut.Click += (_, _) => ZoomBy(-1);
-        zoomIn.Click += (_, _) => ZoomBy(1);
-        reset.Click += (_, _) => ZoomTo(0);
-        reset.MinWidth = 0;
-        reset.Margin = new Thickness(6, 0, 0, 0);
-        StackPanel zoom = new()
+        // Any whole percentage can be typed, and takes effect with Enter or on leaving the box; what isn't one goes back.
+        _zoomChoice.IsEditable = true;
+        _zoomChoice.TemplateApplied += (_, e) =>
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            Children = { zoomOut, _zoomSetting, zoomIn, reset },
+            // The theme's box puts its text at the top.
+            if (e.NameScope.Find<TextBox>("PART_EditableTextBox") is not { } box) { return; }
+            box.MinHeight = 0;
+            box.VerticalAlignment = VerticalAlignment.Stretch;
+            box.VerticalContentAlignment = VerticalAlignment.Center;
         };
 
-        AutomationProperties.SetName(zoom, "Zoom");
-        appearance.Children.Add(Options.Row("Zoom", zoom));
+        void Take(bool typed)
+        {
+            if (typed && DesktopSettings.ReadZoom(_zoomChoice.Text) is { } zoom) { ZoomTo(zoom); }
+            _zoomChoice.Text = $"{_settings.Zoom}%";
+        }
+
+        // One picked is taken as the list closes, not as it is selected: typing selects one too, as 175% with its 1
+        // deleted is 75%.
+        _zoomChoice.DropDownClosed += (_, _) => Take(typed: true);
+        _zoomChoice.LostFocus += (_, _) => Take(typed: true);
+        _zoomChoice.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (_zoomChoice.IsDropDownOpen || e.Key is not (Key.Enter or Key.Escape)) { return; }
+                Take(typed: e.Key == Key.Enter);
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel);
+
+        appearance.Children.Add(Options.Row("Zoom", _zoomChoice, $"Pick a size, or type one from {DesktopSettings.MinimumZoom}% to {DesktopSettings.MaximumZoom}%"));
+        appearance.Children.Add(Options.Hint("Ctrl+Mouse Wheel also zooms."));
 
         TextBlock opacityText = new TextBlock
         {
@@ -994,15 +997,6 @@ internal sealed class MainWindow : Window
             new StackPanel { Orientation = Orientation.Horizontal, Children = { opacity, opacityText } },
             "Side pane background opacity"));
 
-        appearance.Children.Add(new TextBlock
-        {
-            Text = "Ctrl+Mouse Wheel also zooms.",
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 12,
-            Opacity = 0.7,
-            Margin = new Thickness(20, 4, 12, 4),
-        }.Themed(TextBlock.ForegroundProperty, Palette.Text));
-
         return new ScrollViewer
         {
             Content = new StackPanel
@@ -1012,7 +1006,8 @@ internal sealed class MainWindow : Window
                     new ViewSection("Appearance", appearance),
                     new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
-                    new ViewSection("Folders", FolderSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Saved Machines", SavedMachineSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -1071,77 +1066,144 @@ internal sealed class MainWindow : Window
         return input;
     }
 
-    // Where the machines are kept, and the folders the ROM files the SDK can't build come from.
-    private StackPanel FolderSettings()
+    // The folders the person's machines are in, and the one that new ones go in.
+    private StackPanel SavedMachineSettings()
     {
-        StackPanel folders = new() { Margin = new Thickness(0, 2, 0, 8) };
-        Show();
+        TextBlock note = Options.Note("");
+        FolderList list = new("Folders of saved machines", "Add a folder of machines, such as one on a network drive");
 
-        // Again each time the settings are shown, as New Machine can add a folder too.
-        folders.AttachedToVisualTree += (_, _) => Show();
-        return folders;
+        list.Add = () => _ = AddFolder();
+        list.Open = folder => _ = OpenMachines(folder);
+        list.Remove = folder => Change(library => library.RemoveDataFolder(folder.Path));
+        list.MakeDefault = _session.PicksDefaultFolder ? folder => Change(library => library.SetDefaultDataFolder(folder.Path)) : null;
+
+        StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
+        Show();
+        machines.AttachedToVisualTree += (_, _) => Show();
+        return machines;
 
         void Show()
         {
-            folders.Children.Clear();
-            FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
-            open.MinWidth = 0;
-            open.Focusable = true;
-            open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
-            folders.Children.Add(Options.Row("Machines", open));
-            folders.Children.Add(Folder(_session.DataFolder));
+            if (!_session.KeepsMachines) { return; }
+            JsonObject machines = _session.ListMachines();
+            JsonObject[] folders = [.. (machines["dataFolders"] as JsonArray ?? []).OfType<JsonObject>()];
+            note.Text = machines["locationsError"]?.GetValue<string>() is { } error
+                ? $"Could not read the list of folders: {error}"
+                : folders.Length > 1
+                    ? "The machines you save, with their disks and tapes. New ones go in the default folder."
+                    : "The machines you save, with their disks and tapes, go in this folder.";
 
-            FlatButton add = FlatButton.Text("Add Folder...", primary: false, "Add a folder of ROM files, for the machines that need them");
-            add.MinWidth = 0;
-            add.Focusable = true;
-            add.Click += async (_, _) =>
+            list.Show([.. folders.Select(folder => Item(folder, only: folders.Length == 1))]);
+        }
+
+        static FolderItem Item(JsonObject folder, bool only)
+        {
+            bool usual = folder["default"]?.GetValue<bool>() == true;
+            bool missing = folder["missing"]?.GetValue<bool>() == true;
+            string? note = missing ? "unavailable" : usual && !only ? "default" : null;
+            return new FolderItem(folder["path"]?.GetValue<string>() ?? "", missing, usual, note);
+        }
+
+        // The default folder is made with its first machine, so it may not be there yet.
+        Task OpenMachines(FolderItem folder)
+        {
+            string saved = Path.Join(folder.Path, "Machines");
+            bool make = folder.IsDefault && !folder.Missing;
+            return OpenFolder(make || Directory.Exists(saved) ? saved : folder.Path, make);
+        }
+
+        async Task AddFolder()
+        {
+            if (await PickFolder("Choose a Folder of Saved Machines") is { } folder)
             {
-                if (await _machinePane.AddRomFolder()) { Show(); }
-            };
-
-            folders.Children.Add(Options.Row("ROM files", add));
-            foreach (string folder in _session.RomFolders)
-            {
-                FlatButton remove = FlatButton.Icon("close", $"Stop using {folder}");
-                remove.Click += (_, _) =>
-                {
-                    _session.RemoveRomFolder(folder);
-                    Show();
-                };
-
-                DockPanel row = new();
-                DockPanel.SetDock(remove, Dock.Right);
-                row.Children.AddRange([remove, Folder(folder)]);
-                folders.Children.Add(row);
+                Change(library => library.AddDataFolder(folder));
             }
         }
 
-        static TextBlock Folder(string path)
+        void Change(Action<MachineLibrary> change)
         {
-            TextBlock text = new TextBlock
+            try
             {
-                Text = path,
-                FontSize = 12,
-                Opacity = 0.7,
-                TextTrimming = TextTrimming.PathSegmentEllipsis,
-                HorizontalAlignment = HorizontalAlignment.Left,
+                if (_session.Library is { } library) { change(library); }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Notify($"Could not change the folders: {exception.Message}");
+            }
 
-                // The pane is as wide as its contents ask for, which a long path would make too wide.
-                MaxWidth = 300,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(20, 0, 12, 4),
-            }.Themed(TextBlock.ForegroundProperty, Palette.Text);
-
-            ToolTip.SetTip(text, path);
-            return text;
+            _machinePane.RefreshMachines();
+            Show();
         }
     }
 
-    private async Task OpenFolder(string folder)
+    // The folders of ROM files to use in place of the SDK's, and which machines can.
+    private StackPanel RomSettings()
+    {
+        TextBlock note = Options.Note("");
+        FolderList list = new("Folders of ROM files", "Add a folder of ROM files. Nothing is copied from it.");
+
+        list.Add = () => _ = AddFolder();
+        list.Open = folder => _ = OpenFolder(folder.Path);
+        list.Remove = folder => Change(() => _session.RemoveRomFolder(folder.Path));
+        list.Move = (folder, by) => Change(() => _session.MoveRomFolder(folder.Path, by));
+
+        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
+        Show();
+
+        // Again each time the settings are shown, as a folder can have gone since.
+        roms.AttachedToVisualTree += (_, _) => Show();
+        return roms;
+
+        void Show()
+        {
+            IReadOnlyList<string> folders = _session.RomFolders;
+            note.Text = "Retrocore comes with ROMs for every machine. " + folders.Count switch
+            {
+                0 => "To use a TI-99/4's original ROM files instead, add a folder that has them.",
+                1 => "The TI-99/4 uses the original ROM files in this folder instead.",
+                _ => "The TI-99/4 uses original ROM files instead, from the first of these folders that has them.",
+            };
+
+            list.Show([.. folders.Select(folder => Directory.Exists(folder)
+                ? new FolderItem(folder)
+                : new FolderItem(folder, Missing: true, Note: "unavailable"))]);
+        }
+
+        async Task AddFolder()
+        {
+            if (await _machinePane.AddRomFolder()) { Show(); }
+        }
+
+        void Change(Action change)
+        {
+            change();
+            Show();
+        }
+    }
+
+    private async Task<string?> PickFolder(string title)
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+        });
+
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
+    }
+
+    private async Task OpenFolder(string folder, bool make = false)
     {
         try
         {
-            DirectoryInfo info = Directory.CreateDirectory(folder);
+            if (make) { Directory.CreateDirectory(folder); }
+            DirectoryInfo info = new(folder);
+            if (!info.Exists)
+            {
+                Notify($"{folder} is not there.");
+                return;
+            }
+
             if (!await Launcher.LaunchDirectoryInfoAsync(info)) { Notify($"Could not open {folder}."); }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -1284,7 +1346,6 @@ internal sealed class MainWindow : Window
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
-        right.Children.Add(_zoomStatus);
         right.Children.Add(_keys);
         right.Children.Add(_controls);
         right.Children.Add(_keyboardStatus);

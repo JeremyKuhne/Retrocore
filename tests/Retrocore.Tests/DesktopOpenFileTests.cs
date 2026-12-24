@@ -385,7 +385,7 @@ public sealed class DesktopOpenFileTests
     public void TheMachinesForAFileAreGrouped()
     {
         IReadOnlyList<StartFileChoice> choices = StartFile.Choices("disk.dsk");
-        IReadOnlyList<QuickPickItem<StartFileChoice>> items = MachinePane.MachineItems(choices, [Machine("kaypro2")], "dsk", _ => false);
+        IReadOnlyList<QuickPickItem<StartFileChoice>> items = MachinePane.MachineItems(choices, [Machine("kaypro2")], "dsk");
         QuickPickItem<StartFileChoice>[] machines = [.. items.Where(item => item.Value is not null)];
         machines.Should().HaveCount(choices.Count);
         (machines[0].Value?.Machine.Id).Should().Be("kaypro2");
@@ -394,28 +394,38 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  A folder without a machine's ROM files isn't kept, and a machine whose ROMs the SDK builds needs none.
+    ///  A folder of ROM files is kept only with the TI-99/4's, which that machine then uses in place of the SDK's until
+    ///  the folder is let go of; another machine takes none.
     /// </summary>
     [TestMethod]
-    public void AFolderWithoutRomsIsRefused()
+    public void ARomFolderServesTheTi994()
     {
         string folder = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         try
         {
+            CatalogMachine original = Machine("ti99-4");
             using MachineSession session = new(MachineCatalog.Configuration(Machine("c64")), DesktopSettings.Load(path: null));
             session.AddRomFolder(folder).Should().BeEmpty();
+            session.AddRomFolder(MachineCatalog.Configuration(original), folder).Should().NotBeNull("it has no ROMs");
             session.RomFolders.Should().BeEmpty();
-            session.AddRomFolder(MachineCatalog.Configuration(Machine("ti99-4")), folder).Should().NotBeNull("the TI-99/4 needs dumps");
 
-            foreach (string id in (ReadOnlySpan<string>)["macse", "macsefdhd", "macclassic", "megast", "stacy", "atarist", "atariste", "megaste", "macplus"])
-            {
-                session.NeedsRoms(Machine(id)).Should().BeFalse($"the SDK builds the {id}'s");
-            }
+            Ti99DebugTargetTests.WriteOriginalRoms(folder);
+            session.AddRomFolder(MachineCatalog.Configuration(Machine("c64")), folder).Should().NotBeNull();
+            session.AddRomFolder(folder).Should().ContainSingle().Which.Should().Be(original);
+            session.RomFolders.Should().Equal(folder);
+
+            session.RomFolder(MachineCatalog.Configuration(original)).Should().Be(folder);
+            session.RomFolder(MachineCatalog.Configuration(Machine("c64"))).Should().BeNull();
+            JsonObject own = MachineCatalog.Configuration(original);
+            own["roms"] = "sdk";
+            session.RomFolder(own).Should().BeNull("its launch chooses its own ROMs");
+            session.RemoveRomFolder(folder);
+            session.RomFolder(MachineCatalog.Configuration(original)).Should().BeNull();
         }
         finally
         {
-            Directory.Delete(folder);
+            Directory.Delete(folder, recursive: true);
         }
     }
 
@@ -637,20 +647,37 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  Ctrl with =, - and 0 zooms from the level it is at, in either window; a pane too narrow for its columns keeps
+    ///  Ctrl with =, - and 0 zooms from where it is, in either window; a pane too narrow for its columns keeps
     ///  the names.
     /// </summary>
     [TestMethod]
     public void ZoomKeysAndNarrowPanes()
     {
         DesktopSettings settings = DesktopSettings.Load(path: null);
-        settings.Zoom = 2;
-        settings.ZoomFor(Key.OemPlus, KeyModifiers.Control).Should().Be(3);
-        settings.ZoomFor(Key.Subtract, KeyModifiers.Control).Should().Be(1);
-        settings.ZoomFor(Key.D0, KeyModifiers.Control).Should().Be(0);
+        settings.Scale.Should().Be(1);
+        settings.Zoom = 150;
+        settings.Scale.Should().Be(1.5);
+        settings.ZoomFor(Key.OemPlus, KeyModifiers.Control).Should().Be(175);
+        settings.ZoomFor(Key.Subtract, KeyModifiers.Control).Should().Be(125);
+        settings.ZoomFor(Key.D0, KeyModifiers.Control).Should().Be(100);
         settings.ZoomFor(Key.D0, KeyModifiers.None).Should().BeNull();
         settings.ZoomFor(Key.D0, KeyModifiers.Control | KeyModifiers.Alt).Should().BeNull("a German keyboard's AltGr+0 types }");
         settings.ZoomFor(Key.S, KeyModifiers.Control).Should().BeNull();
+
+        settings.Zoom = 110;
+        settings.NextZoom(larger: true).Should().Be(125, "a typed zoom steps to the ones offered");
+        settings.NextZoom(larger: false).Should().Be(100);
+        settings.Zoom = DesktopSettings.MaximumZoom;
+        settings.NextZoom(larger: true).Should().Be(300);
+        settings.Zoom = DesktopSettings.MinimumZoom;
+        settings.NextZoom(larger: false).Should().Be(50);
+
+        DesktopSettings.ReadZoom("110").Should().Be(110);
+        DesktopSettings.ReadZoom(" 110 %").Should().Be(110);
+        DesktopSettings.ReadZoom("1000%").Should().Be(300);
+        DesktopSettings.ReadZoom("5").Should().Be(50);
+        DesktopSettings.ReadZoom("big").Should().BeNull();
+        DesktopSettings.ReadZoom("").Should().BeNull();
 
         foreach (double width in (double[])[150, 234, 330, 450, 900])
         {

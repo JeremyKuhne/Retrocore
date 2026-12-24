@@ -25,15 +25,17 @@ test("devices no row claims, or a host without hardware rows, are listed on thei
     assert.deepEqual(grouped.loose, [{ id: "cassette" }]);
 });
 
+const grapplers = ["Grappler+ and Epson MX-80", "Grappler+ and Epson FX-80", "Grappler+ and Epson JX-80", "Grappler+ and Epson FX-850", "Grappler+ and Centronics 779"];
+
 test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 3.5 controller, serial, printer and SoftCard cards for any free slot", () => {
     assert.deepEqual(cardsFor("slot4").map(card => card.label), [
         "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "Mouse card", "ProFile interface card",
         "3.5 disk controller", "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter",
-        "Grappler+", "Z80 SoftCard"
+        "Grappler+", ...grapplers, "Z80 SoftCard"
     ]);
     assert.deepEqual(cardsFor("slot5").map(card => card.label), [
         "Disk II controller", "Disk II controller, 13-sector", "Mouse card", "ProFile interface card", "3.5 disk controller",
-        "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Grappler+", "Z80 SoftCard"
+        "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Grappler+", ...grapplers, "Z80 SoftCard"
     ]);
     assert.deepEqual(cardsFor("slot5").find(card => card.label === "Z80 SoftCard")?.args, { action: "addSoftCard" });
     assert.deepEqual(cardsFor("slot0").map(card => card.label), ["Language card", "Firmware card"],
@@ -44,7 +46,7 @@ test("the Apple IIgs's slots are offered Disk II, Mockingboard, ProFile, 3.5 con
     for (const slot of ["slot1", "slot4", "slot7"]) {
         assert.deepEqual(cardsFor(slot, "apple2gs").map(card => card.label), [
             "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card",
-            "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Grappler+"
+            "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Grappler+", ...grapplers
         ]);
     }
 });

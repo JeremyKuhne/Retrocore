@@ -205,18 +205,14 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         }
     }
 
-    /// <summary>
-    ///  Gets whether it prints as fast as characters come, and not at its own speed.
-    /// </summary>
-    public bool IsInstant { get; init; }
+    /// <inheritdoc/>
+    public bool IsInstant { get; set; }
 
-    /// <summary>
-    ///  Gets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
-    /// </summary>
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };
-        init => _job?.KeepsLines = value;
+        set => _job?.KeepsLines = value;
     }
 
     /// <inheritdoc/>
@@ -323,6 +319,11 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         }
     }
 
-    private static string Name(ImageWriterModel model) =>
+    /// <summary>
+    ///  Gets what a printer's device is called.
+    /// </summary>
+    /// <param name="model">The printer.</param>
+    /// <returns>Its name.</returns>
+    public static string Name(ImageWriterModel model) =>
         model == ImageWriterModel.ImageWriter2 ? "ImageWriter II" : "ImageWriter";
 }

@@ -20,7 +20,7 @@ internal sealed record Card(
     string Label,
     string Detail,
     string Action,
-    IReadOnlyDictionary<string, int>? Arguments = null,
+    IReadOnlyDictionary<string, object>? Arguments = null,
     IReadOnlyList<string>? Slots = null,
     IReadOnlyList<string>? Machines = null)
 {
@@ -29,11 +29,11 @@ internal sealed record Card(
     /// </summary>
     internal static IReadOnlyList<Card> All { get; } =
     [
-        new("Disk II controller", "16-sector: DOS 3.3 and ProDOS disks", "addDiskII", new Dictionary<string, int>
+        new("Disk II controller", "16-sector: DOS 3.3 and ProDOS disks", "addDiskII", new Dictionary<string, object>
         {
             ["sectors"] = 16
         }, Machines: ["apple2", "apple2gs"]),
-        new("Disk II controller, 13-sector", "DOS 3.2 and earlier disks", "addDiskII", new Dictionary<string, int>
+        new("Disk II controller, 13-sector", "DOS 3.2 and earlier disks", "addDiskII", new Dictionary<string, object>
         {
             ["sectors"] = 13
         }, Machines: ["apple2", "apple2gs"]),
@@ -66,6 +66,11 @@ internal sealed record Card(
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
             "addGrappler",
             Machines: ["apple2", "apple2gs"]),
+        Grappler("Epson MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
+        Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+        Grappler("Epson JX-80", "jx80", "An FX-80 with a color ribbon"),
+        Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+        Grappler("Centronics 779", "centronics779", "Capitals only, and no pictures"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),
@@ -101,6 +106,17 @@ internal sealed record Card(
             Machines: ["vic20"]),
     ];
 
+    // A Grappler+ with one of the printers that can be connected.
+    private static Card Grappler(string printer, string id, string detail) => new(
+        $"Grappler+ and {printer}",
+        detail,
+        "addGrappler",
+        new Dictionary<string, object>
+        {
+            ["printer"] = id
+        },
+        Machines: ["apple2", "apple2gs"]);
+
     /// <summary>
     ///  Gets the cards a machine's slot takes: on the Apple II, slot 0 the language or firmware card, slots 1 to 7 the
     ///  others.
@@ -119,7 +135,11 @@ internal sealed record Card(
     internal JsonObject Args()
     {
         JsonObject args = new() { ["action"] = Action };
-        foreach ((string key, int value) in Arguments ?? new Dictionary<string, int>()) { args[key] = value; }
+        foreach ((string key, object value) in Arguments ?? new Dictionary<string, object>())
+        {
+            args[key] = MachineCatalog.Node(value);
+        }
+
         return args;
     }
 }

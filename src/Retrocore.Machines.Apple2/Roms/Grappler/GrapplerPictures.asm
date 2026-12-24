@@ -54,7 +54,7 @@ DownTwice:
     .res 1
 
 ;; Not 0 when each line of the screen prints twice: in double size, and from two memories, whose dots across a printer
-;; other than an Epson puts as far apart as the usual ones.
+;; other than an Epson or a Star puts as far apart as the usual ones.
 LinesTwice:
     .res 1
 
@@ -146,7 +146,17 @@ TEXT_INDENT = 20
     sta MoreChoices
     bpl MainMemory
 
+    ; An Apple II or II Plus has one memory, and no switches to read.
+    lda ModelId
+    cmp #MODEL_IIE
+    beq TwoMemories
+    lda MoreChoices
+    and #.lobyte(~MORE_AUXILIARY)
+    sta MoreChoices
+    jmp MainMemory
+
     ; With 80STORE on, the display's page would choose the memory read instead.
+    TwoMemories:
     lda Store80State
     sta SavedStore80
     sta Store80Off
@@ -371,6 +381,11 @@ TEXT_INDENT = 20
     lda Choices
     and #OPTION_MIXED
     beq Done
+
+    ; The window is one page's, also below two pictures.
+    lda Choices
+    and #.lobyte(~OPTION_BOTH)
+    sta Choices
     ldx #MIXED_TEXT_ROW
     ldy #TEXT_ROWS
     jmp PrintTextRows
@@ -378,32 +393,42 @@ TEXT_INDENT = 20
     rts
 .endproc
 
-;; Settles the picture's options, which rule each other out as the guide says, and its size.
+;; Settles which of the picture's options count when it has some that the guide says do not go together, and its size.
 .proc ChooseShape
     lda #HIRES_LINES
     sta PictureLines
-    lda Choices
-    and #OPTION_MIXED
-    beq NotMixed
 
-    ; With the text below, the picture is as it is on the screen.
-    lda #MIXED_LINES
-    sta PictureLines
+    ; An Epson or a Star prints each dot twice by the density that two memories take, or that `*` chooses.
+    lda MoreChoices
+    and #MORE_AUXILIARY | MORE_DENSITY
+    beq UsualDensity
+    lda PrinterType
+    and #.lobyte(~PRINTER_STAR)
+    bne UsualDensity
     lda Choices
-    and #.lobyte(~(OPTION_BOTH | OPTION_DOUBLE | OPTION_ROTATED | OPTION_LEFT))
+    and #.lobyte(~OPTION_EMPHASIZED)
     sta Choices
-    asl MoreChoices
-    lsr MoreChoices
-    NotMixed:
+    UsualDensity:
 
-    ; Two memories side by side, or two pages, cannot be rotated or double size, and two memories go before two pages.
+    ; Two memories, or two pages, cannot be rotated or double size. Two memories are the whole screen, of one page.
     lda MoreChoices
     bpl OneMemory
     lda Choices
-    and #.lobyte(~OPTION_BOTH)
+    and #.lobyte(~(OPTION_BOTH | OPTION_MIXED))
     sta Choices
     jmp SideBySide
+
+    ; With the text below, the picture is neither turned, nor double size, nor at the margin.
     OneMemory:
+    lda Choices
+    and #OPTION_MIXED
+    beq NotMixed
+    lda #MIXED_LINES
+    sta PictureLines
+    lda Choices
+    and #.lobyte(~(OPTION_DOUBLE | OPTION_ROTATED | OPTION_LEFT))
+    sta Choices
+    NotMixed:
     lda Choices
     and #OPTION_BOTH
     beq OneScreen

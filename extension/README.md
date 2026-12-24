@@ -2271,7 +2271,7 @@ interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. Its row opens to its
-four switches, which choose the kind of printer.
+four switches: 2 to 4 choose the kind of printer, and 1 sends seven bits.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

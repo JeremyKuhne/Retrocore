@@ -8,7 +8,7 @@
 ;; The 6502 firmware of the emulator's Grappler+, a parallel printer card for the Apple II, in a 4 KB ROM. It is the
 ;; SDK's own, not a copy of Orange Micro's: it was written from the Grappler+'s guide (GRAPUG), which gives the
 ;; commands, the entries, the screen holes and the ports, and what it prints was compared with what the original
-;; prints. docs/Apple2.md lists where the two differ. GrapplerFirmwareTests checks it.
+;; prints. docs/Apple2.md lists where the two differ. Apple2GrapplerTests checks it.
 ;;
 ;; WHERE IT RUNS
 ;;

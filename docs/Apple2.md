@@ -236,13 +236,19 @@ User's Guide; its header lists the commands. `rom` names a 4 KB dump of Orange M
 | Write +2 | Ends the interrupt |
 
 What the SDK's firmware prints was compared with what Orange Micro's do: with version 3.2 for every kind of
-printer, and with 1.1 for text and the C.Itoh. It differs from 3.2 in these ways:
+printer, and with 1.1 for text and the C.Itoh. `Apple2GrapplerTests` repeats the comparisons that come out the same. It
+differs from 3.2 in these ways:
 
 - A picture that starts at the left edge has no blank line before it, and one as wide as the paper starts at the edge
   instead of 5 characters in. On the Okidatas and the Star its place across the paper differs a little, and the
   Anadex's has 32 bands of dots at normal size, without the original's extra one. `M`'s starts at column 20, as the guide
   says.
-- `e`, the double hi-res screen, prints each line of dots once on an Epson or a Star, at the shape of the hi-res screen.
+- `e`, the double hi-res screen, prints each line of dots once on an Epson or a Star, at the shape and place of the hi-res
+  screen, where the original's is twice as high and starts 5 spaces in. The dots are as close as those printers put
+  them, so `E` does nothing more there, nor with `*`.
+- `D` and `R` do nothing with `S` on every printer, also on the NEC and the ProWriter, where the guide allows them. `M` does
+  nothing with `e`.
+- On an Apple II or II Plus, which has no double hi-res screen, `e` prints the usual one.
 - BASIC's commas past column 40 go to the next column, where the original drops them.
 - A line that ends by itself starts the next without a stray space, and the left margin follows a picture at once.
 - Carriage returns and line feeds always have bit 7 clear, also after `H`.

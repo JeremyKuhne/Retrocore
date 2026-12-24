@@ -9,13 +9,19 @@
 BandHeights:
     .byte 7, 7, 7, 6, 7, 7, 7, 7
 
-;; Half the dots that fit across 8 inches of paper, by <PrinterType>: low bytes.
+;; The place in <HalfPaperLow>, <HalfPaperHigh> and <SpaceDots>, after the types', for an Epson or a Star printing two
+;; memories' dots at twice the density.
+DOUBLE_DENSITY = 7
+
+;; Half the dots that fit across 8 inches of paper, by <PrinterType> or <DOUBLE_DENSITY>: low bytes.
 HalfPaperLow:
     .byte .lobyte(240), .lobyte(320), .lobyte(240), .lobyte(300), .lobyte(288), .lobyte(320), .lobyte(576)
+    .byte .lobyte(480)
 
-;; Half the dots that fit across 8 inches of paper, by <PrinterType>: high bytes.
+;; Half the dots that fit across 8 inches of paper, by <PrinterType> or <DOUBLE_DENSITY>: high bytes.
 HalfPaperHigh:
     .byte .hibyte(240), .hibyte(320), .hibyte(240), .hibyte(300), .hibyte(288), .hibyte(320), .hibyte(576)
+    .byte .hibyte(480)
 
 ;; Half of <WidthsLow>, by <WidthCode>: low bytes.
 HalfWidthLow:
@@ -25,9 +31,9 @@ HalfWidthLow:
 HalfWidthHigh:
     .byte .hibyte(96), .hibyte(140), .hibyte(192), .hibyte(280)
 
-;; The dots in a space, by <PrinterType>.
+;; The dots in a space, by <PrinterType> or <DOUBLE_DENSITY>.
 SpaceDots:
-    .byte 6, 8, 6, 7, 7, 8, 14
+    .byte 6, 8, 6, 7, 7, 8, 14, 12
 
 ;; Bit 7 is set for the printers that go to the picture's left edge by spaces, not blank columns, by <PrinterType>.
 IndentBySpaces:
@@ -35,13 +41,23 @@ IndentBySpaces:
 
 ;; Finds <Indent>: the left margin, 20 characters above text, or what puts the picture in the middle of the paper.
 .proc FindIndent
-    ldx PrinterType
     lda #0
     sta Indent + 1
+    ldx PrinterType
+    lda MoreChoices
+    bpl TypesDots
+    txa
+    and #.lobyte(~PRINTER_STAR)
+    bne TypesDots
+    ldx #DOUBLE_DENSITY
+    TypesDots:
+
+    ; Two pages with text below are too wide to start there.
     lda Choices
     bmi AtMargin
-    and #OPTION_MIXED
-    bne AboveText
+    and #OPTION_MIXED | OPTION_BOTH
+    cmp #OPTION_MIXED
+    beq AboveText
 
     ; The middle. A picture wider than the paper starts at its edge.
     ldy WidthCode
@@ -57,7 +73,8 @@ IndentBySpaces:
     sta Indent
     sta Indent + 1
     Fits:
-    lda IndentBySpaces,x
+    ldy PrinterType
+    lda IndentBySpaces,y
     bpl Done
 
     ; Divide by a space's dots.
@@ -87,12 +104,16 @@ IndentBySpaces:
     ldy ExpansionRomSlot
     lda LeftMargin,y
     Characters:
-    ldy IndentBySpaces,x
-    bmi StoreSpaces
+    pha
+    ldy PrinterType
+    lda IndentBySpaces,y
+    asl a
+    pla
+    bcs StoreSpaces
 
     ; Multiply by a space's dots.
     tay
-    beq Done
+    beq StoreSpaces
     lda #0
     NextCharacter:
     clc
@@ -251,7 +272,7 @@ OKIDATA_GRAPHICS = $03
 
 ;; Sends what comes before a band's columns: the spaces or blank columns, and how many columns there are.
 .proc PutBandStart
-    ; The count: twice the columns if each prints twice.
+    ; The count, which for an Epson or a Star is without what prints twice.
     ldx WidthCode
     lda WidthsLow,x
     sta ColumnsLeft
@@ -339,8 +360,8 @@ OKIDATA_GRAPHICS = $03
     TypeTable PutEpsonCount, CItoh, Star, Blank, Blank, AppleMatrix, Okidata84
 .endproc
 
-;; Sends an Epson's command for <ColumnsLeft> columns of dots, or twice as many at twice the density when each prints
-;; twice, or when the picture has two memories' dots in the width of one.
+;; Sends an Epson's command for <ColumnsLeft> columns of dots: at twice the density for twice as many, when each prints
+;; twice, and for two memories' dots in the width of one.
 .proc PutEpsonCount
     lda #Ascii::ESC
     jsr PutByte

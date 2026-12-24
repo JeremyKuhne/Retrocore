@@ -139,7 +139,7 @@ NEXT_USER = 4
 ;; A character for the user's routine in the language card.
 NEXT_USER_CARD = 5
 
-;; Anything, passed on as it is. The guide's table of memory locations calls these bits reserved.
+;; Anything, passed on as it is.
 NEXT_TRANSPARENT = $0F
 
 ; Slot 0's screen holes, which any card may use during a call. A command's number and a picture's options stay in them

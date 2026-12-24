@@ -260,8 +260,8 @@ where the check found that the document gives that name for that thing:
 
 ## How the Grappler+ guide was checked
 
-- **GRAPUG:** the commands, the entries for Pascal and CP/M (Appendix A), the screen holes (Appendix C) and the ports
-  (Appendix D). What the SDK's firmware prints for them was compared with what the card's ROMs, versions 1.1 and
+- **GRAPUG:** the commands, the entries for Pascal and CP/M (Appendix A), the screen holes and the ports (Appendix C) and
+  the user's routines (Appendix D). What the SDK's firmware prints for them was compared with what the card's ROMs, versions 1.1 and
   3.2, print; [Apple2.md](Apple2.md) lists what differs.
 
 ## How the GW-BASIC source was checked

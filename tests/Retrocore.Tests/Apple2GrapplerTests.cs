@@ -260,6 +260,148 @@ public sealed class Apple2GrapplerTests
     }
 
     /// <summary>
+    ///  Option <c>e</c> prints both memories' dots at twice the density, in the middle of the paper or at the margin,
+    ///  and leaves 80STORE as it was. The options that do not go with it are ignored.
+    /// </summary>
+    /// <param name="command">The command, after a margin of 10.</param>
+    /// <param name="printer">The printer.</param>
+    /// <param name="blank">The columns without dots before the picture.</param>
+    /// <param name="spaces">The spaces before it, for the printers that take them.</param>
+    [TestMethod]
+    [DataRow("Ge", GrapplerPrinter.Epson, 0, 16)]
+    [DataRow("GeL", GrapplerPrinter.Epson, 0, 10)]
+    [DataRow("GeMDRE", GrapplerPrinter.Epson, 0, 16)]
+    [DataRow("Ge", GrapplerPrinter.Star, 200, 0)]
+    [DataRow("GeL", GrapplerPrinter.Star, 120, 0)]
+    public void PrintsDoubleHiRes(string command, GrapplerPrinter printer, int blank, int spaces)
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, printer);
+        Prompt(machine);
+        Fill(machine);
+        for (int address = 0x2000; address < 0x4000; address++)
+        {
+            machine.Bus.SetRam(auxiliary: true, (ushort)address, (byte)((address * 11) ^ (address >> 6)));
+        }
+
+        // 80STORE, with the 40-column screen.
+        machine.Bus.Write(0xC001, 0);
+        Type(machine, $"PR#1:PRINT CHR$(9);\"10L\";CHR$(9);\"{command}\";CHR$(13);:PR#0\r");
+        Drain(machine, card);
+        (machine.Bus.Read(0xC018) & 0x80).Should().Be(0x80);
+        byte[] printed = card.Port.Device.Held.ToArray();
+        printed.AsSpan(printed.AsSpan().IndexOf("\eL"u8) - spaces - 1, spaces + 1).ToArray()
+            .Should().Equal([(byte)7, .. Enumerable.Repeat((byte)' ', spaces)], "the line spacing comes before them");
+
+        List<bool[]> rows = Rows(printed, printer, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            int line = 0x2000 | ((y & 7) << 10) | (((y >> 3) & 7) << 7) | ((y >> 6) * 40);
+            rows[y].Should().Equal(
+                [.. new bool[blank], .. Enumerable.Range(0, 2 * Width).Select(x => Dot(line, x))],
+                $"of row {y}");
+        }
+
+        // The auxiliary memory's byte comes first of each two.
+        bool Dot(int line, int x)
+        {
+            Apple2MemoryArea area = (x / 7 % 2) == 0 ? Apple2MemoryArea.AuxiliaryRam : Apple2MemoryArea.MainRam;
+            machine.Bus.PeekArea(area, (ushort)(line + (x / 14)), out byte value).Should().BeTrue();
+            return ((value >> (x % 7)) & 1) != 0;
+        }
+    }
+
+    /// <summary>
+    ///  Option <c>e</c> prints the usual screen on a II Plus, whose keyboard answers where a IIe's switches are, and
+    ///  takes no key.
+    /// </summary>
+    [TestMethod]
+    public void DoubleHiResTakesNoKey()
+    {
+        Apple2Machine machine = Machine(plus: true);
+        Apple2GrapplerCard card = Install(machine);
+        Prompt(machine);
+        Fill(machine);
+        Type(machine, "PR#1:PRINT CHR$(9);\"G\";CHR$(101);CHR$(13);:PR#0\rPRINT 6*7\r");
+        Drain(machine, card);
+        Rows(card.Port.Device.Held.ToArray(), GrapplerPrinter.Epson, Height)[0].Should().HaveCount(Width);
+        Screen(machine).Should().Contain("PRINT 6*7").And.Contain("42").And.NotContain("ERROR");
+    }
+
+    /// <summary>
+    ///  Option <c>E</c> prints each dot twice at twice the density, <c>*</c> chooses the density by its number, and
+    ///  <c>*</c> alone does nothing.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <param name="start">What starts each band.</param>
+    /// <param name="times">How often each dot prints.</param>
+    [TestMethod]
+    [DataRow("GE", "\eL\u0030\u0002", 2)]
+    [DataRow("G*5", "\e*\u0005\u0018\u0001", 1)]
+    [DataRow("G*1E", "\e*\u0001\u0018\u0001", 1)]
+    [DataRow("G*", "\eK\u0018\u0001", 1)]
+    public void ChoosesTheDensity(string command, string start, int times)
+    {
+        (byte[] printed, Func<int, int, bool> dot) = PrintPicture(command, GrapplerPrinter.Epson);
+        Encoding.Latin1.GetString(printed).Split(start).Should().HaveCount(29, "192 rows are 28 bands");
+        List<bool[]> rows = Rows(printed, GrapplerPrinter.Epson, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            rows[y].Should().Equal(Enumerable.Range(0, times * Width).Select(x => dot(x / times, y)), $"of row {y}");
+        }
+    }
+
+    /// <summary>
+    ///  Option <c>L</c> starts the picture at the left margin, counted in characters.
+    /// </summary>
+    /// <param name="margin">The margin.</param>
+    /// <param name="printer">The printer.</param>
+    /// <param name="blank">The columns without dots before the picture.</param>
+    [TestMethod]
+    [DataRow(0, GrapplerPrinter.Star, 0)]
+    [DataRow(10, GrapplerPrinter.Star, 60)]
+    [DataRow(50, GrapplerPrinter.Star, 300)]
+    [DataRow(0, GrapplerPrinter.Anadex, 0)]
+    [DataRow(10, GrapplerPrinter.Anadex, 70)]
+    [DataRow(0, GrapplerPrinter.Okidata, 0)]
+    [DataRow(10, GrapplerPrinter.Okidata, 70)]
+    public void StartsAtTheMargin(int margin, GrapplerPrinter printer, int blank)
+    {
+        (byte[] printed, Func<int, int, bool> dot) = PrintPicture($"{margin}L{ControlI}GL", printer);
+        List<bool[]> rows = Rows(printed, printer, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            rows[y].Should().Equal([.. new bool[blank], .. Enumerable.Range(0, Width).Select(x => dot(x, y))], $"of row {y}");
+        }
+    }
+
+    /// <summary>
+    ///  Option <c>M</c> prints the lines above the text window 20 characters in, and the window below. Two pages side by
+    ///  side are too wide for that, and go in the middle.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <param name="spaces">The spaces before the picture.</param>
+    /// <param name="width">Its columns.</param>
+    [TestMethod]
+    [DataRow("GM", 20, 280)]
+    [DataRow("GMRDL", 20, 280)]
+    [DataRow("GMS", 0, 560)]
+    public void PrintsTheTextWindow(string command, int spaces, int width)
+    {
+        const int Lines = 160;
+        (byte[] printed, Func<int, int, bool> dot) = PrintPicture(command, GrapplerPrinter.Epson);
+        List<bool[]> rows = Rows(printed, GrapplerPrinter.Epson, Lines);
+        for (int y = 0; y < Lines; y++)
+        {
+            rows[y].Should().Equal(Enumerable.Range(0, width).Select(x => dot(x, y)), $"of row {y}");
+        }
+
+        string text = Encoding.Latin1.GetString(printed);
+        text.StartsWith($"\eA\a{Spaces(spaces)}\eK", StringComparison.Ordinal).Should().BeTrue();
+        text[text.LastIndexOf('\e')..].Should().Contain($"{Spaces(20)}WINDOW{Spaces(34)}\r\n");
+    }
+
+    /// <summary>
     ///  Pascal 1.1's entries, found by their offsets in the card's page, set the card up, write and say whether the
     ///  printer is ready. A carriage return goes alone, as Pascal sends its own line feeds.
     /// </summary>
@@ -408,6 +550,13 @@ public sealed class Apple2GrapplerTests
         Apple2GrapplerCard card = Install(machine, printer);
         Prompt(machine);
         Fill(machine);
+
+        // On the first line of the text window.
+        for (int i = 0; i < 6; i++)
+        {
+            machine.Bus.SetRam(auxiliary: false, (ushort)(0x0650 + i), (byte)("WINDOW"[i] | 0x80));
+        }
+
         Type(machine, $"PR#1:PRINT CHR$(9);\"{command}\";CHR$(13);:PR#0\r");
         Drain(machine, card);
         int first = command.Contains('2', StringComparison.Ordinal) ? 0x4000 : 0x2000;
@@ -467,9 +616,13 @@ public sealed class Apple2GrapplerTests
                     int count = 0;
                     switch ((printer, (char)sent[at + 1]))
                     {
-                        case (GrapplerPrinter.Epson or GrapplerPrinter.Star, 'K'):
+                        case (GrapplerPrinter.Epson or GrapplerPrinter.Star, 'K' or 'L'):
                             count = sent[at + 2] | (sent[at + 3] << 8);
                             at += 4;
+                            break;
+                        case (GrapplerPrinter.Epson, '*'):
+                            count = sent[at + 3] | (sent[at + 4] << 8);
+                            at += 5;
                             break;
                         case (GrapplerPrinter.CItoh, 'S') or (GrapplerPrinter.AppleDotMatrix, 'G'):
                             count = int.Parse(Encoding.ASCII.GetString(sent, at + 2, 4), System.Globalization.CultureInfo.InvariantCulture);

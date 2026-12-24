@@ -95,7 +95,7 @@ internal static class GrapplerCards
     {
         const string Table = " Switches 2, 3 and 4 choose the printer: all on an Epson; 4 off a C.Itoh or NEC 8023; 3 off a Star; 3 and 4 "
             + "off an Anadex; 2 off an Okidata; 2 and 4 off an Apple Dot Matrix Printer; 2 and 3 off an Okidata 84; and all "
-            + "off passes everything on, for a letter quality printer. The firmware reads them at the next PR#.";
+            + "off passes everything on, for a letter quality printer. The firmware reads them for each picture, and whether to pass everything on at PR#.";
 
         return new(
             $"slot{card.Slot}",

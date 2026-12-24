@@ -75,7 +75,8 @@ public sealed class Apple2GrapplerCard : IApple2SlotCard
     public int Slot { get; }
 
     /// <summary>
-    ///  Gets or sets what switches 2 to 4 choose. The firmware reads them when a program starts using the card.
+    ///  Gets or sets what switches 2 to 4 choose. The firmware reads them for every picture, and at PR# to know
+    ///  whether to pass everything on.
     /// </summary>
     public GrapplerPrinter Printer { get; set; }
 

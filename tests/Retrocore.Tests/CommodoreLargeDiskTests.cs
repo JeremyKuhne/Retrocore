@@ -316,7 +316,7 @@ public sealed class CommodoreLargeDiskTests
     ///  An 8050's disk that an 8250 formatted has two more sectors of the table of what is free, which are its own.
     /// </summary>
     [TestMethod]
-    public void AnOther8050sTableIsFollowed()
+    public void AnotherDrivesTableIsFollowed()
     {
         byte[] image = NewImage.Create(Kind("commodore-8050"), ".d80", "WORK");
         RawDisk disk = RawDisk.Open(image, ".d80");
@@ -331,6 +331,19 @@ public sealed class CommodoreLargeDiskTests
         image = disk.WriteSector(disk.Find("38/9"), third);
         IRecoverableVolume volume = Reading(image, ".d80");
         volume.Space?.Total.Should().Be(2050);
+        volume.Map().Sectors.Count(use => use.Kind == SectorKind.Directory).Should().Be(29 + 4);
+    }
+
+    /// <summary>
+    ///  An 8250's table is its own, even where a damaged link does not lead to all of it.
+    /// </summary>
+    [TestMethod]
+    public void ADamaged8250sTableIsKept()
+    {
+        RawDisk disk = RawDisk.Open(NewImage.Create(Kind("commodore-8250"), ".d82", "WORK"), ".d82");
+        byte[] map = disk.ReadSector(disk.Find("38/3"));
+        ((byte[])[39, 1]).CopyTo(map, 0);
+        IRecoverableVolume volume = Open(disk.WriteSector(disk.Find("38/3"), map), ".d82");
         volume.Map().Sectors.Count(use => use.Kind == SectorKind.Directory).Should().Be(29 + 4);
     }
 

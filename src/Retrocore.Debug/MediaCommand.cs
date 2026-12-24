@@ -613,11 +613,12 @@ internal static class MediaCommand
     /// <param name="edit">The image as it was read.</param>
     /// <param name="changed">The image with the change.</param>
     /// <param name="error">Where what the save has to say goes.</param>
+    /// <returns>Whether the change was one: an image that is as it was is not written.</returns>
     /// <exception cref="IOException">It cannot be written.</exception>
-    internal static void Save(ImageEdit edit, byte[] changed, TextWriter error)
+    internal static bool Save(ImageEdit edit, byte[] changed, TextWriter error)
     {
         // As when an unchanged disk is saved, nothing is written, so the backup still has the image before the last change.
-        if (!edit.Apply("Change", changed)) { return; }
+        if (!edit.Apply("Change", changed)) { return false; }
         (ImageWrite written, string? note) = edit.Save();
         if (written.Outcome != "written")
         {
@@ -627,6 +628,7 @@ internal static class MediaCommand
         }
 
         if (note is not null) { error.WriteLine(note); }
+        return true;
     }
 
     /// <summary>

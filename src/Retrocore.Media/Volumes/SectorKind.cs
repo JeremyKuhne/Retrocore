@@ -35,7 +35,7 @@ public enum SectorKind
     Outside,
 
     /// <summary>
-    ///  One byte throughout, on a disk whose file system is not read (<see cref="RawDisk"/>).
+    ///  One byte throughout, or nothing that reads, on a disk whose file system is not read (<see cref="RawDisk"/>).
     /// </summary>
     Blank,
 

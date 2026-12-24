@@ -88,6 +88,9 @@ internal sealed class DiskMapPanel : DockPanel
     /// </summary>
     internal bool IsRaw => _volume is RawDisk;
 
+    // Whether the selected sector is one that did not read.
+    private bool IsLost => _volume is RawDisk disk && !disk.Sectors[View.Selected].HasData;
+
     /// <summary>
     ///  Gets what is said of the selected sector, for the tour.
     /// </summary>
@@ -147,6 +150,7 @@ internal sealed class DiskMapPanel : DockPanel
             SectorKind.Used => "in use, by no file",
             SectorKind.Directory => "the directory's",
             SectorKind.System => "the system's",
+            SectorKind.Blank when IsLost => "not read",
             SectorKind.Blank => "one byte throughout",
             SectorKind.Written => "written",
             _ => "outside the volume"
@@ -154,7 +158,7 @@ internal sealed class DiskMapPanel : DockPanel
 
         string name = _map.NameOf(View.Selected);
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        string edits = _volume is RawDisk raw && !(raw.CanWrite && raw.Sectors[View.Selected].HasData) ? "" : "  ·  Enter edits it";
+        string edits = IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
         _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {

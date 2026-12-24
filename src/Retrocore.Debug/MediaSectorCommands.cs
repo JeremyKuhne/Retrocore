@@ -134,8 +134,10 @@ internal static class MediaSectorCommands
             throw new ArgumentException($"{MediaCommand.Message(exception)}{(kinds.Length == 0 ? "" : $" The kinds that fit it are {kinds}.")}", exception);
         }
 
-        MediaCommand.Save(edit, made, error);
-        output.WriteLine($"Formatted {image}. The image it was is kept as its backup.");
+        output.WriteLine(MediaCommand.Save(edit, made, error)
+            ? $"Formatted {image}. The image it was is kept as its backup."
+            : $"{image} is such an empty disk already, so it is left as it is.");
+
         return MediaCommand.Info(image, json: false, output);
     }
 

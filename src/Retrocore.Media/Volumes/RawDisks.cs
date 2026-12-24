@@ -111,7 +111,7 @@ internal static class RawDisks
                 return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
-            case "PO" when IsApple(length):
+            case "PO" or "HDV" when IsApple(length):
                 return "ProDOS order";
             case "DO" when IsApple(length):
                 return "DOS order";
@@ -173,7 +173,8 @@ internal static class RawDisks
         byte[] data,
         IEnumerable<(RawSector Sector, int Offset)> places,
         Func<byte[], byte[], int, byte[]>? save,
-        string unit = "sector")
+        string unit = "sector",
+        long full = 0)
     {
         (RawSector Sector, int Offset)[] all = [.. places.Where(place => place.Offset + place.Sector.Size <= data.Length)];
         return new(
@@ -181,7 +182,10 @@ internal static class RawDisks
             unit,
             [.. all.Select(place => place.Sector)],
             index => data.AsSpan(all[index].Offset, all[index].Sector.Size).ToArray(),
-            save is null ? null : Write);
+            save is null ? null : Write)
+        {
+            FullCapacity = full
+        };
 
         byte[] Write(int index, byte[] contents)
         {
@@ -236,6 +240,10 @@ internal static class RawDisks
         SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
         bool isThirteen = thirteen.SectorsRead > sixteen.SectorsRead;
         SectorImage read = isThirteen ? thirteen : sixteen;
+
+        // A disk with 13 sectors a track is the same kind of disk as one with 16, and can be formatted as one.
+        // A track past the usual 35 counts only when it has sectors: a drive leaves noise there.
+        int tracks = Math.Max(DosDisk.TrackCount, read.Found.Index().LastOrDefault(track => track.Item != 0).Index + 1);
         int perTrack = isThirteen ? 13 : AppleSectors;
         return Flat(
             "WOZ",
@@ -243,7 +251,8 @@ internal static class RawDisks
             Tracks(read.Tracks, perTrack, DosDisk.SectorSize)
                 .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
-            isThirteen ? null : (before, changed, _) => WozSectors.Replace(image, before, changed));
+            isThirteen ? null : (before, changed, _) => WozSectors.Replace(image, before, changed),
+            full: tracks * AppleSectors * DosDisk.SectorSize);
     }
 
     // Notes a sector that did not read.
@@ -270,7 +279,7 @@ internal static class RawDisks
             Mend);
 
         // A sector that is written is good, whatever its code said.
-        byte[] Mend(byte[] before, byte[] changed, int offset)
+        byte[] Mend(byte[] _, byte[] changed, int offset)
         {
             int index = offset / GcrLayout.SectorSize;
             if (index < codes.Length && codes[index] > 1) { changed[length + index] = 1; }
@@ -287,7 +296,7 @@ internal static class RawDisks
     private static RawDisk G64(byte[] image)
     {
         (byte[] sectors, IReadOnlyList<string> unreadable) = D64Format.Write(G64Format.Read(image));
-        return Flat("G64", sectors, Gcr(unreadable, sides: 1), (before, changed, _) => G64Format.WithSectors(image, before, changed));
+        return Flat("G64", sectors, Gcr(unreadable, sides: 1), (before, changed, _) => G64Format.WithSectors(image, before, changed), full: sectors.Length);
     }
 
     private static RawDisk G71(byte[] image)
@@ -417,7 +426,14 @@ internal static class RawDisks
             }
         }
 
-        return new(format, "sector", sectors, index => Sector(disk, index).Data.ToArray(), make is null ? null : Write);
+        long fullest = sectors.GroupBy(sector => (sector.Track, sector.Side)).Select(track => track.Sum(sector => (long)sector.Size)).DefaultIfEmpty().Max();
+        return new(format, "sector", sectors, index => Sector(disk, index).Data.ToArray(), make is null ? null : Write)
+        {
+            FullCapacity = Cylinders(disk.Cylinders) * disk.Sides * fullest
+        };
+
+        // The disk has as many as its kind of drive steps to, though its last ones have no sector that reads.
+        static int Cylinders(int read) => ((int[])[35, 40, 77, 80]).FirstOrDefault(count => count >= read, read);
 
         static string? ProblemOf(FloppySector sector)
         {

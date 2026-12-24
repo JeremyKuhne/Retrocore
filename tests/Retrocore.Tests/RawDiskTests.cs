@@ -180,6 +180,46 @@ public sealed class RawDiskTests
     }
 
     /// <summary>
+    ///  A disk with a track that does not read is still a disk of its size, and formatting mends it.
+    /// </summary>
+    [TestMethod]
+    public void FormatsADiskWithALostTrack()
+    {
+        byte[] woz = NewImage.Create(Kind("dos33"), ".woz");
+        woz.AsSpan(8, 4).Clear();
+
+        // Track 3 and the quarter tracks beside it, in the map at 88.
+        woz.AsSpan(88 + 11, 3).Fill(0xFF);
+        RawDisk.Open(woz, ".woz").Sectors.Should().HaveCount(34 * 16);
+        RawDisk.Open(ImageFormatter.Format(woz, ".woz", Kind("prodos")), ".woz").Sectors.Should().HaveCount(560);
+
+        // Noise past the last track makes the disk no larger.
+        woz[88 + 140] = woz[88];
+        ImageFormatter.Kinds(woz, ".woz").Should().Contain(Kind("dos33"));
+
+        FloppyDisk floppy = FloppyChanges.Read(NewImage.Create(Kind("lsdos"), ".dmk"), "DMK");
+        FloppyDisk holed = new();
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> track) in floppy.Tracks().Where(track => track.Cylinder is not (9 or 39)))
+        {
+            foreach (FloppySector sector in track) { holed.Add(cylinder, side, sector); }
+        }
+
+        ImageFormatter.Kinds(DmkFormat.Write(holed), ".dmk").Should().Contain(Kind("lsdos"));
+    }
+
+    /// <summary>
+    ///  An <c>.hdv</c> image of a 5.25-inch disk is in ProDOS's order, also with no file system.
+    /// </summary>
+    [TestMethod]
+    public void ReadsAnHdvInProDosOrder()
+    {
+        byte[] image = new byte[143360];
+        image[256] = 1;
+        RawDisk disk = RawDisk.Open(image, ".hdv");
+        disk.ReadSector(disk.Find("0/14"))[0].Should().Be(1);
+    }
+
+    /// <summary>
     ///  Images in formats that no kind of disk is made in are not formatted.
     /// </summary>
     [TestMethod]
@@ -308,7 +348,8 @@ public sealed class RawDiskTests
                 IMediaVolume empty = MediaRecognizer.Read(formatted, extension)[0].Volumes[0];
                 (empty.FileSystem, empty.Space).Should().Be((volume.FileSystem, volume.Space), which);
                 if (kind.LongestName != 0) { empty.Name.Should().Be("WORK", which); }
-                formatted.Length.Should().Be(image.Length, which);
+                long capacity = RawDisk.Open(image, extension).Capacity;
+                RawDisk.Open(formatted, extension).Capacity.Should().Be(capacity, $"{kind.Id}{extension}");
             }
         }
     }

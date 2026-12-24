@@ -860,9 +860,9 @@ listing does not have.
 ## The library
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
-`IMediaVolume`s, which list and read files and make the copies. `RawDisk` is a disk's sectors without its files,
-`NewImage` makes images, and `ImageFormatter` formats them. One that is an `IEditableVolume` also changes files:
-each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+`IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
+each change gives a new image, and leaves the old one as it was. `RawDisk` is a disk's sectors without its files,
+`NewImage` makes images, and `ImageFormatter` formats them. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
 `MediaSearch`. For changes it has `ImageEdit`, an image with its steps to undo and its save; `VolumeEditor`, which makes
 several changes one step; and `VolumeImport`, which copies files in. The commands and the window share these. What comes

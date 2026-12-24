@@ -88,11 +88,12 @@ public static class ImageFormatter
         }
 
         int? kilobytes = null;
+        long? capacity = target.Disk?.FullCapacity;
         if (kind.Kilobytes is { } sizes)
         {
             // Without sectors there is no size to keep, so the disk is the usual one.
-            kilobytes = target.Disk is { } disk ? (int)(disk.Capacity / 1024) : sizes.Usual;
-            if (kilobytes < sizes.Least || kilobytes > sizes.Most || target.Disk?.Capacity % 1024 > 0) { return null; }
+            kilobytes = capacity is { } bytes ? (int)(bytes / 1024) : sizes.Usual;
+            if (kilobytes < sizes.Least || kilobytes > sizes.Most || capacity % 1024 > 0) { return null; }
         }
 
         // The image's own extension first: it says the order of a disk's sectors, which nothing in one of an empty disk does.
@@ -101,7 +102,7 @@ public static class ImageFormatter
             if (FormatTarget.ContainerOf(extension) != target.Container) { continue; }
             if (extension is ".dsk" or ".do" or ".woz" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
             byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);
-            if (target.Disk is not null && RawDisk.Open(made, extension).Capacity != target.Disk.Capacity) { continue; }
+            if (capacity is not null && RawDisk.Open(made, extension).FullCapacity != capacity) { continue; }
 
             // Under the image's own name it has to read as that system too, which other names can keep it from.
             if (System((made, target.Extension)) == System((made, extension))) { return (made, extension); }

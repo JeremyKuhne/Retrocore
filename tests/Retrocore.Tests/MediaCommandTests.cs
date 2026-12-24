@@ -71,6 +71,7 @@ public class MediaCommandTests
         Run(1, "write", disk, "0/1", Write("short.bin", new byte[3])).Should().Contain("256 bytes, not 3");
 
         Run(0, "format", disk).Should().Contain("Formatted").And.Contain("DOS 3.3 \"254\", 496 of 560");
+        Run(0, "format", disk).Should().Contain("left as it is");
         Run(1, "format", disk, "--system", disk).Should().Contain("system").And.NotContain("Usage");
         Run(0, "format", disk, "prodos", "WORK").Should().Contain("ProDOS \"WORK\"");
         Run(1, "format", disk, "ldos").Should().Contain("The kinds that fit it are prodos, dos33, pascal, cpm-softcard.");

@@ -89,18 +89,24 @@ internal static class Options
     internal static TextBlock Note(string text) => Small(text, new Thickness(20, 2, 12, 4), LabelWidth + Width);
 
     /// <summary>
-    ///  Makes a folder's path, cut in the middle where it is long, with all of it in its tooltip.
+    ///  Gets a folder's path, cut in the middle where it is long, so the pane is no wider for it: its start, and as much
+    ///  of its end as fits.
     /// </summary>
     /// <param name="path">The path.</param>
-    /// <returns>The path.</returns>
-    internal static TextBlock Path(string path)
+    /// <returns>The path, as <c>C:\Users\...\Documents\Retrocore</c>.</returns>
+    internal static string Shorten(string path)
     {
-        TextBlock text = Small(path, new Thickness(20, 2, 12, 4), LabelWidth + Width);
-        text.TextWrapping = TextWrapping.NoWrap;
-        text.TextTrimming = TextTrimming.PathSegmentEllipsis;
-        text.Opacity = 1;
-        ToolTip.SetTip(text, path);
-        return text;
+        const int Longest = 44;
+        if (path.Length <= Longest) { return path; }
+        char separator = Path.DirectorySeparatorChar;
+        string[] parts = path.Split(separator);
+        for (int kept = 2; kept > 0 && parts.Length > kept + 2; kept--)
+        {
+            string cut = string.Join(separator, [parts[0], parts[1], "...", .. parts[^kept..]]);
+            if (cut.Length <= Longest) { return cut; }
+        }
+
+        return $"...{path[^(Longest - 3)..]}";
     }
 
     /// <summary>

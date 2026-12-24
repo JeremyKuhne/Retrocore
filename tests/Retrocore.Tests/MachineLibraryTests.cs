@@ -305,6 +305,38 @@ public sealed class MachineLibraryTests
     }
 
     /// <summary>
+    ///  Adding a folder keeps the default listed, and takes the folder its Machines folder is in; another made the default
+    ///  gets the new machines; and one taken off the list keeps its files.
+    /// </summary>
+    [TestMethod]
+    public void DataFoldersAreAddedChosenAndRemoved()
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore");
+        string work = Path.Join(_root, "Work");
+        Directory.CreateDirectory(Path.Join(work, "Machines"));
+        string[] Listed() =>
+        [
+            .. Array(library.List([])["dataFolders"])
+                .Select(folder => $"{Text(folder?["path"])} {(bool?)folder?["default"]}")
+        ];
+
+        Assert.AreEqual(work, library.AddDataFolder(Path.Join(work, "Machines")));
+        library.AddDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{standard} True", $"{work} False" }, Listed());
+
+        library.SetDefaultDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{work} True", $"{standard} False" }, Listed());
+        string made = Text(library.Create(new JsonObject { ["name"] = "Game", ["machine"] = "apple2-iiplus" })["path"]);
+        Assert.AreEqual(Path.Join(work, "Machines", "Game", "Game.machine.retrocore"), made);
+
+        library.SetDefaultDataFolder(standard);
+        library.RemoveDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{standard} True" }, Listed());
+        Assert.IsTrue(File.Exists(made), "the folder's machines stay");
+    }
+
+    /// <summary>
     ///  A new machine is not made when locations.json, which names the default data folder, cannot be read, rather than
     ///  going to the built-in folder.
     /// </summary>

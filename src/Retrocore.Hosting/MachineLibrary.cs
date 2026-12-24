@@ -449,6 +449,69 @@ internal sealed class MachineLibrary
         }
     }
 
+    /// <summary>
+    ///  Lists a data folder in <c>locations.json</c>, whose machines are listed from then on.
+    /// </summary>
+    /// <param name="folder">The folder, or the <c>Machines</c> folder in it, which is what holds the machines.</param>
+    /// <returns>The data folder.</returns>
+    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal string AddDataFolder(string folder)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Path.GetFileName(full).Equals("Machines", StringComparison.OrdinalIgnoreCase))
+        {
+            full = Path.GetDirectoryName(full) ?? full;
+        }
+
+        ChangeDataFolders(folders =>
+        {
+            if (!folders.Exists(Is(full))) { folders.Add(new DataFolderLocation(full)); }
+        });
+
+        return full;
+    }
+
+    /// <summary>
+    ///  Takes a data folder off <c>locations.json</c>. The folder and its machines stay as they are.
+    /// </summary>
+    /// <param name="folder">The folder, which is not the default one.</param>
+    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void RemoveDataFolder(string folder) => ChangeDataFolders(folders => folders.RemoveAll(Is(folder)));
+
+    /// <summary>
+    ///  Makes a data folder the default one, where new machines go. The one that was stays listed.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void SetDefaultDataFolder(string folder) => ChangeDataFolders(folders =>
+    {
+        for (int index = 0; index < folders.Count; index++)
+        {
+            folders[index] = folders[index] with { IsDefault = Is(folder)(folders[index]) };
+        }
+    });
+
+    private static Predicate<DataFolderLocation> Is(string folder) =>
+        location => PathComparer.Equals(Path.GetFullPath(location.Path), Path.GetFullPath(folder));
+
+    // Changes the data folders locations.json lists. The default is listed first when it isn't, so it stays when another
+    // takes its place.
+    private void ChangeDataFolders(Action<List<DataFolderLocation>> change)
+    {
+        string standard = DefaultDataFolder();
+        Locations locations = Locations.Load(_places.LocationsFile);
+        if (!_places.DefaultDataFolderIsSet && !locations.DataFolders.Exists(Is(standard)))
+        {
+            locations.DataFolders.Insert(0, new DataFolderLocation(standard, IsDefault: true));
+        }
+
+        change(locations.DataFolders);
+        locations.Save(_places.LocationsFile);
+    }
+
     // locations.json, or none when it cannot be read, which the answer says.
     private Locations ReadLocations(JsonObject? answer = null)
     {

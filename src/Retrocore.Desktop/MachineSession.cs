@@ -1479,25 +1479,14 @@ internal sealed class MachineSession : DisposableBase
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
     /// <summary>
-    ///  Gets the folder new machines are kept in, each in a folder of its own.
+    ///  Gets the person's machines, and the folders they are in, or null for a configuration kept nowhere.
     /// </summary>
-    internal string MachinesFolder
-    {
-        get
-        {
-            string folder = Places.DataFolder;
-            try
-            {
-                folder = Places.DefaultDataFolder(Locations.Load(Places.LocationsFile));
-            }
-            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                // The usual place, when the file that names another can't be read.
-            }
+    internal MachineLibrary? Library => _machines?.Library;
 
-            return Path.GetFullPath(Path.Join(folder, "Machines"));
-        }
-    }
+    /// <summary>
+    ///  Gets whether the folder new machines go in can be chosen, as it can unless <c>RETROCORE_DATA_FOLDER</c> names it.
+    /// </summary>
+    internal bool PicksDefaultFolder => !Places.DefaultDataFolderIsSet;
 
     /// <summary>
     ///  Keeps a folder for the ROM files the SDK can't build, once it has those of a machine that needs them.

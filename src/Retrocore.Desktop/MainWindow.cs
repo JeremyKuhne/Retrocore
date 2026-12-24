@@ -1014,27 +1014,94 @@ internal sealed class MainWindow : Window
         return input;
     }
 
-    // Where the machines the person saves are, and a way to get to them.
+    // The folders the person's machines are in, and the one that new ones go in.
     private StackPanel SavedMachineSettings()
     {
-        FlatButton open = Options.Button("Open Folder", "Show the saved machines in the system's file manager");
-        open.Click += (_, _) => _ = OpenFolder(_session.MachinesFolder);
-        return new StackPanel
+        TextBlock note = Options.Note("");
+        ViewTree tree = new() { Flat = true };
+        FlatButton add = Options.Button(
+            "Add Folder...",
+            "Choose another folder to list machines from, such as one on a network drive or shared with another PC");
+
+        add.Click += async (_, _) =>
         {
-            Margin = new Thickness(0, 2, 0, 8),
-            Children =
+            if (await PickFolder("Choose a Folder of Saved Machines") is { } folder)
             {
-                Options.Note("Each machine you save has a folder here, with its disks and tapes:"),
-                Options.Path(_session.MachinesFolder),
-                open,
-            },
+                Change(library => library.AddDataFolder(folder));
+            }
         };
+
+        StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, tree, add } };
+        Show();
+        machines.AttachedToVisualTree += (_, _) => Show();
+        return machines;
+
+        void Show()
+        {
+            if (!_session.KeepsMachines) { return; }
+            JsonObject list = _session.ListMachines();
+            JsonObject[] folders = [.. (list["dataFolders"] as JsonArray ?? []).OfType<JsonObject>()];
+            note.Text = list["locationsError"]?.GetValue<string>() is { } error
+                ? $"Could not read the list of folders: {error}"
+                : folders.Length > 1
+                    ? "The machines you save, with their disks and tapes. New ones go in the default folder."
+                    : "The machines you save, with their disks and tapes, go in this folder.";
+
+            tree.Show([.. folders.Select(folder => Row(folder, only: folders.Length == 1))]);
+        }
+
+        TreeNode Row(JsonObject folder, bool only)
+        {
+            string path = folder["path"]?.GetValue<string>() ?? "";
+            bool usual = folder["default"]?.GetValue<bool>() == true;
+            bool missing = folder["missing"]?.GetValue<bool>() == true;
+            List<TreeAction> change = [];
+            if (!usual)
+            {
+                if (_session.PicksDefaultFolder)
+                {
+                    change.Add(new(Icon: null, "Make Default", () => Change(library => library.SetDefaultDataFolder(path))));
+                }
+
+                change.Add(new(Icon: null, "Remove from List", () => Change(library => library.RemoveDataFolder(path))));
+            }
+
+            return FolderRow(
+                path,
+                missing ? "unavailable" : usual && !only ? "default" : null,
+                Path.Join(path, "Machines"),
+                missing,
+                change);
+        }
+
+        void Change(Action<MachineLibrary> change)
+        {
+            try
+            {
+                if (_session.Library is { } library) { change(library); }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Notify($"Could not change the folders: {exception.Message}");
+            }
+
+            _machinePane.RefreshMachines();
+            Show();
+        }
     }
 
     // The folders of the ROM files the SDK can't build, and which machines need them.
     private StackPanel RomSettings()
     {
-        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8) };
+        TextBlock note = Options.Note("");
+        ViewTree tree = new() { Flat = true };
+        FlatButton add = Options.Button("Add Folder...", "Choose a folder that has these machines' ROM files. Nothing is copied from it.");
+        add.Click += async (_, _) =>
+        {
+            if (await _machinePane.AddRomFolder()) { Show(); }
+        };
+
+        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, tree, add } };
         Show();
 
         // Again each time the settings are shown, as New Machine can add a folder too.
@@ -1043,35 +1110,46 @@ internal sealed class MainWindow : Window
 
         void Show()
         {
-            roms.Children.Clear();
-            bool any = _session.RomFolders.Count != 0;
-            roms.Children.Add(Options.Note(
-                $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. {(any ? "It looks for them in:" : "Add the folder you have them in.")}"));
+            note.Text = $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. "
+                + (_session.RomFolders.Count == 0 ? "Add the folder you have them in." : "It looks for them in every folder here.");
 
-            foreach (string folder in _session.RomFolders)
-            {
-                FlatButton remove = FlatButton.Icon("close", $"Stop looking in {folder}");
-                remove.VerticalAlignment = VerticalAlignment.Top;
-                remove.Click += (_, _) =>
-                {
-                    _session.RemoveRomFolder(folder);
-                    Show();
-                };
-
-                DockPanel row = new();
-                DockPanel.SetDock(remove, Dock.Right);
-                row.Children.AddRange([remove, Options.Path(folder)]);
-                roms.Children.Add(row);
-            }
-
-            FlatButton add = Options.Button("Add ROM Folder...", "Choose a folder that has these machines' ROM files. Nothing is copied from it.");
-            add.Click += async (_, _) =>
-            {
-                if (await _machinePane.AddRomFolder()) { Show(); }
-            };
-
-            roms.Children.Add(add);
+            tree.Show([.. _session.RomFolders.Select(folder => FolderRow(
+                folder,
+                Directory.Exists(folder) ? null : "unavailable",
+                folder,
+                missing: !Directory.Exists(folder),
+                [new(Icon: null, "Remove from List", () => Remove(folder))]))]);
         }
+
+        void Remove(string folder)
+        {
+            _session.RemoveRomFolder(folder);
+            Show();
+        }
+    }
+
+    // A folder in the settings: its name and place, with what can be done with it in its menu.
+    private TreeNode FolderRow(string path, string? description, string opens, bool missing, IReadOnlyList<TreeAction> change) => new()
+    {
+        Id = path,
+        Label = Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path,
+        Description = description,
+        Detail = Options.Shorten(path),
+        Icon = missing ? "warning" : "folder",
+        Tooltip = path,
+        ShowsActions = true,
+        Menu = [[new(Icon: null, "Open Folder", () => _ = OpenFolder(opens))], change],
+    };
+
+    private async Task<string?> PickFolder(string title)
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+        });
+
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
     private async Task OpenFolder(string folder)

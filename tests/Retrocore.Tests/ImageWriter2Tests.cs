@@ -55,7 +55,7 @@ public class ImageWriter2Tests
         }
 
         Dots(sheet).Should().BeEquivalentTo(expected);
-        sheet.Text.Select(text => (text.Character, text.Face)).Should().Equal(('R', FaceOf()), ('g', FaceOf()));
+        sheet.Text.Select(text => ((char)text.Character.Value, text.Face)).Should().Equal(('R', FaceOf()), ('g', FaceOf()));
 
         int FaceOf() => ImageWriter2Font.Face((ImageWriterQuality)quality, isProportional: false);
     }
@@ -81,7 +81,7 @@ public class ImageWriter2Tests
             ImageWriter2Font.MouseText.All(characters.Contains).Should().Be(!font.IsProportional);
             foreach (PrinterGlyph glyph in font.Upright)
             {
-                glyph.Columns.Any(column => column != 0).Should().Be(glyph.Character != ' ', $"{glyph.Character} of {font.Family}");
+                glyph.Columns.Any(column => column != 0).Should().Be(glyph.Character.Value != ' ', $"{glyph.Character} of {font.Family}");
                 glyph.Columns.Should().AllSatisfy(column => column.Should().BeLessThan(font.IsFine ? 1u << 18 : 1u << 9));
                 if (font.ColumnsPerInch == 120)
                 {

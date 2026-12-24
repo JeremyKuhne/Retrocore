@@ -129,6 +129,17 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <summary>
+    ///  Adds characters that say that the printer was reset. They are nothing to save by themselves.
+    /// </summary>
+    /// <param name="characters">The characters.</param>
+    public void AddReset(ReadOnlySpan<byte> characters)
+    {
+        bool isSaved = _saved == _characters.Count;
+        foreach (byte character in characters) { Add(character); }
+        if (isSaved) { _saved = _characters.Count; }
+    }
+
+    /// <summary>
     ///  Adds a sheet that has come out.
     /// </summary>
     /// <param name="sheet">The sheet.</param>

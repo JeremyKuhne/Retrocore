@@ -283,7 +283,8 @@ internal sealed partial class StDebugTarget
             directory => LaunchRoms.Load(
                 () => (TosChip(args, directory, model, tos), KeyboardChip(args, directory, SetOf(model))),
                 Needed(model)),
-            () => (null, null)).Roms;
+            () => (null, null),
+            holds: roms => roms.Item1 is not null).Roms;
 
         // Built out here, so that an error in a source isn't taken for one in the dumps.
         string? sources = args.FullPath("sdkRoms");

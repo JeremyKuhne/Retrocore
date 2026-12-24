@@ -103,7 +103,7 @@ internal sealed partial class PetDebugTarget
         string drives = Path.Join(sdk, "Ieee488");
         bool built = Cbm4040SdkModules.HasSources(drives) || Cbm4040SdkModules.HasSources(drives, "2040");
         target.SdkDosDirectory = built ? drives : null;
-        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms/extract"));
+        target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_PET_ROMS", "pet-roms/extract", directory));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }
 

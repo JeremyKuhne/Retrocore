@@ -68,6 +68,7 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         Grappler("Epson MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
         Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+        Grappler("Epson JX-80", "jx80", "An FX-80 with a color ribbon"),
         Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
         Grappler("Star Gemini-10X", "gemini10x", "Like the MX-80, with more pitches, and symbols and blocks"),
         Grappler("Okidata Microline 80", "ml80", "For text: it prints no pictures of the screen"),

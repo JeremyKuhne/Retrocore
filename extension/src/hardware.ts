@@ -98,6 +98,10 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "fx80" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Epson JX-80", detail: "An FX-80 with a color ribbon",
+        args: { action: "addGrappler", printer: "jx80" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Grappler+ and Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif",
         args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
     },
@@ -209,7 +213,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards"
+    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit"
 ] as const;
 
 /**

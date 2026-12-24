@@ -386,6 +386,7 @@ internal sealed partial class Vic20DebugTarget
             new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),
             new("cartridge", "Cartridge", CartridgeText(), "The launch's cartridge option: a MAME chip file, a .prg or a VICE .crt, or a list of chips."),
+            LaunchPrinter.Row(_machine.Printer),
             .. DiskRows()
         ];
     }

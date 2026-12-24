@@ -3151,6 +3151,7 @@
                   "none",
                   "mx80",
                   "fx80",
+                  "jx80",
                   "fx850",
                   "gemini10x",
                   "ml80",
@@ -3159,12 +3160,16 @@
                   "centronics779",
                   "dmp100",
                   "imagewriter",
-                  "imagewriter2"
+                  "imagewriter2",
+                  "mps801",
+                  "mps802",
+                  "mps803"
                 ],
                 "enumDescriptions": [
-                  "Nothing but a file, which takes what is printed as it is.",
+                  "Nothing but a file, which takes what is printed as it is. On a VIC-20, 64 or 128, no printer on the serial bus.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
+                  "Epson's JX-80, an FX-80 with a ribbon of four colors, which make seven.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
                   "Star's Gemini-10X, whose commands are like the MX-80's but not the same, with elite and condensed characters, symbols, lines and blocks, and characters that programs define.",
                   "Okidata's Microline 80, with a head of seven pins and block graphics.",
@@ -3173,10 +3178,22 @@
                   "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, as wide as printerDensity sets.",
                   "Radio Shack's DMP-100, with the control codes of TRS-80 and Color Computer programs. It feeds the paper after every carriage return and every line feed.",
                   "Apple's ImageWriter, on a Macintosh or an Apple IIgs only.",
-                  "Apple's ImageWriter II, on a Macintosh or an Apple IIgs only, which also has draft and near letter quality, MouseText, and a color ribbon."
+                  "Apple's ImageWriter II, on a Macintosh or an Apple IIgs only, which also has draft and near letter quality, MouseText, and a color ribbon.",
+                  "Commodore's MPS-801 on a VIC-20's, 64's or 128's serial bus, with their graphics characters and pictures of 60 dots to the inch.",
+                  "Commodore's MPS-802 (the 1526) on the same bus, which lays numbers and text out by a format and has a character that programs define, but no pictures.",
+                  "Commodore's MPS-803 on the same bus: the MPS-801's commands, printed in both directions."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
+              },
+              "printerUnit": {
+                "type": "integer",
+                "enum": [
+                  4,
+                  5
+                ],
+                "default": 4,
+                "description": "VIC-20, 64 and 128: the printer's device number on the serial bus."
               },
               "printerSpeed": {
                 "type": "string",
@@ -3433,6 +3450,7 @@
                       "enum": [
                         "mx80",
                         "fx80",
+                        "jx80",
                         "fx850",
                         "gemini10x",
                         "ml80",
@@ -3450,7 +3468,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "A printer on the card, mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "A printer on the card, mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

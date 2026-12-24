@@ -1644,7 +1644,10 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
   as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
-  VIC-20's dumps are looked for in, whatever `roms` says.
+  VIC-20's dumps are looked for in, whatever `roms` says;
+- `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
+  `printerSpeed` and `printerLayout`
+  ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
@@ -1708,6 +1711,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
   of its DOS;
+- `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;
@@ -1763,6 +1767,7 @@ configured by:
   (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
   build of their DOS;
+- `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `white`, `green` or `amber`.
 
@@ -2202,7 +2207,7 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), or on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`), JX-80 (`jx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), or on a VIC-20, 64 or 128 a Commodore MPS-801, 802 or 803 (`mps801`, `mps802`, `mps803`), instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2271,7 +2276,7 @@ interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
-**FX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
+**FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

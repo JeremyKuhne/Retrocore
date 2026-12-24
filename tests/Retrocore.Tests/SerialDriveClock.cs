@@ -7,7 +7,7 @@ using Retrocore.Machines.Commodore.Serial;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Runs drives on a serial bus in the order <c>C64Machine.StepDisks</c> does, on a clock of its own where a
+///  Runs drives on a serial bus in the order <c>C64Machine.StepSerialDevices</c> does, on a clock of its own where a
 ///  microsecond is 1,000: each drive's access lands at the end of its microsecond, and its port samples the bus half a
 ///  microsecond, 500, before.
 /// </summary>

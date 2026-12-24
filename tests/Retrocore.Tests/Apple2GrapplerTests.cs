@@ -172,6 +172,7 @@ public sealed class Apple2GrapplerTests
     [TestMethod]
     [DataRow("mx80")]
     [DataRow("fx80")]
+    [DataRow("jx80")]
     [DataRow("fx850")]
     [DataRow("gemini10x")]
     public void PrintsTheHiResScreenOnAPrinter(string id)

@@ -84,7 +84,14 @@ internal sealed class DesktopSettings
     /// <summary>
     ///  Gets the zoom as a scale, 1.2 to the power of <see cref="Zoom"/>.
     /// </summary>
-    internal double Scale => Math.Pow(1.2, Zoom);
+    internal double Scale => ScaleOf(Zoom);
+
+    /// <summary>
+    ///  Gets a zoom level as a scale.
+    /// </summary>
+    /// <param name="level">The level, 0 for 100%.</param>
+    /// <returns>The scale, 1.2 to the power of the level.</returns>
+    internal static double ScaleOf(int level) => Math.Pow(1.2, level);
 
     /// <summary>
     ///  Gets or sets how opaque the side pane's background is, in percent, from

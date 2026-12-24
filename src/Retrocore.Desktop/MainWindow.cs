@@ -139,18 +139,9 @@ internal sealed class MainWindow : Window
     }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
 
     private readonly StackPanel _keys = new() { Orientation = Orientation.Horizontal };
-    private readonly FlatButton _zoomStatus;
-    private readonly TextBlock _zoomStatusText = new();
     private readonly FlatButton _keyboardStatus;
     private readonly KeysPanel _keysPanel;
     private readonly MachineControls _controls;
-    private readonly TextBlock _zoomSetting = new TextBlock
-    {
-        VerticalAlignment = VerticalAlignment.Center,
-        MinWidth = 48,
-        FontSize = 13,
-        TextAlignment = TextAlignment.Center,
-    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
@@ -245,7 +236,6 @@ internal sealed class MainWindow : Window
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
-        _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
@@ -776,10 +766,7 @@ internal sealed class MainWindow : Window
         _overlayZoom.LayoutTransform = transform;
         _offZoom.LayoutTransform = transform;
         _crashZoom.LayoutTransform = transform;
-        string percent = $"{scale * 100:0}%";
-        _zoomSetting.Text = percent;
-        _zoomStatusText.Text = "Zoom " + percent;
-        _zoomStatus.IsVisible = _settings.Zoom != 0;
+        _controls.ShowZoom();
     }
 
     private void OnZoomKey(object? sender, KeyEventArgs e)
@@ -888,26 +875,6 @@ internal sealed class MainWindow : Window
         };
 
         appearance.Children.Add(Options.Row("Theme", theme, "Match the system theme, or use Light or Dark"));
-
-        FlatButton zoomOut = FlatButton.Icon("zoom-out", "Zoom Out (Ctrl+-)");
-        FlatButton zoomIn = FlatButton.Icon("zoom-in", "Zoom In (Ctrl+=)");
-        FlatButton reset = FlatButton.Text("Reset", primary: false, "Reset Zoom (Ctrl+0)");
-        zoomOut.Focusable = zoomIn.Focusable = true;
-        zoomOut.Click += (_, _) => ZoomBy(-1);
-        zoomIn.Click += (_, _) => ZoomBy(1);
-        reset.Click += (_, _) => ZoomTo(0);
-        reset.MinWidth = 0;
-        reset.Margin = new Thickness(6, 0, 0, 0);
-        StackPanel zoom = new()
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            Children = { zoomOut, _zoomSetting, zoomIn, reset },
-        };
-
-        AutomationProperties.SetName(zoom, "Zoom");
-        appearance.Children.Add(Options.Row("Zoom", zoom));
-        appearance.Children.Add(Options.Hint("Ctrl+Mouse Wheel also zooms."));
 
         TextBlock opacityText = new TextBlock
         {
@@ -1279,7 +1246,6 @@ internal sealed class MainWindow : Window
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
-        right.Children.Add(_zoomStatus);
         right.Children.Add(_keys);
         right.Children.Add(_controls);
         right.Children.Add(_keyboardStatus);

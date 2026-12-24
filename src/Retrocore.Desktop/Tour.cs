@@ -333,7 +333,7 @@ internal static class Tour
             ("11f3-settings", () =>
             {
                 window.ShowView(PaneView.Settings);
-                Expect(ShowsText(window, "Controllers") && ShowsText(window, "Ctrl+Mouse Wheel also zooms."), "the settings have the controllers and the zoom's hint");
+                Expect(ShowsText(window, "Controllers") && ShowsText(window, "Pane opacity"), "the settings have the controllers and the appearance");
                 Expect(window.Title?.EndsWith(session.Name, StringComparison.Ordinal) == true, "the title has the machine's name");
             }),
             // A disk opened on its own starts a 64, which loads and runs its program; that crashes, as a game made for
@@ -578,6 +578,12 @@ internal static class Tour
             Press(panel.Child, Key.Escape);
             Expect(!panel.IsOpen, $"Esc closes the {name} panel");
         }
+
+        window.Controls.Zoom.Press();
+        ContextMenu zoom = window.Controls.ZoomMenu ?? throw new TourCheckException("Expected the zoom's menu.");
+        Expect(zoom.IsOpen && zoom.Items.OfType<MenuItem>().Count(item => item.IsChecked) == 1, "the zoom's menu opens with its level checked");
+        ExpectScale(zoom, scale, "the zoom's menu");
+        zoom.Close();
 
         Control tipped = controls.FirstOrDefault(control => ToolTip.GetTip(control) is Control)
             ?? throw new TourCheckException("Expected a tooltip.");

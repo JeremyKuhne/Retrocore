@@ -30,4 +30,9 @@ internal sealed record TreeAction(string? Icon, string Title, Action Run, KeyGes
     ///  Gets whether the action's button opens the row's menu, which then needs no ellipsis, in place of running it.
     /// </summary>
     internal bool OpensMenu { get; init; }
+
+    /// <summary>
+    ///  Gets whether the action is the one of its menu's choices in force, which a check marks.
+    /// </summary>
+    internal bool Checked { get; init; }
 }

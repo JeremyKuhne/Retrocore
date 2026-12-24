@@ -2669,7 +2669,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
  * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
- * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A printer's own settings go with it.
+ * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A setting leaves with the last printer that has it.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.

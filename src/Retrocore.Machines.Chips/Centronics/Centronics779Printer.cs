@@ -24,9 +24,10 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   <b>Two control codes</b> are decoded, by the gates ME17 and ME23. A carriage return prints the line; with nothing
 ///   in the line it does nothing, as it is then the first character in the memory, where it ends the printing before it
-///   starts. A line feed moves the paper at once, and the line stays in the memory. The manuals' other two, 11 and 12
-///   for the top of the form, are BASIC's: it sends line feeds for them. The 132nd character prints the line too, and a
-///   carriage return after it is again one with nothing in the line.
+///   starts. A line feed moves the paper at once, and what is in the line is lost: the end of the busy time that it makes sets
+///   the memory's address back to the start (the service manual's <c>TEBUSY</c>). The manuals' other two, 11 and 12 for the
+///   top of the form, aren't decoded: a TRS-80's ROM sends line feeds for them, both on the Model I. The 132nd character
+///   prints the line too, and a carriage return after it is again one with nothing in the line.
 ///  </para>
 ///  <para>
 ///   <b>The density</b> of the characters is a knob at the rear, from 10 to 16.5 to the inch: it sets how fast the
@@ -34,8 +35,9 @@ namespace Retrocore.Machines.Chips;
 ///   and what is left of the line is lost.
 ///  </para>
 ///  <para>
-///   <b>Speed.</b> 60 characters a second at 10 to the inch and so 100 at 16.5, in one direction. The service manual
-///   doesn't say how long the head takes to go back. The times here give the 21 full lines a minute of the operator's
+///   <b>Speed.</b> 60 characters a second at 10 to the inch and so 99 at 16.5, which the manuals round to 100, in one
+///   direction. For the way back the service manual's appendix A, a table for several printers, has only the most that it
+///   takes, 1.6 or 2.4 seconds. The times here give the 21 full lines a minute of the operator's
 ///   manual's table 1 at both densities, and its short lines within a tenth or so. The printer is busy until the head is
 ///   back, and for 60 ms after each control code (the service manual's <c>LBUSY</c>).
 ///  </para>
@@ -324,6 +326,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
         }
         else if (code == '\n')
         {
+            _count = 0;
             _paper.Feed(1);
             Work(ControlMilliseconds, perSecond: 1000);
         }
@@ -341,7 +344,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
 
         for (int index = 0; index < count; index++)
         {
-            // Bit 6 isn't wired to the character generator, but tells the letters from the rest by bit 7.
+            // Bit 6 isn't wired to the character generator, which so has the codes from 96 as those 32 before.
             int code = _line[index];
             if (code >= 0x60) { code -= 0x20; }
             int left = index * CharacterColumns;

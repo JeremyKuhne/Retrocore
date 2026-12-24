@@ -45,7 +45,7 @@ public class Centronics779PrinterTests
 
     /// <summary>
     ///  A carriage return prints the line, and feeds the paper with the jumper for it; with nothing in the line it does
-    ///  nothing. A line feed moves the paper at once and leaves the line as it is.
+    ///  nothing. A line feed moves the paper at once and drops what is in the line.
     /// </summary>
     [TestMethod]
     public void ReturnsPrintAndLineFeedsMoveThePaper()
@@ -53,7 +53,8 @@ public class Centronics779PrinterTests
         Rows("A\r\r\rB\r", feeds: true).Should().Equal(('A', 0), ('B', 1));
         Rows("A\r \rB\r", feeds: true).Should().Equal(('A', 0), (' ', 1), ('B', 2));
         Rows("A\r\r\n\nB\r\n", feeds: false).Should().Equal(('A', 0), ('B', 2));
-        Rows("A\nB\r", feeds: true).Should().Equal(('A', 1), ('B', 1));
+        Rows("A\nB\r", feeds: true).Should().Equal(('B', 1));
+        Rows("A\n\rB\r", feeds: false).Should().Equal(('B', 1));
 
         static IEnumerable<(char, int)> Rows(string text, bool feeds)
         {
@@ -82,7 +83,7 @@ public class Centronics779PrinterTests
     }
 
     /// <summary>
-    ///  The knob sets how wide the characters are, and not how high; dots stay round. The paper is as wide.
+    ///  The knob sets how wide the characters are, and not how high; dots keep their size. The paper is as wide.
     /// </summary>
     /// <param name="density">The characters to the inch.</param>
     [TestMethod]
@@ -173,7 +174,7 @@ public class Centronics779PrinterTests
     }
 
     /// <summary>
-    ///  Its characters are a font for the documents, on the line that other printers' stand on.
+    ///  Its characters are a font for the documents, with their bottom row on the seventh pin.
     /// </summary>
     [TestMethod]
     public void HasAFont()

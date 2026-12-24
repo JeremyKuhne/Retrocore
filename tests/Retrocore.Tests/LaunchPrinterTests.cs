@@ -256,6 +256,9 @@ public partial class LaunchPrinterTests
         pages[0].Trim('\n').Should().Be("LINE ONE\nLINE TWO\nTHREE");
         pages[1].Trim('\n').Should().Be("TOP OF FORM");
 
+        // Of the page's 67 lines, BASIC has counted five carriage returns, the two ignored ones among them.
+        machine.Bus.Printer.TakeContents("PRN").Count(character => character == '\n').Should().Be(62);
+
         void Print(string command)
         {
             Type(command + "\r");

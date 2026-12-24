@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   Read from the chart "Standard 5 x 7 Character Matrix" of Radio Shack's <i>TRS-80 Line Printer</i> operator's manual
-///   (26-1150/26-1152), page 9. Its character generator could be had with other characters, which the manual doesn't
-///   show.
+///   (26-1150/26-1152), page 9. Other sets of 64 could be had (the service manual's section 1.3), which neither
+///   manual shows.
 ///  </para>
 /// </remarks>
 internal static class Centronics779Font

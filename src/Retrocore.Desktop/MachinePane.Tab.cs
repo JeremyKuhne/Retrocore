@@ -374,20 +374,23 @@ internal sealed partial class MachinePane
             Description = pick ? null : label,
             Tooltip = tooltip,
             Revision = pick ? $"{RuntimeHelpers.GetHashCode(_session.Host)}|{label}|{_settingRevision}" : null,
-            Editor = pick ? () => SettingList(choice, chosen) : null,
+            Editor = pick ? () => SettingList(choice, chosen ?? new(label, value)) : null,
         };
     }
 
-    private ComboBox SettingList(MachineChoice choice, ChoiceValue? chosen)
+    private ComboBox SettingList(MachineChoice choice, ChoiceValue chosen)
     {
-        ComboBox list = Options.Choice([.. choice.Values.Select(value => value.Label)], choice.Values.ToList().IndexOf(chosen ?? choice.Values[0]));
+        // A launch can give a value that isn't among the choice's, such as 13.2 for a density, which is listed first.
+        List<ChoiceValue> values = [.. choice.Values];
+        if (!values.Contains(chosen)) { values.Insert(0, chosen); }
+        ComboBox list = Options.Choice([.. values.Select(value => value.Label)], values.IndexOf(chosen));
         list.Margin = new(8, 0, 8, 0);
         Avalonia.Automation.AutomationProperties.SetName(list, choice.Label);
         MachineHost host = _session.Host;
         list.SelectionChanged += (_, _) =>
         {
             if (list.SelectedIndex < 0) { return; }
-            ChoiceValue picked = choice.Values[list.SelectedIndex];
+            ChoiceValue picked = values[list.SelectedIndex];
 
             // The change sets the machine up again and draws its rows again, this list's among them, so the list
             // finishes first. One refused is drawn again as it was.

@@ -312,7 +312,7 @@ internal sealed partial class BbcDebugTarget
         }
 
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full);
         bool doubleSided = AcornDiskImage.IsDoubleSided(Path.GetExtension(full));
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, Path.GetExtension(full))
             ?? (AcornDiskImage.Read(bytes, doubleSided), doubleSided ? "DSD" : "SSD");

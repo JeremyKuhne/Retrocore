@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki;
 
@@ -334,7 +335,7 @@ internal sealed partial class MediaImages : DisposableBase
             return there;
         }
 
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path);
 
         // What was undone and can be made again is of the file as it was.
         if (edit is not null && !edit.IsOf(bytes)) { _edits.Remove(path); }

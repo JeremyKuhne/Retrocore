@@ -127,7 +127,7 @@ public static class ImageConverter
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
-            "A2R" or ScpImage.Name => Flux(image, reading.Format),
+            "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),

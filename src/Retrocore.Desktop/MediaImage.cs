@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -142,7 +143,8 @@ internal sealed class MediaImage
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Whether it has.</returns>
-    internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(name));
+    internal static bool IsImageName(string name) =>
+        s_extensions.Contains(System.IO.Path.GetExtension(name)) || KryoFluxImage.IsFirstTrack(name);
 
     // A drive's disk with the changes that the window has made to it, which are not in the drive yet.
     private static ImageEdit? Changed(DriveDisk drive) =>
@@ -165,7 +167,7 @@ internal sealed class MediaImage
             throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
         }
 
-        return Of(File.ReadAllBytes(path));
+        return Of(KryoFluxImage.ReadFile(path));
 
         MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));
     }

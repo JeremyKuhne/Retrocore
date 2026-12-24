@@ -1956,7 +1956,7 @@ OperatorRoutines:
     operatorentry TOKEN_SUBTRACT, Add::Subtract
     operatorentry TOKEN_MULTIPLY, Add::Multiply
     operatorentry TOKEN_DIVIDE, Add::Divide
-    operatorentry TOKEN_POWER, Power
+    operatorentry TOKEN_POWER, RaiseToPower
 
 ;; The comparisons for less, greater and equal, and those that are two of them.
 ;; Entry: Greater = for greater; Equal = for equal; Decide = goes to R12's part of the answers
@@ -2338,7 +2338,7 @@ AnswerTable:
 .endproc
 
 ;; The operator ^, with <PowerOf> in the second bank.
-.proc Power
+.proc RaiseToPower
     cb   @ValueType, @FunctionAbs::Argument + 1 ; $63
     jh   FunctionSgn::ToMismatch
     bl   @ParseSecond

@@ -4,16 +4,17 @@
 // Writes the run settings with which `dotnet test --settings` runs one part of the .NET suite, so that CI can run the
 // parts in parallel jobs:
 //
-//     node tools/Select-TestPart.mjs <part> <parts> > part.runsettings
+//     node tools/Select-TestPart.mjs <part> <parts> [--plan <ci-plan.json>] > part.runsettings
 //
-// Each part is a list of test classes. The last part is every class the others don't list, so a test this script
-// doesn't know of still runs, and runs once.
+// Each part is a list of test classes. In full mode, the last part is every class the others don't list, so a test
+// this script doesn't know of still runs, and runs once. In scoped mode (--plan), only the plan's selected classes
+// are partitioned across the parts.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const tests = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "Retrocore.Tests");
+const defaultRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // The slowest classes, in seconds of test time added up over their tests, which only balance the parts: a wrong or
 // missing one costs time, never a test. When the parts' times drift apart, take them again from the .trx of
@@ -88,39 +89,91 @@ const seconds = {
     DebugRelaunchTests: 20
 };
 
-const [part, parts] = process.argv.slice(2).map(Number);
-if (!Number.isInteger(part) || !Number.isInteger(parts) || part < 1 || part > parts || parts < 2) {
-    console.error("Usage: node tools/Select-TestPart.mjs <part> <parts>, a part from 1 to the number of parts (2 or more)");
-    process.exit(1);
+export function testClassWeight(name) {
+    return seconds[name.split(".").at(-1)] ?? otherSeconds;
 }
 
-const classes = new Set();
-for (const file of readdirSync(tests, { recursive: true }).filter(name => /^(?!(obj|bin)[\\/]).*\.cs$/.test(name))) {
-    const text = readFileSync(join(tests, file), "utf8");
-    const space = /^namespace ([\w.]+)/m.exec(text)?.[1];
-    for (const match of text.matchAll(/^\[TestClass\b[^]*?\bclass (\w+)/gm)) {
-        classes.add(`${space}.${match[1]}`);
+export function collectTestClasses(repoRoot = defaultRoot) {
+    const testsDir = join(repoRoot, "tests", "Retrocore.Tests");
+    const classes = new Set();
+    for (const file of readdirSync(testsDir, { recursive: true }).filter(name => /^(?!(obj|bin)[\\/]).*\.cs$/.test(name))) {
+        const text = readFileSync(join(testsDir, file), "utf8");
+        const space = /^namespace ([\w.]+)/m.exec(text)?.[1];
+        for (const match of text.matchAll(/^\[TestClass\b[^]*?\bclass (\w+)/gm)) {
+            classes.add(`${space}.${match[1]}`);
+        }
     }
+    return classes;
 }
 
-// The slowest first, each to the part with the least time so far. The order is by name where times are equal, so every
-// job of a run makes the same parts.
-const weight = name => seconds[name.split(".").at(-1)] ?? otherSeconds;
-const ordered = [...classes].sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1));
-const lists = Array.from({ length: parts }, () => ({ total: 0, names: [] }));
-for (const name of ordered) {
-    const least = lists.reduce((best, list) => list.total < best.total ? list : best);
-    least.total += weight(name);
-    least.names.push(name);
-}
+export function buildRunSettings({ part, parts, selectedClasses = null, repoRoot = defaultRoot }) {
+    const scoped = Array.isArray(selectedClasses);
+    const classes = scoped ? new Set(selectedClasses) : collectTestClasses(repoRoot);
 
-const filter = part < parts
-    ? lists[part - 1].names.map(name => `ClassName=${name}`).join("|")
-    : lists.slice(0, -1).flatMap(list => list.names).map(name => `ClassName!=${name}`).join("&amp;");
+    // The slowest first, each to the part with the least time so far. The order is by name where times are equal, so
+    // every job of a run makes the same parts.
+    const ordered = [...classes].sort((a, b) => testClassWeight(b) - testClassWeight(a) || (a < b ? -1 : 1));
+    const lists = Array.from({ length: parts }, () => ({ total: 0, names: [] }));
+    for (const name of ordered) {
+        const least = lists.reduce((best, list) => list.total < best.total ? list : best);
+        least.total += testClassWeight(name);
+        least.names.push(name);
+    }
 
-console.log(`<?xml version="1.0" encoding="utf-8"?>
+    let filter;
+    if (scoped) {
+        filter = lists[part - 1].names.length > 0
+            ? lists[part - 1].names.map(name => `ClassName=${name}`).join("|")
+            : "ClassName=__EmptyPart__";
+    } else if (parts === 1) {
+        filter = "";
+    } else {
+        filter = part < parts
+            ? lists[part - 1].names.map(name => `ClassName=${name}`).join("|")
+            : lists.slice(0, -1).flatMap(list => list.names).map(name => `ClassName!=${name}`).join("&amp;");
+    }
+
+    const filterXml = filter ? `\n    <TestCaseFilter>${filter}</TestCaseFilter>` : "";
+    return `<?xml version="1.0" encoding="utf-8"?>
 <RunSettings>
-  <RunConfiguration>
-    <TestCaseFilter>${filter}</TestCaseFilter>
+  <RunConfiguration>${filterXml}
   </RunConfiguration>
-</RunSettings>`);
+</RunSettings>`;
+}
+
+function main() {
+    const args = process.argv.slice(2);
+    const positional = [];
+    let planPath = null;
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === "--plan") {
+            if (i + 1 >= args.length) {
+                console.error("Missing value for --plan");
+                process.exit(1);
+            }
+            planPath = args[++i];
+        } else {
+            positional.push(args[i]);
+        }
+    }
+
+    const [part, parts] = positional.map(Number);
+    if (!Number.isInteger(part) || !Number.isInteger(parts) || part < 1 || part > parts || parts < 1) {
+        console.error("Usage: node tools/Select-TestPart.mjs <part> <parts> [--plan <ci-plan.json>]");
+        process.exit(1);
+    }
+
+    let selectedClasses = null;
+    if (planPath) {
+        const plan = JSON.parse(readFileSync(planPath, "utf8"));
+        if (plan.dotnetTestMode === "scoped") {
+            selectedClasses = plan.dotnetTestClasses;
+        }
+    }
+
+    console.log(buildRunSettings({ part, parts, selectedClasses }));
+}
+
+if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
+    main();
+}

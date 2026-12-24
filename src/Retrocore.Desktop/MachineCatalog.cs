@@ -177,6 +177,7 @@ internal static class MachineCatalog
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
             new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
+            new("Radio Shack DMP-100", "dmp100", "The TRS-80s' and Color Computers' own, for their programs that print pictures"),
         ], "none"),
         .. s_printerSettings,
     ];

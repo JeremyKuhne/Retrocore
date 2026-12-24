@@ -25,7 +25,8 @@ test("devices no row claims, or a host without hardware rows, are listed on thei
     assert.deepEqual(grouped.loose, [{ id: "cassette" }]);
 });
 
-const grapplers = ["Grappler+ and Epson MX-80", "Grappler+ and Epson FX-80", "Grappler+ and Epson FX-850", "Grappler+ and Centronics 779"];
+const grapplers = ["Grappler+ and Epson MX-80", "Grappler+ and Epson FX-80", "Grappler+ and Epson FX-850", "Grappler+ and Centronics 779",
+    "Grappler+ and Radio Shack DMP-100"];
 
 test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 3.5 controller, serial, printer and SoftCard cards for any free slot", () => {
     assert.deepEqual(cardsFor("slot4").map(card => card.label), [

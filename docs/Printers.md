@@ -10,6 +10,7 @@ on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
+| [Radio Shack DMP-100](#the-dmp-100), 1982, for programs of the TRS-80s and Color Computers | `dmp100` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
 | [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
 
@@ -20,8 +21,9 @@ Apple IIgs them or any of the others. The first ImageWriter also goes on an Appl
 ([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779 is for
-plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779 is for plain text in capitals, as
+a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio Shack printer: its codes are
+others than Epson's.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -29,7 +31,7 @@ Without a printer, the port writes the characters a program sends to a file as t
 
 | File | What it has |
 | --- | --- |
-| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. A color ribbon's colors are there. |
+| `.pdf` | The pages as they look on paper. The dots are where the print head put them, with the size and shape that it prints them, and the text behind them can be searched and copied. A color ribbon's colors are there. |
 | `.docx` | A [Word document](#word-documents) to edit. |
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
@@ -41,7 +43,7 @@ out goes into it, also what came before it was named, so a page can be had in an
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
 after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too, but on the
-[Centronics 779](#the-centronics-779) only from a TRS-80 Model I, III or 4.
+[Centronics 779](#the-centronics-779) and the [DMP-100](#the-dmp-100) only from a TRS-80 Model I, III or 4.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
@@ -80,16 +82,17 @@ retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--it
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
-or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
-Model I needs. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
-`roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced. The ImageWriter's are `imagewriter` and
-`imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
+or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a Model I needs; the DMP-100
+always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font.
+The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
+The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
 `iw2-nlq-ps`.
 
 ## The machines
 
 A computer that leaves line feeds to the printer has the printer's switch for them on: a line feed after each carriage
-return.
+return. The DMP-100 has no such switch, and feeds the paper after both, so from a computer that sends line feeds its
+lines are twice as far apart.
 
 | Machine | Where the printer is | Line feeds |
 | --- | --- | --- |
@@ -108,9 +111,10 @@ return.
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 
-An Epson on a serial port has a serial interface board, such as Epson made for them: 2K of characters wait in it, and
-its busy line stops the computer before it is full. Without the option, the port writes what is sent to a file as it
-comes.
+An Epson or a Centronics on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters
+wait in it, and its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a
+buffer: the computer waits while it prints each line. The real one takes 600 or 1200 baud; Retrocore's takes the rate
+that the machine sends at. Without the option, the port writes what is sent to a file as it comes.
 
 What prints from each:
 
@@ -122,8 +126,11 @@ What prints from each:
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
 - **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
+  With a DMP-100, `PRINT CHR$(9);"K";` leaves out the card's line feeds after the lines that a program prints, though
+  not after the text screen's.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
-  `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it.
+  `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, and the
+  DMP-100 passes over such characters.
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
@@ -203,6 +210,32 @@ Two of its ways surprise programs:
 
 The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are
 or how far apart, so they are as Epson's.
+
+## The DMP-100
+
+Radio Shack sold it (26-1253) for the TRS-80s and the Color Computer, and Seikosha made it. A single hammer strikes
+the dots, one by one, against a platen with ridges that turns behind the paper. It has the commands of the *DMP-100
+Operation Manual*, in `CHR$` codes:
+
+| Code | What it does |
+| --- | --- |
+| 13 or 10 | Prints the line and feeds the paper |
+| 26 | Prints the line without a feed |
+| 30, 31 | Characters, 10 to the inch, or twice as wide |
+| 15, 14 | Underlines, and stops |
+| 18 | Pictures: each code from 128 is a column of seven dots, the lowest bit the top one |
+| 28, *n*, *code* | Repeats a column *n* times, 0 for 256 |
+| 16, two digits | Goes to a character's position on the line, `"00"` to `"79"` |
+| 27, 16, *h*, *l* | Goes to a dot's position, 256 × *h* + *l*, 0 to 479 |
+
+- Its letters are five dots wide and seven high, and none hangs below the line. The manual shows the dots of three. The
+  rest are drawn from the charts in the manual of Seikosha's own GP-100, whose three are the same.
+- Pictures have 60 dots to the inch across and 63 down. In that mode lines are 1/9 inch apart, so that they join.
+- A full line prints at once, so 80 characters and a carriage return leave a blank line, and there is no form feed.
+- It prints 50 characters a second, but always from the left, with a start and a way back for each line: 27 full lines a
+  minute. An underlined line takes twice as long.
+- Where its manuals leave something open, such as what `CHR$(26)` does with an underline, the choice is in the comments
+  of [`Dmp100Printer`](../src/Retrocore.Machines.Chips/RadioShack/Dmp100Printer.cs).
 
 ## The ImageWriter
 

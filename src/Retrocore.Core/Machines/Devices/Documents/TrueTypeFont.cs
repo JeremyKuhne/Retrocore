@@ -21,11 +21,10 @@ namespace Retrocore.Machines.Devices.Documents;
 /// </remarks>
 internal static partial class TrueTypeFont
 {
-    // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and the space between two pins 180.
+    // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and 1/72 inch 180.
     private const int UnitsPerEm = 2160;
     private const int UnitsPerInch = 6 * UnitsPerEm;
     private const int HalfDot = UnitsPerInch / 120;
-    private const int PinPitch = UnitsPerInch / 72;
     private const int Advance = UnitsPerInch / 10;
     private const int Ascent = 1620;
     private const int Descent = UnitsPerEm - Ascent;
@@ -121,8 +120,8 @@ internal static partial class TrueTypeFont
                 int pin = BitOperations.TrailingZeroCount(pins);
                 int x = Radius + (column * UnitsPerInch / font.ColumnsPerInch);
                 int y = Radius + (font.IsFine
-                    ? ((BaselinePin - (pin / 2)) * PinPitch) - (pin % 2 * UnitsPerInch / font.StepsPerInch)
-                    : (BaselinePin - pin) * PinPitch);
+                    ? Pins(font, BaselinePin - (pin / 2)) - (pin % 2 * UnitsPerInch / font.StepsPerInch)
+                    : Pins(font, BaselinePin - pin));
 
                 dots.Add((x, y));
                 if (isBold) { dots.Add((x + HalfDot, y)); }
@@ -131,6 +130,9 @@ internal static partial class TrueTypeFont
 
         return [.. dots.OrderBy(dot => dot.X).ThenBy(dot => dot.Y)];
     }
+
+    // How far apart pins are, the first and the last of so many spaces.
+    private static int Pins(PrinterFont font, int count) => count * UnitsPerInch / font.PinsPerInch;
 
     // A circle about the origin: points on it every 45 degrees and, between them, the corners of the octagon around it.
     private static void AddDot(TableData glyphs)
@@ -205,10 +207,10 @@ internal static partial class TrueTypeFont
         table.Long(Made);
         table.Word(-Radius);
 
-        // The lowest dot is the ninth pin's, in the second pass if there is one.
-        table.Word(((BaselinePin - 8) * PinPitch) - (font.IsFine ? UnitsPerInch / font.StepsPerInch : 0));
+        // No dot is below the underline's row, in the second pass if there is one.
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine ? UnitsPerInch / font.StepsPerInch : 0));
         table.Word(right);
-        table.Word((BaselinePin * PinPitch) + (2 * Radius));
+        table.Word(Pins(font, BaselinePin) + (2 * Radius));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
         table.Word(6);
         table.Word(2);
@@ -295,8 +297,8 @@ internal static partial class TrueTypeFont
         table.Word(Descent);
         table.Long(1);
         table.Long(0);
-        table.Word(4 * PinPitch);
-        table.Word(6 * PinPitch);
+        table.Word(Pins(font, 4));
+        table.Word(Pins(font, 6));
         table.Word(0);
         table.Word(' ');
         table.Word(1);
@@ -309,8 +311,7 @@ internal static partial class TrueTypeFont
         table.Long(0x0003_0000);
         table.Long(isItalic ? unchecked((uint)(-10 << 16)) : 0);
 
-        // The underline is the ninth pin's row.
-        table.Word((BaselinePin - 8) * PinPitch + (2 * Radius));
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) + (2 * Radius));
         table.Word(2 * Radius);
         table.Long(font.IsProportional ? 0u : 1);
         for (int index = 0; index < 4; index++)

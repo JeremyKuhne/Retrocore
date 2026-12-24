@@ -24,7 +24,7 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="ConnectSerial">
 ///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
-///  is driven by what the text says; null for one without.
+///  is driven by what the text says; null for one that <paramref name="Connect"/> creates.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
@@ -67,6 +67,17 @@ internal sealed record PrinterModel(
                 KeepsLines = switches.KeepsLines
             },
             (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
+        new(
+            "dmp100",
+            "Radio Shack DMP-100",
+            Dmp100Printer.Fonts,
+            (port, switches) => new Dmp100Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (_, takeSheet) => Dmp100Printer.Create(takeSheet))
+            { HasSerialPort = true },
         Apple("imagewriter", ImageWriterModel.ImageWriter),
         Apple("imagewriter2", ImageWriterModel.ImageWriter2)
     ];
@@ -75,6 +86,11 @@ internal sealed record PrinterModel(
     ///  Gets the printers that a parallel port takes.
     /// </summary>
     internal static IReadOnlyList<PrinterModel> Parallel { get; } = [.. All.Where(model => model.Connect is not null)];
+
+    /// <summary>
+    ///  Gets whether a printer with <see cref="Connect"/> has a serial port too, and needs no board for one.
+    /// </summary>
+    internal bool HasSerialPort { get; init; }
 
     /// <summary>
     ///  Finds a printer.

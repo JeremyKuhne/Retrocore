@@ -70,6 +70,7 @@ internal sealed record Card(
         Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
         Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
         Grappler("Centronics 779", "centronics779", "Capitals only, and no pictures"),
+        Grappler("Radio Shack DMP-100", "dmp100", "Text alone, on every other line until Control-I K"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),

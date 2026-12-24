@@ -106,6 +106,10 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Radio Shack DMP-100", detail: "Text alone, on every other line until Control-I K",
+        args: { action: "addGrappler", printer: "dmp100" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },

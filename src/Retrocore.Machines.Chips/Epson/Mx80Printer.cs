@@ -60,7 +60,7 @@ public sealed partial class Mx80Printer : EpsonPrinter
     /// <summary>
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
-    /// <param name="ticksPerSecond">How many of <see cref="EpsonPrinter.Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public Mx80Printer(long ticksPerSecond, string controller, string id = "printer")

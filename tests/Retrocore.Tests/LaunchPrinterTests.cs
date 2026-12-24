@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     /// <summary>
-    ///  The option puts an MX-80, FX-80, FX-850 or Centronics 779 on the port, at its own speed or at once, and its row in the
+    ///  The option puts one of the printers on the port, at its own speed or at once, and its row in the
     ///  hardware list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -68,8 +68,19 @@ public partial class LaunchPrinterTests
         centronics.IsInstant.Should().BeTrue();
         centronics.KeepsLines.Should().BeTrue();
 
+        (row, port) = Launch(new()
+        {
+            ["printer"] = "dmp100",
+            ["printerSpeed"] = "full",
+            ["printerLayout"] = "printed"
+        });
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, fx850 or centronics779.");
+        row.Value.Should().Be("Radio Shack DMP-100");
+        Dmp100Printer dmp = port.Printer.Should().BeOfType<Dmp100Printer>().Which;
+        dmp.IsInstant.Should().BeTrue();
+        dmp.KeepsLines.Should().BeTrue();
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         Refuses(new() { ["printerDensity"] = 17 }, "printerDensity must be from 10 to 16.5.");
@@ -133,7 +144,7 @@ public partial class LaunchPrinterTests
         }
         else
         {
-            imageWriter.Should().Throw<ArgumentException>().WithMessage("printer must be none, mx80, fx80, fx850 or centronics779.");
+            imageWriter.Should().Throw<ArgumentException>().WithMessage("printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
         }
 
         string Value(JsonObject args)
@@ -164,6 +175,20 @@ public partial class LaunchPrinterTests
 
             return printer.Value;
         }
+    }
+
+    /// <summary>
+    ///  The DMP-100 has a serial port of its own, and an Epson has a board for one.
+    /// </summary>
+    [TestMethod]
+    public void PrinterIsOnItsOwnSerialPort()
+    {
+        Description("dmp100").Should().StartWith("On the serial I/O port. Its pages");
+        Description("mx80").Should().StartWith("On the serial I/O port, through a serial interface.");
+
+        static string Description(string printer) =>
+            CocoDebugTarget.Launch(new() { ["machine"] = "coco", ["controllers"] = false, ["printer"] = printer })
+                .Hardware().Single(row => row.Id == "printer").Description;
     }
 
     /// <summary>

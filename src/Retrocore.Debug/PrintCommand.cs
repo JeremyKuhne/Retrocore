@@ -13,9 +13,9 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer mx80|fx80|fx850|centronics779|imagewriter|imagewriter2] [--layout
-///   flowing|printed] [--density number] [--auto-lf]</c> writes the output in the form that its extension names:
-///   <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--density</c> is the Centronics 779's characters to the inch.
+///   <c>--print input output [--printer mx80|fx80|fx850|centronics779|dmp100|imagewriter|imagewriter2]
+///   [--layout flowing|printed] [--density number] [--auto-lf]</c> writes the output in the form that its extension
+///   names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--density</c> is the Centronics 779's characters to the inch.
 ///   <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line feeds to the printer.
 ///   <c>--print font output.ttf [--printer name] [--face name] [--bold] [--italic]</c> writes the printer's characters
 ///   as a TrueType font. The FX printers have several faces:

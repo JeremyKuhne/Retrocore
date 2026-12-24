@@ -120,7 +120,7 @@ public sealed class GrapplerLaunchTests
         Refused("printerDensity", 17, arguments).Should().Contain("from 10 to 16.5");
 
         Refused("printer", "mx80", arguments).Should().Contain("names its own");
-        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, fx850 or centronics779.");
+        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
         Refused("printerSpeed", "fast", arguments).Should().Be("printerSpeed must be real or full.");
         arguments = Arguments(cards: null);
         arguments["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 1 });

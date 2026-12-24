@@ -817,6 +817,21 @@ public sealed class Apple2GrapplerTests
         Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
     }
 
+    /// <summary>
+    ///  A DMP-100 on the card feeds the paper after the card's carriage return and its line feed, until Control-I K
+    ///  leaves the line feeds out.
+    /// </summary>
+    [TestMethod]
+    public void PrintsTextOnADmp100()
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, "dmp100", speed: "full");
+        Prompt(machine);
+        Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PRINT CHR$(9);\"K\";:PRINT \"A\":PRINT \"B\":PR#0\rRUN\r");
+        Drain(machine, card);
+        Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n\n42\n\nA\nB");
+    }
+
     // Takes the paper out of a card's printer, and gets everything it has printed.
     private static byte[] TakePages(Apple2GrapplerCard card, string format)
     {

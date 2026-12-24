@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -33,7 +32,7 @@ internal static class GrapplerCards
     internal static IReadOnlyList<string> LaunchSettings { get; } = [FullSpeed, KeepsLines];
 
     // The launch's options that count for each card's printer.
-    private static readonly string[] s_printerOptions = ["printerSpeed", "printerLayout"];
+    private static readonly string[] s_printerOptions = ["printerSpeed", "printerLayout", "printerDensity"];
 
     // The kinds of printer by the name a launch gives them, at the number the switches choose them by.
     private static readonly string[] s_printers =
@@ -57,9 +56,9 @@ internal static class GrapplerCards
         if (takesPrinter && LaunchPrinter.IsWanted(args))
         {
             string printer = args.String("printer") ?? "";
-            if (PrinterModel.FindEpson(printer) is null)
+            if (PrinterModel.Find(printer) is null)
             {
-                throw new ArgumentException($"printer must be none, {PrinterModel.Ids(PrinterModel.Epsons)}.");
+                throw new ArgumentException($"printer must be none, {LaunchPrinter.Ids}.");
             }
 
             if (cards.Count == 0) { cards.Add((1, [])); }
@@ -104,14 +103,15 @@ internal static class GrapplerCards
 
     /// <summary>
     ///  Gets the kind of printer a card's arguments choose: an Epson unless they say, and for the printers that can be
-    ///  connected.
+    ///  connected. The card's guide has that for a printer that isn't on its list too, as a Centronics, whose pictures
+    ///  the card can't print.
     /// </summary>
     /// <param name="args">The arguments of <see cref="Add"/>.</param>
     /// <returns>The printer.</returns>
     /// <exception cref="ArgumentException">There is no such printer.</exception>
     internal static GrapplerPrinter Printer(JsonObject args)
     {
-        if (args.String("printer") is not { } name || PrinterModel.FindEpson(name) is not null)
+        if (args.String("printer") is not { } name || PrinterModel.Find(name) is not null)
         {
             return GrapplerPrinter.Epson;
         }
@@ -120,7 +120,7 @@ internal static class GrapplerCards
         return number >= 0
             ? (GrapplerPrinter)number
             : throw new ArgumentException(
-                $"A Grappler+'s printer is {PrinterModel.Ids(PrinterModel.Epsons)}, or, for a file alone, one of {string.Join(", ", s_printers)}, "
+                $"A Grappler+'s printer is {LaunchPrinter.Ids}, or, for a file alone, one of {string.Join(", ", s_printers)}, "
                     + $"not {name}.");
     }
 
@@ -133,7 +133,7 @@ internal static class GrapplerCards
     /// <exception cref="ArgumentException">An option is invalid.</exception>
     internal static Action<ParallelPort>? Connector(JsonObject args)
     {
-        if (args.String("printer") is not { } name || PrinterModel.FindEpson(name) is not { } model) { return null; }
+        if (args.String("printer") is not { } name || PrinterModel.Find(name) is not { } model) { return null; }
         PrinterSwitches switches = LaunchPrinter.Switches(args);
         return port => port.Connect(model.Connect(port, switches));
     }
@@ -154,7 +154,7 @@ internal static class GrapplerCards
     internal static JsonObject? Restored(string? saved)
     {
         if (saved == Saved) { return []; }
-        return PrinterModel.Epsons.FirstOrDefault(model => SavedName(model) == saved) is { } model
+        return PrinterModel.All.FirstOrDefault(model => SavedName(model) == saved) is { } model
             ? new() { ["printer"] = model.Id }
             : null;
     }
@@ -185,7 +185,8 @@ internal static class GrapplerCards
     /// <returns>The row.</returns>
     internal static HardwareRow Row(Apple2GrapplerCard card, string note = "")
     {
-        EpsonPrinter? printer = card.Port.Printer as EpsonPrinter;
+        PrinterModel? model = PrinterModel.Of(card.Port.Printer);
+        IPagePrinter? printer = model is null ? null : card.Port.Printer as IPagePrinter;
         string kind = Name(card.Printer);
         const string Table = " Switches 2, 3 and 4 choose the printer: all on an Epson; 4 off a C.Itoh or NEC 8023; 3 off a Star; 3 and 4 "
             + "off an Anadex; 2 off an Okidata; 2 and 4 off an Apple Dot Matrix Printer; 2 and 3 off an Okidata 84; and all "
@@ -196,7 +197,7 @@ internal static class GrapplerCards
             $"Slot {card.Slot}",
             printer is null
                 ? $"Grappler+ for {kind}"
-                : $"Grappler+ and {printer.Device.Info.Name}{(card.Printer == GrapplerPrinter.Epson ? "" : $", set for {kind}")}",
+                : $"Grappler+ and {model?.Name}{(card.Printer == GrapplerPrinter.Epson ? "" : $", set for {kind}")}",
             $"Orange Micro's parallel printer card{(printer is null ? "" : " and a printer on it")}. "
                 + $"{(printer is null ? "What it prints is held until Record names a file." : LaunchPrinter.PagesHeld)} "
                 + $"PR#{card.Slot} prints on it, and Control-I starts its commands, such as G for the hi-res screen. The "
@@ -247,7 +248,7 @@ internal static class GrapplerCards
             return;
         }
 
-        if (card.Port.Printer is EpsonPrinter printer)
+        if (card.Port.Printer is IPagePrinter printer)
         {
             switch (setting)
             {

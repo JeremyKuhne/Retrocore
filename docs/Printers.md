@@ -3,22 +3,24 @@
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
 parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
 port, is in the [Macintosh guide](Macintosh.md#printing). An Apple II, II Plus or IIe has its printer on
-a [Grappler+](Apple2.md) card, which **Add Card** has with each of Epson's; the card has no commands for the DMP-100.
+a [Grappler+](Apple2.md) card, which **Add Card** has with each printer.
 
 | Printer | Option |
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
 | [Radio Shack DMP-100](#the-dmp-100), 1982, for programs of the TRS-80s and Color Computers | `dmp100` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
 the IMSAI 8080 and the TI-99/4A.
 
-Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an
-"Epson FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The DMP-100 is for programs that ask for a
-Radio Shack printer: its codes are others than Epson's.
+Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779 is for plain text in capitals, as
+a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio Shack printer: its codes are
+others than Epson's.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -37,15 +39,16 @@ out goes into it, also what came before it was named, so a page can be had in an
 
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
-after it. On an Epson a form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too.
+after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too, but on the
+[Centronics 779](#the-centronics-779) and the [DMP-100](#the-dmp-100) only from a TRS-80 Model I, III or 4.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away.
 
-**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
-line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast
-as they come.
+**The speed.** Each printer takes the time that its original did, on the MX-80 80 characters a second and a fifth of a
+second for a line feed, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
+come.
 
 ## Word documents
 
@@ -70,14 +73,15 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850|dmp100] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850|centronics779|dmp100] [--layout flowing|printed]
+    [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
-The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from
-a Model I needs on an Epson; the DMP-100 always does. The second form writes the printer's characters as a TrueType
-font. The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally
-spaced.
+The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
+Model I needs; the DMP-100 always does. `--density` is for the Centronics 779. The second form writes the printer's
+characters as a TrueType font. The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it
+each is proportionally spaced.
 
 ## The machines
 
@@ -101,8 +105,8 @@ lines are twice as far apart.
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 
-An Epson on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
-its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a buffer: the
+The others on a serial port have a serial interface board, such as Epson made for theirs: 2K of characters wait in it,
+and its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a buffer: the
 computer waits while it prints each line. The real one takes 600 or 1200 baud; Retrocore's takes the rate that the
 machine sends at. Without the option, the port writes what is sent to a file as it comes.
 
@@ -116,6 +120,7 @@ What prints from each:
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
 - **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
+  With a DMP-100, `PRINT CHR$(9);"K";` stops the card's line feeds.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
   `PRINT CHR$(27);"="` has the printer clear the bit. The DMP-100 passes over such characters.
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
@@ -171,6 +176,31 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The Centronics 779
+
+Radio Shack sold it as the TRS-80 Line Printer, 26-1150 with a roll of paper and 26-1152 with a tractor. It is built from
+their operator's and service manuals, with the schematic in the second:
+
+- 64 characters of 5 by 7 dots, drawn again from the operator's manual's chart: capitals, digits and signs. Small letters
+  print as capitals.
+- No commands. A carriage return prints the line. A line feed moves the paper, and characters before it that no carriage
+  return has printed are lost. Every other control code is ignored.
+- From 10 to 16.5 characters to the inch, by a knob at its rear: `printerDensity` in a launch, or **Print density** among
+  the machine's choices. The head goes 8 inches, 80 characters at 10 to the inch and 132 at 16.5, and what is left of a
+  line there is lost.
+- 60 characters a second at 10 to the inch and 99 at 16.5, 21 full lines a minute.
+
+Two of its ways surprise programs:
+
+- **Blank lines.** A carriage return with nothing before it does nothing. On a Model I, `LPRINT` alone leaves no blank
+  line, and `LPRINT " "` does. The Models III and 4 send a line feed instead.
+- **The top of the page.** It has no form feed. A Model I's ROM sends line feeds instead for `LPRINT CHR$(11)` and
+  `CHR$(12)`, by its own count of the lines on the page, and a Model III's or 4's does for `CHR$(12)`. Other computers'
+  form feeds do nothing.
+
+The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are
+or how far apart, so they are as Epson's.
 
 ## The DMP-100
 

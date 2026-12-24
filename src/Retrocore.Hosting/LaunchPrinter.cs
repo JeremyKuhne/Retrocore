@@ -4,13 +4,14 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
-///  its own port: its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -23,7 +24,8 @@ internal static class LaunchPrinter
     /// <summary>
     ///  Gets the printers' names, for a message.
     /// </summary>
-    internal static string Ids => PrinterModel.Ids(PrinterModel.All);
+    internal static string Ids =>
+        $"{string.Join(", ", PrinterModel.All.SkipLast(1).Select(model => model.Id))} or {PrinterModel.All[^1].Id}";
 
     /// <summary>
     ///  Gets whether a launch asks for a printer.
@@ -43,6 +45,18 @@ internal static class LaunchPrinter
     {
         null or "flowing" => false,
         "printed" => true,
+        _ => null
+    };
+
+    /// <summary>
+    ///  Checks how many characters to the inch the knob of a Centronics 779 is set to.
+    /// </summary>
+    /// <param name="density">The characters to the inch, or null for the usual ten.</param>
+    /// <returns>The characters to the inch, or null for more or fewer than the knob goes to.</returns>
+    internal static double? Density(double? density) => density switch
+    {
+        null => Centronics779Printer.LeastDensity,
+        { } own when Centronics779Printer.IsDensity(own) => own,
         _ => null
     };
 
@@ -67,7 +81,10 @@ internal static class LaunchPrinter
         bool keepsLines = KeepsLines(args.String("printerLayout"))
             ?? throw new ArgumentException("printerLayout must be flowing or printed.");
 
-        return new(feedsAfterReturn, isInstant, keepsLines);
+        double density = Density(args.Double("printerDensity"))
+            ?? throw new ArgumentException("printerDensity must be from 10 to 16.5.");
+
+        return new(feedsAfterReturn, isInstant, keepsLines, density);
     }
 
     /// <summary>

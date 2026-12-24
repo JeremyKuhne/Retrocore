@@ -28,6 +28,8 @@ export interface MachineChoice {
     default: string | number | boolean;
     /** What the machine has to have for this one to matter, such as the printer whose speed it is. */
     needs?: "printer";
+    /** The printer that has it, as its value of the printer option; any unless it says. */
+    onlyPrinter?: string;
 }
 
 /** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
@@ -322,11 +324,13 @@ const petRam: MachineChoice = {
     default: 8
 };
 
-// Epson's printers, which a Grappler+ takes. The first one's detail also says where it is.
-const epsonPrinters = [
+// The printers. The first one's detail also says where it is.
+const printerModels = [
     { label: "Epson MX-80", detail: "", value: "mx80" },
     { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
-    { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
+    { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
+    { label: "Centronics 779", detail: "The first TRS-80 Line Printer: capitals only, and no other modes", value: "centronics779" },
+    { label: "Radio Shack DMP-100", detail: "The TRS-80s' and Color Computers' own, for their programs that print pictures", value: "dmp100" }
 ];
 
 // The printers that a machine's port can have at the end of its cable.
@@ -335,9 +339,8 @@ const printerOn = (none: string, port: string): MachineChoice => ({
     label: "Printer",
     values: [
         { label: "None", detail: none, value: "none" },
-        { ...epsonPrinters[0], detail: `${port}; its pages go into a PDF, Word or text file` },
-        ...epsonPrinters.slice(1),
-        { label: "Radio Shack DMP-100", detail: "The TRS-80s' and Color Computers' own, for their programs that print pictures", value: "dmp100" }
+        { ...printerModels[0], detail: `${port}; its pages go into a PDF, Word or text file` },
+        ...printerModels.slice(1)
     ],
     default: "none"
 });
@@ -362,6 +365,19 @@ const printerSettings: MachineChoice[] = [
         ],
         default: "flowing",
         needs: "printer"
+    },
+    {
+        option: "printerDensity",
+        label: "Print density",
+        values: [
+            { label: "10 to the inch", detail: "80 characters on a line", value: 10 },
+            { label: "12 to the inch", detail: "96 characters on a line", value: 12 },
+            { label: "15 to the inch", detail: "120 characters on a line", value: 15 },
+            { label: "16.5 to the inch", detail: "132 characters on a line, all that the printer holds", value: 16.5 }
+        ],
+        default: 10,
+        needs: "printer",
+        onlyPrinter: "centronics779"
     }
 ];
 
@@ -2592,16 +2608,31 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
     return typeof configuration.software === "string" && configuration.software !== "none";
 }
 
-/** Whether a launch connects a printer, to the machine or to a Grappler+, whose printer can also be only a kind of one. */
-export function hasPrinter(configuration: Record<string, unknown>): boolean {
-    if (typeof configuration.printer === "string" && configuration.printer !== "none") return true;
+// The printers a launch connects, to the machine or to a Grappler+, whose printer can also be only a kind of one.
+function printersOf(configuration: Record<string, unknown>): unknown[] {
+    const own = configuration.printer;
     const cards: unknown[] = Array.isArray(configuration.grapplerCards) ? configuration.grapplerCards : [];
-    return cards.some(card => epsonPrinters.some(model => model.value === (card as { printer?: unknown } | null)?.printer));
+    return [
+        ...(typeof own === "string" && own !== "none" ? [own] : []),
+        ...cards.map(card => (card as { printer?: unknown } | null)?.printer)
+            .filter(printer => printerModels.some(model => model.value === printer))
+    ];
+}
+
+/** Whether a launch connects a printer, to the machine or to a Grappler+. */
+export function hasPrinter(configuration: Record<string, unknown>): boolean {
+    return printersOf(configuration).length > 0;
+}
+
+// Whether a choice matters with the printers that a launch connects: a printer's own only with one that has it.
+function isForPrinter(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.needs === undefined
+        || printersOf(configuration).some(printer => choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
 }
 
 /** A machine's choices that matter for a configuration: without a printer, its speed and its documents don't. */
 export function shownChoices(choices: MachineChoice[], configuration: Record<string, unknown>): MachineChoice[] {
-    return choices.filter(choice => choice.needs === undefined || hasPrinter(configuration));
+    return choices.filter(choice => isForPrinter(choice, configuration));
 }
 
 /**
@@ -2656,8 +2687,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
  * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
- * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. Without a
- * printer, on the machine or on a Grappler+, its speed and its documents' layout go too.
+ * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A setting of the
+ * printer's goes once no printer that has it is left, on the machine or on a Grappler+.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2713,8 +2744,8 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         dropImplied(changed, model1Expansion(true));
         dropImplied(changed, model1Ram(48));
     }
-    if (!hasPrinter(changed)) {
-        for (const setting of printerSettings) delete changed[setting.option];
+    for (const setting of printerSettings) {
+        if (!isForPrinter(setting, changed)) delete changed[setting.option];
     }
     if (!rom) dropImplied(changed, choice);
     return changed;

@@ -110,11 +110,17 @@ public sealed class GrapplerLaunchTests
         arguments["printer"] = "none";
         Check(arguments, "slot1", "Grappler+ and Epson FX-850", isInstant: false, keepsLines: false);
 
-        Refused("printer", "mx80", arguments).Should().Contain("names its own");
-        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80 or fx850.");
+        // The knob of a Centronics 779 is the launch's too.
+        arguments = Arguments([new JsonObject { ["slot"] = 1, ["printer"] = "centronics779" }]);
+        arguments["printerDensity"] = 12;
+        Check(arguments, "slot1", "Grappler+ and Centronics 779", isInstant: false, keepsLines: false);
+        ParallelPort port = new(ticksPerSecond: 1000, "a test");
+        GrapplerCards.Connector(GrapplerCards.LaunchCards(arguments, takesPrinter: true).Single().Args)?.Invoke(port);
+        port.Printer.Should().BeAssignableTo<IPagePrinter>().Which.Paper.ColumnsPerInch.Should().Be(720);
+        Refused("printerDensity", 17, arguments).Should().Contain("from 10 to 16.5");
 
-        // The card has no commands for Radio Shack's printer.
-        Refused("printer", "dmp100", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80 or fx850.");
+        Refused("printer", "mx80", arguments).Should().Contain("names its own");
+        Refused("printer", "daisy", Arguments(cards: null)).Should().Be("printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
         Refused("printerSpeed", "fast", arguments).Should().Be("printerSpeed must be real or full.");
         arguments = Arguments(cards: null);
         arguments["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 1 });
@@ -130,7 +136,7 @@ public sealed class GrapplerLaunchTests
             device.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().Be(keepsLines);
         }
 
-        static string Refused(string option, string value, JsonObject arguments)
+        static string Refused(string option, JsonNode value, JsonObject arguments)
         {
             JsonObject changed = (JsonObject)arguments.DeepClone();
             changed[option] = value;
@@ -152,8 +158,8 @@ public sealed class GrapplerLaunchTests
         DebugTargetBase target = Machine();
         string machine = gs ? "apple2gs" : "apple2";
         Card[] offered = [.. Card.For("slot1", machine).Where(card => card.Arguments?.ContainsKey("printer") == true)];
-        offered.Select(card => card.Arguments?["printer"]).Should().Equal(PrinterModel.Epsons.Select(model => model.Id));
-        foreach ((PrinterModel model, Card card) in PrinterModel.Epsons.Zip(offered))
+        offered.Select(card => card.Arguments?["printer"]).Should().Equal(PrinterModel.All.Select(model => model.Id));
+        foreach ((PrinterModel model, Card card) in PrinterModel.All.Zip(offered))
         {
             target.HardwareAction("slot1", card.Action, new JsonObject { ["printer"] = model.Id });
             Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}");

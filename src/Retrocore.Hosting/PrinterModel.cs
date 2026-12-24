@@ -16,20 +16,20 @@ namespace Retrocore.Hosting;
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
 /// <param name="Create">
-///  Creates one that no computer drives, which feeds the paper after a carriage return or not, where the printer
-///  has a choice, and whose sheets go where they are told.
+///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
+///  told.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
     string Name,
     IReadOnlyList<PrinterFont> Fonts,
     Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
-    Func<bool, Action<PrintedSheet>, IPagePrinter> Create)
+    Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create)
 {
     /// <summary>
-    ///  Gets Epson's printers, which are those that a Grappler+ has commands for.
+    ///  Gets the printers.
     /// </summary>
-    internal static IReadOnlyList<PrinterModel> Epsons { get; } =
+    internal static IReadOnlyList<PrinterModel> All { get; } =
     [
         new(
             "mx80",
@@ -41,17 +41,24 @@ internal sealed record PrinterModel(
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines
             },
-            Mx80Printer.Create),
+            (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
-        Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850)
-    ];
-
-    /// <summary>
-    ///  Gets all the printers.
-    /// </summary>
-    internal static IReadOnlyList<PrinterModel> All { get; } =
-    [
-        .. Epsons,
+        Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
+        new(
+            "centronics779",
+            "Centronics 779",
+            Centronics779Printer.Fonts,
+            (port, switches) => new Centronics779Printer(
+                port.TicksPerSecond,
+                port.Device.Info.Controller,
+                port.Device.Id,
+                switches.Density)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
         new(
             "dmp100",
             "Radio Shack DMP-100",
@@ -76,21 +83,6 @@ internal sealed record PrinterModel(
     /// <param name="id">Its <see cref="Id"/>.</param>
     /// <returns>The printer, or null when there is none.</returns>
     internal static PrinterModel? Find(string id) => All.FirstOrDefault(model => model.Id == id);
-
-    /// <summary>
-    ///  Finds one of Epson's printers.
-    /// </summary>
-    /// <param name="id">Its <see cref="Id"/>.</param>
-    /// <returns>The printer, or null when it is none of them.</returns>
-    internal static PrinterModel? FindEpson(string id) => Epsons.FirstOrDefault(model => model.Id == id);
-
-    /// <summary>
-    ///  Lists printers for a message.
-    /// </summary>
-    /// <param name="models">The printers, two or more.</param>
-    /// <returns>What the <c>printer</c> option calls them, such as <c>mx80, fx80 or fx850</c>.</returns>
-    internal static string Ids(IReadOnlyList<PrinterModel> models) =>
-        $"{string.Join(", ", models.SkipLast(1).Select(model => model.Id))} or {models[^1].Id}";
 
     /// <summary>
     ///  Finds which printer a connected one is.
@@ -125,5 +117,5 @@ internal sealed record PrinterModel(
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines
         },
-        (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+        (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
 }

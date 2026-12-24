@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
@@ -97,7 +98,8 @@ internal sealed partial class Ti99DebugTarget
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, or TI Extended BASIC's when <c>tiExtendedBasic</c> is true, as it is by
+    ///  default when <c>basic</c> names a program for it, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
     ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
     ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
@@ -130,6 +132,11 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which names its board and holds the ROM and the
     ///   GROMs it has. A ROM image over 8 KB is a latched board's, by its name
     ///   (<see cref="Ti99CartridgePackage.FromImage"/>).
+    ///  </para>
+    ///  <para>
+    ///   <c>tiExtendedBasic</c> puts in the SDK's build of the TI Extended BASIC cartridge, version 110
+    ///   (<see cref="Ti99SdkModules.BuildExtendedBasic"/>), unless <c>cartridge</c> or <c>cartridgeGroms</c> gives
+    ///   another. It is refused with <c>roms</c> as <c>dumps</c>, where a <c>basic</c> for it doesn't put it in.
     ///  </para>
     ///  <para>
     ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini
@@ -212,6 +219,10 @@ internal sealed partial class Ti99DebugTarget
         if (cartridge is not null || cartridgeGroms is not null)
         {
             machine.Insert(Cartridge(cartridge, cartridgeGroms));
+        }
+        else if (WantsExtendedBasic(args))
+        {
+            machine.Insert(Ti99SdkModules.BuildExtendedBasic(args.FullPath("sdkRoms")));
         }
 
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
@@ -747,6 +758,24 @@ internal sealed partial class Ti99DebugTarget
 
         saved.CopyTo(cartridge.Ram);
         _savedCartridgeRam = saved;
+    }
+
+    // Whether a launch without another cartridge has TI Extended BASIC's: as it says, else for a program that names it.
+    private static bool WantsExtendedBasic(JsonObject args)
+    {
+        bool dumps = args.String("roms") == "dumps";
+        if (args.Bool("tiExtendedBasic") is { } wanted)
+        {
+            return wanted && dumps
+                ? throw new ArgumentException(
+                    "tiExtendedBasic is the SDK's build of the cartridge, which roms dumps refuses: give a dump as cartridge.")
+                : wanted;
+        }
+
+        return !dumps
+            && args.FullPath("basic") is { } program
+            && File.Exists(program)
+            && BasicSource.Analyze(File.ReadAllText(program), path: program).Dialect is TiExtendedBasicDialect;
     }
 
     // The cartridge from a package, or from its ROM's and GROMs' images.

@@ -192,7 +192,8 @@ write to `>6000` or `>6002` selects, as Extended BASIC's; Mini Memory's; DataBio
 RAM in four banks selected on the CRU at `>0800`; the MBX cartridges' (`mbx`), with banks selected at `>6FFE` and 1 KB
 of RAM; homebrew boards of up to 128 KB (`paged379i`), 512 KB (`paged378`) or 2 MB (`paged377`), banked by a write to
 `>6000`, `>6002`, `>6004` and so on; DataBioTics' ROMs of up to 64 KB banked on the CRU (`pagedcru`); and emulated GROMs
-that fill their 8 KB (`gromemu`), as RXB's. A `cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM
+that fill their 8 KB (`gromemu`), as RXB's. `tiExtendedBasic` plugs in the SDK's build of the TI Extended BASIC
+cartridge instead, as a `basic` for it does by itself. A `cartridgeRam` file keeps a cartridge's RAM between sessions. A bare ROM
 image over 8 KB is a homebrew board's: the `paged379i` one, whose banks are in the opposite order, when its name ends in
 `9.bin` or `3.bin`, else the `paged378` one, or `paged377` past 512 KB. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
@@ -2074,7 +2075,8 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   have no codes, but for I/O ERROR's two digits, and a program can't take one. A watch's results are kept to the numbers
   TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
   condition is a number, as IF's is.
-- **TI Extended BASIC** (version 110) runs from its cartridge, which a launch's `cartridge` names; `basic` then runs a
+- **TI Extended BASIC** (version 110) runs from its cartridge. A launch whose `basic` names it, or with
+  `tiExtendedBasic`, has the SDK's build of the cartridge, unless its `cartridge` names a dump; `basic` then runs a
   program in it, unless the file is TI BASIC's. A line has any number of statements between `::`, and the one right
   after THEN or ELSE is part of the IF. In a subprogram the BASIC frame has the subprogram's variables, functions and
   loops, and its caller's frame has the caller's; setting a parameter that shares the caller's variable changes that.
@@ -2087,8 +2089,8 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
 `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), TI BASIC and TI Extended BASIC, for
-whose files **Start Machine** also asks for the cartridge's `.rpk`. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
+which a launch loads from the Data Pack in `dataPack1`), TI BASIC and TI Extended BASIC, whose
+files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
 Color BASIC; a machine without those ROMs stores the words they add as letters, as a Dragon does DragonDOS's without a disk controller. A plain `.bas` file takes its dialect from a first line such as

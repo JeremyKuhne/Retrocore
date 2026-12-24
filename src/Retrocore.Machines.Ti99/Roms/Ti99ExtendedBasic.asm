@@ -781,6 +781,8 @@ VdpRegisters:
 
     Accept:
     ST '>' + SCREEN_OFFSET,RAM(InputRow+1)
+
+    TypeLine:
     CALL EditorBranches::ToReadScreenLine
 
     ; The line becomes tokens.
@@ -944,6 +946,8 @@ VdpRegisters:
     DCZ RAM(BreakLine)
     BS CannotContinue
     XML SCROLL_SCREEN
+
+    GoOn:
     DST RAM(BreakLine),@LinePointer
     DST RAM(BreakPlace),@ProgramPointer
     DST RAM(BreakCrunchCount),@CrunchCount
@@ -2081,6 +2085,8 @@ VdpRegisters:
     DSLL @JoystickY,2
     DADD ErrorTable,@JoystickY
     MOVE 4,ROM(0(JoystickY)),@MessageEntry
+
+    Found:
     CZ @ProgramRuns
     BS Show
     CLOG FLAG_NO_WARNING,@BasicFlags

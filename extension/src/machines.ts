@@ -32,9 +32,6 @@ export interface MachineChoice {
     onlyPrinter?: string;
 }
 
-/** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
-export interface BasicModule { title: string; formats: string[]; }
-
 /** A machine Retrocore can start. */
 export interface Machine {
     /** A stable key for remembering what was started, such as apple2-iiplus. */
@@ -60,8 +57,6 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
-    /** The cartridge each of its BASICs that comes on one is in, by dialect, and its images' extensions; none by default. */
-    basicModules?: Record<string, BasicModule>;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -1097,6 +1092,20 @@ const ti99Speech: MachineChoice = {
         {
             label: "Speech Synthesizer",
             detail: "The TMS 5220 module on the side port",
+            value: true
+        }
+    ],
+    default: false
+};
+
+const ti99ExtendedBasic: MachineChoice = {
+    option: "tiExtendedBasic",
+    label: "TI Extended BASIC",
+    values: [
+        { label: "None", detail: "No cartridge but one that is started, or a program for TI Extended BASIC brings", value: false },
+        {
+            label: "TI Extended BASIC",
+            detail: "The cartridge, from the SDK's source, unless another is started",
             value: true
         }
     ],
@@ -2425,10 +2434,8 @@ export const machines: readonly Machine[] = [
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic", "tiextendedbasic"],
-        // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
-        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
     },
     {
         id: "ti99-4qi",
@@ -2440,9 +2447,8 @@ export const machines: readonly Machine[] = [
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic", "tiextendedbasic"],
-        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
     },
     // No project targets the 99/4.
     {
@@ -2455,10 +2461,9 @@ export const machines: readonly Machine[] = [
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: ["tibasic", "tiextendedbasic"],
-        basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
         programs: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
     }
 ];
 

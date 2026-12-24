@@ -106,7 +106,7 @@ public sealed class DragonDiskController : CocoDiskPak
         Description = "5¼-inch floppy drive",
         FloppySize = FloppySize.Inch525,
         Controller = "WD2797 in the Dragon's disk controller cartridge",
-        Formats = ["vdk", "dsk", "jvc", "dmk"],
+        Formats = ["vdk", "dsk", "jvc", "dmk", "a2r", "scp"],
         SaveFormats = ["vdk", "dsk", "jvc", "dmk"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 80,

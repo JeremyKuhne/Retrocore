@@ -23,7 +23,13 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   The data separator is this decoder's own: each interval between transitions is rounded to a whole number of cells,
-///   and the cell length follows the intervals slowly, within 15% of nominal, as a drive's speed wanders.
+///   and the cell length follows the intervals slowly, within 15% of nominal, as a drive's speed wanders. A transition
+///   that comes early or late makes the interval before it wrong one way and the one after it the other, so part of what
+///   one was off by is carried to the next.
+///  </para>
+///  <para>
+///   An FM mark is one byte, which noise and MFM data hold by chance. An ID field with a bad CRC counts in FM only after a
+///   byte of zeros, of which a controller writes six there.
 ///  </para>
 /// </remarks>
 public static class FluxDecoder
@@ -31,7 +37,9 @@ public static class FluxDecoder
     private const ushort MfmSync = 0x4489;
     private const byte IdMark = 0xFE;
     private const double CellTolerance = 0.15;
-    private const double CellGain = 0.05;
+    private const double CellGain = 0.02;
+    private const double PhaseKept = 0.4;
+    private const ushort FmZeros = 0xAAAA;
     private const int LongestGapCells = 64;
 
     /// <summary>
@@ -64,6 +72,7 @@ public static class FluxDecoder
             for (int index = 0; index < 6; index++) { id[index + 1] = Byte(cells, end + 1 + (index * 16)); }
             bool idCrcError = Crc(doubleDensity, id) != 0;
             int idEnd = end + (6 * 16);
+            if (idCrcError && !doubleDensity && (end < 31 || Cells(cells, end - 31) != FmZeros)) { continue; }
 
             // The first data mark after the ID field, within the window and before another ID mark.
             byte dataMark = 0;
@@ -139,7 +148,7 @@ public static class FluxDecoder
     }
 
     // The data separator: each interval becomes that many cells, the last holding the transition, and the cell length
-    // follows what the intervals measure.
+    // follows what the intervals measure. The part of each interval's error that is kept goes to the next one.
     private static (byte[] Cells, double[] Times) Separate(ReadOnlySpan<int> intervals, double tickNanoseconds, double cellNanoseconds)
     {
 
@@ -147,11 +156,13 @@ public static class FluxDecoder
         List<double> times = [with(intervals.Length * 2)];
         double cell = cellNanoseconds;
         double time = 0;
+        double late = 0;
         foreach (int ticks in intervals)
         {
-            double interval = ticks * tickNanoseconds;
-            time += interval;
+            double interval = (ticks * tickNanoseconds) + late;
+            time += ticks * tickNanoseconds;
             int count = Math.Max(1, (int)Math.Round(interval / cell));
+            late = (interval - (count * cell)) * PhaseKept;
             cell += CellGain * ((interval / count) - cell);
             cell = Math.Clamp(cell, cellNanoseconds * (1 - CellTolerance), cellNanoseconds * (1 + CellTolerance));
             for (int index = Math.Min(count, LongestGapCells); index > 1; index--)

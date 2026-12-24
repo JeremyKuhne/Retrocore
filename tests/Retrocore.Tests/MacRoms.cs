@@ -18,6 +18,7 @@ internal static class MacRoms
     private const string PlusHighChip = "342-0341-c.u6d";
     private const string PlusLowChip = "342-0342-b.u8d";
     private const string FdhdDump = "macsefd/be06e171.rom";
+    private const string ClassicDump = "macclasc/341-0813__=c=1983-90_apple__japan__910d_d.27c4096_be.ue1";
     private const string TransceiverDump = "macse/342s0440-b.bin";
 
     private static readonly Lazy<byte[]> s_plusRom = Built(MacModel.MacPlus);
@@ -42,7 +43,8 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-disks");
 
     /// <summary>
-    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump.
+    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump, but for the
+    ///  Macintosh Classic's, without which the test ends inconclusive.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
@@ -56,6 +58,7 @@ internal static class MacRoms
                 Load($"mac512ke/{PlusHighChip}", $"mac512ke/{PlusLowChip}") ?? s_plusRom.Value,
             "mac512k" => Load("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d") ?? s_rom512K.Value,
             "macplus" => Load($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}") ?? s_plusRom.Value,
+            "macse" when model.IsClassic => LoadFileOrSkip(ClassicDump),
             "macse" when model.HasSuperDrives => LoadFile(FdhdDump) ?? s_fdhdRom.Value,
             "macse" => LoadFile("macse/macse.rom") ?? s_seRom.Value,
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
@@ -158,7 +161,7 @@ internal static class MacRoms
     private static byte[] LoadFileOrSkip(string name)
     {
         if (LoadFile(name) is { } file) { return file; }
-        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse and macsefd sets.");
+        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse, macsefd and macclasc sets.");
         return [];
     }
 

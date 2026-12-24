@@ -9,9 +9,9 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD: the 68000 on the <see cref="MacBus"/>, with its
-///  memory, screen, timing, interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's
-///  and the SEs' SCSI port.
+///  The Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic: the 68000 on the <see cref="MacBus"/>,
+///  with its memory, screen, timing, interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports,
+///  and the Plus's and the later ones' SCSI port.
 /// </summary>
 /// <remarks>
 ///  <para>

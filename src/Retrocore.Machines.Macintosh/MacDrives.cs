@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Macintosh;
 /// <summary>
 ///  The classic Macintosh's disk drives on the IWM: the one inside, another that can be plugged in, and the
 ///  Macintosh SE's second internal drive. They are 400K on the 128K and 512K, 800K on the later models, and 1.4 MB on
-///  the Macintosh SE FDHD, whose SWIM has the IWM's place.
+///  the Macintosh SE FDHD and Classic, whose SWIM has the IWM's place.
 /// </summary>
 /// <remarks>
 ///  <para>

@@ -155,7 +155,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3, and its Brazilian and Mexican clones](docs/Coco.md) · [Dragon 32, 64, Tano 64, 200, and 200-E](docs/Dragon.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
-- **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD](docs/Macintosh.md) ·
+- **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic](docs/Macintosh.md) ·
   [Atari ST, Mega ST, STacy, STE and Mega STE](docs/AtariST.md)
 - **TI TMS 9900:** [TI-99/4A, 99/4QI and 99/4](docs/Ti99.md)
 - **Microcoded, of TTL parts:** [Xerox Alto II and I](docs/XeroxAlto.md)
@@ -164,12 +164,11 @@ Hardware details, system sources, media formats, and launch options are covered 
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
-and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Atari ST, Mega ST, STacy
-and STE are in both too, on dumps or the SDK's build of their TOS (1.04, 1.06 or 1.62), and the Mega STE, which needs dumps of
-its own. So are the
-Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD, the Apple IIgs and the TI-99/4A and 99/4QI, which run on
-dumps or the SDK's build, but for the IIgs's ROM 00 and the TI-99/4, which need dumps. The Xerox
-Alto II and I are in both, and always run the SDK's microcode.
+and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Atari ST, Mega ST, STacy and STE are in
+both too, on dumps or the SDK's build of their TOS (1.04, 1.06 or 1.62), and the Mega STE, which needs dumps of its own.
+So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A and
+99/4QI, which run on dumps or the SDK's build, but for the Macintosh Classic, the IIgs's ROM 00 and the TI-99/4, which
+need dumps. The Xerox Alto II and I are in both, and always run the SDK's microcode.
 
 ## Documentation
 

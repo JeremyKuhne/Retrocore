@@ -74,7 +74,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
-        "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD",
+        "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4"
     ]);
@@ -143,7 +143,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(but for the 99\/4\), the Apple IIgs \(but for ROM 00\), the Macintosh, the Atari ST \(TOS 1\.04, 1\.06 and 1\.62, its boot ROM/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(but for the 99\/4\), the Apple IIgs \(but for ROM 00\), the Macintosh \(but for the Classic\), the Atari ST \(TOS 1\.04, 1\.06 and 1\.62, its boot ROM/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -266,11 +266,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
         [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
-    for (const id of ["mac128k", "mac512k", "mac512ke", "macplus", "macse", "macsefdhd"]) {
+    for (const id of ["mac128k", "mac512k", "mac512ke", "macplus", "macse", "macsefdhd", "macclassic"]) {
         const mac = machineById(id);
         assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
-            ...id === "macplus" || id.startsWith("macse") ? [["ramKilobytes", 1024]] : [], ...id.startsWith("macse") ? [["upperDrive", false]] : [],
+            ...id === "macplus" || id.startsWith("macse") || id === "macclassic" ? [["ramKilobytes", 1024]] : [], ...id.startsWith("macse") ? [["upperDrive", false]] : [],
             ["externalDrive", false], ["imageWriter", false], ["sound", "speaker"]
         ], "as the launch defaults them");
         const drive = mac?.choices.find(choice => choice.option === "externalDrive");
@@ -365,6 +365,7 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "macplus", ramKilobytes: 4096 })?.id, "macplus");
     assert.equal(catalogMachine({ machine: "macse", upperDrive: true })?.id, "macse");
     assert.equal(catalogMachine({ machine: "macse", model: "fdhd" })?.id, "macsefdhd");
+    assert.equal(catalogMachine({ machine: "macse", model: "classic" })?.id, "macclassic");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
     assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");
     assert.equal(catalogMachine({ machine: "alto", model: "alto2" })?.id, "alto");

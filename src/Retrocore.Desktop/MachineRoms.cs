@@ -9,11 +9,11 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari Mega STE, the
-///  Macintosh SE FDHD and the TI-99/4 (docs/AtariST.md, docs/Macintosh.md and docs/Ti99.md).
+///  Macintosh Classic and the TI-99/4 (docs/AtariST.md, docs/Macintosh.md and docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {
-    private static readonly string[] s_unbuilt = ["megaste", "macsefdhd", "ti99-4"];
+    private static readonly string[] s_unbuilt = ["megaste", "macclassic", "ti99-4"];
 
     /// <summary>
     ///  Gets whether a machine's ROMs are ones the SDK can't build.
@@ -38,7 +38,7 @@ internal static class MachineRoms
             return machine.Id switch
             {
                 "ti99-4" => Ti99DebugTarget.MissingRoms(args),
-                "macsefdhd" => MacDebugTarget.MissingRoms(machine.Configuration["machine"], args),
+                "macclassic" => MacDebugTarget.MissingRoms(machine.Configuration["machine"], args),
                 _ => StDebugTarget.MissingRoms(args),
             };
         }
@@ -56,7 +56,7 @@ internal static class MachineRoms
     internal static string Needed(CatalogMachine machine) => machine.Id switch
     {
         "megaste" => "MAME's megaste set, unzipped",
-        "macsefdhd" => "MAME's macsefd set, unzipped",
+        "macclassic" => "MAME's macclasc set, unzipped",
         _ => "MAME's ti99_4 set, unzipped",
     };
 }

@@ -157,6 +157,15 @@ internal sealed record CatalogMachine(
         Of("macplus", "macplus", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (64, 28)),
         Of("macse", "macse", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (64, 28)),
         Of("macsefdhd", "macse", "macintosh", ProjectCpu.M68000, 0x1_0000, model: "fdhd", ram: 1024, screen: (64, 28)),
+        Of(
+            "macclassic",
+            "macse",
+            "macintosh",
+            ProjectCpu.M68000,
+            0x1_0000,
+            model: "classic",
+            ram: 1024,
+            screen: (64, 28)),
         Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000, ram: 1, screen: (32, 24)),
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
@@ -171,9 +180,9 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the TI-99/4 and the
-    ///  Atari Mega STE always do, the Atari ST and Mega ST do for TOS 1.00 and 1.02, the Dragon does for SuperDOS, and these, the
-    ///  Macintoshes and the Apple IIgs do when the launch asks for them.
+    ///  Gets whether the machine may need dumps of its ROMs, which the SDK can't build: the TI-99/4, the
+    ///  Atari Mega STE and the Macintosh Classic always do, the Atari ST and Mega ST do for TOS 1.00 and 1.02, the Dragon
+    ///  does for SuperDOS, and these, the other Macintoshes and the Apple IIgs do when the launch asks for them.
     /// </summary>
     internal bool NeedsDumps => Id == "ti99-4" || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

@@ -2177,10 +2177,10 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD run MAME's dumps of their ROMs, from romDirectory
-    // (or RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or the SDK's build. A disk is a
-    // DiskCopy 4.2 or raw image, in the internal drive, of a 400K disk, on the 512K enhanced and later an 800K one too,
-    // and on the SE FDHD a 720K or 1.4 MB one.
+    // The Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic run MAME's dumps of their ROMs, from
+    // romDirectory (or RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or, but for the Classic, the SDK's build.
+    // A disk is a DiskCopy 4.2 or raw image, in the internal drive, of a 400K disk, on the 512K enhanced and later an
+    // 800K one too, and on the SE FDHD and the Classic a 720K or 1.4 MB one.
     {
         id: "mac128k",
         label: "Macintosh 128K",
@@ -2246,6 +2246,18 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [macPlusRam, macFdhdUpperDrive, macFdhdDrive, macPrinter, macSound]
+    },
+    // The Macintosh Classic needs MAME's dump of its ROM: the SDK has no source of it.
+    {
+        id: "macclassic",
+        label: "Macintosh Classic",
+        detail: "The 1990 model with a 1.4 MB floppy drive and a startup disk in its ROM, on MAME's macclasc ROM set",
+        configuration: { machine: "macse", model: "classic" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusRam, macFdhdDrive, macPrinter, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in

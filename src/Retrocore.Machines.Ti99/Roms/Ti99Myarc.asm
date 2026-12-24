@@ -577,7 +577,7 @@ PowerUpHeader:
     clr  R5
     mov  R11, @CallerReturn
     movb @PowerUpHeader, @Operation     ; $17
-    li   R10, Return
+    li   R10, ReturnDone
     bl   @CallBank
 
     ; It takes a file's block and buffer, but no file is open in it.
@@ -586,7 +586,7 @@ PowerUpHeader:
     mov  R3, R3
     jeq  Device::NoOperation
     bl   @GetVolume
-    .dbyt Return
+    .dbyt ReturnDone
 
     ; The first record is the disk's.
     bl   @ReadIndex
@@ -750,7 +750,7 @@ LinkItem:
 
     BadRequest:
     movb @Dsk4Item+9, @Result           ; 7
-    b    @Return
+    b    @ReturnDone
 .endproc
 
 ;; Reads a file's name.
@@ -2512,7 +2512,7 @@ AccessSector:
 .endproc
 
 ;; Returns to the console as a card does that has done the work: two bytes on.
-.proc Return
+.proc ReturnDone
     mov  @CallerReturn, R11
     inct R11
     b    *R11
@@ -2588,7 +2588,7 @@ AccessSector:
 .proc PutResults
     li   R7, Pab
     cb   *R7, @ReadWrite::File+16       ; $10
-    jhe  Return
+    jhe  ReturnDone
     mov  @PabAddress, R1
 
     Put:

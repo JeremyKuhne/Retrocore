@@ -87,6 +87,11 @@ internal sealed class HfsTree
     }
 
     /// <summary>
+    ///  Gets whether there are as many records as the tree's header counts.
+    /// </summary>
+    internal bool HasEveryRecord => BinaryPrimitives.ReadUInt32BigEndian(File.AsSpan(Descriptor + 6)) == _records.Count;
+
+    /// <summary>
     ///  Reads a tree.
     /// </summary>
     /// <param name="file">Its file, which it keeps.</param>

@@ -17,7 +17,7 @@ namespace Retrocore.Tests;
 ///  Files and directories change on the Macintosh's volumes, and leave a volume whose every table is right.
 /// </summary>
 [TestClass]
-public class MacVolumeChangeTests
+public partial class MacVolumeChangeTests
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
 

@@ -9,6 +9,7 @@ using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
@@ -34,6 +35,7 @@ public static class NewImage
 
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
+    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
@@ -66,6 +68,8 @@ public static class NewImage
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
+        new("mac400", "Macintosh MFS (400K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
+        new("mac800", "Macintosh HFS (800K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
@@ -115,6 +119,7 @@ public static class NewImage
                     "ti99" or "ti99-double" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
+                    "mac400" or "mac800" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
@@ -150,6 +155,8 @@ public static class NewImage
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
+            "mac400" => Macintosh(label, sides: 1, extension),
+            "mac800" => Macintosh(label, sides: 2, extension),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
@@ -171,6 +178,7 @@ public static class NewImage
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(name);
         if (kind.LongestName == 0) { return $"A new {kind.System} disk has no name."; }
+        if (IsMacintosh(kind)) { return MacFormatter.NameProblem(name); }
         bool inner = kind.Id is "prodos" or "pascal";
         bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
         return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
@@ -215,7 +223,15 @@ public static class NewImage
     private static string Name(NewImageKind kind, string? name)
     {
         if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
-        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : name.ToUpperInvariant();
+        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) ? name : name.ToUpperInvariant();
+    }
+
+    private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800";
+
+    private static byte[] Macintosh(string name, int sides, string extension)
+    {
+        byte[] blocks = MacFormatter.Floppy(name, sides);
+        return extension == ".dc42" ? DiskCopyImage.Create(name, blocks, [], DiskCopyImage.MacintoshFormat(sides)).ToImage() : blocks;
     }
 
     private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)

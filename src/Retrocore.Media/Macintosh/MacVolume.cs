@@ -23,7 +23,7 @@ namespace Retrocore.Media.Macintosh;
 ///   file has a block that the volume says is free.
 ///  </para>
 /// </remarks>
-internal abstract class MacVolume : IEditableVolume
+internal abstract partial class MacVolume : IRepairableVolume
 {
     /// <summary>
     ///  The size of a disk's block.
@@ -348,12 +348,6 @@ internal abstract class MacVolume : IEditableVolume
     protected abstract MacVolume Open(byte[] image);
 
     /// <summary>
-    ///  Refuses to change a volume where it isn't certain which blocks are free.
-    /// </summary>
-    /// <exception cref="InvalidDataException">A block has two uses, or is marked as free and has one.</exception>
-    protected abstract void CheckBlocks();
-
-    /// <summary>
     ///  Puts a file on this copy of the volume.
     /// </summary>
     /// <param name="directory">Its directory's path.</param>
@@ -396,6 +390,14 @@ internal abstract class MacVolume : IEditableVolume
     /// <exception cref="IOException">The volume is locked.</exception>
     protected MacVolume Copy()
     {
+        MacVolume work = Unchecked();
+        work.CheckBlocks();
+        return work;
+    }
+
+    // The copy to repair, whose blocks may have two uses or none.
+    private MacVolume Unchecked()
+    {
         if (Problems is [string problem, ..])
         {
             throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}");
@@ -406,9 +408,7 @@ internal abstract class MacVolume : IEditableVolume
             throw new IOException("The volume is locked.");
         }
 
-        MacVolume work = Open((byte[])Image.Clone());
-        work.CheckBlocks();
-        return work;
+        return Open((byte[])Image.Clone());
     }
 
     /// <summary>

@@ -112,6 +112,8 @@ public class MediaLocationTests
         List(now).Items.Should().HaveCount(3);
 
         File.WriteAllBytes(disk, new byte[143360]);
+        List(now.Again()).Problems.Should().ContainSingle(problem => problem.Contains("no file system", StringComparison.Ordinal));
+        File.WriteAllBytes(disk, new byte[1000]);
         FluentActions.Invoking(now.Again).Should().Throw<InvalidDataException>().WithMessage("*holds no file system*");
     }
 

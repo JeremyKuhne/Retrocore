@@ -26,7 +26,9 @@ public interface ISectorVolume : IMediaVolume
     ///  Reads a sector.
     /// </summary>
     /// <param name="index">Its place in the <see cref="Map"/>.</param>
-    /// <returns>Its bytes, all <see cref="SectorMap.Size"/> of them.</returns>
+    /// <returns>
+    ///  Its bytes, <see cref="SectorMap.Size"/> of them, unless a <see cref="RawDisk"/> has sectors of several sizes.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The volume has no such sector.</exception>
     /// <exception cref="InvalidDataException">The image does not have the sector.</exception>
     byte[] ReadSector(int index);
@@ -35,7 +37,7 @@ public interface ISectorVolume : IMediaVolume
     ///  Changes a sector, and nothing else.
     /// </summary>
     /// <param name="index">Its place in the <see cref="Map"/>.</param>
-    /// <param name="contents">Its new bytes, all <see cref="SectorMap.Size"/> of them.</param>
+    /// <param name="contents">Its new bytes, as many as <see cref="ReadSector"/> gives.</param>
     /// <returns>The new image, which may no longer read as the volume it was.</returns>
     /// <exception cref="ArgumentException">There are more or fewer bytes than the sector's.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The volume has no such sector.</exception>

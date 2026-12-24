@@ -59,8 +59,15 @@ internal static class NewImageFile
         return image;
     }
 
-    // The first volume of a disk, which is the one that starts. Damage could be in the system.
-    private static IMediaVolume System(string path)
+    /// <summary>
+    ///  Opens the disk whose system a new one takes. Its first volume is the one that starts.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>The volume.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  It does not read, or is damaged, which could be in the system.
+    /// </exception>
+    internal static IMediaVolume System(string path)
     {
         string file = Path.GetFileName(path);
         MediaReading reading = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).FirstOrDefault(reading => reading.Volumes.Count != 0)

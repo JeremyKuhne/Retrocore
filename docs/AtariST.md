@@ -7,8 +7,8 @@ black and white; its YM2149 sound chip; a keyboard whose own microcomputer runs 
 joysticks; two 3½-inch floppy drives; and printer, serial and MIDI ports. The Mega ST adds the blitter, which moves
 blocks of the screen, and a clock, the portable [STacy](#the-stacy) a clock and an LCD panel, and the [STE](#the-ste)
 the blitter, 4096 colors, scrolling, sampled sound and two more controller ports. The [Mega STE](#the-mega-ste) runs at
-16 MHz too. This guide covers launching it, using it and what debugging it shows. [The plan](backlog/AtariST.md) has how
-the machine was worked out from Atari's documents, and the models that come next.
+16 MHz too. This guide covers launching it, using it, what debugging it shows, [what isn't
+emulated](#what-isnt-emulated) and the [documents](#the-documents) it is designed from.
 
 ## Launching
 
@@ -214,7 +214,8 @@ a log message can trace the calls with their parameters, and the call stack name
 ([Breakpoints](Breakpoints.md#tos-call-breakpoints)). TOS's variables, such as `_v_bas_ad` at `$044E`, have Atari's
 names in expressions, from the SDK's
 [`SystemVariables.asm`](../src/Retrocore.Machines.AtariST/Roms/SystemVariables.asm). The disassembly names the GEMDOS,
-BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function's number on the stack.
+BIOS or XBIOS call of a `TRAP` when the instruction before it puts the function's number on the stack. It doesn't name
+GEM's, which a program makes through one `TRAP #2` with the number in memory; a stopped machine does.
 
 The keyboard's HD6301 is a thread beside the 68000's, with its registers, call stack and memory (`keyboard:$0080`), for
 a program that loads code of its own there. Both run at once. A breakpoint in the keyboard stops the machine with the
@@ -225,3 +226,155 @@ what it keeps where in its RAM, and where it differs from Atari's description of
 shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04 it
 shows all of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
 and the Desktop.
+
+## What isn't emulated
+
+- **The STE's light gun**, on its controller ports. Those ports' paddles have their registers, but nothing on the host
+  moves them, and their joysticks aren't on the host's keys.
+- **The STE's bass and treble:** the LMC1992 keeps what a program sets, and the sound doesn't change. The filters
+  after the sampled sound's converters aren't there either. National's data sheet for the chip hasn't been found.
+- **LocalTalk and the synchronous modes** of the Mega STE's Z8530, and the synchronous format of every model's 68901.
+- **Cards in the Mega STE's VME slot**, and a 68881 in its socket.
+- **Bits 3 to 7 of the STacy's `$FF827E`**, whose use its schematic doesn't show.
+- **The ST Book**, which [waits for its ROM](#the-st-book).
+- **The TT030 and the Falcon030**, which need a 68030.
+- **External sync**, bit 0 of `$FF820A`.
+
+TOS from a disk is untried: the boot ROM asks for its disk and starts a boot sector, but no image with TOS on it has
+been at hand. Nor has a dump of TOS 2.02, an early one of the Mega STE's, which MAME doesn't list. Whether to offer
+EmuTOS, fetched as the unmodified GPL program it is and never kept or built here, where there is no dump is not decided.
+
+### The ST Book
+
+Atari's notebook of 1991 is compatible with the STE but for what follows. It has an MC68HC000, 1 or 4 MB, the blitter,
+the Mega ST's clock, an IDE disk, no floppy drive inside, and an LCD of 640 by 400, monochrome only, whose controller
+has a memory of its own, so that the video can stop to save power [34] [36]. It came with a TOS 2.06 of its own, and no
+dump of that has been found: MAME has no set for the machine, and archive.org's collections have none. The Mega STE's
+TOS 2.06 has a driver for the IDE disk, but it takes input 7 of the 68901 for the monochrome monitor's line, where the
+ST Book has its power alarms, so it would set up the wrong screen. What the documents settle:
+
+- Its ROM has 512 KB of addresses at `$E00000`, though the parts list has 256 KB. Its memory is always set to two banks
+  of 2 MB, and 1 MB repeats in them.
+- `$FF827E` is written: bit 0 turns the LCD controller off, 2 the machine's power, 3 the LCD's bias and 5 the RS-232
+  drivers' supply; 4 turns a refresh controller on, 7 is the disk motor's power, and 1, the controller's SHFT output,
+  isn't used. That is section 8 of the specification. Its section 10 has 1 turn the Shifter off, 4 the RS-232 supply,
+  and 5 unused.
+- `$FF9200` reads the switches in its high byte (13 self test, 14 low-speed floppy, 15 DMA sound) and in its low byte
+  signals that are 0 when active: 0 the power switch, 1 the lid closed, 2 the clock's alarm, 3 the supply dead, 4 the
+  supply low, 5 the modem's wake-up, 7 the expansion bus's. `$FF9210` reads the power's level and `$FF9214` its
+  reference.
+- The IDE disk is at `$F00000`-`$F0FFFF`, on the low byte's strobe, with A2 to A4 its register and A5 its second set,
+  its data not swapped. Its interrupt joins the floppy controller's. The sound chip's port A resets it with bit 6, and
+  sets the floppy's density with bit 7.
+- Interrupt level 7 is the supply dead, and level 3 the expansion bus.
+- Still open: its keyboard and pointing device, and whether it has sampled sound, which its specification leaves to a
+  configuration switch.
+
+## Where the documents are silent
+
+The machine is designed from the documents below, and what they leave open is settled by what Atari's own programs need
+where that decides it, and otherwise read as the classes' remarks say. These readings are what to doubt first when a
+program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
+timing:
+
+- **The ST's timing** (`StGlue`, `StBus`): the clocks of the 50 Hz lines and of the border tricks are as the ST's
+  programmers know them; the 68901 and the sound chip make the 68000 wait one slot, and the ROM none; and E falls at
+  clock 0. The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is
+  read, with no time for the exchange, which isn't given. Programs that measure these, with results from real machines,
+  are still to be run here.
+- **The STE:** writes to the video base's high bytes clear its low one; a scrolled line's extra words are read before
+  its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as one to `$FF8265`
+  does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's; and one 8.011 MHz clock
+  for all, where the STE's 68000 has 8.021 or 8.054 MHz.
+- **The Mega STE:** the cache takes memory and the ROM, and is emptied when another master has the bus, since its PALs'
+  equations aren't known and TOS never empties it; its register's other bits read as 1s; the Z8530 makes the 68000 wait
+  as the 68901 does; a drive sees a disk's density by its tracks' length; and the switches read as a machine with a
+  high-density drive.
+- **`.stx` disks:** a protected track is taken as double density whatever its sectors' lengths, and a write to a sector
+  changes its data in the track's image, where that has it whole, but not the CRC there. That a Mega STE has formatted a
+  track at high density isn't kept, unless the track's sectors are in order.
+
+Atari's programs and other documents decided some of it. On the STE a bank of memory set too large repeats after the
+bank's own size, as TOS 1.06 needs, and not as the specification has it for the ST; the STE's Microwire data register
+ends at 0, where the addendum has it end as it began; the blitter's Y increment with NFSR, and a source X increment
+whose sign counts even for one word, are as TOS 1.04 uses them. A game showed that the WD1772 takes its sector register
+while a command runs, which its data sheet only says not to do, and the chip's step rates, 6, 12, 2 and 3 ms, follow
+Atari's BIOS documents, which disagree with Western Digital's sheet and with the developer's kit's page on the chip.
+
+**To compare with,** MAME 0.289 runs `st`, `megast`, `ste` and `megaste`, all marked preliminary, with the keyboard's
+real firmware. In low resolution the ST's desktop here has the same screen memory as MAME's, byte for byte, with TOS
+1.00, 1.02 and 1.04. MAME's STE and Mega STE have placeholder screen timing, its STE doesn't repeat a bank after its own
+size and waits for the Microwire register for ever, its Mega STE has no 16 MHz mode, cache or VME slot, and none has the
+hard disk port. Hatari 2.4.1, as Ubuntu packages it, should be the better one for the video's timing, the blitter, the
+STE's sound and the Mega STE, but no comparison with it is recorded, nor one of raster and border programs with either.
+Atari's diagnostic cartridge [27] [30] would test the machine too, if a dump is found. Hatari and EmuTOS are under the
+GPL: neither's source was read, and they may only be run, never copied from.
+
+## The documents
+
+They are in the plans repository's `RetroCore/assets/docs/atarist` unless noted; its `README.txt` gives each one's
+source, size and hash. The text beside each scan is OCR, so a number taken from it is checked against the scan.
+
+The ST:
+
+1. `st-hardware-spec-1986-01-07`: *Engineering Hardware Specification of the Atari ST Computer System* (Atari, 7
+   January 1986): the main reference, with the memory, I/O and interrupt maps (sections 8-10).
+2. `st-hardware-spec-1985-01-24` and `devkit-2-hardware-documentation-1985`: its earlier forms.
+3. `devkit-4-ikbd-internals-1985` and `ikbd-protocol-1985-02-26`: the intelligent keyboard's scan codes, commands and
+   reports (Atari, 1985).
+4. `devkit-3-fd1772-1985`, `interfacing-wd1772` and `wd1770-1772-spec`: the floppy controller and its use through the
+   DMA chip.
+5. `acsi-application-notes-1985-09-27`: the hard disk bus.
+6. `giaccess-sound-chip-1990-03-07`: the sound chip's shared use.
+7. `monitor-summary-specifications-1986-05-14` and `sm124-schematic-1986`: the monitors' scan rates and timing.
+8. `128k-rom-cartridge-schematics-1987-03-29`: the cartridge port.
+
+TOS and GEM:
+
+9. `hitchhikers-guide-bios-1990-03-05` and `-1985-06-26`: *A Hitchhiker's Guide to the BIOS* (Atari): BIOS and XBIOS
+   calls, system variables, startup, boot sectors, cartridges.
+10. `gemdos-reference-manual-1990-03-07` and `pexec-cookbook-1991-09-06`: GEMDOS and its program loader (Atari).
+11. `gem-programmers-guide-vdi-1989-01`: *GEM Programmer's Guide* volume 1, the VDI (Digital Research).
+12. `gem-programmers-guide-aes-1989-01`: volume 2, the AES.
+13. `salad-line-a-1987-12-17`: the Line-A calls and their variables (Atari).
+14. `ahdi-3.00-release-notes-1989-05-04`: Atari's hard disk driver and its partitions.
+15. `rainbow-tos-release-notes-1991-03-05`: TOS 1.04.
+16. `ste-tos-release-notes-1990-01-12`: the STE's TOS and the cookie jar.
+17. `hard-disk-file-systems-guerin-2014` (third party, a secondary source): partitions, FAT sizes and TOS's limits.
+
+The chips:
+
+18. `mk68901-1982-12` and `mk68901-sgs-thomson-1988-12`: the 68901 (Mostek, SGS-Thomson).
+19. `ym2149-1992`: the YM2149 (Yamaha).
+20. `rp5c15-1995-06`: the clock (Ricoh).
+21. `hd6301-hd6303-handbook-1989`: the keyboard's HD6301V1 (Hitachi; text only, the scan is at the README's URL).
+22. `ste-developer-addendum-1989-05-25`: the STE's palette, scrolling, DMA sound, Microwire, controllers and clocks
+    (Atari).
+23. `blitter-users-manual-1987-06-17` and `-1990-01-25`: *User Manual for the Atari ST Bit-Block Transfer Processor*.
+24. In `docs/macintosh`: `z8530-scc-technical-manual-1986-09`. In `docs/m68000`: Motorola's 68000 manual. In
+    `docs/scsi`: ANSI X3.131-1986.
+
+The boards:
+
+25. `vme-expansion-tt-megaste-1991-07-19`: the VME slot (Atari).
+26. `520st-schematics-1985` (January and February 1985; no text).
+27. `520st-1040st-service-manual`: theory of operation, the diagnostic cartridge's tests, schematics.
+28. `megast-schematic-1987-02-19`.
+29. `ste-schematic-rev-a-1989-10-03`.
+30. `ste-field-service-manual-rev-a`.
+31. `megaste-schematic-rev-2-1990-04-25`, 11 sheets.
+32. `megaste-16mhz-lockup-techinfo-104-fr`: a Mega STE fault at 16 MHz (Atari Benelux, in French).
+33. `stacy-schematics`.
+34. `stbook-hardware-spec-1992-09-10`: *STBook Hardware Specification* (Atari).
+35. `atari-compendium-1992` (Scott Sanders; a secondary source): the models, every call, and a memory map of every
+    model (appendix B).
+36. `stbook-schematic-rev-7-1992-03-18` (no text).
+37. `st-internals-abacus-3rd-ed` (1986; a secondary source): it holds a commented BIOS listing, used for facts and
+    names and not for its text.
+38. `megafile-30-60-service-manual`: Atari's ACSI hard disks.
+39. For later machines: `tt030-hardware-reference-1990-06`, `tt030-schematic-1990-08-08` and
+    `falcon030-developer-documentation-1992-10-01`.
+40. `pasti-stx-format-guerin-2014-01`: *Pasti File Documentation*, version 0.5, on the STX format, from files.
+
+Not found, searched for on archive.org and Bitsavers in December 2026: National's LMC1992 data sheet, a hardware
+specification of the Mega STE or the STacy, and any Atari document of the custom chips' internal timing.

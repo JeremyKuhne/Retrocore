@@ -3162,7 +3162,7 @@
                   "Radio Shack's DMP-100, with the control codes of TRS-80 and Color Computer programs. It feeds the paper after every carriage return and every line feed."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, or an IMSAI's LIF, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF and the RS232 card come with it."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or, for the Epsons, an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer."
               },
               "printerSpeed": {
                 "type": "string",
@@ -3175,7 +3175,7 @@
                   "The printer takes characters as fast as they come."
                 ],
                 "default": "real",
-                "description": "With printer: how fast it prints."
+                "description": "With printer, or a printer on one of grapplerCards: how fast it prints."
               },
               "printerLayout": {
                 "type": "string",
@@ -3188,7 +3188,7 @@
                   "Every line stays where it was printed."
                 ],
                 "default": "flowing",
-                "description": "With printer: how the Word documents of its pages are laid out."
+                "description": "With printer, or a printer on one of grapplerCards: how the Word documents of its pages are laid out."
               },
               "localTalk": {
                 "type": "string",
@@ -3410,6 +3410,9 @@
                     "printer": {
                       "type": "string",
                       "enum": [
+                        "mx80",
+                        "fx80",
+                        "fx850",
                         "epson",
                         "cItoh",
                         "star",
@@ -3420,7 +3423,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "The kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "One of Epson's printers on the card, mx80, fx80 or fx850, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

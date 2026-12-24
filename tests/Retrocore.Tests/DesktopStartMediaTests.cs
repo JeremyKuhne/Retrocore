@@ -200,6 +200,18 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.HasPrinter(printing).Should().BeFalse();
         printing.ContainsKey("printerSpeed").Should().BeFalse();
 
+        // A Grappler+'s own printer keeps them.
+        CatalogMachine gs = Machine("apple2gs");
+        MachineChoice port = gs.Choices.Single(choice => choice.Option == "printer");
+        JsonObject cards = MachineCatalog.Configuration(gs);
+        cards["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 1, ["printer"] = "mx80" });
+        cards["printer"] = "fx80";
+        cards["printerSpeed"] = "full";
+        cards = MachineCatalog.WithSetting(cards, port, "none");
+        cards.ContainsKey("printer").Should().BeFalse();
+        cards.ContainsKey("printerSpeed").Should().BeTrue();
+        MachineCatalog.HasPrinter(cards).Should().BeTrue();
+
         // The console's own 32K serves the card too.
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
         JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");

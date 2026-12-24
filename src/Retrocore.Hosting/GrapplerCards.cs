@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -13,16 +15,27 @@ namespace Retrocore.Hosting;
 internal static class GrapplerCards
 {
     /// <summary>
-    ///  The card as a saved machine keeps it.
+    ///  The card as a saved machine keeps it, with the name of the printer on it after it, such as <c>grapplerMx80</c>.
     /// </summary>
-    internal const string Saved = "grappler";
+    private const string Saved = "grappler";
 
     /// <summary>
     ///  The hardware action that puts a card in.
     /// </summary>
     internal const string Add = "addGrappler";
 
-    // The printers by the name a launch gives them, at the number the switches choose them by.
+    private const string FullSpeed = "fullSpeed";
+    private const string KeepsLines = "keepsLines";
+
+    /// <summary>
+    ///  Gets the settings of a card's printer that the launch's <c>printerSpeed</c> and <c>printerLayout</c> give too.
+    /// </summary>
+    internal static IReadOnlyList<string> LaunchSettings { get; } = [FullSpeed, KeepsLines];
+
+    // The launch's options that count for each card's printer.
+    private static readonly string[] s_printerOptions = ["printerSpeed", "printerLayout"];
+
+    // The kinds of printer by the name a launch gives them, at the number the switches choose them by.
     private static readonly string[] s_printers =
         ["epson", "cItoh", "star", "anadex", "okidata", "appleDotMatrix", "okidata84", "transparent"];
 
@@ -30,9 +43,44 @@ internal static class GrapplerCards
     ///  Reads the launch's <c>grapplerCards</c> as the arguments of the actions that put them in.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
+    /// <param name="takesPrinter">
+    ///  Whether the launch's <c>printer</c> goes on a card: the first that names no printer, or one in slot 1 that it
+    ///  brings when the launch has none.
+    /// </param>
     /// <returns>Each card's slot and the arguments of its <see cref="Add"/>, in the order given.</returns>
-    /// <exception cref="ArgumentException">The option is not an array of objects with a slot.</exception>
-    internal static List<(int Slot, JsonObject Args)> LaunchCards(JsonObject args)
+    /// <exception cref="ArgumentException">
+    ///  The option is not an array of objects with a slot, or no card is left for the launch's printer.
+    /// </exception>
+    internal static List<(int Slot, JsonObject Args)> LaunchCards(JsonObject args, bool takesPrinter = false)
+    {
+        List<(int Slot, JsonObject Args)> cards = Listed(args);
+        if (takesPrinter && LaunchPrinter.IsWanted(args))
+        {
+            string printer = args.String("printer") ?? "";
+            if (PrinterModel.FindEpson(printer) is null)
+            {
+                throw new ArgumentException($"printer must be none, {PrinterModel.Ids(PrinterModel.Epsons)}.");
+            }
+
+            if (cards.Count == 0) { cards.Add((1, [])); }
+            JsonObject card = cards.Find(card => card.Args["printer"] is null).Args
+                ?? throw new ArgumentException("printer needs a Grappler+, and each of grapplerCards names its own.");
+
+            card["printer"] = printer;
+        }
+
+        // How the launch sets its printers up counts for each card's.
+        LaunchPrinter.Switches(args);
+        foreach ((_, JsonObject card) in cards)
+        {
+            foreach (string option in s_printerOptions) { card[option] = args[option]?.DeepClone(); }
+        }
+
+        return cards;
+    }
+
+    // The launch's grapplerCards, as copies.
+    private static List<(int Slot, JsonObject Args)> Listed(JsonObject args)
     {
         List<(int, JsonObject)> cards = [];
         if (args["grapplerCards"] is not { } option) { return cards; }
@@ -48,26 +96,70 @@ internal static class GrapplerCards
                 throw new ArgumentException("Each of grapplerCards needs a slot: a free slot, 1 to 7.");
             }
 
-            cards.Add((slot, card));
+            cards.Add((slot, (JsonObject)card.DeepClone()));
         }
 
         return cards;
     }
 
     /// <summary>
-    ///  Gets the kind of printer a card's arguments choose, an Epson unless they say.
+    ///  Gets the kind of printer a card's arguments choose: an Epson unless they say, and for the printers that can be
+    ///  connected.
     /// </summary>
     /// <param name="args">The arguments of <see cref="Add"/>.</param>
     /// <returns>The printer.</returns>
     /// <exception cref="ArgumentException">There is no such printer.</exception>
     internal static GrapplerPrinter Printer(JsonObject args)
     {
-        if (args.String("printer") is not { } name) { return GrapplerPrinter.Epson; }
+        if (args.String("printer") is not { } name || PrinterModel.FindEpson(name) is not null)
+        {
+            return GrapplerPrinter.Epson;
+        }
+
         int number = Array.IndexOf(s_printers, name);
         return number >= 0
             ? (GrapplerPrinter)number
-            : throw new ArgumentException($"A Grappler+'s printer is one of {string.Join(", ", s_printers)}, not {name}.");
+            : throw new ArgumentException(
+                $"A Grappler+'s printer is {PrinterModel.Ids(PrinterModel.Epsons)}, or, for a file alone, one of {string.Join(", ", s_printers)}, "
+                    + $"not {name}.");
     }
+
+    /// <summary>
+    ///  Gets what connects the printer that a card's arguments name. The firmware sends line feeds itself, so the
+    ///  printer's switch for them is off.
+    /// </summary>
+    /// <param name="args">The arguments of <see cref="Add"/>.</param>
+    /// <returns>What to do with the card's port, or null when they name only a kind of printer.</returns>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static Action<ParallelPort>? Connector(JsonObject args)
+    {
+        if (args.String("printer") is not { } name || PrinterModel.FindEpson(name) is not { } model) { return null; }
+        PrinterSwitches switches = LaunchPrinter.Switches(args);
+        return port => port.Connect(model.Connect(port, switches));
+    }
+
+    /// <summary>
+    ///  Gets the name a saved machine keeps a card by.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The name.</returns>
+    internal static string SavedName(Apple2GrapplerCard card) =>
+        PrinterModel.Of(card.Port.Printer) is { } model ? SavedName(model) : Saved;
+
+    /// <summary>
+    ///  Reads the name a saved machine keeps a card by.
+    /// </summary>
+    /// <param name="saved">The name, which can be another card's.</param>
+    /// <returns>The arguments of the card's <see cref="Add"/>, or null when it is no Grappler+.</returns>
+    internal static JsonObject? Restored(string? saved)
+    {
+        if (saved == Saved) { return []; }
+        return PrinterModel.Epsons.FirstOrDefault(model => SavedName(model) == saved) is { } model
+            ? new() { ["printer"] = model.Id }
+            : null;
+    }
+
+    private static string SavedName(PrinterModel model) => $"{Saved}{char.ToUpperInvariant(model.Id[0])}{model.Id[1..]}";
 
     /// <summary>
     ///  Reads the ROM dump that a card's arguments name.
@@ -93,6 +185,8 @@ internal static class GrapplerCards
     /// <returns>The row.</returns>
     internal static HardwareRow Row(Apple2GrapplerCard card, string note = "")
     {
+        EpsonPrinter? printer = card.Port.Printer as EpsonPrinter;
+        string kind = Name(card.Printer);
         const string Table = " Switches 2, 3 and 4 choose the printer: all on an Epson; 4 off a C.Itoh or NEC 8023; 3 off a Star; 3 and 4 "
             + "off an Anadex; 2 off an Okidata; 2 and 4 off an Apple Dot Matrix Printer; 2 and 3 off an Okidata 84; and all "
             + "off passes everything on, for a letter quality printer. The firmware reads them for each picture, and whether to pass everything on at PR#.";
@@ -100,8 +194,11 @@ internal static class GrapplerCards
         return new(
             $"slot{card.Slot}",
             $"Slot {card.Slot}",
-            $"Grappler+ for {Name(card.Printer)}",
-            "Orange Micro's parallel printer card. What it prints is held until Record names a file. "
+            printer is null
+                ? $"Grappler+ for {kind}"
+                : $"Grappler+ and {printer.Device.Info.Name}{(card.Printer == GrapplerPrinter.Epson ? "" : $", set for {kind}")}",
+            $"Orange Micro's parallel printer card{(printer is null ? "" : " and a printer on it")}. "
+                + $"{(printer is null ? "What it prints is held until Record names a file." : LaunchPrinter.PagesHeld)} "
                 + $"PR#{card.Slot} prints on it, and Control-I starts its commands, such as G for the hi-res screen. The "
                 + $"launch's grapplerCards installs it; Remove Card takes it out.{(note.Length == 0 ? "" : " ")}{note}",
             [card.Port.Device.Id],
@@ -114,7 +211,23 @@ internal static class GrapplerCards
                     "On, every byte goes to the printer with bit 7 clear. Off, the firmware chooses."),
                 new("switch2", "Switch 2", IsOn(card, 4), $"On or off.{Table}"),
                 new("switch3", "Switch 3", IsOn(card, 2), $"On or off.{Table}"),
-                new("switch4", "Switch 4", IsOn(card, 1), $"On or off.{Table}")
+                new("switch4", "Switch 4", IsOn(card, 1), $"On or off.{Table}"),
+                .. printer is null
+                    ? (HardwareSetting[])[]
+                    :
+                    [
+                        new(
+                            FullSpeed,
+                            "Print at full speed",
+                            printer.IsInstant,
+                            "On, the printer takes characters as fast as they come. Off, the Apple waits while it prints."),
+                        new(
+                            KeepsLines,
+                            "Word documents as printed",
+                            printer.KeepsLines,
+                            "On, every line of a Word document stays where it was printed. Off, lines that a program "
+                                + "wrapped are paragraphs again. It counts from the next file that Record names.")
+                    ]
             ]);
     }
 
@@ -132,6 +245,19 @@ internal static class GrapplerCards
         {
             card.SevenBits = on;
             return;
+        }
+
+        if (card.Port.Printer is EpsonPrinter printer)
+        {
+            switch (setting)
+            {
+                case FullSpeed:
+                    printer.IsInstant = on;
+                    return;
+                case KeepsLines:
+                    printer.KeepsLines = on;
+                    return;
+            }
         }
 
         int bit = setting switch

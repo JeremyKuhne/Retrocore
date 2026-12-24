@@ -88,17 +88,17 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     public OutputDevice Device { get; }
 
     /// <summary>
-    ///  Gets whether it prints as fast as characters come, and not at its own speed.
+    ///  Gets or sets whether it prints as fast as characters come, and not at its own speed.
     /// </summary>
-    public bool IsInstant { get; init; }
+    public bool IsInstant { get; set; }
 
     /// <summary>
-    ///  Gets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
+    ///  Gets or sets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
     /// </summary>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };
-        init => _job?.KeepsLines = value;
+        set => _job?.KeepsLines = value;
     }
 
     /// <inheritdoc/>

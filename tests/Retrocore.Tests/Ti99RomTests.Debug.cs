@@ -56,9 +56,9 @@ public partial class Ti99RomTests
         """;
 
     // TI BASIC's program with its console, as the debugger sees them.
-    private static (Ti99Machine Machine, Ti99DebugTarget Target, BasicRom Rom) Debugged()
+    private static (Ti99Machine Machine, Ti99DebugTarget Target, BasicRom Rom) Debugged(string model = "99-4a")
     {
-        Ti99DebugTarget target = Launch([]);
+        Ti99DebugTarget target = Launch(new() { ["model"] = model }, model == "99-4" ? s_original : null);
         target.AddSdkModules(new(), Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99"));
         target.HasBasicSource.Should().BeTrue("the SDK's sources assemble to the console's ROMs");
         Go(target, 4 * Second);
@@ -69,6 +69,9 @@ public partial class Ti99RomTests
         Until(target, () => target.BasicRom is { } rom && Place(target) == rom.Prompt);
         target.Basic.Should().BeSameAs(TiBasicDialect.Instance);
         target.BasicInDirectMode.Should().BeTrue();
+
+        // The menu's 1 comes up: the 99/4 takes a 1 typed before that for the same one.
+        Go(target, Second / 4);
         return (target.Machine, target, target.BasicRom ?? throw new AssertFailedException("hooks"));
     }
 
@@ -76,10 +79,13 @@ public partial class Ti99RomTests
     ///  Each statement of a running program starts with its line and the address of its first token, which are where
     ///  the program's text has them; a typed statement is direct, and so is the prompt after the program.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void StatementsStartWithTheirLines()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void StatementsStartWithTheirLines(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged(model);
         Type(machine, "10 A=1\r20 PRINT A\r30 A=A+1\r");
         Press(machine, "B=5\r");
         Until(target, () => target.BasicStatementStart((ushort)target.ProgramCounter) is not null);
@@ -166,10 +172,13 @@ public partial class Ti99RomTests
     ///  STOP and END stop at their own statement, a BREAK's line and CLEAR where TI BASIC shows * BREAKPOINT, and
     ///  CONTINUE goes on from there.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void StopsAreSeenOnTheirLines()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void StopsAreSeenOnTheirLines(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged(model);
         Type(machine, "10 A=1\r20 BREAK\r30 STOP\r");
         Press(machine, "RUN\r");
         Stop().Should().Be((BasicRom.Breakpoint, 20));
@@ -201,10 +210,13 @@ public partial class Ti99RomTests
     ///  GOSUBs are on the value stack between the FOR loops, most recent first, each with its line's place; the loops
     ///  have their limits, steps and lines.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void GosubsAndLoopsAreFoundOnTheValueStack()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void GosubsAndLoopsAreFoundOnTheValueStack(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged(model);
         Type(machine, "10 FOR I=1 TO 5 STEP 2\r20 GOSUB 100\r30 NEXT I\r40 END\r");
         Type(machine, "100 FOR J=10 TO 1 STEP -1\r110 GOSUB 200\r120 NEXT J\r130 RETURN\r200 K=J\r210 RETURN\r");
         Press(machine, "RUN\r");
@@ -224,10 +236,13 @@ public partial class Ti99RomTests
     /// <summary>
     ///  Moving to another statement goes on from there, as a GOTO would.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void StatementsMove()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void StatementsMove(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, BasicRom rom) = Debugged(model);
         Type(machine, "10 PRINT \"TEN\"\r20 PRINT \"TWENTY\"\r30 PRINT \"THIRTY\"\r40 PRINT \"FORTY\"\r");
         Type(machine, "CALL CLEAR\r");
         Go(target, Second);
@@ -245,10 +260,13 @@ public partial class Ti99RomTests
     ///  The variables, arrays and functions are the symbols RUN made, and what is written there is what the program
     ///  then has: numbers, strings in new places, and so many strings that the space for them is collected.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void VariablesAreTheSymbols()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void VariablesAreTheSymbols(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged(model);
         Type(machine, "10 OPTION BASE 1\r20 DEF F(X)=X+A\r30 DIM D(3),E$(2,3)\r40 A=-1.5\r50 C$=\"HI\"\r60 D(2)=9\r");
         Type(machine, "70 E$(1,3)=\"X\"\r80 E$(2,1)=\"Y\"\r90 PRINT C$;A;E$(2,1);D(3)\r100 C$=C$&E$(1,3)\r110 END\r");
         Press(machine, "RUN\r");
@@ -295,10 +313,13 @@ public partial class Ti99RomTests
     /// <summary>
     ///  The debugger's numbers are TI BASIC's: STR$ writes what it writes, and VAL makes the bytes it makes of that.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void NumbersConvertAsTiBasicDoes()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void NumbersConvertAsTiBasicDoes(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged(model);
         List<double> values =
         [
             0, 1, -1, 10, 99, 100, 1234567890, 9999999999, 12345678901, 1E10, 1E127, -9.9999999999999E127, 1E-128,
@@ -374,10 +395,13 @@ public partial class Ti99RomTests
     /// <summary>
     ///  Expressions have the values TI BASIC gives them.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
-    public void ExpressionsHaveTiBasicsValues()
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
+    public void ExpressionsHaveTiBasicsValues(string model)
     {
-        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged();
+        (Ti99Machine machine, Ti99DebugTarget target, _) = Debugged(model);
         string[] expressions = [.. s_numberExpressions.Select(number => $"STR$({number})"), .. s_textExpressions];
         IEnumerable<string> assignments = expressions.Select((text, index) => $"{1000 + index} R$={text}");
         Load(machine, string.Join('\n', [ExpressionSetup, .. assignments, "9999 END\n"]));
@@ -429,12 +453,15 @@ public partial class Ti99RomTests
     }
 
     /// <summary>
-    ///  A TI BASIC file launched on the TI-99/4A stops at a breakpoint on its line, with the BASIC thread's frame and
-    ///  variables there, steps to the next line, and stops at an error with TI BASIC's message.
+    ///  A TI BASIC file launched on the TI-99/4A or the 99/4 stops at a breakpoint on its line, with the BASIC
+    ///  thread's frame and variables there, steps to the next line, and stops at an error with TI BASIC's message.
     /// </summary>
+    /// <param name="model">The console.</param>
     [TestMethod]
+    [DataRow("99-4a")]
+    [DataRow("99-4")]
     [Timeout(300000)]
-    public void LaunchedFileStopsAtItsBreakpointsAndErrors()
+    public void LaunchedFileStopsAtItsBreakpointsAndErrors(string model)
     {
         string program = Path.Join(
             Path.GetTempPath(),
@@ -451,6 +478,7 @@ public partial class Ti99RomTests
             client.Request("launch", new()
             {
                 ["machine"] = "ti99-4a",
+                ["model"] = model,
                 ["roms"] = "sdk",
                 ["basic"] = program,
                 ["stopOnEntry"] = false,

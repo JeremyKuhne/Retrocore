@@ -542,7 +542,7 @@ internal sealed class MainWindow : Window
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
-        MachinePicker.Show(_overlay, title, current, recent, _session.NeedsRoms);
+        MachinePicker.Show(_overlay, title, current, recent);
 
     /// <summary>
     ///  Asks a question in a modal dialog.
@@ -1136,7 +1136,7 @@ internal sealed class MainWindow : Window
         }
     }
 
-    // The folders of the ROM files the SDK can't build, and which machines need them.
+    // The folders of ROM files to use in place of the SDK's, and which machines can.
     private StackPanel RomSettings()
     {
         TextBlock note = Options.Note("");
@@ -1150,18 +1150,18 @@ internal sealed class MainWindow : Window
         StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
         Show();
 
-        // Again each time the settings are shown, as New Machine can add a folder too.
+        // Again each time the settings are shown, as a folder can have gone since.
         roms.AttachedToVisualTree += (_, _) => Show();
         return roms;
 
         void Show()
         {
             IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with ROMs for most machines. For the rest, " + folders.Count switch
+            note.Text = "Retrocore comes with ROMs for every machine. " + folders.Count switch
             {
-                0 => "add a folder that has their ROM files.",
-                1 => "it looks for ROM files in this folder.",
-                _ => "it looks for ROM files in these folders, in order, and uses the first that has them.",
+                0 => "To use a TI-99/4's original ROM files instead, add a folder that has them.",
+                1 => "The TI-99/4 uses the original ROM files in this folder instead.",
+                _ => "The TI-99/4 uses original ROM files instead, from the first of these folders that has them.",
             };
 
             list.Show([.. folders.Select(folder => Directory.Exists(folder)

@@ -10,4 +10,7 @@ namespace Retrocore.Hosting;
 /// <param name="FeedsAfterReturn">Whether it feeds the paper after each carriage return.</param>
 /// <param name="IsInstant">Whether it prints as fast as characters come.</param>
 /// <param name="KeepsLines">Whether its Word documents have every line where it was printed.</param>
-internal readonly record struct PrinterSwitches(bool FeedsAfterReturn, bool IsInstant, bool KeepsLines);
+/// <param name="Density">
+///  How many characters it prints to the inch, for a printer that has a knob for it (<see cref="LaunchPrinter.Density"/>).
+/// </param>
+internal readonly record struct PrinterSwitches(bool FeedsAfterReturn, bool IsInstant, bool KeepsLines, double Density);

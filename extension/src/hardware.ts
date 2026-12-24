@@ -102,6 +102,10 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
+        args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },
@@ -185,7 +189,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "superSerialCards"
+    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards"
 ] as const;
 
 /**

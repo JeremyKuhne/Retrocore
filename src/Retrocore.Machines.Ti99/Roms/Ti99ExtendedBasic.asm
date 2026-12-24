@@ -3574,7 +3574,7 @@ VdpRegisters:
     Kinds:
     CASE @EntryKind
     BR OneEntry
-    BR ThreeEntries
+    BR FourEntries
     BR DropFunction
     BR DropError
     BR TwoEntries
@@ -3586,7 +3586,7 @@ VdpRegisters:
     DSUB 8,@Fac+8
     BR Next
 
-    ThreeEntries:
+    FourEntries:
     DSUB 16,@Fac+8
 
     TwoEntries:
@@ -5518,7 +5518,7 @@ VdpRegisters:
 
 ;; Checks if the next token at <DataPointer> is DATA, and goes past it.
 ;; Out: condition = clear when it is, and set when not
-;; Entry: FindStatement = the same for the token in $4A
+;; Entry: FindStatement = the same for the token in <ValueType>
 .proc FindDataStatement
     ItemToken = $01
 
@@ -5568,7 +5568,7 @@ VdpRegisters:
     CALL StartProgramFile
     XML GET_TOKEN
 
-    ; All the memory after the block takes the file, over the old program.
+    ; The VDP RAM from the block's end up takes the file, over a program that is there.
     DST @FileBlock,@HeaderPlace
     DADD RAM(FILE_OFFSET(FileBlock)),@HeaderPlace
     DADD 10,@HeaderPlace

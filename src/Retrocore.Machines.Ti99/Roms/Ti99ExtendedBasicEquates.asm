@@ -353,7 +353,7 @@ TYPE_LOOP = $67
 TYPE_PARAMETER = $68
 TYPE_ERROR = $69
 TYPE_SUBPROGRAM = $6A
-;; The same entry before the parameter has its value.
+;; The entry of <TYPE_PARAMETER> before the parameter has its symbol.
 TYPE_FUNCTION = $70
 
 ;; For a string's address when it belongs to no variable.

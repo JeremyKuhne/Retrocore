@@ -2881,7 +2881,7 @@
               },
               "tiExtendedBasic": {
                 "type": "boolean",
-                "description": "TI-99/4A: the TI Extended BASIC cartridge (version 110), the SDK's build of it, unless cartridge or cartridgeGroms gives another. Without the option, a basic that names TI Extended BASIC puts it in, except with roms as dumps, where setting the option to true is an error."
+                "description": "TI-99/4A: the TI Extended BASIC cartridge (version 110), the SDK's build of it, unless cartridge or cartridgeGroms gives another. Without the option, a basic that names TI Extended BASIC puts it in. With roms as dumps, a basic puts none in, and the option needs a dump as cartridge."
               },
               "memoryExpander": {
                 "type": "boolean",

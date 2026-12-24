@@ -150,10 +150,10 @@ every other name is this source's own.
    unchecked, as they leave something on the stack or go on into a program or a package. The drivers, the SCSI Manager
    and the Time Manager run from the machine's start on, with a disk whose first block only holds the machine there
    (`DriversKeepWhatTheirSourceSays`): tasks run at their times, sounds of the three kinds play, bytes go through both
-   serial ports, a SCSI disk is written and read, and a disk is formatted, verified, written, read and compared. Five
-   of the disk driver's and the SCSI Manager's routines run unchecked, as they wait with a timer's interrupt or go back
-   to another place than they were called from, and eleven don't run: three that nothing calls, the printer's, which
-   need a printer's file, the two that give the cache back, and those for a Hard Disk 20. The packages' arithmetic is
+   serial ports, a SCSI disk and a Hard Disk 20 are written and read, and a floppy disk is formatted, verified, written,
+   read and compared. Five of the disk driver's and the SCSI Manager's routines run unchecked, as they wait with a
+   timer's interrupt or go back to another place than they were called from, and eight don't run: three that nothing
+   calls, the printer's, which need a printer's file, and the two that give the cache back. The packages' arithmetic is
    compared with .NET's (`MacPlusRomSourceNumberTests`): sums, products, quotients, roots, remainders, comparisons and
    conversions, the flags that they raise, logarithms, powers and angles, and numbers written as text and read back.
    **AppleTalk is only checked by its bytes and by reading**, as this project's serial chip has no SDLC.

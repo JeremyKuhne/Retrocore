@@ -99,6 +99,8 @@ public sealed class MacPlusRomSourceManagerTests
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.External.Insert((DiskCopyImage)machine.Bus.Drives.External.CreateBlank("800K", size: null));
         machine.Bus.HardDisks[0].Mount(machine.Bus.HardDisks[0].CreateBlank("MB", 1), "disk.hda", "HDA");
+        MacHardDisk20Slot hardDisk = machine.Bus.Drives.HardDisks[0];
+        hardDisk.Insert((MemoryBlockDevice)hardDisk.CreateBlank("MB", 1));
         checker.RunFor(6 * MacintoshMachine.ClocksPerSecond);
         MacManagerCalls calls = new(machine, checker);
         checker.Step();
@@ -106,15 +108,15 @@ public sealed class MacPlusRomSourceManagerTests
         calls.UseSound();
         calls.UseSerialPorts();
         calls.UseScsi(id: 0);
+        calls.UseHardDisk(drive: 3, (uint)hardDisk.BlockCount);
         calls.UseDisks();
         checker.Unfinished.Distinct().Should().BeEmpty();
 
-        // Nothing calls the first three. The printer's need a System file with a printer's driver, the cache is only
-        // given back when memory runs out, and the last three need a Hard Disk 20.
+        // Nothing calls the first three. The printer's need a System file with a printer's driver, and the cache is only
+        // given back when memory runs out.
         names.Except(checker.Returned).Should().BeEquivalentTo(
             "ScsiInstall", "GetControlLines", "WaitForFree",
             "UseVolume", "UseVolume::SetFirst", "FindPrinterEntry",
-            "GiveCacheBack", "FreeCache",
-            "PrepareTransfer", "ReceiveMessage", "SendMessage");
+            "GiveCacheBack", "FreeCache");
     }
 }

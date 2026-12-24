@@ -590,6 +590,24 @@ internal sealed partial class MacDebugTarget
                     + "the session ends.")
         ];
 
+        IReadOnlyList<MacHardDisk20Slot> hd20Disks = drives.HardDisks;
+        if (hd20Disks.Count != 0)
+        {
+            int disks = hd20Disks.Count(disk => disk.Disk is not null);
+            string startup = _machine.Model.RomSize == MacModel.Mac512K.RomSize
+                ? "The machine starts from Apple's Hard Disk 20 Startup floppy disk, which has its driver, and goes on "
+                    + "from it."
+                : "The ROM starts from one when no floppy disk is in.";
+
+            rows.Insert(rows.FindIndex(row => row.Id == "disk") + 1, new(
+                "hd20Disk",
+                "Hard Disk 20",
+                disks == 0 ? "none" : $"{disks}",
+                "The launch's hd20Disks option: images of the volumes' 512-byte blocks alone, on the external drive "
+                    + $"port before any floppy drive there. {startup}",
+                [.. hd20Disks.Select(disk => disk.Id)]));
+        }
+
         if (hasScsi)
         {
             int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);

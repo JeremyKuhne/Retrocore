@@ -288,6 +288,8 @@ public sealed class MacSeRomSourceTests
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.External.Insert((DiskCopyImage)machine.Bus.Drives.External.CreateBlank("800K", size: null));
         machine.Bus.HardDisks[0].Mount(machine.Bus.HardDisks[0].CreateBlank("MB", 1), "disk.hda", "HDA");
+        MacHardDisk20Slot hardDisk = machine.Bus.Drives.HardDisks[0];
+        hardDisk.Insert((MemoryBlockDevice)hardDisk.CreateBlank("MB", 1));
         checker.RunFor(10 * MacintoshMachine.ClocksPerSecond);
         RunToProgram(machine, checker);
         MacManagerCalls calls = new(machine, checker);
@@ -296,16 +298,16 @@ public sealed class MacSeRomSourceTests
         calls.UseSound();
         calls.UseSerialPorts();
         calls.UseScsi(id: 0);
+        calls.UseHardDisk(drive: 4, (uint)hardDisk.BlockCount);
         calls.UseDisks();
         checker.Unfinished.Should().BeEmpty();
 
         // Nothing calls WaitForFree, nor PointToDrive by its first entry. Nothing sends a message or ends a command early
         // here, or asks the disk's driver to give its cache back. Only the drives of a single side have their speed
-        // measured, and the last three need a Hard Disk 20.
+        // measured.
         names.Except(checker.Returned).Should().BeEquivalentTo(
             "SendScsiMessage", "WaitForFree", "SkipToPhase",
-            "FreeCache", "PointToDrive", "MeasureSpeed", "WaitPulse",
-            "PrepareTransfer", "ReceiveMessage", "SendMessage");
+            "FreeCache", "PointToDrive", "MeasureSpeed", "WaitPulse");
     }
 
     private static AssemblyResult Rom => MacRomSources.Assembled("macse");

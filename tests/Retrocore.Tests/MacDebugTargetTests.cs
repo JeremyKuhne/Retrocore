@@ -75,15 +75,17 @@ public sealed class MacDebugTargetTests
             target.ContractModel.Should().Be(name);
             target.Machine.Bus.Ram.Length.Should().Be(kilobytes * 1024);
             bool hasScsi = id is "macplus" or "macse";
-            string[] rows = hasScsi
-                ? ["model", "rom", "memory", "chips", "sound", "disk", "hardDisk", "serial", "printer", "parameterMemory"]
-                : ["model", "rom", "memory", "chips", "sound", "disk", "serial", "printer", "parameterMemory"];
+            string[] hardDisks = hasScsi ? ["hardDisk", "hd20Disk"] : id == "mac512k" ? ["hd20Disk"] : [];
+            string[] rows =
+            [
+                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "parameterMemory"
+            ];
 
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Hardware()[2].Value.Should().Be($"{kilobytes} KB");
             target.Devices.Installed.Should().HaveCount(
-                hasScsi ? 4 : 3,
-                "the internal drive and the two ports, and the Plus's and the SE's place for a hard disk");
+                3 + hardDisks.Length,
+                "the internal drive, the two ports, and a place for a hard disk on each port that takes them");
 
             target.MachineState().String("machine").Should().Be(id);
             ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
@@ -565,6 +567,58 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
+    ///  <c>hd20Disks</c> connects Hard Disk 20s to the external drive port, in their order there; the media request takes
+    ///  them by it, and a model takes no more than its driver looks for.
+    /// </summary>
+    [TestMethod]
+    public void Hd20DisksGoOnTheDrivePort()
+    {
+        string folder = RomFolder();
+        string first = Path.Join(folder, "first.img"), second = Path.Join(folder, "second.hda");
+        try
+        {
+            File.WriteAllBytes(first, new byte[8 * 512]);
+            File.WriteAllBytes(second, new byte[16 * 512]);
+            JsonObject args = new()
+            {
+                ["machine"] = "mac512k",
+                ["romDirectory"] = folder,
+                ["hd20Disks"] = new JsonArray(null, first, null)
+            };
+
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            IReadOnlyList<MacHardDisk20Slot> places = target.Machine.Bus.Drives.HardDisks;
+            places.Select(place => place.BlockCount).Should().Equal(0, 8, 0);
+            target.InstalledDevices.Select(device => device.Id).Should().ContainInOrder("hd20-0", "hd20-1", "hd20-2");
+            HardwareRow row = target.Hardware().Single(row => row.Id == "hd20Disk");
+            row.Value.Should().Be("1");
+            row.Devices.Should().Equal("hd20-0", "hd20-1", "hd20-2");
+
+            JsonObject insert = new()
+            {
+                ["device"] = "hd20Disk",
+                ["drive"] = 2,
+                ["action"] = "insert",
+                ["path"] = second
+            };
+
+            JsonNode?[] states = [.. target.Requests["retro/media"](insert).Array("hd20Disks") ?? []];
+            states.Select(state => state.Bool("mounted")).Should().Equal(false, true, true);
+            places[2].BlockCount.Should().Be(16);
+
+            Action launch = () => MacDebugTarget.Launch(args);
+            args["machine"] = "macse";
+            launch.Should().Throw<ArgumentException>().WithMessage("*takes 2 Hard Disk 20s.");
+            args["machine"] = "mac128k";
+            launch.Should().Throw<ArgumentException>().WithMessage("The Macintosh 128K takes no Hard Disk 20*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch has the places on the SCSI port that its saved machine's media go in, whatever its own option gives.
     /// </summary>
     [TestMethod]
@@ -583,6 +637,14 @@ public sealed class MacDebugTargetTests
         LaunchMedia.WithSaved(one, saved)["hardDisks"]?.ToJsonString().Should().Be("[\"a.img\",null,null]");
         saved["media"]?.AsObject().Remove("scsi2");
         LaunchMedia.WithSaved(bare, saved).Should().BeSameAs(bare);
+
+        // The Hard Disk 20s' places are in an option of their own.
+        saved["media"]?["hd20-1"] = new JsonObject { ["path"] = "/disk.img" };
+        JsonObject both = LaunchMedia.WithSaved(one, saved);
+        both["hd20Disks"]?.ToJsonString().Should().Be("[null,null]");
+        both["hardDisks"]?.ToJsonString().Should().Be("[\"a.img\"]");
+        JsonObject small = new() { ["machine"] = "mac512k" };
+        LaunchMedia.WithSaved(small, saved)["hd20Disks"]?.ToJsonString().Should().Be("[null,null]");
     }
 
     /// <summary>

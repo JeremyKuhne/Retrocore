@@ -8,7 +8,8 @@ on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop B
 inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
 and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
 dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SE from a
-SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not modeled.
+SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers launching them, what debugging them
+shows and what is not modeled.
 [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
@@ -41,6 +42,7 @@ always.
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
+| `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
@@ -99,6 +101,23 @@ alone doesn't start. With no floppy disk in, the ROM starts from the first hard 
 Apple HD SC Setup, on the System 6 Utilities disks, initializes it: the drive answers as a Seagate ST225N, one of
 the drives that the program knows. Connect the disk before the Macintosh starts, as with a real one: the ROM looks for
 disks only then.
+
+### Hard Disk 20
+
+Apple's first hard disk for the Macintosh, of 1985, goes on the external drive port, where more of them and the external
+floppy drive can follow it. Its image is a volume alone, from its boot blocks on, without the driver and the partitions
+of a SCSI disk's.
+
+- **The 512K enhanced, the Plus and the SE** have its driver in their ROMs, and start from it with no floppy disk in.
+- **The 512K** needs Apple's Hard Disk 20 Startup floppy disk each time it starts: it loads the driver, comes out, and
+  the Macintosh goes on from the hard disk when that has a System Folder. The 128K doesn't take the disk.
+
+**New Blank Image...** on the disk's row makes an empty one, of 20 MB or any whole number of megabytes up to 256.
+Connect it before the Macintosh starts, and the Finder asks to initialize it some seconds after its desktop appears;
+then drag a System Folder to it. The image has no place for the 20 bytes of tags that a block has on the real disk: reads give 0s.
+
+The disk passes Apple's Hard Disk 20 Test, which is on the startup disk. The commands that only ask about the mechanism,
+or adjust it, get the answer that all is well.
 
 ## Printing
 

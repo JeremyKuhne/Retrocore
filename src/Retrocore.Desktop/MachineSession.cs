@@ -1479,20 +1479,23 @@ internal sealed class MachineSession : DisposableBase
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
     /// <summary>
-    ///  Gets the folder new machines are kept in, by its <c>Machines</c>.
+    ///  Gets the folder new machines are kept in, each in a folder of its own.
     /// </summary>
-    internal string DataFolder
+    internal string MachinesFolder
     {
         get
         {
+            string folder = Places.DataFolder;
             try
             {
-                return Path.GetFullPath(Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
+                folder = Places.DefaultDataFolder(Locations.Load(Places.LocationsFile));
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return Path.GetFullPath(Places.DataFolder);
+                // The usual place, when the file that names another can't be read.
             }
+
+            return Path.GetFullPath(Path.Join(folder, "Machines"));
         }
     }
 

@@ -16,6 +16,17 @@ internal static class MachineRoms
     private static readonly string[] s_unbuilt = ["atariste", "megaste", "macsefdhd", "ti99-4"];
 
     /// <summary>
+    ///  Gets the machines' names, for a sentence.
+    /// </summary>
+    /// <param name="last">The word before the last, <c>and</c> or <c>or</c>.</param>
+    /// <returns>The names, such as <c>Atari STE, Atari Mega STE and TI-99/4</c>.</returns>
+    internal static string Machines(string last)
+    {
+        string[] names = [.. MachineCatalog.Machines.Where(IsUnbuilt).Select(machine => machine.Label)];
+        return $"{string.Join(", ", names[..^1])} {last} {names[^1]}";
+    }
+
+    /// <summary>
     ///  Gets whether a machine's ROMs are ones the SDK can't build.
     /// </summary>
     /// <param name="machine">The machine.</param>

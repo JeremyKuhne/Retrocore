@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace Retrocore.Desktop;
 
@@ -19,6 +20,8 @@ internal static class Options
     ///  The drop-downs' and sliders' width, the same in every row so the column lines up.
     /// </summary>
     internal const double Width = 200;
+
+    private const double LabelWidth = 90;
 
     /// <summary>
     ///  Makes a drop-down.
@@ -64,10 +67,67 @@ internal static class Options
         Grid.SetColumn(control, 1);
         return new Grid
         {
-            ColumnDefinitions = [new ColumnDefinition(new GridLength(90)), new ColumnDefinition(GridLength.Star)],
+            ColumnDefinitions = [new ColumnDefinition(new GridLength(LabelWidth)), new ColumnDefinition(GridLength.Star)],
             Margin = new Thickness(20, 3, 12, 3),
             MinHeight = 26,
             Children = { label, control },
         };
     }
+
+    /// <summary>
+    ///  Makes a line of small text under a row's control, about it.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The line.</returns>
+    internal static TextBlock Hint(string text) => Small(text, new Thickness(20 + LabelWidth, 0, 12, 4), Width);
+
+    /// <summary>
+    ///  Makes a sentence or two on what a section's settings are for.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text, wrapped so the pane is no wider for it.</returns>
+    internal static TextBlock Note(string text) => Small(text, new Thickness(20, 2, 12, 4), LabelWidth + Width);
+
+    /// <summary>
+    ///  Makes a folder's path, cut in the middle where it is long, with all of it in its tooltip.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path.</returns>
+    internal static TextBlock Path(string path)
+    {
+        TextBlock text = Small(path, new Thickness(20, 2, 12, 4), LabelWidth + Width);
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.TextTrimming = TextTrimming.PathSegmentEllipsis;
+        text.Opacity = 1;
+        ToolTip.SetTip(text, path);
+        return text;
+    }
+
+    /// <summary>
+    ///  Makes a button that stands under a section's text.
+    /// </summary>
+    /// <param name="label">Its label.</param>
+    /// <param name="tooltip">What it does.</param>
+    /// <returns>The button.</returns>
+    internal static FlatButton Button(string label, string tooltip)
+    {
+        FlatButton button = FlatButton.Text(label, primary: false, tooltip);
+        button.MinWidth = 0;
+        button.Focusable = true;
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(20, 4, 12, 4);
+        return button;
+    }
+
+    private static TextBlock Small(string text, Thickness margin, double width) => new TextBlock
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        FontSize = 12,
+        Opacity = 0.7,
+        MaxWidth = width,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = margin,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 }

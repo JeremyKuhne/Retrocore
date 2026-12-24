@@ -320,7 +320,7 @@ internal sealed partial class MachinePane
     {
         IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Add a Folder of ROM Files",
+            Title = "Choose a Folder with ROM Files",
             AllowMultiple = false,
         });
 
@@ -328,11 +328,11 @@ internal sealed partial class MachinePane
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
         if (found.Count == 0)
         {
-            _window.Notify($"{folder} has no ROM files that a machine here needs.", "warning");
+            _window.Notify($"{folder} doesn't have the ROM files of the {MachineRoms.Machines("or")}.", "warning");
             return false;
         }
 
-        _window.Notify($"Found the ROM files for {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        _window.Notify($"Added {folder}. It has the ROM files of the {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
         return true;
     }
 

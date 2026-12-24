@@ -907,6 +907,7 @@ internal sealed class MainWindow : Window
 
         AutomationProperties.SetName(zoom, "Zoom");
         appearance.Children.Add(Options.Row("Zoom", zoom));
+        appearance.Children.Add(Options.Hint("Ctrl+Mouse Wheel also zooms."));
 
         TextBlock opacityText = new TextBlock
         {
@@ -944,15 +945,6 @@ internal sealed class MainWindow : Window
             new StackPanel { Orientation = Orientation.Horizontal, Children = { opacity, opacityText } },
             "Side pane background opacity"));
 
-        appearance.Children.Add(new TextBlock
-        {
-            Text = "Ctrl+Mouse Wheel also zooms.",
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 12,
-            Opacity = 0.7,
-            Margin = new Thickness(20, 4, 12, 4),
-        }.Themed(TextBlock.ForegroundProperty, Palette.Text));
-
         return new ScrollViewer
         {
             Content = new StackPanel
@@ -962,7 +954,8 @@ internal sealed class MainWindow : Window
                     new ViewSection("Appearance", appearance),
                     new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
-                    new ViewSection("Folders", FolderSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Saved Machines", SavedMachineSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -1021,38 +1014,44 @@ internal sealed class MainWindow : Window
         return input;
     }
 
-    // Where the machines are kept, and the folders the ROM files the SDK can't build come from.
-    private StackPanel FolderSettings()
+    // Where the machines the person saves are, and a way to get to them.
+    private StackPanel SavedMachineSettings()
     {
-        StackPanel folders = new() { Margin = new Thickness(0, 2, 0, 8) };
+        FlatButton open = Options.Button("Open Folder", "Show the saved machines in the system's file manager");
+        open.Click += (_, _) => _ = OpenFolder(_session.MachinesFolder);
+        return new StackPanel
+        {
+            Margin = new Thickness(0, 2, 0, 8),
+            Children =
+            {
+                Options.Note("Each machine you save has a folder here, with its disks and tapes:"),
+                Options.Path(_session.MachinesFolder),
+                open,
+            },
+        };
+    }
+
+    // The folders of the ROM files the SDK can't build, and which machines need them.
+    private StackPanel RomSettings()
+    {
+        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8) };
         Show();
 
         // Again each time the settings are shown, as New Machine can add a folder too.
-        folders.AttachedToVisualTree += (_, _) => Show();
-        return folders;
+        roms.AttachedToVisualTree += (_, _) => Show();
+        return roms;
 
         void Show()
         {
-            folders.Children.Clear();
-            FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
-            open.MinWidth = 0;
-            open.Focusable = true;
-            open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
-            folders.Children.Add(Options.Row("Machines", open));
-            folders.Children.Add(Folder(_session.DataFolder));
+            roms.Children.Clear();
+            bool any = _session.RomFolders.Count != 0;
+            roms.Children.Add(Options.Note(
+                $"The {MachineRoms.Machines("and")} need ROM files that Retrocore can't include. {(any ? "It looks for them in:" : "Add the folder you have them in.")}"));
 
-            FlatButton add = FlatButton.Text("Add Folder...", primary: false, "Add a folder of ROM files, for the machines that need them");
-            add.MinWidth = 0;
-            add.Focusable = true;
-            add.Click += async (_, _) =>
-            {
-                if (await _machinePane.AddRomFolder()) { Show(); }
-            };
-
-            folders.Children.Add(Options.Row("ROM files", add));
             foreach (string folder in _session.RomFolders)
             {
-                FlatButton remove = FlatButton.Icon("close", $"Stop using {folder}");
+                FlatButton remove = FlatButton.Icon("close", $"Stop looking in {folder}");
+                remove.VerticalAlignment = VerticalAlignment.Top;
                 remove.Click += (_, _) =>
                 {
                     _session.RemoveRomFolder(folder);
@@ -1061,29 +1060,17 @@ internal sealed class MainWindow : Window
 
                 DockPanel row = new();
                 DockPanel.SetDock(remove, Dock.Right);
-                row.Children.AddRange([remove, Folder(folder)]);
-                folders.Children.Add(row);
+                row.Children.AddRange([remove, Options.Path(folder)]);
+                roms.Children.Add(row);
             }
-        }
 
-        static TextBlock Folder(string path)
-        {
-            TextBlock text = new TextBlock
+            FlatButton add = Options.Button("Add ROM Folder...", "Choose a folder that has these machines' ROM files. Nothing is copied from it.");
+            add.Click += async (_, _) =>
             {
-                Text = path,
-                FontSize = 12,
-                Opacity = 0.7,
-                TextTrimming = TextTrimming.PathSegmentEllipsis,
-                HorizontalAlignment = HorizontalAlignment.Left,
+                if (await _machinePane.AddRomFolder()) { Show(); }
+            };
 
-                // The pane is as wide as its contents ask for, which a long path would make too wide.
-                MaxWidth = 300,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(20, 0, 12, 4),
-            }.Themed(TextBlock.ForegroundProperty, Palette.Text);
-
-            ToolTip.SetTip(text, path);
-            return text;
+            roms.Children.Add(add);
         }
     }
 

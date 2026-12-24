@@ -61,8 +61,8 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     /// <inheritdoc/>
     public virtual bool CanSeparate(string path)
     {
-        MediaFile file = Files.List()[Files.Require(path)];
-        return !file.Locked && file.Problem is null;
+        MediaFile file = Files.All[Files.Require(path)];
+        return !file.Locked && !file.IsDirectory && file.Problem is null;
     }
 
     /// <inheritdoc/>
@@ -148,5 +148,5 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     ///  Gets each file's path, as a map's builder takes it.
     /// </summary>
     /// <returns>The paths, in the files' order.</returns>
-    protected IReadOnlyList<IReadOnlyList<string>> Paths() => [.. Files.List().Select(file => (IReadOnlyList<string>)[file.Path])];
+    protected IReadOnlyList<IReadOnlyList<string>> Paths() => [.. Files.All.Select(file => (IReadOnlyList<string>)[file.Path])];
 }

@@ -49,7 +49,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "apple2" => ["dos33", "prodos", "pascal", "cpm-softcard"],
             "apple2gs" => ["prodos", "dos33", "pascal"],
             "apple3" => ["prodos", "pascal"],
-            "atari800" => info.Controller.Contains("1050", StringComparison.Ordinal) ? ["atari", "atari-enhanced"] : ["atari"],
+            "atari800" => info.Controller.Contains("1050", StringComparison.Ordinal)
+                ? ["atari", "atari-enhanced", "mydos", "mydos-enhanced"]
+                : ["atari", "mydos"],
             "atarist" => ["atarist", "atarist-360"],
             "bbc" => ["acorn"],
             "coco" => ["rsdos"],
@@ -66,8 +68,12 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "trs80-model100" => ["tpdd", "tpdd2"],
 
             // LDOS's disks are double density, which a Model I reads only with a doubler.
-            "trs80-model1" => info.Controller.Contains("doubler", StringComparison.Ordinal) ? ["ldos"] : [],
-            "trs80-model3" => model is "4" or "4p" ? ["lsdos", "trsdos6", "ldos", "cpm-model4"] : ["ldos"],
+            "trs80-model1" => info.Controller.Contains("doubler", StringComparison.Ordinal) ? ["ldos", "ldos-360", "ldos-720"] : [],
+            "trs80-model3" when model is "4" or "4p" =>
+            [
+                "lsdos", "lsdos-360", "lsdos-720", "trsdos6", "trsdos6-360", "trsdos6-720", "ldos", "ldos-360", "ldos-720", "cpm-model4"
+            ],
+            "trs80-model3" => ["ldos", "ldos-360", "ldos-720"],
             _ => [],
         };
 

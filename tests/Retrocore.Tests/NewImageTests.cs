@@ -339,6 +339,12 @@ public sealed class NewImageTests
     [TestMethod]
     [TestCategory("Conformance")]
     [DataRow(Trs80Model3Variant.Model3, "LDOS513.dsk", "ldos", "KILL")]
+    [DataRow(Trs80Model3Variant.Model3, "LDOS513.dsk", "ldos-360", "KILL")]
+    [DataRow(Trs80Model3Variant.Model3, "LDOS513.dsk", "ldos-720", "KILL")]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "trsdos6-360", "REMOVE")]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "trsdos6-720", "REMOVE")]
+    [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "lsdos-360", "REMOVE")]
+    [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "lsdos-720", "REMOVE")]
     [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "trsdos6", "REMOVE")]
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "lsdos", "REMOVE")]
     public void LdosUsesANewDisk(Trs80Model3Variant variant, string system, string kind, string remove)

@@ -34,7 +34,8 @@ internal sealed partial class C64DebugTarget
     ///  </para>
     ///  <para>
     ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
-    ///   <see cref="LaunchDisks"/>. <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
+    ///   <see cref="LaunchDisks"/>. <c>printer</c> connects a printer to it; see <see cref="LaunchPrinter"/>.
+    ///   <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
     ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
     ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
     ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>, which starts from its own reset
@@ -116,8 +117,8 @@ internal sealed partial class C64DebugTarget
         // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms/extract");
-        target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
+        target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
+        LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller

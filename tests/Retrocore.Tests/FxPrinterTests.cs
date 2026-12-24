@@ -112,7 +112,7 @@ public class FxPrinterTests
 
         foreach (PrinterFont font in FxPrinter.Fonts)
         {
-            font.Upright.Select(glyph => glyph.Character).Should().BeEquivalentTo(
+            font.Upright.Select(glyph => (char)glyph.Character.Value).Should().BeEquivalentTo(
                 symbols.Where(symbol => symbol != FxFont.SlashedZero).Distinct());
 
             font.ToTrueType(isBold: false, isItalic: true).Length.Should().BeGreaterThan(10_000);

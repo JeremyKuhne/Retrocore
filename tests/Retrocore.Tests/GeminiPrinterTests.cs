@@ -373,7 +373,7 @@ public class GeminiPrinterTests
         GeminiPrinter printer = new(TicksPerSecond, "a test");
         printer.Print(Encoding.Latin1.GetBytes($"{Define}\e$\u0001A@\r"));
         PrintedText[] text = [.. printer.LoadedSheets.SelectMany(sheet => sheet?.Text ?? [])];
-        text.Select(entry => entry.Character).Should().Equal(' ', '@');
+        text.Select(entry => (char)entry.Character.Value).Should().Equal(' ', '@');
         page.Character(0, 1)[0].Should().Be(".#.#.#.#.");
         page.Character(0, 1)[1].Should().Be("#...#..#.");
         page.Character(0, 2).Should().Equal(page.Character(0, 1));

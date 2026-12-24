@@ -22,7 +22,7 @@ internal static class TitleIcon
     ///  Gives a window an icon in the theme's text colour, redrawn when the theme changes.
     /// </summary>
     /// <param name="window">The window.</param>
-    /// <param name="name">The icon's name in <see cref="Codicon"/>, one of its font's.</param>
+    /// <param name="name">The icon's name in <see cref="Codicon"/>, one of its font's or its outlines'.</param>
     internal static void Follow(Window window, string name)
     {
         window.ActualThemeVariantChanged += (_, _) => Apply();
@@ -73,12 +73,7 @@ internal static class TitleIcon
         using RenderTargetBitmap bitmap = new(new PixelSize(size, size));
         using (DrawingContext context = bitmap.CreateDrawingContext())
         {
-            // As a shape: text would be smoothed for a screen's subpixels, which leaves black where the icon is clear.
-            FormattedText glyph = Codicon.Text(name, brush, size);
-            if (glyph.BuildGeometry(new Point((size - glyph.Width) / 2, (size - glyph.Height) / 2)) is { } shape)
-            {
-                context.DrawGeometry(brush, pen: null, shape);
-            }
+            Codicon.Draw(context, name, brush, size);
         }
 
         using MemoryStream png = new();

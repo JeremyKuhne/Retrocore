@@ -420,7 +420,12 @@ internal static partial class WordDocument
         if ((run.Styles & PrintedStyles.Bold) != 0) { Element(writer, "b"); }
         if ((run.Styles & PrintedStyles.Italic) != 0) { Element(writer, "i"); }
         if ((run.Styles & PrintedStyles.Strikethrough) != 0) { Element(writer, "strike"); }
-        if (run.Ink != PrinterInk.Black)
+        bool isReversed = (run.Styles & PrintedStyles.Reversed) != 0;
+        if (isReversed)
+        {
+            Element(writer, "color", ("val", "FFFFFF"));
+        }
+        else if (run.Ink != PrinterInk.Black)
         {
             (byte red, byte green, byte blue) = PrinterInks.Color(run.Ink);
             Element(writer, "color", ("val", $"{red:X2}{green:X2}{blue:X2}"));
@@ -432,6 +437,7 @@ internal static partial class WordDocument
         if (percent is not (0 or 100)) { Element(writer, "w", ("val", Number(percent))); }
         if (halfPoints != HalfPoints) { Element(writer, "sz", ("val", Number(halfPoints))); }
         if ((run.Styles & PrintedStyles.Underline) != 0) { Element(writer, "u", ("val", "single")); }
+        if (isReversed) { Element(writer, "shd", ("val", "clear"), ("color", "auto"), ("fill", "000000")); }
         if ((run.Styles & PrintedStyles.Superscript) != 0) { Element(writer, "vertAlign", ("val", "superscript")); }
         else if ((run.Styles & PrintedStyles.Subscript) != 0) { Element(writer, "vertAlign", ("val", "subscript")); }
         writer.WriteEndElement();

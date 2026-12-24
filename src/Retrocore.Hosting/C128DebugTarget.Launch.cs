@@ -21,7 +21,7 @@ internal sealed partial class C128DebugTarget
     ///   cache's <c>c128-roms/extract</c>, each holding MAME's <c>c128</c> set in the folder or its <c>c128</c>
     ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
     ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
-    ///   <c>off</c>.
+    ///   <c>off</c>. <c>printer</c> connects a printer to the serial bus; see <see cref="LaunchPrinter"/>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -67,12 +67,19 @@ internal sealed partial class C128DebugTarget
         // in the folders the 128's dumps are looked for in.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1571.asm")) ? dos : null;
-        string? dumps = directory ?? LaunchRoms.Folder(args, "RETROCORE_C128_ROMS", "c128-roms/extract");
-        string? set = dumps is null ? null : DumpFolder(dumps);
-        target.DriveRomDirectories = [args.String("driveRomDirectory"), dumps, set];
+        List<string> folders = LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract", directory);
+        target.DriveRomDirectories =
+        [
+            .. args.String("driveRomDirectory") is { } drives && !string.IsNullOrWhiteSpace(drives)
+                ? new[] { (drives, true) }
+                : [],
+            .. folders.Select(folder => (folder, LaunchRoms.IsNamed(args, "RETROCORE_C128_ROMS", folder))),
+        ];
+
         try
         {
             target.LaunchDisks(args);
+            LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         }
         catch
         {

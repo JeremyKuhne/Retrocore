@@ -107,7 +107,7 @@ internal static class MachineIcon
     }
 
     /// <summary>
-    ///  Draws the activity bar's computer, as the extension's <c>retrocore.svg</c>.
+    ///  Draws the activity bar's computer: a monitor on a case with a disk slot.
     /// </summary>
     /// <param name="colour">The theme colour it is drawn in.</param>
     /// <returns>A 24 by 24 icon.</returns>
@@ -115,8 +115,8 @@ internal static class MachineIcon
     {
         Path path = new()
         {
-            Data = Geometry.Parse("M5.75 3.75h12.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1 -2 2h-12.5a2 2 0 0 1 -2 -2v-7.5a2 2 0 0 1 2 -2z"
-                + "M7 7.5h5M7 10h7M7 12.5h3M2.75 17.75h18.5l-1.5 2.5H4.25zM7 19h1.5M10.5 19h1.5"),
+            Data = Geometry.Parse("M5.75 2.75h12.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1 -2 2h-12.5a2 2 0 0 1 -2 -2v-7.5a2 2 0 0 1 2 -2z"
+                + "M7 6.5h5M7 9h7M7 11.5h3M3.75 16.75h16.5a1 1 0 0 1 1 1v2.5a1 1 0 0 1 -1 1h-16.5a1 1 0 0 1 -1 -1v-2.5a1 1 0 0 1 1 -1zM14.25 19h4"),
             StrokeThickness = 1.5,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,

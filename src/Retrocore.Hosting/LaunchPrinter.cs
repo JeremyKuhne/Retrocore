@@ -5,14 +5,16 @@
 using System.Text.Json.Nodes;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
-///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>. The Macintosh
-///  and the Apple IIgs also take the ImageWriters.
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>.
+///  The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take Commodore's on their
+///  serial bus, with <c>printerUnit</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -152,7 +154,7 @@ internal static class LaunchPrinter
         Action<ISerialPrinter> connect,
         bool takesOthers)
     {
-        if (Find(args, model => takesOthers || model.ConnectSerial is not null) is not (var printer, var switches))
+        if (Find(args, model => model.ConnectSerial is not null || (takesOthers && model.Connect is not null)) is not (var printer, var switches))
         {
             return;
         }
@@ -166,6 +168,22 @@ internal static class LaunchPrinter
             SerialPrinterInterface board = new(ticksPerSecond, controller, printer.HasSerialPort);
             board.Port.Connect(createParallel(board.Port, switches));
             connect(board);
+        }
+    }
+
+    /// <summary>
+    ///  Connects the printer that a launch asks for to Commodore's serial bus.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="connect">Connects the printer to the bus, given its device number.</param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void ConnectSerialBus(JsonObject args, Action<CommodorePrinter, int> connect)
+    {
+        int unit = args.Int("printerUnit") ?? 4;
+        if (unit is not (4 or 5)) { throw new ArgumentException("printerUnit must be 4 or 5."); }
+        if (Find(args, model => model.ConnectSerialBus is not null) is ({ ConnectSerialBus: { } create }, var switches))
+        {
+            connect(create(switches), unit);
         }
     }
 
@@ -231,4 +249,18 @@ internal static class LaunchPrinter
             port.Device.Info.Name,
             $"On {where}. {PagesHeld}",
             [port.Device.Id]);
+
+    /// <summary>
+    ///  Gets the printer's row among the hardware of a machine with Commodore's serial bus.
+    /// </summary>
+    /// <param name="printer">The printer on the bus, or null without one.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow Row(CommodorePrinterPort? printer) => printer is null
+        ? new("printer", "Printer", "none", "The launch's printer option connects one to the serial bus.")
+        : new(
+            "printer",
+            "Printer",
+            printer.Printer.Device.Info.Name,
+            $"On the serial bus as device {printer.Address}. {PagesHeld}",
+            [printer.Printer.Device.Id]);
 }

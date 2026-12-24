@@ -29,7 +29,10 @@ internal abstract partial class MacVolume
     /// </summary>
     protected Span<byte> InformationCopy => Image.AsSpan(CopyBlock * BlockSize, BlockSize);
 
-    private int CopyBlock => (Image.Length / BlockSize) - 2;
+    /// <summary>
+    ///  Gets the number of that block.
+    /// </summary>
+    protected int CopyBlock => (Image.Length / BlockSize) - 2;
 
     /// <summary>
     ///  Gets whether the volume's map of blocks says that an allocation block is free.

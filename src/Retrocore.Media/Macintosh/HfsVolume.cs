@@ -31,6 +31,7 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     private const int LongestVolumeName = 27;
     private const int LongestName = 31;
     private const uint RootParent = 1;
+    private const uint ExtentsNumber = 3;
     private const uint CatalogNumber = 4;
     private const uint BadBlocksNumber = 5;
     private const string MapOutside = "Its map of blocks is outside the image.";
@@ -302,6 +303,44 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         {
             yield return ($"File {number}", SectorKind.Used, blocks);
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The volume's count of its writes, which the ROM has there and not a time on this file system.
+    ///  </para>
+    /// </remarks>
+    public override uint TagDate => BinaryPrimitives.ReadUInt32BigEndian(Information[70..]);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The block of the information's copy is a file's or free on a volume that has none.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<int> Tables
+    {
+        get
+        {
+            IEnumerable<int> tables = Enumerable.Range(2, Math.Max(0, FirstBlock - 2));
+            return BinaryPrimitives.ReadUInt16BigEndian(InformationCopy) == Signature ? tables.Append(CopyBlock) : tables;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override IEnumerable<(uint File, bool IsTable, bool IsResource, IEnumerable<int> Blocks)> TaggedForks()
+    {
+        yield return (ExtentsNumber, true, false, BlocksOf(Runs(ExtentsFile)));
+        yield return (CatalogNumber, true, false, BlocksOf(CatalogRuns()));
+        foreach (byte[] record in _catalog.Records.Select(entry => entry.Data).Where(IsWholeFile))
+        {
+            uint number = NumberOf(record);
+            yield return (number, false, false, BlocksOf(AllRuns(record.AsSpan(DataExtents), 0, number)));
+            yield return (number, false, true, BlocksOf(AllRuns(record.AsSpan(ResourceExtents), ResourceFork, number)));
+        }
+
+        static bool IsWholeFile(byte[] data) => data.Length >= FileRecordSize && data[0] == FileRecord;
     }
 
     private static IEnumerable<int> BlocksOf(List<(int First, int Count)> runs) =>

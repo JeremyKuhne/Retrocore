@@ -7,6 +7,7 @@ using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -200,10 +201,11 @@ public static class MediaRecognizer
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
-            if (MacDisk(data, "DiskCopy 4.2", Replace) is { } macintosh) { return [macintosh]; }
+            if (MacDisk(data, "DiskCopy 4.2", ReplaceTagged) is { } macintosh) { return [macintosh]; }
             return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
 
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
+            byte[] ReplaceTagged(byte[] changed) => MacTags.Replace(image, changed);
         }
 
         if (DiskCopyMfmImage.IsImage(image) && Attempt(() => DiskCopyMfmImage.Read(image).Disk) is not null)

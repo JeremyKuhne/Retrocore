@@ -89,21 +89,29 @@ internal sealed partial class Vic20DebugTarget
     ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs are MAME's
     ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else the folder the VIC-20's dumps
-    ///   are looked for in (<see cref="LaunchRoms.Folder"/>), whichever ROMs it runs; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   are looked for in (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The folder the VIC-20's dumps are looked for in, or null.</param>
+    /// <param name="folders">The folders the VIC-20's dumps are looked for in.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid.</exception>
     /// <exception cref="IOException">MAME's set is missing and the SDK's DOS source cannot be read.</exception>
     /// <exception cref="InvalidDataException">MAME's set is missing and the SDK's DOS source has errors.</exception>
     /// <exception cref="UnauthorizedAccessException">
     ///  MAME's set is missing and the SDK's DOS source cannot be read.
     /// </exception>
-    internal void LaunchDisks(JsonObject args, string? romDirectory)
+    internal void LaunchDisks(JsonObject args, List<string> folders)
     {
         DiskRoms = LoadDiskRoms(args.String("driveRomDirectory"));
-        foreach ((string found, Cbm1541Roms roms) in LoadDiskRoms(romDirectory)) { DiskRoms.TryAdd(found, roms); }
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, "RETROCORE_VIC20_ROMS", folder);
+            foreach ((string found, Cbm1541Roms roms) in LaunchRoms.LoadFrom(folder, named, LoadDiskRoms) ?? [])
+            {
+                DiskRoms.TryAdd(found, roms);
+            }
+        }
+
         string model = args.String("diskModel") ?? "1541";
         if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 1541 or 1540."); }
 

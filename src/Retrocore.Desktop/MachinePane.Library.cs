@@ -277,7 +277,7 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
-    ///  Asks for a folder of ROM files, and keeps it when it has those of a machine that takes them.
+    ///  Asks for a folder of ROM files, and keeps it when it has those of a machine.
     /// </summary>
     /// <returns>Whether it was kept.</returns>
     internal async Task<bool> AddRomFolder()
@@ -298,12 +298,17 @@ internal sealed partial class MachinePane
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
         if (found.Count == 0)
         {
-            _window.Notify($"{folder} doesn't have all the ROM files of a machine that can use them.", "warning");
+            _window.Notify($"{folder} doesn't have all the ROM files of any machine.", "warning");
             return false;
         }
 
-        _window.Notify($"Added {folder}. It has the ROM files of the {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        _window.Notify($"Added {folder}. It has the ROM files of {Named(found)}.", "info");
         return true;
+
+        // All by name up to four, else three, as a folder of every machine's would fill the window.
+        static string Named(IReadOnlyList<CatalogMachine> machines) => machines.Count > 4
+            ? $"{string.Join(", ", machines.Take(3).Select(machine => machine.Label))} and {machines.Count - 3} other machines"
+            : string.Join(", ", machines.Select(machine => machine.Label));
     }
 
     // Open Machine File...: a machine file chosen from the system's file picker, shown.

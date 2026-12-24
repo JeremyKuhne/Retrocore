@@ -116,8 +116,7 @@ internal sealed partial class C64DebugTarget
         // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms/extract");
-        target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
+        target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller

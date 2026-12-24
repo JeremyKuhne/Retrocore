@@ -827,21 +827,19 @@ internal sealed partial class MachinePane : ScrollViewer
     /// <summary>
     ///  Gets the devices with disks whose changes are not saved to their images.
     /// </summary>
-    internal IReadOnlyList<DeviceState> Unsaved => [.. _session.Host.DeviceStates().Where(device => device.Media?.Changed == true && device.Can(MediaOperations.Save))];
+    internal IReadOnlyList<DeviceState> Unsaved => _session.Host.Unsaved;
 
     /// <summary>
     ///  Gets whether any disk has changes not saved to its image, in a drive or ejected from one by the machine.
     /// </summary>
-    internal bool HasUnsaved => Unsaved.Count != 0 || _session.Host.UnsavedEjected().Count != 0;
+    internal bool HasUnsaved => _session.Host.HasUnsaved;
 
     /// <summary>
     ///  Gets whether stopping or closing would lose a disk's or tape's changes: one the recovery journal cannot keep,
     ///  as one no image gave, or one the machine ejected that came from no image, or any when the machine keeps no
     ///  journal.
     /// </summary>
-    internal bool HasUnsavedToLose => _session.KeepsChanges
-        ? Unsaved.Any(device => !_session.Host.Keeps(device.Id)) || _session.Host.UnsavedEjected(unkept: true).Count != 0
-        : HasUnsaved;
+    internal bool HasUnsavedToLose => _session.Host.HasUnsavedToLose;
 
     /// <summary>
     ///  Asks about each disk whose changes are not saved before something that sets the machine up again would lose

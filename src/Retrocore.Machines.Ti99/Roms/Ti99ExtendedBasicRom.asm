@@ -1907,8 +1907,8 @@ ValueRoutines:
     valueentry TOKEN_EQUAL, SyntaxError
     valueentry TOKEN_LESS, SyntaxError
     valueentry TOKEN_GREATER, SyntaxError
-    valueentry TOKEN_ADD, Plus
-    valueentry TOKEN_SUBTRACT, Minus
+    valueentry TOKEN_ADD, UnaryPlus
+    valueentry TOKEN_SUBTRACT, UnaryMinus
     valueentry TOKEN_MULTIPLY, SyntaxError
     valueentry TOKEN_DIVIDE, SyntaxError
     valueentry TOKEN_POWER, SyntaxError
@@ -2568,7 +2568,7 @@ AnswerTable:
 
 ;; The sign - before a value.
 ;; Entry: CheckNumber = stops because of a string, or goes on
-.proc Minus
+.proc UnaryMinus
     bl   @Parse
     .dbyt TOKEN_SUBTRACT * $100
     neg  @Fac
@@ -2580,10 +2580,10 @@ AnswerTable:
 .endproc
 
 ;; The sign + before a value.
-.proc Plus
+.proc UnaryPlus
     bl   @Parse
     .dbyt TOKEN_ADD * $100
-    jmp  Minus::CheckNumber
+    jmp  UnaryMinus::CheckNumber
 .endproc
 
 ;; Makes integers of the value stack's top and <Fac>.

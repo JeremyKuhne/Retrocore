@@ -9,19 +9,22 @@ using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources for the chips of the Macintosh SE and SE FDHD, <c>SeRom.asm</c> and
-///  <c>AdbTransceiver.asm</c>, and the debugger's use of them.
+///  Verifies the SDK's native sources for the chips of the Macintosh SE, SE FDHD and Classic, <c>SeRom.asm</c>
+///  and <c>AdbTransceiver.asm</c>, and the debugger's use of them.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins each source's bytes, so no dump is needed. With MAME's <c>macse</c> and <c>macsefd</c> sets
-///   in <c>RETROCORE_MAC_ROMS</c>, they also compare byte for byte, which names the first difference.
+///   A digest pins each source's bytes, so no dump is needed. With MAME's <c>macse</c>, <c>macsefd</c>
+///   and <c>macclasc</c> sets in <c>RETROCORE_MAC_ROMS</c>, they also compare byte for byte, which names the first
+///   difference, but for the Macintosh Classic's: its source has all of the ROM but the startup disk in it, and sums
+///   of its own.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -51,12 +54,13 @@ public sealed class MacSeRomSourceTests
     [TestMethod]
     [DataRow("macse", "0DEA05180E66FDDB5F5577C89418DE31B97E2D9DC6AFFE84871B031DF8245487")]
     [DataRow("macsefdhd", "BB0CB4786E2E004B701DDA9BEC475598BC82A4F27EB7B11E6B78DFCEE1434F71")]
+    [DataRow("macclassic", "0818CDC555D22117418457C013FB36884FD2D313CEEA4B31BC4ECAE62A2E9A90")]
     public void RomMatchesItsDigest(string id, string digest)
     {
         AssemblyResult result = MacRomSources.Assembled(id);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlyMemory<byte> bytes = MacDebugTarget.RomBytes(result);
-        bytes.Length.Should().Be(MacModel.MacSE.RomSize);
+        bytes.Length.Should().Be(MacRomSources.Model(id).RomSize);
         Convert.ToHexString(SHA256.HashData(bytes.Span)).Should().Be(digest);
     }
 
@@ -67,12 +71,48 @@ public sealed class MacSeRomSourceTests
     [TestMethod]
     [DataRow("macse")]
     [DataRow("macsefdhd")]
+    [DataRow("macclassic")]
     public void RomMatchesTheDump(string id)
     {
-        ReadOnlySpan<byte> expected = MacRoms.LoadSeDumpOrSkip(MacRomSources.Model(id));
+        MacModel model = MacRomSources.Model(id);
+        ReadOnlySpan<byte> expected = MacRoms.LoadSeDumpOrSkip(model);
         ReadOnlySpan<byte> actual = MacDebugTarget.RomBytes(MacRomSources.Assembled(id)).Span;
+        if (model.IsClassic)
+        {
+            MacDebugTarget.IsBuildOf(expected, actual, model).Should().BeTrue();
+            byte[] other = [.. actual];
+            other[0x3_FFFF] ^= 1;
+            MacDebugTarget.IsBuildOf(expected, other, model).Should().BeFalse("the first half's last byte counts");
+            return;
+        }
+
         int first = actual.CommonPrefixLength(expected);
         first.Should().Be(actual.Length, $"the first difference is at ${RomOrigin + (uint)first:X6}");
+    }
+
+    /// <summary>
+    ///  The sums in the header of the Macintosh Classic's ROM, which its self-tests check, are those of the source's
+    ///  build: the first half's words after the first sum, and its even and odd bytes with the places of all three left
+    ///  out.
+    /// </summary>
+    [TestMethod]
+    public void ClassicSumsAreRight()
+    {
+        const int Half = 0x4_0000;
+        const int ChipSums = 0x30;
+        ReadOnlySpan<byte> rom = MacDebugTarget.RomBytes(MacRomSources.Assembled("macclassic")).Span;
+        uint words = 0, even = 0, odd = 0;
+        for (int index = 4; index < Half; index += 2)
+        {
+            words += BinaryPrimitives.ReadUInt16BigEndian(rom[index..]);
+            if (index is >= ChipSums and < ChipSums + 8) { continue; }
+            even += rom[index];
+            odd += rom[index + 1];
+        }
+
+        BinaryPrimitives.ReadUInt32BigEndian(rom).Should().Be(words);
+        BinaryPrimitives.ReadUInt32BigEndian(rom[ChipSums..]).Should().Be(even);
+        BinaryPrimitives.ReadUInt32BigEndian(rom[(ChipSums + 4)..]).Should().Be(odd);
     }
 
     /// <summary>
@@ -143,6 +183,7 @@ public sealed class MacSeRomSourceTests
     [TestMethod]
     [DataRow("macse")]
     [DataRow("macsefdhd")]
+    [DataRow("macclassic")]
     public void StartupKeepsWhatItsSourceSays(string id)
     {
         ReadOnlySpan<byte> rom = MacDebugTarget.RomBytes(MacRomSources.Assembled(id)).Span;
@@ -190,11 +231,16 @@ public sealed class MacSeRomSourceTests
     {
         string[] withoutStack = ["DrawDigits", "DrawFace", "DrawIcon", "DrawHappyMac", "SetErrorVectors"];
         names = MacRomSources.Entries(id, "Start", "SelfTest", "ScsiStart", "Bell");
+
         return new(machine, MacRomSources.Assembled(id), names.ToDictionary(name => name, name => withoutStack.Contains(name) ? 6 : 7));
     }
 
-    // Steps until the ROM goes to the program of a disk.
-    private static void RunToProgram(MacintoshMachine machine, MacRomContractChecker checker)
+    /// <summary>
+    ///  Steps until the ROM goes to the program of a disk.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="checker">What runs it.</param>
+    internal static void RunToProgram(MacintoshMachine machine, MacRomContractChecker checker)
     {
         const uint RomStart = 0x40_0000;
         ulong limit = machine.Clock + 60UL * MacintoshMachine.ClocksPerSecond;
@@ -289,6 +335,7 @@ public sealed class MacSeRomSourceTests
     [TestMethod]
     [DataRow("macse")]
     [DataRow("macsefdhd")]
+    [DataRow("macclassic")]
     public void DriversKeepWhatTheirSourceSays(string id)
     {
         // Those left out wait with a timer's interrupt, or return to another place than they were called from. That is so
@@ -366,12 +413,123 @@ public sealed class MacSeRomSourceTests
     }
 
     /// <summary>
-    ///  The source passes the editor's lint as the Macintosh SE FDHD's too. The editor itself checks it as the SE's.
+    ///  The routines that only the Macintosh Classic's ROM has keep what they say: opening its drivers, the
+    ///  brightness, the disk in the ROM, which only a dump has, and the digest of a server's program. The start from a
+    ///  server is followed to AppleTalk; <see cref="MacLocalTalkTests"/> has the rest.
     /// </summary>
     [TestMethod]
-    public void FdhdSourceIsClean()
+    public void ClassicDriversKeepWhatTheirSourceSays()
     {
-        AssemblyResult result = MacRomSources.Assembled("macsefdhd");
+        const string Id = "macclassic";
+
+        // The end of a call to the disk's driver goes on to the Device Manager.
+        string[] own =
+        [
+            .. MacRomSources.Entries(Id, "ClassicStart", "Brightness", "RomDisk", "Digest").Except(["EndRomDiskCall"])
+        ];
+
+        string[] network = [.. MacRomSources.Entries(Id, "NetStart", "AppleTalkStart", "StartImage", "CLibrary")];
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacClassic);
+        MacRomContractChecker checker = new(
+            machine,
+            MacRomSources.Assembled(Id),
+            own.Concat(network).ToDictionary(name => name, _ => 7));
+
+        // The keys that ask for the disk in the ROM. The program is the other disk's.
+        machine.Bus.Drives.Internal.Insert(LoopDisk());
+        checker.RunFor(3 * MacintoshMachine.ClocksPerSecond);
+        MacKey[] keys = [MacKey.Command, MacKey.Option, MacKey.X, MacKey.O];
+        foreach (MacKey key in keys) { machine.Bus.Keyboard.Press(key); }
+        checker.RunTo("StartFromDisk");
+        foreach (MacKey key in keys) { machine.Bus.Keyboard.Release(key); }
+        RunToProgram(machine, checker);
+        MacManagerCalls calls = new(machine, checker);
+        checker.Step();
+        calls.UseBrightness();
+        byte[]? disk = calls.UseRomDisk();
+        if (disk is not null)
+        {
+            const int VolumeName = (2 * DiskCopyImage.SectorSize) + 36;
+            disk.AsSpan(VolumeName, 10).SequenceEqual("\u0009Boot Disk"u8).Should().BeTrue();
+        }
+
+        // As a separate program for Snefru has it, with one pass, the first two tables and the length in each block.
+        byte[] program = [.. Enumerable.Range(0, 1000).Select(index => (byte)(index * 7))];
+        Convert.ToHexString(calls.MakeDigest(program)).Should().Be("69A0653C91E822587E1940BD81974661");
+        checker.Unfinished.Should().BeEmpty();
+
+        // Nothing closes the drivers or calls the last one here, and no block of the ROM's disk is kept inverted.
+        string[] unused = ["CloseScreen", "CloseRomDisk", "CopyOpposite", "FindHashTables"];
+        string[] withDisk =
+        [
+            "MakeRomDrive", "UnpackRows", "UnpackFrequent", "EndRomDiskCalls", "EjectRomDisk", "GetRomDriveInfo",
+            "FindRomDrive", "GiveOpenedValue"
+        ];
+
+        own.Except(checker.Returned).Should().BeEquivalentTo(disk is null ? unused.Concat(withDisk) : unused);
+
+        // <NetStartSettings>: AppleTalk, and the bit that turns the start from a server on.
+        ((byte[])[0, 1, 0, 0x80]).CopyTo(machine.Bus.RealTimeClock.Ram[4..]);
+        machine.Bus.Drives.Internal.Eject();
+        machine.PressReset();
+        checker.RunTo("OpenMpp");
+        checker.Unfinished.Should().Equal("GetNetBlocks", "FindNetDriver", "InstallAppleTalkStart");
+        network.Intersect(checker.Returned).Should().BeEquivalentTo(
+            "InstallNetStart", "CopyNetStartSettings", "GetNetStartSettings", "MakeNetDrive", "CopySettingsPieces",
+            "ReadSettingsPieces", "AddNetDrive", "ClearBytes", "NewPointer", "NewClearSystemPointer", "DisposePointer");
+    }
+
+    /// <summary>
+    ///  The Macintosh Classic's self-tests for burning in run to their end, and keep what they say. Only that of the
+    ///  SWIM finds a failure: it wants a parameter back without a bit that it has written, which this chip keeps.
+    /// </summary>
+    [TestMethod]
+    public void BurnInTestsKeepWhatTheirSourceSays()
+    {
+        const string Id = "macclassic";
+        const int Mark = 0xC8;
+        const int RoundsLeft = 0xCC;
+        const int Tests = 0xCE;
+        const int Failed = 0xD0;
+        const int DiskController = 1 << 8;
+
+        // These two are the ends of interrupts, which nothing calls.
+        string[] names =
+        [
+            .. MacRomSources.Entries(Id, "BurnIn").Except(["CountSerialInterrupt", "CountViaInterrupts"])
+        ];
+
+        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacClassic);
+        MacRomContractChecker checker = new(
+            machine,
+            MacRomSources.Assembled(Id),
+            names.ToDictionary(name => name, _ => 7));
+
+        // One round of all eight.
+        "chin"u8.CopyTo(machine.Bus.RealTimeClock.Ram[Mark..]);
+        machine.Bus.RealTimeClock.Ram[RoundsLeft + 1] = 1;
+        machine.Bus.RealTimeClock.Ram[Tests] = 0xFF;
+
+        // Goes on from the test of the connector's line, 32 bytes before the end of what it is for, as if the line were
+        // low: past the branch.
+        uint asked = checker.AddressOf("TestHardware::JumperRead") - 32;
+        checker.RunTo(asked);
+        machine.Processor.Registers = machine.Processor.Registers with { ProgramCounter = asked + 2 };
+        checker.RunTo("TestMonitor");
+        names.Except(checker.Returned).Should().BeEmpty();
+        BinaryPrimitives.ReadUInt16BigEndian(machine.Bus.RealTimeClock.Ram[Failed..]).Should().Be(DiskController);
+    }
+
+    /// <summary>
+    ///  The source passes the editor's lint as the later ROMs too. The editor itself checks it as the Macintosh SE's.
+    /// </summary>
+    /// <param name="id">The machine, in <see cref="MacRomSources"/>.</param>
+    [TestMethod]
+    [DataRow("macsefdhd")]
+    [DataRow("macclassic")]
+    public void LaterSourceIsClean(string id)
+    {
+        AssemblyResult result = MacRomSources.Assembled(id);
         SourceMapModule module = new(result, MacMemoryArea.Rom);
         DocumentationResolver resolver = new(
             module.Documentation,
@@ -398,9 +556,12 @@ public sealed class MacSeRomSourceTests
         return machine;
     }
 
-    // A disk that the ROM starts from: it reads the first two blocks, and goes to the second word, BRA to itself, for a
-    // version of $44. A sector near the end has $5A for the disk driver's calls.
-    private static DiskCopyImage LoopDisk()
+    /// <summary>
+    ///  Makes a disk that the ROM starts from: it reads the first two blocks, and goes to the second word, BRA to
+    ///  itself, for a version of $44. A sector near the end has $5A for the disk driver's calls.
+    /// </summary>
+    /// <returns>The disk.</returns>
+    internal static DiskCopyImage LoopDisk()
     {
         byte[] data = new byte[1600 * DiskCopyImage.SectorSize];
         ((byte[])[0x4C, 0x4B, 0x60, 0xFE, 0, 0, 0x44]).CopyTo(data, 0);

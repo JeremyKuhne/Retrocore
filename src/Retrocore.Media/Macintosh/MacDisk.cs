@@ -31,13 +31,18 @@ internal static class MacDisk
     /// <param name="blocks">The disk's blocks.</param>
     /// <param name="notes">Gets why a volume that is there didn't open.</param>
     /// <param name="container">Makes the image that a change gives of the disk's changed blocks.</param>
+    /// <param name="tags">The blocks' tags, 12 bytes for each, or nothing.</param>
     /// <returns>The volumes, or null when the blocks are not a Macintosh disk's.</returns>
-    public static List<IMediaVolume>? Read(byte[] blocks, List<string> notes, Func<byte[], byte[]> container)
+    public static List<IMediaVolume>? Read(
+        byte[] blocks,
+        List<string> notes,
+        Func<byte[], byte[]> container,
+        ReadOnlyMemory<byte> tags = default)
     {
         if (IsVolume(blocks))
         {
             List<IMediaVolume> volume = [];
-            Add(volume, blocks, notes, "The", container);
+            Add(volume, blocks, notes, "The", container, tags);
             return volume;
         }
 
@@ -88,11 +93,14 @@ internal static class MacDisk
         ReadOnlyMemory<byte> blocks,
         List<string> notes,
         string whose,
-        Func<byte[], byte[]> container)
+        Func<byte[], byte[]> container,
+        ReadOnlyMemory<byte> tags = default)
     {
         try
         {
-            volumes.Add(HfsVolume.IsVolume(blocks.Span) ? HfsVolume.Read(blocks.Span, container) : MfsVolume.Read(blocks.Span, container));
+            volumes.Add(HfsVolume.IsVolume(blocks.Span)
+                ? HfsVolume.Read(blocks.Span, container, tags: tags)
+                : MfsVolume.Read(blocks.Span, container, tags: tags));
         }
         catch (InvalidDataException exception)
         {

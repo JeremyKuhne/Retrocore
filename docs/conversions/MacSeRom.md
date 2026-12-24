@@ -1,4 +1,4 @@
-# The Macintosh SE's and SE FDHD's ROMs: naming log
+# The Macintosh SE's, SE FDHD's and Classic's ROMs: naming log
 
 `src/Retrocore.Machines.Macintosh/Roms/SeRom.asm` and the files it includes: the Macintosh SE's 256K ROM (MAME's
 `macse.rom`), version `$76`. The source has **the whole ROM**, all 262,144 bytes, in the maintained style, and assembles
@@ -6,6 +6,9 @@ to it byte for byte (`MacSeRomSourceTests`). `SeRom.cfg` places it at `$400000` 
 
 With `FDHD_ROM = 1` it assembles to the Macintosh SE FDHD's ROM in the same way (`be06e171.rom`, October 1988), which
 has the same version. [That ROM's section](#the-se-fdhds-rom) has what is different.
+
+With `CLASSIC_ROM = 1` as well it is the Macintosh Classic's 512K ROM (1990), but for the startup disk in it.
+[Its section](#the-classics-rom) has what is different.
 
 `AdbTransceiver.asm` is the firmware of the SE's other chip with a ROM, the PIC1654 between the VIA and the Apple
 Desktop Bus (342S0440-B): 512 words, which `Pic1654.asm` has the instructions for. It is checked in the same way.
@@ -151,6 +154,58 @@ from what they do, as *Inside Macintosh* doesn't have them.
 - The status calls 6 and 10 say which formats a drive has, and what it and its controller are (`ListFormats`,
   `GetController`).
 
+## The Classic's ROM
+
+MAME's `macclasc` set has it, in one chip. Its first half is the SE FDHD's ROM changed in place, so that most of what
+stayed is at the same addresses: where a change needs room, it goes through a table of jumps to a new part after the
+disk driver's. The network's drivers and a part of the startup disk have the place of the
+makers' pictures.
+
+| Module | What it has | Addresses |
+| --- | --- | --- |
+| `SeRom.NetStart.asm` | The driver `.netBOOT`, the network's startup drive | `$41D924` to `$41E309` |
+| `SeRom.AppleTalkStart.asm` | The driver `.ATBOOT`, starting from an AppleTalk server | `$41E30A` to `$41EECD` |
+| `SeRom.Digest.asm` | The digest of the server's program | `$41EECE` to `$4218A1` |
+| `SeRom.StartImage.asm` | The server's program, and AppleTalk's links | `$4218A2` to `$421DEF` |
+| `SeRom.CLibrary.asm` | What the programs in C call | `$421DF0` to `$4225E9` |
+| `SeRom.ClassicJumps.asm` | The jumps between the new part and the rest | `$43E000` to `$43E03B` |
+| `SeRom.Brightness.asm` | The driver `.Screen`, the screen's brightness | `$43E03C` to `$43E1BD` |
+| `SeRom.RomDisk.asm` | The driver `.EDisk`, the disk in the ROM | `$43E1BE` to `$43E9F5` |
+| `SeRom.BurnIn.asm` | The self-tests for burning in | `$43E9F6` to `$43F747` |
+| `SeRom.ClassicStart.asm` | The model, the drivers' opening and the disk driver's changes | `$43F748` to `$43FFFF` |
+
+**What isn't here.** The disk has System 6.0.3 and a Finder, so it is Apple's software like the disk images that the
+tests start from, and not the machine's ROM (MSE-D4). `$422924` to `$431B29` and `$440000` to `$47FFFF`, its two parts,
+are zeros. The header's sum of the first half and its sums of that half's even and odd bytes go over the first part, so
+the source has its own (`CLASSIC_CHECKSUM`). The tests compare everything else with the dump, and the debugger takes
+Apple's own ROM for this source as well.
+
+No document that names this code's routines is at hand. Apple's developer note on the Classic has the box number, the
+brightness and the ROM's size, and *Inside Macintosh* what the C libraries' routines call.
+
+- The ROM knows the Classic by the VIA's PA3, which reads low there (`FindModel`).
+- `.Screen` keeps the brightness in the clock chip, and sets it by the bytes that set the speed of a 400K drive in older
+  models. Two of its calls set and clear the VIA's PA4, for which nothing in the ROM has a use (`BrightnessControl`).
+- `.EDisk` looks for disks in memory at each 64 KB, and takes blocks packed in three ways: inverted, by `PackBits` in
+  rows of 64 bytes, and with a list of the 16 most frequent bytes. One block of the ROM's disk isn't on it, but comes
+  from the clock chip: the settings of AppleShare Prep, for the name of a server (`SeRom.RomDisk.asm`).
+- With the VIA's PA0 low at a reset and a mark in the clock chip's memory, the ROM tests the board as often as that
+  memory says, and leaves the results there (`TestForHours`).
+- The network's drivers ask servers of the type "BootServer" for a program and check it by its digest. That is Snefru by
+  Ralph Merkle, with one pass where it has at least two, and with the length in each block (`SeRom.Digest.asm`). A
+  separate program written from Snefru's description gives the same digest. The start is off as the machine leaves the
+  factory.
+- The self-test of the SWIM wants one of the parameters back without a bit that it has written, and its next tests all
+  of them with every bit. No document says that the chip loses one, so the SWIM here fails this test (`TestSwim`).
+- What was left over from the picture that the drivers replaced still fills the space from `$4225EA` to `$422923`.
+
+**How it was checked**, besides the bytes: the tests run the startup, the calls of `.Screen` and `.EDisk`, with the
+whole disk read from Apple's ROM, the digest and a round of the self-tests for burning in, and check what the routines
+say that they keep (`MacSeRomSourceTests`). The start from a server runs with a server that the tests have, up to the
+startup blocks that it sends (`MacLocalTalkTests`). **What comes after that, mounting the server's volume, and starting
+over a network card or a later AppleTalk's links are only checked by their bytes and by reading**, and so are the C
+libraries' routines for them.
+
 ## Sources and citations
 
 They are [the Plus's](MacPlusRom.md#sources-and-citations), and these:
@@ -182,7 +237,8 @@ every other name is this source's own.
    for neither. The transceiver's instructions have a test for each macro (`Pic1654MacroTests`).
 
    Nearly every routine that says what it keeps is checked there, but for those that the tests list with the reason.
-   **AppleTalk is only checked by its bytes and by reading**, as this project's serial chip has no SDLC, and so are the
+   AppleTalk's drivers open, find a node number, and look up and register names with another Macintosh's
+   (`MacLocalTalkTests`); **the rest of AppleTalk is only checked by its bytes and by reading**, and so are the
    printing, the makers' pictures and the testers' monitor.
 
 ## Decisions
@@ -197,6 +253,8 @@ The drafter's, recorded for the owner's review.
   Manager and the startup are the SE's own. `PlusRom.Scrap.asm`, `.AddRegionEdges`, `.PackRegion` and `.TrapEntries`
   are apart in the Plus's source since then, as the SE has them in another place or needs them alone.
 - MSE-D3 (2026-12-23). The transceiver's firmware is a source too, so that the SE runs without any dump.
+- MSE-D4 (2026-12-24). The startup disk in the Classic's ROM stays out of the source: it is a disk with Apple's System
+  and Finder, not the machine's code. A launch from the SDK's build has no such disk, and one from the dump has it.
 
 ## What the code shows
 

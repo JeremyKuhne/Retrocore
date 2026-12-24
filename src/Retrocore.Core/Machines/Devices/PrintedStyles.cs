@@ -1,0 +1,42 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Devices;
+
+/// <summary>
+///  How a <see cref="PrintedText"/> looks.
+/// </summary>
+[Flags]
+public enum PrintedStyles
+{
+    /// <summary>
+    ///  Plain.
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    ///  Struck more than once, to be darker.
+    /// </summary>
+    Bold = 0x01,
+
+    /// <summary>
+    ///  Slanted.
+    /// </summary>
+    Italic = 0x02,
+
+    /// <summary>
+    ///  Underlined.
+    /// </summary>
+    Underline = 0x04,
+
+    /// <summary>
+    ///  Small, at the top of the line.
+    /// </summary>
+    Superscript = 0x08,
+
+    /// <summary>
+    ///  Small, at the bottom of the line.
+    /// </summary>
+    Subscript = 0x10
+}

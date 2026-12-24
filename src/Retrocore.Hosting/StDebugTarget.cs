@@ -346,7 +346,6 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         int disks = _machine.Bus.HardDisks.Count(disk => disk.Disk is not null);
         string[] portIds =
         [
-            ports.Printer.Id,
             ports.Serial.Id,
             ports.Midi.Id,
             .. _machine.Bus.Modem2 is { } modem ? (string[])[modem.Device.Id] : [],
@@ -429,10 +428,11 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "The launch's cartridge option: an image of up to 128 KB of ROM, high byte first, at $FA0000. TOS looks "
                     + "for one as it starts.",
                 [CartridgeSlotIds.Cartridge]),
+            LaunchPrinter.Row(ports.PrinterPort),
             new(
                 "ports",
-                "Printer, serial and MIDI ports",
-                _machine.Model.IsAccelerated ? "Centronics, three RS-232 and MIDI" : "Centronics, RS-232 and MIDI",
+                "Serial and MIDI ports",
+                _machine.Model.IsAccelerated ? "Three RS-232 and MIDI" : "RS-232 and MIDI",
                 "Each sends to a file named with Record, holding what it sends until there is one.",
                 portIds),
             new(

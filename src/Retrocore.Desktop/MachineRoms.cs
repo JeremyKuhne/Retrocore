@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE,
-///  and the TI-99/4 (docs/AtariST.md and docs/Ti99.md).
+///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE and
+///  the TI-99/4 (docs/AtariST.md and docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {

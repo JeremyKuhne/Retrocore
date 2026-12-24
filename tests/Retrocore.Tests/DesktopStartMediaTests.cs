@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Retrocore.Desktop;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Macintosh;
 using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Tests;
@@ -151,6 +152,24 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Value(expansion, pcode).Should().Be(expected: true, "the P-Code card brings it");
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, value: false)
             .Should().Be("TI-99/4A has the P-Code card, so it keeps its memory expansion.");
+
+        // A Model I's printer is on its Expansion Interface.
+        JsonObject model1 = MachineCatalog.Configuration(Machine("trs80-model1-level2"));
+        MachineChoice printer = Machine("trs80-model1-level2").Choices.Single(choice => choice.Option == "printer");
+        MachineChoice expansionInterface = Machine("trs80-model1-level2").Choices
+            .Single(choice => choice.Option == "expansionInterface");
+
+        MachineCatalog.Refusal("Model I", model1, printer, "mx80").Should().BeNull();
+        MachineCatalog.Refusal("Model I", model1, expansionInterface, value: false).Should().BeNull();
+        model1["printer"] = "mx80";
+        MachineCatalog.Refusal("Model I", model1, expansionInterface, value: false)
+            .Should().Be("Model I has a printer, so it keeps its Expansion Interface.");
+
+        model1["printer"] = "none";
+        model1["expansionInterface"] = false;
+        MachineCatalog.Refusal("Model I", model1, printer, "none").Should().BeNull();
+        MachineCatalog.Refusal("Model I", model1, printer, "mx80")
+            .Should().Be("Model I has no Expansion Interface, whose port a printer needs.");
 
         // The console's own 32K serves the card too.
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
@@ -467,10 +486,12 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // The Macintosh SE FDHD's ROM has another name than the SE's.
-            if (machine.Id == "macsefdhd" && romFolder is not null)
+            // The ROMs of the Macintosh SE FDHD and Classic have other names than the SE's.
+            if (machine.Id is "macsefdhd" or "macclassic" && romFolder is not null)
             {
-                File.Move(Path.Join(romFolder, "macse.rom"), Path.Join(romFolder, "be06e171.rom"));
+                MacDebugTargetTests.RenameSeRom(
+                    romFolder,
+                    machine.Id == "macclassic" ? MacModel.MacClassic : MacModel.MacSEFdhd);
             }
 
             // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the

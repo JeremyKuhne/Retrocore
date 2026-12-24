@@ -1,34 +1,40 @@
-# The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD
+# The Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic
 
 Retrocore's Macintosh is [`MacintoshMachine`](../src/Retrocore.Machines.Macintosh/MacintoshMachine.cs): Apple's
 Macintosh of January 1984, a 68000 at 7.8336 MHz with 128 KB of memory, and the 512K of the same year, the same board
 with 512 KB, and the Macintosh Plus of 1986, with 1, 2, 2.5 or 4 MB, a 128 KB ROM and a SCSI port. The 512K enhanced,
 also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE of 1987 has the Plus's memory and ports
 on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
-inside; the SE FDHD of 1989 is the SE with a SWIM, floppy drives for 1.4 MB disks and a ROM for them. Each has a
+inside; the SE FDHD of 1989 is the SE with a SWIM, floppy drives for 1.4 MB disks and a ROM for them. The Macintosh
+Classic of 1990 is the SE FDHD made smaller and cheaper, with one floppy drive inside, no slot, a screen whose
+brightness software sets, and a 512 KB ROM that has [a startup disk](#the-classics-own-disk) in it. Each has a
 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K and 512K, 1.4 MB on
-the SE FDHD, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs,
-from dumps you supply or from the SDK's sources, and start the Finder from a System disk's image, the Plus and the SEs
-from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This guide covers launching them, what
-debugging them shows and what is not modeled. What it says of the SE is so of the SE FDHD too, except where that is
-named.
-[The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes next.
+the SE FDHD and the Classic, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run
+Apple's ROMs, from dumps you supply or from the SDK's sources, and start the Finder from a System
+disk's image, the Plus and the later ones from a SCSI hard disk's too, and all but the 128K from a Hard Disk 20's. This
+guide covers launching them, what debugging them shows and what is not modeled. What it says of the SE is so of the SE
+FDHD and the Classic too, and what it says of the SE FDHD is so of the Classic, except where that is named.
+[Its hardware](MacintoshHardware.md) has the documents it was designed from, what they leave open, and what was
+compared.
 
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the Macintosh 128K, the Macintosh
-512K, the Macintosh 512K enhanced, the Macintosh Plus, the Macintosh SE and the Macintosh SE FDHD, which start as they
-are, asking for a disk, or with a disk image in the internal drive. A launch configuration names one with
-`"machine": "mac128k"`, `"mac512k"`, `"macplus"` or `"macse"`, the 512K enhanced being `"mac512k"` with
-`"model": "512ke"`, and the SE FDHD `"macse"` with `"model": "fdhd"`. A project's target can name any of them as its
-machine, those two as `mac512ke` and `macsefdhd`, with `68000` as its CPU.
+512K, the Macintosh 512K enhanced, the Macintosh Plus, the Macintosh SE, the Macintosh SE FDHD and the Macintosh
+Classic, which start as they are, asking for a disk, or with a disk image in the internal drive. A launch configuration
+names one with `"machine": "mac128k"`, `"mac512k"`, `"macplus"` or `"macse"`, the 512K enhanced being `"mac512k"` with
+`"model": "512ke"`, and the SE FDHD and the Classic `"macse"` with `"model": "fdhd"` and `"model": "classic"`. A
+project's target can name any of them as its machine, those three as `mac512ke`, `macsefdhd` and `macclassic`, with
+`68000` as its CPU.
 
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
 folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
-transceiver, `342s0440-b.bin`; the SE FDHD's `macsefd` set has the same firmware and `be06e171.rom`. Without
-dumps they run the SDK's build of their ROMs, the SEs of both: `roms` `auto`, the default, takes it when neither
-`romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk` always.
+transceiver, `342s0440-b.bin`; the SE FDHD's `macsefd` set has the same firmware and `be06e171.rom`, and the Classic's
+`macclasc` the same firmware and `341-0813__=c=1983-90_apple__japan__910d_d.27c4096_be.ue1`. Without
+dumps they run the SDK's build of their ROMs, the SEs and the Classic of both: `roms` `auto`, the default, takes it when
+neither `romDirectory` nor `RETROCORE_MAC_ROMS` is set and the cache has no dump, and `sdk` always. The SDK's build of
+the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -39,16 +45,17 @@ dumps they run the SDK's build of their ROMs, the SEs of both: `roms` `auto`, th
 
 | Option | What it does |
 | --- | --- |
-| `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. The SE's: `fdhd`, the SE FDHD. |
+| `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. The SE's: `fdhd`, the SE FDHD, or `classic`, the Classic. |
 | `ramKilobytes` | The Plus's or SE's memory: 1024 (the default), 2048, 2560 or 4096. |
 | `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
-| `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. |
+| `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. The Classic has no place for it. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
 | `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
+| `localTalk` | `none` (the default), `computer` or `network`: LocalTalk on the printer port, and what it reaches; see [LocalTalk](#localtalk). Not with `imageWriter`. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
@@ -91,6 +98,14 @@ the upper drive last: the Finder shows some 70 seconds after the power comes on 
 The SE FDHD starts from 1.4 MB disks too. Its Finder takes about two minutes to initialize one, and shows **Formatting
 disk...** and then **Creating Directory...** meanwhile. A 1.4 MB disk's sectors have no tags. The drives of the other
 models take no 720K or 1.4 MB disk.
+
+### The Classic's own disk
+
+The second half of the Classic's ROM is a read-only disk, *Boot Disk*, with a System and a Finder. To start from it,
+hold Command, Option, X and O (Ctrl+Alt+X+O on the host) from a few seconds after the power comes on until the ROM has
+looked at them: some 8 seconds after the power comes on with 1 MB of memory, 12.5 with 2 MB and 21.5 with 4 MB. No other
+key can be down. The disk is Apple's system software, so only MAME's dump has it: with the SDK's build of the ROM the
+keys do nothing, and the Classic starts from floppy and hard disks like the others.
 
 ### Files on disks
 
@@ -148,6 +163,31 @@ draft text takes about a minute, and one in Best or High quality several.
 The ImageWriter prints its own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
 It doesn't know the commands of the ImageWriter II, such as those for color.
 
+## LocalTalk
+
+The launch's `localTalk` option, or **LocalTalk** among the machine's choices, puts Apple's LocalTalk box on the printer
+port, with what its cable reaches: `computer` for the other Macintoshes that run on this computer, or `network` for
+those on the local network that say the same. AppleTalk's drivers are in the ROM of the 512K enhanced, the Plus and
+later; the others take them from the System disk. Turn AppleTalk on in the Chooser or the Control Panel, as the System
+has it. Each Macintosh finds its own node number. The Classic's ROM can start it from a server on the network, which is
+off as it leaves the factory; no server for that is here.
+
+`network` is LocalTalk over UDP (LToUDP), which other emulators, such as Mini vMac, and bridges to real LocalTalk
+networks have too: multicast datagrams to 239.192.76.84, port 1954. That should let them share a network with these, but
+hasn't been tried. Some wireless networks don't pass multicast on.
+
+On a real cable a computer has to answer another's request to send within a fifth of a millisecond, which programs over
+a network can't. So the box answers its own Macintosh's requests, and a packet for a computer that isn't there is lost
+without the driver's error; AppleTalk's protocols send such a packet again.
+
+## The Classic's screen
+
+The Classic has no brightness knob on its case: its Brightness control panel sets the ROM's screen driver, which has 44
+levels and keeps the one it starts with in the parameter RAM. With the ROM's own first setting the picture's white is a
+light grey, and it is white at the control panel's top. How bright each level was isn't in the documents, so the steps
+between are an estimate: Apple's service manual sets the picture tube to 40 foot-lamberts at "Full brightness" and 5 at
+"Half", but not which levels those are.
+
 ## Debugging
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
@@ -182,11 +222,12 @@ the startup, the ROM's own debuggers, the Operating System's and the Toolbox's m
 disks, the sound, the serial ports and AppleTalk, and the packages for floating-point numbers.
 
 So is the 64 KB ROM of the 128K and of the 512K, [`Rom64K.asm`](../src/Retrocore.Machines.Macintosh/Roms/Rom64K.asm),
-one source for both ([its log](conversions/Mac64KRom.md)), and that of the SE and of the SE FDHD,
-[`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's ([its
-log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
+one source for both ([its log](conversions/Mac64KRom.md)), and that of the SE, of the SE FDHD and of
+the Classic, [`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), which shares most of its files with the Plus's
+([its log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus transceiver is one too,
 [`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
-68000's code.
+68000's code. The Classic's source leaves out the disk in its ROM, and with Apple's own ROM the debugger
+shows it all the same.
 
 ## What is not modeled
 
@@ -196,4 +237,9 @@ log](conversions/MacSeRom.md)). The firmware of the SE's Apple Desktop Bus trans
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - The format of a disk that the SE FDHD initializes as another kind than it is, such as a 720K disk as an 800K one: what
   is written so is lost as the disk comes out, and the image keeps what it had.
-- Cards in the SE's processor-direct slot, which is empty.
+- Cards in the SE's processor-direct slot, which is empty; the Classic has no slot.
+- The keyboards' own processors: the keyboards are modeled from their protocols and don't run Apple's firmware. The SE's
+  Apple Desktop Bus transceiver runs its own.
+- What the Classic's VIA line PA4 does, which selects one of the SE's internal drives: two calls of its screen driver
+  set and clear it, and nothing in the documents or the rest of the ROM says for what.
+- LocalTalk on the modem port, which Apple's drivers don't use.

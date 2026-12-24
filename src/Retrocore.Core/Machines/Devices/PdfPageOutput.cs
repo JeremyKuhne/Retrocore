@@ -16,14 +16,27 @@ public sealed class PdfPageOutput(OutputDevice device)
     private bool HasFailed => device.Media is { Warning: not null };
 
     /// <summary>
+    ///  Adds a dot matrix printer's sheet as a page.
+    /// </summary>
+    /// <param name="sheet">The sheet.</param>
+    public void AddSheet(PrintedSheet sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        Add(() => _pages.WritePage(sheet));
+    }
+
+    /// <summary>
     ///  Adds a page.
     /// </summary>
-    /// <param name="image">The page's dots, as <see cref="PdfPageWriter.WritePage"/> takes them.</param>
+    /// <param name="image">The page's dots, as <see cref="PdfPageWriter"/> takes them.</param>
     /// <param name="width">The dots in a row.</param>
     /// <param name="height">The rows.</param>
     /// <param name="pageWidth">The paper's width in points, 72 to the inch.</param>
     /// <param name="pageHeight">The paper's height in points.</param>
-    public void AddPage(ReadOnlySpan<byte> image, int width, int height, double pageWidth, double pageHeight)
+    public void AddPage(ReadOnlyMemory<byte> image, int width, int height, double pageWidth, double pageHeight) =>
+        Add(() => _pages.WritePage(image.Span, width, height, pageWidth, pageHeight));
+
+    private void Add(Func<byte[]> writePage)
     {
         if (device.Written == 0 && device.Held.IsEmpty)
         {
@@ -31,7 +44,7 @@ public sealed class PdfPageOutput(OutputDevice device)
         }
 
         bool failedBefore = HasFailed;
-        foreach (byte value in _pages.WritePage(image, width, height, pageWidth, pageHeight))
+        foreach (byte value in writePage())
         {
             device.Send(value);
         }
@@ -41,7 +54,7 @@ public sealed class PdfPageOutput(OutputDevice device)
         {
             // Another file can't go on with this one's document, so it starts with the page that failed.
             _pages.StartDocument();
-            device.Restart(_pages.WritePage(image, width, height, pageWidth, pageHeight));
+            device.Restart(writePage());
         }
     }
 }

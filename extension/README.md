@@ -5,7 +5,7 @@ the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the
 Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
-Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD, the
+Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
@@ -119,8 +119,8 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus, SE and
-SE FDHD run their ROMs from their sources in the same way
+([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus, SE,
+SE FDHD and Classic run their ROMs from their sources in the same way, the Classic without the disk in its ROM
 ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS (without it an ST, Mega ST or STacy starts with the SDK's build of TOS 1.04), or `ste` for the STE and `megaste` for the Mega STE ([its guide](../docs/AtariST.md)). The Dragons run
 their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
 SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
@@ -220,7 +220,7 @@ the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commo
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
-01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD, the ColecoVision, the Coleco
+01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the ColecoVision, the Coleco
 Adam, the Xerox Alto II or I, and the TI-99/4A, 99/4QI and 99/4. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
 which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
 
@@ -2201,7 +2201,8 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. Its row says the file, the bytes written and any held; with no file the bytes are held, none
+the file meanwhile. With the launch's `printer: "mx80"`, the file is a PDF of the Epson MX-80's pages instead
+([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.

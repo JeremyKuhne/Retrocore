@@ -78,7 +78,8 @@ public sealed class MacDebugTargetTests
             string[] hardDisks = hasScsi ? ["hardDisk", "hd20Disk"] : id == "mac512k" ? ["hd20Disk"] : [];
             string[] rows =
             [
-                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "parameterMemory"
+                "model", "rom", "memory", "chips", "sound", "disk", .. hardDisks, "serial", "printer", "localTalk",
+                "parameterMemory"
             ];
 
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
@@ -212,6 +213,7 @@ public sealed class MacDebugTargetTests
     [DataRow("mac128k", null, "Rom64K.asm")]
     [DataRow("macse", null, "SeRom.asm")]
     [DataRow("macse", "fdhd", "SeRom.asm")]
+    [DataRow("macse", "classic", "SeRom.asm")]
     public void LaunchBuildsTheRom(string machine, string? model, string source)
     {
         JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };
@@ -1138,6 +1140,40 @@ public sealed class MacDebugTargetTests
         }
     }
 
+    /// <summary>
+    ///  <c>localTalk</c> puts the box on the printer port, which has no place for an ImageWriter too, and a machine
+    ///  that is off has it without a cable.
+    /// </summary>
+    [TestMethod]
+    public void LaunchConnectsLocalTalk()
+    {
+        JsonObject args = new() { ["machine"] = "macplus", ["roms"] = "sdk" };
+        using (MacDebugTarget none = MacDebugTarget.Launch(args)) { Value(none).Should().Be("None"); }
+
+        args["localTalk"] = "computer";
+        using (MacDebugTarget target = MacDebugTarget.Launch(args))
+        {
+            Value(target).Should().Be("This computer");
+            target.Machine.Bus.LocalTalk.Should().NotBeNull();
+        }
+
+        using (MacDebugTarget off = MacDebugTarget.Launch(args, connects: false))
+        {
+            Value(off).Should().Be("This computer");
+            off.Machine.Bus.LocalTalk.Should().BeNull();
+        }
+
+        Action launch = () => MacDebugTarget.Launch(args);
+        args["imageWriter"] = true;
+        launch.Should().Throw<ArgumentException>().WithMessage("*both go on the printer port*");
+        args["localTalk"] = "none";
+        launch.Should().NotThrow();
+        args["localTalk"] = "town";
+        launch.Should().Throw<ArgumentException>().WithMessage("localTalk is *not \"town\".");
+
+        static string Value(MacDebugTarget target) => target.Hardware().Single(row => row.Id == "localTalk").Value;
+    }
+
     private static MacModel Model(string id) => id switch
     {
         "macse" => MacModel.MacSE,
@@ -1180,5 +1216,19 @@ public sealed class MacDebugTargetTests
         File.WriteAllBytes(Path.Join(folder, "342s0440-b.bin"), new byte[AdbTransceiver.FirmwareSize]);
 
         return folder;
+    }
+
+    /// <summary>
+    ///  Makes the Macintosh SE's stand-in ROM in a folder that of a later model with its board: its size and name.
+    /// </summary>
+    /// <param name="folder">The folder, from <see cref="RomFolder"/>.</param>
+    /// <param name="model">The model.</param>
+    internal static void RenameSeRom(string folder, MacModel model)
+    {
+        string path = Path.Join(folder, "macse.rom");
+        byte[] rom = File.ReadAllBytes(path);
+        Array.Resize(ref rom, model.RomSize);
+        File.WriteAllBytes(path, rom);
+        File.Move(path, Path.Join(folder, MacDebugTarget.RomChips(model).First));
     }
 }

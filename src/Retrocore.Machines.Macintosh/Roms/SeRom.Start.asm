@@ -264,7 +264,9 @@ ROOT_DIRECTORY = 2
 ;; version, and entries that code outside the ROM can use.
 RomHeader:
     ; The sum of the words after this long, which <SumRom> checks.
-    .if FDHD_ROM
+    .if CLASSIC_ROM
+    .dbyt CLASSIC_CHECKSUM >> 16, CLASSIC_CHECKSUM & $FFFF
+    .elseif FDHD_ROM
     .dbyt $B306, $E171
     .else
     .dbyt $B2E3, $62A8
@@ -277,7 +279,15 @@ RomHeader:
     ; Entries: twice the reset. The Macintosh Plus's ROM has two more here.
     jmp [Reset,pc]
     jmp [Reset,pc]
+    .if CLASSIC_ROM
+
+    ; What the Macintosh Classic's ROM has here isn't known.
+    .res 2
+    .dbyt $12F1
+    .res 4
+    .else
     .res 8
+    .endif
 
     ; Where the ROM's resources are, from its start.
     .dbyt (RomResourceList - RomStart) >> 16, (RomResourceList - RomStart) & $FFFF
@@ -304,7 +314,10 @@ ResetEntry:
 ROM_SUMS = RomStart + $30
 .assert * = ROM_SUMS, "The sums are where the self-test looks for them."
 RomSums:
-    .if FDHD_ROM
+    .if CLASSIC_ROM
+    .dbyt CLASSIC_EVEN_SUM >> 16, CLASSIC_EVEN_SUM & $FFFF
+    .dbyt CLASSIC_ODD_SUM >> 16, CLASSIC_ODD_SUM & $FFFF
+    .elseif FDHD_ROM
     .dbyt $00B2, $47B1
     .dbyt $00BE, $73A8
     .else
@@ -576,7 +589,11 @@ RomSums:
 .proc ClearLowMemory
     move.l #RomStart,[ROMBase].w
     move.b #$7F,[ROM85].w
+    .if CLASSIC_ROM
+    jsr [ClassicCalls::FindModel].l
+    .else
     move.w #HARDWARE_SE,[HardwareFlags].w
+    .endif
     move.l #$00010001,[OneOne].w
     moveq #-1,d0
     move.l d0,[MinusOne].w
@@ -1177,8 +1194,12 @@ SccSettings:
     move.l a1,[IoParam::NAME,a0]
     Trap Open
     lea [SoundDriverName,pc],a1
+    .if CLASSIC_ROM
+    jsr [ClassicCalls::OpenLastDrivers].l
+    .else
     move.l a1,[IoParam::NAME,a0]
     Trap Open
+    .endif
     adda.w #IO_PARAM_BYTES,a7
     subq.w #4,a7
     move.l #'S' << 24 | 'E' << 16 | 'R' << 8 | 'D',-[a7]

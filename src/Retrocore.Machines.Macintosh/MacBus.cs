@@ -12,9 +12,9 @@ using Retrocore.Machines.Chips.Scsi;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The logic board of the Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD: main memory, the ROM, the VIA, the
-///  serial controller, the disk controller and the clock on the 68000's bus, with the Plus's and the SEs' SCSI
-///  controller, and the waits the board's PALs or gate array give each.
+///  The logic board of the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic: main memory, the ROM,
+///  the VIA, the serial controller, the disk controller and the clock on the 68000's bus, with the Plus's and the later
+///  ones' SCSI controller, and the waits the board's PALs or gate array give each.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -69,6 +69,13 @@ namespace Retrocore.Machines.Macintosh;
 ///   high, by [3, chapter 4], clocks the modem port from its connector's new input; nothing is connected to that here.
 ///  </para>
 ///  <para>
+///   The Macintosh Classic's board is the SE's design with a SWIM, one 1.4 MB drive inside, the line that set the 400K
+///   drive's speed going to the screen's brightness, and neither the slot nor the serial port's GPi input [9]. Some of
+///   its VIA's signals are "slightly changed", which is all that [9] says of them. PA3, which has no GPi input to work,
+///   reads 0 when it is an input, by which the ROM tells the board from the SE FDHD's, whose PA3 reads 1. PA4 selects
+///   no drive: the ROM's screen driver sets and clears it with the one drive working, for what isn't documented.
+///  </para>
+///  <para>
 ///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
 ///   serial controller's read strobe is the decode of <c>$800000</c>-<c>$9FFFFF</c> and its write strobe is LDS [2], so
 ///   a word access in its read half gives it both, which resets it [4]. The board's clock changes phase on such an
@@ -89,7 +96,8 @@ namespace Retrocore.Machines.Macintosh;
 ///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [6] schematic 050-0159-A
 ///   (Apple); [7] Macintosh Technical Note 37 (Apple, June 1986); [8] <em>Freeport Prototype Developer Manual</em>
 ///   (Apple, July 1986 and after), the logic board's description and address decodes, and [3], chapters 4 and 9 too;
-///   and <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
+///   and <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines;
+///   [9] <em>Macintosh Classic Developer Note</em> (Apple), chapter 1.
 ///  </para>
 /// </remarks>
 public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -137,6 +145,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The VIA's port A.
     private const byte VolumeMask = 0x07;
     private const byte AlternateSoundOff = 0x08;
+    private const byte IsNotClassic = 0x08;
     private const byte OverlayOn = 0x10;
     private const byte DriveSelect = 0x20;
     private const byte AlternateScreenOff = 0x40;
@@ -162,6 +171,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _rom;
     private readonly bool _isPlus;
     private readonly bool _isSE;
+    private readonly bool _isClassic;
     private readonly List<ScsiHardDiskSlot> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
@@ -211,6 +221,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         _isPlus = model.HasScsi;
         _isSE = model.IsSE;
+        _isClassic = model.IsClassic;
         _rom = rom.ToArray();
         _ram = new byte[memory];
         _ramMask = (int)BitOperations.RoundUpToPowerOf2((uint)memory) - 2;
@@ -222,7 +233,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             SetHardDiskCount(1);
         }
 
-        Video = new MacVideo(_ram, _isSE);
+        Video = new MacVideo(_ram, _isSE, _isClassic);
         Via = new Via6522(_viaClock);
         if (_isSE)
         {
@@ -240,11 +251,16 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             ? SonyDriveKind.SuperDrive
             : model.HasDoubleSidedDrives ? SonyDriveKind.DoubleSided : SonyDriveKind.SingleSided;
 
-        Drives = new(Iwm, Swim, () => IwmClock, iwmRate, drives, _isSE, mostHardDisks);
+        Drives = new(Iwm, Swim, () => IwmClock, iwmRate, drives, hasUpper: _isSE && !_isClassic, mostHardDisks);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
         Scc.Transmitted = Transmit;
+        Scc.SdlcTransmitted = (channelB, unit, value) =>
+        {
+            if (channelB) { LocalTalk?.Send(unit, value); }
+        };
+
         if (!_isSE)
         {
             Via.CB1 = true;
@@ -298,10 +314,10 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Connects an ImageWriter to the printer port, whose handshake line is then the printer's DTR.
     /// </summary>
-    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    /// <exception cref="InvalidOperationException">There is something on the port already.</exception>
     public void ConnectImageWriter()
     {
-        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        CheckPrinterPortIsFree();
         ImageWriter printer = new((long)MacintoshMachine.ClocksPerSecond);
         printer.ReadyChanged = () => PrinterPort.FarEndReady = printer.IsReady;
         PrinterPort.Transmitted = printer.Receive;
@@ -309,12 +325,35 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Gets the disk controller, which on the Macintosh SE FDHD is the IWM half of the <see cref="Swim"/>.
+    ///  Gets the LocalTalk box on the printer port, or null without one (see <see cref="ConnectLocalTalk"/>).
+    /// </summary>
+    public LocalTalkBox? LocalTalk { get; private set; }
+
+    /// <summary>
+    ///  Connects the printer port to a LocalTalk cable.
+    /// </summary>
+    /// <param name="cable">The cable.</param>
+    /// <exception cref="InvalidOperationException">There is something on the port already.</exception>
+    public void ConnectLocalTalk(ILocalTalkCable cable)
+    {
+        CheckPrinterPortIsFree();
+        LocalTalk = new(Scc, channelB: true, MacintoshMachine.ClocksPerSecond, cable);
+    }
+
+    private void CheckPrinterPortIsFree()
+    {
+        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        if (LocalTalk is not null) { throw new InvalidOperationException("The printer port has a LocalTalk box."); }
+    }
+
+    /// <summary>
+    ///  Gets the disk controller, which on the Macintosh SE FDHD and Classic is the IWM half of the
+    ///  <see cref="Swim"/>.
     /// </summary>
     public Iwm Iwm { get; }
 
     /// <summary>
-    ///  Gets the Macintosh SE FDHD's disk controller, or null on the others.
+    ///  Gets the Macintosh SE FDHD's and Classic's disk controller, or null on the others.
     /// </summary>
     public Swim? Swim { get; }
 
@@ -530,6 +569,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         int elapsed = (int)Math.Min(clock - Scc.Now, int.MaxValue);
         Scc.RunTo(clock);
+        LocalTalk?.RunTo(clock);
         ModemPort.Sender.Advance(elapsed);
         PrinterPort.Sender.Advance(elapsed);
         ImageWriter?.Advance(elapsed);
@@ -857,8 +897,18 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Scc.SetModemInputs(channelB: true, carrierDetect: !_isSE && !Mouse.Y1, clearToSend: isPrinterHeld);
     }
 
-    // What drives the VIA's port A: on PA7 both channels' W/REQ outputs, either of which pulls it low.
-    private byte PortA => Scc.Requests(channelB: false) || Scc.Requests(channelB: true) ? (byte)0x7F : (byte)0xFF;
+    // What drives the VIA's port A: on PA7 both channels' W/REQ outputs, either of which pulls it low, and on the
+    // Macintosh Classic PA3, low.
+    private byte PortA
+    {
+        get
+        {
+            int high = 0xFF;
+            if (Scc.Requests(channelB: false) || Scc.Requests(channelB: true)) { high &= 0x7F; }
+            if (_isClassic) { high &= ~IsNotClassic; }
+            return (byte)high;
+        }
+    }
 
     private static bool IsPeripheral(uint address) => (address & AddressMask) >> 21 == 7;
 
@@ -937,7 +987,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
         if (Adb is not null)
         {
-            Drives.SelectUpper((a & LowerDrive) == 0);
+            Drives.SelectUpper(!_isClassic && (a & LowerDrive) == 0);
             Adb.State = (b >> AdbStateShift) & AdbTransceiver.IdleState;
             _scsiInterrupts = (b & ScsiInterruptOff) == 0;
         }

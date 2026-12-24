@@ -177,6 +177,9 @@ InitUtil = $A03F
 ;; Makes room for a block as low as it can be in the heap.
 ResrvMem = $A040
 
+;; Changes the address of a trap's routine. Only the Macintosh Classic's ROM uses it.
+SetTrapAddress = $A047
+
 ;; Lets a block be purged.
 HPurge = $A049
 
@@ -255,6 +258,13 @@ InitFileSystem = $A06C
 ;; Sets up the event queue: <InitEventQueue>.
 InitEventQueue = $A06D
 
+;; Calls the Slot Manager's routines, by a number, in a computer that has slots. Only the Macintosh Classic's ROM uses
+;; it.
+SlotManager = $A06E
+
+;; Runs a test of the self-test. Only the Macintosh Classic's ROM uses it.
+RunSelfTest = $A06B
+
 ;; Counts the devices on the Apple Desktop Bus.
 CountADBs = $A077
 
@@ -272,6 +282,10 @@ GetDefaultStartup = $A07D
 
 ;; Gets or sets how long the ROM waits for a hard disk.
 InternalWait = $A07F
+
+;; Says what the computer and its system are. Only the Macintosh Classic's ROM uses it, which puts a routine in its
+;; place.
+SysEnvirons = $A090
 
 ;; Makes a block that doesn't move, of D0 bytes, and gives its address in A0.
 NewPtr = $A11E
@@ -308,6 +322,9 @@ TEAutoView = $A813
 
 ;; Calls the SCSI Manager's routines, by a number on the stack: a <ScsiCall>.
 SCSIDispatch = $A815
+
+;; Copies the points of an image where another image, the mask, is black. Only the Macintosh Classic's ROM uses it.
+CopyMask = $A817
 
 ;; Gets the screen as a bit map.
 GetScreenBits = $A833
@@ -467,6 +484,9 @@ InverRect = $A8A4
 
 ;; Fills a rectangle with a pattern.
 FillRect = $A8A5
+
+;; Sets a rectangle's sides. Only the Macintosh Classic's ROM uses it.
+SetRect = $A8A7
 
 ;; Moves a rectangle.
 OffsetRect = $A8A8

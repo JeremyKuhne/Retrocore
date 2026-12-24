@@ -18,6 +18,8 @@ internal static partial class ExpansionCatalog
     private const string CartridgePort = "Cartridge port";
     private const string Bus = "S-100 bus";
     private const string AltoBoards = "Boards and drives";
+    private const string ParallelPort = "Parallel port";
+    private const string PrinterPort = "Printer port";
 
     private static readonly ExpansionOption[] s_options =
     [
@@ -33,6 +35,9 @@ internal static partial class ExpansionCatalog
         new("imsai", "diskController", Bus, "FIF disk controller", "disk"),
         new("imsai", "vio", Bus, "VIO-C video board", "video"),
         new("trs80-model1", "expansionInterface", "Expansion connector", "Expansion Interface", "expansion"),
+        new("trs80-model1", "printer", ParallelPort, Name: null, "printer"),
+        new("kaypro2", "printer", ParallelPort, Name: null, "printer"),
+        new("atarist", "printer", ParallelPort, Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),
         new("bbc", "diskInterface", "Main board", "Disk interface", "disk"),
@@ -41,14 +46,18 @@ internal static partial class ExpansionCatalog
         new("colecovision", "superGameModule", "Expansion port", Name: null, "expansion"),
         new("adam", "memoryExpander", "Expansion slot", Name: null),
         new("mac128k", "externalDrive", "External drive port", "External drive"),
-        new("mac128k", "imageWriter", "Printer port", "ImageWriter", "printer"),
+        new("mac128k", "imageWriter", PrinterPort, "ImageWriter", "printer"),
+        new("mac128k", "localTalk", PrinterPort, "LocalTalk", "localTalk"),
         new("mac512k", "externalDrive", "External drive port", "External drive"),
-        new("mac512k", "imageWriter", "Printer port", "ImageWriter", "printer"),
+        new("mac512k", "imageWriter", PrinterPort, "ImageWriter", "printer"),
+        new("mac512k", "localTalk", PrinterPort, "LocalTalk", "localTalk"),
         new("macplus", "externalDrive", "External drive port", "External drive"),
-        new("macplus", "imageWriter", "Printer port", "ImageWriter", "printer"),
+        new("macplus", "imageWriter", PrinterPort, "ImageWriter", "printer"),
+        new("macplus", "localTalk", PrinterPort, "LocalTalk", "localTalk"),
         new("macse", "externalDrive", "External drive port", "External drive"),
         new("macse", "upperDrive", "Drive bay", "Second internal drive"),
-        new("macse", "imageWriter", "Printer port", "ImageWriter", "printer"),
+        new("macse", "imageWriter", PrinterPort, "ImageWriter", "printer"),
+        new("macse", "localTalk", PrinterPort, "LocalTalk", "localTalk"),
         new("lisa", "profileSize", "Parallel port", "Hard disk", "profile"),
         new("alto", "tridentDrives", AltoBoards, "Trident disks", "trident"),
         new("alto", "ethernet", AltoBoards, "Ethernet", "ethernet"),
@@ -183,12 +192,19 @@ internal static partial class ExpansionCatalog
             {
                 Choice = choice,
                 OffOnly = true,
-                Unavailable = kinds.Length == 1 && fitted is not null ? "added" : null,
+                Unavailable = fitted is null
+                    ? PrinterPortIsUsed(option) ? "port in use" : null
+                    : kinds.Length == 1 ? "added" : null,
             });
         }
 
         // Those that plug into one thing are together, in the order the first of each came.
         return [.. found.GroupBy(expansion => expansion.Group).SelectMany(group => group)];
+
+        // A Macintosh's printer port takes one of the things for it.
+        bool PrinterPortIsUsed(ExpansionOption option) => option.Connector == PrinterPort
+            && Options(machine, choices).Any(other =>
+                other.Option.Connector == PrinterPort && !IsNone(MachineCatalog.Value(other.Choice, configuration)));
     }
 
     [GeneratedRegex(@"^(slot|ieee|serial)\d+$")]

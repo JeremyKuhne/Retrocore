@@ -9,15 +9,15 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD: the 68000 on the <see cref="MacBus"/>, with its
-///  memory, screen, timing, interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's
-///  and the SEs' SCSI port.
+///  The Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic: the 68000 on the <see cref="MacBus"/>,
+///  with its memory, screen, timing, interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports,
+///  and the Plus's and the later ones' SCSI port.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Built in the phases of <c>docs/backlog/Macintosh.md</c>. A step (<see cref="Step"/>) is one of the 68000's bus
-///   cycles or internal slots, and time is counted in its clocks: before each step the board runs to the clock it
-///   starts at. A double bus fault leaves the 68000 halted, as nothing on the board answers its HALT line, until
+///   Designed from the documents of <c>docs/MacintoshHardware.md</c>. A step (<see cref="Step"/>) is one of the
+///   68000's bus cycles or internal slots, and time is counted in its clocks: before each step the board runs to the
+///   clock it starts at. A double bus fault leaves the 68000 halted, as nothing on the board answers its HALT line, until
 ///   <see cref="PressReset"/>.
 ///  </para>
 ///  <para>

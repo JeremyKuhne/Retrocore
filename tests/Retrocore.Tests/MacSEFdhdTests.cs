@@ -143,7 +143,7 @@ public sealed class MacSEFdhdTests
             };
 
             MacDebugTarget.MissingRoms("macse", args).Should().Contain("be06e171.rom is missing");
-            File.Move(Path.Join(folder, "macse.rom"), Path.Join(folder, "be06e171.rom"));
+            MacDebugTargetTests.RenameSeRom(folder, MacModel.MacSEFdhd);
             MacDebugTarget target = MacDebugTarget.Launch(args);
             target.ContractModel.Should().Be("Macintosh SE FDHD");
             target.MachineState()["machine"]?.GetValue<string>().Should().Be("macse");
@@ -181,7 +181,7 @@ public sealed class MacSEFdhdTests
 
             args["model"] = "se30";
             Action launch = () => MacDebugTarget.Launch(args);
-            launch.Should().Throw<ArgumentException>().WithMessage("*fdhd or left out, not se30.");
+            launch.Should().Throw<ArgumentException>().WithMessage("*fdhd, classic or left out, not se30.");
             JsonObject sdk = new() { ["machine"] = "macse", ["model"] = "fdhd", ["roms"] = "sdk" };
             MacDebugTarget.MissingRoms("macse", sdk).Should().BeNull("the SDK builds it");
         }

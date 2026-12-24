@@ -119,6 +119,21 @@ internal static class MachineCatalog
         new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
     ], Default: false);
 
+    // What is at the end of a Centronics port's cable.
+    private static readonly MachineChoice s_printer = new("printer", "Printer",
+    [
+        new("None", "none", "What is printed goes to a file as it is"),
+        new("Epson MX-80", "mx80", "On the parallel port; its pages go into a PDF file"),
+    ], "none");
+
+    // What the Macintosh's LocalTalk cable reaches, on its printer port too.
+    private static readonly MachineChoice s_macLocalTalk = new("localTalk", "LocalTalk",
+    [
+        new("None", "none", "Leaves the printer port to a printer, a file or a terminal"),
+        new("This computer", "computer", "Reaches the other Macintoshes running on this computer"),
+        new("Local network", "network", "Reaches the network's Macintoshes set to this, and others over LToUDP"),
+    ], "none");
+
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
@@ -540,6 +555,7 @@ internal static class MachineCatalog
                     new("With the Expansion Interface", Value: true, "48 KB, the clock interrupt and disks"),
                     new("Without it", Value: false, "16 KB, tapes only"),
                 ], Default: true),
+                s_printer,
                 s_lowercase,
             ]),
         new("trs80-model1-level1", "TRS-80 Model I (Level I)", "Z80, Level I BASIC and 4 KB",
@@ -733,15 +749,15 @@ internal static class MachineCatalog
             Options(("machine", "atari800"), ("model", "atari130xe")),
             [s_atariXeBasic, s_atariXlVideo, s_atariDrives, s_atariDriveModel, s_atariControllers, s_atariSound]),
         new("atarist", "Atari ST", "68000 at 8 MHz, 512 KB to 4 MB, GEM on TOS in ROM, a mouse and 3.5-inch floppy drives",
-            Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_stSound]),
+            Options(("machine", "atarist")), [s_stTos, s_stRam, s_stMonitor, s_printer, s_stSound]),
         new("megast", "Atari Mega ST", "The ST of 1987 with the blitter, a clock and 2 or 4 MB",
-            Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_stSound]),
+            Options(("machine", "atarist"), ("model", "megast")), [s_megaStTos, s_megaStRam, s_stMonitor, s_printer, s_stSound]),
         new("stacy", "Atari STacy", "The portable ST of 1989 with an LCD panel, a trackball, a clock and 1, 2 or 4 MB",
-            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, s_stSound]),
+            Options(("machine", "atarist"), ("model", "stacy")), [s_stacyTos, s_stacyRam, s_stacyMonitor, s_printer, s_stSound]),
         new("atariste", "Atari STE", "The ST of 1989 with 4096 colors, scrolling, sampled sound in stereo and the blitter",
-            Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_steSound]),
+            Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, s_printer, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
-            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, s_steSound]),
+            Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, s_printer, s_steSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
@@ -822,9 +838,9 @@ internal static class MachineCatalog
                 new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
-            Options(("machine", "kaypro2")), [s_kayproSound]),
+            Options(("machine", "kaypro2")), [s_printer, s_kayproSound]),
         new("kaypro4", "Kaypro 4", "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
-            Options(("machine", "kaypro2"), ("model", "4")), [s_kayproSound]),
+            Options(("machine", "kaypro2"), ("model", "4")), [s_printer, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
             Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), s_iigsSound]),
@@ -834,20 +850,26 @@ internal static class MachineCatalog
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
-            Options(("machine", "mac512k"), ("model", "512ke")), [s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac512k"), ("model", "512ke")),
+            [s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
-            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
-            Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "macse")),
+            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
-            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
+            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+        new("macclassic", "Macintosh Classic",
+            "The 1990 model with a 1.4 MB floppy drive and, in Apple's own ROM, a startup disk",
+            Options(("machine", "macse"), ("model", "classic")),
+            [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -963,6 +985,7 @@ internal static class MachineCatalog
         ["macplus"] = new(s_macDisks, [], [], []),
         ["macse"] = new(s_macDisks, [], [], []),
         ["macsefdhd"] = new(s_macDisks, [], [], []),
+        ["macclassic"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
@@ -1269,6 +1292,20 @@ internal static class MachineCatalog
         if (choice.Option == "memoryExpansion" && Equals(value, objB: false) && HasPcodeCard(configuration))
         {
             return $"{name} has the P-Code card, so it keeps its memory expansion.";
+        }
+
+        if (choice.Option == "expansionInterface" && Equals(value, objB: false) && Text(configuration["printer"]) is not (null or "none"))
+        {
+            return $"{name} has a printer, so it keeps its Expansion Interface.";
+        }
+
+        if (choice.Option == "printer"
+            && !Equals(value, objB: "none")
+            && configuration["expansionInterface"] is JsonValue expansion
+            && expansion.TryGetValue(out bool hasExpansion)
+            && !hasExpansion)
+        {
+            return $"{name} has no Expansion Interface, whose port a printer needs.";
         }
 
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))

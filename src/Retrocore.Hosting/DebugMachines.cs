@@ -141,7 +141,7 @@ internal static class DebugMachines
 
     /// <summary>
     ///  The Macintosh SE, with one or two internal floppy drives, 800K or on the SE FDHD 1.4 MB, the Apple Desktop Bus
-    ///  and SCSI hard disks.
+    ///  and SCSI hard disks; or as a model of it the Macintosh Classic.
     /// </summary>
     internal const string MacSE = "macse";
 

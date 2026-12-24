@@ -99,7 +99,7 @@ public class MacPrintingTests
         machine.Run((ulong)(seconds * MacintoshMachine.ClocksPerSecond));
 
     // Has the mouse at a place on the screen, and moves it by a little: until it has gone up or down, the ROM's driver
-    // for the printer port misses the first change of the handshake (docs/backlog/Macintosh.md).
+    // for the printer port misses the first change of the handshake (docs/MacintoshHardware.md).
     private static void MoveTo(MacintoshMachine machine, short x, short y)
     {
         Span<byte> memory = machine.Bus.Ram;

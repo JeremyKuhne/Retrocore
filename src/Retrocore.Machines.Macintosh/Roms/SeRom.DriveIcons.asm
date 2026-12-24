@@ -11,6 +11,17 @@
     INFO = 4
 .endenum
 
+.if CLASSIC_ROM
+;; The Macintosh Classic's drives, as <DriveDescriptions> has them: both inside, of which it has only the first, have
+;; the same icon. The 1 in a place says that it is from <DriveDescriptions> on.
+ClassicDriveDescriptions:
+    .dbyt FloppyIcon - DriveDescriptions + 1, ClassicDriveIcon - DriveDescriptions + 1, $0003
+    .dbyt FloppyIcon - DriveDescriptions + 1, ClassicDriveIcon - DriveDescriptions + 1, $0803
+    .dbyt FloppyIcon - DriveDescriptions + 1, OuterDriveIcon - DriveDescriptions + 1, $0103
+    .dbyt FloppyIcon - DriveDescriptions + 1, FloppyIcon - DriveDescriptions + 1, $0507
+    .dbyt FloppyIcon - DriveDescriptions + 1, FloppyIcon - DriveDescriptions + 1, $0D07
+.endif
+
 ;; The five drives in the order of <DiskVariable::DRIVES>, each a <DriveDescription>.
 DriveDescriptions:
     .dbyt FloppyIcon - DriveDescriptions, LowerDriveIcon - DriveDescriptions, $0003
@@ -195,6 +206,30 @@ UpperDriveIcon:
     .dbyt $07FF, $FFE0, $07FF, $FFE0, $07FF, $FFE0, $03FF, $FFC0
     .dbyt 0 ; an empty string
 
+.if CLASSIC_ROM
+;; The icon of the Macintosh Classic's drive: a Macintosh with an arrow at the slot, lower than <UpperDriveIcon>'s.
+ClassicDriveIcon:
+    ; The icon.
+    .dbyt $0000, $0000, $07FF, $FFE0, $0800, $0010, $0800, $0010
+    .dbyt $08FF, $FF10, $0900, $0090, $0955, $5090, $0900, $0090
+    .dbyt $0955, $0090, $0900, $0090, $0950, $0090, $0900, $0090
+    .dbyt $0950, $0090, $0900, $0090, $0954, $0090, $0900, $0090
+    .dbyt $0900, $0090, $08FF, $FF10, $0800, $0010, $0800, $0010
+    .dbyt $0810, $0010, $0818, $0010, $08FC, $FF10, $0818, $0010
+    .dbyt $0810, $0010, $0800, $0010, $0800, $0010, $07FF, $FFE0
+    .dbyt $0400, $0020, $0400, $0020, $0400, $0020, $03FF, $FFC0
+    ; The mask.
+    .dbyt $0000, $0000, $07FF, $FFE0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0
+    .dbyt $0FFF, $FFF0, $0FFF, $FFF0, $0FFF, $FFF0, $07FF, $FFE0
+    .dbyt $07FF, $FFE0, $07FF, $FFE0, $07FF, $FFE0, $03FF, $FFC0
+    .dbyt 0 ; an empty string
+.endif
+
 .if FDHD_ROM
 ;; The control call <DiskControl::MEDIA_ICON> of a disk drive.
 ;; In: a0 = the request, an <IoParam>, a1 = <DiskVariables>, d1 = the drive's record in them, a word, d0 = 0, or an
@@ -283,6 +318,12 @@ DriveInfoGiven:
 ;; Keeps: d0-d7, a0-a1, a3-a7
 .proc SetIcons
     lea [DriveDescriptions,pc],a2
+    .if CLASSIC_ROM
+    cmpi.b #CLASSIC_BOX,[BoxFlag].w
+    bne DescriptionsKnown
+    lea [ClassicDriveDescriptions,pc],a2
+    DescriptionsKnown:
+    .endif
     move.l a2,[DiskVariable::ICONS,a0]
     rts
 .endproc

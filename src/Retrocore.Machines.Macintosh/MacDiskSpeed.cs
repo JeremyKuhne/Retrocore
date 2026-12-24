@@ -32,7 +32,11 @@ namespace Retrocore.Machines.Macintosh;
 /// </remarks>
 internal sealed class MacDiskSpeed
 {
-    private const int StepsPerLine = MacVideo.ClocksPerLine / 8;
+    /// <summary>
+    ///  The steps in a line.
+    /// </summary>
+    internal const int StepsPerLine = MacVideo.ClocksPerLine / 8;
+
     private const int RegisterMask = 0x3F;
     private const int PulseEnd = 30;
 

@@ -12,9 +12,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Macintosh 128K, 512K, 512K enhanced, Plus or SE: its 68000 and memory, the screen, the keyboard, the
-///  mouse, the floppy drives, the Plus's and SE's SCSI hard disks, the serial ports and the clock with its parameter
-///  RAM.
+///  Debugs a Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD or Classic: its 68000 and memory, the screen, the
+///  keyboard, the mouse, the floppy drives, the Plus's and later ones' SCSI hard disks, the serial ports and the clock
+///  with its parameter RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,6 +26,11 @@ internal sealed partial class MacDebugTarget
     : MachineDebugTarget<M68000Stepper<MacDebugTarget.Core>>, IRecordingTarget
 {
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
+
+    // What the source of the Macintosh Classic's ROM has otherwise than the chip, to the ROM's end: the ROM's sum, those
+    // of the first half's even and odd bytes, and the two parts of the startup disk.
+    private static readonly (int From, int To)[] s_classicDisk =
+        [(0, 4), (0x30, 0x38), (0x2_2924, 0x3_1B2A), (0x4_0000, 0x8_0000)];
 
     private const string LowMemorySource = "LowMemory.asm";
     private const string LowMemory128KRomSource = "LowMemory128KRom.asm";
@@ -239,7 +244,8 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
     ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too. In the same way
-    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's and SE FDHD's.
+    ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's and SE FDHD's,
+    ///   and the Classic's but for the startup disk in it and the sums over that.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -277,15 +283,38 @@ internal sealed partial class MacDebugTarget
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
         AssemblyResult result = BuiltRom ?? RomSource(_machine.Model) switch
         {
-            SeRomSource => AssembleSeRom(source, _machine.Model.HasSuperDrives),
+            SeRomSource => AssembleSeRom(source, _machine.Model),
             PlusRomSource => AssemblePlusRom(source, PlusRomRevision(rom)),
             _ => AssembleRom64K(source, Rom64KModel(rom))
         };
 
-        if (result.Success && rom.SequenceEqual(RomBytes(result).Span))
+        if (result.Success && IsBuildOf(rom, RomBytes(result).Span, _machine.Model))
         {
             debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
         }
+    }
+
+    /// <summary>
+    ///  Gets whether a ROM is a source's build. For Apple's ROM of the Macintosh Classic this leaves out its startup
+    ///  disk, which the source doesn't have, and the sums over it.
+    /// </summary>
+    /// <param name="rom">The ROM.</param>
+    /// <param name="built">The source's build of the ROM.</param>
+    /// <param name="model">The model that has it.</param>
+    /// <returns>Whether all of the code and data that the source has is the same.</returns>
+    internal static bool IsBuildOf(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> built, MacModel model)
+    {
+        if (!model.IsClassic) { return rom.SequenceEqual(built); }
+        if (rom.Length != built.Length) { return false; }
+
+        int start = 0;
+        foreach ((int from, int to) in s_classicDisk)
+        {
+            if (!rom[start..from].SequenceEqual(built[start..from])) { return false; }
+            start = to;
+        }
+
+        return true;
     }
 
     // The SDK's source of a model's ROM.
@@ -311,7 +340,7 @@ internal sealed partial class MacDebugTarget
     /// <param name="revision">The ROM's revision, 1 to 3.</param>
     /// <returns>The assembly, successful or not.</returns>
     internal static AssemblyResult AssemblePlusRom(string path, int revision = 3) =>
-        AssembleRom(path, MacModel.MacPlus.RomSize, "REVISION", revision);
+        AssembleRom(path, MacModel.MacPlus.RomSize, ("REVISION", revision));
 
     /// <summary>
     ///  Assembles the SDK's source of the Macintosh 128K's and 512K's ROM where the ROM runs, at <c>$400000</c>.
@@ -320,16 +349,20 @@ internal sealed partial class MacDebugTarget
     /// <param name="model">Which Macintosh's ROM, 128 or 512.</param>
     /// <returns>The assembly, successful or not.</returns>
     internal static AssemblyResult AssembleRom64K(string path, int model = 512) =>
-        AssembleRom(path, MacModel.Mac512K.RomSize, "MODEL", model);
+        AssembleRom(path, MacModel.Mac512K.RomSize, ("MODEL", model));
 
     /// <summary>
-    ///  Assembles the SDK's source of the Macintosh SE's and SE FDHD's ROMs where the ROM runs, at <c>$400000</c>.
+    ///  Assembles the SDK's source of the Macintosh SE's, SE FDHD's and Classic's ROMs where the ROM runs, at
+    ///  <c>$400000</c>. The Classic's has zeros in the place of its startup disk.
     /// </summary>
     /// <param name="path">The <c>SeRom.asm</c> source.</param>
-    /// <param name="fdhd">Whether to build the SE FDHD's ROM.</param>
+    /// <param name="model">The model whose ROM to build.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssembleSeRom(string path, bool fdhd = false) =>
-        AssembleRom(path, MacModel.MacSE.RomSize, "FDHD_ROM", fdhd ? 1 : 0);
+    internal static AssemblyResult AssembleSeRom(string path, MacModel model) => AssembleRom(
+        path,
+        model.RomSize,
+        ("FDHD_ROM", model.HasSuperDrives ? 1 : 0),
+        ("CLASSIC_ROM", model.IsClassic ? 1 : 0));
 
     /// <summary>
     ///  Assembles the SDK's source of the firmware of the Macintosh SE's Apple Desktop Bus transceiver, whose words have
@@ -340,17 +373,17 @@ internal sealed partial class MacDebugTarget
     internal static AssemblyResult AssembleTransceiver(string path) =>
         LisaDebugTarget.AssembleChip(path, origin: 0, AdbTransceiver.FirmwareSize);
 
-    private static AssemblyResult AssembleRom(string path, int size, string? symbol = null, int value = 0)
+    private static AssemblyResult AssembleRom(string path, int size, params ReadOnlySpan<(string Name, int Value)> symbols)
     {
         string full = Path.GetFullPath(path);
-        Dictionary<string, long> symbols = [];
-        if (symbol is not null) { symbols[symbol] = value; }
+        Dictionary<string, long> predefined = [];
+        foreach ((string name, int value) in symbols) { predefined[name] = value; }
         return SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, RomOrigin, size)
             {
                 SourceResolver = new FileAssemblySourceResolver(),
-                PredefinedSymbols = symbols
+                PredefinedSymbols = predefined
             });
     }
 
@@ -383,7 +416,7 @@ internal sealed partial class MacDebugTarget
     internal static AssemblyResult BuildRom(MacModel model, string? directory = null) =>
         Build(directory, RomSource(model), source => RomSource(model) switch
         {
-            SeRomSource => AssembleSeRom(source, model.HasSuperDrives),
+            SeRomSource => AssembleSeRom(source, model),
             PlusRomSource => AssemblePlusRom(source),
             _ => AssembleRom64K(source, model.Id == DebugMachines.Mac128K ? 128 : 512)
         });
@@ -507,7 +540,14 @@ internal sealed partial class MacDebugTarget
         (string set, string first, string second) = RomChips(_machine.Model);
         MacDrives drives = _machine.Bus.Drives;
         bool isSE = _machine.Model.IsSE;
-        string year = model.HasSuperDrives ? "1989" : isSE ? "1987" : HasLargeRom ? "1986" : "1984";
+        string year = model switch
+        {
+            { IsClassic: true } => "1990",
+            { HasSuperDrives: true } => "1989",
+            { IsSE: true } => "1987",
+            _ => HasLargeRom ? "1986" : "1984"
+        };
+
         string places = (drives.HasUpper, drives.HasExternal) switch
         {
             (true, true) => "Two internal and an external",
@@ -527,7 +567,7 @@ internal sealed partial class MacDebugTarget
                 "rom",
                 "ROM",
                 isSE
-                    ? "256 KB, and the Apple Desktop Bus transceiver's 342S0440-B"
+                    ? $"{model.RomSize / 1024} KB, and the Apple Desktop Bus transceiver's 342S0440-B"
                     : $"{ChipName(first)} and {ChipName(second)}",
                 BuiltRom is null
                     ? $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
@@ -565,7 +605,9 @@ internal sealed partial class MacDebugTarget
                 $"{places}, {kilobytes}",
                 "Each takes a DiskCopy 4.2 image of a disk, or its data alone, with the disks option; the "
                     + "externalDrive option plugs in the external one, as a second disk does"
-                    + (isSE ? ", and upperDrive puts in the second internal one, as a third does." : "."),
+                    + (drives.Upper is not null
+                        ? ", and upperDrive puts in the second internal one, as a third does."
+                        : "."),
                 [.. drives.Present.Select(drive => drive.Id)]),
             new(
                 "serial",
@@ -586,6 +628,7 @@ internal sealed partial class MacDebugTarget
                     "Printer",
                     "None",
                     "The launch's imageWriter option connects an ImageWriter to the printer port."),
+            LocalTalkRow(),
             new(
                 "parameterMemory",
                 "Parameter memory",

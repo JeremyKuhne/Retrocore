@@ -49,11 +49,21 @@ namespace Retrocore.Machines.Macintosh;
 ///   reads the sound buffer's word of its own number.
 ///  </para>
 ///  <para>
+///   The Macintosh Classic has no knob on its case for the screen's brightness: the pulse of the disk speed bytes,
+///   which no drive of its takes, sets it [5]. Its ROM's driver (<c>.Screen</c>) fills them with one of 44 values, each
+///   a step longer a pulse than the last (see <see cref="MacDiskSpeed"/>), the brightest last. The pulse makes a
+///   voltage, and the screen is brighter as it goes up and dark below 1.4 volts [5], but how bright by how long a pulse
+///   isn't documented: Apple's service manual sets the tube to 40 foot-lamberts at "Full brightness" and 5 at "Half",
+///   but not which values those are. Its light is taken here to go up in a line with the pulse, evened out over as many
+///   lines as a disk's speed is.
+///  </para>
+///  <para>
 ///   References: [1] <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985); [2] the
 ///   equations of the board's PALs, decoded from the fuse maps of a 1983 prototype and run with the counters as the
 ///   schematic, 050-0073-C, wires them (the plans repository's <c>docs/macintosh/pals/sim</c>); [3] <em>Freeport
 ///   Prototype Developer Manual</em> (Apple, July 1986), the gate array's timing; [4] <em>Guide to the Macintosh Family
-///   Hardware</em>, second edition (Apple, 1990), chapter 5.
+///   Hardware</em>, second edition (Apple, 1990), chapter 5; [5] <em>Macintosh Classic Developer Note</em> (Apple),
+///   chapter 1.
 ///  </para>
 /// </remarks>
 public sealed class MacVideo : IVideoSource
@@ -110,25 +120,33 @@ public sealed class MacVideo : IVideoSource
     private const int AlternateScreen = 0x8000;
     private const int AlternateSound = 0x5C00;
 
+    // The lines the brightness evens out over, and the gamma of the screen that shows the picture.
+    private const int LinesAveraged = 1024;
+    private const double Gamma = 2.2;
+
     private static readonly uint s_black = Rgba(0x00);
     private static readonly uint s_white = Rgba(0xFF);
 
     private readonly byte[] _ram;
     private readonly int _screenClocks;
+    private readonly bool _hasBrightness;
     private readonly byte[] _scanned = new byte[BytesPerLine * ScreenHeight];
     private ulong _clock;
     private ulong _nextEvent;
     private int _line = -1;
+    private double _brightness;
 
     /// <summary>
     ///  Creates the video over main memory, at the start of a frame.
     /// </summary>
     /// <param name="ram">Main memory.</param>
     /// <param name="readsTwoWords">Whether a slot reads two words of the screen, as on the Macintosh SE.</param>
-    internal MacVideo(byte[] ram, bool readsTwoWords = false)
+    /// <param name="hasBrightness">Whether the pulse of the disk speed bytes sets the screen's brightness.</param>
+    internal MacVideo(byte[] ram, bool readsTwoWords = false, bool hasBrightness = false)
     {
         _ram = ram;
         _screenClocks = (readsTwoWords ? 4 : 2) * SlotClocks;
+        _hasBrightness = hasBrightness;
     }
 
     /// <inheritdoc/>
@@ -218,6 +236,12 @@ public sealed class MacVideo : IVideoSource
                 int address = SoundAddress + (_line * 2);
                 SoundWord = (ushort)((_ram[address] << 8) | _ram[address + 1]);
                 DiskSpeed.AddLine(_ram[address + 1]);
+                if (_hasBrightness)
+                {
+                    double part = 1 - (MacDiskSpeed.StepsLeft(_ram[address + 1]) / (double)MacDiskSpeed.StepsPerLine);
+                    _brightness += (part - _brightness) / LinesAveraged;
+                }
+
                 _nextEvent += FirstWord;
                 continue;
             }
@@ -259,12 +283,13 @@ public sealed class MacVideo : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        uint white = _hasBrightness ? Rgba((byte)Math.Round(0xFF * Math.Pow(_brightness, 1 / Gamma))) : s_white;
         ReadOnlySpan<byte> source = scanned ? _scanned : _ram.AsSpan(ScreenAddress, _scanned.Length);
         for (int i = 0; i < source.Length; i++)
         {
             int value = source[i];
             Span<uint> run = output.Slice(i * 8, 8);
-            for (int bit = 0; bit < 8; bit++) { run[bit] = (value & (0x80 >> bit)) != 0 ? s_black : s_white; }
+            for (int bit = 0; bit < 8; bit++) { run[bit] = (value & (0x80 >> bit)) != 0 ? s_black : white; }
         }
     }
 

@@ -411,7 +411,7 @@ public sealed class DesktopOpenFileTests
                 session.AddRomFolder(MachineCatalog.Configuration(Machine(id)), folder).Should().NotBeNull($"the {id} needs dumps");
             }
 
-            foreach (string id in (ReadOnlySpan<string>)["macse", "macsefdhd", "megast", "stacy", "atarist", "macplus"])
+            foreach (string id in (ReadOnlySpan<string>)["macse", "macsefdhd", "macclassic", "megast", "stacy", "atarist", "macplus"])
             {
                 session.NeedsRoms(Machine(id)).Should().BeFalse($"the SDK builds the {id}'s");
             }

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; MACINTOSH SE ROM ($400000-$43FFFF)
+;; MACINTOSH SE AND SE FDHD ROMS ($400000-$43FFFF)
 ;;
 ;; The Macintosh SE's 256K ROM. It holds the Macintosh's Operating System and Toolbox. A program calls their routines
 ;; with trap words (<Trap>), which the 68000 has no instructions for, and the ROM's dispatcher finds each routine in the
@@ -10,6 +10,11 @@
 ;; Desktop Bus, TextEdit with styles, the Font Manager, the SCSI Manager, printing, AppleTalk's transactions and
 ;; sessions, and some of the definition procedures.
 ;;
+;; With <FDHD_ROM> this is the Macintosh SE FDHD's ROM. It differs from the Macintosh SE's in the disks' driver, which
+;; has the SWIM and disks of 1.4 MB (SeRom.SwimDrives.asm), in a step before the memory's test (`WakeMemory`), and in
+;; the checksums and what fills the end. What the driver has no room for in its old place is after the fonts, so that
+;; everything else stays where it was.
+;;
 ;; The modules are in the ROM's order: starting and the debugger, the Operating System's managers, the Toolbox's
 ;; managers, the managers of SCSI and of the time, the packed trap table, and from <RomResourceList> on the resources
 ;; that the ROM has: packages, pictures of its makers, drivers, definition procedures, cursors and fonts.
@@ -17,7 +22,7 @@
 ;; *Inside Macintosh* gives the names of the traps and of most of low memory, and what they do. No listing of the ROM is
 ;; at hand, so the other names are this source's own.
 ;;
-;; Maintained by hand. MacSeRomSourceTests check that it assembles byte-identically to the ROM.
+;; Maintained by hand. MacSeRomSourceTests check that it assembles byte-identically to both ROMs.
 
 .cpu M68000
 
@@ -29,6 +34,11 @@ ROM_BYTES = $040000
 
 ;; Whether to build the Macintosh SE's ROM: yes. `PlusRom.asm` builds the Macintosh Plus's from the shared modules.
 SE_ROM = 1
+
+.ifndef FDHD_ROM
+;; Whether to build the Macintosh SE FDHD's ROM, 1, or the Macintosh SE's, 0.
+FDHD_ROM = 0
+.endif
 
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"
@@ -126,9 +136,19 @@ SE_ROM = 1
 .include "SeRom.Names.asm"
 .include "PlusRom.SonyDriver.asm"
 .include "PlusRom.SonyDrives.asm"
+.if FDHD_ROM
+.include "PlusRom.SonyWriting.asm"
+.include "SeRom.SwimDrives.asm"
+.include "SeRom.MfmSectors.asm"
+.include "PlusRom.HardDisk20.asm"
+.include "SeRom.DriverJumps.asm"
+.else
 .include "SeRom.DriveIcons.asm"
 .include "PlusRom.SonySectors.asm"
+.include "PlusRom.SonyWriting.asm"
+.include "PlusRom.SonyFormatting.asm"
 .include "PlusRom.HardDisk20.asm"
+.endif
 .include "PlusRom.Sound.asm"
 .include "SeRom.Xpp.asm"
 .include "SeRom.Buttons.asm"
@@ -139,3 +159,10 @@ SE_ROM = 1
 .include "SeRom.RoundedWindow.asm"
 .include "PlusRom.WindowDefinition.asm"
 .include "SeRom.FontsAndCursors.asm"
+.if FDHD_ROM
+.include "SeRom.SecondPart.asm"
+.include "PlusRom.SonySectors.asm"
+.include "PlusRom.SonyFormatting.asm"
+.include "SeRom.DriveIcons.asm"
+.endif
+.include "SeRom.End.asm"

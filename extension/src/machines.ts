@@ -2178,7 +2178,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound, lisaProFile]
     },
     // The Macintosh 128K, 512K, 512K enhanced, Plus, SE and SE FDHD run MAME's dumps of their ROMs, from romDirectory
-    // (or RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or, but for the SE FDHD, the SDK's build. A disk is a
+    // (or RETROCORE_MAC_ROMS, or the cache's mac-roms/extract), or the SDK's build. A disk is a
     // DiskCopy 4.2 or raw image, in the internal drive, of a 400K disk, on the 512K enhanced and later an 800K one too,
     // and on the SE FDHD a 720K or 1.4 MB one.
     {
@@ -2236,11 +2236,10 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macSound]
     },
-    // The SE FDHD needs MAME's dump of its ROM: the SDK has no source of it.
     {
         id: "macsefdhd",
         label: "Macintosh SE FDHD",
-        detail: "The SE of 1989 with a SWIM and 1.4 MB floppy drives, on MAME's macsefd ROM set",
+        detail: "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
         configuration: { machine: "macse", model: "fdhd" },
         diskFormats: ["dc42", "image", "img", "dsk"],
         tapeFormats: [],

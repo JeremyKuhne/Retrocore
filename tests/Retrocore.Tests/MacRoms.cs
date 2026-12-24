@@ -17,12 +17,14 @@ internal static class MacRoms
 {
     private const string PlusHighChip = "342-0341-c.u6d";
     private const string PlusLowChip = "342-0342-b.u8d";
+    private const string FdhdDump = "macsefd/be06e171.rom";
     private const string TransceiverDump = "macse/342s0440-b.bin";
 
     private static readonly Lazy<byte[]> s_plusRom = Built(MacModel.MacPlus);
     private static readonly Lazy<byte[]> s_rom128K = Built(MacModel.Mac128K);
     private static readonly Lazy<byte[]> s_rom512K = Built(MacModel.Mac512K);
     private static readonly Lazy<byte[]> s_seRom = Built(MacModel.MacSE);
+    private static readonly Lazy<byte[]> s_fdhdRom = Built(MacModel.MacSEFdhd);
 
     private static readonly Lazy<byte[]> s_transceiver =
         new(() => MacDebugTarget.RomBytes(MacDebugTarget.BuildTransceiver()).ToArray());
@@ -40,8 +42,7 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-disks");
 
     /// <summary>
-    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump, but for the
-    ///  Macintosh SE FDHD's, without which the test ends inconclusive.
+    ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">The size of its memory, or null for what it was sold with.</param>
@@ -55,7 +56,7 @@ internal static class MacRoms
                 Load($"mac512ke/{PlusHighChip}", $"mac512ke/{PlusLowChip}") ?? s_plusRom.Value,
             "mac512k" => Load("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d") ?? s_rom512K.Value,
             "macplus" => Load($"macplus/{PlusHighChip}", $"macplus/{PlusLowChip}") ?? s_plusRom.Value,
-            "macse" when model.HasSuperDrives => LoadFileOrSkip("macsefd/be06e171.rom"),
+            "macse" when model.HasSuperDrives => LoadFile(FdhdDump) ?? s_fdhdRom.Value,
             "macse" => LoadFile("macse/macse.rom") ?? s_seRom.Value,
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
         },
@@ -131,10 +132,12 @@ internal static class MacRoms
     }
 
     /// <summary>
-    ///  Loads the dump of the Macintosh SE's ROM, or ends the test inconclusive without it.
+    ///  Loads the dump of the Macintosh SE's or SE FDHD's ROM, or ends the test inconclusive without it.
     /// </summary>
+    /// <param name="model">Which of the two.</param>
     /// <returns>The 256K.</returns>
-    public static byte[] LoadSeDumpOrSkip() => LoadFileOrSkip("macse/macse.rom");
+    public static byte[] LoadSeDumpOrSkip(MacModel model) =>
+        LoadFileOrSkip(model.HasSuperDrives ? FdhdDump : "macse/macse.rom");
 
     /// <summary>
     ///  Loads the firmware of the Macintosh SE's Apple Desktop Bus transceiver. The SDK's source gives the same one where
@@ -155,7 +158,7 @@ internal static class MacRoms
     private static byte[] LoadFileOrSkip(string name)
     {
         if (LoadFile(name) is { } file) { return file; }
-        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse set.");
+        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse and macsefd sets.");
         return [];
     }
 

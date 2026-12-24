@@ -835,7 +835,7 @@ internal static class MachineCatalog
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
             Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
-        new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives, on MAME's macsefd ROM set",
+        new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
             [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
         new("colecovision", "ColecoVision",

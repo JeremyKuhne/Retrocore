@@ -119,7 +119,7 @@ public sealed class MacSEFdhdTests
 
     /// <summary>
     ///  The SE's <c>model</c> makes it the SE FDHD, with the ROM of its own set. A 1.4 MB image, raw or DiskCopy's, saves
-    ///  back as it was, with the name in it. The SDK has no source of the ROM yet, which the launch says.
+    ///  back as it was, with the name in it.
     /// </summary>
     [TestMethod]
     public void LaunchTakesTheModel()
@@ -183,7 +183,7 @@ public sealed class MacSEFdhdTests
             Action launch = () => MacDebugTarget.Launch(args);
             launch.Should().Throw<ArgumentException>().WithMessage("*fdhd or left out, not se30.");
             JsonObject sdk = new() { ["machine"] = "macse", ["model"] = "fdhd", ["roms"] = "sdk" };
-            MacDebugTarget.MissingRoms("macse", sdk).Should().Contain("no source of the Macintosh SE FDHD's ROM");
+            MacDebugTarget.MissingRoms("macse", sdk).Should().BeNull("the SDK builds it");
         }
         finally
         {

@@ -33,8 +33,8 @@ internal sealed partial class MacDebugTarget
     /// <summary>
     ///  Builds a Macintosh 128K, 512K, Plus or SE, which the launch's <c>machine</c> says, from its arguments: the
     ///  512K's <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, or the SE's
-    ///  <c>fdhd</c>, the ROM, the Plus's or SE's memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive, the external one,
-    ///  which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
+    ///  <c>fdhd</c>, the ROM, the Plus's or SE's memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for
+    ///  the internal drive, the external one, which <c>externalDrive</c> or a second entry plugs in, and the SE's second internal one, which
     ///  <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI hard disks in <c>hardDisks</c>, by their
     ///  IDs from 0, Apple's Hard Disk 20s on the external drive port of all but the 128K in <c>hd20Disks</c>, in their
     ///  order there, an ImageWriter on the printer port with <c>imageWriter</c>, the clock chip's parameter RAM from
@@ -48,7 +48,7 @@ internal sealed partial class MacDebugTarget
     ///   <c>romDirectory</c>, <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder
     ///   or its set's. <c>roms</c> can also have it built from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or
     ///   <c>SeRom.asm</c>, the last with <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as
-    ///   <see cref="LaunchRoms"/> chooses. The SDK has no source of the SE FDHD's, which always needs its set.
+    ///   <see cref="LaunchRoms"/> chooses.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -190,12 +190,6 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
-                if (model.HasSuperDrives)
-                {
-                    throw new MissingRomsException(
-                        $"The SDK has no source of the {model.Name}'s ROM; romDirectory needs {needed}.");
-                }
-
                 string? sources = args.FullPath("sdkRoms");
                 AssemblyResult built = BuildRom(model, sources);
                 byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];

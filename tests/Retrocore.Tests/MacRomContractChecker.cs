@@ -82,7 +82,8 @@ internal sealed class MacRomContractChecker
     /// <param name="address">The address.</param>
     public void RunTo(uint address)
     {
-        ulong limit = _machine.Clock + (30 * MacintoshMachine.ClocksPerSecond);
+        // Formatting a 1.4 MB disk takes the longest, over a minute.
+        ulong limit = _machine.Clock + (120 * MacintoshMachine.ClocksPerSecond);
         do
         {
             Step();

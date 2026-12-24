@@ -383,9 +383,18 @@ TestVectors:
     bne.w StopSelfTest
 
     ; The data lines, then the first 1 KB, which the 68000's vectors go to.
+    .if FDHD_ROM
+
+    ; <WakeMemory> sets D7.
+    lea [RoutinePlace,pc],a6
+    jmp [SecondPart::WakeMemory].l
+    RoutinePlace:
+    .dbyt TestDataLines - DataLinesTested
+    .else
     move.w #SelfTest::DATA_LINES,d7
     lea [DataLinesTested,pc],a6
     jmp [TestDataLines,pc]
+    .endif
     DataLinesTested:
     tst.l d6
     bne.w StopSelfTest

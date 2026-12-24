@@ -22,8 +22,8 @@ public sealed class MacPlusRomSourceManagerTests
 
     private static readonly string[] s_drivers =
     [
-        "Scsi", "TimeManager", "Printer", "Sound", "SonyDriver", "SonyDrives", "SonySectors", "HardDisk20", "Serial",
-        "SerialCalls"
+        "Scsi", "TimeManager", "Printer", "Sound", "SonyDriver", "SonyDrives", "SonySectors", "SonyWriting",
+        "SonyFormatting", "HardDisk20", "Serial", "SerialCalls"
     ];
 
     /// <summary>

@@ -16,9 +16,9 @@ a [Grappler+](Apple2.md) card, which **Add Card** has with each printer.
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
 the IMSAI 8080 and the TI-99/4A.
 
-Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for
-programs that ask for a Star or a Gemini.
+Most programs that print on an Epson work with any of the three Epsons. The FX-80 suits those that ask for one, or for an
+"Epson FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a Star
+or a Gemini.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -183,7 +183,7 @@ a program should be set up for a Star:
   control codes again, not lines or italics.
 - The characters of eight countries (`ESC 7`), characters that a program defines (`ESC *`, `ESC $`), and a macro of up
   to 16 codes (`ESC +`, `ESC !`).
-- 120 characters a second, and ten lines.
+- 120 characters a second, and moves the paper ten lines a second.
 
 Its characters were drawn again from the manual's charts, and from those of its successor, the SG-10, for the letters of
 other countries that the Gemini's manual names but doesn't chart. The countries' letters are upright in italics too. A Word document has

@@ -157,8 +157,9 @@ public sealed class Apple2GrapplerTests
     [DataRow("gemini10x")]
     public void PrintsTheHiResScreenOnAPrinter(string id)
     {
-        // The firmware goes to the picture by 16 spaces, each 6 of its columns wide, or on a Star by blank columns.
-        int blank = id == "gemini10x" ? 100 : 16 * 6;
+        // The firmware goes to the picture by 16 spaces, each 6 of its columns wide, or on a Star by blank
+        // columns: half of what 280 leaves of the line's 480.
+        int blank = id == "gemini10x" ? (480 - 280) / 2 : 16 * 6;
         int inch = StepsPerInch(id);
         (byte[] printed, Func<int, int, bool> dot) = PrintPicture("G", GrapplerPrinter.Epson, id);
         EpsonPage page = new(PdfPages.Read(printed)[0], inch);

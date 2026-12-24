@@ -122,7 +122,7 @@ internal static class GrapplerCards
                     + $"not {name}.");
     }
 
-    // The kind of printer that one that can be connected is, which the card's switches are set for.
+    // Which kind a printer that can be connected is, for the card's switches.
     private static GrapplerPrinter Kind(PrinterModel? model) =>
         model?.Id == "gemini10x" ? GrapplerPrinter.Star : GrapplerPrinter.Epson;
 

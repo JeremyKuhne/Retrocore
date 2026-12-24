@@ -382,6 +382,28 @@ const printerSettings: MachineChoice[] = [
 
 const printing = [printerOn("What is printed goes to a file as it is", "On the parallel port"), ...printerSettings];
 const serialPrinting = [printerOn("Nothing on the serial port but its file or terminal", "On the serial port, through a serial interface"), ...printerSettings];
+
+// Apple's printers, for the serial ports of its computers.
+const imageWriters: MachineChoice["values"] = [
+    { label: "ImageWriter", detail: "Apple's own; its pages go into a PDF, Word or text file", value: "imagewriter" },
+    { label: "ImageWriter II", detail: "Also with near letter quality, MouseText and a four-color ribbon", value: "imagewriter2" }
+];
+
+const iigsPrinting: MachineChoice[] = [
+    { ...serialPrinting[0], values: [...serialPrinting[0].values, ...imageWriters] },
+    ...printerSettings
+];
+
+const macPrinting: MachineChoice[] = [
+    {
+        option: "printer",
+        label: "Printer",
+        values: [{ label: "None", detail: "Nothing on the printer port but its file or terminal", value: "none" }, ...imageWriters],
+        default: "none"
+    },
+    ...printerSettings.filter(setting => setting.onlyPrinter === undefined)
+];
+
 const cardPrinting = [printerOn("Nothing on the card's serial ports but their files", "On the RS232 card's first port, through a serial interface, with the card"), ...printerSettings];
 const lifPrinting = [printerOn("No printer on the LIF", "On the LIF's cable"), ...printerSettings];
 
@@ -487,16 +509,6 @@ const macFdhdUpperDrive: MachineChoice = {
     values: [
         { label: "None", value: false },
         { label: "1.4 MB", detail: "Above the first, where a hard disk could be fitted", value: true }
-    ],
-    default: false
-};
-
-const macPrinter: MachineChoice = {
-    option: "imageWriter",
-    label: "Printer",
-    values: [
-        { label: "None", detail: "Nothing on the printer port but its file or terminal", value: false },
-        { label: "ImageWriter", detail: "On the printer port; its pages go into a PDF file", value: true }
     ],
     default: false
 };
@@ -2227,7 +2239,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(256), ...serialPrinting, iigsSound]
+        choices: [iigsRam(256), ...iigsPrinting, iigsSound]
     },
     {
         id: "apple2gs-rom03",
@@ -2239,7 +2251,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(1152), ...serialPrinting, iigsSound]
+        choices: [iigsRam(1152), ...iigsPrinting, iigsSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
@@ -2267,7 +2279,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macDrive, ...macPrinting, macLocalTalk, macSound]
     },
     {
         id: "mac512k",
@@ -2278,7 +2290,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macDrive, ...macPrinting, macLocalTalk, macSound]
     },
     {
         id: "mac512ke",
@@ -2289,7 +2301,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macPlusDrive, ...macPrinting, macLocalTalk, macSound]
     },
     {
         id: "macplus",
@@ -2300,7 +2312,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macPlusDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macPlusRam, macPlusDrive, ...macPrinting, macLocalTalk, macSound]
     },
     {
         id: "macse",
@@ -2311,7 +2323,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macSEDrive, macPlusDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macPlusRam, macSEDrive, macPlusDrive, ...macPrinting, macLocalTalk, macSound]
     },
     {
         id: "macsefdhd",
@@ -2322,7 +2334,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macFdhdUpperDrive, macFdhdDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macPlusRam, macFdhdUpperDrive, macFdhdDrive, ...macPrinting, macLocalTalk, macSound]
     },
     // The SDK's build of the Macintosh Classic's ROM has no startup disk in it, which MAME's dump has.
     {
@@ -2334,7 +2346,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [macPlusRam, macFdhdDrive, macPrinter, macLocalTalk, macSound]
+        choices: [macPlusRam, macFdhdDrive, ...macPrinting, macLocalTalk, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
@@ -2607,9 +2619,10 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
     return typeof configuration.software === "string" && configuration.software !== "none";
 }
 
-// The printers a launch connects, to the machine or to a Grappler+, whose printer can also be only a kind of one.
+// The printers a launch connects: to the machine, also with a Macintosh's former option, imageWriter, which the debug host
+// still takes, or to a Grappler+, whose printer can also be only a kind of one.
 function printersOf(configuration: Record<string, unknown>): unknown[] {
-    const own = configuration.printer;
+    const own = configuration.printer ?? (configuration.imageWriter === true ? "imagewriter" : undefined);
     const cards: unknown[] = Array.isArray(configuration.grapplerCards) ? configuration.grapplerCards : [];
     return [
         ...(typeof own === "string" && own !== "none" ? [own] : []),
@@ -2650,6 +2663,7 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
+    if (choice.option === "printer" && configuration.imageWriter === true) return "imagewriter";
     // A TI-99/4A's printer is on the RS232 card, and brings it.
     if (choice.option === "rs232Card" && hasPrinter(configuration)) return true;
     // The Alto has a Trident drive for each pack given.
@@ -2706,6 +2720,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        if (choice.option === "printer") delete changed.imageWriter;
         // The P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
         if (choice.option === "pcodeCard" && value === true && changed.memoryExpansion === false) {
             delete changed.memoryExpansion;

@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Devices;
 ///   regardless loses what doesn't fit.
 ///  </para>
 /// </remarks>
-public sealed class SerialPrinterInterface
+public sealed class SerialPrinterInterface : ISerialPrinter
 {
     private const int Size = 2048;
     private const int Reserve = 256;
@@ -35,30 +35,23 @@ public sealed class SerialPrinterInterface
     /// </summary>
     public ParallelPort Port { get; }
 
-    /// <summary>
-    ///  Gets whether the board says that it can take characters.
-    /// </summary>
+    /// <inheritdoc/>
+    public OutputDevice Device => Port.Device;
+
+    /// <inheritdoc/>
     public bool IsReady { get; private set; } = true;
 
-    /// <summary>
-    ///  Gets or sets what to call at each change of <see cref="IsReady"/>.
-    /// </summary>
+    /// <inheritdoc/>
     public Action? ReadyChanged { get; set; }
 
-    /// <summary>
-    ///  Takes a character from the line.
-    /// </summary>
-    /// <param name="value">The character.</param>
+    /// <inheritdoc/>
     public void Receive(byte value)
     {
         if (_waiting.Count < Size) { _waiting.Enqueue(value); }
         if (IsReady && _waiting.Count > Size - Reserve) { SetReady(value: false); }
     }
 
-    /// <summary>
-    ///  Runs the board and the printer for a time.
-    /// </summary>
-    /// <param name="ticks">The time.</param>
+    /// <inheritdoc/>
     public void Advance(long ticks)
     {
         Port.Advance(ticks);

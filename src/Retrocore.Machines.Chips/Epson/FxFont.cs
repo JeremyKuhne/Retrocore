@@ -218,7 +218,7 @@ internal static partial class FxFont
         foreach (((char Symbol, bool IsItalic) key, EpsonCharacter draft) in Characters(FxTypeface.Draft))
         {
             characters.Add(key, drawn.TryGetValue(key.Symbol, out string? digits)
-                ? Quality(Decode(digits), draft)
+                ? Quality(DotColumns.Decode(digits, Base64DigitsPerColumn), draft)
                 : Enhance(draft));
         }
 
@@ -271,28 +271,6 @@ internal static partial class FxFont
         >= FirstLine and <= LastBlock => (12, 0),
         _ => (12, 12)
     };
-
-    private static uint[] Decode(string digits)
-    {
-        uint[] columns = new uint[digits.Length / Base64DigitsPerColumn];
-        for (int index = 0; index < digits.Length; index++)
-        {
-            char digit = digits[index];
-            int value = digit switch
-            {
-                >= 'a' => digit - 'a' + 26,
-                >= 'A' => digit - 'A',
-                >= '0' => digit - '0' + 52,
-                '+' => 62,
-                _ => 63
-            };
-
-            ref uint column = ref columns[index / Base64DigitsPerColumn];
-            column = (column << 6) | (uint)value;
-        }
-
-        return columns;
-    }
 
     // The lines of dots move right by half a dot for every three of them.
     private static ushort[] Slant(ushort[] columns)

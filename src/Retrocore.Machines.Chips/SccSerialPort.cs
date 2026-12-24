@@ -34,7 +34,7 @@ public sealed class SccSerialPort : ISerialLine
     private readonly Scc8530 _scc;
     private readonly bool _channelB;
     private readonly Action? _readyChanged;
-    private SerialPrinterInterface? _printer;
+    private ISerialPrinter? _printer;
 
     /// <summary>
     ///  Creates the port on a channel of the serial controller.
@@ -86,11 +86,12 @@ public sealed class SccSerialPort : ISerialLine
     ///  Connects a printer to the port, which is the ready far end while it can take characters and gets them in
     ///  <see cref="Device"/>'s place. The board runs it.
     /// </summary>
-    /// <param name="printer">The printer's serial interface.</param>
-    public void Connect(SerialPrinterInterface printer)
+    /// <param name="printer">The printer, or the serial interface of one.</param>
+    public void Connect(ISerialPrinter printer)
     {
         ArgumentNullException.ThrowIfNull(printer);
         printer.ReadyChanged = () => FarEndReady = printer.IsReady;
+        printer.AnswerTo(Sender.Send);
         _printer = printer;
     }
 

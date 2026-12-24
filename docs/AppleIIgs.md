@@ -47,7 +47,7 @@ has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
-| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF file. The [Apple II's guide](Apple2.md) describes the card. |
+| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. The [Apple II's guide](Apple2.md) describes the card. |
 | `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `fx850` or `centronics779`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
@@ -106,7 +106,7 @@ and sets its button with `pressed`.
   the source of the ROM names, such as `BlinkCount` at `$E1/0145` or, on ROM 01, `SettingBorder` at `$E1/02DC`, has that
   name, and an expression can use it.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
-  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts one on port 1
+  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts an ImageWriter or one of the others on port 1
   ([Printers.md](Printers.md)). A 3.5 controller's drives are named by its slot, as
   `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
   3.5-inch disk that the machine ejects is kept for you to save.
@@ -304,5 +304,4 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and Apple's own printer on them: an ImageWriter
-  goes on a Super Serial Card instead, and the ImageWriter II isn't built.
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and an ImageWriter II on a Super Serial Card.

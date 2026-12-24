@@ -17,11 +17,23 @@ public sealed partial class ImageWriter
     private const byte FormBottom = 0x03;
     private const byte FormCodeBase = 0x40;
 
+    // What the ImageWriter II skips around a perforation, up to the top of the form: half an inch on each side of it when
+    // the top is set half an inch below it, as the manual asks for (chapter 2).
+    private const int SkippedSteps = ImageWriterPaper.StepsPerInch;
+
     private byte[] _form = [];
     private int _formLine;
     private int _lineSteps;
     private bool _isReverse;
     private bool _keepsPlaceOnLineFeed;
+
+    // The ImageWriter II counts no lines, but the paper's steps: the form's length and how far down it the paper is.
+    private int _pageSteps;
+    private int _pagePlace;
+
+    private int FeedStepsPerSecond => IsSecond ? 576 : 240;
+
+    private bool SkipsPerforation => IsSecond && (_switchesB & 0x04) == 0;
 
     // The form at power-up: a page of lines that are all printed on, with the tab B on every sixth, and
     // the paper at its top.
@@ -47,14 +59,38 @@ public sealed partial class ImageWriter
         Work(steps, FeedStepsPerSecond);
     }
 
-    // Goes to the next line; after the bottom of the form that is the top of the next.
+    // Moves the ImageWriter II's paper by steps, and on past the perforation when it is to be skipped.
+    private void FeedSteps(int steps)
+    {
+        Move(_isReverse ? -steps : steps);
+        if (SkipsPerforation && !_isReverse && _pagePlace >= _pageSteps - SkippedSteps && _pageSteps > SkippedSteps)
+        {
+            Move(_pageSteps - _pagePlace);
+        }
+
+        void Move(int distance)
+        {
+            _paper.Feed(distance);
+            _pagePlace = (((_pagePlace + distance) % _pageSteps) + _pageSteps) % _pageSteps;
+            Work(Math.Abs(distance), FeedStepsPerSecond);
+        }
+    }
+
+    // Goes to the next line; after the bottom of the first printer's form that is the top of the next.
     private void FeedLine()
     {
-        if (_form[_formLine] == FormBottom) { FeedForm(); }
+        if (IsSecond) { FeedSteps(_lineSteps); }
+        else if (_form[_formLine] == FormBottom) { FeedForm(); }
         else { Feed(1); }
     }
 
-    private void FeedForm() => Feed(_form.Length - _formLine);
+    // The ImageWriter II's paper goes back to the top of the form that it is on when it feeds in reverse.
+    private void FeedForm()
+    {
+        if (!IsSecond) { Feed(_form.Length - _formLine); }
+        else if (!_isReverse) { FeedSteps(_pageSteps - _pagePlace); }
+        else { FeedSteps(_pagePlace == 0 ? _pageSteps : _pagePlace); }
+    }
 
     // Goes down to the next line of the form that a tab is on. Without one it goes to the bottom, or
     // from there to the next top.
@@ -76,7 +112,7 @@ public sealed partial class ImageWriter
     {
         switch ((char)value)
         {
-            case >= '1' and <= '?':
+            case >= '1' and <= '?' when _canFeed:
                 EndLine();
                 for (int count = value - '0'; count > 0; count--)
                 {
@@ -84,7 +120,7 @@ public sealed partial class ImageWriter
                 }
 
                 break;
-            case >= 'A' and <= 'F':
+            case >= 'A' and <= 'F' when !IsSecond:
                 EndLine();
                 FeedToTab(FormMark << (value - 'A'));
                 break;

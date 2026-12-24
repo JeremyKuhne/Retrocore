@@ -1,9 +1,8 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
-port, is in the [Macintosh guide](Macintosh.md#printing). An Apple II, II Plus or IIe has its printer on
-a [Grappler+](Apple2.md) card, which **Add Card** has with each printer.
+parallel port, or to its serial port, and what it prints comes out as pages. An Apple II, II Plus or IIe has its printer
+on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's.
 
 | Printer | Option |
 | --- | --- |
@@ -11,14 +10,18 @@ a [Grappler+](Apple2.md) card, which **Add Card** has with each printer.
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
+| [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
+| [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080 and the TI-99/4A.
+the IMSAI 8080 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the
+Apple IIgs them or any of the others. The first ImageWriter also goes on an Apple II's Super Serial Card
+([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779
-is for plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779 is for
+plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -26,7 +29,7 @@ Without a printer, the port writes the characters a program sends to a file as t
 
 | File | What it has |
 | --- | --- |
-| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. |
+| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. A color ribbon's colors are there. |
 | `.docx` | A [Word document](#word-documents) to edit. |
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
@@ -42,7 +45,7 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
-away.
+away. With more than one printer, the window goes to the one whose row was asked last.
 
 **The speed.** Each printer takes the time that its original did, on the MX-80 80 characters a second and a fifth of a
 second for a line feed, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
@@ -50,8 +53,8 @@ come.
 
 ## Word documents
 
-The document has text, not a picture of it: the printer's modes become bold, italic, underlined, small, wide and tall
-text, in fonts with the printer's own characters that are stored in the file. A program that prints over what it has
+The document has text, not a picture of it: the printer's modes become bold, italic, underlined, small, wide, tall and
+colored text, in fonts with the printer's own characters that are stored in the file. A program that prints over what it has
 printed is understood: the same characters again are bold, `_` underlines, `-` or `/` strikes out, and an accent goes
 on its letter. Pictures are pictures, behind the text if there is some on them.
 
@@ -71,14 +74,17 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850|centronics779] [--layout flowing|printed]
+retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
     [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
-The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
+The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
+or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
 Model I needs. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
-`roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
+`roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced. The ImageWriter's are `imagewriter` and
+`imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
+`iw2-nlq-ps`.
 
 ## The machines
 
@@ -98,10 +104,11 @@ return.
 | Apple II, II Plus and IIe | A [Grappler+](Apple2.md) card, with its own `printer`; the launch's goes on the first that names none, or on one it puts in slot 1 | the card's |
 | Apple IIgs | Port 1, the printer port | the computer's |
 | | A Grappler+ card with its own `printer`, as on the Apple II | the card's |
+| Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 
-A printer on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
+An Epson on a serial port has a serial interface board, such as Epson made for them: 2K of characters wait in it, and
 its busy line stops the computer before it is full. Without the option, the port writes what is sent to a file as it
 comes.
 
@@ -116,7 +123,8 @@ What prints from each:
 - **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
-  `PRINT CHR$(27);"="` has the printer clear the bit.
+  `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it.
+- **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
 - **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
@@ -195,3 +203,41 @@ Two of its ways surprise programs:
 
 The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are
 or how far apart, so they are as Epson's.
+
+## The ImageWriter
+
+Apple's first, from the *Apple ImageWriter User's Manual, Part I: Reference*:
+
+- Six pitches from 9 to 17 characters to the inch and two proportional ones, in double width, bold and underlined.
+- The characters of seven languages, drawn again from the manual's charts, and up to 175 that a program defines.
+- Line feeds in steps of 1/144 inch, up or down, forms with vertical tabs, up to 32 tabs, and a margin.
+- Pictures of 72 to 160 dots to the inch, as its pitches are.
+- 120 characters a second.
+
+The first line is half an inch from the top of the paper.
+
+## The ImageWriter II
+
+It has the ImageWriter's commands but for the forms with vertical tabs, and more, from the *Apple ImageWriter II
+Technical Reference Manual*:
+
+- Three qualities (`ESC a`): draft at 250 characters a second, which it starts with, correspondence at 180, whose
+  letters are the first ImageWriter's, and near letter quality at 45, in two passes. What draft or near letter quality
+  don't have, such as bold in draft, prints in correspondence quality.
+- **Color** (`ESC K`), from a ribbon with yellow, magenta, cyan and black, which mix to orange, green and purple. Text
+  and pictures are colored in the PDF, in the Word document and on the paper's window.
+- Superscripts, subscripts (`ESC x`, `ESC y`) and letters of half the height (`ESC w`).
+- MouseText (`ESC &`), the Apple II's symbols for drawing windows and menus, and Danish.
+- Forms of any length (`ESC H`), and skipping the perforation.
+- It says what it is when a program asks (`ESC ?`), by which the Macintosh's driver knows it.
+
+The first line is an inch from the top, as with the paper under its bail, and the Macintosh turns the paper back by
+about half an inch before it prints. From AppleSoft on an Apple IIgs, this prints in near letter quality and orange:
+
+```
+PR#1
+PRINT CHR$(27);"M";CHR$(27);"K4";"HELLO"
+```
+
+Its switches are as they left the factory. The sheet feeder, the 32K buffer and the AppleTalk card are left out, and so
+are the buttons on its panel.

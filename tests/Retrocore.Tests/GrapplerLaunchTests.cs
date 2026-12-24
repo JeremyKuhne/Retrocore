@@ -158,8 +158,8 @@ public sealed class GrapplerLaunchTests
         DebugTargetBase target = Machine();
         string machine = gs ? "apple2gs" : "apple2";
         Card[] offered = [.. Card.For("slot1", machine).Where(card => card.Arguments?.ContainsKey("printer") == true)];
-        offered.Select(card => card.Arguments?["printer"]).Should().Equal(PrinterModel.All.Select(model => model.Id));
-        foreach ((PrinterModel model, Card card) in PrinterModel.All.Zip(offered))
+        offered.Select(card => card.Arguments?["printer"]).Should().Equal(PrinterModel.Parallel.Select(model => model.Id));
+        foreach ((PrinterModel model, Card card) in PrinterModel.Parallel.Zip(offered))
         {
             target.HardwareAction("slot1", card.Action, new JsonObject { ["printer"] = model.Id });
             Row(target, "slot1").Value.Should().Be($"Grappler+ and {model.Name}");

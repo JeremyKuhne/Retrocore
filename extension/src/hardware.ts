@@ -81,7 +81,7 @@ export const cards: Card[] = [
     },
     {
         label: "Super Serial Card and ImageWriter",
-        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
+        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
         args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
     },
     {

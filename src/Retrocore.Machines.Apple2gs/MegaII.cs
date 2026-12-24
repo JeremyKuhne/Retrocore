@@ -202,16 +202,18 @@ public sealed class MegaII
     public SccSerialPort PrinterPort { get; }
 
     /// <summary>
-    ///  Gets the serial interface of the printer on port 1, or null without one.
+    ///  Gets the printer on port 1, or null without one.
     /// </summary>
-    public SerialPrinterInterface? Printer { get; private set; }
+    public ISerialPrinter? Printer { get; private set; }
 
     /// <summary>
     ///  Connects a printer to port 1.
     /// </summary>
-    /// <param name="printer">Its interface, whose ticks are the machine's clock's.</param>
+    /// <param name="printer">
+    ///  The printer, or the serial interface of one, whose ticks are the machine's clock's.
+    /// </param>
     /// <exception cref="InvalidOperationException">There is one already.</exception>
-    internal void ConnectPrinter(SerialPrinterInterface printer)
+    internal void ConnectPrinter(ISerialPrinter printer)
     {
         if (Printer is not null) { throw new InvalidOperationException("The printer port has a printer."); }
         PrinterPort.Connect(printer);

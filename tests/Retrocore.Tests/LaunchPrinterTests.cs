@@ -123,7 +123,18 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80, fx850 or centronics779.");
+            .WithMessage("printer must be none, mx80, fx80, fx850*");
+
+        // Only an Apple's port is for an ImageWriter.
+        Func<string> imageWriter = () => Value(new() { ["printer"] = "imagewriter2", ["printerLayout"] = "printed" });
+        if (machine == "apple2gs")
+        {
+            imageWriter().Should().Be("ImageWriter II");
+        }
+        else
+        {
+            imageWriter.Should().Throw<ArgumentException>().WithMessage("printer must be none, mx80, fx80, fx850 or centronics779.");
+        }
 
         string Value(JsonObject args)
         {

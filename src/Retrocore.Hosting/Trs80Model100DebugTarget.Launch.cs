@@ -92,6 +92,9 @@ internal sealed partial class Trs80Model100DebugTarget
         }
 
         Trs80Model100Machine machine = new(configuration, new(rom, option), model);
+
+        // Its software ends lines with a carriage return alone.
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80Model100DebugTarget target = new(machine) { SdkRoms = sdk };
         if (args.String("ramImage") is { } image)
         {

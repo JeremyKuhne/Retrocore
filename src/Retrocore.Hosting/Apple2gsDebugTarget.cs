@@ -348,9 +348,11 @@ internal sealed partial class Apple2gsDebugTarget
             "serial",
             "Serial ports",
             "Z8530 SCC: the printer and modem ports, slots 1 and 2",
-            "Each port sends to a file named with Record, holding what it sends until there is one.",
+            "Each port sends to a file named with Record, holding what it sends until there is one, but "
+                + "the printer port to the launch's printer when there is one.",
             [_machine.Bus.MegaII.PrinterPort.Device.Id, _machine.Bus.MegaII.ModemPort.Device.Id]));
 
+        rows.Add(LaunchPrinter.SerialRow(_machine.Bus.MegaII.Printer, "the printer port"));
         rows.Add(GamePortRow());
         for (int slot = 1; slot <= LastSlot; slot++) { rows.Add(SlotRow(slot)); }
         rows.Add(new(

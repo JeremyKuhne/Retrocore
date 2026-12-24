@@ -130,6 +130,26 @@ public sealed class Z80PioTests
         pio.PendingVector.Should().Be(0xB2);
     }
 
+    /// <summary>
+    ///  The end of a strobe pulse on port B in output mode interrupts with its vector, and in input mode doesn't.
+    /// </summary>
+    [TestMethod]
+    public void StrobeInterruptsForAnOutputPort()
+    {
+        Z80Pio pio = new(() => 0xFF, () => 0xFF);
+        pio.Write(3, 0xB4);
+        pio.Write(3, 0x0F);
+        pio.StrobeB();
+        pio.PendingVector.Should().BeNull("the interrupt is disabled");
+        pio.Write(3, 0x83);
+        pio.PendingVector.Should().Be(0xB4);
+        pio.Write(3, 0x4F);
+        pio.Write(3, 0x97);
+        pio.Write(3, 0xFF);
+        pio.StrobeB();
+        pio.PendingVector.Should().BeNull("the port is an input");
+    }
+
     // Port A: vector $B2, bit control mode with bit 3 an output, interrupt enabled, OR, active high, the mask
     // following, watching bit 0.
     private static void SetUpPortA(Z80Pio pio)

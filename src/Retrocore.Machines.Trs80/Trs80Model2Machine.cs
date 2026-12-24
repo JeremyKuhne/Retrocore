@@ -55,7 +55,6 @@ public sealed class Trs80Model2Machine
         }
 
         Drives = drives;
-        Devices = [.. drives, Bus.Printer, Bus.SerialA, Bus.SerialB];
     }
 
     private static DeviceInfo DriveInfo(int drive, Trs80Model2Variant variant) => new()
@@ -80,7 +79,7 @@ public sealed class Trs80Model2Machine
     public IReadOnlyList<FloppyDrive> Drives { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices => [.. Drives, Bus.Printer, Bus.SerialA, Bus.SerialB];
 
     /// <summary>
     ///  Gets the configuration.

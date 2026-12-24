@@ -2753,7 +2753,7 @@
               "linePrinter": {
                 "type": "boolean",
                 "default": false,
-                "description": "IMSAI 8080: the LIF line printer interface at port $F6. Its output is held until Retro Devices' Record names a file."
+                "description": "IMSAI 8080: the LIF line printer interface at port $F6, which a printer brings. Its output is held until Retro Devices' Record names a file."
               },
               "floppyFirmware": {
                 "type": "string",
@@ -2867,7 +2867,7 @@
               "rs232Card": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: TI's RS232 card in the Peripheral Expansion System, at CRU >1300: two TMS 9902 serial ports, RS232/1 and RS232/2, and a parallel port. What a port sends goes to the file Record names in Retro Devices. Its ROM is MAME's ti99_rs232 set (rs232pio_dsr.u1), in romDirectory's folder or its ti99_rs232 or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
+                "description": "TI-99/4A: TI's RS232 card in the Peripheral Expansion System, at CRU >1300: two TMS 9902 serial ports, RS232/1 and RS232/2, and a parallel port. What a port sends goes to the file Record names in Retro Devices. A printer brings the card. Its ROM is MAME's ti99_rs232 set (rs232pio_dsr.u1), in romDirectory's folder or its ti99_rs232 or ti99_4a folder, or without it the SDK's build, which roms dumps refuses."
               },
               "pcodeCard": {
                 "type": "boolean",
@@ -3160,7 +3160,7 @@
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters."
                 ],
                 "default": "none",
-                "description": "TRS-80 Model I with the Expansion Interface, Kaypro and Atari ST: the printer on the parallel port."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, or an IMSAI's LIF, and through a serial interface on a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF and the RS232 card come with it."
               },
               "printerSpeed": {
                 "type": "string",
@@ -3675,7 +3675,7 @@
                   "line"
                 ],
                 "enumDescriptions": [
-                  "A serial printer, always ready: its busy line holds the input low, as PRINT #-2 waits for.",
+                  "A serial printer's busy line, which PRINT #-2 waits for: the launch's printer, or with none always ready.",
                   "Another computer's or a modem's data, idle at a mark."
                 ],
                 "default": "printer",

@@ -236,7 +236,7 @@ internal sealed partial class CocoDebugTarget
         CocoConfiguration configuration = _machine.Configuration;
         CocoBoard board = configuration.Board;
         string set = DragonSet(configuration.Model);
-        OutputDevice printer = (_machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.")).Device;
+        ParallelPort port = (_machine.Bus.Printer ?? throw new InvalidOperationException("A Dragon has a printer port.")).Port;
         List<HardwareRow> rows =
         [
             new("model", "Dragon", ModelName, "The launch's model: dragon32, dragon64, tano64, dragon200 or dragon200e."),
@@ -278,12 +278,7 @@ internal sealed partial class CocoDebugTarget
                 },
                 "The launch's diskController option, on by default when disks are given; dragonDos and dosRom pick its DOS.",
                 _machine.Bus.DiskController is { } disk ? [.. disk.Drives.Select(drive => drive.Id)] : null),
-            new(
-                "printer",
-                "Printer",
-                "Parallel printer",
-                "The Centronics port. It sends to a file named with Record, and holds what it gets until there is one.",
-                [printer.Id])
+            LaunchPrinter.Row(port)
         ];
 
         if (_machine.Bus.DragonSerial is { } serial)

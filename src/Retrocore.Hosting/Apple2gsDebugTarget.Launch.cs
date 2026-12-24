@@ -74,6 +74,12 @@ internal sealed partial class Apple2gsDebugTarget
 
         Apple2gsRomSet roms = ChooseRoms(args, version, build: () => Apple2gsRomSet.Build(version, args.FullPath("sdkRoms")));
         Apple2gsMachine machine = Machine(expansion * 1024);
+        LaunchPrinter.ConnectSerial(
+            args,
+            Apple2gsClock.Rate,
+            "the printer port, SCC channel A",
+            machine.ConnectPrinter);
+
         Apple2gsDebugTarget target = new(machine, version)
         {
             _roms = roms,

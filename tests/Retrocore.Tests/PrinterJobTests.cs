@@ -21,12 +21,17 @@ public sealed class PrinterJobTests
     private const long TicksPerSecond = 1_000_000;
 
     private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-print-").FullName;
+    private readonly List<Mx80Printer> _printers = [];
 
     /// <summary>
-    ///  Removes the files.
+    ///  Closes the files that a printer still has, as Windows won't delete an open one, and removes them.
     /// </summary>
     [TestCleanup]
-    public void Clean() => Directory.Delete(_folder, recursive: true);
+    public void Clean()
+    {
+        MediaActions.CloseOutput([.. _printers.Select(printer => printer.Device)]);
+        Directory.Delete(_folder, recursive: true);
+    }
 
     /// <summary>
     ///  Pages that were printed before a file was named go into it, whatever its form, with those that come after.
@@ -329,7 +334,12 @@ public sealed class PrinterJobTests
         PrintCommand.Run([Path.Join(_folder, "none.prn"), Path.Join(_folder, "a.txt")]).Should().Be(1);
     }
 
-    private static Mx80Printer Printer() => new(TicksPerSecond, "a test") { IsInstant = true };
+    private Mx80Printer Printer()
+    {
+        Mx80Printer printer = new(TicksPerSecond, "a test") { IsInstant = true };
+        _printers.Add(printer);
+        return printer;
+    }
 
     private static void Send(Mx80Printer printer, string text)
     {

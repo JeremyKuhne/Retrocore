@@ -34,6 +34,7 @@ public sealed class SccSerialPort : ISerialLine
     private readonly Scc8530 _scc;
     private readonly bool _channelB;
     private readonly Action? _readyChanged;
+    private SerialPrinterInterface? _printer;
 
     /// <summary>
     ///  Creates the port on a channel of the serial controller.
@@ -82,6 +83,18 @@ public sealed class SccSerialPort : ISerialLine
     }
 
     /// <summary>
+    ///  Connects a printer to the port, which is the ready far end while it can take characters and gets them in
+    ///  <see cref="Device"/>'s place. The board runs it.
+    /// </summary>
+    /// <param name="printer">The printer's serial interface.</param>
+    public void Connect(SerialPrinterInterface printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        printer.ReadyChanged = () => FarEndReady = printer.IsReady;
+        _printer = printer;
+    }
+
+    /// <summary>
     ///  Gets whether the port asserts DTR, as the channel's WR5 bit 7 sets it.
     /// </summary>
     public bool DataTerminalReady => _scc.DataTerminalReady(_channelB);
@@ -123,7 +136,8 @@ public sealed class SccSerialPort : ISerialLine
     /// <param name="value">The character.</param>
     public void Send(byte value)
     {
-        Device.Send(value);
+        if (_printer is { } printer) { printer.Receive(value); }
+        else { Device.Send(value); }
         Transmitted?.Invoke(value);
     }
 }

@@ -144,7 +144,7 @@ try {
         assert.equal((await request("evaluate", { expression: "PC" })).result, "$E000 (57344)");
         assert.equal((await request("threads")).threads[0].name, "TRS-80 Model 100 80C85");
         const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-        assert.deepEqual(Object.keys(hardware), ["model", "rom", "optionRom", "memory", "lcd", "clock", "power", "ramImage", "files", "cassette", "tpdd", "sound", "io"]);
+        assert.deepEqual(Object.keys(hardware), ["model", "rom", "optionRom", "memory", "lcd", "clock", "power", "ramImage", "files", "cassette", "tpdd", "sound", "io", "printer"]);
         assert.equal(hardware.rom.value, "32 KB, the US Model 100's");
         assert.equal(hardware.memory.value, "32 KB at $8000-$FFFF");
         assert.equal(hardware.clock.value, "uPD1990AC, TP at 256 Hz on RST 7.5");

@@ -60,6 +60,30 @@ public sealed class PrinterPaper
     public bool HasFinishedSheet => Position >= (_tornOff + 1) * _format.SheetSteps;
 
     /// <summary>
+    ///  Gets the sheets that aren't torn off, to the one at the head or the last one that is printed on: null for one
+    ///  with nothing on it.
+    /// </summary>
+    public IReadOnlyList<PrintedSheet?> Sheets
+    {
+        get
+        {
+            long last = Math.Max(_sheets.Keys.Append(_tornOff).Max(), Position / _format.SheetSteps);
+            PrintedSheet?[] sheets = new PrintedSheet?[last - _tornOff + 1];
+            for (int index = 0; index < sheets.Length; index++)
+            {
+                sheets[index] = _sheets.GetValueOrDefault(_tornOff + index);
+            }
+
+            return sheets;
+        }
+    }
+
+    /// <summary>
+    ///  Gets how far the head's top pin is from the top edge of the first of <see cref="Sheets"/>, in the paper's steps.
+    /// </summary>
+    public long PlaceOnSheets => Position - (_tornOff * _format.SheetSteps);
+
+    /// <summary>
     ///  Moves the paper.
     /// </summary>
     /// <param name="steps">How far, up past the head, or down when negative.</param>

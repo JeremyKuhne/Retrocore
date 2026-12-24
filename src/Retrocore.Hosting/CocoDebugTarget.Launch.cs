@@ -287,7 +287,9 @@ internal sealed partial class CocoDebugTarget
 
         target.SetSound(args.String("sound") ?? "speaker");
 
-        if (machine.Bus.Printer is null) { ConnectSerialPort(args, machine.Bus.SerialPort); }
+        if (machine.Bus.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port, feedsAfterReturn: true); }
+        else { ConnectSerialPort(args, machine.Bus.SerialPort); }
+
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -318,6 +320,19 @@ internal sealed partial class CocoDebugTarget
         int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
         if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
         port.BaudRate = baud;
+        if (port.Cable == CocoSerialCable.Line)
+        {
+            if (LaunchPrinter.IsWanted(args)) { throw new ArgumentException("A printer needs serialCable printer."); }
+            return;
+        }
+
+        // BASIC ends lines with a carriage return alone.
+        LaunchPrinter.ConnectSerial(
+            args,
+            CocoTiming.TimeRate,
+            "the serial I/O port, PIA 1's PA1 and PB0",
+            port.Connect,
+            feedsAfterReturn: true);
     }
 
     // What the cartridge port holds: one pak alone, or two or more in a Multi-Pak, the RS-232 Pak in slot 1, a ROM pack

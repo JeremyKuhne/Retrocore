@@ -92,7 +92,7 @@ public sealed class DragonDebugTargetTests
             ("cassette", "Cassette recorder"),
             ("cartridge", "none"),
             ("disk", "none"),
-            ("printer", "Parallel printer"));
+            ("printer", "none"));
 
         string[] devices = [.. target.Devices.Installed.Select(device => device.Id)];
         target.Hardware().SelectMany(row => row.Devices ?? []).Should().BeSubsetOf(devices);
@@ -141,7 +141,7 @@ public sealed class DragonDebugTargetTests
             ("cassette", "Cassette recorder"),
             ("cartridge", "none"),
             ("disk", "none"),
-            ("printer", "Parallel printer"),
+            ("printer", "none"),
             ("serial", "RS-232 port, a 6551 ACIA"));
 
         string[] devices = [.. target.Devices.Installed.Select(device => device.Id)];

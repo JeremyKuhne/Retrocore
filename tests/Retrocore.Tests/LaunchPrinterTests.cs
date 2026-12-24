@@ -9,6 +9,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Trs80;
 
 namespace Retrocore.Tests;
@@ -80,6 +81,78 @@ public partial class LaunchPrinterTests
         }
 
         static HardwareRow Row(DebugTargetBase target) => target.Hardware().Single(row => row.Id == "printer");
+    }
+
+    /// <summary>
+    ///  Every other machine that has a place for a printer takes one too, as its only device of that name and with its
+    ///  name in the row, and has none without the option.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("trs80-model2")]
+    [DataRow("trs80-model3")]
+    [DataRow("trs80-model4")]
+    [DataRow("trs80-model100")]
+    [DataRow("coco")]
+    [DataRow("dragon")]
+    [DataRow("atari800")]
+    [DataRow("bbc")]
+    [DataRow("ti99-4a")]
+    [DataRow("apple2gs")]
+    [DataRow("imsai")]
+    public void EveryMachineTakesAPrinter(string machine)
+    {
+        Value([]).Should().Be("none");
+        Value(new() { ["printer"] = "none" }).Should().Be("none");
+        Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
+        ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
+            .WithMessage("printer must be none, mx80, fx80 or fx850.");
+
+        string Value(JsonObject args)
+        {
+            args["machine"] = machine;
+            args["controllers"] = false;
+            if (machine.StartsWith("trs80", StringComparison.Ordinal)) { args["roms"] = "sdk"; }
+            DebugTargetBase target = machine switch
+            {
+                "trs80-model2" => Trs80Model2DebugTarget.Launch(args),
+                "trs80-model3" or "trs80-model4" => Trs80Model3DebugTarget.Launch(args),
+                "trs80-model100" => Trs80Model100DebugTarget.Launch(args),
+                "coco" or "dragon" => CocoDebugTarget.Launch(args),
+                "atari800" => AtariDebugTarget.Launch(args),
+                "bbc" => BbcDebugTarget.Launch(args),
+                "ti99-4a" => Ti99DebugTarget.Launch(args),
+                "apple2gs" => Apple2gsDebugTarget.Launch(args),
+                _ => ImsaiDebugTarget.Launch(args)
+            };
+
+            HardwareRow printer = target.Hardware().Single(row => row.Id == "printer");
+            if (printer.Value != "none")
+            {
+                OutputDevice device = target.Devices.Installed.OfType<OutputDevice>().Single(candidate => candidate.Id == "printer");
+                device.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().BeTrue();
+                printer.Devices.Should().Equal("printer");
+            }
+
+            return printer.Value;
+        }
+    }
+
+    /// <summary>
+    ///  A launch that has no port for the printer says what it needs.
+    /// </summary>
+    [TestMethod]
+    public void PrinterNeedsItsPort()
+    {
+        Refuses(BbcDebugTarget.Launch, new() { ["model"] = "bbca" }, "A printer needs a Model B*");
+        Refuses(ImsaiDebugTarget.Launch, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
+        Refuses(Ti99DebugTarget.Launch, new() { ["rs232Card"] = false }, "A printer needs rs232Card*");
+
+        static void Refuses(Func<JsonObject, DebugTargetBase> launch, JsonObject args, string message)
+        {
+            args["printer"] = "mx80";
+            launch.Invoking(call => call(args)).Should().Throw<ArgumentException>().WithMessage(message);
+        }
     }
 
     /// <summary>

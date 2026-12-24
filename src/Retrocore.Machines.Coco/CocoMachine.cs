@@ -27,6 +27,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     private readonly int _referenceHertz;
     private CocoDiskPak? _devicesController;
     private CocoRs232Pak? _devicesPak;
+    private OutputDevice? _devicesPrinter;
     private IReadOnlyList<IDevice>? _devicesCartridges;
     private IDevice[]? _devices;
 
@@ -97,7 +98,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 
     /// <summary>
     ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output
-    ///  or a Dragon's printer and its serial port, the RS-232 Pak's, and the cartridge slots.
+    ///  and its printer, or a Dragon's printer and its serial port, the RS-232 Pak's, and the cartridge slots.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
@@ -105,21 +106,25 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         {
             CocoDiskPak? controller = Bus.DiskController;
             CocoRs232Pak? pak = Bus.Rs232Pak;
+            OutputDevice? printer = Bus.Printer?.Device ?? Bus.SerialPort.Printer?.Port.Device;
             IReadOnlyList<IDevice> cartridges = CartridgeSlots.Devices;
             if (_devices is null
+                || printer != _devicesPrinter
                 || controller != _devicesController
                 || pak != _devicesPak
                 || !ReferenceEquals(cartridges, _devicesCartridges))
             {
                 List<IDevice> devices = [Cassette];
                 if (controller is not null) { devices.AddRange(controller.Drives); }
-                devices.Add(Bus.Printer?.Device ?? Bus.SerialPort.Device);
+                if (Bus.Printer is null) { devices.Add(Bus.SerialPort.Device); }
+                if (printer is not null) { devices.Add(printer); }
                 if (Bus.DragonSerial is { } serial) { devices.Add(serial.Device); }
                 if (pak is not null) { devices.Add(pak.Device); }
                 devices.AddRange(cartridges);
                 _devices = [.. devices];
                 _devicesController = controller;
                 _devicesPak = pak;
+                _devicesPrinter = printer;
                 _devicesCartridges = cartridges;
             }
 

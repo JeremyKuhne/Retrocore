@@ -104,7 +104,8 @@ and sets its button with `pressed`.
   the source of the ROM names, such as `BlinkCount` at `$E1/0145` or, on ROM 01, `SettingBorder` at `$E1/02DC`, has that
   name, and an expression can use it.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
-  and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5 controller's drives are named by its slot, as
+  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts an Epson on port 1
+  ([Printers.md](Printers.md)). A 3.5 controller's drives are named by its slot, as
   `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
   3.5-inch disk that the machine ejects is kept for you to save.
 
@@ -301,5 +302,5 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and a printer: the Macintosh's ImageWriter
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and Apple's own printer: the Macintosh's ImageWriter
   could be plugged in, and the ImageWriter II isn't built.

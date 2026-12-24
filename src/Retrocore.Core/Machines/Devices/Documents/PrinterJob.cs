@@ -27,6 +27,7 @@ public sealed class PrinterJob : IPrintJob
     private readonly Func<Action<PrintedSheet>, IPagePrinter> _create;
     private readonly List<byte> _characters = [];
     private readonly List<int> _ends = [];
+    private readonly List<PaperWatch> _watches = [];
 
     private int _start;
     private int _saved;
@@ -101,6 +102,23 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <summary>
+    ///  Starts to look at the paper as it is printed on.
+    /// </summary>
+    /// <returns>What to look at, until it is stopped.</returns>
+    public PaperWatch Watch()
+    {
+        PaperWatch watch = new(this, _printer, _sheets == 0 ? [] : PrintAgain().Take(_sheets));
+        _watches.Add(watch);
+        return watch;
+    }
+
+    /// <summary>
+    ///  Has somebody look no more.
+    /// </summary>
+    /// <param name="watch">What they looked at.</param>
+    internal void Forget(PaperWatch watch) => _watches.Remove(watch);
+
+    /// <summary>
     ///  Adds a character that the printer is sent.
     /// </summary>
     /// <param name="character">The character.</param>
@@ -119,6 +137,7 @@ public sealed class PrinterJob : IPrintJob
         _sheets++;
         _completed = -1;
         _hasLast = false;
+        foreach (PaperWatch watch in _watches) { watch.Add(sheet); }
         if (_form is { } form)
         {
             form.Add(sheet);
@@ -180,6 +199,7 @@ public sealed class PrinterJob : IPrintJob
         _start = _saved = _characters.Count;
         _ends.Add(_start);
         _sheets = 0;
+        foreach (PaperWatch watch in _watches) { watch.Clear(); }
     }
 
     // Gets all of the job's sheets, with those that are still in the printer.

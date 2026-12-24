@@ -180,7 +180,7 @@ public abstract partial class MicrolinePrinter : ParallelPagePrinter
             {
                 PrinterGlyph? glyph = Character(cell.Code, lineSteps);
                 if (glyph is { } character) { AddCharacter(character, cell, column, halfDot); }
-                _paper.Mark(column, width * cell.Width, (char)(glyph?.Character.Value ?? ' '), PrintedStyles.None);
+                _paper.Mark(column, width * cell.Width, glyph?.Character ?? new(' '), PrintedStyles.None);
             }
 
             column += width * cell.Width;

@@ -423,7 +423,7 @@ const serialBusPrinting: MachineChoice[] = [
         ],
         default: "none"
     },
-    ...printerSettings
+    ...printerSettings.filter(setting => setting.onlyPrinter === undefined)
 ];
 
 const kayproSound: MachineChoice = {

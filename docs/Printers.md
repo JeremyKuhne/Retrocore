@@ -385,8 +385,8 @@ command for pictures, and these secondary addresses, each opened as a file of it
 | 6 | Sets the space between lines, in 1/144 inch. |
 | 10 | Resets the printer. |
 
-`CHR$(147)` leaves three blank lines at the top and the bottom of each page, and `CHR$(19)` goes to the next page and
-stops that. Each `CHR$(14)` makes characters one usual width wider.
+`CHR$(147)` starts paging, with three blank lines at the top and the bottom of each page, and `CHR$(19)` goes to the
+next page and stops it. Each `CHR$(14)` makes characters one usual width wider.
 
 **Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's, mostly its box
 drawing, block and *Symbols for Legacy Computing* characters. Word has reversed ones white on black, and text has them

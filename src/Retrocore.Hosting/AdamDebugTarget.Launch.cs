@@ -31,7 +31,8 @@ internal sealed partial class AdamDebugTarget
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. With
     ///   MAME's <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
     ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused. With
-    ///   <c>adam_prn</c>, it has its printer. When neither <c>romDirectory</c> nor the variable names a folder and
+    ///   <c>adam_prn</c>, it has its printer; one of the user's folders (<see cref="LaunchRoms.WithFolders"/>) needs all
+    ///   three, as the SDK's build has them. When neither <c>romDirectory</c> nor the variable names a folder and
     ///   the cache's has no whole set (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, the Adam runs
     ///   the SDK's build of every chip from its source (in <c>sdkRoms</c>, else beside the host), byte-identical to
     ///   the dumps, with the Data Pack drive, both disk drives and the printer.
@@ -47,7 +48,8 @@ internal sealed partial class AdamDebugTarget
             RomVariable,
             RomFolder,
             directory => LaunchRoms.Load(() => AdamRoms.Load(directory), RomsNeeded),
-            () => ColecoSdkModules.BuildAdamRoms(args.FullPath("sdkRoms")));
+            () => ColecoSdkModules.BuildAdamRoms(args.FullPath("sdkRoms")),
+            holds: dumps => !dumps.DataPack.IsEmpty && !dumps.Disk.IsEmpty && !dumps.Printer.IsEmpty);
 
         for (int number = 1; number <= 2; number++)
         {

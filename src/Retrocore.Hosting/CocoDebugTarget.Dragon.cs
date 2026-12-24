@@ -110,8 +110,9 @@ internal sealed partial class CocoDebugTarget
     private static byte[] DragonDos(JsonObject args, bool superDos)
     {
         byte[]? dump = CartridgeDump(
-            LaunchRoms.Folder(args, DragonRomVariable, DragonRomFolder),
-            Named(args, DragonRomVariable),
+            args,
+            DragonRomVariable,
+            LaunchRoms.Folders(args, DragonRomVariable, DragonRomFolder),
             Dump,
             CocoDiskPak.RomSize,
             superDos ? "sdtandy.rom" : "ddos10.rom",

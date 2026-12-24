@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Coleco;
+using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -91,6 +94,184 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  The user's folders are looked in in order, before the variable's and the cache's: one that is gone or has no set is
+    ///  passed over, and <c>romDirectory</c> and <c>sdk</c> go before them all. Drives and cards look in the same folders,
+    ///  the one the machine's own came from first.
+    /// </summary>
+    [TestMethod]
+    public void LooksInTheUsersFolders()
+    {
+        string root = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
+        string variable = $"RETROCORE_TEST_ROMS_{Guid.NewGuid():N}";
+        string empty = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
+        string first = Folder("first");
+        string second = Folder("second");
+        string cached = Folder("test-roms");
+        string gone = Path.Join(root, "gone");
+        JsonObject args = [];
+        try
+        {
+            LaunchRoms.WithFolders(args, [gone, empty]);
+            Choose().Should().Be(("dumps", cached), "neither has the set");
+            LaunchRoms.WithFolders(args, [gone, empty, second, first]);
+            Choose().Should().Be(("dumps", second));
+            Folders(from: null).Should().Equal(empty, second, first, cached);
+            Folders(second).Should().Equal(second, empty, first, cached);
+            LaunchRoms.WithFolders(args, [empty, second, first]);
+
+            Environment.SetEnvironmentVariable(variable, first);
+            Choose().Should().Be(("dumps", second), "the user's go before the variable's");
+            Folders(second).Should().Equal([second, empty, first], "each is there once");
+            LaunchRoms.WithFolders(args, [empty]);
+            Choose().Should().Be(("dumps", first));
+            Folders(from: null).Should().Equal(empty, first);
+            LaunchRoms.IsNamed(args, variable, first).Should().BeTrue();
+            LaunchRoms.IsNamed(args, variable, empty).Should().BeFalse();
+            LaunchRoms.WithFolders(args, [first]);
+            LaunchRoms.IsNamed(args, variable, first).Should().BeTrue("the variable names it whether or not the user keeps it");
+
+            LaunchRoms.WithFolders(args, [second]);
+            args["romDirectory"] = first;
+            Choose().Should().Be(("dumps", first), "the launch names its own");
+            Folders(from: null).Should().Equal(first);
+            args.Remove("romDirectory");
+            args["roms"] = "sdk";
+            Choose().Should().Be(("sdk", null));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, value: null);
+            Directory.Delete(root, recursive: true);
+        }
+
+        string Folder(string name)
+        {
+            string folder = Directory.CreateDirectory(Path.Join(root, name)).FullName;
+            File.WriteAllText(Path.Join(folder, "chip"), "");
+            return folder;
+        }
+
+        List<string> Folders(string? from) => LaunchRoms.Folders(args, variable, "test-roms", from, root);
+
+        (string Roms, string? Directory) Choose() => LaunchRoms.Choose(
+            args,
+            variable,
+            "test-roms",
+            folder => File.Exists(Path.Join(folder, "chip")) ? "dumps" : throw new ArgumentException("chip is missing"),
+            () => "sdk",
+            root);
+    }
+
+    /// <summary>
+    ///  A user's folder has a machine's ROMs only when a launch would use them: the Model III's set alone is not the Model
+    ///  4's, and the Adam's needs its drives' and printer's, which the SDK's build has.
+    /// </summary>
+    [TestMethod]
+    public void AFolderHoldsWhatALaunchWouldUse()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
+        string adam = AdamDebugTargetTests.RomFolder();
+        try
+        {
+            File.WriteAllBytes(Path.Join(folder, "trs80m3.rom"), new byte[Trs80Model3Roms.SystemSize]);
+            MachineRoms.In(folder).Select(machine => machine.Id).Should().Contain("trs80-model3").And.NotContain("trs80-model4");
+
+            MachineRoms.In(adam).Select(machine => machine.Id).Should().NotContain("adam", "the printer's ROM is missing");
+            string printer = Directory.CreateDirectory(Path.Join(adam, "adam_prn")).FullName;
+            File.WriteAllBytes(Path.Join(printer, "printer.u2"), new byte[AdamRoms.MicrocontrollerSize]);
+            MachineRoms.In(adam).Select(machine => machine.Id).Should().Contain("adam");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+            Directory.Delete(adam, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Drives' and cards' chips that can't be read are passed over in the user's folders, for the next folder's or the
+    ///  SDK's build, and refuse the launch from a folder that it names.
+    /// </summary>
+    [TestMethod]
+    public void DamagedDriveRomsArePassedOver()
+    {
+        string root = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
+        string bad = Drives("bad", 100);
+        string good = Drives("good", 8192);
+        try
+        {
+            using (Vic20DebugTarget target = Vic20DebugTarget.Launch(Args("vic20")))
+            {
+                target.DiskRoms.Should().ContainKey("1541");
+            }
+
+            using (C64DebugTarget target = C64DebugTarget.Launch(Args("c64")))
+            {
+                target.DiskRoms.Should().NotBeNull();
+            }
+
+            JsonObject c128 = Args("c128");
+            c128["diskUnits"] = new JsonArray(8, 9);
+            c128["diskModel"] = "1541";
+            C128DebugTarget.Launch(c128).Dispose();
+            c128["diskModel"] = "1571";
+            C128DebugTarget.Launch(c128).Dispose();
+            PetDebugTarget.Launch(Args("pet4032")).Dispose();
+
+            JsonObject ti = Args("ti99-4a");
+            ti["diskController"] = true;
+            ti["rs232Card"] = true;
+            Ti99DebugTarget.Launch(ti).Dispose();
+            LaunchRoms.WithFolders(ti, [bad]);
+            Ti99DebugTarget.Launch(ti).Dispose();
+
+            JsonObject named = new() { ["machine"] = "vic20", ["driveRomDirectory"] = bad };
+            Action refused = () => Vic20DebugTarget.Launch(named).Dispose();
+            refused.Should().Throw<ArgumentException>();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        JsonObject Args(string machine)
+        {
+            JsonObject args = new() { ["machine"] = machine, ["controllers"] = false };
+            LaunchRoms.WithFolders(args, [bad, good]);
+            return args;
+        }
+
+        string Drives(string name, int size)
+        {
+            string folder = Directory.CreateDirectory(Path.Join(root, name)).FullName;
+            string[] chips =
+            [
+                "325302-01.uab4", "901229-06 aa.uab5", "310654-05.u2", "901468-14.uj1", "901468-15.ul1", "901468-16.uh1",
+                "901466-04.uk3", "901467.uk6"
+            ];
+
+            foreach (string chip in chips)
+            {
+                // The larger set has the 1541's chips alone.
+                if (size == 100 || chip.StartsWith("325302", StringComparison.Ordinal) || chip.StartsWith("901229", StringComparison.Ordinal))
+                {
+                    File.WriteAllBytes(Path.Join(folder, chip), new byte[size]);
+                }
+            }
+
+            if (size == 100)
+            {
+                foreach (string chip in (string[])["fdc_dsr.u26", "fdc_dsr.u27", "rs232pio_dsr.u1"])
+                {
+                    File.WriteAllBytes(Path.Join(folder, chip), new byte[size]);
+                }
+            }
+
+            return folder;
+        }
+    }
+
+    /// <summary>
     ///  The cache's folder is any path under the cache, such as a machine's set's folder, and a chip there that is
     ///  missing or cannot be read falls back to the SDK's build under <c>auto</c>, through <see cref="LaunchRoms.Load"/>.
     /// </summary>
@@ -123,7 +304,7 @@ public sealed class LaunchRomsTests
 
             File.WriteAllBytes(chip, new byte[2]);
             Choose("auto").Should().Be(("dumps", cached));
-            LaunchRoms.Folder([], variable, "test-roms/mame/set", root).Should().Be(cached);
+            LaunchRoms.Folders([], variable, "test-roms/mame/set", cache: root).Should().Equal(cached);
         }
         finally
         {
@@ -321,6 +502,16 @@ public sealed class LaunchRomsTests
             {
                 target.RomDumps.Should().Be(Path.GetFullPath(ii));
                 target.FirmwareRoms.Should().Be(Path.Join(Path.GetFullPath(cache), "apple2-roms", "APPLE II+"));
+            }
+
+            // The user's folders are looked in for the card too, before the one beside the board's.
+            string kept = Directory.CreateDirectory(Path.Join(cache, "kept")).FullName;
+            foreach (string chip in plusChips) { File.Copy(Path.Join(plus, chip), Path.Join(kept, chip)); }
+            JsonObject withFolder = new() { ["model"] = "ii", ["controllers"] = false, ["sound"] = "off" };
+            LaunchRoms.WithFolders(withFolder, [kept]);
+            using (Apple2DebugTarget target = Apple2DebugTarget.Launch(withFolder))
+            {
+                target.FirmwareRoms.Should().Be(Path.GetFullPath(kept));
             }
 
             using (Apple2DebugTarget target = Launch("ii", "sdk"))

@@ -174,7 +174,7 @@ public class MicrolinePrinterTests
         first[0].Column.Should().Be(edge + start);
         first.Should().OnlyContain(text => text.Width == width);
         first[^1].Column.Should().Be(edge + start + ((count - 1) * width));
-        sheet.Text[^1].Should().Be(new PrintedText(edge + start, Top + WideLine, width, 'H', PrintedStyles.None)
+        sheet.Text[^1].Should().Be(new PrintedText(edge + start, Top + WideLine, width, new Rune('H'), PrintedStyles.None)
         {
             Ink = PrinterInk.Black
         });
@@ -211,18 +211,18 @@ public class MicrolinePrinterTests
     public void PitchesAreALines()
     {
         PrintedSheet sheet = Page("ml80", "AB\u001DC\u001FD\r\nE\r\n");
-        sheet.Text.Select(text => (text.Character, text.Width)).Should().Equal(
+        sheet.Text.Select(text => ((char)text.Character.Value, text.Width)).Should().Equal(
             ('A', 120), ('B', 120), ('C', 120), ('D', 120), ('E', 120));
 
         Page("ml80", new string('A', 60) + "\u001F\r\n").Text.Count.Should().Be(40);
 
         sheet = Page("ml82a", "A\u001FB\u001DC\r\nD\u001FE\r\nF\r\n");
-        sheet.Text.Select(text => (text.Character, text.Width)).Should().Equal(
+        sheet.Text.Select(text => ((char)text.Character.Value, text.Width)).Should().Equal(
             ('A', 60), ('B', 120), ('C', 60), ('D', 36), ('E', 72), ('F', 72));
 
         // The last of 80 places has a wide character that is printed as wide as the others.
         sheet = Page("ml82a", new string('A', 79) + "\u001FBC\r\n");
-        sheet.Text.Skip(79).Select(text => (text.Character, text.Row, text.Width)).Should().Equal(
+        sheet.Text.Skip(79).Select(text => ((char)text.Character.Value, text.Row, text.Width)).Should().Equal(
             ('B', Top, 60), ('C', Top + WideLine, 120));
     }
 
@@ -317,7 +317,7 @@ public class MicrolinePrinterTests
         Rows(Page(printer, full + "\r\nA\r\n")).Should().Equal(Top, Top + 60, Top + WideLine);
 
         // Without any dots it is a blank, and a letter is in the first pass.
-        Page(printer, "A\u0080\u00C0B\r\n").Text.Select(text => (text.Character, text.Column)).Should().Equal(
+        Page(printer, "A\u0080\u00C0B\r\n").Text.Select(text => ((char)text.Character.Value, text.Column)).Should().Equal(
             ('A', edge), ('B', edge + 180));
 
         Page(printer, " \u0080\u00BF \r\n").Text.Should().BeEmpty("a picture isn't behind blanks");
@@ -401,7 +401,7 @@ public class MicrolinePrinterTests
     public void ClearsTheLine()
     {
         PrintedSheet sheet = Page("ml82a", "AB\u001FC\u0018D\u000E\u000F\u0001\eZE\r\n");
-        sheet.Text.Select(text => (text.Character, text.Column, text.Width)).Should().Equal(
+        sheet.Text.Select(text => ((char)text.Character.Value, text.Column, text.Width)).Should().Equal(
             ('D', 156, 60), ('E', 216, 60));
     }
 

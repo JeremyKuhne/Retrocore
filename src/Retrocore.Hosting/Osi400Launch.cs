@@ -36,6 +36,9 @@ internal static class Osi400Launch
     /// </summary>
     internal const string M6800 = "6800";
 
+    // Names the folder of the PROMs' dumps.
+    private const string RomVariable = "RETROCORE_OSI_ROMS";
+
     /// <summary>
     ///  Builds a target from a launch configuration.
     /// </summary>
@@ -51,8 +54,7 @@ internal static class Osi400Launch
         };
 
         string model = args.String("model") ?? M6502;
-        string? images = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_OSI_ROMS");
-        if (images is { Length: 0 }) { images = null; }
+        List<string> images = LaunchRoms.Folders(args, RomVariable, folder: null);
         string sdk = Osi400SdkModules.SdkDirectory(args.FullPath("sdkRoms"));
         bool boot = args.Bool("bootProm") ?? false;
         string monitor = args.String("monitor") ?? (model == M6800 ? "68a" : "65a");
@@ -62,12 +64,12 @@ internal static class Osi400Launch
             case M6502:
             {
                 if (monitor != "65a") { throw new ArgumentException("The 6502's monitor is 65a."); }
-                byte[] prom = Osi400SdkModules.Image(images, Osi400SdkModules.Monitor65AImage)
+                byte[] prom = Image(Osi400SdkModules.Monitor65AImage)
                     ?? Osi400SdkModules.Bytes(Osi400SdkModules.Assemble65A(Path.Join(sdk, Osi400SdkModules.Monitor65ASource)));
 
                 byte[] second = !boot
                     ? []
-                    : Osi400SdkModules.Image(images, Osi400SdkModules.BootImage)
+                    : Image(Osi400SdkModules.BootImage)
                         ?? Osi400SdkModules.Bytes(Osi400SdkModules.AssembleBoot(Path.Join(sdk, Osi400SdkModules.BootSource)));
 
                 target = new Osi400M6502DebugTarget(new Osi400M6502Machine(configuration, new(prom, second)));
@@ -81,7 +83,7 @@ internal static class Osi400Launch
                 byte[] prom = monitor switch
                 {
                     "68a" => Osi400SdkModules.Bytes(Osi400SdkModules.Assemble68A(source, 0xFE)),
-                    "68a2" => Osi400SdkModules.Image(images, Osi400SdkModules.Monitor68A2Image)
+                    "68a2" => Image(Osi400SdkModules.Monitor68A2Image)
                         ?? Osi400SdkModules.Bytes(Osi400SdkModules.Assemble68A(source, 0xFF)),
                     _ => throw new ArgumentException("The 6800's monitor is 68a or 68a2.")
                 };
@@ -99,5 +101,26 @@ internal static class Osi400Launch
         IMachineLifecycle lifecycle = machine;
         for (int cycle = 0; cycle < 64 && !lifecycle.AtResetEntry; cycle++) { machine.StepCycle(); }
         return target;
+
+        // A PROM's dump from the first folder that has it, or null for its build. One of the wrong size refuses the launch
+        // from a folder it names, and is passed over in the others.
+        byte[]? Image(string name)
+        {
+            foreach (string folder in images)
+            {
+                try
+                {
+                    if (Osi400SdkModules.Image(folder, name) is not { } image) { continue; }
+                    LaunchRoms.Found(args);
+                    return image;
+                }
+                catch (ArgumentException) when (!LaunchRoms.IsNamed(args, RomVariable, folder))
+                {
+                    // The next may have it.
+                }
+            }
+
+            return null;
+        }
     }
 }

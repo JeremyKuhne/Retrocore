@@ -303,8 +303,8 @@ public sealed class C128DebugTargetTests
         using C128DebugTarget target = Launch(new() { ["romYear"] = 1985, ["display"] = "80", ["sound"] = "off" });
         target.Machine.Mmu.Key4080Down.Should().BeTrue();
         Dictionary<string, string> rows = target.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        string[] drives = ["serial8", "serial9", "serial10", "serial11"];
-        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cassette", .. drives]);
+        string[] serial = ["printer", "serial8", "serial9", "serial10", "serial11"];
+        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cassette", .. serial]);
         rows["serial8"].Should().Be("empty");
         rows["cpu"].Should().Be("The 8502 at 1.02 MHz");
         rows["rom"].Should().StartWith("1985's: BASIC 318018-02 and 318019-02, kernal 318020-03");

@@ -101,6 +101,8 @@ internal static class KeyShortcuts
         ],
         "alto" =>
         [
+            new("Ctrl+Letter", "Control character"),
+            new("Ctrl+J", "Line Feed"),
             new("Esc", "ESC"),
             new("Delete", "DEL"),
             new("Home, Left, Up, Right, Down", "Keyset, from the left"),

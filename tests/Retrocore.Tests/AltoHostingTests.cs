@@ -65,6 +65,32 @@ public class AltoHostingTests
     }
 
     /// <summary>
+    ///  A control character holds CTRL before and with its letter's key; Return, Tab and their like have their own keys.
+    /// </summary>
+    [TestMethod]
+    public void TypesControlCharacters()
+    {
+        AltoMachine alto = new();
+        alto.Keyboard.Type('P' - '@').Should().BeTrue();
+        alto.Keyboard.Type('\t').Should().BeTrue();
+        alto.Keyboard.Type(0).Should().BeFalse();
+        alto.Keyboard.Type(0x1C).Should().BeFalse();
+
+        AltoDisplayTests.RunFor(alto, 1);
+        alto.Keyboard.IsDown(AltoKey.Control).Should().BeTrue();
+        alto.Keyboard.IsDown(AltoKey.P).Should().BeFalse("CTRL goes down first");
+        AltoDisplayTests.RunFor(alto, AltoKeyboard.TypingCycles + 1);
+        alto.Keyboard.IsDown(AltoKey.Control).Should().BeTrue();
+        alto.Keyboard.IsDown(AltoKey.P).Should().BeTrue();
+        alto.Keyboard.IsDown(AltoKey.LeftShift).Should().BeFalse();
+
+        AltoDisplayTests.RunFor(alto, (2 * AltoKeyboard.TypingCycles) + 2);
+        alto.Keyboard.IsDown(AltoKey.P).Should().BeFalse();
+        alto.Keyboard.IsDown(AltoKey.Control).Should().BeFalse();
+        alto.Keyboard.IsDown(AltoKey.Tab).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A typed character holds its key down for <see cref="AltoKeyboard.TypingCycles"/> and then lets it go for as
     ///  long; a shifted one has SHIFT down for as long before it, and holds it with the key.
     /// </summary>

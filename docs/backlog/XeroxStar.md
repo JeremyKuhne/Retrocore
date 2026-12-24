@@ -2,8 +2,8 @@
 
 Status: **proposed 2026-12-18**. Nothing is built yet. The plan is designed from Xerox's documents first, as every
 machine is ([AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure)); the
-[Alto plan](XeroxAlto.md) is its model and its nearest relative, and the proposed decisions below go ahead as written
-unless Jeremy changes them. Each phase ends in a review.
+[Alto](../XeroxAltoHardware.md) is its model and its nearest relative, and the proposed decisions below go ahead as
+written unless Jeremy changes them. Each phase ends in a review.
 
 The Xerox 8010 Information System (1981), sold with the Star software and later with ViewPoint, is the office
 workstation that brought the Alto's ideas to market: a 17-inch landscape bitmap display, a two-button mouse, icons on
@@ -37,7 +37,7 @@ The goal is the Alto's and the Lisa's level of support:
 
 ## How it is designed
 
-The same four rules as the Alto's ([XeroxAlto.md](XeroxAlto.md#how-it-is-designed)):
+The same four rules as the Alto's ([XeroxAltoHardware.md](../XeroxAltoHardware.md#how-it-is-designed)):
 
 1. **The documents come first.** Each part is designed from the *Dandelion Hardware Manual*, the *Dandelion
    Microcode Reference*, the Dandelion memos (booting, display, memory system, clocks), the *Mesa Processor

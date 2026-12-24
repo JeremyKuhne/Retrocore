@@ -330,7 +330,7 @@ public sealed class Apple2GrapplerTests
 
     /// <summary>
     ///  Option <c>E</c> prints each dot twice at twice the density, <c>*</c> chooses the density by its number, and
-    ///  <c>*</c> alone does nothing.
+    ///  <c>*</c> without one does nothing.
     /// </summary>
     /// <param name="command">The command.</param>
     /// <param name="start">What starts each band.</param>
@@ -340,6 +340,7 @@ public sealed class Apple2GrapplerTests
     [DataRow("G*5", "\e*\u0005\u0018\u0001", 1)]
     [DataRow("G*1E", "\e*\u0001\u0018\u0001", 1)]
     [DataRow("G*", "\eK\u0018\u0001", 1)]
+    [DataRow("G*E", "\eL\u0030\u0002", 2)]
     public void ChoosesTheDensity(string command, string start, int times)
     {
         (byte[] printed, Func<int, int, bool> dot) = PrintPicture(command, GrapplerPrinter.Epson);
@@ -377,7 +378,7 @@ public sealed class Apple2GrapplerTests
 
     /// <summary>
     ///  Option <c>M</c> prints the lines above the text window 20 characters in, and the window below. Two pages side by
-    ///  side are too wide for that, and go in the middle.
+    ///  side are wider than the paper, and start at its edge.
     /// </summary>
     /// <param name="command">The command.</param>
     /// <param name="spaces">The spaces before the picture.</param>

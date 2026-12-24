@@ -398,7 +398,8 @@ TEXT_INDENT = 20
     lda #HIRES_LINES
     sta PictureLines
 
-    ; An Epson or a Star prints each dot twice by the density that two memories take, or that `*` chooses.
+    ; An Epson or a Star prints each dot twice by taking twice the density, which two memories take already, and which
+    ; `*` replaces with its own.
     lda MoreChoices
     and #MORE_AUXILIARY | MORE_DENSITY
     beq UsualDensity

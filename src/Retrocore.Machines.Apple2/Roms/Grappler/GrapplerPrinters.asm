@@ -272,7 +272,7 @@ OKIDATA_GRAPHICS = $03
 
 ;; Sends what comes before a band's columns: the spaces or blank columns, and how many columns there are.
 .proc PutBandStart
-    ; The count, which for an Epson or a Star is without what prints twice.
+    ; The count, which for an Epson or a Star <PutEpsonCount> doubles when each dot prints twice.
     ldx WidthCode
     lda WidthsLow,x
     sta ColumnsLeft

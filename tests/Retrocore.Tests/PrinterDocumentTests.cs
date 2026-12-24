@@ -312,7 +312,7 @@ public sealed class PrinterDocumentTests
     private static byte[] Print(string text, string format, bool keepsLines = false) => PrinterJob.Convert(
         Encoding.Latin1.GetBytes(text),
         format,
-        Mx80Printer.Font,
+        Mx80Printer.Fonts,
         keepsLines,
         takeSheet => Mx80Printer.Create(feedsAfterReturn: false, takeSheet));
 }

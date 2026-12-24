@@ -8,5 +8,10 @@ namespace Retrocore.Machines.Devices.Documents;
 ///  A character of a <see cref="PrinterFont"/>.
 /// </summary>
 /// <param name="Character">The character, in Unicode.</param>
-/// <param name="Columns">Its columns of dots from the left, half a dot apart; bit 0 is the head's top pin.</param>
-public readonly record struct PrinterGlyph(char Character, IReadOnlyList<ushort> Columns);
+/// <param name="Columns">
+///  Its columns of dots from the left, half a dot apart, or a quarter of one in a font that is
+///  <see cref="PrinterFont.IsFine"/>. Bit 0 is the head's top pin. In a fine font there are two bits for each pin, for
+///  what the head strikes in its first pass and in the second.
+/// </param>
+/// <param name="Width">The width of its space, in half dots.</param>
+public readonly record struct PrinterGlyph(char Character, IReadOnlyList<uint> Columns, int Width = 12);

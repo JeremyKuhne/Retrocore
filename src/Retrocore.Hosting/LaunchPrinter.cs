@@ -16,7 +16,8 @@ internal static class LaunchPrinter
     /// <summary>
     ///  Gets the printers' names, for a message.
     /// </summary>
-    internal static string Ids => string.Join(" or ", PrinterModel.All.Select(model => model.Id));
+    internal static string Ids =>
+        $"{string.Join(", ", PrinterModel.All.SkipLast(1).Select(model => model.Id))} or {PrinterModel.All[^1].Id}";
 
     /// <summary>
     ///  Reads the name of a Word document's layout.
@@ -60,7 +61,7 @@ internal static class LaunchPrinter
         }
 
         PrinterModel model = PrinterModel.Find(printer)
-            ?? throw new ArgumentException($"printer must be none or {Ids}.");
+            ?? throw new ArgumentException($"printer must be none, {Ids}.");
 
         port.Connect(model.Connect(port, new(feedsAfterReturn, isInstant, keepsLines)));
     }

@@ -19,7 +19,7 @@ internal static class PrintedLayout
     {
         // Pages start with the highest line that any has.
         int top = pages.Where(page => page.Lines.Count != 0)
-            .Select(page => Math.Max(0, page.Lines[0].Row))
+            .Select(page => page.Lines[0].Top(format))
             .DefaultIfEmpty(format.RowsPerInch / 2)
             .Min();
 
@@ -57,15 +57,17 @@ internal static class PrintedLayout
 
         void AddLine(PrintedLine line, int rows, int pitch)
         {
-            // Empty paragraphs are the blank lines, if there is a whole number of them.
+            // Empty paragraphs are the blank lines, if there is a whole number of them. Characters twice as high take
+            // the last one's space.
             if (rows > 0 && rows % pitch == 0)
             {
-                for (int blank = rows / pitch; blank > 1; blank--)
+                int height = Math.Min(rows / pitch, line.IsTall ? 2 : 1);
+                for (int blank = rows / pitch; blank > height; blank--)
                 {
                     paragraphs.Add(New(pitch));
                 }
 
-                rows = pitch;
+                rows = height * pitch;
             }
 
             DocumentParagraph paragraph = New(rows > 0 ? Math.Min(rows, pitch) : pitch);

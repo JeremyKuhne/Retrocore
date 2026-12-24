@@ -124,6 +124,8 @@ internal static class MachineCatalog
     [
         new("None", "none", "What is printed goes to a file as it is"),
         new("Epson MX-80", "mx80", "On the parallel port; its pages go into a PDF, Word or text file"),
+        new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
+        new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
     ], "none");
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.

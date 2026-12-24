@@ -44,5 +44,10 @@ public enum PrintedStyles
     ///  Crossed out by a hyphen, a slash or an X printed over it. A printer doesn't know it: it is what the documents
     ///  make of two characters in one place.
     /// </summary>
-    Strikethrough = 0x20
+    Strikethrough = 0x20,
+
+    /// <summary>
+    ///  Twice as high, upward from the line.
+    /// </summary>
+    Tall = 0x40
 }

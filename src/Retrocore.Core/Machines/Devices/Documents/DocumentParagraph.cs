@@ -16,6 +16,7 @@ internal sealed class DocumentParagraph
     private readonly StringBuilder _text = new();
     private PrintedStyles _styles;
     private int _width;
+    private int _face;
 
     /// <summary>
     ///  Gets the text, by how it looks. A tab goes to the next of <see cref="Tabs"/>.
@@ -95,14 +96,18 @@ internal sealed class DocumentParagraph
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="styles">How it looks.</param>
-    /// <param name="width">How wide the space of each character is, in columns.</param>
-    internal void Add(ReadOnlySpan<char> text, PrintedStyles styles, int width)
+    /// <param name="like">A character whose pitch and face it has.</param>
+    internal void Add(ReadOnlySpan<char> text, PrintedStyles styles, PrintedText like) =>
+        Add(text, styles, like.Pitch, like.Face);
+
+    private void Add(ReadOnlySpan<char> text, PrintedStyles styles, int width, int face)
     {
-        if (styles != _styles || width != _width)
+        if (styles != _styles || width != _width || face != _face)
         {
             EndRun();
             _styles = styles;
             _width = width;
+            _face = face;
         }
 
         _text.Append(text);
@@ -115,7 +120,7 @@ internal sealed class DocumentParagraph
     internal void Add(DocumentTab tab)
     {
         _tabs.Add(tab);
-        Add("\t", PrintedStyles.None, _width);
+        Add("\t", PrintedStyles.None, _width, _face);
     }
 
     /// <summary>
@@ -130,7 +135,8 @@ internal sealed class DocumentParagraph
         {
             // Blanks are as wide as one of the characters beside them.
             int gap = character.Column - from;
-            int width = last is { } before && IsMultiple(gap, before.Width) ? before.Width : character.Width;
+            PrintedText like = last is { } before && IsMultiple(gap, before.Pitch) ? before : character;
+            int width = like.Pitch;
             if (gap > width / 2)
             {
                 if (IsMultiple(gap, width))
@@ -139,7 +145,7 @@ internal sealed class DocumentParagraph
                         ? styled.Styles & character.Styles & ~PrintedStyles.Underline
                         : PrintedStyles.None;
 
-                    Add(new string(' ', (gap + (width / 2)) / width), both, width);
+                    Add(new string(' ', (gap + (width / 2)) / width), both, like);
                 }
                 else
                 {
@@ -147,7 +153,7 @@ internal sealed class DocumentParagraph
                 }
             }
 
-            Add([character.Character], character.Styles, character.Width);
+            Add([character.Character], character.Styles, character);
             from = character.Column + character.Width;
             last = character;
         }
@@ -161,7 +167,7 @@ internal sealed class DocumentParagraph
 
     private void EndRun()
     {
-        if (_text.Length != 0) { _runs.Add(new(_text.ToString(), _styles, _width)); }
+        if (_text.Length != 0) { _runs.Add(new(_text.ToString(), _styles, _width, _face)); }
         _text.Clear();
     }
 }

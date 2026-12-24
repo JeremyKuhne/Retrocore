@@ -39,7 +39,7 @@ internal sealed class TextForm : IPageForm
             int column = sheet.Format.LeftEdge;
             foreach (PrintedText character in line.Characters)
             {
-                _added.Append(' ', Math.Max(0, (character.Column - column + (character.Width / 2)) / character.Width));
+                _added.Append(' ', Math.Max(0, (character.Column - column + (character.Pitch / 2)) / character.Pitch));
                 _added.Append(character.Character);
                 column = character.Column + character.Width;
             }

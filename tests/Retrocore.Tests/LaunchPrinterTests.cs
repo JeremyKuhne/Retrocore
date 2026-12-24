@@ -20,8 +20,8 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     /// <summary>
-    ///  The option puts an MX-80 on the port, at its own speed or at once, and its row in the hardware list; without it
-    ///  the port writes what it is sent.
+    ///  The option puts an MX-80, FX-80 or FX-850 on the port, at its own speed or at once, and its row in the
+    ///  hardware list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>
     [TestMethod]
@@ -45,7 +45,14 @@ public partial class LaunchPrinterTests
         port.Printer.Should().BeOfType<Mx80Printer>().Which.IsInstant.Should().BeTrue();
         port.Printer.Should().BeOfType<Mx80Printer>().Which.KeepsLines.Should().BeFalse();
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none or mx80.");
+        (row, port) = Launch(new() { ["printer"] = "fx80", ["printerSpeed"] = "full", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Epson FX-80");
+        FxPrinter fx = port.Printer.Should().BeOfType<FxPrinter>().Which;
+        fx.IsInstant.Should().BeTrue();
+        fx.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80 or fx850.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });

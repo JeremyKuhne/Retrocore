@@ -15,7 +15,8 @@ namespace Retrocore.Machines.Devices.Documents;
 ///  <para>
 ///   Built from Microsoft's <i>OpenType specification</i>, version 1.9.1: the tables that a font with TrueType outlines
 ///   needs. A dot is a glyph of its own, a circle of eight curves, and a character is a composite of it, so the files
-///   are small. At 12 points a character is a tenth of an inch wide and the dots have the size that they have on paper.
+///   are small. At 12 points a character is a tenth of an inch wide, but in a proportional font, and the dots have the
+///   size that they have on paper.
 ///  </para>
 /// </remarks>
 internal static partial class TrueTypeFont
@@ -24,6 +25,7 @@ internal static partial class TrueTypeFont
     private const int UnitsPerEm = 2160;
     private const int HalfDot = UnitsPerEm / 20;
     private const int PinPitch = UnitsPerEm / 12;
+    private const int PassPitch = PinPitch / 3;
     private const int Advance = 12 * HalfDot;
     private const int Ascent = 1620;
     private const int Descent = UnitsPerEm - Ascent;
@@ -58,39 +60,42 @@ internal static partial class TrueTypeFont
         int right = 0;
         int mostDots = 1;
         locations.Long(0);
-        Close(left: 0);
+        int leastRight = Advance;
+        Close(left: 0, Advance);
         AddDot(glyphs);
-        Close(-Radius);
+        Close(-Radius, Advance);
         foreach (PrinterGlyph character in characters)
         {
-            List<(int X, int Y)> dots = Dots(character.Columns, isBold);
+            List<(int X, int Y)> dots = Dots(character.Columns, font.IsFine, isBold);
             if (dots.Count != 0)
             {
-                right = Math.Max(right, dots.Max(dot => dot.X) + Radius);
+                int end = dots.Max(dot => dot.X) + Radius;
+                right = Math.Max(right, end);
+                leastRight = Math.Min(leastRight, (character.Width * HalfDot) - end);
                 mostDots = Math.Max(mostDots, dots.Count);
                 AddCharacter(glyphs, dots);
             }
 
-            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - Radius);
+            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - Radius, character.Width * HalfDot);
         }
 
         (string Tag, byte[] Data)[] tables =
         [
-            ("OS/2", Os2(characters, isBold, isItalic)),
+            ("OS/2", Os2(font, characters, isBold, isItalic)),
             ("cmap", CharacterMap(characters)),
             ("glyf", glyphs.ToArray()),
-            ("head", Head(right, isBold, isItalic)),
-            ("hhea", HorizontalHeader(lefts, right, characters.Length)),
+            ("head", Head(right, font.IsFine, isBold, isItalic)),
+            ("hhea", HorizontalHeader(lefts, right, leastRight, characters.Length)),
             ("hmtx", metrics.ToArray()),
             ("loca", locations.ToArray()),
             ("maxp", MaximumProfile(characters.Length, mostDots)),
             ("name", Names(font.Family, isBold, isItalic)),
-            ("post", Post(isItalic))
+            ("post", Post(font, isItalic))
         ];
 
         return Assemble(tables);
 
-        void Close(int left)
+        void Close(int left, int width)
         {
             while (glyphs.Length % 4 != 0)
             {
@@ -98,22 +103,26 @@ internal static partial class TrueTypeFont
             }
 
             locations.Long((uint)glyphs.Length);
-            metrics.Word(Advance);
+            metrics.Word(width);
             metrics.Word(left);
             lefts.Add(left);
         }
     }
 
     // The middles of a character's dots, each once.
-    private static List<(int X, int Y)> Dots(IReadOnlyList<ushort> columns, bool isBold)
+    private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, bool isFine, bool isBold)
     {
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < columns.Count; column++)
         {
             for (uint pins = columns[column]; pins != 0; pins &= pins - 1)
             {
-                int x = Radius + (column * HalfDot);
-                int y = Radius + ((BaselinePin - BitOperations.TrailingZeroCount(pins)) * PinPitch);
+                int pin = BitOperations.TrailingZeroCount(pins);
+                int x = Radius + (column * HalfDot / (isFine ? 2 : 1));
+                int y = Radius + (isFine
+                    ? ((BaselinePin - (pin / 2)) * PinPitch) - (pin % 2 * PassPitch)
+                    : (BaselinePin - pin) * PinPitch);
+
                 dots.Add((x, y));
                 if (isBold) { dots.Add((x + HalfDot, y)); }
             }
@@ -175,7 +184,7 @@ internal static partial class TrueTypeFont
         }
     }
 
-    private static byte[] Head(int right, bool isBold, bool isItalic)
+    private static byte[] Head(int right, bool isFine, bool isBold, bool isItalic)
     {
         TableData table = new();
         table.Long(0x0001_0000);
@@ -194,7 +203,9 @@ internal static partial class TrueTypeFont
         table.Long(0);
         table.Long(Made);
         table.Word(-Radius);
-        table.Word((BaselinePin - 8) * PinPitch);
+
+        // The lowest dot is the ninth pin's, in the second pass if there is one.
+        table.Word(((BaselinePin - 8) * PinPitch) - (isFine ? PassPitch : 0));
         table.Word(right);
         table.Word((BaselinePin * PinPitch) + (2 * Radius));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
@@ -205,7 +216,7 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
-    private static byte[] HorizontalHeader(List<int> lefts, int right, int characters)
+    private static byte[] HorizontalHeader(List<int> lefts, int right, int leastRight, int characters)
     {
         TableData table = new();
         table.Long(0x0001_0000);
@@ -214,7 +225,7 @@ internal static partial class TrueTypeFont
         table.Word(0);
         table.Word(Advance);
         table.Word(lefts.Min());
-        table.Word(Advance - right);
+        table.Word(leastRight);
         table.Word(right);
         table.Word(1);
         for (int index = 0; index < 7; index++)
@@ -246,11 +257,11 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
-    private static byte[] Os2(PrinterGlyph[] characters, bool isBold, bool isItalic)
+    private static byte[] Os2(PrinterFont font, PrinterGlyph[] characters, bool isBold, bool isItalic)
     {
         TableData table = new();
         table.Word(4);
-        table.Word(Advance);
+        table.Word((int)characters.Average(character => character.Width * HalfDot));
         table.Word(isBold ? 700 : 400);
         table.Word(5);
 
@@ -262,15 +273,16 @@ internal static partial class TrueTypeFont
             table.Word(size);
         }
 
-        // The class, and the family of fonts whose characters are all as wide.
+        // The class, and in the family whether all the characters are as wide.
         table.Word(0);
-        table.Bytes([2, 0, 5, 9, 0, 0, 0, 0, 0, 0]);
+        table.Bytes([2, 0, 5, font.IsProportional ? (byte)3 : (byte)9, 0, 0, 0, 0, 0, 0]);
 
-        // Basic Latin and Latin-1, and the box drawing characters, which are bit 43.
-        table.Long(0x0000_0003);
-        table.Long(1 << (43 - 32));
-        table.Long(0);
-        table.Long(0);
+        // Which blocks of Unicode the characters are from.
+        foreach (uint bits in UnicodeRanges(characters))
+        {
+            table.Long(bits);
+        }
+
         table.Bytes("RTRO"u8);
         table.Word((isItalic ? 1 : 0) | (isBold ? 0x20 : 0) | (isItalic || isBold ? 0 : 0x40));
         table.Word(characters[0].Character);
@@ -290,7 +302,7 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
-    private static byte[] Post(bool isItalic)
+    private static byte[] Post(PrinterFont font, bool isItalic)
     {
         TableData table = new();
         table.Long(0x0003_0000);
@@ -299,13 +311,45 @@ internal static partial class TrueTypeFont
         // The underline is the ninth pin's row.
         table.Word((BaselinePin - 8) * PinPitch + (2 * Radius));
         table.Word(2 * Radius);
-        table.Long(1);
+        table.Long(font.IsProportional ? 0u : 1);
         for (int index = 0; index < 4; index++)
         {
             table.Long(0);
         }
 
         return table.ToArray();
+    }
+
+    // The bits that the OS/2 table's ulUnicodeRange fields have for blocks of Unicode.
+    private static uint[] UnicodeRanges(PrinterGlyph[] characters)
+    {
+        uint[] ranges = new uint[4];
+        foreach (PrinterGlyph character in characters)
+        {
+            int bit = character.Character switch
+            {
+                < '\u0080' => 0,
+                < '\u0100' => 1,
+                < '\u0180' => 2,
+                < '\u0250' => 3,
+                >= '\u0370' and < '\u0400' => 7,
+                >= '\u2000' and < '\u2070' => 31,
+                >= '\u2070' and < '\u20A0' => 32,
+                >= '\u20A0' and < '\u20D0' => 33,
+                >= '\u2190' and < '\u2200' => 37,
+                >= '\u2200' and < '\u2300' => 38,
+                >= '\u2300' and < '\u2400' => 39,
+                >= '\u2500' and < '\u2580' => 43,
+                >= '\u2580' and < '\u25A0' => 44,
+                >= '\u25A0' and < '\u2600' => 45,
+                >= '\u2600' and < '\u2700' => 46,
+                _ => -1
+            };
+
+            if (bit >= 0) { ranges[bit / 32] |= 1u << (bit % 32); }
+        }
+
+        return ranges;
     }
 
     // Format 4: segments of codes that follow each other, and one for the end.

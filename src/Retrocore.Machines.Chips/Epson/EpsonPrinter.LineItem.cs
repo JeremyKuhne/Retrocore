@@ -6,7 +6,7 @@ using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Chips;
 
-public sealed partial class Mx80Printer
+public abstract partial class EpsonPrinter
 {
     /// <summary>
     ///  Something in the line that is gathered.
@@ -16,19 +16,39 @@ public sealed partial class Mx80Printer
     /// <param name="Character">The character, or null for a tab's space or a picture's column of dots.</param>
     /// <param name="HalfDot">Half of the space between two of a pin's dots.</param>
     /// <param name="Styles">How it looks.</param>
-    /// <param name="Dots">The dots of a picture's column, bit 0 the head's top pin.</param>
-    private readonly record struct LineItem(
+    /// <param name="Work">How many places the head passes in the time that it takes over it.</param>
+    private protected readonly record struct LineItem(
         int Place,
         int Width,
-        byte? Character,
+        EpsonCharacter? Character,
         int HalfDot,
         LineStyles Styles,
-        ushort Dots = 0)
+        int Work)
     {
+        /// <summary>
+        ///  Gets the dots of a picture's column, bit 0 the head's top pin.
+        /// </summary>
+        public ushort Dots { get; init; }
+
+        /// <summary>
+        ///  Gets how far the character's columns are to the right of its space's left edge.
+        /// </summary>
+        public int Shift { get; init; }
+
+        /// <summary>
+        ///  Gets the number of the face that the character is in.
+        /// </summary>
+        public int Face { get; init; }
+
+        /// <summary>
+        ///  Gets how wide a blank beside it is, or 0 when it is as wide as this one.
+        /// </summary>
+        public int Pitch { get; init; }
+
         /// <summary>
         ///  Gets whether there is nothing to print but an underline.
         /// </summary>
-        public bool IsBlank => Dots == 0 && Character is null or 0x20 or 0xA0;
+        public bool IsBlank => Dots == 0 && Character is null or { IsBlank: true };
 
         /// <summary>
         ///  Gets the styles as a sheet has them.
@@ -38,8 +58,9 @@ public sealed partial class Mx80Printer
             get
             {
                 PrintedStyles styles = PrintedStyles.None;
-                if (Character >= 0xA0) { styles |= PrintedStyles.Italic; }
+                if (Character is { IsItalic: true }) { styles |= PrintedStyles.Italic; }
                 if ((Styles & LineStyles.Underlined) != 0) { styles |= PrintedStyles.Underline; }
+                if ((Styles & LineStyles.Tall) != 0) { styles |= PrintedStyles.Tall; }
                 if ((Styles & LineStyles.Superscript) != 0) { return styles | PrintedStyles.Superscript; }
                 if ((Styles & LineStyles.Subscript) != 0) { return styles | PrintedStyles.Subscript; }
                 return (Styles & (LineStyles.Emphasized | LineStyles.DoubleStrike)) != 0

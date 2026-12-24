@@ -193,15 +193,17 @@ public static class MediaRecognizer
                 ? throw new IOException("The 2MG image is locked, so it is not changed.")
                 : TwoImgContainer.Replace(image, changed);
 
-            if (MacDisk(data, "2MG") is { } blocks) { return [blocks]; }
+            if (MacDisk(data, "2MG", Replace) is { } blocks) { return [blocks]; }
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
-            if (MacDisk(data, "DiskCopy 4.2") is { } macintosh) { return [macintosh]; }
-            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", changed => DiskCopyImage.Replace(image, changed))] : []);
+            if (MacDisk(data, "DiskCopy 4.2", Replace) is { } macintosh) { return [macintosh]; }
+            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
+
+            byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
         }
 
         if (A2rImage.IsA2r(image))
@@ -266,7 +268,7 @@ public static class MediaRecognizer
         }
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
-        return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+        return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
     }
 
     // The reading of an Atari's disk, when it is one of its DOS.
@@ -299,10 +301,10 @@ public static class MediaRecognizer
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
-    private static MediaReading? MacDisk(byte[] blocks, string format)
+    private static MediaReading? MacDisk(byte[] blocks, string format, Func<byte[], byte[]> container)
     {
         List<string> notes = [];
-        return Macintosh.MacDisk.Read(blocks, notes) is { } volumes && volumes.Count + notes.Count != 0
+        return Macintosh.MacDisk.Read(blocks, notes, container) is { } volumes && volumes.Count + notes.Count != 0
             ? new(format, volumes, notes)
             : null;
     }

@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
@@ -438,6 +439,20 @@ internal static class MediaCommand
                 if (!given) { name = Ti99Name(volume, kept.Name); }
                 contents = kept.Contents;
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
+            }
+
+            if (!text && FilePreview.IsMacintosh(volume.FileSystem))
+            {
+                MacBinaryFile kept = MacBinaryFile.FromLocal(Path.GetFileName(file), contents);
+                own = kept.Name;
+                if (!given) { name = own; }
+                contents = kept.Contents;
+                MediaFileOptions known = VolumeImport.MacintoshOptions(kept);
+                options = options with
+                {
+                    Locked = options.Locked || known.Locked,
+                    Macintosh = known.Macintosh
+                };
             }
 
             if (!text && FilePreview.IsAcorn(volume.FileSystem) && VolumeImport.Description(file) is { } description)

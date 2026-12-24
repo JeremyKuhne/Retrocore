@@ -113,8 +113,12 @@ public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, 
         return (name, new(Address: load, ExecutionAddress: execute, Locked: locked));
     }
 
-    // Undoes SafeName.
-    private static string OriginalName(string name)
+    /// <summary>
+    ///  Gives the name that <see cref="SafeName"/> made another of.
+    /// </summary>
+    /// <param name="name">The name for the local file system.</param>
+    /// <returns>The file's own name.</returns>
+    internal static string OriginalName(string name)
     {
         using ValueStringBuilder original = new(stackalloc char[64]);
         for (int index = 0; index < name.Length; index++)

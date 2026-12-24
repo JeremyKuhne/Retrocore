@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
-using Retrocore.Media.Volumes;
 
 namespace Retrocore.Media.Macintosh;
 
@@ -17,12 +16,15 @@ namespace Retrocore.Media.Macintosh;
 ///   2, 0 when it is free, 1 for a file's last, or else the number of the file's next. The directory's entries, 51 bytes
 ///   and the name, are at even places and never go past a block's end.
 ///  </para>
+///  <para>
+///   A new entry goes after those of the first block with room, and one that is deleted leaves none: those after it in
+///   the block move up, as the ROM of the Macintosh Plus does it (<c>PlusRom.Files.asm</c>).
+///  </para>
 /// </remarks>
-internal static class MfsVolume
+internal sealed class MfsVolume : MacVolume
 {
-    private const int BlockSize = 512;
-    private const int Information = 2 * BlockSize;
-    private const int MapStart = Information + 64;
+    private const int InformationStart = 2 * BlockSize;
+    private const int MapStart = InformationStart + 64;
     private const ushort Signature = 0xD2D7;
     private const int LongestVolumeName = 27;
     private const int EntrySize = 51;
@@ -30,126 +32,380 @@ internal static class MfsVolume
     // The map's 12 bits number blocks from 2 to 4095, as 0 and 1 are a free block and a file's last one.
     private const int MostBlocks = 4094;
     private const byte InUse = 0x80;
+    private const byte LockedFlag = 1;
+    private const int LastBlock = 1;
+    private const int FirstNumber = 2;
+
+    private readonly int _directory;
+    private readonly int _directoryBlocks;
+    private readonly int _count;
+    private readonly int _size;
+    private readonly int _first;
+
+    // Where each file's entry is, by its path, until something changes.
+    private readonly Dictionary<string, int> _entries = [];
+
+    private MfsVolume(byte[] image, Func<byte[], byte[]> container, TimeProvider clock)
+        : base(
+            image,
+            "MFS",
+            MacText.ReadString(image.AsSpan(InformationStart + 36), LongestVolumeName),
+            new(
+                BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(InformationStart + 34)),
+                BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(InformationStart + 18)),
+                (int)BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(InformationStart + 20)),
+                "blocks"),
+            container,
+            clock)
+    {
+        ReadOnlySpan<byte> information = Information;
+        int files = BinaryPrimitives.ReadUInt16BigEndian(information[12..]);
+        _directory = BinaryPrimitives.ReadUInt16BigEndian(information[14..]);
+        _directoryBlocks = BinaryPrimitives.ReadUInt16BigEndian(information[16..]);
+        _count = BinaryPrimitives.ReadUInt16BigEndian(information[18..]);
+        uint size = BinaryPrimitives.ReadUInt32BigEndian(information[20..]);
+        _first = BinaryPrimitives.ReadUInt16BigEndian(information[28..]) * BlockSize;
+        if (size == 0
+            || size % BlockSize != 0
+            || _count is 0 or > MostBlocks
+            || MapStart + (((_count * 3) + 1) / 2) > Math.Min(image.Length, _directory * BlockSize)
+            || _first + (_count * (long)size) > image.Length
+            || _directory < 3
+            || (_directory + _directoryBlocks) * (long)BlockSize > image.Length)
+        {
+            throw new InvalidDataException("The MFS volume's directory or blocks are outside the image.");
+        }
+
+        _size = (int)size;
+        int found = 0;
+        for (int block = _directory; block < _directory + _directoryBlocks; block++)
+        {
+            int start = block * BlockSize;
+            int end = start + BlockSize;
+            for (int at = start; at + EntrySize <= end && (image[at] & InUse) != 0;)
+            {
+                int length = EntrySize + image[at + 50];
+                if (at + length > end)
+                {
+                    Report($"The directory's block {block} has a name that goes past its end, so the rest of it is not listed.");
+                    break;
+                }
+
+                ReadOnlySpan<byte> entry = image.AsSpan(at, length);
+                MacFile file = new(
+                    NameOf(entry[50..], byte.MaxValue),
+                    entry[EntrySize..].ToArray(),
+                    entry.Slice(2, 16).ToArray(),
+                    (entry[0] & LockedFlag) != 0,
+                    BinaryPrimitives.ReadUInt32BigEndian(entry[42..]),
+                    BinaryPrimitives.ReadUInt32BigEndian(entry[46..]),
+                    Fork(entry[22..]),
+                    Fork(entry[32..]));
+
+                _entries[AddFile("", file, (int)((file.Data.Allocated + file.Resources.Allocated) / _size))] = at;
+                found++;
+
+                // The last entry can end one byte before the block does.
+                at += length + (length & 1);
+            }
+        }
+
+        if (found != files)
+        {
+            Report($"The volume says that it has {files} files, and its directory lists {found}.");
+        }
+    }
 
     /// <summary>
     ///  Gets whether blocks start with a volume.
     /// </summary>
     /// <param name="blocks">The blocks.</param>
     /// <returns>Whether they do.</returns>
-    public static bool IsVolume(ReadOnlySpan<byte> blocks) =>
-        blocks.Length >= Information + BlockSize && BinaryPrimitives.ReadUInt16BigEndian(blocks[Information..]) == Signature;
+    public static bool IsVolume(ReadOnlySpan<byte> blocks) => blocks.Length >= InformationStart + BlockSize
+        && BinaryPrimitives.ReadUInt16BigEndian(blocks[InformationStart..]) == Signature;
 
     /// <summary>
     ///  Reads a volume.
     /// </summary>
-    /// <param name="blocks">Its blocks.</param>
+    /// <param name="blocks">Its blocks, copied for it.</param>
+    /// <param name="container">
+    ///  Makes the image that a change gives of the changed blocks, or null when they are it.
+    /// </param>
+    /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
     /// <returns>The volume.</returns>
     /// <exception cref="InvalidDataException">The blocks don't hold one.</exception>
-    public static IMediaVolume Read(ReadOnlyMemory<byte> blocks)
+    public static MfsVolume Read(
+        ReadOnlySpan<byte> blocks,
+        Func<byte[], byte[]>? container = null,
+        TimeProvider? clock = null) => IsVolume(blocks)
+            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System)
+            : throw new InvalidDataException("The blocks have no MFS volume.");
+
+    /// <inheritdoc/>
+    protected override MacVolume Open(byte[] image) => new MfsVolume(image, changed => changed, Clock);
+
+    /// <inheritdoc/>
+    protected override void CheckBlocks()
     {
-        if (!IsVolume(blocks.Span)) { throw new InvalidDataException("The blocks have no MFS volume."); }
-        ReadOnlySpan<byte> information = blocks.Span.Slice(Information, BlockSize);
-        int files = BinaryPrimitives.ReadUInt16BigEndian(information[12..]);
-        int directory = BinaryPrimitives.ReadUInt16BigEndian(information[14..]);
-        int directoryBlocks = BinaryPrimitives.ReadUInt16BigEndian(information[16..]);
-        int count = BinaryPrimitives.ReadUInt16BigEndian(information[18..]);
-        uint size = BinaryPrimitives.ReadUInt32BigEndian(information[20..]);
-        int first = BinaryPrimitives.ReadUInt16BigEndian(information[28..]);
-        int free = BinaryPrimitives.ReadUInt16BigEndian(information[34..]);
-        if (size == 0
-            || size % BlockSize != 0
-            || count is 0 or > MostBlocks
-            || MapStart + (((count * 3) + 1) / 2) > blocks.Length
-            || (first * (long)BlockSize) + (count * (long)size) > blocks.Length
-            || directory < 3
-            || (directory + directoryBlocks) * (long)BlockSize > blocks.Length)
+        if (_first < MapStart + (((_count * 3) + 1) / 2))
         {
-            throw new InvalidDataException("The MFS volume's directory or blocks are outside the image.");
+            throw new InvalidDataException("The volume is damaged, so it is not changed. Its blocks start before its map of them ends.");
         }
 
-        MacVolume volume = new("MFS", MacText.ReadString(information[36..], LongestVolumeName), new(free, count, (int)size, "blocks"));
-        int found = 0;
-        for (int block = directory; block < directory + directoryBlocks; block++)
+        HashSet<int> used = [];
+        foreach ((string path, int entry) in _entries)
         {
-            ReadOnlySpan<byte> entries = blocks.Span.Slice(block * BlockSize, BlockSize);
-            while (entries.Length >= EntrySize && (entries[0] & InUse) != 0)
+            foreach (int block in Chain(entry + 22).Concat(Chain(entry + 32)))
             {
-                int length = EntrySize + entries[50];
-                if (length > entries.Length)
+                if (Next(block) == 0)
                 {
-                    volume.Report($"The directory's block {block} has a name that goes past its end, so the rest of it is not listed.");
-                    break;
+                    throw new InvalidDataException($"The volume is damaged, so it is not changed. '{path}' has a block that the volume says is free.");
                 }
 
-                MacFile file = new(
-                    MacVolume.NameOf(entries[50..], byte.MaxValue),
-                    entries[EntrySize..length].ToArray(),
-                    entries.Slice(2, 16).ToArray(),
-                    (entries[0] & 1) != 0,
-                    BinaryPrimitives.ReadUInt32BigEndian(entries[42..]),
-                    BinaryPrimitives.ReadUInt32BigEndian(entries[46..]),
-                    Fork(entries[22..]),
-                    Fork(entries[32..]));
-
-                volume.AddFile("", file, (int)((file.Data.Allocated + file.Resources.Allocated) / size));
-                found++;
-
-                // The last entry can end one byte before the block does.
-                entries = entries[Math.Min(length + (length & 1), entries.Length)..];
-            }
-        }
-
-        if (found != files)
-        {
-            volume.Report($"The volume says that it has {files} files, and its directory lists {found}.");
-        }
-
-        return volume;
-
-        // A fork's first block, its length and the bytes of its blocks.
-        MacFork Fork(ReadOnlySpan<byte> place)
-        {
-            int block = BinaryPrimitives.ReadUInt16BigEndian(place);
-            uint length = BinaryPrimitives.ReadUInt32BigEndian(place[2..]);
-            uint allocated = BinaryPrimitives.ReadUInt32BigEndian(place[6..]);
-            if (length > count * (long)size)
-            {
-                return new(length, allocated, Contents: null, "It is longer than the volume.");
-            }
-
-            int next = block;
-            for (long done = 0; done < length; done += size)
-            {
-                if (next < 2 || next >= count + 2)
+                if (!used.Add(block))
                 {
-                    return new(length, allocated, Contents: null, "Its blocks end before it does.");
+                    throw new InvalidDataException($"The volume is damaged, so it is not changed. '{path}' has a block that another file, or its other fork, has too.");
                 }
-
-                next = Next(next);
             }
-
-            return new(length, allocated, () => Contents(block, length), Problem: null);
         }
 
-        // The contents of a fork whose blocks are all there.
-        byte[] Contents(int block, uint length)
+        // The directory can be among the blocks, when the map says that those are used.
+        int directory = _directory * BlockSize;
+        int end = directory + (_directoryBlocks * BlockSize);
+        for (int block = FirstNumber; block < _count + FirstNumber; block++)
         {
-            byte[] contents = new byte[length];
-            for (int done = 0; done < contents.Length; block = Next(block))
+            long at = _first + ((block - FirstNumber) * (long)_size);
+            if (at < end && at + _size > directory && (Next(block) == 0 || used.Contains(block)))
             {
-                int part = (int)Math.Min(size, contents.Length - done);
-                blocks.Span.Slice((first * BlockSize) + ((block - 2) * (int)size), part).CopyTo(contents.AsSpan(done));
-                done += part;
+                throw new InvalidDataException("The volume is damaged, so it is not changed. Its directory is in blocks that are free or a file's.");
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void Put(string directory, string? replaced, MacFileContents file)
+    {
+        // The file's number and version stay when it is replaced, and so does its place.
+        int at;
+        if (replaced is null)
+        {
+            at = NewEntry(file.Name);
+            uint number = NextNumber();
+            Image[at] = InUse;
+            BinaryPrimitives.WriteUInt32BigEndian(Image.AsSpan(at + 18), number);
+            BinaryPrimitives.WriteUInt32BigEndian(Information[30..], number + 1);
+        }
+        else
+        {
+            at = _entries[replaced];
+            Release(at);
+        }
+
+        Span<byte> entry = Image.AsSpan(at, EntrySize);
+        if (file.Locked) { entry[0] |= LockedFlag; }
+        file.FinderInfo.CopyTo(entry[2..]);
+        Store(entry[22..], file.Data);
+        Store(entry[32..], file.Resources);
+        BinaryPrimitives.WriteUInt32BigEndian(entry[42..], file.Created);
+        BinaryPrimitives.WriteUInt32BigEndian(entry[46..], file.Modified);
+    }
+
+    /// <inheritdoc/>
+    protected override void Remove(string path)
+    {
+        int at = _entries[path];
+        Release(at);
+        RemoveEntry(at);
+    }
+
+    /// <inheritdoc/>
+    protected override void Rename(string path, byte[] name)
+    {
+        int at = _entries[path];
+        byte[] kept = Image.AsSpan(at, 50).ToArray();
+        RemoveEntry(at);
+        kept.CopyTo(Image.AsSpan(NewEntry(name)));
+    }
+
+    /// <inheritdoc/>
+    protected override void Lock(string path, bool locked)
+    {
+        ref byte flags = ref Image[_entries[path]];
+        flags = (byte)(locked ? flags | LockedFlag : flags & ~LockedFlag);
+    }
+
+    /// <inheritdoc/>
+    protected override void Flush()
+    {
+        int files = 0;
+        for (int block = _directory; block < _directory + _directoryBlocks; block++)
+        {
+            for (int at = block * BlockSize; IsEntry(at, block); at += SizeOf(Image[at + 50])) { files++; }
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(Information[6..], Now);
+        BinaryPrimitives.WriteUInt16BigEndian(Information[12..], (ushort)files);
+        BinaryPrimitives.WriteUInt16BigEndian(Information[34..], (ushort)Free().Count);
+    }
+
+    private static int SizeOf(int name) => (EntrySize + name + 1) & ~1;
+
+    // Whether an entry in a directory's block is a file's.
+    private bool IsEntry(int at, int block) =>
+        at + EntrySize <= (block + 1) * BlockSize && (Image[at] & InUse) != 0;
+
+    // Makes an entry with a name and nothing else, after those of the first block with room.
+    private int NewEntry(byte[] name)
+    {
+        for (int block = _directory; block < _directory + _directoryBlocks; block++)
+        {
+            int at = block * BlockSize;
+            while (IsEntry(at, block)) { at += SizeOf(Image[at + 50]); }
+
+            // The File Manager takes no entry that fills the block to its last byte.
+            if (at + SizeOf(name.Length) >= (block + 1) * BlockSize) { continue; }
+            Span<byte> entry = Image.AsSpan(at, SizeOf(name.Length));
+            entry.Clear();
+            entry[0] = InUse;
+            entry[50] = (byte)name.Length;
+            name.CopyTo(entry[EntrySize..]);
+            return at;
+        }
+
+        throw new IOException("The volume's directory has no room for another name.");
+    }
+
+    // Takes an entry out, and moves those after it in its block up.
+    private void RemoveEntry(int at)
+    {
+        int next = at + SizeOf(Image[at + 50]);
+        int end = ((at / BlockSize) + 1) * BlockSize;
+        Image.AsSpan(next, end - next).CopyTo(Image.AsSpan(at));
+        Image.AsSpan(end - (next - at), next - at).Clear();
+    }
+
+    // The volume's next file number, above every file's, as the File Manager puts it right when it mounts the volume.
+    private uint NextNumber()
+    {
+        uint next = BinaryPrimitives.ReadUInt32BigEndian(Information[30..]);
+        foreach (int entry in _entries.Values)
+        {
+            next = Math.Max(next, BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry + 18)) + 1);
+        }
+
+        return next;
+    }
+
+    // Writes a fork's contents, and its first block, its length and the bytes of its blocks into its place.
+    private void Store(Span<byte> place, byte[] contents)
+    {
+        int needed = (int)((contents.Length + (long)_size - 1) / _size);
+        List<int> blocks = Take(needed);
+        for (int index = 0; index < blocks.Count; index++)
+        {
+            Span<byte> block = Image.AsSpan(_first + ((blocks[index] - FirstNumber) * _size), _size);
+            ReadOnlySpan<byte> part = contents.AsSpan(index * _size);
+            if (part.Length > _size) { part = part[.._size]; }
+            part.CopyTo(block);
+            block[part.Length..].Clear();
+            SetNext(blocks[index], index == blocks.Count - 1 ? LastBlock : blocks[index + 1]);
+        }
+
+        BinaryPrimitives.WriteUInt16BigEndian(place, (ushort)(blocks.Count == 0 ? 0 : blocks[0]));
+        BinaryPrimitives.WriteInt32BigEndian(place[2..], contents.Length);
+        BinaryPrimitives.WriteInt32BigEndian(place[6..], blocks.Count * _size);
+    }
+
+    // Finds free blocks: the first ones that are all in a row, or else the first there are.
+    private List<int> Take(int count)
+    {
+        List<int> free = Free();
+        if (free.Count < count)
+        {
+            throw new IOException($"The volume has {free.Count:N0} blocks free, and the file needs {count:N0} more.");
+        }
+
+        int start = 0;
+        for (int index = 1; index < free.Count && index - start < count; index++)
+        {
+            if (free[index] != free[index - 1] + 1) { start = index; }
+        }
+
+        return free.GetRange(start + count <= free.Count && IsRow(start) ? start : 0, count);
+
+        bool IsRow(int from) => count == 0 || free[from + count - 1] - free[from] == count - 1;
+    }
+
+    private List<int> Free() => [.. Enumerable.Range(FirstNumber, _count).Where(block => Next(block) == 0)];
+
+    // Frees the blocks of both of a file's forks.
+    private void Release(int entry)
+    {
+        foreach (int block in Chain(entry + 22).Concat(Chain(entry + 32)).ToArray()) { SetNext(block, 0); }
+    }
+
+    // A fork's blocks, by its place in its entry, as far as they can be followed.
+    private IEnumerable<int> Chain(int place)
+    {
+        int block = BinaryPrimitives.ReadUInt16BigEndian(Image.AsSpan(place));
+        for (int left = _count; left > 0 && block >= FirstNumber && block < _count + FirstNumber; left--)
+        {
+            yield return block;
+            block = Next(block);
+        }
+    }
+
+    // A fork's first block, its length and the bytes of its blocks.
+    private MacFork Fork(ReadOnlySpan<byte> place)
+    {
+        int block = BinaryPrimitives.ReadUInt16BigEndian(place);
+        uint length = BinaryPrimitives.ReadUInt32BigEndian(place[2..]);
+        uint allocated = BinaryPrimitives.ReadUInt32BigEndian(place[6..]);
+        if (length > _count * (long)_size)
+        {
+            return new(length, allocated, Contents: null, "It is longer than the volume.");
+        }
+
+        int next = block;
+        for (long done = 0; done < length; done += _size)
+        {
+            if (next < FirstNumber || next >= _count + FirstNumber)
+            {
+                return new(length, allocated, Contents: null, "Its blocks end before it does.");
             }
 
-            return contents;
+            next = Next(next);
         }
 
-        // Two entries of the map are three bytes.
-        int Next(int block)
+        return new(length, allocated, () => Contents(block, length), Problem: null);
+    }
+
+    // The contents of a fork whose blocks are all there.
+    private byte[] Contents(int block, uint length)
+    {
+        byte[] contents = new byte[length];
+        for (int done = 0; done < contents.Length; block = Next(block))
         {
-            ReadOnlySpan<byte> map = blocks.Span[(MapStart + ((block - 2) * 3 / 2))..];
-            return (block & 1) == 0 ? (map[0] << 4) | (map[1] >> 4) : ((map[0] & 0x0F) << 8) | map[1];
+            int part = Math.Min(_size, contents.Length - done);
+            Image.AsSpan(_first + ((block - FirstNumber) * _size), part).CopyTo(contents.AsSpan(done));
+            done += part;
         }
+
+        return contents;
+    }
+
+    // Two entries of the map are three bytes.
+    private int Next(int block)
+    {
+        ReadOnlySpan<byte> map = Image.AsSpan(MapStart + ((block - FirstNumber) * 3 / 2), 2);
+        return (block & 1) == 0 ? (map[0] << 4) | (map[1] >> 4) : ((map[0] & 0x0F) << 8) | map[1];
+    }
+
+    private void SetNext(int block, int next)
+    {
+        Span<byte> map = Image.AsSpan(MapStart + ((block - FirstNumber) * 3 / 2), 2);
+        int both = (map[0] << 8) | map[1];
+        both = (block & 1) == 0 ? (both & 0x000F) | (next << 4) : (both & 0xF000) | next;
+        BinaryPrimitives.WriteUInt16BigEndian(map, (ushort)both);
     }
 }

@@ -366,7 +366,7 @@ public class MediaCommandTests
         File.SetAttributes(disk, FileAttributes.Normal);
 
         string other = Write("other.img", MacVolumeTests.Mfs());
-        Run(1, "rm", other, "ANY").Should().Contain("does not change");
+        Run(1, "rm", other, "ANY").Should().Contain("no file 'ANY'");
         Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
     }
 

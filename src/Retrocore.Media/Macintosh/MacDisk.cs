@@ -30,13 +30,14 @@ internal static class MacDisk
     /// </summary>
     /// <param name="blocks">The disk's blocks.</param>
     /// <param name="notes">Gets why a volume that is there didn't open.</param>
+    /// <param name="container">Makes the image that a change gives of the disk's changed blocks.</param>
     /// <returns>The volumes, or null when the blocks are not a Macintosh disk's.</returns>
-    public static List<IMediaVolume>? Read(byte[] blocks, List<string> notes)
+    public static List<IMediaVolume>? Read(byte[] blocks, List<string> notes, Func<byte[], byte[]> container)
     {
         if (IsVolume(blocks))
         {
             List<IMediaVolume> volume = [];
-            Add(volume, blocks, notes, "The");
+            Add(volume, blocks, notes, "The", container);
             return volume;
         }
 
@@ -67,7 +68,14 @@ internal static class MacDisk
             }
 
             taken.Add((first, end));
-            Add(volumes, partition, notes, $"Partition {index + 1}'s");
+            Add(volumes, partition, notes, $"Partition {index + 1}'s", Replace);
+
+            byte[] Replace(byte[] changed)
+            {
+                byte[] disk = [.. blocks];
+                changed.CopyTo(disk, first);
+                return container(disk);
+            }
         }
 
         return volumes;
@@ -75,11 +83,16 @@ internal static class MacDisk
 
     private static bool IsVolume(ReadOnlySpan<byte> blocks) => HfsVolume.IsVolume(blocks) || MfsVolume.IsVolume(blocks);
 
-    private static void Add(List<IMediaVolume> volumes, ReadOnlyMemory<byte> blocks, List<string> notes, string whose)
+    private static void Add(
+        List<IMediaVolume> volumes,
+        ReadOnlyMemory<byte> blocks,
+        List<string> notes,
+        string whose,
+        Func<byte[], byte[]> container)
     {
         try
         {
-            volumes.Add(HfsVolume.IsVolume(blocks.Span) ? HfsVolume.Read(blocks) : MfsVolume.Read(blocks));
+            volumes.Add(HfsVolume.IsVolume(blocks.Span) ? HfsVolume.Read(blocks.Span, container) : MfsVolume.Read(blocks.Span, container));
         }
         catch (InvalidDataException exception)
         {

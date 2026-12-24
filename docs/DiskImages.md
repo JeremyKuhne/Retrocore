@@ -37,9 +37,9 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
-volumes, MFS or HFS, are read but not changed. `ls` shows a file's type and creator, and the length of its resource fork
-in place of an address; `view` and `find --contents` read its data fork. A `/` in a
-Macintosh's name shows as `:`, which no such name has, since `/` divides directories here.
+volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in place of an
+address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which no such name
+has, since `/` divides directories here.
 
 ```text
 > retrocore media ls "System Tools.img"
@@ -83,7 +83,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS or Atari ST volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST or Macintosh HFS volume |
 
 They change the files of these systems, and take `--volume` as `ls` does:
 
@@ -106,6 +106,7 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 | Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
 | Atari ST | ST, MSA, DMK, IMD; a hard disk's blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -121,10 +122,10 @@ to a new file.
   system has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are
   copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
-  given. A locked file is not replaced, renamed or deleted.
-- On ProDOS, SOS and an Atari ST's disk a name after the file can be a directory, or end in `/`, to copy into it. A new
-  file or directory has the computer's date and time. A ProDOS volume with a file of GS/OS's extended kind, with a
-  resource fork, takes renames and locks, but no other change yet.
+  given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
+- On ProDOS, SOS, an Atari ST's and a Macintosh's HFS disk a name after the file can be a directory, or end in `/`, to
+  copy into it. A new file or directory has the computer's date and time. A ProDOS volume with a file of GS/OS's
+  extended kind, with a resource fork, takes renames and locks, but no other change yet.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks.
@@ -174,6 +175,15 @@ to a new file.
   all of that one's blocks, so a file can have more blocks than it uses. Blocks that EOS itself lost, as it does when a
   file is made shorter, are in no file and are not used again, and the [map](#the-disk-map) shows them as not the file
   system's.
+- On a Macintosh volume a name is up to 31 of the Macintosh's characters, with `:` for `/`, and none starts with a
+  period. A MacBinary file, as the [copies](#copies) are, has its own name, both its forks, its type and creator, its
+  dates and its lock; where the Finder it came from had it is left out. Any other file is a data fork. A new one is of
+  the type `TEXT` and TeachText's when all of it is ASCII text, and else has `????` for its type and creator. `--type`
+  says them, as in `'TEXT ttxt'`, or the type alone, which gives a new file `????` for its creator. A file that is
+  replaced keeps its resource fork, type and creator unless a MacBinary file, `--type` or `--text` gives others, and the
+  date it was made. A file goes in one piece where there is room for that, and else in several. A volume is not changed
+  when its software lock is set, an MFS volume's count of files is wrong, or two files have the same block. The tags of
+  a DiskCopy image, which only programs that rescue files read, are kept as they were.
 - On a TI-99/4A disk a name is up to 10 characters, none a space or a period, and keeps its case. `--type` is `PROGRAM`,
   or what kind of records the file has, as the TI's Disk Manager shows it: `DIS/VAR 80`, or `DV80` in short, with `DIS`
   or `INT`, `FIX` or `VAR`, and a record's length. A new file is `PROGRAM` unless something says otherwise, and one that
@@ -389,8 +399,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
   also from the system's own windows to an image's list. It asks once when names are taken, and once whether to [convert
   text and BASIC](#text-and-basic) for another system.
-- **On an image** files can also be moved to the other pane, renamed, deleted and locked, and on ProDOS and SOS
-  directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
+- **On an image** files can also be moved to the other pane, renamed, deleted and locked, and directories made on the
+  systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
@@ -509,8 +519,9 @@ mend.
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
 
-The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
-changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are.
+The map and its sectors are there on the systems that Retrocore writes, other than the Alto's and the Macintosh's, in
+the kinds of image it changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's
+own sectors are.
 
 ### Checking and repairing
 
@@ -684,10 +695,10 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - An Alto file has only its name. Its bytes are in the Alto's order, a word's high byte first.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, except on an Alto pack, and the image's usual type, or a text file's for `.txt` on DOS and ProDOS; its bytes
-are copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such name, the nearest one
-it does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names changed, except for a
-change of extension that a conversion makes, and which types and locks the image has no place for.
+capitals, except on a system whose names keep their case, and the image's usual type, or a text file's for `.txt` on DOS
+and ProDOS; its bytes are copied as they are, but for [text and BASIC](#text-and-basic). Where the image takes no such
+name, the nearest one it does take is used, such as `MY.FILE` for `my file` on ProDOS. The window says which names
+changed, except for a change of extension that a conversion makes, and which types and locks the image has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
@@ -727,11 +738,12 @@ systems:
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
+| Macintosh | Its own characters, in a `TEXT` file of TeachText's | Text |
 | Model 100 tape, Portable Disk Drive | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS, SOS, a Commodore, an Acorn, an Adam or a TI-99/4A loses the `.bas` from its name, and the
-  last two's text the `.txt`.
+  last two's text, and a Macintosh's, the `.txt`.
 - A Commodore program is for the 64's address, `$0801`, or the 128's when its dialect is `basic7`. A 64, 128 or VIC-20
   loads it to its own place without the `,1`; a PET does not. Edited in place, a program keeps the address it has.
 - Text for a Commodore has the letters of the character set with small letters when it has any, and otherwise those of
@@ -739,7 +751,8 @@ systems:
   in capitals.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST and for CP/M, where CBASIC's source files are such.
+  dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST, the Macintosh and for CP/M, where CBASIC's source files are
+  such.
 - Text of an Atari's in inverse video comes out as plain text, with a warning. Text there with ASCII's line ends, as
   other computers write it, is taken for ASCII. In the editor a character that has no other form here, such as one in
   inverse video, is `\xC1` or the like, and stays as it was. A program with statements that Atari BASIC does not have,
@@ -751,7 +764,10 @@ systems:
   an `INT/VAR 254` file, which reads and is edited too, as one that `SAVE` with `MERGE` made is. A change to a protected
   program takes the protection away. A line of text can have 80 characters, which is what TI's editors take, or 254 when
   the file is made for longer ones. Spaces at the end of a `DIS/FIX` file's lines fill its records, and are left out.
-- TRSDOS 6, LS-DOS, Pascal, the Alto and the Atari ST have no BASIC that Retrocore checks other listings against.
+- A Macintosh's text file can have a resource fork, as one with styles does. Text to read here leaves that out, with a
+  warning. Between two Macintosh volumes files keep both forks.
+- TRSDOS 6, LS-DOS, Pascal, the Alto, the Atari ST and the Macintosh have no BASIC that Retrocore checks other listings
+  against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

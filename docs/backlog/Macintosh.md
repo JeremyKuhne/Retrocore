@@ -210,7 +210,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    their own (phase 7), starting with the Plus's ROM, which also runs the 512Ke. Once a ROM has a source, the launch
    and the tests take the SDK's build when the dump is missing, as every other machine's do.
 7. **Media.** 400K and 800K disks as DiskCopy 4.2 images (`DiskCopyCodec` exists) and raw sector images; SCSI disks as
-   raw images with Apple's partition map; the MFS (400K) and HFS volume formats read for listing and extracting files
+   raw images with Apple's partition map; the MFS (400K) and HFS volume formats read, and their files changed
    (phase 6). System software comes from Apple's own releases, with their provenance recorded in phase 0.
 
 ## Shape in the code base
@@ -231,10 +231,6 @@ What it reuses:
 - **The Lisa's debugger work:** 24-bit memory views, `M68000Stepper` and `M68000CallStack`, the debug target's shape
   (`LisaDebugTarget`), the desktop window's mouse and screen, ejecting slots.
 - **The device model, extension and Desktop**, unchanged in shape: catalog entries, key maps and icons for each model.
-
-What is missing:
-
-- changing the files on MFS and HFS volumes.
 
 ## Evidence
 
@@ -306,11 +302,13 @@ What is missing:
   drive too, and from the hard disk that HD SC Setup made on the Plus; the Finder writes the disk; and the keys, the
   button and the pointer reach low memory (`MacSETests`, `AdbTransceiverTests`, `Pic1654ProcessorTests`,
   `MacPlusTests`). Its processor-direct slot is empty.
-- **The volumes** (phase 6): MFS and HFS in `Retrocore.Media/Macintosh`, from *Inside Macintosh* Volumes II
-  [4], IV [24] and V [25], the last for the partitions' map, and *Files* [34] for the trees' header records. An
-  exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
-  disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
-  HD SC Setup and the Finder wrote (`MacPlusTests`).
+- **The volumes** (phase 6): MFS and HFS in `Retrocore.Media/Macintosh`, read and changed, from *Inside Macintosh*
+  Volumes II [4], IV [24] and V [25], the last for the partitions' map, and *Files* [34] for the trees' header records.
+  An exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
+  disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that HD SC
+  Setup and the Finder wrote (`MacPlusTests`). Hundreds of changes in any order leave every table right, and the 512K,
+  the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
+  writes and deletes among them is right too (`MacVolumeChangeTests`).
 - **The Plus's ROM as source** (phase 7): `PlusRom.asm` has the whole ROM, byte for byte. The debugger maps it over the
   running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
   `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
@@ -443,8 +441,9 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 6. Media and software
 
-- MFS and HFS volumes read for listing and extracting files, partitioned disks' too, and raw and DiskCopy images
-  converted, built. Changing the files on them is not.
+- MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
+  built. Not built: the map, the check and the repairs that other systems' volumes have, new images with an empty
+  volume, and new tags for the blocks of a DiskCopy image that change.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
 - The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.

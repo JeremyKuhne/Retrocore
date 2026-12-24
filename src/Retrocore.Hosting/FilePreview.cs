@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Touki.Text;
 
@@ -104,6 +105,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         bool apple = IsApple(fileSystem);
         bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
         bool cased = commodore && PetsciiText.IsCased(contents);
+        bool macintosh = IsMacintosh(fileSystem);
         int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0) { contents = contents[..end]; }
         using ValueStringBuilder text = new(stackalloc char[256]);
@@ -134,6 +136,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
                 character = AtasciiText.Shown(value) ?? AtasciiText.ShownInverse(value);
             }
 
+            if (macintosh && value >= 0x80) { character = MacText.Read([value])[0]; }
             if (value == '`' && IsAcorn(fileSystem)) { character = Pound; }
             if (controls)
             {
@@ -276,6 +279,18 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsTi99(string fileSystem) => fileSystem == "TI-99/4A disk";
+
+    /// <summary>
+    ///  Tells whether a file system is a Macintosh's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsMacintosh(string fileSystem) => fileSystem is "MFS" or "HFS";
+
+    /// <summary>
+    ///  The type and the creator of a text file on a Macintosh's volume, those of TeachText, which came with the system.
+    /// </summary>
+    internal const string MacintoshText = "TEXT ttxt";
 
     /// <summary>
     ///  Gets the records of a TI-99/4A's file for text as lines with line feeds after them. The spaces that fill a record
@@ -421,6 +436,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
         _ when IsTi99(fileSystem) && !file.Type.StartsWith("DIS/", StringComparison.Ordinal) => false,
         _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
+        _ when IsMacintosh(fileSystem) && file.Type.StartsWith("TEXT", StringComparison.Ordinal) => true,
         _ => null
     };
 

@@ -8,12 +8,12 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Macintosh SE, the Atari STs after
-///  the first, and the TI-99/4 (docs/Macintosh.md, docs/AtariST.md and docs/Ti99.md).
+///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE, and
+///  the TI-99/4 (docs/AtariST.md and docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {
-    private static readonly string[] s_unbuilt = ["macse", "megast", "stacy", "atariste", "megaste", "ti99-4"];
+    private static readonly string[] s_unbuilt = ["atariste", "megaste", "ti99-4"];
 
     /// <summary>
     ///  Gets whether a machine's ROMs are ones the SDK can't build.
@@ -33,15 +33,9 @@ internal static class MachineRoms
         if (MachineCatalog.Find(configuration) is not { } machine || !s_unbuilt.Contains(machine.Id)) { return null; }
         JsonObject args = (JsonObject)configuration.DeepClone();
         if (folder is not null) { args["romDirectory"] = folder; }
-        string kind = machine.Configuration["machine"];
         try
         {
-            return kind switch
-            {
-                "atarist" => StDebugTarget.MissingRoms(args),
-                "ti99-4a" => Ti99DebugTarget.MissingRoms(args),
-                _ => MacDebugTarget.MissingRoms(kind, args),
-            };
+            return machine.Id == "ti99-4" ? Ti99DebugTarget.MissingRoms(args) : StDebugTarget.MissingRoms(args);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -53,11 +47,9 @@ internal static class MachineRoms
     ///  Gets the ROM files a machine needs, for a sentence that asks for their folder.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <returns>The files, such as <c>MAME's macse set, unzipped</c>.</returns>
+    /// <returns>The files, such as <c>MAME's ste set, unzipped</c>.</returns>
     internal static string Needed(CatalogMachine machine) => machine.Id switch
     {
-        "macse" => "MAME's macse set, unzipped",
-        "megast" or "stacy" => "MAME's st set, unzipped",
         "atariste" => "MAME's ste set, unzipped",
         "megaste" => "MAME's megaste set, unzipped",
         _ => "MAME's ti99_4 set, unzipped",

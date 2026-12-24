@@ -53,6 +53,9 @@ internal sealed class LoadTyping(LoadScript script)
             _shown |= shown;
             if (step.Prompt == Commodore && _shown && !shown) { return Stop(); }
 
+            // Atari BASIC says ERROR- and a number, and reads the next line without a READY (Roms/AtariBasic/Devices.asm).
+            if (last.StartsWith("ERROR-", StringComparison.Ordinal)) { return Stop(); }
+
             // The prompt that was answered shows, with nothing else new, until the answer does.
             if (step.Prompt == answered.Prompt && lines.SequenceEqual(_answeredAt)) { return null; }
             if (!waits)

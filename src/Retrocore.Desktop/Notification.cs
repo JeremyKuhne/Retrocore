@@ -116,8 +116,12 @@ internal static class Notification
             buttons.Children.Add(button);
         }
 
-        // The same thing said again takes the place of the last time.
-        foreach (Control said in layer.Children.Where(said => dismissed is null && !s_dismissed.TryGetValue(said, out _) && AutomationProperties.GetName(said) == message).ToArray())
+        // The same thing said again of the same machine takes the place of the last time: machines can share a name, and
+        // the buttons are for the one it is about.
+        foreach (Control said in layer.Children.Where(said => dismissed is null
+            && !s_dismissed.TryGetValue(said, out _)
+            && (string?)said.Tag == about
+            && AutomationProperties.GetName(said) == message).ToArray())
         {
             layer.Children.Remove(said);
         }

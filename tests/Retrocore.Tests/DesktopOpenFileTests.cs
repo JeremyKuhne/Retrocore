@@ -233,6 +233,22 @@ public sealed class DesktopOpenFileTests
         error.Next("READY.").Should().NotBeNull();
         error.Next("READY.\nLOAD\"*\",8,1\n?FILE NOT FOUND  ERROR\nREADY.").Should().BeNull();
         error.Done.Should().BeTrue();
+
+        // Atari BASIC's has its number after it, 143 for a checksum, and no READY until the next command.
+        string tape = Path.Join(Path.GetTempPath(), $"retrocore-error-{Guid.NewGuid():N}.cas");
+        File.WriteAllBytes(tape, new AtariTape(AtariTapeBuilder.File(new byte[20])).ToCas());
+        try
+        {
+            error = new(Script("atari800xl", StartKind.Tape, tape));
+            error.Next("READY").Should().Be("CLOAD\n");
+            error.Next("READY\nCLOAD").Should().Be("\n");
+            error.Next("READY\nCLOAD\n\nERROR-   143").Should().BeNull();
+            error.Done.Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(tape);
+        }
     }
 
     /// <summary>
@@ -349,6 +365,30 @@ public sealed class DesktopOpenFileTests
         (machines[0].Value?.Machine.Id).Should().Be("kaypro2");
         machines[0].Group.Should().BeNull();
         machines[1..].Where(item => item.Group == "TRS-80 Model I, III and 4").Should().HaveCountGreaterThan(1);
+    }
+
+    /// <summary>
+    ///  A folder without a machine's ROM files isn't kept, and a machine whose ROMs the SDK builds needs none.
+    /// </summary>
+    [TestMethod]
+    public void AFolderWithoutRomsIsRefused()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using MachineSession session = new(MachineCatalog.Configuration(Machine("c64")), DesktopSettings.Load(path: null));
+            session.AddRomFolder(folder).Should().BeEmpty();
+            session.RomFolders.Should().BeEmpty();
+            foreach (string id in (ReadOnlySpan<string>)["macse", "megast", "stacy", "atarist", "macplus"])
+            {
+                session.NeedsRoms(Machine(id)).Should().BeFalse($"the SDK builds the {id}'s");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
     }
 
     /// <summary>

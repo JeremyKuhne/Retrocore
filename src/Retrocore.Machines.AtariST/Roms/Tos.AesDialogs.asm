@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: DIALOGS AND ALERTS
+;; TOS: DIALOGS AND ALERTS
 ;;
 ;; Dialogs and alerts. A dialog is a tree of objects, <ScreenObject>, that <RunDialog> has the user fill in. An alert is
 ;; a text with an icon and buttons, such as `[1][A text.][ OK ]`, that <ShowAlert> makes a dialog of. The dialog for it

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S WINDOWS
+;; TOS: THE DESKTOP'S WINDOWS
 ;;
 ;; The Desktop's records of its windows, how the files are placed in them, and how they scroll. Tos.asm describes the
 ;; system as a whole.

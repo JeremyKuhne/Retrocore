@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S CALLS OF THE AES
+;; TOS: THE DESKTOP'S CALLS OF THE AES
 ;;
 ;; The Desktop runs as a program for the AES, but as a part of the same ROM it calls the AES's routines directly, by way
 ;; of these. Nearly each passes its arguments on and then lets the other processes run, as a program's call through the

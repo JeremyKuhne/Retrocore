@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: HOW THE DESKTOP FORMATS AND COPIES DISKS
+;; TOS: HOW THE DESKTOP FORMATS AND COPIES DISKS
 ;;
 ;; The Desktop's dialog that formats floppy disks and copies them, <DesktopDialog::FORMAT>.
 

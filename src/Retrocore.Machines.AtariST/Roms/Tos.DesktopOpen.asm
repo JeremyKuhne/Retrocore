@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: HOW THE DESKTOP OPENS THINGS
+;; TOS: HOW THE DESKTOP OPENS THINGS
 ;;
 ;; What <MenuItem::OPEN> and <MenuItem::SHOW_INFO> do, and how windows open, change and close. Tos.asm describes the
 ;; system as a whole.

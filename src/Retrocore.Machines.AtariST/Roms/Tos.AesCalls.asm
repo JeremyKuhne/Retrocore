@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CALLS
+;; TOS: THE AES'S CALLS
 ;;
 ;; The AES's calls from programs, and the functions for programs (`appl_`) and events (`evnt_`). A call's arrays are
 ;; copied into the frame of <HandleGemCall>, and <RunGemCall> hands what they have to the function's routine.

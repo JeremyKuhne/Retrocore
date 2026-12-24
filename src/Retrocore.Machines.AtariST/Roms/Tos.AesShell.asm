@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: HOW THE AES RUNS PROGRAMS
+;; TOS: HOW THE AES RUNS PROGRAMS
 ;;
 ;; What runs the programs. <RunShell> goes on until GEM ends: it runs the Desktop, which chooses a program with
 ;; <SetProgramToRun> and ends, then that program, and then the Desktop again.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S MEMORY
+;; TOS: GEMDOS'S MEMORY
 ;;
 ;; The memory for programs, in blocks that <Memory>'s two lists describe, and GEMDOS's own memory for its records:
 ;; pieces of 70 bytes (<RecordGroup>), of which each has a record of 64 bytes or four descriptions of blocks. When all

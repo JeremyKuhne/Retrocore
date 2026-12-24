@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: COPYING A RECTANGLE OF PIXELS
+;; TOS: COPYING A RECTANGLE OF PIXELS
 ;;
 ;; The VDI's functions `vro_cpyfm` and `vrt_cpyfm`, the line-A instruction for the same with a program's own block, and
 ;; the copy with the blitter. Tos.PlainCopy.asm has the copy without it. Tos.asm describes the system as a whole.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S DATA
+;; TOS: THE VDI'S DATA
 ;;
 ;; The tables of the VDI: patterns, markers, what the VDI tells of the screen, colors, the sine, and the addresses of
 ;; its routines.

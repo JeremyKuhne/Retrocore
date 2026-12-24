@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE AES'S PROCESSES WAIT FOR
+;; TOS: WHAT THE AES'S PROCESSES WAIT FOR
 ;;
 ;; What the AES's processes wait for. For each thing the process gets an <EventBlock>, with a bit of its own in
 ;; <ProcessRecord::USED_EVENTS>. The block is in the process's list and in that of the thing it waits for. When the

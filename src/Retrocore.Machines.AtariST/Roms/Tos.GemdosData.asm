@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S DATA
+;; TOS: GEMDOS'S DATA
 ;;
 ;; The tables and texts of GEMDOS.
 

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE BIOS'S AND THE XBIOS'S CALLS
+;; TOS: THE BIOS'S AND THE XBIOS'S CALLS
 ;;
 ;; The two traps, the interrupts of the picture, the simple calls, what a crash does, and the programs of the AUTO
 ;; folder. A call's arguments are on the stack, over the return address: the first at `4(A7)`. Every routine that a call

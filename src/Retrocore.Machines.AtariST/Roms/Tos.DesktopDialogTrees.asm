@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S RESOURCE
+;; TOS: THE DESKTOP'S RESOURCE
 ;;
 ;; The Desktop's menu, dialogs, icons and texts, in the same form as the AES's in Tos.AesDialogTrees.asm; the text that
 ;; stands for a missing DESKTOP.INF; and the ROM's end.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE AES AND THE DESKTOP NEED OF THE SYSTEM
+;; TOS: WHAT THE AES AND THE DESKTOP NEED OF THE SYSTEM
 ;;
 ;; What the AES and the Desktop need of the rest of the system: calls of the BIOS and the XBIOS, the mouse pointer's
 ;; shape, a way to make GEMDOS forget a disk, the resources, and the routine for the instructions $F000 to $FFFF.

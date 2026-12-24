@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: COPYING A RECTANGLE OF PIXELS WITHOUT THE BLITTER
+;; TOS: COPYING A RECTANGLE OF PIXELS WITHOUT THE BLITTER
 ;;
 ;; What Tos.Copy.asm has the blitter do, with the processor. The way through a line is put together from four pieces,
 ;; which go on from one to the next by address registers: A4 has the routine that gets the source for a line's first

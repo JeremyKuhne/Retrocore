@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: BOXES THAT FOLLOW THE MOUSE
+;; TOS: BOXES THAT FOLLOW THE MOUSE
 ;;
 ;; What the AES does with boxes and the mouse: boxes that move, grow and shrink for show, and boxes that the user drags.
 ;; The lines are drawn so that they invert the pixels, and drawing them again takes them away.

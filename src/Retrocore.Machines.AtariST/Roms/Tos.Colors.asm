@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE COLORS, AND FORMS FOR THE SCREEN
+;; TOS: THE COLORS, AND FORMS FOR THE SCREEN
 ;;
 ;; The VDI's functions that set and tell the palette's colors, that tell a pixel's, and that turn a form's words into
 ;; the screen's order. Tos.asm describes the system as a whole.

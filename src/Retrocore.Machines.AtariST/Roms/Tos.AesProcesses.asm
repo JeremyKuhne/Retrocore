@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S PROCESSES, THE KEYBOARD AND THE MOUSE
+;; TOS: THE AES'S PROCESSES, THE KEYBOARD AND THE MOUSE
 ;;
 ;; The AES's processes, and how the keyboard and the mouse get to them. The routines for interrupts only put a call into
 ;; <GemMemory::CALLS>. The dispatcher <SwitchProcess> makes these calls, each time that a process gives way, and then

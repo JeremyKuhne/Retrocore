@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE DESKTOP DOES WITH FILES AND ICONS
+;; TOS: WHAT THE DESKTOP DOES WITH FILES AND ICONS
 ;;
 ;; Alerts, windows that are read anew, new folders, and what happens when icons are dropped somewhere. Then the objects
 ;; for the icons, and the start of a program. Tos.asm describes the system as a whole.

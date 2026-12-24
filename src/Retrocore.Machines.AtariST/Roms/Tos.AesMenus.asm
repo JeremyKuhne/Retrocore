@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: MENUS
+;; TOS: MENUS
 ;;
 ;; Menus. A menu's tree has the bar with the titles, <MenuTree>'s first part, and an object with the menus' boxes, of
 ;; which <OpenMenu> draws one. What is under it is kept in <MenuSave>.

@@ -11,8 +11,8 @@
 ;; <VERSION_COUNTRY> for the United States.
 COUNTRY_US = 0
 
-;; <VERSION_COUNTRY> for Britain, whose television has 50 pictures a second. The date has the day before the month there,
-;; and the keyboard some other keys.
+;; <VERSION_COUNTRY> for Britain, whose television has 50 pictures a second. The date has the day before the month
+;; there, and the keyboard some other keys.
 COUNTRY_BRITAIN = 3 << 1 | 1
 
 .if TOS_VERSION = $106
@@ -23,8 +23,8 @@ VERSION_DATE = $07291989
 ;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
 VERSION_DAY = $12FD
 
-;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50 pictures
-;; a second.
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
 VERSION_COUNTRY = COUNTRY_US
 
 .elseif TOS_VERSION = $162
@@ -35,8 +35,8 @@ VERSION_DATE = $01011990
 ;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
 VERSION_DAY = $1421
 
-;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50 pictures
-;; a second. No American edition of TOS 1.62 is known.
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second. No American edition of TOS 1.62 is known.
 VERSION_COUNTRY = COUNTRY_BRITAIN
 
 .else
@@ -47,8 +47,8 @@ VERSION_DATE = $04061989
 ;; The ROM's date as GEMDOS keeps it: the year since 1980 from bit 9 on, the month from bit 5 on, and the day.
 VERSION_DAY = $1286
 
-;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50 pictures
-;; a second.
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
 VERSION_COUNTRY = COUNTRY_US
 
 .endif
@@ -197,13 +197,13 @@ FREEZE_DATA_BIT = 9
 ;; The cache control register's bits that empty the data cache and the instruction cache of a 68030.
 EMPTY_CACHES = $0808
 
-;; The bits of `move sr,<ea>` and of `move ccr,<ea>` that aren't the operand's.
+;; The bits of `move sr,ea` and of `move ccr,ea` that aren't the operand's.
 EFFECTIVE_ADDRESS_MASK = $FFC0
 
-;; The instruction `move sr,<ea>`, with nothing in the operand's bits.
+;; The instruction `move sr,ea`, with nothing in the operand's bits.
 MOVE_FROM_STATUS = $40C0
 
-;; The instruction `move ccr,<ea>`, with nothing in the operand's bits.
+;; The instruction `move ccr,ea`, with nothing in the operand's bits.
 MOVE_FROM_FLAGS = $42C0
 
 ;; The number of the exception for a privileged instruction.

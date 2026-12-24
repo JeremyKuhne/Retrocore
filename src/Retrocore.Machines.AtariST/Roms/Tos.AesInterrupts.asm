@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S INTERRUPTS
+;; TOS: THE AES'S INTERRUPTS
 ;;
 ;; What the AES does during interrupts. The VDI calls it for the mouse and for the timer. These routines have stacks of
 ;; their own, and leave all work on processes to the dispatcher (<AddPendingCall>).

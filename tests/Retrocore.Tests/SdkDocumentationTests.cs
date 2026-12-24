@@ -462,7 +462,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS 1.04, pass the lint as the editor runs it.
+    ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS, pass the lint as the editor runs it, and TOS
+    ///  does as each of its versions.
     /// </summary>
     [TestMethod]
     public void AtariStDocumentationIsCleanInTheEditor()
@@ -472,6 +473,23 @@ public class SdkDocumentationTests
         string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
         names.Should().BeEquivalentTo(["BootRom.asm", "IntelligentKeyboard.asm", "Tos.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
+        const string Usual = "TOS_VERSION = $104";
+        string tos = Path.Join(folder, "Tos.asm");
+        string text = File.ReadAllText(tos);
+        text.Should().Contain(Usual);
+        foreach (string version in StSdkModules.TosVersions.Where(version => version != "1.04"))
+        {
+            string other = text.Replace(
+                Usual,
+                $"TOS_VERSION = ${version.Replace(".", "", StringComparison.Ordinal)}",
+                StringComparison.Ordinal);
+
+            SourceAnalysis analysis = SourceAnalysis.Assemble(tos, path => path == tos ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"TOS {version}").Order());
+        }
+
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 

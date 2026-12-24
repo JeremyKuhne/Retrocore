@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP
+;; TOS: THE DESKTOP
 ;;
 ;; The Desktop itself: what it does with menus, clicks, keys and messages, how it starts, and how it ends. Tos.asm
 ;; describes the system as a whole.

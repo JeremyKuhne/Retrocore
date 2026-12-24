@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S NAMES
+;; TOS: GEMDOS'S NAMES
 ;;
 ;; Names of files and directories: as text, and as a directory has them, with eight characters and three, filled with
 ;; blanks. And small routines for bytes. Tos.asm describes the system as a whole.

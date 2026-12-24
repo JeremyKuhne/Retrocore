@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE RAINBOW IN `DESKTOP INFO`
+;; TOS: THE RAINBOW IN `DESKTOP INFO`
 ;;
 ;; While the dialog about the Desktop is shown on a color monitor, a rainbow runs through Atari's emblem. Timer B
 ;; interrupts at each of the emblem's lines and changes the palette's color 1, black. Tos.asm describes the system as a

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S SCREEN, TIMER AND INPUT
+;; TOS: THE VDI'S SCREEN, TIMER AND INPUT
 ;;
 ;; What prepares the screen, the timer and the mouse for a workstation and gives them back, what asks the keyboard and
 ;; the mouse, and the choice of the routines that draw with the blitter or without it. Tos.asm describes the system as a

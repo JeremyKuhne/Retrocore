@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S DIALOGS
+;; TOS: THE DESKTOP'S DIALOGS
 ;;
 ;; What is known of files and disks, the installation of drives and programs, and the preferences. The dialogs are trees
 ;; of the Desktop's resource, <DesktopDialog>. Tos.asm describes the system as a whole.

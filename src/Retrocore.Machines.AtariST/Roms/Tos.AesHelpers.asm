@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: SMALL ROUTINES OF THE AES AND THE DESKTOP
+;; TOS: SMALL ROUTINES OF THE AES AND THE DESKTOP
 ;;
 ;; Small routines that the AES and the Desktop share: rectangles, texts, memory, and the objects of a tree. Many of them
 ;; have their end in another one.

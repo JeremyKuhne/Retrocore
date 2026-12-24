@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE FLOPPY DRIVES
+;; TOS: THE FLOPPY DRIVES
 ;;
 ;; The floppy driver: moving a drive's head, reading, writing, checking and formatting sectors through the DMA chip, and
 ;; watching the drives between calls. In these routines A1 has the address of the drive's <DriveState>, A5 is 0, A6 has

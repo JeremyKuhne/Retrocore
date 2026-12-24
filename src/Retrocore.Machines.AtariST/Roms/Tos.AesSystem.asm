@@ -1,11 +1,11 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CHANGE OF PROCESSES, AND ITS CALLS OF GEMDOS
+;; TOS: THE AES'S CHANGE OF PROCESSES, AND ITS CALLS OF GEMDOS
 ;;
 ;; What the AES has in assembly: the change from a process to another, the calls of GEMDOS, the trap 2 by which programs
 ;; call the AES, the routine for critical errors, and arithmetic with longs.
 ;;
-;; The processes change only where one of them calls <GiveWay>. The registers are kept in the process's <ProcessContext>,
-;; and <SwitchProcess> chooses the next one. Tos.asm describes the system as a whole.
+;; The processes change only where one of them calls <GiveWay>. The registers are kept in the process's
+;; <ProcessContext>, and <SwitchProcess> chooses the next one. Tos.asm describes the system as a whole.
 
 .if TOS_VERSION < $106
 ;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: PRINTING A PICTURE
+;; TOS: PRINTING A PICTURE
 ;;
 ;; The XBIOS call `Prtblk`, which prints the screen or a part of it with the printer's graphics. The picture goes out in
 ;; bands of four or eight lines, a column at a time: a dot becomes a pattern of the printer's dots, darker or lighter as

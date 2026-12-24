@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S TEXT
+;; TOS: THE VDI'S TEXT
 ;;
 ;; The VDI's functions for text, its fonts and their sizes. A size that no font has is made from another one:
 ;; <ScaleStep> says how, and the workstation then has a header of its own, <Workstation::SCALED_FONT>, with the larger

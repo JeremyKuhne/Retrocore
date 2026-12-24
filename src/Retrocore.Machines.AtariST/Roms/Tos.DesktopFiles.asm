@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S WORK WITH FILES
+;; TOS: THE DESKTOP'S WORK WITH FILES
 ;;
 ;; Counting, deleting, copying and moving files and folders, and what is shown meanwhile. Paths end with a pattern, as
 ;; in `A:\TEXTS\*.*`, and the routines replace the pattern with names and put it back. Tos.asm describes the system as a

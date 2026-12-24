@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: RESOURCES
+;; TOS: RESOURCES
 ;;
 ;; Resources: files with the trees, texts and pictures of a program. A file has distances from its start,
 ;; <ResourceHeader>, where a program needs addresses, and counts characters for the places of its objects.

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S FAST TEXT, PIXELS AND RECTANGLES
+;; TOS: THE VDI'S FAST TEXT, PIXELS AND RECTANGLES
 ;;
 ;; Characters that can be drawn a byte at a time, single pixels, the search for the end of a color on a line, and filled
 ;; rectangles. Tos.asm describes the system as a whole.

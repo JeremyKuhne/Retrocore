@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE FILE SELECTOR
+;; TOS: THE FILE SELECTOR
 ;;
 ;; The file selector: the AES's dialog that has the user choose a file, `fsel_input`. It shows nine lines of a sorted
 ;; list of a folder's files, the path with a pattern, and a button for each drive.

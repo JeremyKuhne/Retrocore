@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S SETTINGS
+;; TOS: THE DESKTOP'S SETTINGS
 ;;
 ;; What the Desktop keeps in the file DESKTOP.INF: the program that starts with the system, the choices from the menus,
 ;; the four windows, and a record for each icon on the desktop and each kind of program or document (<InstalledItem>).

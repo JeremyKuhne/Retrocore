@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S SCREEN MANAGER
+;; TOS: THE AES'S SCREEN MANAGER
 ;;
 ;; The accessories' start, and the AES's screen manager: a process of its own that looks after the menus and the
 ;; windows' borders, and tells the programs by messages what the user has done there.

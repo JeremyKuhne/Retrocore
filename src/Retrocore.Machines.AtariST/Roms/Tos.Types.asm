@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE LAYOUTS
+;; TOS: THE LAYOUTS
 ;;
 ;; The records that TOS keeps in memory or is given by programs, as the distances of their fields from their start.
 ;; Tos.asm describes the system as a whole.

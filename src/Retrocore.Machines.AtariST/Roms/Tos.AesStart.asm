@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE START OF THE AES
+;; TOS: THE START OF THE AES
 ;;
 ;; The BIOS starts the AES as a program, at <StartGem>, as it would any other. It prepares the instructions $F000 to
 ;; $FFFF, which call its routines, and then runs <RunGem> again and again: each time GEM starts, runs the Desktop and

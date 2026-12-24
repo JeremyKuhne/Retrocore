@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE PROGRAMS IN A CARTRIDGE
+;; TOS: THE PROGRAMS IN A CARTRIDGE
 ;;
 ;; The programs in a cartridge, <Application>. The Desktop shows them like the files of a disk, and the AES starts those
 ;; whose names end with `.ACC` as accessories.

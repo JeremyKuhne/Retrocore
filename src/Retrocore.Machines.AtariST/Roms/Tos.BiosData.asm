@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE BIOS'S DATA
+;; TOS: THE BIOS'S DATA
 ;;
 ;; What the BIOS and the XBIOS keep in the ROM: the formats of floppy disks, what a hard copy sends to the printer, the
 ;; keys' characters, and the two sounds.

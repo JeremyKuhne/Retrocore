@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: HOW THE DESKTOP SHOWS AND PRINTS TEXT
+;; TOS: HOW THE DESKTOP SHOWS AND PRINTS TEXT
 ;;
 ;; The Desktop's way to show a document that belongs to no program: as text on the screen, page by page, or on the
 ;; printer.

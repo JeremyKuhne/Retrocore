@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE MOUSE POINTER
+;; TOS: THE MOUSE POINTER
 ;;
 ;; Follows the mouse, and draws its pointer on the screen, whose pixels under it are saved. The pointer is drawn while
 ;; the picture isn't shown: the mouse's packets only leave its new place, and the vertical blanking's routine

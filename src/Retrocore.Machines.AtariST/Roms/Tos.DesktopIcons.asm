@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S ICONS AND THE MOUSE
+;; TOS: THE DESKTOP'S ICONS AND THE MOUSE
 ;;
 ;; Which icon the mouse is on, what is selected, and how icons are dragged. The desktop and its windows are one tree of
 ;; objects, <DesktopData::ITEMS>: the object 1 contains the icons on the desktop, and the objects 2 to 5 those of the

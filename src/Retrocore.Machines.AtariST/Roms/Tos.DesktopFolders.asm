@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S FOLDERS
+;; TOS: THE DESKTOP'S FOLDERS
 ;;
 ;; The records of directories and their files, how they are read, and how they are sorted. Tos.asm describes the system
 ;; as a whole.

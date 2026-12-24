@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S DATA
+;; TOS: THE AES'S DATA
 ;;
 ;; The short texts of the AES and the addresses for its choices by numbers. Behind them come those of the parts that
 ;; follow the AES's code: Tos.TypeFile.asm, Tos.FormatDisk.asm and Tos.GemSystem.asm.

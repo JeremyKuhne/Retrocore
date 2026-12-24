@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S PROGRAMS
+;; TOS: GEMDOS'S PROGRAMS
 ;;
 ;; The calls that start and end programs. A program's memory starts with its <BasePage>. Tos.asm describes the system as
 ;; a whole.
@@ -210,10 +210,10 @@
     .endenum
     link a6,#Frame::LOCALS
 
-    ; An error on the way is meant to free what there is of the program. Two faults, up to TOS 1.06: a disk's error, or too little
-    ; memory, frees the blocks but leaves them in the list of the used ones as well, as <ShrinkBlock> does; and with
-    ; mode 3, what a file that can't be loaded has got stays with the caller, as <ReleaseProgram> frees only what the
-    ; new program owns.
+    ; An error on the way is meant to free what there is of the program. Two faults, up to TOS 1.06: a disk's error, or
+    ; too little memory, frees the blocks but leaves them in the list of the used ones as well, as <ShrinkBlock> does;
+    ; and with mode 3, what a file that can't be loaded has got stays with the caller, as <ReleaseProgram> frees only
+    ; what the new program owns.
     clr.w d0
     ext.l d0
     move.l d0,[Frame::ENVIRONMENT_BLOCK,a6]

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: TREES OF OBJECTS
+;; TOS: TREES OF OBJECTS
 ;;
 ;; Trees of objects, <ScreenObject>: they are drawn, looked for and put in order here. The number of an object is its
 ;; place in its tree's memory, and object 0 is the root. An object's place is relative to that of the object that

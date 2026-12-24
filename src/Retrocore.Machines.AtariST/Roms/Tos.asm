@@ -1,9 +1,16 @@
 ; retrocore: style=strict
-;; TOS 1.04 ($FC0000-$FEFFFF)
+;; TOS 1.04 ($FC0000-$FEFFFF), 1.06 AND 1.62 ($E00000-$E3FFFF)
 ;;
-;; The operating system of the ST, the Mega ST and the STacy, from 1989, in 192 KB of ROM: the BIOS with
-;; the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The code goes to $FE788D. The data comes after it, first
-;; the table that the AES and the Desktop call their routines through, and last the resources, their menus and dialogs.
+;; The operating system of the Atari ST family: the BIOS with the XBIOS, GEMDOS, the VDI, the AES and the Desktop. The
+;; constant <TOS_VERSION> chooses the version:
+;;
+;; - $104, TOS 1.04 from April 1989, for the ST, the Mega ST and the STacy, in 192 KB of ROM.
+;; - $106, TOS 1.06 from July 1989, for the STE, in 256 KB: its hardware (the palette's 16 levels, the screen's address
+;;   to the word, the sound from memory), the cookies (<CookieJar>), and processors after the 68000.
+;; - $162, TOS 1.62 from January 1990, which took the place of it, with a new way to load programs (<Execute>) and
+;;   corrected memory calls. This is the British edition.
+;;
+;; The code comes first, then the data, with the menus and dialogs at the end.
 ;;
 ;; <Restart> sets up the hardware and finds out how much memory there is, unless it is a reset that has left all that as
 ;; it was. Then <SetUpSystem> prepares the system's variables, the ports and the drives, runs what a cartridge or a boot
@@ -33,9 +40,10 @@
 ;; window or a dialog is a tree of <ScreenObject> records, which <DrawObjects> draws. What a process waits for has an
 ;; <EventBlock>. The interrupts of the mouse and the timer (Tos.AesInterrupts.asm) only leave a call for the dispatcher.
 ;;
-;; The AES and the Desktop are compiled C too, whose calls are single words: <LineFVector>'s routine takes the
-;; instructions $F000 to $FFFF, of which the even ones call a routine through a table (<CallGem>), and the odd ones take
-;; back registers and return (<ReturnGem>).
+;; The AES and the Desktop are compiled C too, whose calls are single words in TOS 1.04: <LineFVector>'s routine takes
+;; the instructions $F000 to $FFFF, of which the even ones call a routine through a table (<CallGem>), and the odd ones
+;; take back registers and return (<ReturnGem>). From TOS 1.06 on they are usual calls
+;; and returns: later processors have these instructions for their coprocessors.
 ;;
 ;; The BIOS is in part assembly, which keeps 0 in A5 to reach the system's variables with short operands, and in part
 ;; compiled C, as is nearly all of GEMDOS. The C's routines have their arguments on the stack, the last one often in
@@ -46,10 +54,11 @@
 ;; (HITCHHIKER90) and the *GEMDOS Reference Manual* (GEMDOS90). No published listing of TOS was read, so the others are
 ;; Retrocore's, after what the code does.
 ;;
-;; It assembles byte-identically to the ROM, which StTosSourceTests checks.
+;; It assembles byte-identically to the ROMs, which StTosSourceTests checks.
 
 .cpu M68000
 
+;; The version to build: $104, $106 or $162, for TOS 1.04, 1.06 or 1.62.
 .ifndef TOS_VERSION
 TOS_VERSION = $104
 .endif

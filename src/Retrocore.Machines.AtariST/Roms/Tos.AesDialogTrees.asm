@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S RESOURCE
+;; TOS: THE AES'S RESOURCE
 ;;
 ;; What <CopyResources> copies to memory: how far it is to the Desktop's resource, to the text for DESKTOP.INF and to
 ;; the end, and then the AES's resource. A resource is what Atari's resource editors write: a header with the distances

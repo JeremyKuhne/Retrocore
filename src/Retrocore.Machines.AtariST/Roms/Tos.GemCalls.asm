@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE CALLS THROUGH THE INSTRUCTIONS $F000 TO $FFFF
+;; TOS: THE CALLS THROUGH THE INSTRUCTIONS $F000 TO $FFFF
 ;;
 ;; The AES and the Desktop call most of their routines by a single word, which the 68000 takes for an instruction of a
 ;; coprocessor that it doesn't have. It then goes to the routine at <LineFVector>, a copy of <GemCallTrap> that the AES
@@ -1166,8 +1166,8 @@
     NextCartridgeProgram = $96C
 .endenum
 
-;; Calls a routine of the AES or the Desktop, with its arguments on the stack: through <GemCalls>, or from TOS 1.06 on with
-;; `jsr`.
+;; Calls a routine of the AES or the Desktop, with its arguments on the stack: through <GemCalls>, or from TOS 1.06 on
+;; with `jsr`.
 ;; Parameters:
 ;; - name = the routine, a member of <GemCall>
 ;; - entry = the member whose entry the call uses, when that isn't the routine's first

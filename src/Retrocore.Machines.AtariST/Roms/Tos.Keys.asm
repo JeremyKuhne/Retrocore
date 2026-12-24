@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
+;; TOS: THE KEYS, THE MOUSE'S SETTINGS AND THE SYSTEM TIMER
 ;;
 ;; What the keys' numbers from the keyboard become: the shift keys' state, characters, and mouse movements with Alt; the
 ;; calls that set the mouse, the keys and the sound; and the system timer, with the keys' repeat and the sound lists.

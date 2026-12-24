@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: WINDOWS
+;; TOS: WINDOWS
 ;;
 ;; Windows. Each has a <WindowRecord>, and an object in the tree <WindowObjects>, whose place is the window's place and
 ;; whose order is that of the windows, with the one on top last. There is only one tree for the borders,

@@ -551,8 +551,8 @@ Header:
     rts
 .endproc
 
-;; The exception for a privileged instruction in user mode. `move sr,<ea>` is one from the 68010 on, where the 68000
-;; allows it: the program's instruction is changed for good to `move ccr,<ea>`, which the 68000 doesn't have, and runs
+;; The exception for a privileged instruction in user mode. `move sr,ea` is one from the 68010 on, where the 68000
+;; allows it: the program's instruction is changed for good to `move ccr,ea`, which the 68000 doesn't have, and runs
 ;; again. Any other goes to <ReportCrash>.
 ;; In: a7 = the exception's frame
 ;; Keeps: d0-d7, a0-a6

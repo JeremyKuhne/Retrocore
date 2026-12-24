@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: TEXT FIELDS
+;; TOS: TEXT FIELDS
 ;;
 ;; Text that is typed into dialogs, <EditedText>, and where dialogs go on the screen. The template of a text field has
 ;; an underline character for each place that takes a character. While a field is typed in, its text, its template and

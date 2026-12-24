@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE CLOCK CHIP
+;; TOS: THE CLOCK CHIP
 ;;
 ;; The battery's clock of the Mega ST, an RP5C15: a register of four bits for each digit, at the odd addresses from
 ;; <ClockChip> on. A time is a long here, as GEMDOS keeps it: the date in the high word. Tos.asm describes the system as

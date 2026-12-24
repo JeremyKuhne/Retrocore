@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CALLS OF THE VDI
+;; TOS: THE AES'S CALLS OF THE VDI
 ;;
 ;; How the AES calls the VDI, and what it does with the screen and the mouse pointer through it.
 

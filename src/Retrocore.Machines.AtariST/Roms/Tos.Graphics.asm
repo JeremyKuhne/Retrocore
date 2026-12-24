@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S DRAWING
+;; TOS: THE AES'S DRAWING
 ;;
 ;; What the AES draws objects, windows and icons with, by calls of the VDI. The routines remember what was set last, in
 ;; <LineColorNow> and the variables like it, and leave out the calls that would change nothing. All of them draw within

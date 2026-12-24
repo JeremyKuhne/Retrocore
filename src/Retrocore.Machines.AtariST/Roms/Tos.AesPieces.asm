@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VISIBLE PARTS OF WINDOWS
+;; TOS: THE VISIBLE PARTS OF WINDOWS
 ;;
 ;; Which parts of the windows can be seen: each window has a list of rectangles, <VisiblePiece>, that together are what
 ;; no higher window covers. <ChangeWindow> has them made anew, from the lowest window up. A new window gets a single

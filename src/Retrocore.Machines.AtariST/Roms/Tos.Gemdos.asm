@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S TRAP, START AND TIME
+;; TOS: GEMDOS'S TRAP, START AND TIME
 ;;
 ;; What GEMDOS does with its trap: it keeps the program's registers in and below its <BasePage>, runs the call on a
 ;; stack of its own, and goes back to the program that <CurrentProgram> says, which after `Pexec` or the end of a

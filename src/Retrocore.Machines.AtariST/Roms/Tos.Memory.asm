@@ -4,8 +4,8 @@
 ;; TOS's own variables, by address. The variables that programs can rely on are in SystemVariables.asm. Tos.asm
 ;; describes the system as a whole.
 
-; How far up the variables are. The addresses below are TOS 1.04's. TOS 1.06 has the cookies before most of the variables,
-; and four more bytes further on.
+; How far up the variables are. The addresses below are TOS 1.04's. TOS 1.06 has the cookies before most of the
+; variables, and four more bytes further on.
 
 .if TOS_VERSION >= $106
 

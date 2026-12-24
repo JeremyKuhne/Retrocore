@@ -37,6 +37,16 @@ internal sealed class ScreenView : Control
     private readonly Action<ReadOnlySpan<byte>, int, int> _copyFrame;
     private MachineHost _host;
     private WriteableBitmap? _bitmap;
+
+    // The frame as Monitor's drawing has it, null once the machine's has changed.
+    private PictureFrame? _frame;
+    private readonly Action _drawingFailed;
+
+    // The picture scaled for Monitor where it can't be drawn so, and for Copy Picture, and whether the frame has changed
+    // since.
+    private readonly PictureScaler _scaler = new();
+    private WriteableBitmap? _scaled;
+    private bool _scaledStale;
     private TopLevel? _topLevel;
     private IBrush _surroundBrush = Brushes.Black;
     private long _frameSeen;
@@ -73,6 +83,7 @@ internal sealed class ScreenView : Control
         _heldKeys = new(key => _host.HoldKey(key.Code, key.Down));
         _onFrame = OnFrame;
         _copyFrame = Copy;
+        _drawingFailed = () => Dispatcher.UIThread.Post(InvalidateVisual);
         Focusable = true;
         ClipToBounds = true;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
@@ -113,15 +124,14 @@ internal sealed class ScreenView : Control
     internal event EventHandler? PasteRequested;
 
     /// <summary>
-    ///  Gets or sets whether each dot is drawn as a whole number of screen pixels (sharp) or the picture fills the
-    ///  space (fit).
+    ///  Gets or sets how the picture is sized and scaled.
     /// </summary>
-    internal bool Sharp { get; set; } = true;
+    internal PictureScaling Scaling { get; set; }
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
     /// </summary>
-    internal Size SharpMinimum => Sharp && _bitmap is { } bitmap ? SharpUnit(bitmap.PixelSize) : default;
+    internal Size SharpMinimum => Scaling == PictureScaling.Sharp && _bitmap is { } bitmap ? SharpUnit(bitmap.PixelSize) : default;
 
     /// <summary>
     ///  Gets or sets the space the sharp picture is sized for, which the window sets from its own size so the picture
@@ -130,7 +140,7 @@ internal sealed class ScreenView : Control
     /// <remarks>
     ///  <para>
     ///   A sharp picture is centred in the control, and clipped if zoomed chrome leaves less room.
-    ///   Fit mode uses the control's actual bounds so that the complete picture remains visible.
+    ///   Fit and Monitor use the control's actual bounds so that the complete picture remains visible.
     ///  </para>
     /// </remarks>
     internal Size? SizingArea { get; set; }
@@ -147,6 +157,9 @@ internal sealed class ScreenView : Control
     {
         _bitmap?.Dispose();
         _bitmap = null;
+        _scaled?.Dispose();
+        _scaled = null;
+        ForgetFrame();
         InvalidateVisual();
     }
 
@@ -208,6 +221,9 @@ internal sealed class ScreenView : Control
         long seen = _frameSeen;
         _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);
+
+        // A frame that repeats the last is drawn too: the low-latency swap chain keeps the display's pace only while
+        // it is drawn to.
         if (_frameSeen != seen) { InvalidateVisual(); }
         _topLevel?.RequestAnimationFrame(_onFrame);
     }
@@ -218,6 +234,7 @@ internal sealed class ScreenView : Control
         {
             _bitmap?.Dispose();
             _bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Rgba8888, AlphaFormat.Opaque);
+            FrameChanged();
         }
 
         using ILockedFramebuffer buffer = _bitmap.Lock();
@@ -226,16 +243,34 @@ internal sealed class ScreenView : Control
         {
             Span<byte> target;
             unsafe { target = new Span<byte>((byte*)buffer.Address, rowBytes * height); }
-            pixels[..(rowBytes * height)].CopyTo(target);
+            pixels = pixels[..target.Length];
+
+            // Most frames repeat the last one, which needs no scaling or uploading again.
+            if (pixels.SequenceEqual(target)) { return; }
+            FrameChanged();
+            pixels.CopyTo(target);
             return;
         }
 
+        FrameChanged();
         for (int row = 0; row < height; row++)
         {
             Span<byte> target;
             unsafe { target = new Span<byte>((byte*)buffer.Address + (row * buffer.RowBytes), rowBytes); }
             pixels.Slice(row * rowBytes, rowBytes).CopyTo(target);
         }
+    }
+
+    private void FrameChanged()
+    {
+        _scaledStale = true;
+        ForgetFrame();
+    }
+
+    private void ForgetFrame()
+    {
+        _frame?.Release();
+        _frame = null;
     }
 
     /// <inheritdoc/>
@@ -246,19 +281,40 @@ internal sealed class ScreenView : Control
 
         // An off machine's last picture is dimmed over black, as a monitor's fading glass is, in either theme.
         Rect destination = PictureBounds;
-        Rect source = new(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
         if (_host.Running)
         {
-            context.DrawImage(bitmap, source, destination);
+            DrawPicture(context, bitmap, destination);
             return;
         }
 
         context.FillRectangle(Brushes.Black, destination);
         using (context.PushOpacity(0.35))
         {
-            context.DrawImage(bitmap, source, destination);
+            DrawPicture(context, bitmap, destination);
         }
     }
+
+    private void DrawPicture(DrawingContext context, WriteableBitmap bitmap, Rect destination)
+    {
+        if (Scaling == PictureScaling.Monitor && PictureDrawing.Available)
+        {
+            if (_frame is null)
+            {
+                using ILockedFramebuffer buffer = bitmap.Lock();
+                _frame = new PictureFrame(buffer);
+            }
+
+            context.Custom(new PictureDrawing(_frame, destination, InPixels(destination), _drawingFailed));
+            return;
+        }
+
+        WriteableBitmap picture = Scaling == PictureScaling.Monitor ? Scaled(bitmap) : bitmap;
+        context.DrawImage(picture, new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height), destination);
+    }
+
+    private PixelSize InPixels(Rect picture) => new(
+        Math.Max(1, (int)Math.Round(picture.Width * Device)),
+        Math.Max(1, (int)Math.Round(picture.Height * Device)));
 
     /// <summary>
     ///  Gets the picture's rectangle in control coordinates, preserving the machine's monitor aspect ratio.
@@ -268,8 +324,57 @@ internal sealed class ScreenView : Control
     // The Apple II's 560 by 192 dots fill a 280 by 192 shape, and the TRS-80's fill 4 by 3.
     private Rect PictureRect(WriteableBitmap bitmap)
     {
-        Size size = Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
+        if (Scaling == PictureScaling.Monitor) { return MonitorRect(bitmap.PixelSize); }
+        Size size = Scaling == PictureScaling.Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+    }
+
+    // The largest picture of the monitor's shape in the space, on whole screen pixels so each of the scaled picture's
+    // is one of the screen's.
+    private Rect MonitorRect(PixelSize pixels)
+    {
+        double device = Device;
+        bool other = _host.ShownDisplay != 0;
+        double aspect = PictureShape.Of(_host.KeyMapName, other, pixels.Height) ?? Aspect(_host.KeyMapName, other, pixels.Height);
+        double height = Math.Min(Bounds.Height * device, Bounds.Width * device / aspect);
+        Size size = new(Math.Max(1, Math.Floor((height * aspect) + 0.001)), Math.Max(1, Math.Floor(height + 0.001)));
+        double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
+        double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
+        return new Rect(left / device, top / device, size.Width / device, size.Height / device);
+    }
+
+    // The screen's pixels to a logical one.
+    private double Device => (_topLevel ?? TopLevel.GetTopLevel(this))?.RenderScaling ?? 1;
+
+    // The picture at the size Monitor shows it, scaled again only when the frame or the size has changed.
+    private WriteableBitmap Scaled(WriteableBitmap bitmap)
+    {
+        PixelSize size = InPixels(PictureRect(bitmap));
+        if (_scaled is null || _scaled.PixelSize != size)
+        {
+            _scaled?.Dispose();
+            _scaled = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Rgba8888, AlphaFormat.Opaque);
+            _scaledStale = true;
+        }
+
+        if (!_scaledStale) { return _scaled; }
+        _scaledStale = false;
+        using ILockedFramebuffer from = bitmap.Lock();
+        using ILockedFramebuffer to = _scaled.Lock();
+        unsafe
+        {
+            _scaler.Scale(
+                new ReadOnlySpan<uint>((void*)from.Address, from.RowBytes / 4 * from.Size.Height),
+                from.Size.Width,
+                from.Size.Height,
+                from.RowBytes / 4,
+                new Span<uint>((void*)to.Address, to.RowBytes / 4 * size.Height),
+                size.Width,
+                size.Height,
+                to.RowBytes / 4);
+        }
+
+        return _scaled;
     }
 
     /// <summary>
@@ -279,14 +384,14 @@ internal sealed class ScreenView : Control
     internal Bitmap? Picture()
     {
         if (_bitmap is not { } bitmap) { return null; }
-        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        Size shown = PictureRect(bitmap).Size * scale;
-        PixelSize size = new(Math.Max(1, (int)Math.Round(shown.Width)), Math.Max(1, (int)Math.Round(shown.Height)));
+        PixelSize size = InPixels(PictureRect(bitmap));
         RenderTargetBitmap picture = new(size);
         using DrawingContext context = picture.CreateDrawingContext();
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
         {
-            context.DrawImage(bitmap, new Rect(0, 0, size.Width, size.Height));
+            context.DrawImage(
+                Scaling == PictureScaling.Monitor ? Scaled(bitmap) : bitmap,
+                new Rect(0, 0, size.Width, size.Height));
         }
 
         return picture;
@@ -310,7 +415,7 @@ internal sealed class ScreenView : Control
 
     private Size SharpUnit(PixelSize pixels)
     {
-        double device = (_topLevel ?? TopLevel.GetTopLevel(this))?.RenderScaling ?? 1;
+        double device = Device;
         (double across, double down) = SharpBase(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Width, pixels.Height);
         return new Size(across / device, down / device);
     }

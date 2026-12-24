@@ -43,6 +43,7 @@ internal static class Program
         string composition = "lowLatency";
         string? theme = null;
         int? zoom = null;
+        PictureScaling? scaling = null;
         double? benchmarkSeconds = null;
         double? speed = null;
         bool? fastDrives = null;
@@ -103,11 +104,15 @@ internal static class Program
                     zoom = percent;
                     index++;
                     break;
+                case "--scale" when DesktopSettings.ReadScaling(value) is { } scale:
+                    scaling = scale;
+                    index++;
+                    break;
                 case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|monitor] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -131,6 +136,7 @@ internal static class Program
             settings.Zoom = Math.Clamp(zoomPercent, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
         }
 
+        if (scaling is { } pictureScaling) { settings.Scaling = pictureScaling; }
         if (!trial) { FileAssociation.RegisterPublished(); }
 
         // The media history's settings are the ones the hosts share, in settings.json, which owns them.

@@ -171,7 +171,7 @@ internal sealed class MainWindow : Window
     {
         _session = session;
         _settings = settings;
-        _screen = new ScreenView(session);
+        _screen = new ScreenView(session) { Scaling = settings.Scaling };
         Width = 1280;
         Height = 800;
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -331,7 +331,7 @@ internal sealed class MainWindow : Window
         using Stream icon = AssetLoader.Open(new Uri("avares://retrocore-desktop/Assets/app.ico"));
         Icon = new WindowIcon(icon);
 
-        // Sharp sizing follows the window, never the pane or the zoom; Fit uses the screen's actual bounds.
+        // Sharp sizing follows the window, never the pane or the zoom; Fit and Monitor use the screen's actual bounds.
         SizeChanged += (_, _) => UpdateScreenArea();
         _body.SizeChanged += (_, _) => _pane.MaxWidth = Math.Max(160, _body.Bounds.Width - 48);
         _refresh.Tick += (_, _) => Refresh();
@@ -780,7 +780,7 @@ internal sealed class MainWindow : Window
     };
 
     // The space the sharp picture is sized for: the window less the chrome at 100%, so zooming the chrome leaves
-    // its whole-pixel size unchanged. Fit mode instead uses the actual viewport after layout.
+    // its whole-pixel size unchanged. Fit and Monitor instead use the actual viewport after layout.
     private void UpdateScreenArea()
     {
         _screen.SizingArea = IsFullScreen

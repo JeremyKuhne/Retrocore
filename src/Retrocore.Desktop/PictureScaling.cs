@@ -1,0 +1,27 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  How the machine's picture is sized and scaled.
+/// </summary>
+internal enum PictureScaling
+{
+    /// <summary>
+    ///  Each dot is a whole number of screen pixels.
+    /// </summary>
+    Sharp,
+
+    /// <summary>
+    ///  The picture fills the space, each screen pixel taking the nearest dot.
+    /// </summary>
+    Fit,
+
+    /// <summary>
+    ///  The picture fills the space in the shape the machine's monitor gave it (<see cref="PictureShape"/>), with every
+    ///  dot the same size (<see cref="PictureScaler"/>).
+    /// </summary>
+    Monitor
+}

@@ -357,14 +357,15 @@ internal sealed class MachineControls : StackPanel
     private void BuildDisplay(MachineHost host)
     {
         StackPanel panel = Panel("Display");
-        ComboBox scale = Options.Choice(["Sharp", "Fit"], _window.Screen.Sharp ? 0 : 1);
+        ComboBox scale = Options.Choice(["Sharp", "Fit", "Monitor"], (int)_window.Screen.Scaling);
         scale.SelectionChanged += (_, _) =>
         {
-            _window.Screen.Sharp = scale.SelectedIndex == 0;
+            _settings.Scaling = _window.Screen.Scaling = (PictureScaling)Math.Max(0, scale.SelectedIndex);
+            _settings.Save();
             _window.Screen.InvalidateVisual();
         };
 
-        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window."));
+        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Monitor also gives the dots the shape and even size a monitor did."));
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {

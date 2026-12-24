@@ -40,8 +40,8 @@ PolledBytesEnd = $013A
 ;; A routine the disk driver calls, or 0 for none.
 DiskHook = $013E
 
-;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, and formatting a
-;; disk keeps its results here.
+;; The disk driver's last error: a word. <GoToTrackNow> and the like wait here until a routine is done, but not in the
+;; Macintosh Classic's ROM, and formatting a disk keeps its results here.
 ;; Also: DskErr (INSIDEMAC2)
 DriverError = $0142
 

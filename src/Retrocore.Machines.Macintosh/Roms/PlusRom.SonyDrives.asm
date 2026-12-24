@@ -429,8 +429,12 @@ SPEED_DIVIDEND = $04000000
     Fast:
     move.b d1,d6
     Store:
+    .if CLASSIC_ROM
+    jsr [ClassicFar::StoreSpeed,pc]
+    .else
     move.b d6,[a0]
     move.b d6,[a2]
+    .endif
     addq.w #2,a0
     addq.w #2,a2
     dbf d2,NextInGroup
@@ -1050,6 +1054,12 @@ SlowerBytes:
     bset #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
     .endif
     .endif
+    .if CLASSIC_ROM
+    bsr.w ClassicFar::ChooseInternal
+    .repeat 8
+    nop
+    .endrepeat
+    .else
     cmpi.w #DiskVariable::FIRST_DRIVE,d1
     .if SE_ROM
     beq Internal
@@ -1064,6 +1074,7 @@ SlowerBytes:
     .endif
     .else
     bne External
+    .endif
     .endif
     tst.b [Iwm::INTERNAL,a0]
     tst.b [Iwm::DRIVE_ON,a0]

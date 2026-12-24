@@ -2,7 +2,8 @@
 ;; Macintosh SE ROM: the makers' pictures ($41D88E-$431BA5)
 ;;
 ;; Four photographs of the people who made the Macintosh SE, and the program that shows them. Nothing in the ROM starts
-;; it: it is there for those who find it, and start <ShowMakers> from a debugger.
+;; it: it is there for those who find it, and start <ShowMakers> from a debugger. The Macintosh Classic's ROM has the
+;; program still, but other things in the place of the photographs.
 
 ;; The type of the resource with the pictures: 'bbmc'.
 PICTURES_TYPE = 'b' << 24 | 'b' << 16 | 'm' << 8 | 'c'
@@ -19,6 +20,11 @@ PICTURE_ENTRY_BYTES = 4
 
 ;; How many pictures there are, a power of two.
 PICTURES = 4
+
+.if CLASSIC_ROM
+;; The bytes of the Macintosh Classic's startup disk that are in the place of the pictures.
+STARTUP_DISK_PART_BYTES = $F206
+.endif
 
     RomBlock 3, MakersShow, MakersPictures
 
@@ -87,6 +93,17 @@ MakersShow:
 
     RomBlock 4, MakersPictures, SerialDrivers
 
+.if CLASSIC_ROM
+; The network's startup drivers are in the place of the first picture's start, which the resource map still has here.
+MakersPictures:
+.include "SeRom.NetStart.asm"
+.include "SeRom.AppleTalkStart.asm"
+.include "SeRom.Digest.asm"
+.include "SeRom.StartImage.asm"
+.include "SeRom.CLibrary.asm"
+
+; What is left of the first picture.
+.else
 ;; The resource 'bbmc' 0: the pictures, 576 points wide and 720 lines high, as MacPaint has them. It starts with where
 ;; each is, from here, and their end. A picture has its lines packed by <PackBits>.
 MakersPictures:
@@ -991,7 +1008,10 @@ FirstPicture:
     .byte $F9, $FF, $01, $41, $6F, $FA, $FF, $1A, $FA, $12, $6F, $FD, $2A, $00, $01, $01, $29, $01, $12, $88, $40, $00
     .byte $10, $A0, $22, $04, $00, $08, $54, $48, $08, $25, $01, $2A, $4A, $F9, $00, $13, $FF, $FF, $BB, $55, $DA, $A4
     .byte $A5, $24, $CF, $AB, $6A, $B7, $BB, $FD, $55, $AF, $7F, $FD, $54, $01, $F9, $FF, $01, $80, $2F, $FA, $FF, $1A
-    .byte $F8, $01, $7F, $FE, $A5, $40, $80, $20, $24, $54, $54, $55, $08, $41, $02, $04, $80, $90, $A8, $21, $00, $91
+    .byte $F8, $01, $7F, $FE, $A5, $40
+.endif
+
+    .byte $80, $20, $24, $54, $54, $55, $08, $41, $02, $04, $80, $90, $A8, $21, $00, $91
     .byte $24, $A0, $14, $A2, $81, $F9, $00, $14, $F7, $FA, $F7, $7F, $5D, $54, $94, $55, $2A, $DB, $6E, $DA, $EE, $DD
     .byte $F7, $55, $AF, $FF, $00, $41, $7F, $FA, $FF, $01, $A0, $9F, $FA, $FF, $1A, $F0, $49, $FF, $FE, $8B, $48, $08
     .byte $02, $94, $92, $85, $20, $22, $00, $00, $50, $08, $02, $02, $82, $2A, $85, $21, $09, $52, $10, $95, $F9, $00
@@ -1028,7 +1048,13 @@ FirstPicture:
     .byte $BF, $AA, $D5, $EB, $D7, $BF, $FF, $FF, $FE, $AD, $01, $FD, $00, $09, $8A, $BB, $FF, $D4, $80, $92, $11, $04
     .byte $7F, $D2, $FD, $FF, $0D, $EF, $A4, $10, $20, $01, $08, $92, $04, $40, $08, $0A, $04, $80, $57, $FD, $FF, $04
     .byte $F5, $52, $A2, $54, $95, $F9, $00, $11, $FE, $FF, $FF, $5E, $EE, $AA, $55, $2B, $FF, $55, $B7, $5F, $FA, $FF
-    .byte $5F, $BF, $BE, $EF, $FE, $FF, $06, $14, $28, $09, $12, $44, $88, $2B, $FE, $FF, $05, $54, $00, $00, $20, $BF
+    .byte $5F, $BF, $BE, $EF, $FE, $FF, $06, $14, $28, $09, $12, $44, $88, $2B, $FE, $FF, $05, $54
+
+.if CLASSIC_ROM
+    ; Here the Macintosh Classic has a part of its startup disk, which is Apple's and isn't in this source.
+    .res STARTUP_DISK_PART_BYTES
+.else
+    .byte $00, $00, $20, $BF
     .byte $85, $FD, $FF, $0D, $EF, $D2, $55, $08, $08, $40, $00, $40, $02, $21, $00, $50, $25, $17, $FD, $FF, $04, $F5
     .byte $4A, $29, $24, $AA, $F9, $00, $11, $FF, $FF, $F7, $F5, $BB, $F5, $52, $AF, $FF, $FD, $DE, $F5, $6F, $D7, $FA
     .byte $DE, $AD, $BF, $FE, $FF, $06, $52, $84, $A0, $00, $00, $2B, $77, $FE, $FF, $05, $D5, $44, $44, $01, $3E, $AF
@@ -3855,6 +3881,7 @@ FourthPicture:
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9
+.endif
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9
     .byte $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9, $00, $B9

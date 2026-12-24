@@ -288,7 +288,8 @@ What it reuses:
   MAME's `macsefd` set or the SDK's build of its ROM, 91% of which is the SE's. The ROM starts System 6.0.8 from 800K
   and 1.4 MB disks and from a Hard Disk 20, and the Finder initializes a 1.4 MB disk and copies a System Folder to it
   (`MacSEFdhdTests`).
-- **The Macintosh Classic** (phase 8): another `model` of `macse`, `classic`, on MAME's `macclasc` set. Its board is the
+- **The Macintosh Classic** (phase 8): another `model` of `macse`, `classic`, on MAME's `macclasc` set or the
+  SDK's build of its ROM. Its board is the
   SE's design with the SWIM, one drive inside and no slot [39]. The ROM tells it by a VIA line, PA3, that reads 0. The
   bytes that set a 400K drive's speed on the first models set the screen's brightness [39]. The ROM starts System 6.0.8
   from 800K and 1.4 MB disks, and the disk that is in the ROM with Command, Option, X and O held (`MacClassicTests`).
@@ -342,7 +343,10 @@ What it reuses:
   same way (`Mac64KRomSourceTests`; [log](../conversions/Mac64KRom.md)).
 - **The SE's and SE FDHD's ROMs as source** (phases 7 and 8): `SeRom.asm` has all of both, and `AdbTransceiver.asm` its transceiver's
   firmware, byte for byte, checked and used in the same way (`MacSeRomSourceTests`;
-  [log](../conversions/MacSeRom.md)). With it, every model but the Classic runs without dumps.
+  [log](../conversions/MacSeRom.md)). With it, both run without dumps.
+- **The Classic's ROM as source** (phase 8): `SeRom.asm` with `CLASSIC_ROM` has it but for the startup disk in it, which
+  is Apple's system software, and the sums over that. It launches without a dump, only that disk needs one
+  (`MacSeRomSourceTests`, `MacClassicTests`; [log](../conversions/MacSeRom.md#the-classics-rom)).
 - **The clients:** every model is in the extension's and the Desktop's catalogs and can be a project's machine, with
   the mouse, and the keys held by their place, by their Apple Desktop Bus codes on every model
   ([guide](../Macintosh.md)).
@@ -476,13 +480,12 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 7. ROM sources
 
-Done: the ROM of every model but the Classic is there as native source, byte for byte (see the progress above), and with
-a switch the Plus's revisions 1 and 2, which a launch doesn't offer.
+Done: the ROM of every model is there as native source, byte for byte but for the Classic's startup disk (see the
+progress above), and with a switch the Plus's revisions 1 and 2, which a launch doesn't offer.
 
 ### 8. Later
 
 - LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
-- The Macintosh Classic's ROM as native source: a good part of its first half is the SE FDHD's.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

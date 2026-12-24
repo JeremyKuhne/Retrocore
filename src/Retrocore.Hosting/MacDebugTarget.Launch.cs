@@ -51,8 +51,8 @@ internal sealed partial class MacDebugTarget
     ///   transceiver's firmware, in <c>romDirectory</c>, <c>RETROCORE_MAC_ROMS</c> or the cache's
     ///   <c>mac-roms/extract</c> folder, each in the folder or its set's. <c>roms</c> can also have it built
     ///   from the SDK's <c>Rom64K.asm</c>, <c>PlusRom.asm</c> or <c>SeRom.asm</c>, the last with
-    ///   <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses. The SDK
-    ///   has no source of the Macintosh Classic's, which always needs its set.
+    ///   <c>AdbTransceiver.asm</c>, in <c>sdkRoms</c> or beside the host, as <see cref="LaunchRoms"/> chooses. The SDK's
+    ///   build of the Macintosh Classic's has no startup disk in it, which is Apple's system.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -196,12 +196,6 @@ internal sealed partial class MacDebugTarget
             },
             () =>
             {
-                if (model.IsClassic)
-                {
-                    throw new MissingRomsException(
-                        $"The SDK has no source of the {model.Name}'s ROM; romDirectory needs {needed}.");
-                }
-
                 string? sources = args.FullPath("sdkRoms");
                 AssemblyResult built = BuildRom(model, sources);
                 byte[] transceiver = model.IsSE ? RomBytes(BuildTransceiver(sources)).ToArray() : [];

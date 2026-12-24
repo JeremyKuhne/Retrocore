@@ -6,7 +6,7 @@
 ;; Out: carry = there was a key, A = it, with bit 7 set
 ;; Keeps: X, Y
 ;; Entry:
-;;   Always = looks even if the keyboard is off; the carry is then set before, and the negative flag is the answer
+;;   Always = looks even if the keyboard is off; the negative flag then says whether there was a key, not the carry
 ;; Also: CKKBD (SSCM81)
 .proc CheckKeyboard
     clc

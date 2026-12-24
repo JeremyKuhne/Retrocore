@@ -238,9 +238,6 @@ where the check found that the document gives that name for that thing:
 
 ## How the mouse documents were checked
 
-- **SSCM81:** the firmware listing of Appendix A, read page by page from the scan, since the scan's text is scrambled
-  there. The source gives each routine, port and variable the listing names an `Also:` with that name, and assembles to
-  the 341-0065-A ROM, byte for byte.
 - **MOUSETN:** the text of the 12-page PDF (notes #1-#7), searched in full. It gives SetMouse, ServeMouse,
   ReadMouse, ClearMouse, PosMouse, ClampMouse and InitMouse, TimeData for the AppleMouse card's $Cn1C (#2) and the
   card's GetClamp entry at $Cn1A (#7: the name is on the sample's comment for the entry, "Mouse Card firmware GetClamp
@@ -253,6 +250,12 @@ where the check found that the document gives that name for that thing:
   compatible with the mouse in every Apple II, and Table 10-4 (Mouse firmware calls) gives SETMOUSE ... INITMOUSE at $C412-$C419, BINITENTRY,
   BASICINPUT and BASICOUTPUT at $C400, $C405 and $C407, and, as "entry points compatible with AppleMouse card",
   DIAGMOUSE, COPYRIGHT, TIMEDATA, SETVBLCNTS, OPTMOUSE and STARTTIMER at $C41A-$C41F.
+
+## How the Super Serial Card manual was checked
+
+- **SSCM81:** the firmware listing of Appendix A, read page by page from the scan, since the scan's text is scrambled
+  there. The source gives each routine, port and variable the listing names an `Also:` with that name, and assembles to
+  the 341-0065-A ROM, byte for byte.
 
 ## How the GW-BASIC source was checked
 

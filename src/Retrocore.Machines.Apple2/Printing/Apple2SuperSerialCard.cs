@@ -107,7 +107,8 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
     public int Slot { get; }
 
     /// <summary>
-    ///  Gets or sets the switches that are on. The firmware reads them when a program starts using the card.
+    ///  Gets or sets the switches that are on. The firmware reads them, but for
+    ///  <see cref="SuperSerialSwitches.Interrupts"/>, when a program first uses the card after a reset.
     /// </summary>
     public SuperSerialSwitches Switches { get; set; }
 
@@ -127,7 +128,8 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
     public OutputDevice Device { get; }
 
     /// <summary>
-    ///  Gets the switches for a printer or for communications, with the manual's usual settings for the rest.
+    ///  Gets the switches for a printer or for communications, with the manual's usual settings for the rest: two stop
+    ///  bits at 110 baud and slower, and one above.
     /// </summary>
     /// <param name="communications">
     ///  Whether the card is for communications: eight data bits and no parity. Otherwise it is for a printer: 80
@@ -154,7 +156,7 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
         }
 
         SuperSerialSwitches switches = SuperSerialSwitches.Native
-            | SuperSerialSwitches.OneStopBit
+            | (baud > 110 ? SuperSerialSwitches.OneStopBit : 0)
             | (communications
                 ? SuperSerialSwitches.Communications
                     | SuperSerialSwitches.EightBitsOrDelay

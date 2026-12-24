@@ -134,8 +134,8 @@ internal static class SuperSerialCards
                     "communications",
                     "Communications mode",
                     communications,
-                    "Switch SW1-5: on for a modem or a terminal, off for a printer. It sets the switches whose meaning it changes "
-                        + "to the usual ones too. The firmware reads the switches at the next PR#, IN# or reset."),
+                    "Switch SW1-5: on for a modem or a terminal, off for a printer. It sets the other switches but the "
+                        + "rate's to the usual ones for that use too. The firmware reads the switches at the first PR# or IN# after a reset."),
                 new(
                     "lineFeeds",
                     "Line feed after each return",

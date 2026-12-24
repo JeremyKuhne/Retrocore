@@ -552,7 +552,7 @@ internal sealed partial class DebugSession
                 return MediaActions.WithAnswer(DevicesBody(), held);
             }
 
-            Action? removed = MediaActions.Removed(ids, Target.Devices.Installed, action);
+            Action? removed = MediaActions.Removed(ids, Target.Devices.Installed, action, Say);
             Target.Devices.HardwareAction(id, action, args);
             removed?.Invoke();
             Invalidate();

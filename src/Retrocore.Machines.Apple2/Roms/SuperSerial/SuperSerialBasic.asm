@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; BASIC's input and output, and Pascal's writes
 ;;
-;; <BasicEntry> comes here with the caller's X and Y on the stack and, above them, the flags of <Modes> and
-;; <MODE_COMMUNICATIONS>: zero is clear in communications mode.
+;; <BasicEntry> comes here with the caller's X and Y on the stack. The flags are those of <Modes> and
+;; <MODE_COMMUNICATIONS>: zero is clear in communications mode. For input they are on the stack too, above X and Y.
 
 ;; Ends a BASIC call in communications mode, in terminal mode first if a character has just turned it on.
 ;; In: X = $Cn, with the caller's X and then its Y on the stack
@@ -279,7 +279,7 @@ PrinterWidths:
 ;; Counts a character sent in the printer's column.
 ;;
 ;; A backspace or a delete takes one off, a control character changes nothing and any other adds one. A column that
-;; is still past 128 after taking one off counts as below 0 and becomes 0.
+;; is still 128 or more after taking one off counts as below 0 and becomes 0.
 ;; In: X = $Cn
 ;; Keeps: X, Y
 ;; Also: ADJUST (SSCM81)

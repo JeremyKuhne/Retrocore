@@ -189,9 +189,10 @@ pages. The printer's handshake holds the firmware up while it prints.
 
 The card's switches are set for a `mode`. `printer` is the one for slot 1 and with an ImageWriter: 80 columns, not shown
 on the screen, and a line feed after each carriage return. `communications` is the one for the other slots: 8 data bits, 1
-stop bit, no parity, and the card's interrupts connected. Both start at 9600 baud unless `baud` says otherwise. The card's
-row in the hardware list has the mode, the line feeds and the interrupts as checkboxes, which the firmware reads the next
-time a program starts using the card after a reset. Its commands start with Control-I in printer mode and Control-A in
+stop bit, no parity, and the card's interrupts connected. Both start at 9600 baud unless `baud` says otherwise, and have
+2 stop bits at 110 baud and slower, as the manual has it. The card's row in the hardware list has the mode, the line
+feeds and the interrupts as checkboxes. The interrupts change at once; the firmware reads the others when a program first
+uses the card after a reset. Its commands start with Control-I in printer mode and Control-A in
 communications mode, as the manual has them: `PRINT CHR$(9);"8B"` changes to 1200 baud, and Control-A T after `IN#2` is
 terminal mode.
 
@@ -203,8 +204,9 @@ terminal mode.
 | +8 to +B | The 6551's data, status, command and control registers |
 
 The card gives up $C800-$CFFF at any access to $CFxx, not only $CFFF. Characters sent into it wait until it has read the
-last one, but its firmware keeps only one that comes while BASIC prints, so send a program's lines one at a time, or
-with its Control-S handshake. SW1-7 and SW2-7, which choose the pin for the carrier, are not there, since what is on the
+last one, but its firmware, looking for a Control-S from the line while BASIC prints, keeps only one other character that
+comes then. To send a program's lines into BASIC without losing any, turn that off first: Control-A `X D`
+at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which choose the pin for the carrier, are not there, since what is on the
 line drives it either way. The switches of its Serial Interface Card emulations can be set only by code that uses
 `Apple2SuperSerialCard`.
 

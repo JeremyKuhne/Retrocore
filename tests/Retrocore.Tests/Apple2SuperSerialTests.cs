@@ -47,6 +47,8 @@ public sealed class Apple2SuperSerialTests
         machine.Bus.Read(0xC092).Should().Be(0xFE);
         card.Acia.ClearToSend = true;
         machine.Bus.Read(0xC092).Should().Be(0xFF);
+        Apple2SuperSerialCard.SwitchesFor(communications: true, baud: 110).Should().NotHaveFlag(SuperSerialSwitches.OneStopBit);
+        Apple2SuperSerialCard.SwitchesFor(communications: true, baud: 135).Should().HaveFlag(SuperSerialSwitches.OneStopBit);
         ((Action)(() => Apple2SuperSerialCard.SwitchesFor(communications: true, baud: 38400))).Should().Throw<ArgumentOutOfRangeException>();
     }
 
@@ -136,6 +138,30 @@ public sealed class Apple2SuperSerialTests
 
         Text(card).Should().Contain("PRINT 6*7\r").And.Contain("42\r");
         line.Pending.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  With the firmware's look for a Control-S turned off by Control-A X D at the keyboard, a program sent all at once arrives whole:
+    ///  each character waits until BASIC reads the line.
+    /// </summary>
+    [TestMethod]
+    public void AProgramArrivesWholeWithTheHandshakeOff()
+    {
+        Apple2Machine machine = Machine();
+        Apple2SuperSerialCard card = Install(machine, slot: 2, Apple2SuperSerialCard.SwitchesFor(communications: true));
+        Prompt(machine);
+        Type(machine, $"IN#2\r{ControlA}X D\r");
+        Run(machine, 400_000);
+        ISerialInput line = card.Device.Input ?? throw new AssertFailedException("The line takes no characters.");
+        line.Send("PR#2\r"u8);
+        Run(machine, 200_000);
+        line.Send("10 A=6\r20 PRINT A*7\r30 PRINT \"DONE\"\rRUN\r"u8);
+        for (int i = 0; i < 200 && !Text(card).Contains("DONE\r", StringComparison.Ordinal); i++)
+        {
+            Run(machine, 50_000);
+        }
+
+        Text(card).Should().Contain("42\r").And.Contain("DONE\r").And.NotContain("ERROR");
     }
 
     /// <summary>

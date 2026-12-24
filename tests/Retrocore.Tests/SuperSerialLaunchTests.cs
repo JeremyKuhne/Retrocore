@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -79,8 +80,50 @@ public sealed class SuperSerialLaunchTests
     }
 
     /// <summary>
-    ///  Breakpoints in the firmware's source stop in the card's own page and in the pages it shares, once the card is in,
-    ///  with the program that called it on the stack.
+    ///  Removing a card closes the file its output goes to, with everything the machine sent in it, and says how much
+    ///  went to no file.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void RemovingACardFinishesItsFile()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-serial-").FullName;
+        try
+        {
+            Apple2DebugTarget target = Apple2DebugTarget.Launch(Arguments(
+                [new JsonObject { ["slot"] = 1 }, new JsonObject { ["slot"] = 2 }]));
+
+            string file = Path.Join(folder, "sent.bin");
+            OutputDevice recorded = Card(target, 1);
+            recorded.Attach(File.Create(file), file, "BIN");
+            recorded.Send(0xC1);
+            Remove(target, 1).Should().BeEmpty();
+            File.ReadAllBytes(file).Should().Equal(0xC1);
+            File.Delete(file);
+
+            Card(target, 2).Send(0xC1);
+            Remove(target, 2).Should().ContainSingle().Which.Should().EndWith("1 byte the machine sent went to no file.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static OutputDevice Card(Apple2DebugTarget target, int slot) =>
+            target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == $"slot{slot}serial");
+
+        static List<string> Remove(Apple2DebugTarget target, int slot)
+        {
+            List<string> said = [];
+            Action? removed = MediaActions.Removed([Card(target, slot).Id], target.Devices.Installed, "removeCard", said.Add);
+            target.Devices.HardwareAction($"slot{slot}", "removeCard", []);
+            removed?.Invoke();
+            return said;
+        }
+    }
+
+    /// <summary>
+    ///  Breakpoints in the firmware's source stop in the card's own page and in the pages it shares, once the card is in.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]

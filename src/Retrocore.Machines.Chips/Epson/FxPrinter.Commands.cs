@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Chips;
 
@@ -75,6 +76,7 @@ public sealed partial class FxPrinter
         _isDoubleStrike = false;
         _isItalic = false;
         _isUnderlined = false;
+        _ink = PrinterInk.Black;
         _isLineWide = false;
         _isWide = false;
         _isTall = false;
@@ -253,6 +255,7 @@ public sealed partial class FxPrinter
             '*' or '&' or ':' or '^' => 3,
             '%' => IsFx850 ? 1 : 2,
             'i' or 'j' when !IsFx850 => 1,
+            'r' when _model == FxPrinterModel.Jx80 => 1,
             ' ' or 'a' or 'k' or 't' or 'w' or 'x' or '\x19' when IsFx850 => 1,
             '$' or '\\' when IsFx850 => 2,
             _ => 0
@@ -441,7 +444,7 @@ public sealed partial class FxPrinter
                 if (SetMargins(_leftPlace, value * MarginWidth)) { _hasRightMargin = true; }
                 break;
             case 'R':
-                if (low < (IsFx850 ? FxFont.Languages : 9))
+                if (low < Languages)
                 {
                     EmptyBuffer();
                     _language = low;
@@ -481,6 +484,9 @@ public sealed partial class FxPrinter
             case 'p':
                 Switch(ref _isProportional);
                 break;
+            case 'r':
+                if (low < Inks.Length) { _ink = Inks[low]; }
+                break;
             case 's':
                 Switch(ref _isHalfSpeed);
                 break;
@@ -504,6 +510,26 @@ public sealed partial class FxPrinter
             if (digit <= 1) { mode = digit == 1; }
         }
     }
+
+    // The colors of ESC r, of the ribbon's inks: black, magenta, blue, violet, yellow, orange and green.
+    private static ReadOnlySpan<PrinterInk> Inks =>
+    [
+        PrinterInk.Black,
+        PrinterInk.Magenta,
+        PrinterInk.Cyan,
+        PrinterInk.Magenta | PrinterInk.Cyan,
+        PrinterInk.Yellow,
+        PrinterInk.Yellow | PrinterInk.Magenta,
+        PrinterInk.Yellow | PrinterInk.Cyan
+    ];
+
+    // How many languages ESC R has: the FX-80's nine, and with Norway's and Denmark's second the JX-80's eleven.
+    private int Languages => _model switch
+    {
+        FxPrinterModel.Fx80 => 9,
+        FxPrinterModel.Jx80 => 11,
+        _ => FxFont.Languages
+    };
 
     private int Densities => IsFx850 ? s_densities.Length : 7;
 

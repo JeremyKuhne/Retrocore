@@ -44,10 +44,10 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks => _banks ?? base.Banks;
 
-    // Adds the console GROMs' sources, TI BASIC's and Extended BASIC's hooks and GPL's thread, given the console ROM's
-    // assembly. They come after the ROMs' sources, so that a name both have, asked for on the TMS 9900's thread, is the
+    // Adds the sources of the console's GROMs and of Extended BASIC's, TI BASIC's and Extended BASIC's hooks and GPL's
+    // thread, given the console ROM's assembly and that of Extended BASIC's ROM, or null without its cartridge. They come after the ROMs' sources, so that a name both have, asked for on the TMS 9900's thread, is the
     // ROM's.
-    private void AddGroms(DebugInfo debug, string? directory, AssemblyResult rom)
+    private void AddGroms(DebugInfo debug, string? directory, AssemblyResult rom, AssemblyResult? extendedRom)
     {
         if (Gpl is null)
         {
@@ -63,6 +63,6 @@ internal sealed partial class Ti99DebugTarget
 
         Ti99SdkModules.AddMonitor(debug, directory, _machine.Console.Bus.Groms[0].Contents, _model);
         AddBasic(debug, directory, rom);
-        AddExtendedBasic(rom);
+        if (extendedRom is not null) { AddExtendedBasic(debug, directory, extendedRom, rom); }
     }
 }

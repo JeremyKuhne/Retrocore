@@ -492,7 +492,8 @@ internal static class MediaCommand
             if (!text && FilePreview.IsTi99(volume.FileSystem))
             {
                 TiFilesFile kept = TiFilesFile.FromLocal(Path.GetFileName(file), contents);
-                if (!given) { name = Ti99Name(volume, kept.Name); }
+                own = Ti99Name(volume, kept.Name);
+                if (!given) { name = own; }
                 contents = kept.Contents;
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
             }
@@ -526,10 +527,8 @@ internal static class MediaCommand
 
                 own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
                 (contents, problem) = (converted.Contents, converted.Problem);
-                if (!given)
-                {
-                    name = FilePreview.IsTi99(volume.FileSystem) ? Ti99Name(volume, own) : own;
-                }
+                if (FilePreview.IsTi99(volume.FileSystem)) { own = Ti99Name(volume, own); }
+                if (!given) { name = own; }
 
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);

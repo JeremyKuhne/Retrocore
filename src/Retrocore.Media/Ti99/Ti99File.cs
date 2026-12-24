@@ -9,6 +9,11 @@ namespace Retrocore.Media.Ti99;
 /// <summary>
 ///  A file of a TI-99/4A's disk, as its descriptor record has it.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A hard disk's record (<see cref="Ti99HardTree"/>) is the same up to where a floppy disk's has its clusters.
+///  </para>
+/// </remarks>
 /// <param name="Place">The sector of its descriptor record.</param>
 /// <param name="Bytes">The descriptor record.</param>
 internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
@@ -37,6 +42,16 @@ internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
     ///  Where the place in the last sector is that the file ends at.
     /// </summary>
     internal const int EndAt = 16;
+
+    /// <summary>
+    ///  Where the length of a record is on a hard disk when it is over 255 bytes, two bytes.
+    /// </summary>
+    internal const int LongRecordAt = 10;
+
+    /// <summary>
+    ///  Where a hard disk's record has the high four bits of the count of sectors, and then those of the count of records.
+    /// </summary>
+    internal const int ExtendedAt = 38;
 
     /// <summary>
     ///  Where a record's length is.
@@ -69,6 +84,11 @@ internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
     internal const int MaximumClusters = (Ti99Directory.SectorSize - ClustersAt) / ClusterSize;
 
     /// <summary>
+    ///  Gets whether the record is a hard disk's.
+    /// </summary>
+    internal bool IsHard { get; init; }
+
+    /// <summary>
     ///  Gets the name.
     /// </summary>
     internal string Name => Ti99Directory.Text(Bytes.Span[..NameLength]);
@@ -86,12 +106,22 @@ internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
     /// <summary>
     ///  Gets the type.
     /// </summary>
-    internal Ti99FileType Type => Ti99FileType.From(Flags, Bytes.Span[RecordLengthAt]);
+    internal Ti99FileType Type
+    {
+        get
+        {
+            Ti99FileType type = Ti99FileType.From(Flags, Bytes.Span[RecordLengthAt]);
+            return IsHard && !type.IsProgram && type.RecordLength == 0
+                ? type with { RecordLength = BinaryPrimitives.ReadUInt16BigEndian(Bytes.Span[LongRecordAt..]) }
+                : type;
+        }
+    }
 
     /// <summary>
     ///  Gets how many sectors the file has, without its descriptor record.
     /// </summary>
-    internal int Allocated => BinaryPrimitives.ReadUInt16BigEndian(Bytes.Span[AllocatedAt..]);
+    internal int Allocated => BinaryPrimitives.ReadUInt16BigEndian(Bytes.Span[AllocatedAt..])
+        | (IsHard ? (Bytes.Span[ExtendedAt] >> 4) << 16 : 0);
 
     /// <summary>
     ///  Gets the file's length in bytes, as its records end.
@@ -102,7 +132,9 @@ internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
         {
             const int SectorSize = Ti99Directory.SectorSize;
             int end = Bytes.Span[EndAt];
-            int count = BinaryPrimitives.ReadUInt16LittleEndian(Bytes.Span[CountAt..]);
+            int count = BinaryPrimitives.ReadUInt16LittleEndian(Bytes.Span[CountAt..])
+                | (IsHard ? (Bytes.Span[ExtendedAt] & 0x0F) << 16 : 0);
+
             Ti99FileType type = Type;
             if (type.IsProgram)
             {
@@ -116,7 +148,7 @@ internal sealed record Ti99File(int Place, ReadOnlyMemory<byte> Bytes)
                 return used == 0 ? 0 : ((used - 1) * SectorSize) + end;
             }
 
-            // Records of no length are 256 bytes long, and nothing counts them.
+            // Records of no length are 256 bytes long, and nothing counts them. A hard disk's longer ones are not told apart.
             int perSector = type.RecordsPerSector;
             if (perSector == 0) { return Allocated * SectorSize; }
             (int full, int rest) = Math.DivRem(count, perSector);

@@ -292,7 +292,8 @@ internal static class MachineCatalog
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
     // The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's expansion box with its 32K memory
-    // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
+    // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer,
+    // the TI Extended BASIC cartridge, and sound.
     private static readonly MachineChoice s_ti99Video = new("video", "Video",
         [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
 
@@ -350,6 +351,15 @@ internal static class MachineCatalog
             "Speech Synthesizer",
             Value: true,
             "The TMS 5220 module on the side port"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_ti99ExtendedBasic = new("tiExtendedBasic", "TI Extended BASIC",
+    [
+        new("None", Value: false, "No cartridge but one that is started, or a program for TI Extended BASIC brings"),
+        new(
+            "TI Extended BASIC",
+            Value: true,
+            "The cartridge, from the SDK's source, unless another is started"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
@@ -969,15 +979,15 @@ internal static class MachineCatalog
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
             Options(("machine", "ti99-4a")),
-            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
         new("ti99-4qi", "TI-99/4QI",
             "The TI-99/4A of 1983, whose menu leaves out cartridges of ROM alone",
             Options(("machine", "ti99-4a"), ("model", "99-4qi")),
-            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Video, s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
         new("ti99-4", "TI-99/4",
             "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
-            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99Sound]),
+            [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
@@ -1656,7 +1666,8 @@ internal static class MachineCatalog
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
-    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer.
+    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended
+    ///  BASIC brings that cartridge too, but only the program's file says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {

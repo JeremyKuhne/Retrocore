@@ -2,58 +2,39 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Security.Cryptography;
 using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Machines.Chips;
-using Retrocore.Machines.Ti99;
 
 namespace Retrocore.Hosting;
 
 // TI Extended BASIC: the BASIC thread, from when the cartridge's BASIC starts until the console resets.
 //
-// As in TI BASIC, the ROM runs the statements, and the prompt, errors and commands are GPL in the GROMs. There is no
-// source of the cartridge, so its places are addresses in the one it was read in, known by the hash of its chips. The
-// places in its ROM are from its start, where no GROM address is.
+// As in TI BASIC, the ROM runs the statements, and the prompt, errors and commands are GPL in the GROMs. The places are
+// the SDK's source's, when the cartridge is the one it assembles to. Those in the cartridge's ROM are from its start,
+// where no GROM address is.
 internal sealed partial class Ti99DebugTarget
 {
-    // SHA-256 of the cartridge's ROM: its first 8 KB, the second bank's half that is not the first's too, and its GROMs.
-    private const string ExtendedBasicHash = "6461C28E6955E0452462F11AAC69C508208A1BE4B6D5B2D28B788BC672367075";
-
     // The cartridge ROM's half that is there with either bank.
     private const int CartridgeRom = 0x6000;
     private const int CartridgeHalf = 0x1000;
 
-    // In ROM, where each statement starts, one after THEN or ELSE too, and STOP's and END's routine, which a SUB that
-    // the main program runs into goes to as well.
-    private const ushort ExtendedStatement = 0x6576;
-    private const ushort ExtendedStop = 0x665E;
-
-    // In GROM, NEW, which the cartridge starts with, the prompt, an error with its message found, RUN with the program
-    // ready, and CONTINUE with a place to go on from.
-    private const ushort ExtendedNew = 0x63A5;
-    private const ushort ExtendedPrompt = 0x6424;
-    private const ushort ExtendedError = 0x6DAF;
-    private const ushort ExtendedRun = 0x6502;
-    private const ushort ExtendedContinue = 0x652A;
-
-    // In GROM, the program's end, a BREAK's or CLEAR's place being kept for CONTINUE, a warning with its message
-    // found, and the way from an error or a warning that stops the program back to the prompt, which drops the calls in
-    // progress.
-    private const ushort ExtendedEnd = 0xA0DF;
-    private const ushort ExtendedBreak = 0xA12B;
-    private const ushort ExtendedWarning = 0x6D12;
-    private const ushort ExtendedToCommands = 0x6D44;
+    // In ROM, where each statement starts, one after THEN or ELSE too. In GROM, NEW, which the cartridge starts with, a
+    // warning with its message found, the way from an error or a warning that stops the program back to the prompt, which
+    // drops the calls in progress, and the message that needs I/O ERROR's digits.
+    private ushort _extendedStatement;
+    private ushort _extendedNew;
+    private ushort _extendedWarning;
+    private ushort _extendedToCommands;
+    private ushort _extendedIoMessage;
 
     // The flags ON WARNING sets, and that of ON WARNING STOP.
     private const int ExtendedFlags = 0x8345;
     private const byte WarningStops = 0x04;
 
-    // The message found for an error, its code, the message that needs I/O ERROR's digits, and ON ERROR's line, or 0,
-    // in VDP RAM.
+    // The message found for an error, its code, and ON ERROR's line, or 0, in VDP RAM.
     private const int ExtendedMessage = 0x8354;
     private const int ExtendedErrorCode = 0x8356;
-    private const int ExtendedIoMessage = 0x62A6;
     private const int ExtendedErrorLine = 0x038A;
 
     // A CALL's mark on the value stack: its item is over one with the caller's place.
@@ -63,25 +44,10 @@ internal sealed partial class Ti99DebugTarget
     private const byte ForMark = 0x67;
     private const int ExtendedForSize = 4 * StackItem;
 
-    private static readonly BasicRom s_extendedBasicRom = new(
-        StatementStart: ExtendedStatement - CartridgeRom,
-        Gone: ExtendedStatement - CartridgeRom,
-        Prompt: ExtendedPrompt,
-        Error: ExtendedError,
-        Run: ExtendedRun,
-        Continue: ExtendedContinue,
-        Stops: new Dictionary<ushort, string>
-        {
-            [ExtendedStop - CartridgeRom] = "STOP",
-            [ExtendedEnd] = "PRGEND",
-            [ExtendedBreak] = BasicRom.Breakpoint,
-            [ExtendedWarning] = BasicRom.UnhookedError
-        });
+    // The places, when the cartridge is the Extended BASIC the source assembles to, with the console's hooks known.
+    private BasicRom? _extendedBasicRom;
 
-    // Whether the cartridge is the Extended BASIC whose places these are, with the console's hooks known.
-    private bool _hasExtendedBasic;
-
-    private bool InExtendedBasic => _hasExtendedBasic && Stepper.BasicStarted == ExtendedNew;
+    private bool InExtendedBasic => _extendedBasicRom is not null && Stepper.BasicStarted == _extendedNew;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -149,23 +115,42 @@ internal sealed partial class Ti99DebugTarget
             calls.Add((LineAt(Word(place + 2) - 2), Word(place) - 2, kind));
     }
 
-    // Adds Extended BASIC's hooks when the cartridge is the one they are for.
-    private void AddExtendedBasic(AssemblyResult rom)
+    // Adds Extended BASIC's hooks and its GROMs' source, given the assemblies of the cartridge's ROM and the console's.
+    private void AddExtendedBasic(DebugInfo debug, string? directory, AssemblyResult cartridge, AssemblyResult console)
     {
-        if (_machine.Cartridge is not { } cartridge || !IsExtendedBasic(cartridge)) { return; }
-        _gplGoTo = (ushort)rom.Symbols["Interpreter::GoTo"];
-        _hasExtendedBasic = true;
-        Stepper.WatchExtendedBasic(ExtendedNew);
-    }
+        if (_machine.Cartridge is not { } inserted
+            || Ti99SdkModules.AddExtendedBasic(debug, directory, inserted) is not { } basic)
+        {
+            return;
+        }
 
-    private static bool IsExtendedBasic(Ti99Cartridge cartridge)
-    {
-        if (cartridge.Rom.Length != Ti99Cartridge.RomSpace || cartridge.Rom2.Length < CartridgeHalf) { return false; }
-        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(cartridge.Rom.Span);
-        hash.AppendData(cartridge.Rom2.Span[^CartridgeHalf..]);
-        foreach (Tmc0430 grom in cartridge.Groms) { hash.AppendData(grom.Contents); }
-        return Convert.ToHexString(hash.GetHashAndReset()) == ExtendedBasicHash;
+        ushort Rom(string name) => (ushort)(cartridge.Symbols[name] - CartridgeRom);
+        ushort Grom(string name) => (ushort)basic.Symbols[name];
+
+        _extendedStatement = (ushort)cartridge.Symbols["Execute::NoClear"];
+        _extendedNew = Grom("NewProgram");
+        _extendedWarning = Grom("ShowWarning::Found");
+        _extendedToCommands = Grom("StopProgram");
+        _extendedIoMessage = Grom("IoMessage");
+
+        // STOP, END and a SUB that the main program runs into share StatementEnd.
+        _extendedBasicRom = new BasicRom(
+            StatementStart: Rom("Execute::NoClear"),
+            Gone: Rom("Execute::NoClear"),
+            Prompt: Grom("NoProgramLeft::TypeLine"),
+            Error: Grom("ShowError::InProgram"),
+            Run: Grom("CommandRun::Start"),
+            Continue: Grom("CommandContinue::GoOn"),
+            Stops: new Dictionary<ushort, string>
+            {
+                [Rom("StatementEnd")] = "STOP",
+                [Grom("ServeRom::Ended")] = "PRGEND",
+                [Grom("StopAtBreak::KeepPlace")] = BasicRom.Breakpoint,
+                [_extendedWarning] = BasicRom.UnhookedError
+            });
+
+        _gplGoTo = (ushort)console.Symbols["Interpreter::GoTo"];
+        Stepper.WatchExtendedBasic(_extendedNew);
     }
 
     // A place in the cartridge: in its GROMs, or in its ROM from the ROM's start.
@@ -174,7 +159,7 @@ internal sealed partial class Ti99DebugTarget
         if (pc == Stepper.GplFetch && Stepper.GromAddress is >= ConsoleRomEnd and ushort address)
         {
             // A warning is a place only when it stops a program.
-            bool goesOn = address == ExtendedWarning
+            bool goesOn = address == _extendedWarning
                 && (BasicPeek(TiBasicDialect.ProgramRuns) == 0 || (BasicPeek(ExtendedFlags) & WarningStops) == 0);
 
             return goesOn ? Elsewhere : address;
@@ -186,7 +171,7 @@ internal sealed partial class Ti99DebugTarget
     // The statement that starts, but for one after THEN or ELSE, which is part of its IF's.
     private (int Line, int Address)? ExtendedStatementStart(ushort pc)
     {
-        if (pc != ExtendedStatement) { return null; }
+        if (pc != _extendedStatement) { return null; }
         int address = Word(TiBasicDialect.ProgramPointer);
         bool first = address == Word(Word(TiBasicDialect.LinePointer));
         return !first && BasicPeek((ushort)(address - 1)) is TiExtendedBasicDialect.Then or TiExtendedBasicDialect.Else
@@ -199,8 +184,8 @@ internal sealed partial class Ti99DebugTarget
     {
         int message = Word(ExtendedMessage);
         string text = Message(message);
-        if (message == ExtendedIoMessage) { text = $"{text} {IoErrorDigits()}"; }
-        bool handled = BasicPlace((ushort)ProgramCounter) != ExtendedWarning
+        if (message == _extendedIoMessage) { text = $"{text} {IoErrorDigits()}"; }
+        bool handled = BasicPlace((ushort)ProgramCounter) != _extendedWarning
             && BasicPeek(TiBasicDialect.ProgramRuns) != 0
             && Word(ExtendedErrorLine) != 0;
 

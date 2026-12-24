@@ -9,7 +9,7 @@ Commodore's.
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
-| [Epson JX-80](#the-jx-80), 1984, an FX-80 with color | `jx80` |
+| [Epson JX-80](#the-jx-80), 1983, an FX-80 with color | `jx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 | [Okidata Microline 80](#the-microline-80), 1980 | `ml80` |

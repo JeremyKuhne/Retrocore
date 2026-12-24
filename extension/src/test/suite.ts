@@ -266,7 +266,7 @@ export async function run(): Promise<void> {
         assert.deepEqual(listed.map(device => device.id), ["cassette", "printer"]);
         const installed: { id: string; value: string; devices: string[] }[] = await vscode.commands.executeCommand("retrocore.device.hardware");
         assert.deepEqual(installed.find(row => row.id === "cassette")?.devices, ["cassette"], "the cassette sits under its row");
-        assert.deepEqual(installed.find(row => row.id === "expansion")?.devices, ["printer"], "the printer sits under the Expansion Interface");
+        assert.deepEqual(installed.find(row => row.id === "printer")?.devices, ["printer"], "the printer sits under its row");
         assert.equal(installed.find(row => row.id === "disk")?.value, "none");
         assert.equal(listed[0].media, null);
         assert.equal(listed[0].transport?.mode, "stopped");

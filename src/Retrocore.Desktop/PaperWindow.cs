@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Desktop;
@@ -31,15 +32,15 @@ internal sealed class PaperWindow : Window
     /// </summary>
     /// <param name="host">The machine.</param>
     /// <param name="watch">Its printer's paper.</param>
-    /// <param name="name">What the printer is called.</param>
-    internal PaperWindow(MachineHost host, PaperWatch watch, string name)
+    /// <param name="printer">The printer.</param>
+    internal PaperWindow(MachineHost host, PaperWatch watch, OutputDevice printer)
     {
         Width = 720;
         Height = 760;
         MinWidth = 320;
         MinHeight = 240;
         Background = Brush.Parse("#55565a");
-        Show(host, watch, name);
+        Show(host, watch, printer);
         Content = _scroll;
         _refresh.Tick += (_, _) => Refresh();
         Opened += (_, _) => _refresh.Start();
@@ -51,9 +52,9 @@ internal sealed class PaperWindow : Window
     }
 
     /// <summary>
-    ///  Gets the machine whose printer it is.
+    ///  Gets the printer.
     /// </summary>
-    internal MachineHost Host { get; private set; }
+    internal OutputDevice Printer { get; private set; }
 
     /// <summary>
     ///  Gets the paper.
@@ -61,18 +62,18 @@ internal sealed class PaperWindow : Window
     internal PaperView View { get; private set; }
 
     /// <summary>
-    ///  Shows another machine's paper, as when the window's machine is started again.
+    ///  Shows another printer's paper, or that of a machine that is started again.
     /// </summary>
     /// <param name="host">The machine.</param>
     /// <param name="watch">Its printer's paper.</param>
-    /// <param name="name">What the printer is called.</param>
-    [MemberNotNull(nameof(View), nameof(Host))]
-    internal void Show(MachineHost host, PaperWatch watch, string name)
+    /// <param name="printer">The printer.</param>
+    [MemberNotNull(nameof(View), nameof(Printer))]
+    internal void Show(MachineHost host, PaperWatch watch, OutputDevice printer)
     {
         View?.Close();
-        Title = $"{name} Paper";
-        Host = host;
-        View = new(host, watch, name);
+        Title = $"{printer.Info.Name} Paper";
+        Printer = printer;
+        View = new(host, watch, printer.Info.Name);
         _scroll.Content = new Border { Child = View, Margin = new Thickness(12) };
         _scroll.Offset = default;
         _followedTo = 0;

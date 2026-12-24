@@ -139,7 +139,7 @@ internal sealed partial class MachinePane
                         folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
                     }.OfType<string>()) is { Length: > 0 } description ? description : null,
                     Icon = missing ? "warning" : "folder",
-                    Tooltip = missing ? $"{path} (unavailable)" : path,
+                    Tooltip = missing ? $"{Tip.Escape(path)} (unavailable)" : Tip.Escape(path),
                     State = TreeState.Expanded,
                     Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
                 });
@@ -320,19 +320,25 @@ internal sealed partial class MachinePane
     {
         IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Add a Folder of ROM Files",
+            Title = "Choose a Folder with ROM Files",
             AllowMultiple = false,
         });
 
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
-        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
-        if (found.Count == 0)
+        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
         {
-            _window.Notify($"{folder} has no ROM files that a machine here needs.", "warning");
+            _window.Notify($"{folder} is already one of the ROM folders.", "info");
             return false;
         }
 
-        _window.Notify($"Found the ROM files for {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
+        IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
+        if (found.Count == 0)
+        {
+            _window.Notify($"{folder} doesn't have all the ROM files of any machine that needs them.", "warning");
+            return false;
+        }
+
+        _window.Notify($"Added {folder}. It has the ROM files of the {string.Join(", ", found.Select(machine => machine.Label))}.", "info");
         return true;
     }
 

@@ -52,6 +52,7 @@ internal static class Codicon
         ["files"] = '\uEAF0',
         ["folder-opened"] = '\uEAF7',
         ["game"] = '\uEC17',
+        ["gripper"] = '\uEB04',
         ["history"] = '\uEA82',
         ["info"] = '\uEA74',
         ["library"] = '\uEB9C',

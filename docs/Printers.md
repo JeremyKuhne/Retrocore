@@ -2,7 +2,8 @@
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
 parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
-port, is in the [Macintosh guide](Macintosh.md#printing).
+port, is in the [Macintosh guide](Macintosh.md#printing). An Apple II, II Plus or IIe has its printer on
+a [Grappler+](Apple2.md) card, which **Add Card** has with each printer.
 
 | Printer | Option |
 | --- | --- |
@@ -12,8 +13,8 @@ port, is in the [Macintosh guide](Macintosh.md#printing).
 | [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
-and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
-and the TI-99/4A.
+and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
+the IMSAI 8080 and the TI-99/4A.
 
 Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for
@@ -92,7 +93,9 @@ return.
 | BBC Micro Model B | The printer port | the printer's |
 | Atari ST family | The parallel port | the computer's |
 | Kaypro II and 4 | The parallel port | the computer's |
+| Apple II, II Plus and IIe | A [Grappler+](Apple2.md) card, with its own `printer`; the launch's goes on the first that names none, or on one it puts in slot 1 | the card's |
 | Apple IIgs | Port 1, the printer port | the computer's |
+| | A Grappler+ card with its own `printer`, as on the Apple II | the card's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 
@@ -108,6 +111,8 @@ What prints from each:
   `POKE 150,41` has it send 120, with `"serialBaud": 1200` in the launch.
 - **Atari 8-bit.** `LPRINT` and `LIST "P:"`.
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
+- **Apple II.** `PR#1` from BASIC, and Control-I for the Grappler+'s commands: `PRINT CHR$(9);"G"` prints the hi-res
+  screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson
   and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit.
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs

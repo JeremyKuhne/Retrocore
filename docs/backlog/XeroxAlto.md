@@ -357,8 +357,8 @@ there.
 - The Alto I, with its own microcode and memory timing (built, 7a).
 - The audio DAC, with Smalltalk-72's music system, which runs only on the Alto I (built, 7b). Its organ keyboard can't
   be played, and its other pieces aren't checked.
-- Mesa's byte codes as a debug level (built, 8, for Mesa in ROM1). Left are Mesa in the control RAM, whose microcode
-  isn't ROM1's, the names of modules and procedures, and Smalltalk's contexts as a call stack.
+- Mesa's byte codes as a debug level (built, 8 for Mesa in ROM1, 17 in the control RAM). Left are the names of modules
+  and procedures, and Smalltalk's contexts as a call stack.
 - The calls of the emulated instructions as a call stack, for BCPL's programs above all (built, 9).
 - Building Alto programs, with the Alto's own tools run on the emulated machine: BCPL's (built, 10), with the load map's
   names in the debugger (built, 11), and from a launch (built, 12). Left are a `retrocore.json` environment for it, and
@@ -941,3 +941,9 @@ there.
 - **Phase 16, assembly's source lines in the debugger** (2026-12-23): the assembler's listing (`ASM/L`) has each line's
   number and its first word's place, in the region that `.nrel`, `.srel` or `.zrel` begins. `AltoAssemblyListing` reads
   the lines of the code's region, through the files that a source takes with `.get`.
+- **Phase 17, Mesa in the control RAM in the debugger** (2026-12-23): an Alto without ROM1 gets Mesa's microcode in the
+  control RAM from RunMesa, and the debugger now follows it there too, on the Alto I and the Alto II. The microcode that
+  Laurel and the Mesa Chess bring for the 1K RAM and the 3K one starts byte codes with the same four microinstructions
+  as ROM1, two of them at the same addresses, so `AltoMesaStarts` tells a start by the microinstruction itself. The one
+  for the 1K RAM never uses the second memory bank (it has no `XMAR_`), so there Mesa's code is in the primary bank,
+  whatever the bank register says. `MesaSoftwareTests` follows 400,000 of Laurel's byte codes with each control store.

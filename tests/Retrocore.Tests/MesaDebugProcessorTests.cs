@@ -343,7 +343,7 @@ public class MesaDebugProcessorTests
         SpinWait.SpinUntil(() => target.Machine.Engine.Cycles > past, millisecondsTimeout: 30_000).Should().BeTrue();
         client.Request("pause", new() { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("pause");
-        (target.Mesa?.Boundaries).Should().BeGreaterThan(1000);
+        target.Mesa.Boundaries.Should().BeGreaterThan(1000);
     }
 
     /// <summary>
@@ -371,15 +371,28 @@ public class MesaDebugProcessorTests
     }
 
     /// <summary>
-    ///  An Alto without ROM1 has no Mesa thread.
+    ///  Mesa is followed the same way when its microcode is in the control RAM, where a program put it.
     /// </summary>
     [TestMethod]
-    public void NeedsRom1()
+    public void FollowsTheControlRam()
     {
-        AltoDebugTarget target = new(new AltoMachine(controlStore: AltoControlStoreConfiguration.ThreeKRam));
-        target.Mesa.Should().BeNull();
-        target.Processors.Should().Equal(target);
-        target.Banks.Should().BeEmpty();
+        AltoMachine alto = new(controlStore: AltoControlStoreConfiguration.OneKRam);
+        AltoDebugTarget target = new(alto);
+        PutInControlRam(alto);
+        target.Processors.Should().Equal(target, target.Mesa);
+        target.Mesa.IsWaiting.Should().BeTrue("Mesa hasn't started");
+
+        Load(alto, "LI2 LI3 ADD");
+        List<uint> places = [];
+        for (int code = 0; code < 4; code++)
+        {
+            StepCode(target.Mesa);
+            places.Add(target.Mesa.ProgramCounter);
+        }
+
+        alto.Engine.InstructionBank.Should().Be(AltoMicrocodeBank.Ram0);
+        places.Should().Equal(Start, Start + 1, Start + 2, Start + 3);
+        Stack(target.Mesa, target.Mesa.Frame).Should().Be("5");
     }
 
     private static MesaDebugProcessor Launch(
@@ -388,7 +401,7 @@ public class MesaDebugProcessorTests
         string procedure = "LI4 LI5 ADD RET")
     {
         target = new(Load(program, procedure));
-        return target.Mesa ?? throw new AssertFailedException("The Alto has ROM1.");
+        return target.Mesa;
     }
 
     // Runs to the next byte code's start.

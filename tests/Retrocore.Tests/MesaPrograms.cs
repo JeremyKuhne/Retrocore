@@ -151,6 +151,37 @@ internal static class MesaPrograms
         view.TrySetRegister("PC", (uint)alto.EmulatorStart);
     }
 
+    /// <summary>
+    ///  Puts ROM1's microcode in an Alto's control RAM, a word at a time with <c>WRTRAM</c>, as the program that starts
+    ///  Mesa on an Alto without ROM1 does with its own.
+    /// </summary>
+    /// <param name="alto">The Alto.</param>
+    internal static void PutInControlRam(AltoMachine alto)
+    {
+        const ushort WriteRam = 0x620A;
+        uint[] words = AltoSdkMicrocode.RomImage(AltoSdkMicrocode.AssembleRom1());
+        alto.Memory.Bank(0)[LocalFrame] = WriteRam;
+        ICpuDebugView view = alto.Engine;
+        foreach ((int address, uint word) in words.Index())
+        {
+            uint stored = word ^ AltoMicroinstruction.ControlRamComplementedBits;
+            alto.Engine.R[0] = (ushort)stored;
+            alto.Engine.R[2] = (ushort)address;
+            alto.Engine.R[3] = (ushort)(stored >> 16);
+            alto.Engine.R[4] = 0;
+            alto.Engine.R[6] = LocalFrame;
+            view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
+            view.TrySetRegister("PC", (uint)alto.EmulatorStart);
+            do { alto.Step(); } while (alto.Engine.R[6] == LocalFrame || !AtStart());
+        }
+
+        alto.Memory.Bank(0)[LocalFrame] = 0;
+
+        bool AtStart() => alto.Engine.InstructionTask == AltoTasks.Emulator
+            && alto.Engine.InstructionBank == AltoMicrocodeBank.Rom0
+            && alto.Engine.InstructionAddress == alto.EmulatorStart;
+    }
+
     // Puts a program's bytes in the code segment. The even byte of each word, which runs first, is its right half.
     private static void Store(Span<ushort> memory, int at, string program)
     {

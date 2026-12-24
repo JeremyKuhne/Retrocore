@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Coco;
 ///   it an output, as after a reset, is ignored here, though the board's pull-up would strobe a real printer then.
 ///  </para>
 ///  <para>
-///   This printer is always ready, so PB0 reads 0. It acknowledges each character with a low pulse on CA1, one cycle
-///   long, which the Dragon's ROM does not use.
+///   PB0 reads 1 while the printer is busy. It acknowledges each character with a low pulse on CA1, which the Dragon's ROM
+///   does not use.
 ///  </para>
 ///  <para>
 ///   Nothing else gates the strobe (sheet 2 of Dragon Data's drawing SA2120), and PA2 to PA7 of the same port are the
@@ -31,23 +31,41 @@ public sealed class DragonPrinterPort
     private bool _strobe;
 
     /// <summary>
+    ///  Creates the port.
+    /// </summary>
+    /// <param name="timeRate">The rate that the machine's time units pass at.</param>
+    internal DragonPrinterPort(ClockRate timeRate) => Port = new(
+        (long)Math.Round(timeRate.Hertz),
+        "PIA 0's port B holds the character; PIA 1: PA1 strobes, PB0 reads busy, CA1 acknowledge");
+
+    /// <summary>
+    ///  Gets the port and what is at the end of its cable.
+    /// </summary>
+    public ParallelPort Port { get; }
+
+    /// <summary>
     ///  Gets the printer, whose output the host sends to a file.
     /// </summary>
-    public OutputDevice Device { get; } = OutputDevice.Printer(
-        "Centronics parallel printer",
-        "PIA 0's port B holds the character; PIA 1: PA1 strobes, PB0 reads busy, CA1 acknowledge");
+    public OutputDevice Device => Port.Device;
+
+    /// <summary>
+    ///  Gets whether the printer can't take a character, as PB0 reads it.
+    /// </summary>
+    internal bool IsBusy => (Port.Lines & PrinterLines.Busy) != 0;
 
     /// <summary>
     ///  Advances the port by a cycle.
     /// </summary>
+    /// <param name="units">The cycle's time units.</param>
     /// <param name="strobe">Whether the program drives PA1 high, which pulls the printer's strobe low.</param>
     /// <param name="data">What PIA 0's port B outputs.</param>
     /// <returns>The acknowledge line's level, low as a character is taken.</returns>
-    internal bool Tick(bool strobe, byte data)
+    internal bool Tick(int units, bool strobe, byte data)
     {
         bool taken = strobe && !_strobe;
         _strobe = strobe;
-        if (taken) { Device.Send(data); }
-        return !taken;
+        Port.Advance(units);
+        if (taken) { Port.Strobe(data); }
+        return (Port.Lines & PrinterLines.Acknowledge) == 0;
     }
 }

@@ -14,10 +14,12 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The 9902's φ is the bus clock, CLKOUT, 3 MHz on the 99/4A (the card's sheet 1; Peripheral Expansion System Theory
 ///   of Operation, §5.3), so <see cref="Advance"/> takes processor clocks. What the 9902 sends goes to
-///   <see cref="Device"/>, whose file the host names with Record, and the host's characters go to its receiver through
-///   <see cref="Sender"/>, each once the last has been read, as a line with flow control would. The far end is taken as
-///   ready: the 9902's CTS, which the line's DTR drives (the card's sheets 1 and 2), and its DSR are active (the
-///   model's reading, as no cable or device is described).
+///   <see cref="Printer"/>, or without one to <see cref="Device"/>, whose file the host names with Record, and the
+///   host's characters go to its receiver through <see cref="Sender"/>, each once the last has been read, as a line
+///   with flow control would. The far end is taken as ready: the 9902's CTS, which the line's DTR drives (the card's
+///   sheets 1 and 2), and its DSR are active (the model's reading, as no cable or device is described). A printer
+///   (<see cref="Connect"/>) drops both while it can't take a character, and the 9902 holds the next until CTS is
+///   back.
 ///  </para>
 /// </remarks>
 public sealed class Ti99SerialPort : ISerialLine
@@ -73,6 +75,28 @@ public sealed class Ti99SerialPort : ISerialLine
     public void Receive(byte value) => Uart.Receive(value);
 
     /// <summary>
+    ///  Gets the serial interface of the printer at the far end of the line, or null without one.
+    /// </summary>
+    public SerialPrinterInterface? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to the far end of the line, before the machine starts.
+    /// </summary>
+    /// <param name="printer">Its interface, whose ticks are the processor's clocks.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void Connect(SerialPrinterInterface printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        if (Printer is not null) { throw new InvalidOperationException("The serial port has a printer."); }
+        Printer = printer;
+        printer.ReadyChanged = () =>
+        {
+            Uart.ClearToSend = printer.IsReady;
+            Uart.DataSetReady = printer.IsReady;
+        };
+    }
+
+    /// <summary>
     ///  Runs the 9902 and the far end of its line.
     /// </summary>
     /// <param name="clocks">The processor clocks, the 9902's φ.</param>
@@ -80,6 +104,7 @@ public sealed class Ti99SerialPort : ISerialLine
     {
         Sender.Advance((int)Math.Min(clocks, int.MaxValue));
         Uart.Advance(clocks);
+        Printer?.Advance(clocks);
     }
 
     /// <summary>
@@ -96,7 +121,8 @@ public sealed class Ti99SerialPort : ISerialLine
 
     private void Send(byte value)
     {
-        Device.Send(value);
+        if (Printer is { } printer) { printer.Receive(value); }
+        else { Device.Send(value); }
         Transmitted?.Invoke(value);
     }
 }

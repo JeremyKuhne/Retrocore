@@ -293,14 +293,14 @@ What the extension's views and panel do, the desktop app does, with the extensio
 `--tour folder` walks the window through these (running, a row selected, off, New Machine with a search, a setting, a card
 added, a dialog, a notification, the light theme, the settings, a TRS-80 and a crashed 64) and saves a picture of the window at
 each, so the look can be checked without a person at the keyboard; `--tour-disk image` adds a disk inserted, booted
-from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
-`LPRINT` reaches the open file as the frames run, a file locked by another handle (on Windows) shows on the row as
-not written and the next file named gets those bytes, eject closes the file with its bytes, and stopping the machine
-says the bytes held for no file in a notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks
-that a 64 loads and runs its program, that the program's crash is explained, and that Restart as PAL loads it again. A
-failed check ends the tour with exit code 1. `--media-tour folder`
-walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run also
-lists the rows of the Machine view's sections.
+from and stopped. A Color Computer prints on an FX-80, and the paper's window shows it as it prints. On the TRS-80 it
+checks the printer's file lifecycle as Send to File... drives it: Level II's `LPRINT` reaches the open file as the
+frames run, a file locked by another handle (on Windows) shows on the row as not written and the next file named gets
+those bytes, eject closes the file with its bytes, and stopping the machine says the bytes held for no file in a
+notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks that a 64 loads and runs its program,
+that the program's crash is explained, and that Restart as PAL loads it again. A failed check ends the tour with exit
+code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run
+also lists the rows of the Machine view's sections.
 
 Not yet here, each needing more than these views:
 

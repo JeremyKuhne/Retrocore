@@ -616,12 +616,7 @@ internal sealed partial class AtariDebugTarget
                 _machine.Drives.Count == 0 ? "none" : $"{_machine.Drives.Count} × {DriveText()}",
                 "The launch's diskDrives option, 0 to 4, and diskDrive: atari810, atari1050 or sio.",
                 _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null),
-            new(
-                "printer",
-                "Printer",
-                "parallel, on an 850 Interface Module",
-                "P: on the serial bus.",
-                [_machine.Bus.PrinterPort.Device.Id]),
+            LaunchPrinter.Row(_machine.Bus.PrinterPort.Port, "an 850 Interface Module's parallel port, P: on the serial bus"),
             new(
                 "serial",
                 "Serial ports",

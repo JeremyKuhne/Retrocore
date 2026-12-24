@@ -10,12 +10,18 @@ Prerequisites:
 - the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (pinned in [`global.json`](../global.json));
 - [Node.js](https://nodejs.org) with npm, for the debug-adapter scripts and the VS Code extension.
 
-[CI](../.github/workflows/ci.yml) runs three jobs in parallel on every push to `main` and every pull request. The .NET
-job builds the full solution and runs the .NET suite, Desktop benchmark parity, and the extension's grammar tests.
-The debug-adapter job builds the samples and runs the debug-adapter scripts and packaged-tool checks. The required
-`build-and-test` check passes only when both jobs succeed. The editor job runs the extension's language-server and
-editor tests in a downloaded, pinned VS Code. The debug-adapter and editor jobs build only the debug host and its
-project dependencies, not the full solution.
+[CI](../.github/workflows/ci.yml) runs on every push to `main` and every pull request, in parallel jobs:
+
+- `dotnet-build` builds the full solution, checks Desktop benchmark parity, and hands its test build to `dotnet-tests`,
+  which runs the .NET suite in four parts. `tools/Select-TestPart.mjs` picks each part's test classes and balances the
+  parts by the slowest classes' times; new test classes need no change there.
+- `sample-tests` builds and plays the samples, and runs the project debug-adapter scripts, the packaged-tool checks and
+  the extension's grammar tests.
+- `debug-adapter-tests` runs the other debug-adapter scripts.
+- `editor-tests` runs the extension's language-server and editor tests in a downloaded, pinned VS Code.
+
+The required `build-and-test` check passes only when all but the editor job succeed. The last three jobs build only the
+debug host and its project dependencies, not the full solution.
 
 To build and test locally:
 

@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80;
+using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Tests;
 
@@ -88,6 +90,50 @@ public class ParallelPortTests
         machine.Bus.Read(0x37E8).Should().Be(0xE0);
         printer.Lines = PrinterLines.None;
         machine.Bus.Read(0x37E8).Should().Be(0x10);
+    }
+
+    /// <summary>
+    ///  The Model II reads the printer's lines on its PIO's port A, a fault as 1, as its operating systems take it.
+    /// </summary>
+    [TestMethod]
+    public void ModelTwoReadsThePrintersLines()
+    {
+        Trs80Model2Bus bus = Trs80Model2RomTests.Create().Bus;
+        SlowPrinter printer = new(10);
+        bus.PrinterPort.Connect(printer);
+        bus.Printer.Should().BeSameAs(printer.Device);
+        bus.In(0xE2);
+        bus.Out(0xE2, 0xFF);
+        bus.Out(0xE2, 0xF7);
+        Status().Should().Be(0);
+        printer.Lines = PrinterLines.Busy | PrinterLines.Selected;
+        Status().Should().Be(0x80);
+        printer.Lines = PrinterLines.PaperOut | PrinterLines.Fault;
+        Status().Should().Be(0x70);
+
+        int Status() => bus.In(0xE0) & 0xF0;
+    }
+
+    /// <summary>
+    ///  A Model 100's printer is on its 81C55's port C: bit 1 for selected and bit 2 for busy. With it
+    ///  the machine refuses to capture its state.
+    /// </summary>
+    [TestMethod]
+    public void ModelOneHundredReadsThePrintersLines()
+    {
+        Trs80Model100Machine machine = Trs80Model100DebugTarget.Launch([]).Machine;
+        Trs80Model100Bus bus = machine.Bus;
+        machine.Capture().Should().NotBeNull();
+        SlowPrinter printer = new(10);
+        bus.PrinterPort.Connect(printer);
+        machine.Invoking(target => target.Capture()).Should().Throw<NotSupportedException>();
+        Status().Should().Be(0x02);
+        printer.Lines = PrinterLines.Busy | PrinterLines.Selected;
+        Status().Should().Be(0x06);
+        printer.Lines = PrinterLines.None;
+        Status().Should().Be(0);
+
+        int Status() => bus.In(0xB3) & 0x06;
     }
 
     /// <summary>

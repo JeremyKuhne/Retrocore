@@ -3,21 +3,32 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The printer that a launch connects to a machine's Centronics port: its <c>printer</c> option, with
-///  <c>printerSpeed</c> and <c>printerLayout</c>.
+///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface:
+///  its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
+    private const string PagesHeld =
+        "Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.";
+
     /// <summary>
     ///  Gets the printers' names, for a message.
     /// </summary>
     internal static string Ids =>
         $"{string.Join(", ", PrinterModel.All.SkipLast(1).Select(model => model.Id))} or {PrinterModel.All[^1].Id}";
+
+    /// <summary>
+    ///  Gets whether a launch asks for a printer.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsWanted(JsonObject args) => args.String("printer") is not (null or "none");
 
     /// <summary>
     ///  Reads the name of a Word document's layout.
@@ -67,21 +78,60 @@ internal static class LaunchPrinter
     }
 
     /// <summary>
+    ///  Connects the printer that a launch asks for to a serial port.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="rate">How fast the port's time passes.</param>
+    /// <param name="controller">What drives the port.</param>
+    /// <param name="connect">Connects the printer's serial interface to the port.</param>
+    /// <param name="feedsAfterReturn">
+    ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
+    /// </param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void ConnectSerial(
+        JsonObject args,
+        ClockRate rate,
+        string controller,
+        Action<SerialPrinterInterface> connect,
+        bool feedsAfterReturn = false)
+    {
+        SerialPrinterInterface board = new((long)Math.Round(rate.Hertz), controller);
+        Connect(args, board.Port, feedsAfterReturn);
+        if (board.Port.Printer is not null) { connect(board); }
+    }
+
+    /// <summary>
+    ///  Gets the printer's row among the hardware of a machine whose printer is on a serial port.
+    /// </summary>
+    /// <param name="printer">The printer's serial interface, or null without one.</param>
+    /// <param name="where">Which port it is on, such as <c>the serial I/O port</c>.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow SerialRow(SerialPrinterInterface? printer, string where) => printer is null
+        ? new("printer", "Printer", "none", $"The launch's printer option connects one to {where}.")
+        : new(
+            "printer",
+            "Printer",
+            printer.Port.Device.Info.Name,
+            $"On {where}, through a serial interface. {PagesHeld}",
+            [printer.Port.Device.Id]);
+
+    /// <summary>
     ///  Gets the printer's row among a machine's hardware.
     /// </summary>
     /// <param name="port">The port.</param>
+    /// <param name="where">Which port it is.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow Row(ParallelPort port) => port.Printer is null
+    internal static HardwareRow Row(ParallelPort port, string where = "the parallel port") => port.Printer is null
         ? new(
             "printer",
             "Printer",
             "none",
-            "What is printed goes as it is to a file named with Record. The launch's printer option connects a printer.",
+            $"What is printed goes as it is to a file named with Record. The launch's printer option connects one to {where}.",
             [port.Device.Id])
         : new(
             "printer",
             "Printer",
             port.Device.Info.Name,
-            "On the parallel port. Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.",
+            $"On {where}. {PagesHeld}",
             [port.Device.Id]);
 }

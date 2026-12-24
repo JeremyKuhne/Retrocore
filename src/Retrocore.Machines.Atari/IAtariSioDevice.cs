@@ -23,6 +23,11 @@ internal interface IAtariSioDevice
     byte DeviceId { get; }
 
     /// <summary>
+    ///  Gets what the device sends for an accepted command that failed: Error, unless it answers with a NAK.
+    /// </summary>
+    byte FailureReply => 0x45;
+
+    /// <summary>
     ///  Tells whether the device answers a command frame addressed to it at all: one that doesn't leaves the bus silent.
     /// </summary>
     /// <param name="command">The command byte.</param>
@@ -47,7 +52,7 @@ internal interface IAtariSioDevice
     /// <param name="data">The data frame the computer sent, without its checksum, or empty.</param>
     /// <param name="cycle">The machine cycle the command runs at.</param>
     /// <returns>
-    ///  Whether it succeeded (Complete rather than Error), the data frame to send back (empty for none), and how long
+    ///  Whether it succeeded (Complete rather than <see cref="FailureReply"/>), the data frame to send back (empty for none), and how long
     ///  the command takes, in machine cycles.
     /// </returns>
     (bool Success, byte[] Data, int Cycles) Execute(byte command, ushort aux, ReadOnlySpan<byte> data, long cycle);

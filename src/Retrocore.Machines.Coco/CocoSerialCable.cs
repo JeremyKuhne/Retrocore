@@ -10,7 +10,8 @@ namespace Retrocore.Machines.Coco;
 public enum CocoSerialCable
 {
     /// <summary>
-    ///  A serial printer's busy line, held ready (low), as Color BASIC's printer output waits for.
+    ///  A serial printer's busy line, low while it is ready, as Color BASIC's printer output waits for, and always low
+    ///  with no printer connected.
     /// </summary>
     Printer,
 

@@ -84,6 +84,9 @@ internal sealed partial class Trs80Model3DebugTarget
             variant == Trs80Model3Variant.Model4P).Sections[0].Bytes.ToArray();
 
         Trs80Model3Machine machine = new(configuration, new(system, characters));
+
+        // Its software ends lines with a carriage return alone.
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80Model3DebugTarget target = new(machine)
         {
             SystemRomImage = system,

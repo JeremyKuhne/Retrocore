@@ -15,6 +15,17 @@ public interface IPagePrinter
     PaperFormat Paper { get; }
 
     /// <summary>
+    ///  Gets the sheets that haven't come out, to the one at the head or the last one that is printed on: null for one
+    ///  with nothing on it.
+    /// </summary>
+    IReadOnlyList<PrintedSheet?> LoadedSheets { get; }
+
+    /// <summary>
+    ///  Gets how far the head's top pin is from the top edge of the first of those, in the paper's steps.
+    /// </summary>
+    long HeadPosition { get; }
+
+    /// <summary>
     ///  Prints characters at once.
     /// </summary>
     /// <param name="characters">The characters.</param>

@@ -24,7 +24,7 @@ namespace Retrocore.Desktop;
 ///  Walks the window through what the side pane does, a step a second, and saves a picture of the window at each:
 ///  running, a row selected, stopped and off with its settings, the machine picker, a card added with its
 ///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, a disk opened on its own whose program crashes a 64, and
-///  fitted screens at zoom and resize extremes. Checks the printer's file lifecycle, the disk opened, fitted pictures and the off-screen controls'
+///  fitted screens at zoom and resize extremes. Checks a page that a printer prints, the printer's file lifecycle, the disk opened, fitted pictures and the off-screen controls'
 ///  layout, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
 /// </summary>
 internal static class Tour
@@ -68,7 +68,7 @@ internal static class Tour
                 TextBox search = MachineSearch(window);
                 search.Text = "apple-1";
                 search.Text = "";
-                for (int press = 0; press < 14; press++) { Press(search, Key.Down); }
+                for (int press = 0; press < 16; press++) { Press(search, Key.Down); }
                 Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
 
                 // Up goes back to the Apples' last, which is below what the list shows at first.
@@ -245,12 +245,37 @@ internal static class Tour
                 Expect(list?.IsFocused == true, "and keeps it once its change has set the machine up again");
                 list?.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
             }),
+            // The paper's window follows an FX-80 as it prints a program that a Color Computer lists on it.
+            ("10r-paper-machine", () =>
+            {
+                window.CloseOverlays();
+                window.ShowView(PaneView.Machine);
+                CatalogMachine coco = MachineCatalog.Machines.First(machine => machine.Id == "coco2");
+                MachineChoice printer = coco.Choices.First(choice => choice.Option == "printer");
+                session.Switch(MachineCatalog.WithSetting(MachineCatalog.Configuration(coco), printer, "fx80"));
+                session.Start();
+            }),
+            ("10r2-paper-booted", () => { }),
+            ("10r3-paper-typed", () =>
+            {
+                Type(session, "\n10 PRINT#-2,CHR$(14);\"SQUARES\"\n20 FOR I=1 TO 20:PRINT#-2,I,I*I:NEXT\n30 LLIST\nRUN");
+                Expect(window.ShowPaper() is not null, "a machine with a printer shows its paper");
+                Until(() => window.ShowPaper()?.View.HeadAt > 340, "the head goes down the sheet as the program prints");
+            }),
+            ("10r4-paper", () =>
+            {
+                PaperWindow? paper = window.ShowPaper();
+                Expect(paper?.View is { HasInk: true, SheetCount: 1 }, "what is printed is on the first sheet");
+                if (paper is not null) { SavePicture(paper, Path.Join(folder, "10r4-paper-window.png")); }
+            }),
             ("11-trs80", () =>
             {
                 window.CloseOverlays();
                 window.ShowView(PaneView.Machine);
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Dark; }
+                PaperWindow? paper = window.ShowPaper();
                 session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")));
+                Expect(paper is { IsVisible: false }, "the paper's window closes with its machine");
                 session.Start();
             }),
 

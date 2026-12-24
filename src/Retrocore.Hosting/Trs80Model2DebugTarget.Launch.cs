@@ -72,6 +72,9 @@ internal sealed partial class Trs80Model2DebugTarget
             Path.Join(sdk, "Model2CharacterGenerator.asm")).Sections[0].Bytes.ToArray();
 
         Trs80Model2Machine machine = new(configuration, new(bootRom, characters));
+
+        // Its software ends lines with a carriage return alone.
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80Model2DebugTarget target = new(machine)
         {
             BootRomImage = bootRom,

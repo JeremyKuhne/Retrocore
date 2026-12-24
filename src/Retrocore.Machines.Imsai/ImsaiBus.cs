@@ -194,7 +194,7 @@ public sealed class ImsaiBus : IS100Bus
         if (Sio is { } sio && sio.Answers(number)) { return sio.Read(number); }
         if (Mio is { } mio && mio.Answers(number)) { return mio.Read(number); }
         if (number == ImsaiMemoryProtection.Port && Protection is { } protection) { return protection.Read(); }
-        if (number == ImsaiLinePrinter.Port && Printer is not null) { return ImsaiLinePrinter.Status; }
+        if (number == ImsaiLinePrinter.Port && Printer is { } printer) { return printer.Status; }
         return number == FrontPanelPort ? FrontPanel.HighSwitches : (byte)0xFF;
     }
 
@@ -204,7 +204,7 @@ public sealed class ImsaiBus : IS100Bus
         if (Sio is { } sio && sio.Answers(port)) { return sio.Peek(port); }
         if (Mio is { } mio && mio.Answers(port)) { return mio.Peek(port); }
         if (port == ImsaiMemoryProtection.Port && Protection is { } protection) { return protection.Peek(); }
-        if (port == ImsaiLinePrinter.Port && Printer is not null) { return ImsaiLinePrinter.Status; }
+        if (port == ImsaiLinePrinter.Port && Printer is { } printer) { return printer.Status; }
         return port == FrontPanelPort ? FrontPanel.HighSwitches : (byte)0xFF;
     }
 
@@ -250,6 +250,7 @@ public sealed class ImsaiBus : IS100Bus
         Sio?.Tick();
         Mio?.Tick();
         Vio?.Tick();
+        Printer?.Tick();
         Terminal.Tick();
     }
 

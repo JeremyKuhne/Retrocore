@@ -92,7 +92,7 @@ internal sealed partial class Trs80DebugTarget
         byte[] characters = dumpedCharacters ?? Image(Trs80SdkModules.AssembleCharacterGenerator(
             Path.Join(sdk, kit ? "CharacterGeneratorKit.asm" : "CharacterGenerator.asm")));
 
-        if (!expansion && args.String("printer") is not (null or "none"))
+        if (!expansion && LaunchPrinter.IsWanted(args))
         {
             throw new ArgumentException("A printer needs the Expansion Interface, whose port it is on.");
         }

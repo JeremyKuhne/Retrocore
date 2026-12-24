@@ -212,6 +212,8 @@ internal sealed partial class AtariDebugTarget
             machine.Bus.SetSelfTestJumper(jumper);
         }
 
+        // The 850 has the printer's carriage return end a line.
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort.Port, feedsAfterReturn: true);
         AtariDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,

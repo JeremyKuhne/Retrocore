@@ -17,6 +17,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -41,6 +42,7 @@ internal sealed class MainWindow : Window
     private readonly DockPanel _root = new();
     private MediaWindow? _media;
     private FrontPanelWindow? _frontPanel;
+    private PaperWindow? _paper;
 
     // The machine file the joystick on the keys was turned on for.
     private string? _joystickFor;
@@ -242,6 +244,7 @@ internal sealed class MainWindow : Window
         {
             _media?.Close();
             _frontPanel?.Close();
+            _paper?.Close();
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
@@ -327,6 +330,7 @@ internal sealed class MainWindow : Window
             UpdateTitle();
             Refresh();
             FollowFrontPanel();
+            FollowPaper();
         };
 
         ApplyZoom();
@@ -639,6 +643,43 @@ internal sealed class MainWindow : Window
     {
         if (_frontPanel is not { } window || window.Host == _session.Host) { return; }
         if (_session.Host.FrontPanel is { } layout) { window.Show(_session.Host, layout); }
+        else { window.Close(); }
+    }
+
+    /// <summary>
+    ///  Opens the window of the paper in the machine's printer, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a printer that has pages.</returns>
+    internal PaperWindow? ShowPaper()
+    {
+        if (_paper is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (Paper() is not { } paper) { return null; }
+        PaperWindow window = _paper = new(_session.Host, paper.Watch, paper.Name);
+        window.Closed += (_, _) => _paper = null;
+        window.Show();
+        return window;
+    }
+
+    // Starts to look at the paper in the machine's printer, if it has one that has pages.
+    private (PaperWatch Watch, string Name)? Paper()
+    {
+        if (_session.Host.PagePrinter is not { Job: PrinterJob job } printer) { return null; }
+        PaperWatch? watch = null;
+        _session.Host.WhilePaused(() => watch = job.Watch());
+        return watch is null ? null : (watch, printer.Info.Name);
+    }
+
+    // The paper's window shows the session's machine's, or closes when that has none.
+    private void FollowPaper()
+    {
+        if (_paper is not { } window || window.Host == _session.Host) { return; }
+        if (Paper() is { } paper) { window.Show(_session.Host, paper.Watch, paper.Name); }
         else { window.Close(); }
     }
 

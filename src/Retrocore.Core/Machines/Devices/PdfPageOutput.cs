@@ -16,6 +16,17 @@ public sealed class PdfPageOutput(OutputDevice device)
     private bool HasFailed => device.Media is { Warning: not null };
 
     /// <summary>
+    ///  Adds a dot matrix printer's sheet as a page.
+    /// </summary>
+    /// <param name="sheet">The sheet.</param>
+    public void AddSheet(PrintedSheet sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        PaperFormat format = sheet.Format;
+        AddPage(sheet.Draw(), format.Width, format.Height, format.WidthPoints, format.HeightPoints);
+    }
+
+    /// <summary>
     ///  Adds a page.
     /// </summary>
     /// <param name="image">The page's dots, as <see cref="PdfPageWriter.WritePage"/> takes them.</param>

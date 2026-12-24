@@ -67,6 +67,28 @@ public class Trs80RomTests
     }
 
     /// <summary>
+    ///  LPRINT waits while the printer is busy, so a slow one gets every character.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoWaitsForThePrinter()
+    {
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
+        SlowPrinter printer = new(Trs80Timing.ClockHertz / 20);
+        machine.Bus.PrinterPort.Connect(printer);
+        Run(machine, seconds: 1);
+        Type(machine, "\r");
+        Run(machine, seconds: 3);
+        Type(machine, "LPRINT \"SLOW BUT SURE\":PRINT 6*7\r");
+        Run(machine, seconds: 0.5);
+        Screen(machine).Should().NotContain(" 42 ", "it is still printing");
+        Run(machine, seconds: 1);
+        Screen(machine).Should().Contain(" 42 ");
+        printer.Characters.Should().Equal("SLOW BUT SURE\r"u8.ToArray());
+        printer.Lost.Should().Be(0);
+    }
+
+    /// <summary>
     ///  Level II saves a program to tape with CSAVE, and CLOAD reads it back after NEW.
     /// </summary>
     [TestMethod]

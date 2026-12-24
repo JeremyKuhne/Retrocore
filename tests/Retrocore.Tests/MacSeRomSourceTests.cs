@@ -235,8 +235,12 @@ public sealed class MacSeRomSourceTests
         return new(machine, MacRomSources.Assembled(id), names.ToDictionary(name => name, name => withoutStack.Contains(name) ? 6 : 7));
     }
 
-    // Steps until the ROM goes to the program of a disk.
-    private static void RunToProgram(MacintoshMachine machine, MacRomContractChecker checker)
+    /// <summary>
+    ///  Steps until the ROM goes to the program of a disk.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="checker">What runs it.</param>
+    internal static void RunToProgram(MacintoshMachine machine, MacRomContractChecker checker)
     {
         const uint RomStart = 0x40_0000;
         ulong limit = machine.Clock + 60UL * MacintoshMachine.ClocksPerSecond;
@@ -411,7 +415,7 @@ public sealed class MacSeRomSourceTests
     /// <summary>
     ///  The routines that only the Macintosh Classic's ROM has keep what they say: opening its drivers, the
     ///  brightness, the disk in the ROM, which only a dump has, and the digest of a server's program. The start from a
-    ///  server gets as far as AppleTalk, which waits for the packets that the serial chip here doesn't send.
+    ///  server is followed to AppleTalk; <see cref="MacLocalTalkTests"/> has the rest.
     /// </summary>
     [TestMethod]
     public void ClassicDriversKeepWhatTheirSourceSays()
@@ -552,9 +556,12 @@ public sealed class MacSeRomSourceTests
         return machine;
     }
 
-    // A disk that the ROM starts from: it reads the first two blocks, and goes to the second word, BRA to itself, for a
-    // version of $44. A sector near the end has $5A for the disk driver's calls.
-    private static DiskCopyImage LoopDisk()
+    /// <summary>
+    ///  Makes a disk that the ROM starts from: it reads the first two blocks, and goes to the second word, BRA to
+    ///  itself, for a version of $44. A sector near the end has $5A for the disk driver's calls.
+    /// </summary>
+    /// <returns>The disk.</returns>
+    internal static DiskCopyImage LoopDisk()
     {
         byte[] data = new byte[1600 * DiskCopyImage.SectorSize];
         ((byte[])[0x4C, 0x4B, 0x60, 0xFE, 0, 0, 0x44]).CopyTo(data, 0);

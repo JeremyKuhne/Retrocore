@@ -628,6 +628,7 @@ internal sealed partial class MacDebugTarget
                     "Printer",
                     "None",
                     "The launch's imageWriter option connects an ImageWriter to the printer port."),
+            LocalTalkRow(),
             new(
                 "parameterMemory",
                 "Parameter memory",

@@ -277,8 +277,8 @@ What it reuses:
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
   `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `hd20Disks`, `disks`, `externalDrive`,
-  `upperDrive`, `parameterMemory`, `time`, `imageWriter` and `sound` options, breakpoints and the call stack in the ROM
-  and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+  `upperDrive`, `parameterMemory`, `time`, `imageWriter`, `localTalk` and `sound` options, breakpoints and the call
+  stack in the ROM and RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
 - **The Hard Disk 20** (phase 8): `MacHardDisk20`, on the external drive port of all but the 128K, with others and the
   floppy drive after it, from [16] and the driver in the Plus's ROM. The Finder initializes it, the 512K enhanced, the
   Plus and the SE start from it, and the 512K does with Apple's startup disk, whose test of the drive it passes
@@ -331,6 +331,11 @@ What it reuses:
   the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
   writes and deletes among them is right too (`MacVolumeChangeTests`). A new disk has the same tables as the Systems'
   own Disk Initialization Package writes.
+- **LocalTalk** (phase 8): the SCC's SDLC mode in `Scc8530`, from Zilog's manual, and `LocalTalkBox`, which other
+  machines can use, on the printer port, with a cable over UDP in LToUDP's format (`LocalTalkUdpCable`). The `.MPP`
+  drivers in the ROMs of the Plus, the SE and the Classic open, two that want the same node number get their own, and
+  they find each other's names. The Classic's ROM starts from a server that the tests have (`Scc8530SdlcTests`,
+  `LocalTalkBoxTests`, `MacLocalTalkTests`).
 - **The ImageWriter** (phase 6): `ImageWriter`, a chip-level device of `Retrocore.Machines.Chips` that other machines
   can use, from Apple's *ImageWriter User's Manual, Part I: Reference* [36]: its commands, its speed, its handshake, and
   its characters read dot by dot from appendix D. MacWrite of 1984 prints on it in each quality, and so does the
@@ -485,7 +490,7 @@ progress above), and with a switch the Plus's revisions 1 and 2, which a launch 
 
 ### 8. Later
 
-- LocalTalk and AppleTalk on the SCC, and the 68000 processor-direct slot's cards.
+- The 68000 processor-direct slot's cards.
 - The gate that keeps the read data of a 699-0326 drive, an 800K one, back while /PWM pulses [13 3.4.9]: only software
   that drives it as a 400K one would see it.
 - The keyboards' 8021 firmware on an MCS-48 core, if the protocol model ever falls short.

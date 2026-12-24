@@ -91,7 +91,7 @@ ROM 03:
 
 ## Not checked
 
-The emulator's serial chip has no SDLC frames, so it sends the bytes of a packet, but receives none. What follows a
+The serial chip sends and receives packets, but the emulator's IIgs has no LocalTalk box yet to bring any. What follows a
 packet's first byte has not run: `HandleLinkInterrupt`, `StorePacket` and `ReadLine`. The tests put packets where that
 code would. Nor have the start of the machine from a server, `StartFromNetwork`, `RemoveProt`, in `DetachProtocol`, and
 ROM 03's `GiveInterruptPackets`; `ReadBuffer` and `AttachProt` ran only as the firmware's own calls use them.

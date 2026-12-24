@@ -3,12 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Retrocore.Machines.Alto;
-using Touki;
 
 namespace Retrocore.Hosting;
 
@@ -40,7 +38,7 @@ namespace Retrocore.Hosting;
 ///   next packet is dropped. A later one is taken as a packet sent twice, which the Alto's protocols allow for.
 ///  </para>
 /// </remarks>
-internal sealed class AltoUdpEther : DisposableBase, IAltoEther
+internal sealed class AltoUdpEther : UdpCable<ushort[]>, IAltoEther
 {
     /// <summary>
     ///  The local network's UDP port.
@@ -52,11 +50,6 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     /// </summary>
     internal const int ComputerPort = 42425;
 
-    // The most packets kept for a machine that isn't taking them, such as one the debugger has stopped.
-    private const int MostWaiting = 64;
-
-    private const int RetryMilliseconds = 100;
-
     // The most senders remembered, which only something other than Altos would reach.
     private const int MostSenders = 256;
 
@@ -65,7 +58,6 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     // How many of the last datagrams sent are kept, to know them when they come back.
     private const int MostSent = 256;
 
-    private readonly Socket _socket;
     private readonly IPEndPoint[] _destinations;
 
     // The last datagrams sent, which the machine adds to and the listener looks in.
@@ -74,8 +66,6 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
 
     // Each sender's last datagram taken, by its port and host address, and the address it came from.
     private readonly Dictionary<(int Port, byte Host), (IPAddress Address, byte[] Datagram)> _lastTaken = [];
-    private readonly ConcurrentQueue<ushort[]> _waiting = [];
-    private readonly CancellationTokenSource _closing = new();
 
     /// <summary>
     ///  Connects to a cable.
@@ -86,36 +76,28 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     /// <exception cref="SocketException">The port can't be opened.</exception>
     /// <exception cref="NetworkInformationException">The computer's networks can't be listed.</exception>
     internal AltoUdpEther(bool network)
+        : base(network ? NetworkPort : ComputerPort)
     {
-        int port = network ? NetworkPort : ComputerPort;
-        _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         try
         {
-            _socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
-            _socket.Bind(new IPEndPoint(IPAddress.Any, port));
             if (network)
             {
-                _socket.EnableBroadcast = true;
-                _destinations = [.. Broadcasts().Select(address => new IPEndPoint(address, port))];
+                Socket.EnableBroadcast = true;
+                _destinations = [.. Broadcasts().Select(address => new IPEndPoint(address, NetworkPort))];
             }
             else
             {
-                MulticastOption group = new(s_computerGroup, IPAddress.Loopback);
-                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, group);
-                byte[] loopback = IPAddress.Loopback.GetAddressBytes();
-                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, loopback);
-                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 0);
-                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastLoopback, optionValue: true);
-                _destinations = [new(s_computerGroup, port)];
+                JoinOnThisComputer(s_computerGroup);
+                _destinations = [new(s_computerGroup, ComputerPort)];
             }
         }
         catch
         {
-            _socket.Dispose();
+            Dispose();
             throw;
         }
 
-        _ = ListenAsync();
+        Listen();
     }
 
     /// <inheritdoc/>
@@ -139,29 +121,13 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
 
         foreach (IPEndPoint destination in _destinations)
         {
-            try
-            {
-                _socket.SendTo(datagram, destination);
-            }
-            catch (Exception e) when (e is SocketException or ObjectDisposedException)
-            {
-            }
+            SendTo(datagram, destination);
         }
     }
 
     /// <inheritdoc/>
-    public ushort[]? Receive() => _waiting.TryDequeue(out ushort[]? packet) ? packet : null;
-
-    /// <inheritdoc/>
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _closing.Cancel();
-            _socket.Dispose();
-            _closing.Dispose();
-        }
-    }
+    protected override ushort[]? Take(IPEndPoint from, ReadOnlySpan<byte> datagram) =>
+        !IsOwn(datagram) && Decode(datagram) is { } packet && !IsCopy(from, datagram) ? packet : null;
 
     /// <summary>
     ///  Makes a packet's datagram.
@@ -238,25 +204,13 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
     private static HashSet<IPAddress> Broadcasts()
     {
         HashSet<IPAddress> broadcasts = [];
-        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (UnicastIPAddressInformation address in Networks())
         {
-            if (adapter.OperationalStatus != OperationalStatus.Up
-                || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-            {
-                continue;
-            }
-
-            foreach (UnicastIPAddressInformation address in adapter.GetIPProperties().UnicastAddresses)
-            {
-                if (address.Address.AddressFamily == AddressFamily.InterNetwork)
-                {
-                    uint mask = BinaryPrimitives.ReadUInt32BigEndian(address.IPv4Mask.GetAddressBytes());
-                    uint host = BinaryPrimitives.ReadUInt32BigEndian(address.Address.GetAddressBytes());
-                    byte[] broadcast = new byte[4];
-                    BinaryPrimitives.WriteUInt32BigEndian(broadcast, host | ~mask);
-                    broadcasts.Add(new IPAddress(broadcast));
-                }
-            }
+            uint mask = BinaryPrimitives.ReadUInt32BigEndian(address.IPv4Mask.GetAddressBytes());
+            uint host = BinaryPrimitives.ReadUInt32BigEndian(address.Address.GetAddressBytes());
+            byte[] broadcast = new byte[4];
+            BinaryPrimitives.WriteUInt32BigEndian(broadcast, host | ~mask);
+            broadcasts.Add(new IPAddress(broadcast));
         }
 
         return broadcasts;
@@ -277,41 +231,5 @@ internal sealed class AltoUdpEther : DisposableBase, IAltoEther
         }
 
         return false;
-    }
-
-    private async Task ListenAsync()
-    {
-        CancellationToken closing = _closing.Token;
-        byte[] datagram = new byte[ushort.MaxValue];
-        IPEndPoint any = new(IPAddress.Any, 0);
-        while (!closing.IsCancellationRequested)
-        {
-            try
-            {
-                ValueTask<SocketReceiveFromResult> next = _socket.ReceiveFromAsync(datagram, any, closing);
-                SocketReceiveFromResult result = await next.ConfigureAwait(continueOnCapturedContext: false);
-                if (result.RemoteEndPoint is IPEndPoint from
-                    && !IsOwn(datagram.AsSpan(0, result.ReceivedBytes))
-                    && Decode(datagram.AsSpan(0, result.ReceivedBytes)) is { } packet
-                    && !IsCopy(from, datagram.AsSpan(0, result.ReceivedBytes))
-                    && _waiting.Count < MostWaiting)
-                {
-                    _waiting.Enqueue(packet);
-                }
-
-                continue;
-            }
-            catch (SocketException)
-            {
-                // That datagram is lost; the next can still come.
-            }
-            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
-            {
-                return;
-            }
-
-            // After a failure, wait, in case it lasts.
-            await Task.Delay(RetryMilliseconds, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-        }
     }
 }

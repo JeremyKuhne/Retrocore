@@ -182,8 +182,11 @@ to a new file.
   says them, as in `'TEXT ttxt'`, or the type alone, which gives a new file `????` for its creator. A file that is
   replaced keeps its resource fork, type and creator unless a MacBinary file, `--type` or `--text` gives others, and the
   date it was made. A file goes in one piece where there is room for that, and else in several. A volume is not changed
-  when its software lock is set, an MFS volume's count of files is wrong, or two files have the same block. The tags of
-  a DiskCopy image, which only programs that rescue files read, are kept as they were.
+  when its software lock is set, an MFS volume's count of files is wrong, or two files have the same block. The 12
+  bytes of tags that each block of a DiskCopy image has, which programs that rescue files read, are written for the
+  blocks that change as Apple's ROMs write them: the file's number, the fork, the block's place in it, and the time
+  on MFS or the volume's count of writes on HFS. A deleted file's blocks keep theirs, and an image without tags stays
+  without them.
 - On a TI-99/4A disk a name is up to 10 characters, none a space or a period, and keeps its case. `--type` is `PROGRAM`,
   or what kind of records the file has, as the TI's Disk Manager shows it: `DIS/VAR 80`, or `DV80` in short, with `DIS`
   or `INT`, `FIX` or `VAR`, and a record's length. A new file is `PROGRAM` unless something says otherwise, and one that

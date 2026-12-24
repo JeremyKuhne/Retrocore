@@ -450,7 +450,8 @@ public partial class MacVolumeChangeTests
         byte[] copy = DiskCopyImage.Create("Disk", volume, tags, 0x02).ToImage();
         copy = Open(copy, "dc42").Write("New", [1, 2, 3]);
         DiskCopyImage changed = DiskCopyImage.Load(copy);
-        changed.Tags.ToArray().Should().Equal(tags);
+        changed.Tags[..24].SequenceEqual(tags.AsSpan(0, 24)).Should().BeTrue("nothing has the two blocks that a disk starts from");
+        changed.Tags.SequenceEqual(tags).Should().BeFalse();
         CheckHfs(changed.Data.ToArray());
         Open(copy, "dc42").Read("New").Should().Equal(1, 2, 3);
 

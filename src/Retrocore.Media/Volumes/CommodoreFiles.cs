@@ -267,7 +267,12 @@ internal sealed class CommodoreFiles(
         _ => throw new ArgumentException($"A new file on a Commodore disk is PRG, SEQ or USR, not '{type}'.", nameof(type))
     };
 
-    private static CbmDosFileType KindOf(ReadOnlySpan<byte> contents)
+    /// <summary>
+    ///  Gets the type of a file that says none: sequential when its contents are text, or else a program.
+    /// </summary>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The type.</returns>
+    internal static CbmDosFileType KindOf(ReadOnlySpan<byte> contents)
     {
         foreach (byte value in contents)
         {

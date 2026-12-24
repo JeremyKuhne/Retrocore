@@ -57,7 +57,11 @@ public static class TapFormat
     /// </summary>
     public const int LongestPulse = 0xFF_FFFF;
 
-    private const int HeaderLength = 20;
+    /// <summary>
+    ///  The bytes before an image's pulses.
+    /// </summary>
+    internal const int HeaderLength = 20;
+
     private static ReadOnlySpan<byte> Signature => "C64-TAPE-RAW"u8;
 
     /// <summary>
@@ -96,11 +100,26 @@ public static class TapFormat
                 $"The TAP image says it holds {declared} bytes of pulses, but only {image.Length - HeaderLength} follow its header.");
         }
 
-        ReadOnlySpan<byte> data = image.Slice(HeaderLength, (int)declared);
+        (List<int> pulses, _) = Pulses(image.Slice(HeaderLength, (int)declared), version, clock);
+        return new(pulses);
+    }
+
+    /// <summary>
+    ///  Reads the pulses of an image's data, with where each one's bytes start.
+    /// </summary>
+    /// <param name="data">The data.</param>
+    /// <param name="version">The image's version, 0 or 1.</param>
+    /// <param name="clock">The clock that its header names, in hertz.</param>
+    /// <returns>The pulses in microseconds, and their places, with the data's end after them.</returns>
+    /// <exception cref="InvalidDataException">The data ends inside a pulse.</exception>
+    internal static (List<int> Pulses, List<int> Places) Pulses(ReadOnlySpan<byte> data, byte version, double clock)
+    {
         List<int> pulses = [];
+        List<int> places = [];
         for (int i = 0; i < data.Length; i++)
         {
             long cycles;
+            int place = i;
             if (data[i] != 0)
             {
                 cycles = data[i] * 8;
@@ -122,9 +141,11 @@ public static class TapFormat
             }
 
             pulses.Add(Math.Max(1, Microseconds(cycles, clock)));
+            places.Add(place);
         }
 
-        return new(pulses);
+        places.Add(data.Length);
+        return (pulses, places);
     }
 
     /// <summary>

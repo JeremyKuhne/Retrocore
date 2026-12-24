@@ -40,6 +40,11 @@ internal sealed record FormatTarget(
     internal static FormatTarget Of(byte[] image, string? extension)
     {
         IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(image, extension);
+        if (readings.Any(reading => reading.Volumes.Any(volume => volume is ITapeVolume)))
+        {
+            throw new InvalidDataException("The image is a tape's, which has no format. Delete its files, or make a new one.");
+        }
+
         RawDisk disk = RawDisk.Open(image, extension, readings[0]);
         string format = disk.Format;
         IMediaVolume[] volumes = [.. readings.SelectMany(reading => reading.Volumes)];

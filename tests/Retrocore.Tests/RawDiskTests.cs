@@ -137,6 +137,60 @@ public sealed class RawDiskTests
     }
 
     /// <summary>
+    ///  A sector that an image's error code marks damaged is good once it is written.
+    /// </summary>
+    [TestMethod]
+    public void WritingAMarkedSectorClearsItsCode()
+    {
+        byte[] codes = new byte[683];
+        Array.Fill(codes, (byte)1);
+        codes[21] = 5;
+        RawDisk disk = RawDisk.Open([.. NewImage.Create(Kind("commodore"), ".d64"), .. codes], ".d64");
+        disk.Sectors.Single(sector => sector.Problem is not null).Address.Should().Be("2/0");
+        byte[] mended = disk.WriteSector(21, disk.ReadSector(21));
+        RawDisk.Open(mended, ".d64").Sectors[21].Problem.Should().BeNull();
+        mended.AsSpan(174848).ToArray().Should().OnlyContain(code => code == 1);
+    }
+
+    /// <summary>
+    ///  Zeros are written on a sector that did not read, though it has none to compare them with.
+    /// </summary>
+    /// <param name="id">The kind of disk.</param>
+    /// <param name="extension">The image's extension.</param>
+    [TestMethod]
+    [DataRow("dos33", ".woz")]
+    [DataRow("commodore", ".g64")]
+    public void WritesZerosOnASectorThatDoesNotRead(string id, string extension)
+    {
+        byte[] image = NewImage.Create(Kind(id), extension);
+        RawDisk whole = RawDisk.Open(image, extension);
+
+        // A changed sector tells where its data is on the track. One wrong bit there spoils it.
+        byte[] other = whole.WriteSector(3, Filled(256, 0x55));
+        int at = Enumerable.Range(0x100, image.Length - 0x100).First(place => image[place] != other[place]);
+        image[at + 100] ^= 0x10;
+
+        // A WOZ with a checksum of zero has none to check.
+        if (extension == ".woz") { image.AsSpan(8, 4).Clear(); }
+        RawDisk bad = RawDisk.Open(image, extension);
+        bad.Sectors[3].HasData.Should().BeFalse();
+        RawDisk mended = RawDisk.Open(bad.WriteSector(3, new byte[256]), extension);
+        mended.Sectors[3].HasData.Should().BeTrue();
+        mended.ReadSector(3).Should().Equal(new byte[256]);
+    }
+
+    /// <summary>
+    ///  Images in formats that no kind of disk is made in are not formatted.
+    /// </summary>
+    [TestMethod]
+    public void DoesNotFormatWhatItDoesNotMake()
+    {
+        byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 1, 0, 0, .. NewImage.Create(Kind("rsdos"), ".dsk")];
+        ImageFormatter.Kinds(vdk, ".vdk").Should().BeEmpty();
+        ImageFormatter.Kinds(G64Format.Write(new CommodoreDisk(), both: true), ".g71").Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  Writing all of a sector with a bad checksum makes it a good one, in each format that keeps such sectors.
     /// </summary>
     /// <param name="extension">The image's extension.</param>

@@ -12,7 +12,8 @@ namespace Retrocore.Media.Volumes;
 /// <remarks>
 ///  <para>
 ///   The disk is made as <see cref="NewImage"/> makes a new one, and everything that was on it is gone. A disk keeps its
-///   size, as a drive's does. One that holds more or less than the system's usual disk is refused, and so is a locked one.
+///   size, as a drive's does. A system that has no disk of the size, or of the image's format, is refused, and so is a
+///   locked image.
 ///  </para>
 /// </remarks>
 public static class ImageFormatter

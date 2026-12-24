@@ -21,6 +21,12 @@ internal sealed record FormatTarget(
     IReadOnlyList<string> Systems,
     IReadOnlyList<string> Names)
 {
+    // The formats with something around the sectors.
+    private static readonly string[] s_containers =
+    [
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX"
+    ];
+
     /// <summary>
     ///  Reads what an image is.
     /// </summary>
@@ -36,7 +42,7 @@ internal sealed record FormatTarget(
         IMediaVolume[] volumes = [.. readings.SelectMany(reading => reading.Volumes)];
         return new(
             $".{(extension ?? "").TrimStart('.').ToLowerInvariant()}",
-            format is "DMK" or "JV3" or "IMD" or "2MG" or "WOZ" or "MSA" or "DiskCopy 4.2" or "G64" or "ATR" or "ATX" or "TD0" or "A2R" or "STX" ? format : "",
+            s_containers.Contains(format) ? format : "",
             disk.Sectors.Count == 0 ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
             [.. volumes.Select(volume => volume.Name)]);

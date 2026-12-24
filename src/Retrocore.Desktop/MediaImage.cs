@@ -15,8 +15,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest blank disk made is a Macintosh's of 256 MB. A larger image isn't opened.
-    private const long Longest = 256 * 1024 * 1024;
+    // The largest blank disk made is of 256 MB, and a 2MG image has a header too. A larger image isn't opened.
+    private const long Longest = (256 * 1024 * 1024) + 64;
 
     private static readonly HashSet<string> s_extensions =
     [

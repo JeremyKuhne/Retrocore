@@ -10,12 +10,13 @@ TI-99/4A and Portable Disk Drive disks, on the TRS-80 systems' and on ProDOS and
 still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of most of
 these are made, and the systems start from them or use them, images are converted between formats, and text and BASIC
 between systems as they are copied. Changes that are not saved outlive a window that stops. The disk or tape in a
-running machine's drive is changed beside it, and swapped for the changed one on Save. The sectors of any disk are read
-and written, and disks formatted, from the command line and in the window, not yet in VS Code. VS Code's Disk Images view opens
-images, copies files in, out and between them, and edits text, BASIC and bytes as documents. What reads, the commands and the
-window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and
-tape images. It moves files between images and the local file system, converts them on the way, and edits text, BASIC
-and binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
+running machine's drive is changed beside it, and swapped for the changed one on Save. Sectors are read and written
+whatever system a disk has, and disks formatted, from the command line and in the window, not yet in VS Code. VS Code's
+Disk Images view opens images, copies files in, out and between them, and edits text, BASIC and bytes as documents. What
+reads, the commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer
+for disk, hard disk and tape images. It moves files between images and the local file system, converts them on the way,
+and edits text, BASIC and binary files in place. It is built on the [media library](Media.md), whose explorers this plan
+replaces.
 
 ## What it does
 

@@ -154,7 +154,7 @@ internal sealed class DiskMapPanel : DockPanel
 
         string name = _map.NameOf(View.Selected);
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        string edits = _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
+        string edits = _volume is RawDisk raw && !(raw.CanWrite && raw.Sectors[View.Selected].HasData) ? "" : "  ·  Enter edits it";
         _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {

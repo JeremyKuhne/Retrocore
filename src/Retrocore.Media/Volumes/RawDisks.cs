@@ -164,6 +164,17 @@ internal static class RawDisks
         Func<byte[], byte[]>? save,
         string unit = "sector")
     {
+        return Flat(format, data, places, save is null ? null : (_, changed, _) => save(changed), unit);
+    }
+
+    // As above, where the image is patched from the bytes before and after, with the changed sector's place in them.
+    private static RawDisk Flat(
+        string format,
+        byte[] data,
+        IEnumerable<(RawSector Sector, int Offset)> places,
+        Func<byte[], byte[], int, byte[]>? save,
+        string unit = "sector")
+    {
         (RawSector Sector, int Offset)[] all = [.. places.Where(place => place.Offset + place.Sector.Size <= data.Length)];
         return new(
             format,
@@ -174,9 +185,19 @@ internal static class RawDisks
 
         byte[] Write(int index, byte[] contents)
         {
+            (RawSector sector, int offset) = all[index];
             byte[] changed = [.. data];
-            contents.CopyTo(changed, all[index].Offset);
-            return save(changed);
+            contents.CopyTo(changed, offset);
+
+            // What stands for a sector that did not read is not its bytes, so it differs from any that are written.
+            byte[] before = data;
+            if (!sector.HasData)
+            {
+                before = [.. data];
+                for (int at = 0; at < contents.Length; at++) { before[offset + at] = (byte)~contents[at]; }
+            }
+
+            return save(before, changed, offset);
         }
     }
 
@@ -222,7 +243,7 @@ internal static class RawDisks
             Tracks(read.Tracks, perTrack, DosDisk.SectorSize)
                 .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
-            isThirteen ? null : changed => WozSectors.Replace(image, read.Bytes, changed));
+            isThirteen ? null : (before, changed, _) => WozSectors.Replace(image, before, changed));
     }
 
     // Notes a sector that did not read.
@@ -246,7 +267,15 @@ internal static class RawDisks
             format,
             image,
             CommodoreSectors(dos, sides).Select(place => (Coded(place.Sector, place.Offset / GcrLayout.SectorSize), place.Offset)),
-            changed => changed);
+            Mend);
+
+        // A sector that is written is good, whatever its code said.
+        byte[] Mend(byte[] before, byte[] changed, int offset)
+        {
+            int index = offset / GcrLayout.SectorSize;
+            if (index < codes.Length && codes[index] > 1) { changed[length + index] = 1; }
+            return changed;
+        }
 
         RawSector Coded(RawSector sector, int index)
         {
@@ -258,14 +287,16 @@ internal static class RawDisks
     private static RawDisk G64(byte[] image)
     {
         (byte[] sectors, IReadOnlyList<string> unreadable) = D64Format.Write(G64Format.Read(image));
-        return Flat("G64", sectors, Gcr(unreadable, sides: 1), changed => G64Format.WithSectors(image, sectors, changed));
+        return Flat("G64", sectors, Gcr(unreadable, sides: 1), (before, changed, _) => G64Format.WithSectors(image, before, changed));
     }
 
     private static RawDisk G71(byte[] image)
     {
         CommodoreDisk disk = G64Format.Read(image);
         (byte[] sectors, IReadOnlyList<string> unreadable) = D71Format.Write(disk);
-        return Flat("G71", sectors, Gcr(unreadable, disk.Back is { HasWriting: true } ? 2 : 1), save: null);
+        int sides = disk.Back is { HasWriting: true } ? 2 : 1;
+        Func<byte[], byte[]>? save = null;
+        return Flat("G71", sectors, Gcr(unreadable, sides), save);
     }
 
     // The sectors of tracks that have any that reads.

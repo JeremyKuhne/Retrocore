@@ -80,6 +80,8 @@ Copied maze.bin, 300 bytes, to MAZE.
 
 | Command | Does |
 | --- | --- |
+| `media write <image> <sector> <file>` | Writes a file's bytes in a [sector](#sectors) |
+| `media format <image> [kind] [name]` | Makes an [empty disk](#formatting-a-disk) of an image |
 | `media put <image> <file> [name]` | Copies a file onto the image |
 | `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
@@ -87,9 +89,9 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 | `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST or Macintosh HFS volume |
 
-[Sectors](#sectors) can be written on any disk too, and a disk [formatted](#formatting-a-disk).
+[Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
-They change the files of these systems, and take `--volume` as `ls` does:
+The others change the files of these systems, and take `--volume` as `ls` does:
 
 | System | Images |
 | --- | --- |
@@ -303,11 +305,12 @@ Wrote vtoc.bin, 256 bytes, to track 17, sector 0.
 These work on every disk whose sectors read, whatever file system it has, or none. A sector is given as `track/sector`,
 as `track/side/sector` on a format that keeps the sides apart, or as one number on a disk of blocks. The numbers are
 the disk's own, so an Atari ST's sectors start at 1. `sectors` shows how each disk's are given, tracks that are alike on
-one line, and lists the sectors that did not read whole. Where a track has two sectors of one number, the
-second is `17/0#2`.
+one line, and lists the sectors that did not read whole. A track with no sector that reads is left
+out. Where a track has two sectors of one number, the second is `17/0#2`.
 
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
-Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written.
+Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
+and one that a D64's, D71's or D67's error codes mark damaged is good again.
 
 ATX, Teledisk, A2R and STX images, WOZ images with 13 sectors a track, and G71 images are only read.
 
@@ -391,9 +394,10 @@ WOZ
 ```
 
 `media format <image> [kind] [name]` makes an empty disk of an image, whose format and size stay. Without a kind it is
-the system that the disk has, and without a name the volume keeps its own. An unformatted disk needs the kind. The kinds
-are those of a new image whose format and size fit, and one that does not fit is refused with a list of those that do.
-`--system` copies a system as it does to a new image. A locked image is not formatted.
+the system that the disk has, and without a name the volume keeps its own, when a new disk of the kind takes it. An
+unformatted disk needs the kind. The kinds are those of a new image whose format and size fit, and one that does not fit
+is refused with a list of those that do. `--system` copies a system as it does to a new image. A locked image is not
+formatted.
 
 ## Another format
 

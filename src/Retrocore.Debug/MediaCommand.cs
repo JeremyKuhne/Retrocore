@@ -182,7 +182,7 @@ internal static class MediaCommand
         // Only view takes --hex and --code, only it and the copies --text, only find --contents, only put --type and --address, only new --size, only it
         // and format --system, and only convert the others.
         bool viewing = names is ["view", ..];
-        if ((size is not null && names is not ["new", _, _, ..]) || (system is not null && names is not ["new" or "format", _, _, ..]))
+        if ((size is not null && names is not ["new", _, _, ..]) || (system is not null && names is not (["new", _, _, ..] or ["format", _, ..])))
         {
             error.WriteLine(Usage);
             return 2;

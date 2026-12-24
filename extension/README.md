@@ -2275,8 +2275,9 @@ and Record names a `.pdf` file for the pages. Its row opens to its mode, line fe
 interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
-screens, and Record names the file for everything a printer would get. Its row opens to its
-four switches: 2 to 4 choose the kind of printer, and 1 sends seven bits.
+screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
+**FX-80** or **FX-850** on it, the file has the pages. Its row opens to its four switches, 2 to 4
+for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

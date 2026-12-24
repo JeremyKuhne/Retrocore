@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Devices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -85,10 +86,11 @@ internal sealed partial class Apple2gsDebugTarget
                 return;
             case GrapplerCards.Add when Slots.IsFree(slot):
                 GrapplerPrinter printer = GrapplerCards.Printer(args);
+                Action<ParallelPort>? connect = GrapplerCards.Connector(args);
                 byte[] grapplerRom = GrapplerCards.Dump(args)
                     ?? (_grapplerRom ??= SdkModules.GrapplerRom(SdkModules.AssembleGrappler()));
 
-                Slots.InstallGrappler(slot, grapplerRom, printer).SevenBits = args.Bool("sevenBits") ?? false;
+                Slots.InstallGrappler(slot, grapplerRom, printer, connect).SevenBits = args.Bool("sevenBits") ?? false;
                 break;
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2GrapplerCard grappler:
                 GrapplerCards.Set(grappler, args);
@@ -127,7 +129,7 @@ internal sealed partial class Apple2gsDebugTarget
                 SuperDriveCard => "addSuperDrive",
                 SuperSerialCards.Saved => SuperSerialCards.Add,
                 SuperSerialCards.SavedWithImageWriter => SuperSerialCards.AddWithImageWriter,
-                GrapplerCards.Saved => GrapplerCards.Add,
+                not null when GrapplerCards.Restored(card) is not null => GrapplerCards.Add,
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
                 EmptySlot or BlockControllerCard => "",
                 _ => null
@@ -145,7 +147,10 @@ internal sealed partial class Apple2gsDebugTarget
             string id = $"slot{slot}";
             if (current != EmptySlot) { HardwareAction(id, "removeCard", []); }
             if (action.Length == 0) { continue; }
-            HardwareAction(id, action, new JsonObject { ["sectors"] = card == DiskIICard + "13" ? 13 : 16 });
+            JsonObject args = GrapplerCards.Restored(card)
+                ?? new JsonObject { ["sectors"] = card == DiskIICard + "13" ? 13 : 16 };
+
+            HardwareAction(id, action, args);
         }
 
         return problems;
@@ -159,7 +164,7 @@ internal sealed partial class Apple2gsDebugTarget
         Apple2ProFileCard => ProFileCard,
         Apple2SuperDriveCard => SuperDriveCard,
         Apple2SuperSerialCard card => SuperSerialCards.SavedName(card),
-        Apple2GrapplerCard => GrapplerCards.Saved,
+        Apple2GrapplerCard card => GrapplerCards.SavedName(card),
         RetrocoreBlockController => BlockControllerCard,
         _ => $"{DiskIICard}{_diskSectors[slot]}"
     };

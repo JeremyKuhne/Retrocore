@@ -16,13 +16,21 @@ namespace Retrocore.Hosting;
 /// </summary>
 internal static class LaunchPrinter
 {
-    private const string PagesHeld =
+    /// <summary>
+    ///  What a row says of a connected printer's pages.
+    /// </summary>
+    internal const string PagesHeld =
         "Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.";
 
     /// <summary>
     ///  Gets the printers' names, for a message.
     /// </summary>
     internal static string Ids => Names(PrinterModel.All);
+
+    /// <summary>
+    ///  Gets the names of the printers for a Centronics port, for a message.
+    /// </summary>
+    internal static string ParallelIds => Names(PrinterModel.Parallel);
 
     /// <summary>
     ///  Gets whether a launch asks for a printer.
@@ -44,6 +52,30 @@ internal static class LaunchPrinter
         "printed" => true,
         _ => null
     };
+
+    /// <summary>
+    ///  Reads how a launch sets its printers up.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="feedsAfterReturn">
+    ///  Whether the computer leaves line feeds to the printer, whose switch for them is then on.
+    /// </param>
+    /// <returns>The switches.</returns>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static PrinterSwitches Switches(JsonObject args, bool feedsAfterReturn = false)
+    {
+        bool isInstant = (args.String("printerSpeed") ?? "real") switch
+        {
+            "real" => false,
+            "full" => true,
+            _ => throw new ArgumentException("printerSpeed must be real or full.")
+        };
+
+        bool keepsLines = KeepsLines(args.String("printerLayout"))
+            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
+
+        return new(feedsAfterReturn, isInstant, keepsLines);
+    }
 
     /// <summary>
     ///  Connects the printer that a launch asks for.
@@ -156,16 +188,7 @@ internal static class LaunchPrinter
         Func<PrinterModel, bool> canConnect,
         bool feedsAfterReturn = false)
     {
-        bool isInstant = (args.String("printerSpeed") ?? "real") switch
-        {
-            "real" => false,
-            "full" => true,
-            _ => throw new ArgumentException("printerSpeed must be real or full.")
-        };
-
-        bool keepsLines = KeepsLines(args.String("printerLayout"))
-            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
-
+        PrinterSwitches switches = Switches(args, feedsAfterReturn);
         string printer = args.String("printer") ?? "none";
         if (printer == "none") { return default; }
         if (PrinterModel.Find(printer) is not { } model || !canConnect(model))
@@ -173,7 +196,7 @@ internal static class LaunchPrinter
             throw new ArgumentException($"printer must be none, {Names([.. PrinterModel.All.Where(canConnect)])}.");
         }
 
-        return (model, new(feedsAfterReturn, isInstant, keepsLines));
+        return (model, switches);
     }
 
     private static string Names(IReadOnlyList<PrinterModel> models) =>

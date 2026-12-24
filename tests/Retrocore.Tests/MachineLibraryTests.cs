@@ -117,12 +117,15 @@ public sealed class MachineLibraryTests
         // The oldest's journal keeps a disk, so it waits and does not count: the eleventh lets none go, and the twelfth
         // lets the next oldest go.
         keeping.Add(ids[0]);
-        library.Create(new JsonObject
+        string tenth = Text(library.Create(new JsonObject
         {
             ["name"] = "Start 10",
             ["machine"] = "apple2-iiplus",
             ["recent"] = true,
-        });
+        })["id"]);
+
+        // The next is made within the clock's tick of it.
+        Directory.SetLastWriteTimeUtc(Path.Join(library.RecentFolder, tenth), DateTime.UtcNow.AddMinutes(-1));
 
         Assert.AreEqual(MachineLibrary.RecentCount + 1, Array(library.List([])["recent"]).Count);
         library.Create(new JsonObject
@@ -302,6 +305,114 @@ public sealed class MachineLibraryTests
         });
 
         Assert.AreEqual("Still running", (string?)described["description"]);
+    }
+
+    /// <summary>
+    ///  Adding a folder keeps the default listed, and takes the folder its Machines folder is in; another made the default
+    ///  gets the new machines; and one taken off the list keeps its files.
+    /// </summary>
+    [TestMethod]
+    public void DataFoldersAreAddedChosenAndRemoved()
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore");
+        string work = Path.Join(_root, "Work");
+        Directory.CreateDirectory(Path.Join(work, "Machines"));
+        string[] Listed() =>
+        [
+            .. Array(library.List([])["dataFolders"])
+                .Select(folder => $"{Text(folder?["path"])} {(bool?)folder?["default"]}")
+        ];
+
+        Assert.AreEqual(work, library.AddDataFolder(Path.Join(work, "Machines")));
+        library.AddDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{standard} True", $"{work} False" }, Listed());
+        Assert.IsFalse((bool?)library.List([])["dataFolders"]?[0]?["missing"], "the built-in folder is made with its first machine");
+
+        library.SetDefaultDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{work} True", $"{standard} False" }, Listed());
+        string made = Text(library.Create(new JsonObject { ["name"] = "Game", ["machine"] = "apple2-iiplus" })["path"]);
+        Assert.AreEqual(Path.Join(work, "Machines", "Game", "Game.machine.retrocore"), made);
+
+        library.SetDefaultDataFolder(standard);
+        library.RemoveDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"{standard} True" }, Listed());
+        Assert.IsTrue(File.Exists(made), "the folder's machines stay");
+    }
+
+    /// <summary>
+    ///  A folder's library of disks keeps its name when another folder becomes the default one, so the machines that name
+    ///  it still find their disks, and the new default's never takes it.
+    /// </summary>
+    [TestMethod]
+    public void LibrariesKeepTheirNamesWhenTheDefaultChanges()
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore", "Software");
+        string work = Path.Join(_root, "Work");
+        Directory.CreateDirectory(standard);
+        Directory.CreateDirectory(work);
+        string[] Named()
+        {
+            List<string> problems = [];
+            string[] named = [.. MediaLibrary.Find(Places, problems).Select(found => $"{found.Name} {found.Root}").Order(StringComparer.Ordinal)];
+            Assert.IsEmpty(problems);
+            return named;
+        }
+
+        library.AddDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}" }, Named());
+        library.SetDefaultDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}" }, Named());
+
+        // One made in the new default later.
+        string later = Path.Join(work, "Software");
+        Directory.CreateDirectory(later);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}", $"Work {later}" }, Named());
+
+        library.SetDefaultDataFolder(Path.Join(_root, "Documents", "Retrocore"));
+        CollectionAssert.AreEqual(new[] { $"Software {standard}", $"Work {later}" }, Named());
+    }
+
+    /// <summary>
+    ///  A data folder whose library would take another's name does not take it by becoming the default one: it is refused
+    ///  when its library is there, and one made in it later goes by its full path.
+    /// </summary>
+    /// <param name="first">
+    ///  The folder whose name the other has too, or null where that is the name of the built-in one's library.
+    /// </param>
+    /// <param name="second">The folder that becomes the default.</param>
+    [TestMethod]
+    [DataRow(null, "Software")]
+    [DataRow("One/Work", "Two/Work")]
+    public void ANewDefaultTakesNoOtherLibrarysName(string? first, string second)
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore", "Software");
+        Directory.CreateDirectory(standard);
+        List<string> expected = [$"Software {standard}"];
+        if (first is not null)
+        {
+            string other = Path.GetFullPath(Path.Join(_root, first));
+            Directory.CreateDirectory(Path.Join(other, "Software"));
+            library.AddDataFolder(other);
+            expected.Add($"Work {Path.Join(other, "Software")}");
+        }
+
+        string folder = Path.GetFullPath(Path.Join(_root, second));
+        string later = Path.Join(folder, "Software");
+        Directory.CreateDirectory(later);
+        library.AddDataFolder(folder);
+        Assert.ThrowsExactly<IOException>(() => library.SetDefaultDataFolder(folder));
+        Assert.AreEqual(Path.Join(_root, "Documents", "Retrocore"), Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
+
+        Directory.Delete(later);
+        library.SetDefaultDataFolder(folder);
+        Directory.CreateDirectory(later);
+        expected.Add($"{folder} {later}");
+        List<string> problems = [];
+        CollectionAssert.AreEquivalent(expected, MediaLibrary.Find(Places, problems).Select(found => $"{found.Name} {found.Root}").ToList());
+        Assert.IsEmpty(problems);
     }
 
     /// <summary>

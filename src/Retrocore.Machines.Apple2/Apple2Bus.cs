@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
-
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -347,10 +347,15 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
     /// <param name="rom">The card's 4K ROM: Retrocore's own firmware, or a dump of Orange Micro's.</param>
     /// <param name="printer">The kind of printer its switches choose.</param>
+    /// <param name="connect">Puts a printer on the card's port, or null to leave it with the port's own file.</param>
     /// <returns>The card.</returns>
     /// <exception cref="ArgumentException">The ROM is not 4K.</exception>
     /// <exception cref="InvalidOperationException">The slot is not free.</exception>
-    public Apple2GrapplerCard InstallGrappler(int slot, ReadOnlySpan<byte> rom, GrapplerPrinter printer = GrapplerPrinter.Epson)
+    public Apple2GrapplerCard InstallGrappler(
+        int slot,
+        ReadOnlySpan<byte> rom,
+        GrapplerPrinter printer = GrapplerPrinter.Epson,
+        Action<ParallelPort>? connect = null)
     {
         if (!IsSlotFree(slot))
         {
@@ -358,6 +363,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         Apple2GrapplerCard card = new(slot, rom, printer);
+        connect?.Invoke(card.Port);
         _grapplers[slot] = card;
         _slots.Set(slot, card);
         PortCardsChanged();

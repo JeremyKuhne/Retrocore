@@ -61,7 +61,7 @@ internal sealed class DesktopMachines
     internal List<string> RecentImages { get; } = [];
 
     /// <summary>
-    ///  Gets the folders the person chose for the ROM files the SDK can't build, the latest first, by full path.
+    ///  Gets the folders the person chose for the ROM files the SDK can't build, in the order they are looked in, by full path.
     /// </summary>
     internal List<string> RomFolders { get; } = [];
 

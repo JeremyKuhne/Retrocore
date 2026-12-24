@@ -322,15 +322,21 @@ const petRam: MachineChoice = {
     default: 8
 };
 
+// The printers. The first one's detail also says where it is.
+const printerModels = [
+    { label: "Epson MX-80", detail: "", value: "mx80" },
+    { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
+    { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
+];
+
 // The printers that a machine's port can have at the end of its cable.
 const printerOn = (none: string, port: string): MachineChoice => ({
     option: "printer",
     label: "Printer",
     values: [
         { label: "None", detail: none, value: "none" },
-        { label: "Epson MX-80", detail: `${port}; its pages go into a PDF, Word or text file`, value: "mx80" },
-        { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
-        { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
+        { ...printerModels[0], detail: `${port}; its pages go into a PDF, Word or text file` },
+        ...printerModels.slice(1)
     ],
     default: "none"
 });
@@ -2599,9 +2605,11 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
     return typeof configuration.software === "string" && configuration.software !== "none";
 }
 
-/** Whether a launch connects a printer. */
+/** Whether a launch connects a printer, to the machine or to a Grappler+, whose printer can also be only a kind of one. */
 export function hasPrinter(configuration: Record<string, unknown>): boolean {
-    return typeof configuration.printer === "string" && configuration.printer !== "none";
+    if (typeof configuration.printer === "string" && configuration.printer !== "none") return true;
+    const cards: unknown[] = Array.isArray(configuration.grapplerCards) ? configuration.grapplerCards : [];
+    return cards.some(card => printerModels.some(model => model.value === (card as { printer?: unknown } | null)?.printer));
 }
 
 /** A machine's choices that matter for a configuration: without a printer, its speed and its documents don't. */
@@ -2661,7 +2669,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
  * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
- * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. Without a printer, its speed and its documents' layout go too.
+ * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. Without a
+ * printer, on the machine or on a Grappler+, its speed and its documents' layout go too.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.

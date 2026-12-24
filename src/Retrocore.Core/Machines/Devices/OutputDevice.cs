@@ -36,6 +36,9 @@ public sealed class OutputDevice : IOutputDevice
     /// </summary>
     public const int WatchLimit = 64 * 1024;
 
+    // The format of a text file.
+    private const string TextFormat = "TXT";
+
     private List<byte> _held = [];
     private Stream? _file;
     private string? _label;
@@ -143,10 +146,27 @@ public sealed class OutputDevice : IOutputDevice
     public byte[] TakeWatched()
     {
         if (_watched is not { Count: > 0 } watched) { return []; }
-        byte[] bytes = [.. watched];
+        byte[] bytes = TextHasHighBit ? [.. watched.Select(ClearHighBit)] : [.. watched];
         watched.Clear();
         return bytes;
     }
+
+    /// <summary>
+    ///  Gets or sets whether the machine sends its text with bit 7 set, as an Apple II does: a text file, <c>TXT</c>,
+    ///  and what the host watches then have it clear. A file of any other format has the bytes as they were sent.
+    /// </summary>
+    public bool TextHasHighBit { get; set; }
+
+    /// <summary>
+    ///  Gets what is held as a file of a format holds it.
+    /// </summary>
+    /// <param name="format">The format, such as <c>TXT</c>.</param>
+    /// <returns>The bytes.</returns>
+    internal ReadOnlySpan<byte> HeldAs(string format) => TextHasHighBit && format == TextFormat
+        ? _held.Select(ClearHighBit).ToArray()
+        : Held;
+
+    private static byte ClearHighBit(byte value) => (byte)(value & 0x7F);
 
     /// <summary>
     ///  Gets or sets the far end of a serial port's line, which the host sends characters into, or null for a printer
@@ -207,7 +227,7 @@ public sealed class OutputDevice : IOutputDevice
         if (_label is not null) { throw new InvalidOperationException($"{Info.Name} already sends to {_label}."); }
         if (!heldAlreadyWritten && _held.Count != 0)
         {
-            file.Write(Held);
+            file.Write(HeldAs(format));
             file.Flush();
         }
 
@@ -232,7 +252,7 @@ public sealed class OutputDevice : IOutputDevice
         if (_file is not { } file || _held.Count == 0) { return; }
         try
         {
-            file.Write(Held);
+            file.Write(HeldAs(_format));
             file.Flush();
         }
         catch (IOException exception)

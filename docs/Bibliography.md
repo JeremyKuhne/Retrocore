@@ -92,6 +92,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
 | D4040 | Commodore 2030/2040 dual floppy DOS source, version 2.1, 901468-11 to -13, released February 5, 1980 (`DOS_4040` in mist64/cbmsrc) | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_4040> |
 | IIGSFR87 | Apple IIGS Firmware Reference | 1987 | Addison-Wesley | <https://archive.org/details/Apple_IIGS_Firmware_Reference_1987_Adn-Wesley_Publishing> |
+| SSCM81 | Super Serial Card Installation and Operating Manual | 1981 | Apple Computer | <https://archive.org/details/a2_Super_Serial_Card_installation_and_operating_Manual> |
 | MOUSETN | Apple II Technical Notes: Mouse #1-#7 (Developer Technical Support, revised 1985-1990) | 1990 | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Interface%20Cards/Digitizers/Apple%20Mouse%20Interface%20Card/Documentation/Apple%20II%20Mouse%20Technical%20Notes.pdf> |
 | IICTRM89 | Apple IIc Technical Reference Manual, Second Edition | 1989 | Addison-Wesley | <https://archive.org/details/AppleIIcTechnicalReference2ndEd> |
 | BB13 | Apple /// Business BASIC 1.3 Source Code Listing: Apple's source files, reformatted and merged into one listing by David Craig (1997) | | Apple Computer | <https://www.apple3.org/Documents/SourceCode/Apple3_Business_BASIC_1.3.pdf> |
@@ -237,6 +238,9 @@ where the check found that the document gives that name for that thing:
 
 ## How the mouse documents were checked
 
+- **SSCM81:** the firmware listing of Appendix A, read page by page from the scan, since the scan's text is scrambled
+  there. The source gives each routine, port and variable the listing names an `Also:` with that name, and assembles to
+  the 341-0065-A ROM, byte for byte.
 - **MOUSETN:** the text of the 12-page PDF (notes #1-#7), searched in full. It gives SetMouse, ServeMouse,
   ReadMouse, ClearMouse, PosMouse, ClampMouse and InitMouse, TimeData for the AppleMouse card's $Cn1C (#2) and the
   card's GetClamp entry at $Cn1A (#7: the name is on the sample's comment for the entry, "Mouse Card firmware GetClamp

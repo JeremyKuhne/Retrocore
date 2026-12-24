@@ -78,10 +78,29 @@ public sealed partial class ImageWriter
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
     /// <param name="ticksPerSecond">How many of <see cref="Advance"/>'s ticks a second has.</param>
-    public ImageWriter(long ticksPerSecond)
+    /// <param name="id">Its device's identifier, for a machine that can have more than one.</param>
+    /// <param name="name">Its device's name.</param>
+    /// <param name="controller">What drives it.</param>
+    public ImageWriter(
+        long ticksPerSecond,
+        string id = "printer",
+        string name = "ImageWriter",
+        string controller = "the printer port")
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerSecond, 1);
         _ticksPerSecond = ticksPerSecond;
+        Device = new(
+            id,
+            DeviceKind.Printer,
+            new DeviceInfo
+            {
+                Name = name,
+                Description = "Apple ImageWriter dot matrix printer",
+                Controller = controller,
+                SaveFormats = ["pdf"],
+                Operations = MediaOperations.Record | MediaOperations.Eject
+            });
+
         _paper = new(Device);
         ResetForm();
         RestoreSettings();
@@ -90,17 +109,7 @@ public sealed partial class ImageWriter
     /// <summary>
     ///  Gets the printer as a device, whose file takes the pages.
     /// </summary>
-    public OutputDevice Device { get; } = new(
-        "printer",
-        DeviceKind.Printer,
-        new DeviceInfo
-        {
-            Name = "ImageWriter",
-            Description = "Apple ImageWriter dot matrix printer",
-            Controller = "the printer port",
-            SaveFormats = ["pdf"],
-            Operations = MediaOperations.Record | MediaOperations.Eject
-        });
+    public OutputDevice Device { get; }
 
     /// <summary>
     ///  Gets whether the printer takes characters: its DTR output.

@@ -861,6 +861,7 @@ public class SdkDocumentationTests
 
         controller.Success.Should().BeTrue();
         sets.Add(Set(controller, "Disk35"));
+        sets.Add(Set(SdkModules.AssembleSuperSerial(s_inputs), "SuperSerial"));
         return sets;
     }
 

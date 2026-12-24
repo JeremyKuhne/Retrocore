@@ -37,6 +37,9 @@ internal sealed partial class Apple2gsDebugTarget
     // The 3.5 controller's EPROM, built from the SDK's source the first time a card needs it.
     private byte[]? _superDriveRom;
 
+    // The Super Serial Card's ROM, the same way.
+    private byte[]? _superSerialRom;
+
     // Builds another machine with this one's ROMs, or null when the target has none to build it from.
     private Func<Apple2gsMachine>? _another;
 
@@ -64,6 +67,19 @@ internal sealed partial class Apple2gsDebugTarget
                 _superDriveRom ??= SdkModules.AssembleSuperDrive().Sections[0].Bytes.ToArray();
                 Slots.InstallSuperDrive(slot, _superDriveRom);
                 break;
+            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter when Slots.IsFree(slot):
+                SuperSerialSwitches switches = SuperSerialCards.Switches(slot, action, args);
+                _superSerialRom ??= SdkModules.AssembleSuperSerial().Sections[0].Bytes.ToArray();
+                Slots.InstallSuperSerial(
+                    slot,
+                    _superSerialRom,
+                    switches,
+                    imageWriter: action == SuperSerialCards.AddWithImageWriter);
+
+                break;
+            case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2SuperSerialCard serial:
+                SuperSerialCards.Set(serial, args);
+                return;
             case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
                 Slots.Remove(slot);
                 _diskSectors.Remove(slot);
@@ -96,6 +112,8 @@ internal sealed partial class Apple2gsDebugTarget
                 MockingboardCard => "addMockingboard",
                 ProFileCard => "addProFile",
                 SuperDriveCard => "addSuperDrive",
+                SuperSerialCards.Saved => SuperSerialCards.Add,
+                SuperSerialCards.SavedWithImageWriter => SuperSerialCards.AddWithImageWriter,
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
                 EmptySlot or BlockControllerCard => "",
                 _ => null
@@ -126,6 +144,7 @@ internal sealed partial class Apple2gsDebugTarget
         Mockingboard => MockingboardCard,
         Apple2ProFileCard => ProFileCard,
         Apple2SuperDriveCard => SuperDriveCard,
+        Apple2SuperSerialCard card => SuperSerialCards.SavedName(card),
         RetrocoreBlockController => BlockControllerCard,
         _ => $"{DiskIICard}{_diskSectors[slot]}"
     };
@@ -138,8 +157,8 @@ internal sealed partial class Apple2gsDebugTarget
         {
             null => HardwareRow.Empty(
                 slot,
-                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card or a 3.5 controller here, in place of "
-                    + $"{BuiltIn(slot)}.",
+                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card, a 3.5 controller or a Super Serial "
+                    + $"Card here, in place of {BuiltIn(slot)}.",
                 free: true),
             RetrocoreBlockController storage => new(
                 id,
@@ -173,6 +192,7 @@ internal sealed partial class Apple2gsDebugTarget
                     + SettingNote,
                 [.. card.Drives.Select(drive => drive.Id)],
                 ["removeCard"]),
+            Apple2SuperSerialCard card => SuperSerialCards.Row(card, SettingNote),
             _ => new(
                 id,
                 label,
@@ -196,7 +216,7 @@ internal sealed partial class Apple2gsDebugTarget
         _ => "AppleTalk"
     };
 
-    // The launch's cards: the Mockingboard and the ProFiles with their images.
+    // The launch's cards: the Mockingboard, the ProFiles with their images and the Super Serial Cards.
     private void InstallLaunchCards(JsonObject args)
     {
         if (args.Bool("mockingboard") ?? false) { HardwareAction("slot4", "addMockingboard", []); }
@@ -205,6 +225,11 @@ internal sealed partial class Apple2gsDebugTarget
             HardwareAction($"slot{slot}", "addProFile", []);
             if (image is null || Slots.CardIn(slot) is not Apple2ProFileCard card) { continue; }
             ProFileMedia.Insert(card.Drive, image);
+        }
+
+        foreach ((int slot, string action, JsonObject card) in SuperSerialCards.LaunchCards(args, "a free slot, 1 to 7"))
+        {
+            HardwareAction($"slot{slot}", action, card);
         }
     }
 

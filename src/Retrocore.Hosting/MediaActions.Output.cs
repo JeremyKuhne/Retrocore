@@ -82,7 +82,7 @@ internal static partial class MediaActions
 
                     file = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
                     if (originalMode is { } mode) { File.SetUnixFileMode(temporary, mode); }
-                    file.Write(device.Held);
+                    file.Write(device.HeldAs(OutputFormat(path)));
                     file.Flush(flushToDisk: true);
                     OutputReplacementStaged?.Invoke(temporary);
                     FileRevision? currentRevision = FileRevision.Read(target);

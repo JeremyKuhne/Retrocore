@@ -47,6 +47,7 @@ has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
+| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF file. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
@@ -301,5 +302,5 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and a printer: the Macintosh's ImageWriter
-  could be plugged in, and the ImageWriter II isn't built.
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and a printer on them: an ImageWriter goes on a
+  Super Serial Card instead, and the ImageWriter II isn't built.

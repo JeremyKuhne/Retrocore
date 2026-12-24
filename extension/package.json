@@ -3277,6 +3277,63 @@
                 },
                 "description": "Apple II, Apple IIgs and Apple III: ProFile interface cards, each with Apple's ProFile hard disk. The Apple II card boots ProDOS from it; on the Apple III, SOS reaches it through .PROFILE in SOS.DRIVER (the System Utilities disk's is set for slot 4). None by default; the Retro Devices view's Add Card puts one in while debugging."
               },
+              "superSerialCards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "slot"
+                  ],
+                  "properties": {
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7,
+                      "description": "The card's slot: 1 to 7, not 3 on a IIe. Slot 1 is the usual one for a printer, and slot 2 for a modem or a terminal."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "printer",
+                        "communications"
+                      ],
+                      "enumDescriptions": [
+                        "For a printer: 80 columns, not shown on the screen, and a line feed after each carriage return.",
+                        "For a modem or a terminal: 8 data bits, 1 stop bit, no parity and interrupts connected."
+                      ],
+                      "description": "What the card's switches are set for: printer in slot 1 or with an ImageWriter, and communications in the others, unless given."
+                    },
+                    "baud": {
+                      "type": "integer",
+                      "enum": [
+                        50,
+                        75,
+                        110,
+                        135,
+                        150,
+                        300,
+                        600,
+                        1200,
+                        1800,
+                        2400,
+                        3600,
+                        4800,
+                        7200,
+                        9600,
+                        19200
+                      ],
+                      "default": 9600,
+                      "description": "The baud rate the card's switches are set to. A program can change it."
+                    },
+                    "imageWriter": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Puts Apple's ImageWriter printer on the card, in printer mode. Its pages are held until Retro Devices' Record names a PDF file."
+                    }
+                  }
+                },
+                "description": "Apple II and Apple IIgs: Apple's Super Serial Cards, each a serial port for a printer, a modem or a terminal. What a card sends is held until Retro Devices' Record names a file. None by default; the Retro Devices view's Add Card puts one in while debugging."
+              },
               "logpointLimit": {
                 "type": "integer",
                 "minimum": 0,

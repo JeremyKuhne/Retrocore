@@ -2260,6 +2260,12 @@ firmware**, puts in Apple's card in full instead: its own 65C02 runs Apple's fir
 drives two emulated SuperDrives, Apple's diagnostics run (`C50DG` in the Monitor for
 slot 5), and the card's processor is a thread of its own to stop and step in the
 firmware's source.
+Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as the
+`superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
+the others: **Record** names the file for what it sends, and **Send** types into it.
+**Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
+and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+interrupts, as checkboxes.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

@@ -54,6 +54,8 @@ public sealed partial class Apple2Machine
         if (Bus.Disk35ControllerSlot != 0) { return "The 3.5 controller"; }
         if (Enumerable.Range(1, 7).Any(slot => Bus.ProFileIn(slot) is not null)) { return "The ProFile card"; }
 
+        if (Enumerable.Range(1, 7).Any(slot => Bus.SuperSerialIn(slot) is not null)) { return "The Super Serial Card"; }
+
         // A block device that is not an image has no version for a mark to watch.
         return BlockController?.Disk is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;
     }

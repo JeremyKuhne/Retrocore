@@ -78,7 +78,7 @@ internal sealed class Apple2Slots
 
     /// <summary>
     ///  Follows an access that the cards see to <c>$C100</c>-<c>$CFFF</c>: one to a card's page gives it the expansion
-    ///  space, and one to <c>$CFFF</c> takes that from every card.
+    ///  space, and one to <c>$CFFF</c>, or wherever a card gives it up, takes it back.
     /// </summary>
     /// <param name="address">The address.</param>
     internal void Access(ushort address)
@@ -94,7 +94,11 @@ internal sealed class Apple2Slots
             return;
         }
 
-        if (address != 0xCFFF) { return; }
-        foreach (IApple2SlotCard card in _expansionCards) { card.HasExpansionSpace = false; }
+        // No card gives the space up below its last page, where the others have their code.
+        if (address < 0xCF00) { return; }
+        foreach (IApple2SlotCard card in _expansionCards)
+        {
+            if (card.ReleasesExpansionSpaceAt(address)) { card.HasExpansionSpace = false; }
+        }
     }
 }

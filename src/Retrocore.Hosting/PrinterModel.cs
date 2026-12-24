@@ -40,7 +40,20 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        new(
+            "ml80",
+            Microline80Printer.Fonts,
+            (port, switches) =>
+                new Microline80Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+                {
+                    FeedsAfterReturn = switches.FeedsAfterReturn,
+                    IsInstant = switches.IsInstant,
+                    KeepsLines = switches.KeepsLines
+                },
+            Microline80Printer.Create),
+        Microline("ml82a", MicrolineModel.Ml82A),
+        Microline("ml83a", MicrolineModel.Ml83A)
     ];
 
     /// <summary>
@@ -75,4 +88,16 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+
+    private static PrinterModel Microline(string id, MicrolineModel model) => new(
+        id,
+        Microline82Printer.Fonts,
+        (port, switches) =>
+            new Microline82Printer(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+        (feedsAfterReturn, takeSheet) => Microline82Printer.Create(model, feedsAfterReturn, takeSheet));
 }

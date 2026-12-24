@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <remarks>
 ///  <para>
 ///   A character's space is twelve half dots, a tenth of an inch, wide, unless the font is proportional and each has
-///   its own. The pins are 1/72 inch apart, as on Epson's printers with nine.
+///   its own.
 ///  </para>
 /// </remarks>
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
@@ -28,6 +28,16 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     ///  Gets whether each character has a width of its own.
     /// </summary>
     public bool IsProportional { get; init; }
+
+    /// <summary>
+    ///  Gets the head's pins to the inch: 72 on Epson's printers with nine.
+    /// </summary>
+    public int PinsPerInch { get; init; } = 72;
+
+    /// <summary>
+    ///  Gets how wide a dot is: 0.29 mm on Epson's printers with nine pins.
+    /// </summary>
+    public double DotMillimeters { get; init; } = 0.29;
 
     /// <summary>
     ///  Makes a TrueType font file.

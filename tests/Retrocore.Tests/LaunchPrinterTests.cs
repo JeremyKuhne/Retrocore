@@ -53,7 +53,19 @@ public partial class LaunchPrinterTests
         fx.KeepsLines.Should().BeTrue();
         Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80 or fx850.");
+        (row, port) = Launch(new() { ["printer"] = "ml80", ["printerSpeed"] = "full", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 80");
+        Microline80Printer microline = port.Printer.Should().BeOfType<Microline80Printer>().Which;
+        microline.IsInstant.Should().BeTrue();
+        microline.KeepsLines.Should().BeTrue();
+        (row, port) = Launch(new() { ["printer"] = "ml82a", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 82A");
+        Microline82Printer ml82A = port.Printer.Should().BeOfType<Microline82Printer>().Which;
+        ml82A.IsInstant.Should().BeFalse();
+        ml82A.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "ml83a" }).Row.Value.Should().Be("Okidata Microline 83A");
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, fx850, ml80, ml82a or ml83a.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });
@@ -106,7 +118,7 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80 or fx850.");
+            .WithMessage("printer must be none, mx80, fx80, fx850, ml80, ml82a or ml83a.");
 
         string Value(JsonObject args)
         {

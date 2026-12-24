@@ -330,7 +330,10 @@ const printerOn = (none: string, port: string): MachineChoice => ({
         { label: "None", detail: none, value: "none" },
         { label: "Epson MX-80", detail: `${port}; its pages go into a PDF, Word or text file`, value: "mx80" },
         { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
-        { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
+        { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" },
+        { label: "Okidata Microline 80", detail: "Seven pins, with block graphics", value: "ml80" },
+        { label: "Okidata Microline 82A", detail: "Nine pins, with block graphics and form lengths", value: "ml82a" },
+        { label: "Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line", value: "ml83a" }
     ],
     default: "none"
 });

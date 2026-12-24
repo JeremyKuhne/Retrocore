@@ -410,7 +410,9 @@ public sealed partial class Apple2Machine
         Apple2MemoryArea.None => MemoryKind.None,
         Apple2MemoryArea.Io => MemoryKind.Io,
         Apple2MemoryArea.Slot4Rom when Bus.MockingboardInstalled => MemoryKind.Io,
-        Apple2MemoryArea.SystemRom or Apple2MemoryArea.Slot1Rom or Apple2MemoryArea.Slot2Rom or Apple2MemoryArea.Slot3Rom or Apple2MemoryArea.Slot4Rom or Apple2MemoryArea.Slot5Rom or Apple2MemoryArea.Slot6Rom or Apple2MemoryArea.Slot7Rom => MemoryKind.Rom,
+        Apple2MemoryArea.SystemRom
+            or (>= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom)
+            or Apple2MemoryArea.CardRom => MemoryKind.Rom,
         _ => MemoryKind.Ram
     };
 }

@@ -51,7 +51,8 @@ internal sealed partial class Apple2gsDebugTarget
     ///   <c>diskImage</c> goes where it fits: a 5.25-inch disk or a 3.5-inch one in the first drive of its size, and
     ///   a larger ProDOS image in the Retrocore Block Controller, which it puts in slot 7. <c>diskController</c>
     ///   <c>blockController</c> puts that card in for an image of any size, or empty with none. <c>mockingboard</c>
-    ///   puts a Mockingboard in slot 4, <c>proFiles</c> ProFile cards in theirs and <c>superSerialCards</c> Super Serial Cards. <c>batteryRam</c> is a
+    ///   puts a Mockingboard in slot 4, and <c>proFiles</c>, <c>superSerialCards</c> and <c>grapplerCards</c> put ProFile
+    ///   cards, Super Serial Cards and Grappler+ cards in theirs. <c>batteryRam</c> is a
     ///   file that keeps the Control Panel's settings between sessions (<see cref="SaveRecordings"/>), and <c>time</c> what
     ///   the clock starts at, the host's by default.
     ///  </para>

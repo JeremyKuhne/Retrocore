@@ -61,6 +61,11 @@ internal sealed record Card(
             "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF",
             "addSuperSerialImageWriter",
             Machines: ["apple2", "apple2gs"]),
+        new(
+            "Grappler+",
+            "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
+            "addGrappler",
+            Machines: ["apple2", "apple2gs"]),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),

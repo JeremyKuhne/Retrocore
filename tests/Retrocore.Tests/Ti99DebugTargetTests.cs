@@ -648,6 +648,48 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>tiExtendedBasic</c> puts in the SDK's build of the TI Extended BASIC cartridge, as a program that names
+    ///  that BASIC does, unless the launch has a cartridge of its own or takes only dumps.
+    /// </summary>
+    [TestMethod]
+    public void ExtendedBasicBringsItsCartridge()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string program = Path.Join(folder, "program.tixb.bas");
+            string plain = Path.Join(folder, "program.tibasic.bas");
+            string own = Path.Join(folder, "own.bin");
+            File.WriteAllText(program, "10 PRINT 1\n");
+            File.WriteAllText(plain, "10 PRINT 1\n");
+            File.WriteAllBytes(own, new byte[Ti99Cartridge.RomSpace]);
+
+            Board(("tiExtendedBasic", true)).Should().Be(Ti99CartridgeBoard.Paged);
+            Board(("basic", program)).Should().Be(Ti99CartridgeBoard.Paged);
+            Board(("tiExtendedBasic", true), ("cartridge", own)).Should().Be(Ti99CartridgeBoard.Standard);
+            Board(("basic", program), ("cartridge", own)).Should().Be(Ti99CartridgeBoard.Standard);
+            Board().Should().BeNull();
+            Board(("basic", plain)).Should().BeNull();
+            Board(("basic", program), ("tiExtendedBasic", false)).Should().BeNull();
+            Board(("basic", program), ("roms", "dumps")).Should().BeNull();
+            Action refused = () => Board(("tiExtendedBasic", true), ("roms", "dumps"));
+            refused.Should().Throw<ArgumentException>().WithMessage("tiExtendedBasic is the SDK's build*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        Ti99CartridgeBoard? Board(params ReadOnlySpan<(string Name, JsonNode Value)> options)
+        {
+            JsonObject args = new() { ["romDirectory"] = folder, ["sound"] = "off", ["controllers"] = false };
+            foreach ((string name, JsonNode value) in options) { args[name] = value; }
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(args);
+            return target.Machine.Cartridge?.Board;
+        }
+    }
+
+    /// <summary>
     ///  A launch's <c>hardDisks</c> bring Myarc's Hard and Floppy Disk Controller, with its ROM from MAME's
     ///  <c>ti99_hfdc</c> set, for WDS1-WDS3 and DSK1-DSK4. Another controller, a disk too many, one that isn't there or
     ///  one that isn't whole sectors is refused.

@@ -196,8 +196,9 @@ and RESET. The loader reads track 0, sector 1 to `$0000` and jumps to it, and sh
 OUTPUT lights.
 
 **Disks.** The drives take 8-inch single-density disks in IBM's 3740 format: 77 tracks of 26 sectors of 128 bytes. An
-image of the sectors alone (`.dsk` or `.img`) is 256,256 bytes; `.imd`, `.dmk` and `.td0` images work too. A changed
-disk saves as `.dsk`, `.imd` or `.dmk`. An image of the sectors alone can't hold a deleted sector or a bad CRC.
+image of the sectors alone (`.dsk` or `.img`) is 256,256 bytes; `.imd`, `.dmk` and `.td0` images and `.a2r` and `.scp`
+flux captures work too. A changed disk saves as `.dsk`, `.imd` or `.dmk`. An image of the sectors alone can't hold a
+deleted sector or a bad CRC.
 
 ## Debugging
 

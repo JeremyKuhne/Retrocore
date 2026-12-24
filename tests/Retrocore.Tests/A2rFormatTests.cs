@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
@@ -11,6 +10,7 @@ using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
+using static Retrocore.Tests.FluxFixtures;
 
 // A sector to record: its ID, mark and data, and whether to spoil its CRCs.
 using Sector = (byte Track, byte Side, byte Number, byte Mark, byte[] Data, bool IdCrcError, bool DataCrcError);
@@ -25,10 +25,6 @@ namespace Retrocore.Tests;
 [TestClass]
 public class A2rFormatTests
 {
-    // A2R 2's tick, 125 ns, makes FM's 4-microsecond cell 32 ticks and MFM's 2-microsecond cell 16.
-    private const int FmCellTicks = 32;
-    private const int MfmCellTicks = 16;
-
     /// <summary>
     ///  A single-density track of ten 256-byte sectors with the FD1771's marks reads back sector for sector, a
     ///  deleted-data mark included.
@@ -39,9 +35,9 @@ public class A2rFormatTests
         Sector[] sectors = [.. Enumerable.Range(0, 10).Select(number => Filled(17, 0, (byte)number, mark: number == 3 ? (byte)0xFA : (byte)0xFB))];
         byte[] image = Version2(driveType: 1, (Location: 17 * 4, Intervals(FmTrack(sectors), FmCellTicks, revolutions: 2), Revolutions: 2));
 
-        (FloppyDisk disk, IReadOnlyList<A2rTrack> tracks) = A2rFormat.Decode(image);
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks) = A2rFormat.Decode(image);
 
-        tracks.Should().Equal([new A2rTrack(17, 0, Sectors: 10, CrcErrors: 0, IdCrcErrors: 0, MissingData: 0)]);
+        tracks.Should().Equal([new FluxTrack(17, 0, Sectors: 10, CrcErrors: 0, IdCrcErrors: 0, MissingData: 0)]);
         IReadOnlyList<FloppySector> read = disk.Track(17, 0);
         read.Select(sector => sector.Sector).Should().Equal(Enumerable.Range(0, 10).Select(number => (byte)number));
         read.Should().AllSatisfy(sector => sector.DoubleDensity.Should().BeFalse());
@@ -101,9 +97,9 @@ public class A2rFormatTests
         int[] flux = [.. Intervals(FmTrack(first), FmCellTicks, revolutions: 1), .. Intervals(FmTrack(second), FmCellTicks, revolutions: 1)];
         byte[] image = Version2(driveType: 1, (20, flux, 2));
 
-        (FloppyDisk disk, IReadOnlyList<A2rTrack> tracks) = A2rFormat.Decode(image);
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks) = A2rFormat.Decode(image);
 
-        tracks.Should().Equal([new A2rTrack(5, 0, Sectors: 2, CrcErrors: 1, IdCrcErrors: 1, MissingData: 0)]);
+        tracks.Should().Equal([new FluxTrack(5, 0, Sectors: 2, CrcErrors: 1, IdCrcErrors: 1, MissingData: 0)]);
         IReadOnlyList<FloppySector> read = disk.Track(5, 0);
         read[0].CrcError.Should().BeFalse("the second revolution read it");
         read[1].CrcError.Should().BeTrue("no revolution read it");
@@ -122,9 +118,9 @@ public class A2rFormatTests
         int[] flux = [.. Intervals(FmTrack(sectors), FmCellTicks, revolutions: 2)
             .Select(ticks => (int)Math.Round(ticks * 1.03 * (1 + ((random.NextDouble() - 0.5) * 0.2))))];
 
-        (_, IReadOnlyList<A2rTrack> tracks) = A2rFormat.Decode(Version2(driveType: 1, (4, flux, 2)));
+        (_, IReadOnlyList<FluxTrack> tracks) = A2rFormat.Decode(Version2(driveType: 1, (4, flux, 2)));
 
-        tracks.Should().Equal([new A2rTrack(1, 0, Sectors: 10, CrcErrors: 0, IdCrcErrors: 0, MissingData: 0)]);
+        tracks.Should().Equal([new FluxTrack(1, 0, Sectors: 10, CrcErrors: 0, IdCrcErrors: 0, MissingData: 0)]);
     }
 
     /// <summary>
@@ -338,117 +334,6 @@ public class A2rFormatTests
         [.. disk.Track(0, 0).Select(sector =>
             $"{sector.Sector} {sector.DataAddressMark:X2} {sector.CrcError} {sector.DoubleDensity} {Convert.ToHexString(sector.Data)}")];
 
-    private static Sector Filled(byte track, byte side, byte number, byte mark = 0xFB) =>
-        (track, side, number, mark, [.. Enumerable.Range(0, 256).Select(index => (byte)((index * 7) + number + track))], false, false);
-
-    // FM, as the FD1771 formats a track: gaps of $FF, six $00s before each mark, an ID field and a data field, each
-    // mark with clock $C7.
-    private static List<byte> FmTrack(IEnumerable<Sector> sectors)
-    {
-        List<byte> cells = [];
-        Fm(cells, 0xFF, 0xFF, 40);
-        foreach (Sector sector in sectors)
-        {
-            Fm(cells, 0xFF, 0x00, 6);
-            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, 1];
-            Fm(cells, 0xC7, 0xFE, 1);
-            FmBytes(cells, [.. id[1..], .. Crc(doubleDensity: false, id, sector.IdCrcError)]);
-            Fm(cells, 0xFF, 0xFF, 11);
-            Fm(cells, 0xFF, 0x00, 6);
-            Fm(cells, 0xC7, sector.Mark, 1);
-            FmBytes(cells, [.. sector.Data, .. Crc(doubleDensity: false, [sector.Mark, .. sector.Data], sector.DataCrcError)]);
-            Fm(cells, 0xFF, 0xFF, 27);
-        }
-
-        Fm(cells, 0xFF, 0xFF, 60);
-        return cells;
-    }
-
-    private static void FmBytes(List<byte> cells, IEnumerable<byte> bytes)
-    {
-        foreach (byte value in bytes) { Fm(cells, 0xFF, value, 1); }
-    }
-
-    private static void Fm(List<byte> cells, byte clock, byte data, int count)
-    {
-        for (int repeat = 0; repeat < count; repeat++) { Cells(cells, FluxDecoder.FmCells(clock, data)); }
-    }
-
-    // MFM, as the FD179x formats a track: gaps of $4E, twelve $00s and three $A1s with a missing clock before each
-    // mark.
-    private static List<byte> MfmTrack(IEnumerable<Sector> sectors)
-    {
-        List<byte> cells = [];
-        Mfm(cells, Enumerable.Repeat((byte)0x4E, 60));
-        foreach (Sector sector in sectors)
-        {
-            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, 1];
-            MfmSync(cells);
-            Mfm(cells, [.. id, .. Crc(doubleDensity: true, id, sector.IdCrcError)]);
-            Mfm(cells, Enumerable.Repeat((byte)0x4E, 22));
-            MfmSync(cells);
-            Mfm(cells, [sector.Mark, .. sector.Data, .. Crc(doubleDensity: true, [sector.Mark, .. sector.Data], sector.DataCrcError)]);
-            Mfm(cells, Enumerable.Repeat((byte)0x4E, 24));
-        }
-
-        Mfm(cells, Enumerable.Repeat((byte)0x4E, 100));
-        return cells;
-    }
-
-    private static void MfmSync(List<byte> cells)
-    {
-        Mfm(cells, new byte[12]);
-        for (int repeat = 0; repeat < 3; repeat++) { Cells(cells, 0x4489); }
-    }
-
-    // A clock between two zero data bits, none elsewhere.
-    private static void Mfm(List<byte> cells, IEnumerable<byte> bytes)
-    {
-        foreach (byte value in bytes)
-        {
-            for (int bit = 7; bit >= 0; bit--)
-            {
-                int data = (value >> bit) & 1;
-                int previous = cells.Count == 0 ? 0 : cells[^1];
-                cells.Add((byte)(data == 0 && previous == 0 ? 1 : 0));
-                cells.Add((byte)data);
-            }
-        }
-    }
-
-    private static void Cells(List<byte> cells, ushort pattern)
-    {
-        for (int bit = 15; bit >= 0; bit--) { cells.Add((byte)((pattern >> bit) & 1)); }
-    }
-
-    private static byte[] Crc(bool doubleDensity, byte[] field, bool spoil)
-    {
-        ushort crc = FluxDecoder.Crc(doubleDensity, field);
-        if (spoil) { crc ^= 0x0101; }
-        return [(byte)(crc >> 8), (byte)crc];
-    }
-
-    // The ticks between transitions of a track's cells, for some revolutions.
-    private static int[] Intervals(List<byte> cells, int cellTicks, int revolutions)
-    {
-        List<int> intervals = [];
-        int ticks = 0;
-        for (int revolution = 0; revolution < revolutions; revolution++)
-        {
-            foreach (byte cell in cells)
-            {
-                ticks += cellTicks;
-                if (cell == 0) { continue; }
-                intervals.Add(ticks);
-                ticks = 0;
-            }
-        }
-
-        return [.. intervals];
-    }
-
-    private static long Ticks(int[] intervals) => intervals.Sum(interval => (long)interval);
-
     // An A2R 2 image: INFO, then STRM with each capture's location, type xtiming, length and loop point, then $FF.
     private static byte[] Version2(byte driveType, params (int Location, int[] Intervals, int Revolutions)[] captures)
     {
@@ -548,12 +433,5 @@ public class A2rFormatTests
         image.AddRange(Encoding.ASCII.GetBytes(id));
         Add32(image, (uint)data.Count);
         image.AddRange(data);
-    }
-
-    private static void Add32(List<byte> bytes, uint value)
-    {
-        Span<byte> buffer = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(buffer, value);
-        bytes.AddRange(buffer.ToArray());
     }
 }

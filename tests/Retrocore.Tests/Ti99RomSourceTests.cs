@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and GROMs, the disk controllers' ROMs, the RS232
-///  card's and the Speech Synthesizer's, and the debugger shows the ROMs' where the machine runs them.
+///  card's, the Speech Synthesizer's and the TI Extended BASIC cartridge's, and the debugger shows the ROMs' where the machine runs them.
 /// </summary>
 [TestClass]
 public sealed class Ti99RomSourceTests
@@ -64,6 +64,12 @@ public sealed class Ti99RomSourceTests
 
     // Of MAME's hfdc_dsr.u34.
     private const string HfdcHash = "140A8890F566BF5C555AF5342CEEF77EC3B57F48F276368BACD09E395D7DBC43";
+
+    // Of the cartridge's ROM, as the SDK's source assembles to it: the 4K both banks have, the first's 4K and the second's.
+    private const string ExtendedBasicRomHash = "8F6F356279D1019715F2A0AE46EED1429A49FA03D2972B998D6709241A0B4302";
+
+    // Of the 6K of each of the cartridge's four GROMs, one after the other.
+    private const string ExtendedBasicHash = "07F64D9D479A480A21DBDBAAF6E802B43DED727DE4C9A32FA4BF4A3CA35F739D";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
@@ -185,6 +191,53 @@ public sealed class Ti99RomSourceTests
         ReadOnlySpan<byte> roms = speech.Sections[0].Bytes.Span;
         roms.Length.Should().Be(2 * Ti99SpeechSynthesizer.RomSize);
         Convert.ToHexString(SHA256.HashData(roms)).Should().Be(SpeechHash);
+    }
+
+    /// <summary>
+    ///  The TI Extended BASIC cartridge's sources assemble to its ROM's two banks and its four GROMs, and the debugger
+    ///  adds them for that cartridge, finding an address in the bank that is selected.
+    /// </summary>
+    [TestMethod]
+    public void ExtendedBasicSourcesMatchTheCartridge()
+    {
+        AssemblyResult rom = Ti99SdkModules.AssembleExtendedBasicRom(
+            Path.Join(Inputs, Ti99SdkModules.ExtendedBasicRomSource));
+
+        Convert.ToHexString(SHA256.HashData(rom.Sections[0].Bytes.Span)).Should().Be(ExtendedBasicRomHash);
+        Ti99Cartridge cartridge = Ti99SdkModules.BuildExtendedBasic(Inputs);
+        cartridge.Rom2.Span[..0x1000].SequenceEqual(cartridge.Rom.Span[..0x1000]).Should().BeTrue();
+        cartridge.Rom2.Span[0x1000..].SequenceEqual(rom.Sections[0].Bytes.Span[0x2000..]).Should().BeTrue();
+        cartridge.Groms.Should().HaveCount(4);
+        byte[] groms = [.. cartridge.Groms.SelectMany(grom => grom.Contents.ToArray())];
+        Convert.ToHexString(SHA256.HashData(groms)).Should().Be(ExtendedBasicHash);
+
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[0x4800]));
+        machine.Insert(cartridge);
+        using Ti99DebugTarget target = new(machine);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().ContainSingle("GPL's sources need the console's ROM");
+        uint statement = (uint)rom.Symbols["Execute::NoClear"];
+        uint second = (uint)rom.Symbols["SquareRoot"];
+        IDebugModule module = debug.Modules[0];
+        module.Position(target, statement).Should().NotBeNull();
+        DebugPosition? inFirst = module.Position(target, second);
+        cartridge.Write(0x6002, 0);
+        module.Position(target, statement).Should().NotBeNull("both banks have it");
+        DebugPosition? inSecond = module.Position(target, second);
+        inSecond.Should().NotBeNull().And.NotBe(inFirst, "each bank has its own code there");
+
+        debug = new();
+        Ti99SdkModules.AddExtendedBasic(debug, Inputs, cartridge).Should().NotBeNull();
+        debug.Modules.Should().ContainSingle();
+
+        byte[] changed = cartridge.Rom.ToArray();
+        changed[^1] ^= 0xFF;
+        Ti99Cartridge other = new(changed, cartridge.Rom2.Span, new byte[4 * 0x2000]);
+        debug = new();
+        Ti99SdkModules.AddExtendedBasicRom(debug, Inputs, other).Should().BeNull();
+        Ti99SdkModules.AddExtendedBasic(debug, Inputs, other).Should().BeNull();
+        debug.Modules.Should().BeEmpty("the sources assemble to another cartridge");
     }
 
     /// <summary>

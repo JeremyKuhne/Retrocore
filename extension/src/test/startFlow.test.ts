@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { machineById, machines, settingValue, withSetting } from "../machines";
 import {
-    atariBasicRefusal, basicModule, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
+    atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
 } from "../startFlow";
 
@@ -254,18 +254,13 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
     assert.deepEqual(setupFromConfiguration(configuration), setup);
 });
 
-test("a program for TI Extended BASIC asks for its cartridge, and its setup round trips with it", () => {
+test("a program for TI Extended BASIC needs no cartridge, and its setup round trips with one", () => {
     const ti = machine("ti99-4a");
-    assert.equal(basicModule(ti, "a.tixb.bas")?.title, "TI Extended BASIC's cartridge");
-    assert.equal(basicModule(ti, "a.TIEXTENDEDBASIC.bas")?.title, "TI Extended BASIC's cartridge");
-    assert.equal(basicModule(ti, "a.tibasic.bas"), undefined, "TI BASIC is in the console");
-    assert.equal(basicModule(ti, "a.bas"), undefined);
-    assert.equal(basicModule(machine("adam"), "a.tixb.bas"), undefined);
     assert.match(runChoices(ti).find(choice => choice.kind === "basic")?.detail ?? "", /TI BASIC or TI Extended BASIC/);
 
     const setup: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", basicModule: "xb.rpk", options: {} };
     assert.deepEqual(setupFromConfiguration(setupConfiguration(setup)), setup);
-    const bare: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tibasic.bas", options: {} };
+    const bare: Setup = { machineId: "ti99-4a", kind: "basic", path: "a.tixb.bas", options: {} };
     assert.deepEqual(setupFromConfiguration(setupConfiguration(bare)), bare);
 
     // Its ROM and GROMs in files of their own, as a launch can name them, stay together, a setting changed too.

@@ -8,7 +8,7 @@ namespace Retrocore.Media;
 
 /// <summary>
 ///  Reads Disk II images into disks, and gives the codec that writes each format: WOZ, and 16-sector images in DOS's
-///  or ProDOS's sector order. A 13-sector <c>.d13</c> image is read only.
+///  or ProDOS's sector order. A 13-sector <c>.d13</c> image and a <c>.nib</c> are read only.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -46,16 +46,20 @@ public static class DiskIIImage
         {
             case "WOZ":
                 WozDisk woz = WozDisk.Load(image, writable);
-                return new(woz, new WozCodec(woz.SourceVersion));
+                return new(woz, new WozCodec(woz.SourceVersion), format);
             case "D13":
                 WozDisk thirteen = SectorDiskConverter.ConvertThirteenSector(image);
                 thirteen.IsWriteProtected = !writable;
-                return new(thirteen, Codec: null);
+                return new(thirteen, Codec: null, format);
+            case NibImage.Name:
+                WozDisk nibbles = NibImage.Read(image);
+                nibbles.IsWriteProtected = !writable;
+                return new(nibbles, Codec: null, format);
             default:
                 bool proDosOrder = format is "PO" or "HDV" || (format == "DSK" && IsProDosOrder(image));
                 WozDisk disk = SectorDiskConverter.Convert(image, proDosOrder);
                 disk.IsWriteProtected = !writable;
-                return new(disk, new SectorImageCodec(format, proDosOrder));
+                return new(disk, new SectorImageCodec(format, proDosOrder), format);
         }
     }
 

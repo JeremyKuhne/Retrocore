@@ -326,7 +326,8 @@ public sealed class ImageConverterTests
             string back = reading.Format switch
             {
                 "DOS order" => "DO",
-                "ProDOS order" or "ProDOS blocks" => "PO",
+                "ProDOS order" or "ProDOS blocks" or "Macintosh blocks" => "PO",
+                "DiskCopy 4.2" => "DC42",
                 "Kaypro sectors" or "8-inch sectors" => "IMG",
                 string format => format
             };

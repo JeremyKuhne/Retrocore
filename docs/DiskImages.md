@@ -314,6 +314,7 @@ format. `media new` alone lists the kinds:
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
+| `mac400`, `mac800` | Macintosh floppy disks: 400K, MFS, and 800K, HFS | IMG, DSK, DC42 | 27 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
@@ -333,6 +334,9 @@ format. `media new` alone lists the kinds:
   format that is only read, such as Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
+- A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
+  slash. It is empty as the Macintosh's own initialization leaves one: Apple's Installer makes it a disk that starts. A
+  hard disk is made as [a blank one](Macintosh.md#scsi-hard-disks), which Apple's program initializes with its driver.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 ## Another format
@@ -505,10 +509,10 @@ left from a longer version or read by the program itself: a change leaves them o
 ### The disk map
 
 **Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
-track, or 8 blocks of a Pascal disk and 16 of a ProDOS or Adam one. The selected file's sectors have a colour of their
-own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
-outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around
-it: more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
+track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam or Macintosh one. The selected file's sectors have a colour
+of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
+outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
+more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
 sector and what has it, and beside it are its bytes.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
@@ -519,9 +523,9 @@ mend.
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
 
-The map and its sectors are there on the systems that Retrocore writes, other than the Alto's and the Macintosh's, in
-the kinds of image it changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's
-own sectors are.
+The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
+changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are. On a
+Macintosh volume they are the disk's blocks of 512 bytes, though a file can be given more than one at a time.
 
 ### Checking and repairing
 
@@ -535,14 +539,15 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A and Portable Disk Drive disks and
-  the TRS-80's systems, so that no new file is written over them.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, Portable Disk Drive and Macintosh
+  disks and the TRS-80's systems, so that no new file is written over them. MFS has where a file goes on in the same
+  table, so there this is only for a file's last block: one that is lost before that doesn't read.
 - **Mark what no file has as free**, on those and RS-DOS. It is not offered while anything else is wrong, or while a
-  DOS, ProDOS, SOS, Commodore, Atari or Portable Disk Drive file's sectors are not just as many as the directory counts
-  for it, as what a file lost can be there. For the same reason, look at the files that another repair was for before
-  you mark anything free. Some programs keep data on a disk without a file, so a disk that never lost anything can show
-  this too: leave such a disk as it is. A place that an LDOS disk was formatted without is not counted, nor is anything
-  on a TRSDOS 1.3 disk that starts the machine, whose system is in no file.
+  DOS, ProDOS, SOS, Commodore, Atari, Portable Disk Drive or Macintosh file's sectors are not just as many as the
+  directory counts for it, as what a file lost can be there. For the same reason, look at the files that another repair
+  was for before you mark anything free. Some programs keep data on a disk without a file, so a disk that never lost
+  anything can show this too: leave such a disk as it is. A place that an LDOS disk was formatted without is not
+  counted, nor is anything on a TRSDOS 1.3 disk that starts the machine, whose system is in no file.
 
 ```text
 > retrocore media check work.dsk

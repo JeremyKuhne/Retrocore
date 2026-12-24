@@ -17,7 +17,7 @@ public interface IRepairableVolume : IEditableVolume, ISectorVolume
     bool CanMark(bool free);
 
     /// <summary>
-    ///  Says in the volume's own table that sectors are free, or in use, and changes nothing else.
+    ///  Says in the volume's own table that sectors are free, or in use, and changes nothing else but its count of them.
     /// </summary>
     /// <param name="sectors">Their places in the <see cref="ISectorVolume.Map"/>.</param>
     /// <param name="free">Whether they are free.</param>

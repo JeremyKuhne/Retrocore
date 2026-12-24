@@ -43,7 +43,10 @@ public sealed class NewImageTests
                     .Where(file => !file.Name.EndsWith("/SYS", StringComparison.Ordinal) && file.Name is not ("SysDir" or "DiskDescriptor"))
                     .Should().BeEmpty();
 
-                if (name is not null) { volume.Name.Should().Be("WORK"); }
+                if (name is not null)
+                {
+                    volume.Name.Should().Be(kind.Id.StartsWith("mac", StringComparison.Ordinal) ? "work" : "WORK");
+                }
 
                 string file = volume.FitName("HELLO.TXT");
                 volume = Open(volume.Write(file, [1, 2, 3]), extension);

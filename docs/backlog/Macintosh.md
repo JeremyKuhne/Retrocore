@@ -308,7 +308,8 @@ What it reuses:
   disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that HD SC
   Setup and the Finder wrote (`MacPlusTests`). Hundreds of changes in any order leave every table right, and the 512K,
   the Plus and the SE start from disks that were changed: Apple's File Manager reads the new files, and what it then
-  writes and deletes among them is right too (`MacVolumeChangeTests`).
+  writes and deletes among them is right too (`MacVolumeChangeTests`). A new disk has the same tables as the Systems'
+  own Disk Initialization Package writes.
 - **The Plus's ROM as source** (phase 7): `PlusRom.asm` has the whole ROM, byte for byte. The debugger maps it over the
   running ROM, and the tests check what its routines keep as they run (`MacPlusRomSourceTests`,
   `MacPlusRomSourceManagerTests`, `MacPlusRomSourceNumberTests`). The tests of the Plus and the 512Ke run with its
@@ -442,8 +443,8 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 6. Media and software
 
 - MFS and HFS volumes read, and their files changed, on partitioned disks too, and raw and DiskCopy images converted,
-  built. Not built: the map, the check and the repairs that other systems' volumes have, new images with an empty
-  volume, and new tags for the blocks of a DiskCopy image that change.
+  with the map, the check, the repairs and the new 400K and 800K disks that other systems' have, built. Not built: new
+  tags for the blocks of a DiskCopy image that change, and recovering deleted files.
 - A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
   and Retrocore cannot supply.
 - The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.

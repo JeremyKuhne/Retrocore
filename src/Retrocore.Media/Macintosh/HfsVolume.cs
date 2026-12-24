@@ -32,6 +32,8 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     private const int LongestName = 31;
     private const uint RootParent = 1;
     private const uint CatalogNumber = 4;
+    private const uint BadBlocksNumber = 5;
+    private const string MapOutside = "Its map of blocks is outside the image.";
     private const uint FirstNumber = 16;
     private const byte DirectoryRecord = 1;
     private const byte FileRecord = 2;
@@ -121,7 +123,11 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
             }
 
             uint parent = ParentOf(entry.Key);
-            if (!entries.TryGetValue(parent, out List<HfsRecord>? siblings)) { entries[parent] = siblings = []; }
+            if (!entries.TryGetValue(parent, out List<HfsRecord>? siblings))
+            {
+                entries[parent] = siblings = [];
+            }
+
             siblings.Add(entry);
         }
 
@@ -131,12 +137,20 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
             throw new InvalidDataException("The HFS volume's catalog has no root directory.");
         }
 
+        if (roots.Count != 1)
+        {
+            Report("The catalog has more beside the root directory, which is not listed.");
+        }
+
         _keys[""] = root.Key;
         AddEntries(entries, "", DirectoryNumber(root.Data), depth: 0);
         if (entries.Count != 0)
         {
             Report($"{entries.Sum(entry => entry.Value.Count)} files and directories are in no directory, so they are not listed.");
         }
+
+        ReportTables();
+        if (Problems.Count == 0) { ReportBlocks(); }
     }
 
     /// <summary>
@@ -196,69 +210,136 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     /// <inheritdoc/>
     protected override MacVolume Open(byte[] image) => new HfsVolume(image, changed => changed, Clock);
 
-    /// <inheritdoc/>
-    protected override void CheckBlocks()
+    // What is wrong with the trees and the map of blocks themselves.
+    private void ReportTables()
     {
         if (!_extents.Records.All(record => record.Key.Length == ExtentKeySize && record.Data.Length >= ExtentRecordSize)
             || !_catalog.Records.All(record => IsCatalogKey(record.Key) && record.Data.Length != 0)
             || !_extents.IsInOrder
             || !_catalog.IsInOrder)
         {
-            throw new InvalidDataException("The volume is damaged, so it is not changed. Its catalog or extents tree is not in order.");
+            Report("Its catalog or extents tree is not in order.");
+            return;
         }
 
-        if (MapStart + ((_count + 7) / 8) > Image.Length)
+        if (!HasMap)
         {
-            throw new InvalidDataException("The volume is damaged, so it is not changed. Its map of blocks is outside the image.");
+            Report(MapOutside);
+        }
+        else if (MapStart < InformationStart + BlockSize || MapStart + ((_count + 7) / 8) > _first)
+        {
+            Report("Its map of blocks is not between its information and its first block.");
         }
 
         // The records of a file's or directory's number are its own, and those below 16 are the system's, with the root's.
         HashSet<uint> numbers = [];
-        foreach (HfsRecord record in _catalog.Records.Where(record => record.Data[0] is DirectoryRecord or FileRecord))
+        foreach (HfsRecord record in Entries.Where(record => record.Data.Length >= NeededBy(record)))
         {
             uint number = NumberOf(record.Data);
             if (!numbers.Add(number) || (number < FirstNumber && ParentOf(record.Key) != RootParent))
             {
-                string name = NameOf(record.Key.AsSpan(5), LongestName);
-                throw new InvalidDataException($"The volume is damaged, so it is not changed. '{name}' has a number of another's, or of the system's.");
+                Report($"'{NameOf(record.Key.AsSpan(5), LongestName)}' has a number of another's, or of the system's.");
             }
         }
+    }
 
-        // A run past the file's end is the file's too, and so are those of the blocks that don't work, file 5's.
-        bool[] used = new bool[_count];
-        Mark(Runs(ExtentsFile), "The extents tree");
-        Mark(Runs(CatalogFile), "The catalog");
-        foreach (HfsRecord record in _extents.Records)
-        {
-            Mark(Runs(record.Data), $"File {BinaryPrimitives.ReadUInt32BigEndian(record.Key.AsSpan(1))}");
-        }
+    // The catalog's records of files and directories.
+    private IEnumerable<HfsRecord> Entries =>
+        _catalog.Records.Where(record => record.Data is [DirectoryRecord or FileRecord, ..]);
 
-        foreach (HfsRecord record in _catalog.Records.Where(record => record.Data[0] == FileRecord))
-        {
-            string name = $"'{NameOf(record.Key.AsSpan(5), LongestName)}'";
-            Mark(Runs(record.Data.AsSpan(DataExtents)), name);
-            Mark(Runs(record.Data.AsSpan(ResourceExtents)), name);
-        }
+    private static int NeededBy(HfsRecord entry) => entry.Data[0] == DirectoryRecord ? DirectoryRecordSize : FileRecordSize;
 
-        void Mark(List<(int First, int Count)> runs, string whose)
+    /// <inheritdoc/>
+    protected override int FirstBlock => (int)(_first / BlockSize);
+
+    /// <inheritdoc/>
+    protected override int AllocationBlocks => _count;
+
+    /// <inheritdoc/>
+    protected override bool IsFree(int block) => HasMap ? !IsUsed(block) : throw new InvalidDataException(MapOutside);
+
+    /// <inheritdoc/>
+    protected override void Mark(int block, bool free) => SetUsed((block, 1), !free);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A run past a file's end is the file's too, and so are those of the extents tree that nothing leads to.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<(string Path, SectorKind Kind, IEnumerable<int> Blocks)> Owners()
+    {
+        Dictionary<uint, List<int>> extents = [];
+        foreach (HfsRecord record in _extents.Records.Where(record => record.Key.Length == ExtentKeySize && record.Data.Length >= ExtentRecordSize))
         {
-            foreach ((int first, int count) in runs)
+            uint number = ParentOf(record.Key);
+            if (!extents.TryGetValue(number, out List<int>? blocks))
             {
-                for (int block = first; block < first + count; block++)
-                {
-                    if (block >= _count || used[block] || !IsUsed(block))
-                    {
-                        string problem = block >= _count
-                            ? "is outside the volume"
-                            : used[block] ? "another file, or its other fork, has too" : "the volume says is free";
-
-                        throw new InvalidDataException($"The volume is damaged, so it is not changed. {whose} has a block that {problem}.");
-                    }
-
-                    used[block] = true;
-                }
+                extents[number] = blocks = [];
             }
+
+            blocks.AddRange(BlocksOf(Runs(record.Data)));
         }
+
+        IEnumerable<int> Extents(uint number) => extents.Remove(number, out List<int>? blocks) ? blocks : [];
+
+        // By the very array that is a record's key, not by what is in it: a damaged catalog can have two alike, or one
+        // that doesn't compare.
+        Dictionary<byte[], byte[]> records = _catalog.Records.ToDictionary(record => record.Key, record => record.Data);
+        yield return ("The extents tree", SectorKind.Directory, BlocksOf(Runs(ExtentsFile)));
+        yield return ("The catalog", SectorKind.Directory, BlocksOf(Runs(CatalogFile)).Concat(Extents(CatalogNumber)));
+        yield return ("The list of bad blocks", SectorKind.System, Extents(BadBlocksNumber));
+        foreach ((string path, byte[] key) in _keys)
+        {
+            if (!records.TryGetValue(key, out byte[]? record) || record[0] != FileRecord) { continue; }
+            yield return (
+                path,
+                SectorKind.Used,
+                BlocksOf(Runs(record.AsSpan(DataExtents))).Concat(BlocksOf(Runs(record.AsSpan(ResourceExtents)))).Concat(Extents(NumberOf(record))));
+        }
+
+        foreach ((uint number, List<int> blocks) in extents)
+        {
+            yield return ($"File {number}", SectorKind.Used, blocks);
+        }
+    }
+
+    private static IEnumerable<int> BlocksOf(List<(int First, int Count)> runs) =>
+        runs.SelectMany(run => Enumerable.Range(run.First, run.Count));
+
+    /// <inheritdoc/>
+    protected override void MarkTables(SectorMapBuilder map)
+    {
+        for (int block = 0; block * BlockSize < (_count + 7) / 8; block++)
+        {
+            map.Mark((MapStart / BlockSize) + block, SectorKind.Directory);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool CountsAgree(bool exactly)
+    {
+        // What the volume, its trees and each directory count is what is there, and each thread and piece is of one of those.
+        HashSet<uint> numbers = [.. Entries.Select(record => NumberOf(record.Data))];
+        HashSet<uint> files = [.. Entries.Where(record => record.Data[0] == FileRecord).Select(record => NumberOf(record.Data))];
+        if (!_extents.HasEveryRecord
+            || !_catalog.HasEveryRecord
+            || BinaryPrimitives.ReadInt32BigEndian(Information[84..]) != files.Count
+            || BinaryPrimitives.ReadInt32BigEndian(Information[88..]) != numbers.Count - files.Count - 1
+            || _catalog.Records.Any(record => record.Data[0] is not (DirectoryRecord or FileRecord) && !numbers.Contains(ParentOf(record.Key)))
+            || _extents.Records.Any(record => ParentOf(record.Key) is not (CatalogNumber or BadBlocksNumber) && !files.Contains(ParentOf(record.Key)))
+            || !_numbers.Keys.All(path => BinaryPrimitives.ReadUInt16BigEndian(Record(path).AsSpan(4)) == List(path).Count))
+        {
+            return false;
+        }
+
+        return Owners().Where(owner => owner.Kind == SectorKind.Used).All(owner =>
+        {
+            byte[] record = Record(owner.Path);
+            long counted = BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(30)) + (long)BinaryPrimitives.ReadUInt32BigEndian(record.AsSpan(40));
+            long has = owner.Blocks.Count() * (long)_size;
+            return exactly ? has == counted : has >= counted;
+        });
     }
 
     /// <inheritdoc/>
@@ -345,7 +426,7 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         BinaryPrimitives.WriteUInt32BigEndian(Information[70..], BinaryPrimitives.ReadUInt32BigEndian(Information[70..]) + 1);
 
         // The information's copy, in the volume's last block but one, is only for finding the trees again.
-        Span<byte> copy = Image.AsSpan(Image.Length - (2 * BlockSize), BlockSize);
+        Span<byte> copy = InformationCopy;
         if (_grew && BinaryPrimitives.ReadUInt16BigEndian(copy) == Signature)
         {
             Information[ExtentsFile..(CatalogFile + 4 + ExtentRecordSize)].CopyTo(copy[ExtentsFile..]);
@@ -414,7 +495,10 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         for (int run = 0; run < ExtentRecordSize; run += RunSize)
         {
             int count = BinaryPrimitives.ReadUInt16BigEndian(extents[(run + 2)..]);
-            if (count != 0) { runs.Add((BinaryPrimitives.ReadUInt16BigEndian(extents[run..]), count)); }
+            if (count != 0)
+            {
+                runs.Add((BinaryPrimitives.ReadUInt16BigEndian(extents[run..]), count));
+            }
         }
 
         return runs;
@@ -566,6 +650,8 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         }
     }
 
+    private bool HasMap => MapStart + ((_count + 7) / 8) <= Image.Length;
+
     // Where the map of blocks is.
     private int MapStart => BinaryPrimitives.ReadUInt16BigEndian(Information[14..]) * BlockSize;
 
@@ -660,13 +746,21 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
     {
         foreach ((int First, int Count) run in Runs(record.AsSpan(DataExtents)).Concat(Runs(record.AsSpan(ResourceExtents))))
         {
-            SetUsed(run, used: false);
+            Free(run);
         }
 
         foreach (HfsRecord extents in ExtentsOf(number))
         {
-            foreach ((int First, int Count) run in Runs(extents.Data)) { SetUsed(run, used: false); }
+            foreach ((int First, int Count) run in Runs(extents.Data)) { Free(run); }
             _extents.Remove(extents.Key);
+        }
+    }
+
+    private void Free((int First, int Count) run)
+    {
+        for (int block = run.First; block < run.First + run.Count; block++)
+        {
+            if (!Kept.Contains(block)) { SetUsed((block, 1), used: false); }
         }
     }
 
@@ -686,7 +780,10 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         foreach (HfsRecord record in _catalog.Records)
         {
             next = Math.Max(next, ParentOf(record.Key) + 1);
-            if (record.Data[0] is DirectoryRecord or FileRecord) { next = Math.Max(next, NumberOf(record.Data) + 1); }
+            if (record.Data[0] is DirectoryRecord or FileRecord)
+            {
+                next = Math.Max(next, NumberOf(record.Data) + 1);
+            }
         }
 
         BinaryPrimitives.WriteUInt32BigEndian(Information[30..], next + 1);

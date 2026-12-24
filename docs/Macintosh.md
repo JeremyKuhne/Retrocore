@@ -84,7 +84,9 @@ the upper drive last: the Finder shows some 70 seconds after the power comes on 
 ### Files on disks
 
 [`retrocore media`](DiskImages.md) and the desktop app's media window list the files on a floppy or hard disk's image
-and copy them out, with both of a file's forks, and [change them](DiskImages.md#changing-an-image) too.
+and copy them out, with both of a file's forks, and [change them](DiskImages.md#changing-an-image) too. They also
+[make](DiskImages.md#a-new-image) empty 400K and 800K disks that the Finder needn't initialize, and
+[check and repair](DiskImages.md#checking-and-repairing) a volume.
 
 ### SCSI hard disks
 

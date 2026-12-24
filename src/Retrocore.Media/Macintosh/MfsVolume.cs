@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Media.Macintosh;
 
@@ -114,6 +115,12 @@ internal sealed class MfsVolume : MacVolume
         {
             Report($"The volume says that it has {files} files, and its directory lists {found}.");
         }
+
+        if (_first < MapStart + (((_count * 3) + 1) / 2)) { Report("Its blocks start before its map of them ends."); }
+
+        // The directory can be among the blocks, when the map says that those are used.
+        if (DirectoryBlocks().Any(IsFree)) { Report("Its directory is in blocks that are free."); }
+        ReportBlocks();
     }
 
     /// <summary>
@@ -143,44 +150,6 @@ internal sealed class MfsVolume : MacVolume
 
     /// <inheritdoc/>
     protected override MacVolume Open(byte[] image) => new MfsVolume(image, changed => changed, Clock);
-
-    /// <inheritdoc/>
-    protected override void CheckBlocks()
-    {
-        if (_first < MapStart + (((_count * 3) + 1) / 2))
-        {
-            throw new InvalidDataException("The volume is damaged, so it is not changed. Its blocks start before its map of them ends.");
-        }
-
-        HashSet<int> used = [];
-        foreach ((string path, int entry) in _entries)
-        {
-            foreach (int block in Chain(entry + 22).Concat(Chain(entry + 32)))
-            {
-                if (Next(block) == 0)
-                {
-                    throw new InvalidDataException($"The volume is damaged, so it is not changed. '{path}' has a block that the volume says is free.");
-                }
-
-                if (!used.Add(block))
-                {
-                    throw new InvalidDataException($"The volume is damaged, so it is not changed. '{path}' has a block that another file, or its other fork, has too.");
-                }
-            }
-        }
-
-        // The directory can be among the blocks, when the map says that those are used.
-        int directory = _directory * BlockSize;
-        int end = directory + (_directoryBlocks * BlockSize);
-        for (int block = FirstNumber; block < _count + FirstNumber; block++)
-        {
-            long at = _first + ((block - FirstNumber) * (long)_size);
-            if (at < end && at + _size > directory && (Next(block) == 0 || used.Contains(block)))
-            {
-                throw new InvalidDataException("The volume is damaged, so it is not changed. Its directory is in blocks that are free or a file's.");
-            }
-        }
-    }
 
     /// <inheritdoc/>
     protected override void Put(string directory, string? replaced, MacFileContents file)
@@ -233,6 +202,49 @@ internal sealed class MfsVolume : MacVolume
         ref byte flags = ref Image[_entries[path]];
         flags = (byte)(locked ? flags | LockedFlag : flags & ~LockedFlag);
     }
+
+    /// <inheritdoc/>
+    protected override int FirstBlock => _first / BlockSize;
+
+    /// <inheritdoc/>
+    protected override int AllocationBlocks => _count;
+
+    /// <inheritdoc/>
+    protected override bool IsFree(int block) => Next(block + FirstNumber) == 0;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The map has where a file goes on, so a file's block that it says is free is where the file ends.
+    ///  </para>
+    /// </remarks>
+    protected override void Mark(int block, bool free) => SetNext(block + FirstNumber, free ? 0 : LastBlock);
+
+    /// <inheritdoc/>
+    protected override IEnumerable<(string Path, SectorKind Kind, IEnumerable<int> Blocks)> Owners() => _entries
+        .Select(entry => (entry.Key, SectorKind.Used, Forks(entry.Value).Select(block => block - FirstNumber)))
+        .Prepend(("The directory", SectorKind.Directory, DirectoryBlocks()));
+
+    /// <inheritdoc/>
+    protected override void MarkTables(SectorMapBuilder map)
+    {
+        int end = MapStart + (((_count * 3) + 1) / 2);
+        IEnumerable<int> tables = Enumerable.Range(InformationStart / BlockSize, (end + BlockSize - 1 - InformationStart) / BlockSize);
+        foreach (int block in tables.Concat(Enumerable.Range(_directory, _directoryBlocks)))
+        {
+            map.Mark(block, SectorKind.Directory);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool CountsAgree(bool exactly) => _entries.All(entry =>
+    {
+        long counted = BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry.Value + 28))
+            + (long)BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry.Value + 38));
+
+        long has = Forks(entry.Value).Count() * (long)_size;
+        return exactly ? has == counted : has >= counted;
+    });
 
     /// <inheritdoc/>
     protected override void Flush()
@@ -341,8 +353,22 @@ internal sealed class MfsVolume : MacVolume
     // Frees the blocks of both of a file's forks.
     private void Release(int entry)
     {
-        foreach (int block in Chain(entry + 22).Concat(Chain(entry + 32)).ToArray()) { SetNext(block, 0); }
+        foreach (int block in Forks(entry).ToArray())
+        {
+            if (!Kept.Contains(block - FirstNumber)) { SetNext(block, 0); }
+        }
     }
+
+    // The allocation blocks, from 0, that have a part of the directory.
+    private IEnumerable<int> DirectoryBlocks()
+    {
+        int start = _directory * BlockSize;
+        int end = start + (_directoryBlocks * BlockSize);
+        return Enumerable.Range(0, _count).Where(block =>
+            _first + (block * (long)_size) is long at && at < end && at + _size > start);
+    }
+
+    private IEnumerable<int> Forks(int entry) => Chain(entry + 22).Concat(Chain(entry + 32));
 
     // A fork's blocks, by its place in its entry, as far as they can be followed.
     private IEnumerable<int> Chain(int place)

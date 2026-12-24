@@ -70,7 +70,11 @@ public class MediaCommandTests
         lines[2].Should().Be($"  1  {new string('.', 21)}");
         lines[2 + 17].Should().Be($" 18  {new string('D', 19)}");
         lines[^1].Should().Be($" 35  {new string('.', 17)}");
-        Run(1, "map", Write("work.img", MacVolumeTests.Mfs())).Should().Contain("no map");
+        Run(0, "new", Path.Join(_folder, "mac.img"), "mac400", "My Disk").Should().Contain("mac.img");
+        lines = Run(0, "map", Path.Join(_folder, "mac.img")).TrimEnd().Split('\n');
+        lines.Should().HaveCount(2 + 50);
+        lines[2].Should().Be("  0  SSDDDDDDDDDDDDDD");
+        lines[^1].Should().Be("784  ..............D-");
     }
 
     /// <summary>
@@ -92,7 +96,7 @@ public class MediaCommandTests
         File.ReadAllBytes(disk).Should().Equal(damaged);
         Run(0, "repair", disk, "1").Should().Contain("Repaired: Mark What No File Has as Free.").And.Contain("each sector has one use");
         File.ReadAllBytes(disk).Should().Equal(before);
-        Run(0, "check", Write("work.img", MacVolumeTests.Mfs())).Should().Contain("not checked");
+        Run(0, "check", Write("work.dsk44", NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "alto"), ".dsk44"))).Should().Contain("not checked");
         Run(1, "repair", Write("other.dsk", MediaVolumeTests.Dos()), "1").Should().Contain("none of the 0");
         Run(2, "check", disk, "--all");
     }

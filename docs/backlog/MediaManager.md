@@ -194,7 +194,7 @@ Each phase is one or more pull requests, with its command-line form.
 | 7. Check and rescue | Volume checks, repairs, deleted file recovery, compare; TRSDOS 1.3 and 2.3, NEWDOS/80 | Damaged test images report each planted fault, and repairs pass the check |
 | 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541 and 4040 disks, Acorn's DFS disks, Atari's DOS 2.0 and 2.5 disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's and Portable Disk Drive's disks are built; Commodore's 1571, 1581 and DOS 1 disks, MyDOS's larger Atari disks, the Adam's 320K disks and the tapes of the first three are not); the VS Code view (built) | As phases 1 to 6, for each system |
 
-The Macintosh's MFS and HFS volumes are read and changed; their map, check, repairs and new images are still to come.
+The Macintosh's MFS and HFS volumes have all of it but recovering deleted files.
 Lisa, Alto and Lilith volumes arrive with those machines' own plans, through the same interface.
 
 Test disks are built in code, and real ones stay outside the repository, as the ROM dumps do. The main check is the

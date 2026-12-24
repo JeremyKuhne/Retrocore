@@ -88,7 +88,7 @@ internal sealed class ScreenView : Control
         {
             if (_session.Host == _host) { return; }
 
-            // Another machine, or the same one built again, whose last picture stays until its first frame.
+            // Another machine, or the same one built again; only the same one's last picture stays until its first frame.
             _host = _session.Host;
 
             // A machine with fewer ports, as the VIC-20 with one, can't have the stick where the last one had it.

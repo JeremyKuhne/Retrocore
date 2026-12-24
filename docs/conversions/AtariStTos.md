@@ -100,8 +100,8 @@ one share.
 - **COMPENDIUM92**, a secondary source: the functions of the VDI and the AES, by the names that Digital Research's C
   library has for them, the fields and constants of the AES's objects, messages, events and windows, and two variables
   of the screen's text.
-- The chips' registers are those of the plan's documents ([AtariST.md](../backlog/AtariST.md)), as the machine's own
-  classes have them.
+- The chips' registers are those of the machine's documents ([AtariST.md](../AtariST.md#the-documents)), as the
+  machine's own classes have them.
 - No listing or disassembly of TOS by anyone else was read, and none of the sources that Digital Research's successors
   published, nor EmuTOS's or another emulator's. The names without a document are the SDK's own.
 

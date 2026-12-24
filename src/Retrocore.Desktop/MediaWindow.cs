@@ -72,7 +72,9 @@ internal sealed class MediaWindow : Window
     {
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(0, 0, 12, 12),
+
+        // Above the bar of keys.
+        Margin = new Thickness(0, 0, 12, 34),
     };
 
     private readonly TextBox _search = new()

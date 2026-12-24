@@ -21,6 +21,9 @@ internal static class Notification
 {
     private static readonly ConditionalWeakTable<Control, Action> s_dismissed = [];
 
+    // The information messages without buttons, which close by themselves.
+    private static readonly ConditionalWeakTable<Control, object> s_closing = [];
+
     /// <summary>
     ///  Shows a notification.
     /// </summary>
@@ -35,6 +38,9 @@ internal static class Notification
     /// <param name="brief">
     ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
     /// </param>
+    /// <param name="about">
+    ///  The id of the machine it is about, when that is not the one shown, or a name of its own for a note about none.
+    /// </param>
     internal static void Show(
         StackPanel layer,
         string message,
@@ -42,7 +48,8 @@ internal static class Notification
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
         string? dismissLabel = null,
-        bool brief = false)
+        bool brief = false,
+        string? about = null)
     {
         Control glyph = Codicon.Create(icon, icon == "error" ? Palette.Error : icon == "warning" ? Palette.Seeking : Palette.Focus);
         glyph.VerticalAlignment = VerticalAlignment.Top;
@@ -90,6 +97,7 @@ internal static class Notification
             BorderThickness = new Thickness(1),
             BoxShadow = BoxShadows.Parse("0 0 8 0 #5C000000"),
             Child = row,
+            Tag = about,
         }.Themed(Border.BackgroundProperty, Palette.Widget).Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
 
         AutomationProperties.SetName(toast, message);
@@ -108,6 +116,16 @@ internal static class Notification
             buttons.Children.Add(button);
         }
 
+        // The same thing said again of the same machine takes the place of the last time: machines can share a name, and
+        // the buttons are for the one it is about.
+        foreach (Control said in layer.Children.Where(said => dismissed is null
+            && !s_dismissed.TryGetValue(said, out _)
+            && (string?)said.Tag == about
+            && AutomationProperties.GetName(said) == message).ToArray())
+        {
+            layer.Children.Remove(said);
+        }
+
         layer.Children.Add(toast);
         if (dismissed is not null) { RegisterDismissal(toast, dismissed); }
 
@@ -116,8 +134,35 @@ internal static class Notification
         bool buttonless = actions is not { Count: > 0 };
         if (icon == "info" && (buttonless || brief))
         {
-            DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(buttonless ? 10 : 20));
+            if (buttonless) { s_closing.Add(toast, toast); }
+            CloseAfter(layer, toast, buttonless ? 10 : 20, away: true);
         }
+        else if (buttonless && dismissed is null)
+        {
+            CloseAfter(layer, toast, 30, away: false);
+        }
+    }
+
+    // Closes a notification once it has shown for so many seconds without the pointer over it. One that says what went
+    // wrong counts only those while the window is in front, so the person who was away still sees it.
+    private static void CloseAfter(StackPanel layer, Control toast, int seconds, bool away)
+    {
+        DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            if (!layer.Children.Contains(toast))
+            {
+                timer.Stop();
+                return;
+            }
+
+            bool front = TopLevel.GetTopLevel(layer) is Window { IsActive: true };
+            if (toast.IsPointerOver || (!away && !front) || --seconds > 0) { return; }
+            timer.Stop();
+            layer.Children.Remove(toast);
+        };
+
+        timer.Start();
     }
 
     /// <summary>
@@ -125,6 +170,23 @@ internal static class Notification
     /// </summary>
     /// <param name="layer">The notification layer.</param>
     internal static void Clear(StackPanel layer) => layer.Children.Clear();
+
+    /// <summary>
+    ///  Removes what was said of the machine another has taken the place of. An information message without buttons
+    ///  stays, as it soon closes by itself and may say how the switch went, and so does one about a third machine.
+    /// </summary>
+    /// <param name="layer">The notification layer.</param>
+    /// <param name="shown">The id of the machine shown now, or null for one kept nowhere.</param>
+    internal static void ClearForSwitch(StackPanel layer, string? shown)
+    {
+        foreach (Control toast in layer.Children.ToArray())
+        {
+            if (toast.Tag is string about ? about == shown : !s_closing.TryGetValue(toast, out _))
+            {
+                layer.Children.Remove(toast);
+            }
+        }
+    }
 
     /// <summary>
     ///  Removes a notification and runs its dismissal action, if any.

@@ -126,6 +126,35 @@ internal static class MachineDirectory
     }
 
     /// <summary>
+    ///  Gets the family a machine is listed under when a file could be for many: machines that share their software.
+    /// </summary>
+    /// <param name="machine">The catalog's machine.</param>
+    /// <returns>The family's name.</returns>
+    internal static string Family(CatalogMachine machine) => machine.Configuration["machine"] switch
+    {
+        "apple2" => "Apple II",
+        "apple2gs" => "Apple IIgs",
+        "apple3" => "Apple III",
+        "mac128k" or "mac512k" or "macplus" or "macse" => "Macintosh",
+        "trs80-model1" or "trs80-model3" => "TRS-80 Model I, III and 4",
+        "trs80-model2" => "TRS-80 Model II, 12 and 16",
+        "trs80-model100" => "TRS-80 Model 100 and Tandy 102",
+        "coco" => "Color Computers and clones",
+        "dragon" => "Dragons",
+        "pet" => "Commodore PET",
+        "atari800" => "Atari 8-bit",
+        "atarist" => "Atari ST",
+        "bbc" => "BBC Micro",
+        "colecovision" or "adam" => "ColecoVision and Adam",
+        "ti99-4a" => "TI-99",
+        "kaypro2" => "Kaypro",
+        "altair" or "imsai" => "Altair and IMSAI",
+        "osi400" => "OSI Model 400",
+        "alto" => "Xerox Alto",
+        _ => machine.Label,
+    };
+
+    /// <summary>
     ///  Gets the rows of machines used lately: each once, with the version used last.
     /// </summary>
     /// <param name="machines">The catalog's machines, the latest first.</param>

@@ -26,8 +26,8 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   The frame goes into a bitmap the control owns, which Avalonia's compositor draws with Skia on the GPU. Each
 ///   display frame asks for the next with <see cref="TopLevel.RequestAnimationFrame"/>, so drawing keeps to the
-///   display's rate rather than a timer's. A machine switched for another keeps the last picture until the new one
-///   draws, and an off machine's is dimmed, as the panel dims a session that ended.
+///   display's rate rather than a timer's. A machine built again keeps the last picture until it draws,
+///   another one starts without it, and an off machine's is dimmed, as the panel dims a session that ended.
 ///  </para>
 /// </remarks>
 internal sealed class ScreenView : Control
@@ -88,8 +88,11 @@ internal sealed class ScreenView : Control
         {
             if (_session.Host == _host) { return; }
 
-            // Another machine, or the same one built again: the last picture stays until its first frame.
+            // Another machine, or the same one built again; only the same one's last picture stays until its first frame.
             _host = _session.Host;
+
+            // A machine with fewer ports, as the VIC-20 with one, can't have the stick where the last one had it.
+            if (_joystickPort > _host.JoystickPorts) { _joystickPort = 0; }
             _frameSeen = 0;
             Array.Clear(_held);
             _heldKeys.Clear();
@@ -136,6 +139,16 @@ internal sealed class ScreenView : Control
     ///  Gets the times between display frames, and the frames that drew a new picture.
     /// </summary>
     internal FrameStats Stats { get; } = new();
+
+    /// <summary>
+    ///  Lets go of the last machine's picture, as another machine's screen starts dark.
+    /// </summary>
+    internal void ForgetPicture()
+    {
+        _bitmap?.Dispose();
+        _bitmap = null;
+        InvalidateVisual();
+    }
 
     /// <summary>
     ///  Gets whether there is a picture, as there is once a machine has drawn one.
@@ -257,6 +270,26 @@ internal sealed class ScreenView : Control
     {
         Size size = Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+    }
+
+    /// <summary>
+    ///  Gets the machine's picture as it shows, at the size it shows.
+    /// </summary>
+    /// <returns>A picture of its own, or null before there is one.</returns>
+    internal Bitmap? Picture()
+    {
+        if (_bitmap is not { } bitmap) { return null; }
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        Size shown = PictureRect(bitmap).Size * scale;
+        PixelSize size = new(Math.Max(1, (int)Math.Round(shown.Width)), Math.Max(1, (int)Math.Round(shown.Height)));
+        RenderTargetBitmap picture = new(size);
+        using DrawingContext context = picture.CreateDrawingContext();
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        {
+            context.DrawImage(bitmap, new Rect(0, 0, size.Width, size.Height));
+        }
+
+        return picture;
     }
 
     private Size FitSize(PixelSize pixels)
@@ -566,7 +599,7 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's, an Atari's or the TI's port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
+    ///  Gets or sets the port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
     ///  or 0 for none, which leaves the arrows to the cursor. Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort

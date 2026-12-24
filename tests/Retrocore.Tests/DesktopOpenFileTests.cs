@@ -5,11 +5,14 @@
 using Avalonia.Input;
 using Retrocore.Desktop;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
-using System.Text;
 using System.Globalization;
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -183,7 +186,7 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     public void OtherFilesAreRefusedInPlainWords()
     {
-        StartFile.Refusal("game.zip").Should().Contain("Extract it");
+        StartFile.Refusal("game.7z").Should().Contain("Extract it");
         StartFile.Refusal("letter.docx").Should().Contain(".docx");
         StartFile.Refusal("game").Should().Contain("no extension");
     }
@@ -229,7 +232,7 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     public void LoadIsTypedThenRun()
     {
-        LoadTyping typing = new("LOAD\"*\",8,1");
+        LoadTyping typing = new(Script("c64", StartKind.Disk, "game.d64"));
         typing.Next("  **** COMMODORE 64 BASIC V2 ****").Should().BeNull();
         typing.Next("  38911 BASIC BYTES FREE\n\nREADY.\n\n").Should().Be("LOAD\"*\",8,1\n");
         typing.Next("38911 BASIC BYTES FREE\nREADY.").Should().BeNull("it is not on the screen yet");
@@ -246,16 +249,279 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     public void RunIsNotTypedIntoAGameOrAfterAnError()
     {
-        LoadTyping game = new("LOAD\"*\",8,1");
+        LoadTyping game = new(Script("c64", StartKind.Disk, "game.d64"));
         game.Next("READY.").Should().NotBeNull();
         game.Next("READY.\nLOAD\"*\",8,1\nLOADING").Should().BeNull();
         game.Next("PRESS FIRE TO START").Should().BeNull();
         game.Done.Should().BeTrue();
 
-        LoadTyping error = new("LOAD\"*\",8,1");
+        LoadTyping error = new(Script("c64", StartKind.Disk, "game.d64"));
         error.Next("READY.").Should().NotBeNull();
         error.Next("READY.\nLOAD\"*\",8,1\n?FILE NOT FOUND  ERROR\nREADY.").Should().BeNull();
         error.Done.Should().BeTrue();
+
+        // Atari BASIC's has its number after it, 143 for a checksum, and no READY until the next command.
+        string tape = Path.Join(Path.GetTempPath(), $"retrocore-error-{Guid.NewGuid():N}.cas");
+        File.WriteAllBytes(tape, new AtariTape(AtariTapeBuilder.File(new byte[20])).ToCas());
+        try
+        {
+            error = new(Script("atari800xl", StartKind.Tape, tape));
+            error.Next("READY").Should().Be("CLOAD\n");
+            error.Next("READY\nCLOAD").Should().Be("\n");
+            error.Next("READY\nCLOAD\n\nERROR-   143").Should().BeNull();
+            error.Done.Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(tape);
+        }
+    }
+
+    /// <summary>
+    ///  A Color Computer's tape clears the screen as it loads, so only its prompt tells when to run it.
+    /// </summary>
+    [TestMethod]
+    public void AColorTapeIsLoadedByItsType()
+    {
+        string path = Write("code.cas", ColorTape(type: 2, [0x20, 0xFE]));
+        LoadTyping typing = new(Script("coco2", StartKind.Tape, path));
+        typing.Next("EXTENDED COLOR BASIC 1.1\nOK").Should().Be("CLOADM\n");
+        typing.Next("EXTENDED COLOR BASIC 1.1\nOK").Should().BeNull("it is not on the screen yet");
+        typing.Next("OK\nCLOADM").Should().BeNull();
+        typing.Next("F CODE").Should().BeNull();
+        typing.Next("F CODE\nOK").Should().Be("EXEC\n");
+        typing.Done.Should().BeTrue();
+
+        Script("dragon64", StartKind.Tape, Write("basic.cas", ColorTape(type: 0, [0, 0]))).Command.Should().Be("CLOAD");
+        LoadScript.For(Machine("coco2"), StartKind.Tape, Write("text.cas", ColorTape(type: 1, [0x41]))).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A TRS-80's questions are answered before its tape is loaded, with the speed the tape was recorded at.
+    /// </summary>
+    /// <param name="fast">Whether it is a 1500 baud tape.</param>
+    /// <param name="speed">The answer.</param>
+    [TestMethod]
+    [DataRow(false, "L")]
+    [DataRow(true, "H")]
+    public void ATrs80TapeAnswersTheQuestionsFirst(bool fast, string speed)
+    {
+        byte[] program = [0xD3, 0xD3, 0xD3, (byte)'H', 0xF2, 0x42, 10, 0, 0x80, 0, 0, 0];
+        byte[] leader = [.. Enumerable.Repeat((byte)(fast ? 0x55 : 0), 64), (byte)(fast ? 0x7F : 0xA5)];
+        LoadTyping typing = new(Script("trs80-model3", StartKind.Tape, Write("h.cas", [.. leader, .. program])));
+        typing.Next("Cass?").Should().Be(speed);
+        typing.Next($"Cass? {speed}").Should().BeNull();
+        typing.Next($"Cass? {speed}\nMemory Size? _").Should().Be("\n");
+        typing.Next("Memory Size?\nREADY\n>_").Should().Be("CLOAD\n");
+        typing.Next("Memory Size?\nREADY\n>CLOAD").Should().BeNull();
+        typing.Next("Memory Size?\nREADY\n>CLOAD\nREADY\n>_").Should().Be("RUN\n");
+        typing.Done.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A disk with one BASIC program is run by its name, and one with several leaves the choice to the person.
+    /// </summary>
+    [TestMethod]
+    public void AColorDiskWithOneProgramRunsIt()
+    {
+        byte[] program = RsDosDisk.BasicFile([0, 0]);
+        string one = Write("one.dsk", RsDosDisk.Create([("GAME", "BAS", RsDosDisk.Basic, false, program), ("CODE", "BIN", RsDosDisk.MachineLanguage, false, [1])]));
+        Script("coco3", StartKind.Disk, one).Command.Should().Be("RUN\"GAME.BAS\"");
+        string two = Write("two.dsk", RsDosDisk.Create([("A", "BAS", RsDosDisk.Basic, false, program), ("B", "BAS", RsDosDisk.Basic, false, program)]));
+        LoadScript.For(Machine("coco3"), StartKind.Disk, two).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An Atari's boot tape starts with START held and no BASIC; one of a program is loaded by BASIC.
+    /// </summary>
+    [TestMethod]
+    public void AnAtariTapeBootsOrLoads()
+    {
+        byte[] boot = [0, 1, 0, 6, 0, 6, 0x18, 0x60];
+        string path = Write("boot.cas", AtariTapeBuilder.BootTape(boot).ToCas());
+        JsonObject configuration = StartFile.Configuration(new(Machine("atari800xl"), StartKind.Tape), path);
+        ((bool?)configuration["boot"]).Should().Be(expected: true);
+        ((string?)configuration["basicCartridge"]).Should().Be("none");
+        LoadScript.For(Machine("atari800xl"), StartKind.Tape, path).Should().BeNull();
+
+        path = Write("list.cas", new AtariTape(AtariTapeBuilder.File([.. "10 PRINT \"HELLO\""u8])).ToCas());
+        LoadScript.AtariTapeKind(path).Should().BeNull("LIST writes text");
+        path = Write("basic.cas", new AtariTape(AtariTapeBuilder.File(new byte[20])).ToCas());
+        StartFile.Configuration(new(Machine("atari800xl"), StartKind.Tape), path).ContainsKey("boot").Should().BeFalse();
+        Script("atari800xl", StartKind.Tape, path).Command.Should().Be("CLOAD");
+    }
+
+    /// <summary>
+    ///  A .zip file's images are listed without what else is in it, and copied out once under their own names.
+    /// </summary>
+    [TestMethod]
+    public void AnImageOpensFromAZipFile()
+    {
+        string archive = Path.Join(s_root, "games.zip");
+        using (ZipArchive zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            foreach (string name in (string[])["readme.txt", "disks/one.d64", "../../two.d64", "__MACOSX/disks/._one.d64"])
+            {
+                using Stream entry = zip.CreateEntry(name).Open();
+                entry.WriteByte((byte)name.Length);
+            }
+        }
+
+        ZipImages.List(archive).Should().Equal("disks/one.d64", "../../two.d64");
+        string folder = Path.Join(s_root, "Unzipped");
+        string copy = ZipImages.Extract(archive, "../../two.d64", folder);
+        Path.GetFileName(copy).Should().Be("two.d64");
+        Path.GetFullPath(copy).Should().StartWith(Path.GetFullPath(folder));
+        File.WriteAllBytes(copy, [1, 2, 3]);
+        ZipImages.Extract(archive, "../../two.d64", folder).Should().Be(copy);
+        File.ReadAllBytes(copy).Should().Equal([1, 2, 3], "what was saved to it stays");
+        FluentActions.Invoking(() => ZipImages.List(Write("bad.zip", [1, 2, 3]))).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  The machines for a file start with those used lately, and the rest are grouped by their family.
+    /// </summary>
+    [TestMethod]
+    public void TheMachinesForAFileAreGrouped()
+    {
+        IReadOnlyList<StartFileChoice> choices = StartFile.Choices("disk.dsk");
+        IReadOnlyList<QuickPickItem<StartFileChoice>> items = MachinePane.MachineItems(choices, [Machine("kaypro2")], "dsk", _ => false);
+        QuickPickItem<StartFileChoice>[] machines = [.. items.Where(item => item.Value is not null)];
+        machines.Should().HaveCount(choices.Count);
+        (machines[0].Value?.Machine.Id).Should().Be("kaypro2");
+        machines[0].Group.Should().BeNull();
+        machines[1..].Where(item => item.Group == "TRS-80 Model I, III and 4").Should().HaveCountGreaterThan(1);
+    }
+
+    /// <summary>
+    ///  A folder without a machine's ROM files isn't kept, and a machine whose ROMs the SDK builds needs none.
+    /// </summary>
+    [TestMethod]
+    public void AFolderWithoutRomsIsRefused()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using MachineSession session = new(MachineCatalog.Configuration(Machine("c64")), DesktopSettings.Load(path: null));
+            session.AddRomFolder(folder).Should().BeEmpty();
+            session.RomFolders.Should().BeEmpty();
+            foreach (string id in (ReadOnlySpan<string>)["atariste", "megaste", "macsefdhd", "ti99-4"])
+            {
+                session.AddRomFolder(MachineCatalog.Configuration(Machine(id)), folder).Should().NotBeNull($"the {id} needs dumps");
+            }
+
+            foreach (string id in (ReadOnlySpan<string>)["macse", "megast", "stacy", "atarist", "macplus"])
+            {
+                session.NeedsRoms(Machine(id)).Should().BeFalse($"the SDK builds the {id}'s");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    /// <summary>
+    ///  A ProDOS disk that starts GS/OS opens in an Apple IIgs, and a hard disk in a Macintosh Plus when it is one's.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksOpenInTheirMachines()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-open-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            byte[] image = MediaExplorerFixtures.ProDos(1600);
+            string path = Path.Join(folder, "disk.hdv");
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path)?.Machine.Id.Should().Be("apple2-iie-enhanced");
+            image = Volume(image).MakeDirectory("SYSTEM");
+            image = Volume(image).Write("SYSTEM/START.GS.OS", [1, 2, 3]);
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path)?.Machine.Id.Should().Be("apple2gs");
+
+            path = Path.Join(folder, "disk.hda");
+            image = new byte[2048];
+            File.WriteAllBytes(path, image);
+            StartFile.Refusal(path).Should().BeNull();
+            StartFile.Best(path).Should().BeNull("it could be an Atari ST's");
+            "ER"u8.CopyTo(image);
+            File.WriteAllBytes(path, image);
+            StartFile.Best(path).Should().Be(new StartFileChoice(Machine("macplus"), StartKind.HardDisk));
+            using (FileStream large = File.OpenWrite(path)) { large.SetLength(80 * 1024 * 1024); }
+
+            StartFile.Best(path)?.Machine.Id.Should().Be("macplus", "however large it is");
+            JsonObject configuration = StartFile.Configuration(new(Machine("macplus"), StartKind.HardDisk), path);
+            configuration["hardDisks"]?[0]?.GetValue<string>().Should().Be(path);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static IDirectoryVolume Volume(byte[] image) =>
+            (IDirectoryVolume)MediaRecognizer.Read(image, "hdv").SelectMany(reading => reading.Volumes).First();
+    }
+
+    /// <summary>
+    ///  An Atari's drives are added to it, and those its disks are in stay; a Model 4 has its own but for a tape.
+    /// </summary>
+    [TestMethod]
+    public void MachinesGetTheirDiskDrives()
+    {
+        MachineChoice drives = Machine("atari800xl").Choices.First(choice => choice.Option == "diskDrives");
+        JsonObject configuration = MachineCatalog.Configuration(Machine("atari800xl"));
+        MachineCatalog.Value(drives, configuration).Should().Be(0);
+        configuration["diskDrives"] = 2;
+        using (MachineHost host = new(configuration, saved: null))
+        {
+            host.DeviceStates().Count(drive => drive.Kind == DeviceKind.FloppyDrive).Should().Be(2);
+        }
+
+        configuration = MachineCatalog.Configuration(Machine("atari800xl"), StartKind.Disk, "game.atr");
+        MachineCatalog.Value(drives, configuration).Should().Be(1);
+
+        CatalogMachine model4 = Machine("trs80-model4");
+        ((bool?)MachineCatalog.Configuration(model4)["diskController"]).Should().Be(expected: true);
+        MachineCatalog.Configuration(model4, StartKind.Tape, "tape.cas").ContainsKey("diskController").Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  What the person paused stays paused after the pauses the app makes for itself.
+    /// </summary>
+    [TestMethod]
+    public void APausedMachineStaysPaused()
+    {
+        using MachineHost host = new(MachineCatalog.Configuration(Machine("apple1")), saved: null);
+        host.SoundOn = false;
+        host.Start();
+        host.TogglePause();
+        host.Pause();
+        host.Resume();
+        host.Paused.Should().BeTrue();
+        Thread.Sleep(100);
+        ulong at = host.CycleCount;
+        Thread.Sleep(200);
+        host.CycleCount.Should().Be(at);
+        host.TogglePause();
+        SpinWait.SpinUntil(() => host.CycleCount > at, TimeSpan.FromSeconds(10)).Should().BeTrue();
+    }
+
+    private static CatalogMachine Machine(string id) => MachineCatalog.ById(id) ?? throw new AssertFailedException(id);
+
+    private static LoadScript Script(string machine, StartKind kind, string path) =>
+        LoadScript.For(Machine(machine), kind, path) ?? throw new AssertFailedException("No script.");
+
+    // A Color BASIC tape: a name block, a data block and an end block.
+    private static byte[] ColorTape(byte type, byte[] data)
+    {
+        byte[] name = [.. "CODE    "u8, type, 0, 0, 0x30, 0, 0x30, 0];
+        byte[] leader = [.. Enumerable.Repeat((byte)0x55, 128)];
+        return [.. leader, .. Block(0, name), .. leader, .. Block(1, data), .. Block(0xFF, [])];
+
+        static byte[] Block(byte kind, byte[] data) =>
+            [0x55, 0x3C, kind, (byte)data.Length, .. data, (byte)(kind + data.Length + data.Sum(value => value)), 0x55];
     }
 
     /// <summary>
@@ -277,7 +543,7 @@ public sealed class DesktopOpenFileTests
         session.Host.SoundOn = false;
         session.Host.Speed = 0;
         session.Start();
-        LoadTyping typing = new(StartFile.LoadCommand("c64", choice.Kind) ?? throw new AssertFailedException("No command."));
+        LoadTyping typing = new(Script("c64", choice.Kind, path));
         Stopwatch watch = Stopwatch.StartNew();
         string screen = "";
         while (!screen.Contains("RUN\nHELLO FROM DISK", StringComparison.Ordinal) && watch.Elapsed < TimeSpan.FromSeconds(60))
@@ -335,7 +601,7 @@ public sealed class DesktopOpenFileTests
         CatalogMachine machine = MachineCatalog.ById("apple2-iie-enhanced") ?? throw new AssertFailedException("No IIe.");
         using MachineHost host = new(MachineCatalog.Configuration(machine, StartKind.Disk, apple), saved: null);
 
-        IReadOnlyList<QuickPickItem<OpenChoice>> items = MachinePane.OpenItems(host, StartFile.Best(apple), apple);
+        IReadOnlyList<QuickPickItem<OpenChoice>> items = MachinePane.OpenItems(host, "My machine", StartFile.Best(apple), apple);
         QuickPickItem<OpenChoice>[] drives = [.. items.TakeWhile(item => item.Value?.Drive is not null)];
         drives.Should().HaveCount(2);
         drives[0].Description.Should().Be("replaces disk.dsk");
@@ -344,15 +610,15 @@ public sealed class DesktopOpenFileTests
             new OpenChoice(Drive: null, StartFile.Best(apple)),
             new OpenChoice(Drive: null, Start: null));
 
-        items = MachinePane.OpenItems(host, StartFile.Best(commodore), commodore);
+        items = MachinePane.OpenItems(host, "My machine", StartFile.Best(commodore), commodore);
         items.Where(item => item.Value?.Drive is not null).Should().BeEmpty();
         items[0].Label.Should().StartWith("Start Commodore 64");
 
-        // A Macintosh's hard disk takes a format no machine starts with.
+        // A hard disk goes on a Macintosh's port, or starts a machine picked for it.
         CatalogMachine mac = MachineCatalog.ById("macplus") ?? throw new AssertFailedException("No Macintosh.");
         string hard = Write("hard.hda", new byte[512]);
-        StartFile.Refusal(hard).Should().NotBeNull();
-        MachinePane.OpenItems(host, best: null, hard).Should().BeEmpty();
+        StartFile.Refusal(hard).Should().BeNull();
+        MachinePane.OpenItems(host, "My machine", best: null, hard).Should().BeEmpty();
         JsonObject withDisk = MachineCatalog.Configuration(mac);
         string roms = MacDebugTargetTests.RomFolder();
         try
@@ -360,8 +626,8 @@ public sealed class DesktopOpenFileTests
             withDisk["romDirectory"] = roms;
             withDisk["hardDisks"] = new JsonArray(hard);
             using MachineHost macHost = new(withDisk, saved: null);
-            MachinePane.OpenItems(macHost, best: null, hard).Should().NotBeEmpty()
-                .And.OnlyContain(item => item.Label.StartsWith("Insert in"));
+            MachinePane.OpenItems(macHost, "My Macintosh", best: null, hard).Should().NotBeEmpty()
+                .And.OnlyContain(item => item.Label.StartsWith("Insert in") || item.Label == "Start a Machine with It...");
         }
         finally
         {
@@ -370,7 +636,7 @@ public sealed class DesktopOpenFileTests
 
         string either = Write("either.rom", new byte[8192]);
         StartFile.Best(either).Should().BeNull();
-        MachinePane.OpenItems(host, best: null, either).Should().BeEmpty("there is only a machine to choose");
+        MachinePane.OpenItems(host, "My machine", best: null, either).Should().BeEmpty("there is only a machine to choose");
     }
 
     /// <summary>

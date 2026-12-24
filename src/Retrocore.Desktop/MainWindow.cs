@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
@@ -17,6 +18,7 @@ using Avalonia.VisualTree;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -155,6 +157,10 @@ internal sealed class MainWindow : Window
     // Auto, to fit the pane's contents, until the splitter is dragged; a double-click on it fits them again.
     private GridLength _paneWidth = GridLength.Auto;
     private PaneView _view;
+    private WindowState _beforeFullScreen;
+
+    // What the notification about full screen is about, so it goes with it.
+    private const string FullScreenNote = "full screen";
     private string? _keysFor;
 
     /// <summary>
@@ -203,7 +209,19 @@ internal sealed class MainWindow : Window
         Grid.SetColumnSpan(_crashZoom, 3);
         Grid.SetColumn(_pane, 0);
         Grid.SetColumn(_splitter, 1);
-        _offZoom.Child = _off;
+
+        // On a card of the theme's own, as the last picture behind it is dark in either theme.
+        Border off = new()
+        {
+            Margin = new Thickness(16),
+            Padding = new Thickness(20, 16),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Child = _off,
+        };
+
+        _offZoom.Child = off.Themed(Border.BackgroundProperty, Palette.Widget).Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
+
         _body.Children.AddRange([_screen, _offZoom, _crashZoom, _pane, _splitter]);
         BuildOff();
         BuildCrash();
@@ -238,6 +256,19 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(status, Dock.Bottom);
         DockPanel.SetDock(activity, Dock.Left);
         _root.Children.AddRange([status, activity, _body]);
+
+        // The bars go with full screen, however it is left, as the system can end it too.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != WindowStateProperty) { return; }
+            status.IsVisible = activity.IsVisible = !IsFullScreen;
+            UpdateScreenArea();
+            if (!IsFullScreen)
+            {
+                _notifications.Children.RemoveAll([.. _notifications.Children.Where(note => FullScreenNote.Equals(note.Tag))]);
+            }
+        };
+
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         Content = new Panel { Children = { _root, _overlayZoom } };
 
@@ -266,9 +297,10 @@ internal sealed class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
-        // The screen's context menu pastes, as the panel's does. A menu is zoomed as what it is placed by is, and the
+        // The screen's context menu pastes, as the panel's does, copies, and fills the screen. A menu is zoomed as what it is placed by is, and the
         // screen isn't, so it is placed by the overlay; it opens at the pointer all the same.
-        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.ContextMenu = ViewTree.Menu(ScreenMenu());
+        _screen.ContextMenu.Opening += (_, _) => ViewTree.Fill(_screen.ContextMenu, ScreenMenu());
         _screen.ContextMenu.PlacementTarget = _overlay;
         _screen.PasteRequested += (_, _) => Paste();
 
@@ -283,6 +315,12 @@ internal sealed class MainWindow : Window
             },
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
+
+        session.Switched += (_, _) =>
+        {
+            Notification.ClearForSwitch(_notifications, session.Id);
+            _screen.ForgetPicture();
+        };
 
         session.Changed += (_, _) =>
         {
@@ -366,6 +404,85 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    ///  Gets whether the machine's picture has the whole screen.
+    /// </summary>
+    internal bool IsFullScreen => WindowState == WindowState.FullScreen;
+
+    /// <summary>
+    ///  Gives the machine's picture the whole screen, or puts the window back as it was.
+    /// </summary>
+    internal void ToggleFullScreen()
+    {
+        if (IsFullScreen)
+        {
+            WindowState = _beforeFullScreen;
+            return;
+        }
+
+        // The screen would take the keyboard from a question or a list to pick from.
+        if (Asking) { return; }
+        _beforeFullScreen = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+        _controls.ClosePanels();
+        _keysPanel.IsOpen = false;
+        ShowScreen();
+        WindowState = WindowState.FullScreen;
+        Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
+    }
+
+    /// <summary>
+    ///  Copies the text on the machine's screen to the clipboard, each line without the spaces that end it.
+    /// </summary>
+    /// <returns>A task that completes once it is copied.</returns>
+    internal async Task CopyText()
+    {
+        string text = string.Join(Environment.NewLine, _session.Host.ScreenText().Split('\n').Select(line => line.TrimEnd())).TrimEnd();
+        if (text.Length == 0)
+        {
+            Notify("There is no text on the screen to copy. Copy Picture copies it as it looks.", "info");
+        }
+        else if (Clipboard is { } clipboard)
+        {
+            await Copy(() => clipboard.SetTextAsync(text));
+        }
+    }
+
+    private async Task CopyPicture()
+    {
+        if (_screen.Picture() is { } picture && Clipboard is { } clipboard)
+        {
+            await Copy(() => clipboard.SetBitmapAsync(picture));
+        }
+    }
+
+    // Another program can have the clipboard open.
+    private async Task Copy(Func<Task> copy)
+    {
+        try
+        {
+            await copy();
+        }
+        catch (Exception exception) when (exception is ExternalException or TimeoutException or InvalidOperationException)
+        {
+            Notify($"Could not copy: {exception.Message}");
+        }
+    }
+
+    private IReadOnlyList<IReadOnlyList<TreeAction>> ScreenMenu() =>
+    [
+        [
+            new(Icon: null, "Paste", Paste, new(Key.Insert, KeyModifiers.Shift)),
+            new(Icon: null, "Copy Screen Text", () => _ = CopyText()),
+            new(Icon: null, "Copy Picture", () => _ = CopyPicture()),
+        ],
+        [new(Icon: null, IsFullScreen ? "Leave Full Screen" : "Full Screen", ToggleFullScreen, new(Key.Enter, KeyModifiers.Alt))],
+    ];
+
+    /// <summary>
+    ///  Gets how wide the side pane is now.
+    /// </summary>
+    internal double PaneWidth => _pane.Bounds.Width;
+
+    /// <summary>
     ///  Closes the side pane, so the whole picture is the machine's, and gives the machine the keyboard.
     /// </summary>
     internal void ShowScreen()
@@ -382,7 +499,9 @@ internal sealed class MainWindow : Window
     internal int UseJoystick()
     {
         MachineHost host = _session.Host;
-        if (!host.HasKeyJoystick) { return 0; }
+
+        // Most programs for a Color Computer, a Dragon or a BBC Micro read the arrows as keys.
+        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon") { return 0; }
         _screen.JoystickPort = FirstPort(host);
         _joystickFor = _session.Id;
         _keysFor = null;
@@ -390,8 +509,8 @@ internal sealed class MainWindow : Window
         return _screen.JoystickPort;
     }
 
-    // The port most games read: the 64's second, which the keyboard does not share lines with, and the others' first.
-    private static int FirstPort(MachineHost host) => host.KeyMapName == "c64" ? 2 : 1;
+    // The port most games read: the 64's and 128's second, which the keyboard does not share lines with, and the others' first.
+    private static int FirstPort(MachineHost host) => host.KeyMapName is "c64" or "c128" ? 2 : 1;
 
     /// <summary>
     ///  Gets the drives in the activity bar, for the tour.
@@ -427,7 +546,7 @@ internal sealed class MainWindow : Window
     /// <param name="recent">The machines used lately, the latest first.</param>
     /// <returns>The machine picked, or null when dismissed.</returns>
     internal Task<CatalogMachine?> PickMachine(string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent) =>
-        MachinePicker.Show(_overlay, title, current, recent);
+        MachinePicker.Show(_overlay, title, current, recent, _session.NeedsRoms);
 
     /// <summary>
     ///  Asks a question in a modal dialog.
@@ -459,15 +578,19 @@ internal sealed class MainWindow : Window
     /// <param name="brief">
     ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
     /// </param>
+    /// <param name="about">
+    ///  The id of the machine it is about, when that is not the one shown, or a name of its own for a note about none.
+    /// </param>
     internal void Notify(
         string message,
         string icon = "error",
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
         string? dismissLabel = null,
-        bool brief = false)
+        bool brief = false,
+        string? about = null)
     {
-        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief);
+        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief, about);
     }
 
     /// <summary>
@@ -576,11 +699,12 @@ internal sealed class MainWindow : Window
         _settings.Save();
     }
 
-    private void UpdateTitle() => Title = $"Retrocore Desktop · {_session.Host.Name}";
+    private void UpdateTitle() => Title = $"Retrocore Desktop · {_session.Name}";
 
     private void SetPaneOpen(bool open)
     {
-        if (!open) { _paneWidth = _body.ColumnDefinitions[0].Width; }
+        // A pane closed already has no width to come back to.
+        if (!open && _pane.IsVisible) { _paneWidth = _body.ColumnDefinitions[0].Width; }
         _pane.IsVisible = open;
         _splitter.IsVisible = open;
         _body.ColumnDefinitions[0].Width = open ? _paneWidth : new GridLength(0);
@@ -619,9 +743,9 @@ internal sealed class MainWindow : Window
     // its whole-pixel size unchanged. Fit mode instead uses the actual viewport after layout.
     private void UpdateScreenArea()
     {
-        _screen.SizingArea = new Size(
-            Math.Max(0, ClientSize.Width - ActivityWidth),
-            Math.Max(0, ClientSize.Height - StatusHeight));
+        _screen.SizingArea = IsFullScreen
+            ? ClientSize
+            : new Size(Math.Max(0, ClientSize.Width - ActivityWidth), Math.Max(0, ClientSize.Height - StatusHeight));
 
         _screen.InvalidateVisual();
     }
@@ -675,6 +799,13 @@ internal sealed class MainWindow : Window
                 _screen.Focus();
             }
 
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            ToggleFullScreen();
             e.Handled = true;
             return;
         }
@@ -829,11 +960,144 @@ internal sealed class MainWindow : Window
                 Children =
                 {
                     new ViewSection("Appearance", appearance),
+                    new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Folders", FolderSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // How loud every machine is, which the status bar's volume is too, and whether they read game controllers.
+    private StackPanel InputSettings()
+    {
+        StackPanel input = new() { Margin = new Thickness(0, 2, 0, 8) };
+        TextBlock percent = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 13,
+            MinWidth = 40,
+            Margin = new Thickness(6, 0, 0, 0),
+        }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+        Slider volume = new()
+        {
+            Maximum = 100,
+            Value = _settings.Volume,
+            TickFrequency = 1,
+            IsSnapToTickEnabled = true,
+            Width = Options.Width,
+            MinHeight = 0,
+        };
+
+        AutomationProperties.SetName(volume, "Volume");
+        percent.Text = $"{_settings.Volume}%";
+        volume.ValueChanged += (_, _) =>
+        {
+            percent.Text = $"{(int)volume.Value}%";
+            if ((int)volume.Value != _settings.Volume) { _controls.SetVolume((int)volume.Value); }
+        };
+
+        // The status bar's changes it too.
+        _settings.VolumeChanged += (_, _) => volume.Value = _settings.Volume;
+        input.Children.Add(Options.Row(
+            "Volume",
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { volume, percent } },
+            "How loud every machine is"));
+
+        ComboBox controllers = Options.Choice(["On", "Off"], _settings.Controllers ? 0 : 1);
+        controllers.SelectionChanged += (_, _) =>
+        {
+            _settings.Controllers = controllers.SelectedIndex == 0;
+            _settings.Save();
+        };
+
+        input.Children.Add(Options.Row(
+            "Controllers",
+            controllers,
+            "Game controllers are the machine's joysticks. A change applies the next time a machine starts."));
+
+        return input;
+    }
+
+    // Where the machines are kept, and the folders the ROM files the SDK can't build come from.
+    private StackPanel FolderSettings()
+    {
+        StackPanel folders = new() { Margin = new Thickness(0, 2, 0, 8) };
+        Show();
+
+        // Again each time the settings are shown, as New Machine can add a folder too.
+        folders.AttachedToVisualTree += (_, _) => Show();
+        return folders;
+
+        void Show()
+        {
+            folders.Children.Clear();
+            FlatButton open = FlatButton.Text("Open", primary: false, $"Open {_session.DataFolder}");
+            open.MinWidth = 0;
+            open.Focusable = true;
+            open.Click += (_, _) => _ = OpenFolder(_session.DataFolder);
+            folders.Children.Add(Options.Row("Machines", open));
+            folders.Children.Add(Folder(_session.DataFolder));
+
+            FlatButton add = FlatButton.Text("Add Folder...", primary: false, "Add a folder of ROM files, for the machines that need them");
+            add.MinWidth = 0;
+            add.Focusable = true;
+            add.Click += async (_, _) =>
+            {
+                if (await _machinePane.AddRomFolder()) { Show(); }
+            };
+
+            folders.Children.Add(Options.Row("ROM files", add));
+            foreach (string folder in _session.RomFolders)
+            {
+                FlatButton remove = FlatButton.Icon("close", $"Stop using {folder}");
+                remove.Click += (_, _) =>
+                {
+                    _session.RemoveRomFolder(folder);
+                    Show();
+                };
+
+                DockPanel row = new();
+                DockPanel.SetDock(remove, Dock.Right);
+                row.Children.AddRange([remove, Folder(folder)]);
+                folders.Children.Add(row);
+            }
+        }
+
+        static TextBlock Folder(string path)
+        {
+            TextBlock text = new TextBlock
+            {
+                Text = path,
+                FontSize = 12,
+                Opacity = 0.7,
+                TextTrimming = TextTrimming.PathSegmentEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Left,
+
+                // The pane is as wide as its contents ask for, which a long path would make too wide.
+                MaxWidth = 300,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(20, 0, 12, 4),
+            }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+            ToolTip.SetTip(text, path);
+            return text;
+        }
+    }
+
+    private async Task OpenFolder(string folder)
+    {
+        try
+        {
+            DirectoryInfo info = Directory.CreateDirectory(folder);
+            if (!await Launcher.LaunchDirectoryInfoAsync(info)) { Notify($"Could not open {folder}."); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notify($"Could not open {folder}: {exception.Message}");
+        }
     }
 
     // The media history's settings, which the hosts share in the roaming settings.json, which owns them: whether disks
@@ -893,6 +1157,7 @@ internal sealed class MainWindow : Window
 
         other.Click += (_, _) => Reveal(PaneView.Library);
 
+        _offText.MaxWidth = 380;
         _off.Children.Add(_offText);
         _off.Children.Add(new WrapPanel
         {
@@ -951,7 +1216,7 @@ internal sealed class MainWindow : Window
         bool crashed = host.Running && host.Stopped is not null;
         if (crashed && !_crashZoom.IsVisible)
         {
-            _crashTitle.Text = $"{host.Name} has crashed";
+            _crashTitle.Text = $"{_session.Name} has crashed";
             _crashText.Text = "The program ran an instruction that locks up the processor, so the picture is frozen. The real machine would stop here too. Reset starts it again.";
             (MachineChoice Choice, ChoiceValue Now, ChoiceValue Other)? video = _machinePane.OtherVideo();
             _crashVideo.IsVisible = video is not null;
@@ -1049,10 +1314,17 @@ internal sealed class MainWindow : Window
     // The Joystick button's label: the port the arrow keys and numeric keypad drive, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0
         ? "Joystick: off"
-        : $"Joystick: port {PortName(_screen.JoystickPort)}";
+        : $"Joystick: {PortName(_screen.JoystickPort)}";
 
-    // The number a machine gives a joystick port: the Atari ST's second is its port 0, which the mouse is in.
-    private int PortName(int port) => port == 2 && _session.Host.KeyMapName == "atarist" ? 0 : port;
+    // What a machine calls a joystick port: the Atari ST's second is its port 0, which the mouse is in, and a Color
+    // Computer's and a Dragon's are the right and the left.
+    private string PortName(int port) => _session.Host.KeyMapName switch
+    {
+        "coco" or "dragon" => port == 1 ? "right" : "left",
+        "atarist" when port == 2 => "port 0",
+        "vic20" => "on",
+        _ => $"port {port}"
+    };
 
     // The machine's keys: those a PC's keyboard lacks are the keys panel's buttons, and the status bar has only what
     // shows a setting, or opens a window.
@@ -1155,18 +1427,19 @@ internal sealed class MainWindow : Window
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);
     }
 
-    // The 64's, the Ataris' and the TI's joystick on the keys: off, the port most games read, then the other.
+    // The joystick on the keys: off, the port most games read, then the other.
     private FlatButton JoystickItem(int first)
     {
         TextBlock joystick = new() { Text = JoystickLabel() };
-        string tip = $"Cycle keyboard joystick: Off, Port {PortName(first)}, Port {PortName(3 - first)}. "
+        bool one = _session.Host.JoystickPorts == 1;
+        string tip = $"Cycle keyboard joystick: off, {PortName(first)}{(one ? "" : $", {PortName(3 - first)}")}. "
             + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
             + "Game controllers work without this.";
 
         return StatusItem(joystick, tip, () =>
         {
             int port = _screen.JoystickPort;
-            _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
+            _screen.JoystickPort = port == 0 ? first : port == first && !one ? 3 - first : 0;
             joystick.Text = JoystickLabel();
         });
     }
@@ -1200,12 +1473,12 @@ internal sealed class MainWindow : Window
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
         _keysPanel.CanPress = running;
-        string hostName = host.Name;
+        string hostName = _session.Name;
         _offText.Text = $"{hostName} is off.";
 
-        string state = !running ? "off" : host.Stopped is null ? "running" : "crashed: press Ctrl+F12";
+        string state = !running ? "off" : host.Stopped is not null ? "crashed: press Ctrl+F12" : host.Paused ? "paused" : "running";
         List<string> parts = [hostName, state];
-        if (running)
+        if (running && !host.Paused)
         {
             parts.Add($"{host.MeasuredHertz / 1_000_000:0.00} MHz");
             if (snapshot.TapeSpeedFellBack) { parts.Add("tape: Fast (Skip not supported)"); }

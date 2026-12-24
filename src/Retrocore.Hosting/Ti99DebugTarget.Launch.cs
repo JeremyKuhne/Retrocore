@@ -187,13 +187,7 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        Ti99Model model = (args.String("model") ?? "99-4a") switch
-        {
-            "99-4a" => Ti99Model.Ti994A,
-            "99-4qi" => Ti99Model.Ti994QI,
-            "99-4" => Ti99Model.Ti994,
-            string other => throw new ArgumentException($"model is 99-4a, 99-4qi or 99-4, not {other}.")
-        };
+        Ti99Model model = ModelOf(args);
 
         bool pal = (args.String("video") ?? "ntsc") switch
         {
@@ -402,6 +396,33 @@ internal sealed partial class Ti99DebugTarget
                 $"{Option} must be true, false, {CorCompController}, {MyarcController} or {HfdcController}.");
         }
     }
+
+    /// <summary>
+    ///  Says why a launch would find no console ROMs. Another fault, such as a ROM of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args, ModelOf(args));
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static Ti99Model ModelOf(JsonObject args) => (args.String("model") ?? "99-4a") switch
+    {
+        "99-4a" => Ti99Model.Ti994A,
+        "99-4qi" => Ti99Model.Ti994QI,
+        "99-4" => Ti99Model.Ti994,
+        string other => throw new ArgumentException($"model is 99-4a, 99-4qi or 99-4, not {other}.")
+    };
 
     private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args, Ti99Model model) => LaunchRoms.Choose(
         args,

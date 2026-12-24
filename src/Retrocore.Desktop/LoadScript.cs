@@ -1,0 +1,152 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  What to type on a machine that waits at its prompt to load what it starts with, as its manual has a person do it.
+/// </summary>
+/// <param name="Command">The command that loads it, to tell the person.</param>
+/// <param name="Steps">What to type, in order.</param>
+/// <remarks>
+///  <para>
+///   The commands are those the documents under <c>docs</c> give for each machine: C64.md, Coco.md, Dragon.md,
+///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md and Atari800.md. The first file on a tape tells
+///   which one it needs. A tape whose contents don't tell has none, so that nothing wrong is typed.
+///  </para>
+/// </remarks>
+internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
+{
+    private const string BasicType = "BASIC";
+    private const string MachineType = "machine";
+
+    /// <summary>
+    ///  Gets what to type for what a machine starts with.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="kind">What it starts with.</param>
+    /// <param name="path">The file.</param>
+    /// <returns>The steps, or null when it starts by itself or the file doesn't tell what it needs.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static LoadScript? For(CatalogMachine machine, StartKind kind, string path) =>
+        (machine.Configuration["machine"], kind) switch
+        {
+            // The first program on the disk in device 8, at its own address; a PET's LOAD always uses the file's.
+            ("c64" or "c128" or "vic20", StartKind.Disk) => Commodore("LOAD\"*\",8,1"),
+            ("pet", StartKind.Disk) => Commodore("LOAD\"*\",8"),
+            ("c64" or "c128" or "vic20" or "pet", StartKind.Tape) => Commodore("LOAD"),
+            ("coco" or "dragon", StartKind.Tape) => ColorTape(StartFile.Files(path).FirstOrDefault()),
+            ("coco", StartKind.Disk) => ColorDisk(StartFile.Files(path)),
+            ("trs80-model1" or "trs80-model3", StartKind.Tape) => Trs80Tape(machine, path),
+            ("trs80-model100", StartKind.Tape) => Model100Tape(path),
+            ("bbc", StartKind.Tape) => new("CHAIN\"\"", [new(">", "CHAIN\"\"\n")]),
+            ("atari800", StartKind.Tape) when AtariTapeKind(path) == false =>
+                // The OS beeps for the recorder's PLAY to be pressed, and waits for RETURN.
+                new("CLOAD", [new("READY", "CLOAD\n"), new("CLOAD", "\n"), new("READY", "RUN\n")]),
+            _ => null,
+        };
+
+    /// <summary>
+    ///  Gets whether an Atari's tape is one it boots from, as it does when START is held as the power comes on.
+    /// </summary>
+    /// <param name="path">The tape.</param>
+    /// <returns>Whether it is, or null when it is neither that nor what <c>CSAVE</c> writes.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A boot tape's first record has the number of records after its flags (<see cref="AtariTapeBuilder"/>), where
+    ///   <c>CSAVE</c>'s has the high byte of a zero. What <c>LIST</c> writes is text, which starts with a line's number.
+    ///  </para>
+    /// </remarks>
+    internal static bool? AtariTapeKind(string path)
+    {
+        const int Header = 3;
+        if (StartFile.Extension(path) != "cas") { return null; }
+        try
+        {
+            AtariTapeBlock? record = AtariTape.Load(File.ReadAllBytes(path)).Blocks
+                .FirstOrDefault(block => block.Data is { Length: > Header + 6 });
+
+            return record is not { Data: [0x55, 0x55, 0xFC or 0xFA, byte first, byte second, ..] }
+                ? null
+                : second == 0
+                    ? first == 0 ? false : null
+                    : first is >= (byte)'0' and <= (byte)'9' ? null : true;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static LoadScript Commodore(string command) => Basic("READY.", command, "RUN");
+
+    // Loads at a prompt, then runs at it.
+    private static LoadScript Basic(string prompt, string load, string run, params IEnumerable<LoadStep> before) =>
+        new(load, [.. before, new(prompt, load + "\n"), new(prompt, run + "\n")]);
+
+    private static LoadScript? ColorTape(MediaFile? file) => Kind(file) switch
+    {
+        BasicType => Basic("OK", "CLOAD", "RUN"),
+        MachineType => Basic("OK", "CLOADM", "EXEC"),
+        _ => null,
+    };
+
+    // A disk with one BASIC program, or no BASIC and one in machine code, leaves no doubt which to run.
+    private static LoadScript? ColorDisk(IReadOnlyList<MediaFile> files)
+    {
+        MediaFile[] basic = [.. files.Where(file => Kind(file) == BasicType)];
+        MediaFile[] machine = [.. files.Where(file => Kind(file) == MachineType)];
+        return (basic, machine) switch
+        {
+            ([{ } only], _) => new($"RUN\"{only.Name}\"", [new("OK", $"RUN\"{only.Name}\"\n")]),
+            ([], [{ } only]) => Basic("OK", $"LOADM\"{only.Name}\"", "EXEC"),
+            _ => null,
+        };
+    }
+
+    private static LoadScript? Trs80Tape(CatalogMachine machine, string path)
+    {
+        byte[] tape = File.ReadAllBytes(path);
+        bool level1 = CassetteFormat.Detect(tape) == CassetteContents.Level1;
+        if (machine.Id.EndsWith("-level1", StringComparison.Ordinal))
+        {
+            return level1 ? Basic(">", "CLOAD", "RUN") : null;
+        }
+
+        if (level1 || StartFile.Files(path).FirstOrDefault() is not { } file) { return null; }
+
+        // The Model III and 4 ask for the tape's speed: a 1500 baud recording opens with $55, a 500 baud one with zeros.
+        List<LoadStep> before = [];
+        if (machine.Configuration["machine"] == "trs80-model3")
+        {
+            before.Add(new("Cass?|Cass ?", tape[0] == 0x55 ? "H" : "L"));
+        }
+
+        before.Add(new("MEM SIZE?|MEMORY SIZE?|MEMORY SIZE ?", "\n"));
+        return file.Type switch
+        {
+            BasicType => Basic(">", "CLOAD", "RUN", before),
+
+            // SYSTEM asks for the name and, once it is loaded, what to do, which / answers with the tape's own start.
+            "SYSTEM" => new("SYSTEM", [.. before, new(">", "SYSTEM\n"), new("*?", file.Name + "\n"), new("*?", "/\n")]),
+            _ => null,
+        };
+    }
+
+    private static LoadScript? Model100Tape(string path)
+    {
+        // The menu's cursor starts on BASIC.
+        return StartFile.Extension(path) == "ba" || StartFile.Files(path).FirstOrDefault()?.Type == BasicType
+            ? Basic("Ok", "CLOAD", "RUN", new LoadStep("Select:", "\n", Starts: true, Again: true))
+            : null;
+    }
+
+    // A file's type, whether it is in BASIC's tokens or its text.
+    private static string? Kind(MediaFile? file) => file?.Type.Split(' ')[0];
+}

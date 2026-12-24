@@ -59,6 +59,9 @@ internal sealed class MachineSession : DisposableBase
     // The recovery journal's id, the machine file's own; null for a configuration kept nowhere, which keeps none.
     private string? _recoveryId;
 
+    // The ROM folders of an app that keeps no machines.
+    private readonly List<string> _romFolders = [];
+
     /// <summary>
     ///  Sets up a launch configuration, off, kept nowhere and with no recovery journal, as a smoke run and a tour show
     ///  one.
@@ -252,7 +255,7 @@ internal sealed class MachineSession : DisposableBase
         }
 
         Keep();
-        Replace(file, configuration: null, saved: null);
+        Replace(file, configuration: null, saved: null, another: true);
         Shown(file, shown);
     }
 
@@ -838,6 +841,11 @@ internal sealed class MachineSession : DisposableBase
     internal event EventHandler? Changed;
 
     /// <summary>
+    ///  Raised when another machine takes the place of the one shown, before <see cref="Changed"/>.
+    /// </summary>
+    internal event EventHandler? Switched;
+
+    /// <summary>
     ///  Gets the machine.
     /// </summary>
     internal MachineHost Host { get; private set; }
@@ -1016,7 +1024,7 @@ internal sealed class MachineSession : DisposableBase
         if (_machines is null)
         {
             if (Host.Running) { Host.SaveRecordings(); }
-            Replace(file: null, configuration, saved: null, forget: true);
+            Replace(file: null, configuration, saved: null, forget: true, another: true);
             return;
         }
 
@@ -1432,10 +1440,100 @@ internal sealed class MachineSession : DisposableBase
     // The places the machines are in: the user's, or a test's.
     private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
 
+    /// <summary>
+    ///  Gets the ROM files a machine still needs, which the SDK can't build and no folder has.
+    /// </summary>
+    /// <param name="configuration">The machine's launch configuration.</param>
+    /// <returns>The files, for a sentence, or null when it has them all.</returns>
+    internal string? MissingRoms(JsonObject configuration) =>
+        MachineRoms.Missing(configuration) is not null && RomFolder(configuration) is null && MachineCatalog.Find(configuration) is { } machine
+            ? MachineRoms.Needed(machine)
+            : null;
+
+    /// <summary>
+    ///  Gets whether a machine of the catalog still needs ROM files.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>True when it does.</returns>
+    internal bool NeedsRoms(CatalogMachine machine) => MissingRoms(MachineCatalog.Configuration(machine)) is not null;
+
+    /// <summary>
+    ///  Keeps a folder for the ROM files the SDK can't build, once it has a machine's.
+    /// </summary>
+    /// <param name="configuration">The machine's launch configuration.</param>
+    /// <param name="folder">The folder.</param>
+    /// <returns>Why it doesn't have them, or null once it is kept.</returns>
+    internal string? AddRomFolder(JsonObject configuration, string folder)
+    {
+        if (MachineRoms.Missing(configuration, folder) is { } missing) { return missing; }
+        List<string> folders = _machines?.RomFolders ?? _romFolders;
+        folders.RemoveAll(path => DesktopMachines.PathComparer.Equals(path, folder));
+        folders.Insert(0, folder);
+        SaveMachines();
+        return null;
+    }
+
+    /// <summary>
+    ///  Gets the folders kept for the ROM files the SDK can't build, the latest first.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
+
+    /// <summary>
+    ///  Gets the folder new machines are kept in, by its <c>Machines</c>.
+    /// </summary>
+    internal string DataFolder
+    {
+        get
+        {
+            try
+            {
+                return Path.GetFullPath(Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                return Path.GetFullPath(Places.DataFolder);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Keeps a folder for the ROM files the SDK can't build, once it has those of a machine that needs them.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>The machines whose ROMs it has; it is kept unless there are none.</returns>
+    internal IReadOnlyList<CatalogMachine> AddRomFolder(string folder)
+    {
+        CatalogMachine[] found = [.. MachineCatalog.Machines.Where(machine => MachineRoms.IsUnbuilt(machine)
+            && MachineRoms.Missing(MachineCatalog.Configuration(machine), folder) is null)];
+
+        if (found.Length != 0) { AddRomFolder(MachineCatalog.Configuration(found[0]), folder); }
+        return found;
+    }
+
+    /// <summary>
+    ///  Lets go of a folder kept for ROM files. A machine set up with them keeps them until it is set up again.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    internal void RemoveRomFolder(string folder)
+    {
+        (_machines?.RomFolders ?? _romFolders).Remove(folder);
+        SaveMachines();
+    }
+
+    // The folder kept that has a machine's ROMs, or null when it finds its own or none has them.
+    private string? RomFolder(JsonObject configuration) => MachineRoms.Missing(configuration) is null
+        ? null
+        : (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null);
+
+    /// <summary>
+    ///  Gets the folder the images opened from .zip files are copied to, in local data.
+    /// </summary>
+    internal string UnzippedFolder => Path.Join(Places.LocalData, "Unzipped");
+
     // Builds a configuration kept nowhere, with no journal.
     private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)
     {
-        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration));
+        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romFolder: RomFolder(configuration));
         Finish(host, saved, []);
         _missing = [];
         return host;
@@ -1459,7 +1557,7 @@ internal sealed class MachineSession : DisposableBase
 
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
-        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path);
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolder(configuration));
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);
@@ -1477,6 +1575,8 @@ internal sealed class MachineSession : DisposableBase
         if (saved is not null) { problems.AddRange(host.Restore(saved)); }
         problems.AddRange(host.Recover());
         host.BootInserted();
+        host.Volume = _settings.Volume / 100f;
+        host.ReadsControllers = () => _settings.Controllers;
         Problems = problems;
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: false) ?? _settings.DiskSpeed;
@@ -1548,7 +1648,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
-    // where it offers it, and which of its displays it shows, unless the setting just changed is that one.
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one. When
+    // another says it is another machine, it starts on its own monitor.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1557,7 +1658,7 @@ internal sealed class MachineSession : DisposableBase
     //
     // A machine file, the shown one's or another's, is built from the file, with its own journal; a configuration kept
     // nowhere, from the configuration.
-    private void Replace(string? file, JsonObject? configuration, JsonObject? saved, string? changed = null, bool forget = false, Func<string?>? between = null)
+    private void Replace(string? file, JsonObject? configuration, JsonObject? saved, string? changed = null, bool forget = false, Func<string?>? between = null, bool another = false)
     {
         MachineHost before = Host;
         KeptAll = true;
@@ -1615,11 +1716,11 @@ internal sealed class MachineSession : DisposableBase
                 throw;
             }
 
-            Swap(before, after, changed, carriesSwitches);
+            Swap(before, after, changed, carriesSwitches, another);
             return;
         }
 
-        Swap(before, BuildNext(file, configuration, saved), changed, carriesSwitches);
+        Swap(before, BuildNext(file, configuration, saved), changed, carriesSwitches, another);
     }
 
     // The next machine: a machine file's, or a configuration kept nowhere.
@@ -1637,17 +1738,17 @@ internal sealed class MachineSession : DisposableBase
     // What the window says when the machine left in place has let go of its journal.
     private const string LetGo = "Recovery journal was released; you will be prompted before discarding unsaved media.";
 
-    // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
+    // Puts the new machine in the old one's place, with its speed and volume, and its display unless it is another. Its sound mode is its own
     // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
-    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesSwitches)
+    private void Swap(MachineHost before, MachineHost after, string? changed, bool carriesSwitches, bool another)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
-        if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
+        if (!another && changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
 
         // The display shown stays, unless the change was the one the machine starts on.
-        if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
+        if (!another && changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
         }
@@ -1660,8 +1761,13 @@ internal sealed class MachineSession : DisposableBase
 
         Host = after;
         before.Dispose();
-        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure));
+
+        // Bytes another machine left unsent are said with its name, as they are not the shown one's.
+        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure)
+            .Select(note => another && note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? $"{before.Name}: {note}" : note));
+
         Keep();
+        if (another) { Switched?.Invoke(this, EventArgs.Empty); }
         OnChanged();
     }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
@@ -53,6 +54,23 @@ public sealed class SharedSettingsTests
         Assert.AreEqual(Settings, (string?)answer["settings"]);
         Assert.IsNull(answer["error"]);
         Assert.IsEmpty(History(answer));
+    }
+
+    /// <summary>
+    ///  The Desktop's volume, and whether it reads game controllers, are kept between runs.
+    /// </summary>
+    [TestMethod]
+    public void TheDesktopKeepsTheVolumeAndControllers()
+    {
+        DesktopSettings settings = DesktopSettings.Load(Settings);
+        settings.Volume.Should().Be(100);
+        settings.Controllers.Should().BeTrue();
+        settings.Volume = 40;
+        settings.Controllers = false;
+        settings.Save();
+        settings = DesktopSettings.Load(Settings);
+        settings.Volume.Should().Be(40);
+        settings.Controllers.Should().BeFalse();
     }
 
     /// <summary>

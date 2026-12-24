@@ -15,12 +15,13 @@ namespace Retrocore.Hosting;
 ///  GIME's memory map, the text screen, keyboard, cassette, sound and disks.
 /// </summary>
 internal sealed partial class CocoDebugTarget
-    : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>
+    : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>, IControllerTarget
 {
     private static readonly DebugRegisters s_registers = new(M6809Isa.Description);
     private static readonly DebugRegisters s_registers6309 = new(HD6309Isa.Description);
 
     private readonly CocoMachine _machine;
+    private readonly JoystickPorts _joysticks;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
     private bool _autostart = true;
@@ -36,9 +37,11 @@ internal sealed partial class CocoDebugTarget
         Stepper = new(new Core(machine), this);
         Machines.IVideoSource video = machine.Bus.VideoOutput;
         _pixels = new byte[video.Width * video.Height * 4];
+        _joysticks = new(count: 2, first: 1, SetJoystick);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
+            ["retro/joystick"] = args => _joysticks.Request(args),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -52,6 +55,26 @@ internal sealed partial class CocoDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal CocoMachine Machine => _machine;
+
+    // Port 1 is the right joystick, which most programs for one player read, and port 2 the left.
+    private void SetJoystick(int port, JoystickPosition stick)
+    {
+        CocoJoysticks joysticks = _machine.Bus.Joysticks;
+        bool left = port == 2;
+        joysticks.Set(left, stick.X >> 2, stick.Y >> 2);
+        joysticks.SetButton(left, second: false, stick.Fire);
+        joysticks.SetButton(left, second: true, stick.Second);
+    }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _joysticks.ReadControllers();
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _joysticks.Dispose(); }
+        base.Dispose(disposing);
+    }
 
     /// <summary>
     ///  Gets the cassette recorder, which a colorbasic target's tape goes in.

@@ -29,7 +29,7 @@ internal static class StartFile
     // A 5.25-inch Apple disk of 35 tracks of 16 sectors.
     private const int AppleFloppy = 35 * 16 * 256;
 
-    private static readonly string[] s_archives = ["zip", "gz", "7z", "rar", "lha", "lzh", "tar"];
+    private static readonly string[] s_archives = ["gz", "7z", "rar", "lha", "lzh", "tar"];
 
     /// <summary>
     ///  Gets the machines that take a file by its extension, in the catalog's order.
@@ -55,7 +55,7 @@ internal static class StartFile
     {
         IReadOnlyList<StartFileChoice> choices = Choices(path);
         if (choices.Count <= 1) { return choices.FirstOrDefault(); }
-        string? machine = MachineFor(Extension(path), Contents(path));
+        string? machine = MachineFor(Extension(path), Extension(path) == "hda" ? Start(path) : Contents(path));
 
         // A program is a tape's before it is a cartridge's, which only its address could tell.
         return choices.Where(choice => choice.Machine.Id == machine)
@@ -95,7 +95,8 @@ internal static class StartFile
     /// <remarks>
     ///  <para>
     ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
-    ///   memory; the machine's BASIC setting puts it back. A VIC-20 gets the memory its first program loads into.
+    ///   memory; the machine's BASIC setting puts it back. A tape it boots from is started without BASIC too. A VIC-20 gets the
+    ///   memory its first program loads into.
     ///  </para>
     /// </remarks>
     internal static JsonObject Configuration(StartFileChoice choice, string path)
@@ -105,6 +106,17 @@ internal static class StartFile
         {
             configuration["basicCartridge"] = "none";
         }
+
+        // A tape an Atari boots from does so with START held as the power comes on, and has the memory BASIC would take.
+        bool atariTape = choice.Kind == StartKind.Tape && choice.Machine.Configuration["machine"] == "atari800";
+        if (atariTape && LoadScript.AtariTapeKind(path) == true)
+        {
+            configuration["basicCartridge"] = "none";
+            configuration["boot"] = true;
+        }
+
+        // The disk interface takes memory that most tapes' programs need, and makes the disk the filing system.
+        if (choice is { Kind: StartKind.Tape, Machine.Id: "bbcb" }) { configuration["diskInterface"] = false; }
 
         // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
         if (choice.Machine.Id == "vic20"
@@ -119,23 +131,31 @@ internal static class StartFile
     }
 
     /// <summary>
-    ///  Gets the command that loads what a machine starts with, on a machine that waits at its prompt for one.
+    ///  Gets the files in an image, on its first volume that reads.
     /// </summary>
-    /// <param name="machine">The machine's launch name, such as <c>c64</c>.</param>
-    /// <param name="kind">What it starts with.</param>
-    /// <returns>The command, or null when the machine starts it by itself or its command depends on the file.</returns>
-    internal static string? LoadCommand(string machine, StartKind kind) => (machine, kind) switch
+    /// <param name="path">The image.</param>
+    /// <returns>The files, none when it has no file system Retrocore reads.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static IReadOnlyList<MediaFile> Files(string path) =>
+        Volumes(Extension(path), Contents(path)).FirstOrDefault()?.List() ?? [];
+
+    // A hard disk's first blocks, which say whose it is however large it is.
+    private static byte[] Start(string path)
     {
-        // The first program on the disk in device 8, at its own address; a PET's LOAD always uses the file's.
-        ("c64" or "c128" or "vic20", StartKind.Disk) => "LOAD\"*\",8,1",
-        ("pet", StartKind.Disk) => "LOAD\"*\",8",
-        ("c64" or "c128" or "vic20" or "pet", StartKind.Tape) => "LOAD",
-        _ => null,
-    };
+        using FileStream file = File.OpenRead(path);
+        byte[] start = new byte[2048];
+        return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+    }
 
     private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
 
-    private static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+    /// <summary>
+    ///  Gets a file's extension, in lowercase and without its dot.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The extension, empty for none.</returns>
+    internal static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
     private static string? MachineFor(string extension, byte[] image)
     {
@@ -161,9 +181,10 @@ internal static class StartFile
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return "apple2gs";
             case "2mg" or "hdv":
-                // ProDOS's larger disks start an Apple IIe from slot 7. Their type doesn't tell GS/OS's, which need an Apple
-                // IIgs, so that is left to Use Another Machine.
-                return "apple2-iie-enhanced";
+                // ProDOS's larger disks start an Apple IIe from slot 7.
+                return StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced";
+            case "hda":
+                return IsMacDisk(image) ? "macplus" : null;
             case "jv1":
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
@@ -196,6 +217,7 @@ internal static class StartFile
         string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
         return system switch
         {
+            "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
             "SOS" => "apple3",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "HFS" when Is720KOrMore(image) => "macsefdhd",
@@ -221,6 +243,28 @@ internal static class StartFile
             },
         };
     }
+
+    // Whether a disk starts GS/OS, which needs an Apple IIgs: its boot program loads START.GS.OS from the SYSTEM
+    // directory (Apple II Technical Note GS/OS #1, which lists a system disk's files).
+    private static bool StartsGsOs(string extension, byte[] image)
+    {
+        try
+        {
+            return Volumes(extension, image).Any(volume => volume.List()
+                .Where(file => file.IsDirectory && file.Name.Equals("SYSTEM", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(system => volume.List(system.Path))
+                .Any(file => file.Name.Equals("START.GS.OS", StringComparison.OrdinalIgnoreCase)));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh,
+    // Volume V), or it is one HFS volume, whose master directory block, block 2, begins with BD (Volume IV).
+    private static bool IsMacDisk(ReadOnlySpan<byte> image) =>
+        image.StartsWith("ER"u8) || (image.Length > 1026 && image[1024..].StartsWith("BD"u8));
 
     // Whether it is a 720K or 1.4 MB disk's image, raw or DiskCopy's, which only a 1.4 MB drive of a Macintosh takes.
     private static bool Is720KOrMore(byte[] image) => image.Length is 737_280

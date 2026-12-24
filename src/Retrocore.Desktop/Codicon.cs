@@ -35,6 +35,7 @@ internal static class Codicon
         ["circuit-board"] = '\uEABE',
         ["close"] = '\uEA76',
         ["database"] = '\uEACE',
+        ["debug-pause"] = '\uEAD1',
         ["debug-restart"] = '\uEAD2',
         ["debug-stop"] = '\uEAD7',
         ["device-desktop"] = '\uEA7A',

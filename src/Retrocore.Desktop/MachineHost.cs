@@ -124,13 +124,22 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null)
+    /// <param name="romFolder">A folder to take the machine's ROM files from, or null for where a launch looks.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, string? romFolder = null)
     {
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+
+        // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
+        if (romFolder is not null)
+        {
+            launch = (JsonObject)launch.DeepClone();
+            launch["romDirectory"] = romFolder;
+        }
+
         if (recoveryId is not null)
         {
             try
@@ -339,6 +348,11 @@ internal sealed class MachineHost : DisposableBase
     internal bool SoundOn { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether game controllers are read, asked as the machine starts.
+    /// </summary>
+    internal Func<bool> ReadsControllers { get; set; } = () => true;
+
+    /// <summary>
     ///  Gets or sets the sound's volume, 0 to 1.
     /// </summary>
     internal float Volume
@@ -452,7 +466,7 @@ internal sealed class MachineHost : DisposableBase
 
         // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
         // opens the sound.
-        if (_target is IControllerTarget ports && (Configuration.Bool("controllers") ?? true))
+        if (_target is IControllerTarget ports && ReadsControllers() && (Configuration.Bool("controllers") ?? true))
         {
             ports.ReadControllers();
         }
@@ -494,11 +508,27 @@ internal sealed class MachineHost : DisposableBase
     internal void Pause() => HoldAt(CycleCount);
 
     /// <summary>
-    ///  Lets the machine run on after <see cref="Pause"/>.
+    ///  Gets whether the person paused the machine, which <see cref="Resume"/> then leaves paused.
+    /// </summary>
+    internal bool Paused { get; private set; }
+
+    /// <summary>
+    ///  Pauses the machine for the person, or lets it run on.
+    /// </summary>
+    internal void TogglePause()
+    {
+        Paused = !Paused;
+        if (Paused) { Pause(); }
+        else { Resume(); }
+    }
+
+    /// <summary>
+    ///  Lets the machine run on after <see cref="Pause"/>, unless the person paused it.
     /// </summary>
     internal void Resume()
     {
         _recordingsPreparedForClose = false;
+        if (Paused) { return; }
         HoldAt(ulong.MaxValue);
     }
 
@@ -618,9 +648,20 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Ataris and the TI-99/4A.
+    ///  Gets whether the arrow keys and numeric keypad can be a joystick.
     /// </summary>
-    internal bool HasKeyJoystick => KeyMapName is "c64" or "atari800" or "atarist" or "ti99-4a";
+    internal bool HasKeyJoystick => JoystickPorts != 0;
+
+    /// <summary>
+    ///  Gets how many ports the keys can be a joystick in: a VIC-20 has one, and a BBC Micro Model A none.
+    /// </summary>
+    internal int JoystickPorts => KeyMapName switch
+    {
+        "c64" or "c128" or "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => 2,
+        "vic20" => 1,
+        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => 2,
+        _ => 0
+    };
 
     /// <summary>
     ///  Gets whether the machine has a light pen, which the pointer over the picture is.
@@ -647,8 +688,8 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64, an Atari or the TI-99/4A, whose two joysticks count as ports, as the arrow
-    ///  keys and numeric keypad hold it; nothing on another machine.
+    ///  Sets a port's joystick as the arrow keys and numeric keypad hold it; nothing on a machine without
+    ///  <c>retro/joystick</c>. The TI-99/4A's two joysticks count as ports, and a Color Computer's right and left ones.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="stick">The switches held.</param>

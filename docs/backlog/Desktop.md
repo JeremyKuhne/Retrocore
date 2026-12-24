@@ -408,7 +408,7 @@ read, the folders of saved machines, with the one new machines go in, and the fo
 ROM files, in the order they are looked in. A machine uses the first folder that has its own ROMs in place of the
 SDK's build, unless its configuration asks for that build (`roms: sdk`) or names a folder (`romDirectory`). Its drives and
 cards look in the folder it uses, then in the others in order, unless it names one. Chips in these folders that can't be
-read are passed over.
+read are passed over, unless the machine's variable names the folder too.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

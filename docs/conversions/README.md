@@ -71,6 +71,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The TI-99/4A's disk controller by Myarc, the DDCC-1's ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Myarc.asm`) | Written in the style | [Ti99Myarc.md](Ti99Myarc.md) |
 | Myarc's Hard and Floppy Disk Controller's ROM, for the TI-99/4A (`src/Retrocore.Machines.Ti99/Roms/Ti99Hfdc.asm`) | Written in the style | [Ti99Hfdc.md](Ti99Hfdc.md) |
 | The TI-99/4A's Speech Synthesizer's vocabulary (`src/Retrocore.Machines.Ti99/Roms/Ti99Speech.asm`) | Written in the style | [Ti99Speech.md](Ti99Speech.md) |
+| The TI Extended BASIC cartridge's GROMs and ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99ExtendedBasic.asm`, `Ti99ExtendedBasicRom.asm` and what they include) | Written in the style | [Ti99ExtendedBasic.md](Ti99ExtendedBasic.md) |
 | The firmware of the IMSAI's FIF floppy system (`src/Retrocore.Machines.Imsai/Roms/Fifware*.asm`) | Written in the style | [Fifware.md](Fifware.md) |
 | The firmware and character generator of the IMSAI's VIO-C video board (`src/Retrocore.Machines.Imsai/Roms/Vio*.asm`) | Written in the style | [Viorom.md](Viorom.md) |
 | IMSAI's Self-Contained System, SCS-1 (`src/Retrocore.Machines.Imsai/Roms/Scs1*.asm`) | Written in the style | [Scs1.md](Scs1.md) |

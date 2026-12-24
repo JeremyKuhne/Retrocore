@@ -75,7 +75,7 @@ internal sealed partial class Ti99DebugTarget
         : InTiBasic ? TiBasicDialect.Instance : null;
 
     /// <inheritdoc/>
-    public override BasicRom? BasicRom => InExtendedBasic ? s_extendedBasicRom : InTiBasic ? _basicRom : null;
+    public override BasicRom? BasicRom => InExtendedBasic ? _extendedBasicRom : InTiBasic ? _basicRom : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -84,7 +84,7 @@ internal sealed partial class Ti99DebugTarget
     ///   started.
     ///  </para>
     /// </remarks>
-    public override bool HasBasicSource => _basicRom is not null || _hasExtendedBasic;
+    public override bool HasBasicSource => _basicRom is not null || _extendedBasicRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -104,7 +104,7 @@ internal sealed partial class Ti99DebugTarget
     /// </remarks>
     public override char BasicPromptKey(BasicDialect? dialect)
     {
-        if (!_hasExtendedBasic || dialect is not (null or TiExtendedBasicDialect)) { return '1'; }
+        if (_extendedBasicRom is null || dialect is not (null or TiExtendedBasicDialect)) { return '1'; }
         return _model == Ti99Model.Ti994 ? '3' : '2';
     }
 
@@ -275,7 +275,7 @@ internal sealed partial class Ti99DebugTarget
         {
             // Extended BASIC's functions run in the second bank, and its GPL expects the first.
             _machine.Cartridge?.Write(CartridgeRom, 0);
-            SetWord(GplAddressRegister, ExtendedToCommands);
+            SetWord(GplAddressRegister, _extendedToCommands);
         }
         else
         {

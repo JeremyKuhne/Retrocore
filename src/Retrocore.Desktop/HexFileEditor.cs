@@ -106,7 +106,7 @@ internal sealed class HexFileEditor : FileEditor
         : base(target, contents)
     {
         _document = new ByteDocument(contents, isFixed);
-        _isBigEndian = fileSystem is "RS-DOS" or "Color Computer tape" or "Alto"
+        _isBigEndian = fileSystem is "RS-DOS" or "DragonDOS" or "Color Computer tape" or "Alto"
             || (file is not null && CodeListing.IsBigEndian(fileSystem, file));
 
         if (file is not null)

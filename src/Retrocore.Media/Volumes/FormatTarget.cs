@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Trs80;
+
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
@@ -58,6 +60,7 @@ internal sealed record FormatTarget(
         ".dmk" => "DMK",
         ".jv3" => "JV3",
         ".imd" => "IMD",
+        ".vdk" => VdkFormat.Name,
         ".2mg" => "2MG",
         ".woz" => "WOZ",
         ".msa" => "MSA",

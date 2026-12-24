@@ -7,6 +7,7 @@ using Retrocore.Basic;
 using Retrocore.Media;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -329,6 +330,7 @@ public static class TextConversion
         "MFS" or "HFS" => TextFamily.Macintosh,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
+        _ when FilePreview.IsDragonDos(fileSystem) => TextFamily.DragonDos,
         _ when FilePreview.IsCommodore(fileSystem) => TextFamily.Commodore,
         _ when FilePreview.IsAcorn(fileSystem) => TextFamily.Acorn,
         _ when FilePreview.IsAtari(fileSystem) => TextFamily.Atari,
@@ -349,6 +351,7 @@ public static class TextConversion
         TextFamily.ProDos when fileSystem == "SOS" => [BasicDialect.BusinessBasic, BasicDialect.AppleSoft, BasicDialect.Integer],
         TextFamily.ProDos => [BasicDialect.AppleSoft, BasicDialect.Integer, BasicDialect.BusinessBasic],
         TextFamily.RsDos => [BasicDialect.ColorBasic],
+        TextFamily.DragonDos => [BasicDialect.DragonBasic],
         TextFamily.Ldos => [BasicDialect.Level2],
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
@@ -379,6 +382,7 @@ public static class TextConversion
     internal static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program, int? address = null)
     {
         if (family == TextFamily.Ti99) { return Ti99Stored(program); }
+        if (family == TextFamily.DragonDos) { address ??= DragonDosProgram.BasicStart; }
         byte[] image;
         try
         {
@@ -394,6 +398,13 @@ public static class TextConversion
         {
             return image.Length <= 0xFFFF
                 ? ([0xFF, (byte)(image.Length >> 8), (byte)image.Length, .. image], "BASIC", null)
+                : throw new InvalidDataException("The program is larger than 65,535 bytes.");
+        }
+
+        if (family == TextFamily.DragonDos)
+        {
+            return image.Length <= 0xFFFF
+                ? (DragonDosProgram.BasicFile(image, address ?? DragonDosProgram.BasicStart), null, null)
                 : throw new InvalidDataException("The program is larger than 65,535 bytes.");
         }
 

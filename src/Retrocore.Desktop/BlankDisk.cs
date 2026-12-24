@@ -53,6 +53,7 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "atarist" => ["atarist", "atarist-360"],
             "bbc" => ["acorn"],
             "coco" => ["rsdos"],
+            "dragon" => ["dragondos", "dragondos-360", "dragondos-720"],
             // A 2040's DOS 1 writes only its own disks.
             "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
             "vic20" or "c64" => ["commodore"],

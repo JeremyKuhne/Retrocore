@@ -85,7 +85,7 @@ public sealed class SonyDrive
     private const int SingleSidedCellsPerSecond = 489_600;
     private const int MfmCellsPerSecond = 1_000_000;
 
-    // Of 125 nanoseconds, in which recorded tracks have their times.
+    // The unit of a recorded track's times, 125 nanoseconds.
     private const int TicksPerSecond = 8_000_000;
 
     // The index pulse, one part in this many of a revolution.

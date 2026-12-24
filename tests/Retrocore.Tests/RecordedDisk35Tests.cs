@@ -171,6 +171,9 @@ public class RecordedDisk35Tests
         byte[] unnamed = SonyDriveTests.WithFlux([.. Enumerable.Repeat((byte)32, 1000)], isMoof: true).ToImage();
         Zeroed(unnamed)[20 + 40] = 0;
         RecordedDisk35.Load(unnamed).Track(0, 0).Should().BeNull();
+        byte[] older = SonyDriveTests.WithFlux([.. Enumerable.Repeat((byte)32, 1000)], isMoof: false).ToImage();
+        Zeroed(older)[20] = 2;
+        RecordedDisk35.Load(older).Track(0, 0).Should().BeNull();
         MediaRecognizer.Read(Zeroed([.. moof])[..200_000]).Should().ContainSingle().Which.Volumes.Should().BeEmpty();
 
         void Refused(Action<byte[]> damage, string message)

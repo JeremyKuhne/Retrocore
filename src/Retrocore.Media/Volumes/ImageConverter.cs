@@ -419,8 +419,8 @@ public static class ImageConverter
             new("2MG", "2mg", () => With(new(Wrap(blocks, locked: false), losses), named))
         ];
 
-        // A disk of tracks has the tags too. The codec says that it does not keep DiskCopy's name, whatever that is, but
-        // not of a 720K or 1.4 MB disk, whose snapshot has no name.
+        // A disk of tracks has the tags too. The codec itself notes that a 400K or 800K disk loses DiskCopy's name. It
+        // can't for a 1.4 MB one, whose snapshot is without it.
         AddRecorded(targets, blocks.Length, snapshot, DiskCopyMfmImage.IsSize(blocks.Length) ? named : null);
         return targets;
     }

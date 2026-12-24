@@ -342,8 +342,6 @@ public partial class SonyDriveTests
         flux.CopyTo(image, 1536);
         int chunk = 1536 + (blocks * 512);
         "FLUX"u8.CopyTo(image.AsSpan(chunk));
-        image[20 + (isMoof ? 40 : 46)] = (byte)(chunk / 512);
-        image[20 + (isMoof ? 42 : 48)] = (byte)blocks;
         image[chunk + 4] = 160;
         image.AsSpan(chunk + 8, 160).Fill(0xFF);
         image[chunk + 8] = 0;

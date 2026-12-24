@@ -18,7 +18,7 @@ public sealed class RecordedTrack35
 {
     private const byte Longer = 255;
 
-    // The longest a turn of a flux track may take, 400 milliseconds, over twice that of the slowest disk.
+    // The longest a turn of a flux track may take, 400 milliseconds, over twice the 152 of the slowest, at 394 rpm.
     private const int MaximumTicks = 3_200_000;
 
     private readonly DiskTrack? _bits;

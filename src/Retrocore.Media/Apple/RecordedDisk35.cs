@@ -58,8 +58,9 @@ public sealed class RecordedDisk35 : IImageLock
     private const int TracksStart = 1536;
     private const int BlockSize = 512;
 
-    // Blocks are counted in 16 bits. A track that is written after loading takes at most 196 of them, one as long as a
-    // track may be of the shortest bits that are read, so the 160 of them fit with this many others.
+    // Blocks are counted in 16 bits. A track of flux that is written becomes bits: at most 196 blocks for the longest
+    // turn in the shortest bits that are read, and a bit for each byte that has less time than one, an eighth of what
+    // the flux took. So 160 tracks that were written fit with this many others.
     private const int MaximumBlocks = 32_000;
     private const int ShortestCellTicks = 4;
     private const byte NoTrack = 0xFF;
@@ -206,9 +207,11 @@ public sealed class RecordedDisk35 : IImageLock
             throw new InvalidDataException($"The {name} image's FLUX chunk is not of the right size.");
         }
 
-        // INFO has the chunk's place and its largest track, and a chunk counts only when it has both.
+        // INFO has the chunk's place and the size of the largest flux track, a WOZ's from its version 3. The chunk counts
+        // only when INFO has both, and is left out of what is saved otherwise.
         ReadOnlySpan<byte> places = info.Slice(isMoof ? MoofFlux : WozFlux, 4);
-        if (places[..2].IndexOfAnyExcept((byte)0) < 0 || places[2..].IndexOfAnyExcept((byte)0) < 0) { flux = []; }
+        bool hasPlaces = places[..2].ContainsAnyExcept((byte)0) && places[2..].ContainsAnyExcept((byte)0);
+        if (!hasPlaces || (!isMoof && info[0] < 3)) { flux = []; }
 
         // Entries of the file by number, and those of flux by another set of numbers.
         Dictionary<int, RecordedTrack35> read = [];

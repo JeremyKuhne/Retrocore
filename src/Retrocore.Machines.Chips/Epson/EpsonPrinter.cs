@@ -110,14 +110,10 @@ public abstract partial class EpsonPrinter : IParallelPrinter, IPagePrinter
     /// </summary>
     public bool FeedsAfterReturn { get; init; }
 
-    /// <summary>
-    ///  Gets or sets whether it prints as fast as characters come, and not at its own speed.
-    /// </summary>
+    /// <inheritdoc/>
     public bool IsInstant { get; set; }
 
-    /// <summary>
-    ///  Gets or sets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
-    /// </summary>
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };

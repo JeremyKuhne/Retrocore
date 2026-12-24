@@ -17,4 +17,9 @@ internal sealed record MachineChoice(string Option, string Label, IReadOnlyList<
     ///  Gets whether the setting is only for a machine with a printer.
     /// </summary>
     internal bool NeedsPrinter { get; init; }
+
+    /// <summary>
+    ///  Gets the printer that the setting is for, by its value of the <c>printer</c> option, or null for any.
+    /// </summary>
+    internal string? OnlyPrinter { get; init; }
 }

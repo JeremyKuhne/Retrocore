@@ -3152,6 +3152,7 @@
                   "mx80",
                   "fx80",
                   "fx850",
+                  "centronics779",
                   "imagewriter",
                   "imagewriter2"
                 ],
@@ -3160,6 +3161,7 @@
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
+                  "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, as wide as printerDensity sets.",
                   "Apple's ImageWriter, on a Macintosh or an Apple IIgs only.",
                   "Apple's ImageWriter II, on a Macintosh or an Apple IIgs only, which also has draft and near letter quality, MouseText, and a color ribbon."
                 ],
@@ -3191,6 +3193,13 @@
                 ],
                 "default": "flowing",
                 "description": "With printer, or a printer on one of grapplerCards: how the Word documents of its pages are laid out."
+              },
+              "printerDensity": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 16.5,
+                "default": 10,
+                "description": "With printer centronics779, here or on one of grapplerCards: how many characters it prints to the inch, by the knob at its rear. Lines are 8 inches long, 80 characters at 10 to the inch and 132 at 16.5; what goes past the end of one is lost."
               },
               "localTalk": {
                 "type": "string",
@@ -3415,6 +3424,7 @@
                         "mx80",
                         "fx80",
                         "fx850",
+                        "centronics779",
                         "epson",
                         "cItoh",
                         "star",
@@ -3425,7 +3435,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "One of Epson's printers on the card, mx80, fx80 or fx850, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "A printer on the card, mx80, fx80, fx850 or centronics779, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

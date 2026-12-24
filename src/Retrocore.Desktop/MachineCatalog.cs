@@ -124,6 +124,16 @@ internal static class MachineCatalog
         new("As printed", "printed", "Every line of a Word document stays where it was printed"),
     ], "flowing") { NeedsPrinter = true };
 
+    private static readonly MachineChoice s_printerDensity = new("printerDensity", "Print density",
+    [
+        new("10 to the inch", 10, "80 characters on a line"),
+        new("12 to the inch", 12, "96 characters on a line"),
+        new("15 to the inch", 15, "120 characters on a line"),
+        new("16.5 to the inch", 16.5, "132 characters on a line, all that the printer holds"),
+    ], 10) { NeedsPrinter = true, OnlyPrinter = "centronics779" };
+
+    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerDensity];
+
     // What a machine's port can have at the end of its cable, and how that prints.
     private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
     private static readonly MachineChoice[] s_serialPrinting = Printing(
@@ -140,15 +150,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice[] s_iigsPrinting =
     [
         s_serialPrinting[0] with { Values = [.. s_serialPrinting[0].Values, .. s_imageWriters] },
-        s_printerSpeed,
-        s_printerLayout,
+        .. s_printerSettings,
     ];
 
     private static readonly MachineChoice[] s_macPrinting =
     [
         new("printer", "Printer", [new("None", "none", "Nothing on the printer port but its file or terminal"), .. s_imageWriters], "none"),
-        s_printerSpeed,
-        s_printerLayout,
+        .. s_printerSettings.Where(setting => setting.OnlyPrinter is null),
     ];
 
     private static readonly MachineChoice[] s_cardPrinting = Printing(
@@ -168,9 +176,9 @@ internal static class MachineCatalog
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
         ], "none"),
-        s_printerSpeed,
-        s_printerLayout,
+        .. s_printerSettings,
     ];
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.
@@ -1549,16 +1557,14 @@ internal static class MachineCatalog
         if (choice.Option == "printer")
         {
             changed.Remove(FormerImageWriter);
-            if (Equals(value, objB: "none"))
+            changed["printer"] = Node(value);
+            foreach (MachineChoice setting in s_printerSettings)
             {
                 // A Grappler+'s own printer keeps them.
-                if (!HasCardPrinter(changed))
-                {
-                    changed.Remove(s_printerSpeed.Option);
-                    changed.Remove(s_printerLayout.Option);
-                }
+                if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }
             }
-            else
+
+            if (!Equals(value, objB: "none"))
             {
                 foreach (string board in s_printerBoards)
                 {
@@ -1617,6 +1623,7 @@ internal static class MachineCatalog
     {
         bool flag => JsonValue.Create(flag),
         int number => JsonValue.Create(number),
+        double real => JsonValue.Create(real),
         _ => JsonValue.Create(value.ToString() ?? ""),
     };
 
@@ -1673,9 +1680,7 @@ internal static class MachineCatalog
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it does.</returns>
-    internal static bool HasPrinter(JsonObject configuration) =>
-        (Text(configuration["printer"]) ?? (HasFormerImageWriter(configuration) ? "imagewriter" : "none")) != "none"
-            || HasCardPrinter(configuration);
+    internal static bool HasPrinter(JsonObject configuration) => Printers(configuration).Any();
 
     // The option that connected a Macintosh's ImageWriter before printer did, which the debug host still takes.
     private const string FormerImageWriter = "imageWriter";
@@ -1683,10 +1688,29 @@ internal static class MachineCatalog
     private static bool HasFormerImageWriter(JsonObject configuration) =>
         configuration[FormerImageWriter] is JsonValue value && value.TryGetValue(out bool has) && has;
 
-    // Whether one of the launch's Grappler+ cards names a printer of its own, and not only a kind of printer.
-    private static bool HasCardPrinter(JsonObject configuration) =>
-        configuration["grapplerCards"] is JsonArray cards
-            && cards.OfType<JsonObject>().Any(card => Text(card["printer"]) is { } id && PrinterModel.FindParallel(id) is not null);
+    // The printers that a launch configuration connects, to the machine and to its Grappler+ cards, which can also name
+    // only a kind of printer.
+    private static IEnumerable<string> Printers(JsonObject configuration)
+    {
+        string? own = Text(configuration["printer"]) ?? (HasFormerImageWriter(configuration) ? "imagewriter" : null);
+        if (own is not (null or "none")) { yield return own; }
+        if (configuration["grapplerCards"] is not JsonArray cards) { yield break; }
+        foreach (JsonObject card in cards.OfType<JsonObject>())
+        {
+            if (Text(card["printer"]) is { } id && PrinterModel.FindParallel(id) is not null) { yield return id; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a setting matters with the printers that a launch configuration connects: one of a printer's own
+    ///  only with a printer that has it.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
+        !choice.NeedsPrinter
+            || Printers(configuration).Any(printer => choice.OnlyPrinter is null || choice.OnlyPrinter == printer);
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>
@@ -1703,9 +1727,9 @@ internal static class MachineCatalog
     {
         if (value.TryGetValue(out bool flag)) { return flag; }
         if (value.TryGetValue(out int number)) { return number; }
-        if (value.TryGetValue(out double real) && real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue)
+        if (value.TryGetValue(out double real))
         {
-            return (int)real;
+            return real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue ? (int)real : real;
         }
 
         return value.TryGetValue(out string? text) ? text : null;

@@ -240,7 +240,7 @@ again what it sends again.
 
 **The printer** is the parallel port, the `printer` device: the ROM puts each byte on the 81C55's port A and pulses
 STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or `.prn`), always taken at once, or to
-the Epson that the launch's `printer` connects ([Printers.md](Printers.md)). Port C's bit 1 is 1 while the printer is
+the printer that the launch's `printer` connects ([Printers.md](Printers.md)). Port C's bit 1 is 1 while the printer is
 selected and bit 2 while it is busy, for which the ROM waits.
 `LPRINT` ends a line with a carriage return alone, as the ROM's `LPTOUT` drops the line feed after it.
 

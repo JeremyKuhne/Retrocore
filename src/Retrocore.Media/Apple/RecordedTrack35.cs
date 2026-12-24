@@ -10,13 +10,16 @@ namespace Retrocore.Media;
 /// <remarks>
 ///  <para>
 ///   Most tracks are the disk's own bits. A flux track is the times between its transitions instead, a byte for each in
-///   units of 125 nanoseconds, where 255 adds to the next [WOZ 2.1, "TRKS Chunk"]. It is given here as cells of that unit, so a drive
-///   turns both alike.
+///   units of 125 nanoseconds, where 255 adds to the next [WOZ 2.1, "TRKS Chunk"]. It is given here as cells of that
+///   unit, so a drive turns both alike.
 ///  </para>
 /// </remarks>
 public sealed class RecordedTrack35
 {
     private const byte Longer = 255;
+
+    // The longest a turn of a flux track may take, 400 milliseconds, over twice that of the slowest disk.
+    private const int MaximumTicks = 3_200_000;
 
     private readonly DiskTrack? _bits;
     private readonly byte[] _flux = [];
@@ -33,11 +36,14 @@ public sealed class RecordedTrack35
     ///  Makes a flux track.
     /// </summary>
     /// <param name="flux">The times between the transitions, as the file has them.</param>
-    /// <exception cref="InvalidDataException">The times add up to nothing.</exception>
+    /// <exception cref="InvalidDataException">The times add up to nothing, or to more than a turn.</exception>
     public RecordedTrack35(ReadOnlySpan<byte> flux)
     {
         _flux = flux.ToArray();
         if (!flux.ContainsAnyExcept((byte)0)) { throw new InvalidDataException("A flux track has no time in it."); }
+        long length = 0;
+        foreach (byte value in flux) { length += value; }
+        if (length > MaximumTicks) { throw new InvalidDataException("A flux track is longer than a turn of a disk."); }
     }
 
     /// <summary>
@@ -104,7 +110,7 @@ public sealed class RecordedTrack35
     private static DiskTrack Ticks(ReadOnlySpan<byte> flux)
     {
         int length = 0;
-        foreach (byte value in flux) { length = checked(length + value); }
+        foreach (byte value in flux) { length += value; }
         byte[] packed = new byte[(length + 7) / 8];
         int at = 0;
         foreach (byte value in flux)

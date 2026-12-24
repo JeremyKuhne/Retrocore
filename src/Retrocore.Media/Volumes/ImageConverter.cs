@@ -354,7 +354,7 @@ public static class ImageConverter
             new("DC42", "dc42", DiskCopy)
         ];
 
-        AddRecorded(targets, Disk35Disk.BlocksOf(disk.Format) * BlockSize, () => snapshot, extra);
+        AddRecorded(targets, Disk35Disk.BlocksOf(disk.Format) * BlockSize, () => snapshot, extra: null);
         return targets;
 
         EncodedImage DiskCopy()
@@ -419,8 +419,9 @@ public static class ImageConverter
             new("2MG", "2mg", () => With(new(Wrap(blocks, locked: false), losses), named))
         ];
 
-        // A disk of tracks has the tags too. The codec says that it does not keep DiskCopy's name, whatever that is.
-        AddRecorded(targets, blocks.Length, snapshot, extra: null);
+        // A disk of tracks has the tags too. The codec says that it does not keep DiskCopy's name, whatever that is, but
+        // not of a 720K or 1.4 MB disk, whose snapshot has no name.
+        AddRecorded(targets, blocks.Length, snapshot, DiskCopyMfmImage.IsSize(blocks.Length) ? named : null);
         return targets;
     }
 

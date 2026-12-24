@@ -5,7 +5,8 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  Writes a 3.5-inch disk as a WOZ or a MOOF image (<see cref="RecordedDisk35"/>), which holds all of it, and the lock.
+///  Writes a 3.5-inch disk as a WOZ or a MOOF image (<see cref="RecordedDisk35"/>), which holds all of its
+///  tracks, and the lock.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -56,11 +57,16 @@ public sealed class RecordedDisk35Codec(bool isMoof) : IImageCodec
         };
     }
 
-    private EncodedImage Copy(MediumSnapshot snapshot) => new(
-        IsMoof == (snapshot.Kind == RecordedDisk35.MoofSnapshotKind)
-            ? snapshot.Image.ToArray()
-            : RecordedDisk35.Load(snapshot.Image.Span, writable: true).As(IsMoof).ToImage(),
-        []);
+    private EncodedImage Copy(MediumSnapshot snapshot)
+    {
+        bool wasMoof = snapshot.Kind == RecordedDisk35.MoofSnapshotKind;
+        if (wasMoof == IsMoof) { return new(snapshot.Image.ToArray(), []); }
+        RecordedDisk35 disk = RecordedDisk35.Load(snapshot.Image.Span, writable: true);
+        return new(disk.As(IsMoof).ToImage(), [])
+        {
+            Notes = disk.HasOtherChunks ? [$"What the {(wasMoof ? "MOOF" : "WOZ")} says of its disk, such as its title, is not kept."] : []
+        };
+    }
 
     private EncodedImage Record(DiskCopyImage sectors, bool writeProtected)
     {

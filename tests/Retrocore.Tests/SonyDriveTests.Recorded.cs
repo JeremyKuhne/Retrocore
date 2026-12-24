@@ -118,6 +118,28 @@ public partial class SonyDriveTests
     }
 
     /// <summary>
+    ///  Flux takes its own time on the 400K drive too, whose own bits are a little longer than 2 microseconds.
+    /// </summary>
+    [TestMethod]
+    public void FluxComesAtItsOwnTimesInTheSingleSidedDrive()
+    {
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), SonyDriveKind.SingleSided);
+        drive.Insert(WithFlux([.. Enumerable.Repeat((byte)32, 1000)], isMoof: true));
+        drive.Speed = 394;
+        Command(drive, MotorOn);
+        drive.SetLines(phases: 4, select: false, enabled: true);
+        int time = 0;
+        int pulses = 0;
+        while (pulses < 501)
+        {
+            time += drive.Read(100_000, out bool pulse);
+            if (pulse && pulses++ == 0) { time = 0; }
+        }
+
+        (time / 10.0).Should().BeApproximately(500 * 4, 0.3);
+    }
+
+    /// <summary>
     ///  A track with nothing on it gives noise, which no two turns have the same, and so does a gap in a track, where
     ///  its bits do not change; a disk of sectors has none.
     /// </summary>
@@ -320,6 +342,8 @@ public partial class SonyDriveTests
         flux.CopyTo(image, 1536);
         int chunk = 1536 + (blocks * 512);
         "FLUX"u8.CopyTo(image.AsSpan(chunk));
+        image[20 + (isMoof ? 40 : 46)] = (byte)(chunk / 512);
+        image[20 + (isMoof ? 42 : 48)] = (byte)blocks;
         image[chunk + 4] = 160;
         image.AsSpan(chunk + 8, 160).Fill(0xFF);
         image[chunk + 8] = 0;

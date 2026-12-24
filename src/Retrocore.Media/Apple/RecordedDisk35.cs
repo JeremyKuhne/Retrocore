@@ -57,6 +57,11 @@ public sealed class RecordedDisk35 : IImageLock
     private const int TrackEntrySize = 8;
     private const int TracksStart = 1536;
     private const int BlockSize = 512;
+
+    // Blocks are counted in 16 bits. A track that is written after loading takes at most 196 of them, one as long as a
+    // track may be of the shortest bits that are read, so the 160 of them fit with this many others.
+    private const int MaximumBlocks = 32_000;
+    private const int ShortestCellTicks = 4;
     private const byte NoTrack = 0xFF;
     private const uint InfoId = 0x4F464E49;
     private const uint MapId = 0x50414D54;
@@ -67,8 +72,13 @@ public sealed class RecordedDisk35 : IImageLock
     private const int WozSides = 37;
     private const int WozCellTicks = 39;
     private const int WozLargest = 44;
+    private const int WozFlux = 46;
     private const int MoofCellTicks = 4;
     private const int MoofLargest = 38;
+    private const int MoofFlux = 40;
+
+    // INFO's fields that both have.
+    private const int Synchronized = 3;
 
     private readonly byte[] _info;
     private readonly RecordedTrack35?[] _tracks = new RecordedTrack35?[Places];
@@ -112,6 +122,11 @@ public sealed class RecordedDisk35 : IImageLock
     ///  Gets how long a bit is, in units of 125 nanoseconds.
     /// </summary>
     public int CellTicks { get; }
+
+    /// <summary>
+    ///  Gets whether the image has chunks beside the tracks', such as one with the disk's title.
+    /// </summary>
+    public bool HasOtherChunks => _extraChunks.Count != 0;
 
     /// <inheritdoc/>
     public bool IsWriteProtected
@@ -180,9 +195,9 @@ public sealed class RecordedDisk35 : IImageLock
         }
 
         RecordedDisk35 disk = new(isMoof, info.ToArray(), FormatOf(info, isMoof), !writable || info[2] != 0);
-        if (disk.CellTicks == 0)
+        if (disk.CellTicks < ShortestCellTicks)
         {
-            throw new InvalidDataException($"The {name} image says that its bits take no time.");
+            throw new InvalidDataException($"The {name} image says that its bits are shorter than any disk's.");
         }
 
         ReadOnlySpan<byte> flux = Chunk(image, FluxId);
@@ -190,6 +205,10 @@ public sealed class RecordedDisk35 : IImageLock
         {
             throw new InvalidDataException($"The {name} image's FLUX chunk is not of the right size.");
         }
+
+        // INFO has the chunk's place and its largest track, and a chunk counts only when it has both.
+        ReadOnlySpan<byte> places = info.Slice(isMoof ? MoofFlux : WozFlux, 4);
+        if (places[..2].IndexOfAnyExcept((byte)0) < 0 || places[2..].IndexOfAnyExcept((byte)0) < 0) { flux = []; }
 
         // Entries of the file by number, and those of flux by another set of numbers.
         Dictionary<int, RecordedTrack35> read = [];
@@ -207,6 +226,12 @@ public sealed class RecordedDisk35 : IImageLock
             }
 
             disk._tracks[place] = track;
+        }
+
+        // Tracks that share one in the file can part, so each counts.
+        if (disk._tracks.Sum(track => track is null ? 0 : Blocks(Stored(track))) > MaximumBlocks)
+        {
+            throw new InvalidDataException($"The {name} image's tracks are longer than any disk's.");
         }
 
         foreach ((uint id, Range range) in chunks)
@@ -311,7 +336,8 @@ public sealed class RecordedDisk35 : IImageLock
     }
 
     /// <summary>
-    ///  Copies the disk to one of the other image, with what the other has a place for: the tracks and the lock.
+    ///  Copies the disk to one of the other image: the tracks, whether they are synchronized, and the lock. What the
+    ///  image says of the disk, such as its title, and its other chunks (<see cref="HasOtherChunks"/>) are left out.
     /// </summary>
     /// <param name="isMoof">Whether the copy's image is a MOOF, rather than a WOZ.</param>
     /// <returns>The copy.</returns>
@@ -320,6 +346,7 @@ public sealed class RecordedDisk35 : IImageLock
     {
         RecordedDisk35 copy = Blank(Format, isMoof);
         copy._info[isMoof ? MoofCellTicks : WozCellTicks] = (byte)CellTicks;
+        copy._info[Synchronized] = _info[Synchronized];
         copy = new(isMoof, copy._info, Format, _writeProtected);
         for (int place = 0; place < Places; place++) { copy._tracks[place] = _tracks[place]?.Copy(); }
         return copy;
@@ -471,11 +498,11 @@ public sealed class RecordedDisk35 : IImageLock
             BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(offset), id);
             BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(offset + 4), (uint)length);
         }
-
-        static ReadOnlySpan<byte> Stored(RecordedTrack35 track) => track.IsFlux ? track.Flux : track.Cells.Bits;
-
-        static int Blocks(ReadOnlySpan<byte> data) => (data.Length + BlockSize - 1) / BlockSize;
     }
+
+    private static ReadOnlySpan<byte> Stored(RecordedTrack35 track) => track.IsFlux ? track.Flux : track.Cells.Bits;
+
+    private static int Blocks(ReadOnlySpan<byte> data) => (data.Length + BlockSize - 1) / BlockSize;
 
     /// <inheritdoc/>
     /// <remarks>

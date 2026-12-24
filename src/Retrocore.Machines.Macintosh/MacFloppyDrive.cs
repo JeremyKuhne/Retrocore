@@ -98,12 +98,12 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public DeviceInfo Info { get; }
 
     /// <summary>
-    ///  Gets the 400K or 800K disk in the drive, if any, as of the last write that ended.
+    ///  Gets the 400K or 800K disk of sectors in the drive, if any, as of the last write that ended.
     /// </summary>
     public DiskCopyImage? Disk => Drive.Medium as DiskCopyImage;
 
     /// <summary>
-    ///  Gets the 720K or 1.4 MB disk in the drive, if any, as of the last write that ended.
+    ///  Gets the 720K or 1.4 MB disk of sectors in the drive, if any, as of the last write that ended.
     /// </summary>
     public Disk35Disk? MfmDisk => Drive.Disk;
 

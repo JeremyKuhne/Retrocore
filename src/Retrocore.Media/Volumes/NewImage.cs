@@ -329,7 +329,7 @@ public static class NewImage
             ".po" or ".hdv" => blocks,
             ".woz" when IsWozSize(kilobytes) => Recorded(blocks, isMoof: false),
             ".woz" => throw new ArgumentException($"A .woz disk is of {FloppyKilobytes}K, 400K or 800K, not {kilobytes}K.", nameof(extension)),
-            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv, or of 400K or 800K .woz; {extension} holds {FloppyKilobytes}K.", nameof(extension))
         };
     }
 

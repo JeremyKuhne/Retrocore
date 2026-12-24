@@ -85,6 +85,9 @@ public sealed class SonyDrive
     private const int SingleSidedCellsPerSecond = 489_600;
     private const int MfmCellsPerSecond = 1_000_000;
 
+    // Of 125 nanoseconds, in which recorded tracks have their times.
+    private const int TicksPerSecond = 8_000_000;
+
     // The index pulse, one part in this many of a revolution.
     private const int IndexParts = 100;
     private const int Outward = 0x4;
@@ -612,8 +615,10 @@ public sealed class SonyDrive
     {
         get
         {
-            int nominal = NominalTicks(_areBitsMfm);
-            return _bitTicks == nominal ? _cellsPerSecond : _cellsPerSecond * nominal / _bitTicks;
+            if (_bitTicks == NominalTicks(_areBitsMfm)) { return _cellsPerSecond; }
+
+            // Cells of a time of their own pass in it at the zone's speed, and faster or slower as the disk turns so.
+            return _cellsPerSecond * TicksPerSecond / _bitTicks / (_areBitsMfm ? MfmCellsPerSecond : GcrCells);
         }
     }
 

@@ -156,12 +156,21 @@ public class RecordedDisk35Tests
         Refused(image => Zeroed(image)[21] = 9, "*3.5-inch disk*");
         Refused(image => Zeroed(image)[88] = 200, "*past its last*");
         Refused(image => Zeroed(image)[257] = 0xFF, "*not in the file*");
-        Refused(image => Zeroed(image)[24] = 0, "*no time*");
+        Refused(image => Zeroed(image)[24] = 0, "*shorter than*");
         Refused(image => Zeroed(image)[80] = 0, "*lacks*");
         Action cut = () => RecordedDisk35.Load(Zeroed([.. moof])[..200_000]);
         cut.Should().Throw<InvalidDataException>();
         Action old = () => RecordedDisk35.Load([.. "WOZ1"u8, .. new byte[2000]]);
         old.Should().Throw<InvalidDataException>().WithMessage("*WOZ 1*");
+        // A turn of flux that no disk takes, and tracks that share one so long that they could not be written apart.
+        Action slow = () => SonyDriveTests.WithFlux([.. Enumerable.Repeat((byte)255, 12_600), 1], isMoof: true);
+        slow.Should().Throw<InvalidDataException>().WithMessage("*longer than a turn*");
+        Refused(Overlap, "*longer than any disk's*");
+
+        // Without the chunk's place in INFO the map of bits is the one to use.
+        byte[] unnamed = SonyDriveTests.WithFlux([.. Enumerable.Repeat((byte)32, 1000)], isMoof: true).ToImage();
+        Zeroed(unnamed)[20 + 40] = 0;
+        RecordedDisk35.Load(unnamed).Track(0, 0).Should().BeNull();
         MediaRecognizer.Read(Zeroed([.. moof])[..200_000]).Should().ContainSingle().Which.Volumes.Should().BeEmpty();
 
         void Refused(Action<byte[]> damage, string message)
@@ -170,6 +179,13 @@ public class RecordedDisk35Tests
             damage(image);
             Action load = () => RecordedDisk35.Load(image);
             load.Should().Throw<InvalidDataException>().WithMessage(message);
+        }
+
+        static void Overlap(byte[] image)
+        {
+            Zeroed(image).AsSpan(88, 160).Clear();
+            BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(258), 201);
+            BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(260), 201 * 4096);
         }
 
         static byte[] Zeroed(byte[] image)

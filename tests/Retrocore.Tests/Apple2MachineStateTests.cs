@@ -251,13 +251,13 @@ public sealed class Apple2MachineStateTests
         machine.Bus.CycleCount.Should().Be(state.Ticks);
         machine.Bus.Mockingboard.CaptureState().Should().BeEquivalentTo(board, FieldForField);
         target.Accelerated.Should().Be(accelerated, "the restore puts the motor back");
-        Observe(machine).Should().BeEquivalentTo(atCapture, "the restore puts back what changed since the capture");
-        Record(machine, target, listening).Should().BeEquivalentTo(first);
+        Observe(machine).Should().BeEquivalentTo(atCapture, ArraysAtOnce, "the restore puts back what changed since the capture");
+        Record(machine, target, listening).Should().BeEquivalentTo(first, ArraysAtOnce);
 
         // Restored again and run on at once, before anything brings the Mockingboard's VIAs up to the clock.
         machine.Restore(state);
         machine.Bus.Mockingboard.CaptureState().Should().BeEquivalentTo(board, FieldForField);
-        Record(machine, target, listening).Should().BeEquivalentTo(first);
+        Record(machine, target, listening).Should().BeEquivalentTo(first, ArraysAtOnce);
     }
 
     /// <summary>
@@ -404,8 +404,19 @@ public sealed class Apple2MachineStateTests
             MachineState state = machine.Capture();
             var run = Record(machine, target, listening: false);
             machine.Restore(state);
-            Record(machine, target, listening: false).Should().BeEquivalentTo(run, "the restored state runs on the same");
+            Record(machine, target, listening: false).Should().BeEquivalentTo(run, ArraysAtOnce, "the restored state runs on the same");
             return (run.Main, run.Auxiliary, run.Frame, run.Registers, run.BusHash);
+        }
+    }
+
+    // Compares the memories and the frame whole, and byte by byte only to say where they differ.
+    private static EquivalencyOptions<T> ArraysAtOnce<T>(EquivalencyOptions<T> options)
+    {
+        return options.Using<byte[]>(context => Compare(context.Subject, context.Expectation)).WhenTypeIs<byte[]>();
+
+        static void Compare(byte[] actual, byte[] expected)
+        {
+            if (!actual.AsSpan().SequenceEqual(expected)) { actual.Should().Equal(expected); }
         }
     }
 

@@ -68,7 +68,7 @@ internal static class RawDisks
                     format,
                     image,
                     () => AdfsDiskFormat.Read(image, format),
-                    disk => Cut(AdfsDiskFormat.Encode(disk, format).Bytes, image.Length));
+                    disk => Cut(AdfsDiskFormat.Encode(disk, format).Bytes, image, kind));
 
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
@@ -384,9 +384,16 @@ internal static class RawDisks
         }
     }
 
-    // An image that ends before its disk does still ends there, unless something was written past it.
-    private static byte[] Cut(byte[] disk, int length) =>
-        disk.Length > length && !disk.AsSpan(length).ContainsAnyExcept((byte)0) ? disk[..length] : disk;
+    // An ADFS image that ends before its disk does still ends there, unless something was written past it. A file that it
+    // cuts short would then seem whole.
+    private static byte[] Cut(byte[] disk, byte[] image, string kind)
+    {
+        if (disk.Length <= image.Length) { return disk; }
+        if (!disk.AsSpan(image.Length).ContainsAnyExcept((byte)0)) { return disk[..image.Length]; }
+        return AdfsVolumes.Read(image, kind) is { } reading && AdfsVolumes.Losses(reading) is [string cut, ..]
+            ? throw new InvalidDataException($"The sector is past the image's end. {cut}")
+            : disk;
+    }
 
     // A floppy disk whose image has nothing but sectors, so it is made again with one of them changed.
     private static RawDisk Floppy(string format, byte[] image, Func<FloppyDisk> read, Func<FloppyDisk, byte[]> encode)

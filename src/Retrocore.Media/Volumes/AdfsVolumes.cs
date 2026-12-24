@@ -48,7 +48,7 @@ internal static class AdfsVolumes
         AdfsVolume inTurn = InTurn(doubt: null);
         int more = Directories(ordered) - Directories(inTurn);
         bool isOrdered = more > 0 || (more == 0 && kind == AdfsDiskFormat.Name);
-        if (more == 0 && kind is not ("" or AdfsDiskFormat.InterleavedName) && ordered.HasFilesPast(AdfsDiskFormat.SectorsPerTrack))
+        if (more == 0 && kind != AdfsDiskFormat.InterleavedName && ordered.HasFilesPast(AdfsDiskFormat.SectorsPerTrack))
         {
             const string Doubt = "Nothing on the disk says in which order its image has the two sides, so it is not changed. "
                 + "If the image has the two sides of each track in turn, give it the extension .adl.";
@@ -98,7 +98,7 @@ internal static class AdfsVolumes
     /// <returns>What it lacks.</returns>
     internal static IReadOnlyList<string> Losses(MediaReading reading) =>
         reading.Volumes[0] is AdfsVolume volume && volume.CutFile is { } cut
-            ? [$"The image ends before {cut} does: what it lacks is written as zeros."]
+            ? [$"The image ends before {cut} does: what it lacks would be zeros."]
             : [];
 
     /// <summary>

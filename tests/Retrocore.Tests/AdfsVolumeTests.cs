@@ -285,7 +285,10 @@ public sealed class AdfsVolumeTests
         volume.Invoking(each => each.Write("B", [4])).Should().Throw<InvalidDataException>();
         volume.Invoking(each => each.WriteSector(2500, new byte[SectorSize])).Should().Throw<InvalidDataException>();
         byte[] cut = inTurn[..(40 * SectorSize)];
-        RawDisk.Open(cut, ".adl").WriteSector(10, new byte[SectorSize]).Should().HaveCount(cut.Length);
+        RawDisk raw = RawDisk.Open(cut, ".adl");
+        raw.WriteSector(10, new byte[SectorSize]).Should().HaveCount(cut.Length);
+        byte[] ones = [.. Enumerable.Repeat((byte)1, SectorSize)];
+        raw.Invoking(each => each.WriteSector(2500, ones)).Should().Throw<InvalidDataException>().WithMessage("*ends before*");
         ImageConverter.Convert(cut, ".adl", MediaRecognizer.Read(cut, ".adl")[0], "IMD").Image.Losses.Should().ContainMatch("*ends before*");
     }
 

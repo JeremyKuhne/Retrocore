@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The paper starts with its first sheet's top edge half an inch above the head's top wire: the three lines below the
 ///   perforation that the manual has its pages of 60 lines start at, and where the Macintosh's pages expect it. The 8
-///   inches that the head prints on are in the middle of the paper's 8.5.
+///   inches that the head prints on are in the middle of the paper's 8.5. A sheet is torn off, and goes into the file,
+///   once it has passed the head and either something is printed on a later one or the printer is idle.
 ///  </para>
 ///  <para>
 ///   The grid has 432 rows and columns to the inch, so that the paper's steps, 1/144 inch, are 3 of them and the wires,

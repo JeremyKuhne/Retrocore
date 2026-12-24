@@ -38,7 +38,9 @@ internal static class Notification
     /// <param name="brief">
     ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
     /// </param>
-    /// <param name="about">The id of the machine it is about, when that is not the one shown.</param>
+    /// <param name="about">
+    ///  The id of the machine it is about, when that is not the one shown, or a name of its own for a note about none.
+    /// </param>
     internal static void Show(
         StackPanel layer,
         string message,

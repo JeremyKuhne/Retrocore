@@ -20,7 +20,7 @@ internal sealed class LoadTyping(LoadScript script)
     private static readonly char[] s_cursors = ['_', '\u2592', '\u2588', ' '];
     private const string Commodore = "READY.";
 
-    // The looks at the screen before a prompt that stays is answered again: a second or two in the window.
+    // How many times the screen is looked at before a prompt that stays is answered again, a second or two in the window.
     private const int Patience = 20;
     private int _next;
     private bool _shown;

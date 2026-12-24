@@ -302,6 +302,8 @@ public sealed class DesktopOpenFileTests
         ((string?)configuration["basicCartridge"]).Should().Be("none");
         LoadScript.For(Machine("atari800xl"), StartKind.Tape, path).Should().BeNull();
 
+        path = Write("list.cas", new AtariTape(AtariTapeBuilder.File([.. "10 PRINT \"HELLO\""u8])).ToCas());
+        LoadScript.AtariTapeKind(path).Should().BeNull("LIST writes text");
         path = Write("basic.cas", new AtariTape(AtariTapeBuilder.File(new byte[20])).ToCas());
         StartFile.Configuration(new(Machine("atari800xl"), StartKind.Tape), path).ContainsKey("boot").Should().BeFalse();
         Script("atari800xl", StartKind.Tape, path).Command.Should().Be("CLOAD");
@@ -376,6 +378,9 @@ public sealed class DesktopOpenFileTests
             "ER"u8.CopyTo(image);
             File.WriteAllBytes(path, image);
             StartFile.Best(path).Should().Be(new StartFileChoice(Machine("macplus"), StartKind.HardDisk));
+            using (FileStream large = File.OpenWrite(path)) { large.SetLength(80 * 1024 * 1024); }
+
+            StartFile.Best(path)?.Machine.Id.Should().Be("macplus", "however large it is");
             JsonObject configuration = StartFile.Configuration(new(Machine("macplus"), StartKind.HardDisk), path);
             configuration["hardDisks"]?[0]?.GetValue<string>().Should().Be(path);
         }
@@ -525,7 +530,7 @@ public sealed class DesktopOpenFileTests
         CatalogMachine machine = MachineCatalog.ById("apple2-iie-enhanced") ?? throw new AssertFailedException("No IIe.");
         using MachineHost host = new(MachineCatalog.Configuration(machine, StartKind.Disk, apple), saved: null);
 
-        IReadOnlyList<QuickPickItem<OpenChoice>> items = MachinePane.OpenItems(host, StartFile.Best(apple), apple);
+        IReadOnlyList<QuickPickItem<OpenChoice>> items = MachinePane.OpenItems(host, "My machine", StartFile.Best(apple), apple);
         QuickPickItem<OpenChoice>[] drives = [.. items.TakeWhile(item => item.Value?.Drive is not null)];
         drives.Should().HaveCount(2);
         drives[0].Description.Should().Be("replaces disk.dsk");
@@ -534,7 +539,7 @@ public sealed class DesktopOpenFileTests
             new OpenChoice(Drive: null, StartFile.Best(apple)),
             new OpenChoice(Drive: null, Start: null));
 
-        items = MachinePane.OpenItems(host, StartFile.Best(commodore), commodore);
+        items = MachinePane.OpenItems(host, "My machine", StartFile.Best(commodore), commodore);
         items.Where(item => item.Value?.Drive is not null).Should().BeEmpty();
         items[0].Label.Should().StartWith("Start Commodore 64");
 
@@ -542,7 +547,7 @@ public sealed class DesktopOpenFileTests
         CatalogMachine mac = MachineCatalog.ById("macplus") ?? throw new AssertFailedException("No Macintosh.");
         string hard = Write("hard.hda", new byte[512]);
         StartFile.Refusal(hard).Should().BeNull();
-        MachinePane.OpenItems(host, best: null, hard).Should().BeEmpty();
+        MachinePane.OpenItems(host, "My machine", best: null, hard).Should().BeEmpty();
         JsonObject withDisk = MachineCatalog.Configuration(mac);
         string roms = MacDebugTargetTests.RomFolder();
         try
@@ -550,7 +555,7 @@ public sealed class DesktopOpenFileTests
             withDisk["romDirectory"] = roms;
             withDisk["hardDisks"] = new JsonArray(hard);
             using MachineHost macHost = new(withDisk, saved: null);
-            MachinePane.OpenItems(macHost, best: null, hard).Should().NotBeEmpty()
+            MachinePane.OpenItems(macHost, "My Macintosh", best: null, hard).Should().NotBeEmpty()
                 .And.OnlyContain(item => item.Label.StartsWith("Insert in") || item.Label == "Start a Machine with It...");
         }
         finally
@@ -560,7 +565,7 @@ public sealed class DesktopOpenFileTests
 
         string either = Write("either.rom", new byte[8192]);
         StartFile.Best(either).Should().BeNull();
-        MachinePane.OpenItems(host, best: null, either).Should().BeEmpty("there is only a machine to choose");
+        MachinePane.OpenItems(host, "My machine", best: null, either).Should().BeEmpty("there is only a machine to choose");
     }
 
     /// <summary>

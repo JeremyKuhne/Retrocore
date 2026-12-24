@@ -18,6 +18,7 @@ using Avalonia.VisualTree;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -418,6 +419,8 @@ internal sealed class MainWindow : Window
             return;
         }
 
+        // The screen would take the keyboard from a question or a list to pick from.
+        if (Asking) { return; }
         _beforeFullScreen = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
         _controls.ClosePanels();
         _keysPanel.IsOpen = false;
@@ -439,13 +442,29 @@ internal sealed class MainWindow : Window
         }
         else if (Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(text);
+            await Copy(() => clipboard.SetTextAsync(text));
         }
     }
 
     private async Task CopyPicture()
     {
-        if (_screen.Picture() is { } picture && Clipboard is { } clipboard) { await clipboard.SetBitmapAsync(picture); }
+        if (_screen.Picture() is { } picture && Clipboard is { } clipboard)
+        {
+            await Copy(() => clipboard.SetBitmapAsync(picture));
+        }
+    }
+
+    // Another program can have the clipboard open.
+    private async Task Copy(Func<Task> copy)
+    {
+        try
+        {
+            await copy();
+        }
+        catch (Exception exception) when (exception is ExternalException or TimeoutException or InvalidOperationException)
+        {
+            Notify($"Could not copy: {exception.Message}");
+        }
     }
 
     private IReadOnlyList<IReadOnlyList<TreeAction>> ScreenMenu() =>
@@ -559,7 +578,9 @@ internal sealed class MainWindow : Window
     /// <param name="brief">
     ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
     /// </param>
-    /// <param name="about">The id of the machine it is about, when that is not the one shown.</param>
+    /// <param name="about">
+    ///  The id of the machine it is about, when that is not the one shown, or a name of its own for a note about none.
+    /// </param>
     internal void Notify(
         string message,
         string icon = "error",

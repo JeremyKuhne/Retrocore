@@ -63,7 +63,6 @@ internal static class Codicon
         ["redo"] = '\uEBB0',
         ["refresh"] = '\uEB37',
         ["screen-full"] = '\uEB4C',
-        ["screen-normal"] = '\uEB4D',
         ["search"] = '\uEA6D',
         ["save"] = '\uEB4B',
         ["save-as"] = '\uEB4A',

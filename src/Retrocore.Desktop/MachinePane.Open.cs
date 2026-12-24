@@ -95,7 +95,7 @@ internal sealed partial class MachinePane
         }
 
         // A drive can take a file that no machine starts with.
-        IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, choice, path) : [];
+        IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, _session.Name, choice, path) : [];
         if (refusal is not null && items.Count == 0)
         {
             _window.Notify(refusal);
@@ -153,7 +153,7 @@ internal sealed partial class MachinePane
                     $"Open {archive}",
                     "Which file in it?"))?.Value;
 
-            return image is null ? null : ZipImages.Extract(path, image, _session.UnzippedFolder);
+            return image is null ? null : await Task.Run(() => ZipImages.Extract(path, image, _session.UnzippedFolder));
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -167,10 +167,15 @@ internal sealed partial class MachinePane
     ///  loses nothing, then the machine the file is most likely for, then another.
     /// </summary>
     /// <param name="host">The machine on show.</param>
+    /// <param name="name">Its name, the saved machine's when it is one.</param>
     /// <param name="best">The machine the file is most likely for, or null when it could as well be another's.</param>
     /// <param name="path">The file.</param>
     /// <returns>The items; none when no drive takes it and no machine is the likeliest.</returns>
-    internal static IReadOnlyList<QuickPickItem<OpenChoice>> OpenItems(MachineHost host, StartFileChoice? best, string path)
+    internal static IReadOnlyList<QuickPickItem<OpenChoice>> OpenItems(
+        MachineHost host,
+        string name,
+        StartFileChoice? best,
+        string path)
     {
         string format = Path.GetExtension(path).TrimStart('.');
         List<QuickPickItem<OpenChoice>> items =
@@ -183,9 +188,9 @@ internal sealed partial class MachinePane
                     Description = drive.Media is { } medium ? $"replaces {Path.GetFileName(medium.Label)}" : "empty",
                     Detail = drive.Kind switch
                     {
-                        DeviceKind.Cartridge or DeviceKind.BlockStorage when host.Running => $"Stop the {host.Name} first",
+                        DeviceKind.Cartridge or DeviceKind.BlockStorage when host.Running => $"Stop {name} first",
                         DeviceKind.Cartridge => null,
-                        _ => $"Stays in {host.Name}; nothing is started or reset",
+                        _ => $"Stays in {name}; nothing is started or reset",
                     },
                     Value = new(drive, Start: null),
                 })
@@ -196,7 +201,7 @@ internal sealed partial class MachinePane
             items.Add(new()
             {
                 Label = $"Start {best.Machine.Label} with It",
-                Detail = $"Takes the place of {host.Name}",
+                Detail = $"Takes the place of {name}",
                 Value = new(Drive: null, best),
             });
         }
@@ -206,7 +211,7 @@ internal sealed partial class MachinePane
             items.Add(new()
             {
                 Label = best is null ? "Start a Machine with It..." : "Start Another Machine with It...",
-                Detail = $"Takes the place of {host.Name}",
+                Detail = $"Takes the place of {name}",
                 Value = new(Drive: null, Start: null),
             });
         }

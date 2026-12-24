@@ -333,9 +333,8 @@ Machine**, **Open Machine File...** and **Save as Machine...**, the star also on
 settings in the Settings view; Save As and Record starting in the machine's `Disks\` and `Tapes\`; and, on Windows,
 the published app's association of `.retrocore` for the user. Not here yet: the
 association on Linux and macOS, which comes with their packages ([phase 4](#phase-4-linux-and-macos)); inserting from
-a library, machine files' [fifth phase](MachineFiles.md#phases); the data folders' locations, which only
-`locations.json` sets; and the window's title, which still names the model rather than
-the machine.
+a library, machine files' [fifth phase](MachineFiles.md#phases); and the data folders' locations, which only
+`locations.json` sets.
 
 **Machine Library, 2026-12-16.** The pane's Machines section became a view of its own, the **Machine Library**, which
 the app opens with: New Machine and Open Machine File at its top, then Recent, Starred and Saved, with unsaved machines
@@ -377,7 +376,8 @@ Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or 
 
 **Choosing a machine for a file, 2026-12-23.** The list starts with the machines used lately, and has the others in a group
 for each family when there are many. A machine whose ROM files aren't found says **needs ROMs** in every list, and asks for
-their folder when it is picked, which local data remembers. Starting another machine while one runs asks first, once.
+their folder when it is picked, which local data remembers. Starting another machine while one runs asks first, once,
+unless the choice was to start the file in another machine.
 A `.zip` file opens as the image in it, asking which when it has several; the copy is kept in local data's `Unzipped`,
 with what is saved to it.
 

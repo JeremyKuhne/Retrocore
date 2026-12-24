@@ -375,6 +375,14 @@ internal static class Tour
                 Until(() => window.CrashText is not null, "the disk's program loads and runs again");
             }),
             ("11l-pal-crashed", () => Expect(window.CrashText?.Contains("try it as NTSC", StringComparison.Ordinal) == true, "the crash offers NTSC")),
+            ("11m-one-port", () =>
+            {
+                window.CloseOverlays();
+                JsonObject pal = session.Configuration;
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.ById("vic20") ?? throw new InvalidOperationException()));
+                Expect(window.Screen.JoystickPort == 0, "a VIC-20 has no port 2 for the 64's joystick keys");
+                session.Switch(pal);
+            }),
             ("12-fit", () =>
             {
                 window.ShowView(PaneView.Machine);

@@ -648,7 +648,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the arrow keys and numeric keypad can be a joystick: on the 64, the Ataris and the TI-99/4A.
+    ///  Gets whether the arrow keys and numeric keypad can be a joystick.
     /// </summary>
     internal bool HasKeyJoystick => JoystickPorts != 0;
 

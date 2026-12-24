@@ -1648,8 +1648,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
-    // where it offers it, and which of its displays it shows, unless the setting just changed is that one. Another
-    // machine, as another says, starts on its own.
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one. When
+    // another says it is another machine, it starts on its own monitor.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for

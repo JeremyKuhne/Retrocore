@@ -104,7 +104,7 @@ internal static class ZipImages
     // A Macintosh's archives have a second, hidden file for each, which only holds its Finder information.
     private static bool IsImage(string name) => !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
         && !FileName(name).StartsWith("._", StringComparison.Ordinal)
-        && (StartFile.Choices(FileName(name)).Count != 0 || StartFile.Extension(FileName(name)) == "hda");
+        && StartFile.Choices(FileName(name)).Count != 0;
 
     private static string Safe(string name)
     {

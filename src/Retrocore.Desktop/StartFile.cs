@@ -55,7 +55,7 @@ internal static class StartFile
     {
         IReadOnlyList<StartFileChoice> choices = Choices(path);
         if (choices.Count <= 1) { return choices.FirstOrDefault(); }
-        string? machine = MachineFor(Extension(path), Contents(path));
+        string? machine = MachineFor(Extension(path), Extension(path) == "hda" ? Start(path) : Contents(path));
 
         // A program is a tape's before it is a cartridge's, which only its address could tell.
         return choices.Where(choice => choice.Machine.Id == machine)
@@ -95,7 +95,8 @@ internal static class StartFile
     /// <remarks>
     ///  <para>
     ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
-    ///   memory; the machine's BASIC setting puts it back. So does a tape it boots from. A VIC-20 gets the memory its first program loads into.
+    ///   memory; the machine's BASIC setting puts it back. A tape it boots from is started without BASIC too. A VIC-20 gets the
+    ///   memory its first program loads into.
     ///  </para>
     /// </remarks>
     internal static JsonObject Configuration(StartFileChoice choice, string path)
@@ -138,6 +139,14 @@ internal static class StartFile
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal static IReadOnlyList<MediaFile> Files(string path) =>
         Volumes(Extension(path), Contents(path)).FirstOrDefault()?.List() ?? [];
+
+    // A hard disk's first blocks, which say whose it is however large it is.
+    private static byte[] Start(string path)
+    {
+        using FileStream file = File.OpenRead(path);
+        byte[] start = new byte[2048];
+        return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+    }
 
     private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
 

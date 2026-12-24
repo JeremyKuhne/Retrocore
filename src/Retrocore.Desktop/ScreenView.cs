@@ -26,8 +26,8 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   The frame goes into a bitmap the control owns, which Avalonia's compositor draws with Skia on the GPU. Each
 ///   display frame asks for the next with <see cref="TopLevel.RequestAnimationFrame"/>, so drawing keeps to the
-///   display's rate rather than a timer's. A machine switched for another keeps the last picture until the new one
-///   draws, and an off machine's is dimmed, as the panel dims a session that ended.
+///   display's rate rather than a timer's. A machine built again keeps the last picture until it draws,
+///   another one starts without it, and an off machine's is dimmed, as the panel dims a session that ended.
 ///  </para>
 /// </remarks>
 internal sealed class ScreenView : Control
@@ -88,8 +88,11 @@ internal sealed class ScreenView : Control
         {
             if (_session.Host == _host) { return; }
 
-            // Another machine, or the same one built again: the last picture stays until its first frame.
+            // Another machine, or the same one built again, whose last picture stays until its first frame.
             _host = _session.Host;
+
+            // A machine with fewer ports, as the VIC-20 with one, can't have the stick where the last one had it.
+            if (_joystickPort > _host.JoystickPorts) { _joystickPort = 0; }
             _frameSeen = 0;
             Array.Clear(_held);
             _heldKeys.Clear();

@@ -202,7 +202,8 @@ internal sealed partial class MachinePane : ScrollViewer
             if (_missing.Count != 0) { SayMissing(host); }
         }
 
-        // Bytes held for no file are only said, and close by themselves; a file not written waits for the person.
+        // Bytes held for no file are only said, and soon close by themselves; a file not written is a
+        // warning, which stays longer.
         foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices))
         {
             _window.Notify(note, note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? "info" : "warning");

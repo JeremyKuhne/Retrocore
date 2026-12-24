@@ -60,7 +60,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
     /// <remarks>
     ///  <para>
     ///   A boot tape's first record has the number of records after its flags (<see cref="AtariTapeBuilder"/>), where
-    ///   <c>CSAVE</c>'s has the high byte of a zero.
+    ///   <c>CSAVE</c>'s has the high byte of a zero. What <c>LIST</c> writes is text, which starts with a line's number.
     ///  </para>
     /// </remarks>
     internal static bool? AtariTapeKind(string path)
@@ -74,9 +74,9 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
 
             return record is not { Data: [0x55, 0x55, 0xFC or 0xFA, byte first, byte second, ..] }
                 ? null
-                : second != 0
-                    ? true
-                    : first == 0 ? false : null;
+                : second == 0
+                    ? first == 0 ? false : null
+                    : first is >= (byte)'0' and <= (byte)'9' ? null : true;
         }
         catch (InvalidDataException)
         {

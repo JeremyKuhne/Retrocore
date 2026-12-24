@@ -169,7 +169,12 @@ internal sealed class MachineControls : StackPanel
         MachineHost host = _session.Host;
         if (Muted)
         {
-            if (host.Volume == 0) { host.Volume = _volume; }
+            if (host.Volume == 0)
+            {
+                host.Volume = _volume;
+                KeepVolume();
+            }
+
             if (host.SoundMode == "off") { SetSound(Heard(host)); }
         }
         else

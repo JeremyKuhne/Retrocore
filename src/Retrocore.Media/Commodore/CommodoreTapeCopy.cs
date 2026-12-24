@@ -9,7 +9,7 @@ namespace Retrocore.Media.Commodore;
 /// </summary>
 /// <param name="IsFirst">Whether its countdown says that it is the first.</param>
 /// <param name="Bytes">Its bytes after the countdown, the last its checksum, or -1 for each that did not read.</param>
-/// <param name="End">The pulse after its last byte, and after the first copy's end.</param>
+/// <param name="End">The pulse after its last byte, or after the two pulses that end a first copy.</param>
 /// <param name="IsCut">Whether silence or the tape's end is where more of it can have been.</param>
 internal sealed record CommodoreTapeCopy(bool IsFirst, int[] Bytes, int End, bool IsCut)
 {

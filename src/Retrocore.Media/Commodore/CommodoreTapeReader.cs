@@ -291,9 +291,10 @@ internal static class CommodoreTapeReader
         }
     }
 
-    // Whether a stretch has more short pulses in long runs than follow a first copy.
+    // Whether a stretch has a block's leader, which is far longer than a tone where part of a copy did not read.
     private static bool HasLeader(int[] pulses, int start, int end, double unit)
     {
+        const int Shortest = CommodoreTapeBuilder.ProgramLeader / 4;
         int run = 0;
         int total = 0;
         for (int at = start; at < end; at++)
@@ -302,14 +303,15 @@ internal static class CommodoreTapeReader
             if (run >= LeaderRun) { total += run == LeaderRun ? LeaderRun : 1; }
         }
 
-        return total > Trailer;
+        return total >= Shortest;
     }
 
     // Where the leader ends before a first copy that did not read, or where that is looked from when there is none.
     private static int BeforeFirst(int[] pulses, int from, int floor, int length, double unit)
     {
-        // A pulse or two more end the copy.
-        int limit = Math.Max(floor, from - ((Countdown + length) * BytePulses) - Trailer);
+        // A header's place matters most, and this copy can be cut. A pulse or two more end the first one.
+        int longest = Math.Max(length, CommodoreTapeBuilder.HeaderLength + 1);
+        int limit = Math.Max(floor, from - ((Countdown + longest) * BytePulses) - Trailer);
         int run = 0;
         for (int at = from; at > limit; at--)
         {

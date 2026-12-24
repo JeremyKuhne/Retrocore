@@ -240,7 +240,11 @@ public class CommodoreTapeVolumeTests
         // And one whose first copy does not read at all.
         int[] unread = [.. pulses];
         unread.AsSpan(joint, (9 + 192) * 20).Fill(CommodoreTapeBuilder.Medium);
-        foreach (int[] each in (int[][])[merged, unread])
+
+        // And one with a tone in its first copy, as a worn place on the tape can sound.
+        int[] tone = [.. pulses];
+        tone.AsSpan(joint + (29 * 20), 200).Fill(CommodoreTapeBuilder.Short);
+        foreach (int[] each in (int[][])[merged, unread, tone])
         {
             byte[] image = TapFormat.Write([.. other, .. each]);
             ITapeVolume volume = Open(image);

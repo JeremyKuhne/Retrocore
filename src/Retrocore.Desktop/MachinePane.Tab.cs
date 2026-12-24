@@ -380,7 +380,7 @@ internal sealed partial class MachinePane
 
     private ComboBox SettingList(MachineChoice choice, ChoiceValue chosen)
     {
-        // A launch can give a value that isn't among the choice's, such as 13.2 for a density, which is listed first.
+        // A launch can give a value that isn't among the choice's, such as 13.2 for a density, which goes first in the list.
         List<ChoiceValue> values = [.. choice.Values];
         if (!values.Contains(chosen)) { values.Insert(0, chosen); }
         ComboBox list = Options.Choice([.. values.Select(value => value.Label)], values.IndexOf(chosen));

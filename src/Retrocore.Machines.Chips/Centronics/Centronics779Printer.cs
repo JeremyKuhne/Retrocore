@@ -26,8 +26,8 @@ namespace Retrocore.Machines.Chips;
 ///   in the line it does nothing, as it is then the first character in the memory, where it ends the printing before it
 ///   starts. A line feed moves the paper at once, and what is in the line is lost: the end of the busy time that it makes sets
 ///   the memory's address back to the start (the service manual's <c>TEBUSY</c>). The manuals' other two, 11 and 12 for the
-///   top of the form, aren't decoded: a TRS-80's ROM sends line feeds for them, both on the Model I. The 132nd character
-///   prints the line too, and a carriage return after it is again one with nothing in the line.
+///   top of the form, aren't decoded: the Model I's ROM sends line feeds for both, the Models III and 4's for 12. The
+///   132nd character prints the line too, and a carriage return after it is again one with nothing in the line.
 ///  </para>
 ///  <para>
 ///   <b>The density</b> of the characters is a knob at the rear, from 10 to 16.5 to the inch: it sets how fast the
@@ -344,7 +344,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
 
         for (int index = 0; index < count; index++)
         {
-            // Bit 6 isn't wired to the character generator, which so has the codes from 96 as those 32 before.
+            // Bit 6 isn't wired to the character generator, so the codes from 96 are those 32 before.
             int code = _line[index];
             if (code >= 0x60) { code -= 0x20; }
             int left = index * CharacterColumns;

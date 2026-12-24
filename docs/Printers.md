@@ -37,7 +37,7 @@ out goes into it, also what came before it was named, so a page can be had in an
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
 after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too, but on the
-[Centronics 779](#the-centronics-779) only from a TRS-80.
+[Centronics 779](#the-centronics-779) only from a TRS-80 Model I, III or 4.
 
 **Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
@@ -182,10 +182,10 @@ their operator's and service manuals, with the schematic in the second:
 
 Two of its ways surprise programs:
 
-- **Blank lines.** A carriage return with nothing before it does nothing. On a Model I, `LPRINT` alone so leaves no blank
+- **Blank lines.** A carriage return with nothing before it does nothing. On a Model I, `LPRINT` alone leaves no blank
   line, and `LPRINT " "` does. The Models III and 4 send a line feed instead.
 - **The top of the page.** It has no form feed. A Model I's ROM sends line feeds instead for `LPRINT CHR$(11)` and
-  `CHR$(12)`, by its own count of the lines on the page, and that of the Models III and 4 for `CHR$(12)`. Other computers'
+  `CHR$(12)`, by its own count of the lines on the page, and a Model III's or 4's does for `CHR$(12)`. Other computers'
   form feeds do nothing.
 
 The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are

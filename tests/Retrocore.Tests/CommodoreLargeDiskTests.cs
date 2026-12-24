@@ -145,7 +145,7 @@ public sealed class CommodoreLargeDiskTests
     }
 
     /// <summary>
-    ///  A partition that several entries lead to is one volume, and a format that is only read has volumes that are.
+    ///  A partition that several entries lead to is one volume, and in a format that is only read no volume can be changed.
     /// </summary>
     [TestMethod]
     public void APartitionIsReadOnce()
@@ -301,6 +301,14 @@ public sealed class CommodoreLargeDiskTests
         RawDisk empty = RawDisk.Open(new byte[image.Length], extension);
         empty.Format.Should().Be(extension[1..].ToUpperInvariant());
         empty.Sectors.Should().HaveCount(image.Length / SectorSize);
+        if (id == "commodore-1581")
+        {
+            // The disk's own name cannot be typed for a new one, and a partition's is not the disk's.
+            byte[] partitioned = Partitioned();
+            "MY DISK"u8.CopyTo(partitioned.AsSpan(Offset(40, 0) + 4));
+            Open(ImageFormatter.Format(partitioned, extension), extension).Name.Should().Be("BLANK");
+        }
+
         ImageFormatter.Kinds(new byte[image.Length], extension).Should().ContainSingle().Which.Id.Should().Be(id);
     }
 

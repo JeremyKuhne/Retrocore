@@ -166,8 +166,8 @@ not given to a new file.
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
   followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files. A 1581's partition is a
   file of type `CBM` on the disk that it is in, with all of its sectors: it is renamed, locked, deleted and copied to
-  the computer, but not replaced or copied to another disk. One that was formatted with a directory is a volume too,
-  whose files change as the disk's do. Making a partition is left to the drive.
+  the computer, but not replaced or copied to another Commodore disk. One that was formatted with a directory is a
+  volume too, whose files change as the disk's do. Making a partition is left to the drive.
 - On an Acorn disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a period
   before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its extension
   first. There are no types. The address and the execution address, which is the same unless something says otherwise,

@@ -73,7 +73,7 @@ internal sealed class Drive8050Layout(int sides) : CommodoreLayout
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The second sector of an 8050's table says that it ends before track 78, and an 8250 keeps to that.
+    ///   The second sector of an 8050's table says that it ends before track 78.
     ///  </para>
     /// </remarks>
     internal override int LastTrack(ReadOnlySpan<byte> sectors) =>
@@ -96,6 +96,12 @@ internal sealed class Drive8050Layout(int sides) : CommodoreLayout
     internal override IReadOnlyList<int> SystemSectors(ReadOnlySpan<byte> sectors)
     {
         List<int> places = [IndexOf(DirectoryTrack, 0), IndexOf(MapTrack, 0), IndexOf(MapTrack, MapInterleave)];
+        if (LastTrack(sectors) > SideTracks)
+        {
+            // These are where the drive's DOS has them, wherever a damaged disk leads.
+            return [.. places, IndexOf(MapTrack, 2 * MapInterleave), IndexOf(MapTrack, 3 * MapInterleave)];
+        }
+
         while (places.Count <= MostMaps)
         {
             ReadOnlySpan<byte> last = sectors[(places[^1] * SectorSize)..];

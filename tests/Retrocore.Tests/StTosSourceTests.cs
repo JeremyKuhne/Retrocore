@@ -6,20 +6,21 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  What the SDK's source of TOS 1.04, <c>Tos.asm</c>, has of it so far, which is its code: the BIOS,
-///  GEMDOS, the VDI, the AES and the Desktop, assembles to the start of the ROM.
+///  The SDK's source of TOS 1.04, <c>Tos.asm</c>, assembles to the ROM, and an ST, a Mega ST and a STacy start with it
+///  without any dump.
 /// </summary>
 [TestClass]
 public sealed class StTosSourceTests
 {
-    private const string SourceHash = "18A84D4DC81605E212278287211084058055F8153AF59657413915EC49458BFD";
+    private const string SourceHash = "1D08153C15F3E9C010CE9FDD172E082854F31BC5F35D558843F3ED409E9C52F1";
 
     /// <summary>
-    ///  The source assembles to the ROM's first bytes at $FC0000.
+    ///  The source assembles to the ROM's 192K at $FC0000.
     /// </summary>
     [TestMethod]
     public void SourceMatchesTheRom()
@@ -31,18 +32,49 @@ public sealed class StTosSourceTests
     }
 
     /// <summary>
-    ///  With the dump present, the source is byte for byte its start.
+    ///  With the dump present, the source is byte for byte the ROM.
     /// </summary>
     [TestMethod]
-    public void SourceMatchesTheDump()
+    public void SourceMatchesTheDump() =>
+        StSdkModules.BuildTos(directory: null).Should().Equal(StRoms.LoadDumpOrSkip("st/tos104.bin"));
+
+    /// <summary>
+    ///  With <c>roms</c> <c>sdk</c>, the models that TOS 1.04 is for start with the build and set themselves up.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(data: "st")]
+    [DataRow(data: "megast")]
+    [DataRow(data: "stacy")]
+    public void StartsWithoutDumps(string model)
     {
-        byte[] rom = StRoms.LoadOrSkip("st/tos104.bin");
-        rom.Length.Should().Be(0x3_0000);
-        Assemble().Sections[0].Bytes.ToArray().Should().Equal(rom[..StSdkModules.TosSize]);
+        StDebugTarget target = StDebugTarget.Launch(Arguments("model", model));
+        target.Hardware().Single(row => row.Id == "rom").Value.Should().Be("TOS 1.04");
+        StMachine machine = target.Machine;
+        Convert.ToHexString(SHA256.HashData(ReadRom(machine))).Should().Be(SourceHash);
+        machine.RunTo(3 * StMachine.ClocksPerSecond);
+        StMemoryController memory = machine.Bus.MemoryController;
+        memory.VideoBase.Should().Be((uint)memory.Ram.Length - 0x8000);
+        machine.Processor.IsHalted.Should().BeFalse();
     }
 
     /// <summary>
-    ///  An ST with TOS 1.04's dump shows the source where the 68000 starts, and knows the system's variables. With TOS
+    ///  The SDK has no other version of TOS, and none for the STE and the Mega STE.
+    /// </summary>
+    [TestMethod]
+    public void OtherVersionsNeedTheirDumps()
+    {
+        Refuses("tos", "1.02", "The Atari ST's TOS 1.02 needs its ROM, which the SDK can't build*");
+        Refuses("model", "ste", "The Atari STE's TOS 1.62 needs its ROM, which the SDK can't build*");
+        Refuses("model", "megaste", "The Atari Mega STE's TOS 2.06 needs its ROM, which the SDK can't build*");
+
+        static void Refuses(string option, string value, string message) =>
+            ((Action)(() => StDebugTarget.Launch(Arguments(option, value)))).Should().Throw<ArgumentException>()
+                .WithMessage(message);
+    }
+
+    /// <summary>
+    ///  An ST with TOS 1.04 shows the source where the 68000 starts, and knows the system's variables. With TOS
     ///  1.02 there are only those.
     /// </summary>
     /// <param name="tos">The TOS.</param>
@@ -69,6 +101,21 @@ public sealed class StTosSourceTests
         Path.GetFileName(frame?["source"]?["path"]?.GetValue<string>()).Should().Be(source);
         JsonNode? clock = client.Request("evaluate", new() { ["expression"] = "_frclock", ["context"] = "watch" });
         clock?["result"]?.GetValue<string>().Should().StartWith("$");
+    }
+
+    private static JsonObject Arguments(string option, string value) => new()
+    {
+        ["roms"] = "sdk",
+        ["sound"] = "off",
+        ["controllers"] = false,
+        [option] = value
+    };
+
+    private static byte[] ReadRom(StMachine machine)
+    {
+        byte[] rom = new byte[StSdkModules.TosSize];
+        for (int i = 0; i < rom.Length; i++) { rom[i] = machine.Bus.Peek((uint)(StSdkModules.TosOrigin + i)); }
+        return rom;
     }
 
     private static AssemblyResult Assemble() =>

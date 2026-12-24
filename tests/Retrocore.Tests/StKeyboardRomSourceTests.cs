@@ -34,5 +34,5 @@ public sealed class StKeyboardRomSourceTests
     /// </summary>
     [TestMethod]
     public void SourceMatchesTheDump() =>
-        StSdkModules.BuildKeyboard(directory: null).Should().Equal(StRoms.LoadOrSkip("st/keyboard.u1"));
+        StSdkModules.BuildKeyboard(directory: null).Should().Equal(StRoms.LoadDumpOrSkip("st/keyboard.u1"));
 }

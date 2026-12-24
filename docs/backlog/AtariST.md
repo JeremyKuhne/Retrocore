@@ -204,9 +204,9 @@ and [30]'s parts list the STE's 1.62; the other pairings are MAME's.
    in registers and a parameter block. The system variables get names in an SDK include. The keyboard's 6301 is a
    thread of its own, as the Adam's 6801s are.
 7. **ROMs outside the repository, sources last.** Tests that need TOS read it from `RETROCORE_ATARIST_ROMS`, by default
-   `<cache>\atarist-roms\extract`, and are Inconclusive without it; hardware tests use programs written here.
+   `<cache>\atarist-roms\extract`, and are Inconclusive without it, but for TOS 1.04 and the boot ROM, which the SDK builds; hardware tests use programs written here.
    Byte-identical SDK sources start with the keyboard's 4 KB ROM and the 16 KB boot ROM, which are small. TOS
-   itself, 192 KB and up of mostly compiled C, is the last and largest piece, and whether to do it is asked then.
+   itself, 192 KB and up of mostly compiled C, was the last and largest piece: 1.04 is done.
 8. **Media.** Floppies as `.ST` (plain sectors) and `.MSA` (compressed) images first, then `.STX` for protected disks
    if its format can be found documented apart from copyleft code. Hard disks are plain block images with Atari's
    partitions, as ACSI targets. A FAT12 and FAT16 volume reader lists and extracts files, and any later MS-DOS machine
@@ -399,10 +399,8 @@ used.
   write to a sector changes its data in the track's image, where that has it whole, but not the CRC there.
   Not kept: that a track a Mega STE formats on a protected disk is high density, unless its sectors are in order.
 - **Done:** the keyboard's ROM ([log](../conversions/IntelligentKeyboard.md)) and the first 520STs' boot ROM
-  ([log](../conversions/AtariStBootRom.md)) as SDK sources, which an ST starts with when there are no dumps.
-- **In progress:** TOS 1.04 as SDK source ([log](../conversions/AtariStTos.md)). All code is done: the BIOS, GEMDOS, the
-  VDI, the AES and the Desktop. Then come the resources with the other data, after which an ST starts with TOS without
-  a dump.
+  ([log](../conversions/AtariStBootRom.md)) as SDK sources, and TOS 1.04 whole ([log](../conversions/AtariStTos.md)),
+  so an ST, a Mega ST and a STacy need no dumps for it.
 
 ### 8. Later
 

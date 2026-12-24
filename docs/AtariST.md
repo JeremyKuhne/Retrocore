@@ -25,16 +25,17 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
 `tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
 
-The SDK has only the first part of TOS's source, so a launch with TOS needs its ROM. It builds two others, byte for byte the same as the dumps:
-the keyboard's from [its source](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), when there is no
-`keyboard.u1`, and the boot ROM of the first 520STs, from [its](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm).
-With `roms` set to `dumps` the launch needs their dumps too, the boot ROM's only with `boot`.
+The ST, the Mega ST and the STacy need no dumps for TOS 1.04. Where one isn't there, the SDK builds
+it from its source, byte for byte the same: TOS 1.04 from
+[`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
+[`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), and the boot ROM of the
+first 520STs from [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). `roms` set to `sdk` builds them
+whether there are dumps or not, and set to `dumps` never does. The other versions of TOS, and so the STE and the Mega
+STE, need their dumps.
 
 **The boot ROM** has no TOS: it shows a picture that asks for a disk, and starts the disk, which brings TOS, as Atari's
-first disks did. `"tos": "boot"` starts an ST with it, and an ST with neither a `tos` nor an `executable` does when
-`roms` is `sdk`, or when no folder of dumps is named and the cache has no whole set. The apps' TOS setting at its
-default, 1.04, is the same as none given. A click on **OK** or Return tries drive A again, and then drive B. It reads
-floppies only, and has nothing that could start an `executable`.
+first disks did. `"tos": "boot"` starts an ST with it. A click on **OK** or Return tries drive A again, and then drive
+B. It reads floppies only, and has nothing that could start an `executable`.
 
 | Option | What it does |
 | --- | --- |
@@ -222,5 +223,5 @@ source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
 shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04 it
-shows the source of all its code, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the
-VDI, the AES and the Desktop.
+shows all of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
+and the Desktop.

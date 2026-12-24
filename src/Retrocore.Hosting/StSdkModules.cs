@@ -10,8 +10,8 @@ using Retrocore.Machines.AtariST;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the first Atari STs' boot ROM, for the first part of TOS 1.04 and for the program of
-///  the HD6301 in the keyboard, byte-identical to their ROMs.
+///  The SDK's native sources for the first Atari STs' boot ROM, for TOS 1.04 and for the program of the HD6301 in the
+///  keyboard, byte-identical to their ROMs.
 /// </summary>
 internal static class StSdkModules
 {
@@ -41,10 +41,9 @@ internal static class StSdkModules
     internal const int TosOrigin = 0xFC_0000;
 
     /// <summary>
-    ///  Gets the size of what TOS 1.04's source has: its code, which is the BIOS,
-    ///  GEMDOS, the VDI, the AES and the Desktop.
+    ///  Gets TOS 1.04's size: 192K.
     /// </summary>
-    internal const int TosSize = 0x2788E;
+    internal const int TosSize = 0x3_0000;
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.
@@ -82,10 +81,10 @@ internal static class StSdkModules
         Assemble(path, M68000Isa.Name, BootRomOrigin, BootRomSize);
 
     /// <summary>
-    ///  Assembles what TOS 1.04's source has of it, <see cref="TosSize"/> bytes.
+    ///  Assembles TOS 1.04.
     /// </summary>
     /// <param name="path">The <c>Tos.asm</c> source.</param>
-    /// <returns>The assembly at <see cref="TosOrigin"/>, byte-identical to the ROM's first part.</returns>
+    /// <returns>The 192K assembly at <see cref="TosOrigin"/>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleTos(string path) => Assemble(path, M68000Isa.Name, TosOrigin, TosSize);
 
@@ -118,13 +117,18 @@ internal static class StSdkModules
     /// <returns>The ROM.</returns>
     /// <exception cref="ArgumentException">There is no source.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static byte[] BuildBootRom(string? directory)
-    {
-        string path = SourcePath(directory, BootRomSource);
-        return File.Exists(path)
-            ? AssembleBootRom(path).Sections[0].Bytes.ToArray()
-            : throw new ArgumentException($"There is no {path} to build the boot ROM from.");
-    }
+    internal static byte[] BuildBootRom(string? directory) =>
+        Build(SourcePath(directory, BootRomSource), AssembleBootRom, "the boot ROM");
+
+    /// <summary>
+    ///  Builds TOS 1.04 from its source.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentException">There is no source.</exception>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildTos(string? directory) =>
+        Build(SourcePath(directory, TosSource), AssembleTos, "TOS 1.04");
 
     /// <summary>
     ///  Builds the keyboard's ROM from its source.
@@ -133,13 +137,13 @@ internal static class StSdkModules
     /// <returns>The ROM.</returns>
     /// <exception cref="ArgumentException">There is no source.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static byte[] BuildKeyboard(string? directory)
-    {
-        string path = SourcePath(directory, KeyboardSource);
-        return File.Exists(path)
-            ? AssembleKeyboard(path).Sections[0].Bytes.ToArray()
-            : throw new ArgumentException($"There is no {path} to build the keyboard's ROM from.");
-    }
+    internal static byte[] BuildKeyboard(string? directory) =>
+        Build(SourcePath(directory, KeyboardSource), AssembleKeyboard, "the keyboard's ROM");
+
+    private static byte[] Build(string path, Func<string, AssemblyResult> assemble, string rom) =>
+        File.Exists(path)
+            ? assemble(path).Sections[0].Bytes.ToArray()
+            : throw new ArgumentException($"There is no {path} to build {rom} from.");
 
     /// <summary>
     ///  Adds the boot ROM's source to a session's debug information when the machine has the ROM that it assembles to.

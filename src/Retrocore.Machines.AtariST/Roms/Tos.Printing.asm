@@ -200,7 +200,7 @@
     TestMasks:
     tst.l [Job + PrintJob::MASKS]
     bne ClearUsesBiosMasks
-    move.l #$FE8256,[Job + PrintJob::MASKS]
+    move.l #PrinterMasks,[Job + PrintJob::MASKS]
     move.b #1,[UsesBiosMasks]
     bra TestIsHighResolution
     ClearUsesBiosMasks:
@@ -640,7 +640,7 @@
     bne.w TestIsEpson3
     tst.w [Ribbon]
     bne TestRibbon
-    move.l #$FE8268,[a7]
+    move.l #FirstRibbon,[a7]
     bsr.w SendText
     tst.w d0
     beq Skip4
@@ -652,7 +652,7 @@
     TestRibbon:
     cmpi.w #1,[Ribbon]
     bne DoSendText
-    move.l #$FE826D,[a7]
+    move.l #SecondRibbon,[a7]
     bsr.w SendText
     tst.w d0
     beq Skip5
@@ -662,7 +662,7 @@
     Skip5:
     bra TestIsEpson3
     DoSendText:
-    move.l #$FE8272,[a7]
+    move.l #ThirdRibbon,[a7]
     bsr.w SendText
     tst.w d0
     beq TestIsEpson3
@@ -674,10 +674,10 @@
     TestIsEpson3:
     tst.b [IsEpson]
     beq DoSendText2
-    move.l #$FE8277,[a7]
+    move.l #EpsonGraphics,[a7]
     bra DoSendText3
     DoSendText2:
-    move.l #$FE827B,[a7]
+    move.l #AtariGraphics,[a7]
     DoSendText3:
     bsr.w SendText
     tst.w d0
@@ -1110,7 +1110,7 @@
     TestRibbon4:
     cmp.w [Ribbon],d0
     bgt.w NextRibbon
-    move.l #$FE827F,[a7]
+    move.l #SmallStep,[a7]
     bsr.w SendText
     tst.w d0
     beq DoSendToPrinter3
@@ -1146,7 +1146,7 @@
     clr.w d7
     bra TestIsEpson4
     RepeatDoSendText:
-    move.l #$FE8284,[a7]
+    move.l #SmallStep2,[a7]
     bsr.w SendText
     tst.w d0
     beq DoSendToPrinter4
@@ -1178,7 +1178,7 @@
     TestWasFullBand:
     tst.b [WasFullBand]
     beq SetIndex4
-    move.l #$FE8289,[a7]
+    move.l #BandStep,[a7]
     bsr.w SendText
     tst.w d0
     beq DoSendToPrinter5
@@ -1199,7 +1199,7 @@
     clr.w d7
     bra TestIsEpson5
     RepeatDoSendText2:
-    move.l #$FE828D,[a7]
+    move.l #SmallStep3,[a7]
     bsr.w SendText
     tst.w d0
     beq DoSendToPrinter6
@@ -1244,13 +1244,13 @@
     cmp.w [LinesDone],d0
     bhi.w NextBand
     Done:
-    move.l #$FE8292,[a7]
+    move.l #NormalStep,[a7]
     bsr.w SendText
     tst.b [IsColorPrinter]
     beq SetPrtCnt
     tst.b [IsHighResolution]
     bne SetPrtCnt
-    move.l #$FE8296,[a7]
+    move.l #BlackRibbon,[a7]
     bsr SendText
     SetPrtCnt:
     move.w #$FFFF,[_prt_cnt]

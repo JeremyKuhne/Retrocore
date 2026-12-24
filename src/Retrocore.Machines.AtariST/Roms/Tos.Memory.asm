@@ -2177,3 +2177,6 @@ AesResource = $A824
 
 ;; The address of the text of the ROM's DESKTOP.INF: a long.
 RomSettings = $A840
+
+;; The end of GEM's memory, where the free memory starts while GEM is there.
+GemMemoryEnd = $A84E

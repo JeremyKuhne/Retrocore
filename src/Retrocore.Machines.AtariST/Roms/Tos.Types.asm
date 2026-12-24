@@ -2685,7 +2685,8 @@
     PRINT = $D
 .endenum
 
-;; The objects of <DesktopDialog::MENU>. The first four are the titles, and the others the lines of the menus.
+;; The objects of <DesktopDialog::MENU>. The first four are the titles, and the others the lines of the menus, but for
+;; <MenuItem::OPTIONS_MENU>, which is a menu's box.
 .enum MenuItem
     ;; `Desk`.
     DESK = 3

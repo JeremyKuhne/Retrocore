@@ -70,13 +70,6 @@ internal sealed class PictureScaler
         }
     }
 
-    /// <summary>
-    ///  Gets the light of an sRGB value.
-    /// </summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The light, up to <see cref="ushort.MaxValue"/>.</returns>
-    internal static ushort LightOf(byte value) => s_light[value];
-
     // Mixes rows of the picture into one, as light and as pixels.
     private void Mix(ReadOnlySpan<uint> source, int width, int stride, int first, ReadOnlySpan<uint> weights)
     {

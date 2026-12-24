@@ -13,10 +13,10 @@ namespace Retrocore.Desktop;
 ///   smaller, where it takes from several.
 ///  </para>
 ///  <para>
-///   A scan line is drawn as a beam whose light falls off as a Gaussian, wider the brighter it is, as a tube's spot
-///   grows with its current. No document gives the spot's size on these machines' monitors, so its widths, and how much
-///   light goes to the glow, are chosen by eye. A line's light adds up to the same at any width, so the picture is as
-///   bright as without the lines but where white would be brighter than the screen's.
+///   Scan lines are the same picture, dot edges and all, darkened between its lines and nowhere brightened or spread, so
+///   text is as crisp as without them and the middle of a line has its dots' own color. It is less dark between bright
+///   lines, as a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so
+///   how dark it gets is chosen by eye.
 ///  </para>
 /// </remarks>
 internal static class PictureShaders
@@ -28,6 +28,7 @@ internal static class PictureShaders
     private const string Light = """
         uniform shader frame;
         uniform float2 dotsPerPixel;
+        uniform float edge;
 
         half3 light(half3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, half3(2.4)), step(0.04045, v)); }
         half3 value(half3 l) { return mix(l * 12.92, 1.055 * pow(l, half3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }
@@ -36,9 +37,9 @@ internal static class PictureShaders
         """;
 
     // The light of a row of the frame under a pixel, mixed across.
-    private static string AcrossEnlarged => $$"""
+    private static string AcrossEnlarged => """
         float2 nextDot(float2 from, float2 first) {
-            return 1 - clamp(((first + 1 - from) / dotsPerPixel - 0.5) * {{PictureScalerAxis.EdgeSharpness}}.0 + 0.5, 0, 1);
+            return 1 - clamp(((first + 1 - from) / dotsPerPixel - 0.5) * edge + 0.5, 0, 1);
         }
 
         half3 across(float x, float row) {
@@ -69,23 +70,19 @@ internal static class PictureShaders
 
         """;
 
-    /// <summary>
-    ///  Gets the shader for a picture enlarged.
-    /// </summary>
-    internal static string Enlarged => Light + AcrossEnlarged + """
-        half4 main(float2 at) {
+    // The light of the picture under a pixel.
+    private static string PictureEnlarged => Light + AcrossEnlarged + """
+        half3 picture(float2 at) {
             float2 from = (at - 0.5) * dotsPerPixel;
             float2 first = floor(from + 0.0005);
             half next = half(nextDot(from, first).y);
-            return half4(value(mix(across(at.x, first.y), across(at.x, first.y + 1), next)), 1);
+            return mix(across(at.x, first.y), across(at.x, first.y + 1), next);
         }
+
         """;
 
-    /// <summary>
-    ///  Gets the shader for a picture made smaller either way.
-    /// </summary>
-    internal static string Reduced => Light + AcrossReduced + $$"""
-        half4 main(float2 at) {
+    private static string PictureReduced => Light + AcrossReduced + $$"""
+        half3 picture(float2 at) {
             float from = (at.y - 0.5) * dotsPerPixel.y;
             float to = from + dotsPerPixel.y;
             float first = floor(from + 0.0005);
@@ -98,48 +95,43 @@ internal static class PictureShaders
                 whole += share;
             }
 
-            return half4(value(half3(sum / whole)), 1);
+            return half3(sum / whole);
         }
+
         """;
 
     /// <summary>
-    ///  Gets the shader for a picture's scan lines.
+    ///  Gets the shader for a picture.
     /// </summary>
-    /// <param name="enlarged">Whether each dot is a pixel across or more.</param>
+    /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
     /// <returns>The shader.</returns>
-    internal static string ScanLines(bool enlarged) => Light + (enlarged ? AcrossEnlarged : AcrossReduced) + """
-        uniform shader glow;
-        uniform float2 glowPerPixel;
-        uniform float lines;
-        uniform float linesPerPixel;
-        uniform float rowsPerLine;
-        uniform float center;
+    internal static string Plain(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
+        half4 main(float2 at) { return half4(value(picture(at)), 1); }
+        """;
 
-        const float DarkSpot = 0.22;
-        const float BrightSpot = 0.34;
-        const float GlowShare = 0.05;
+    /// <summary>
+    ///  Gets the shader for a picture with its scan lines.
+    /// </summary>
+    /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
+    /// <returns>The shader.</returns>
+    internal static string ScanLines(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
+        uniform float linesPerPixel;
+
+        const float DarkDepth = 0.8;
+        const float BrightDepth = 0.55;
 
         half4 main(float2 at) {
-            float y = at.y * linesPerPixel;
-            float under = floor(y);
-            float3 sum = float3(0);
-            for (int i = -1; i <= 1; i++) {
-                float line = under + float(i);
-                float inside = step(0, line) * step(line, lines - 1);
-                float row = clamp(line, 0, lines - 1) * rowsPerLine;
+            float3 color = float3(picture(at));
+            float brightest = max(color.r, max(color.g, color.b));
+            float depth = mix(DarkDepth, BrightDepth, sqrt(brightest));
 
-                // A line of two rows is their mean.
-                float3 color = 0.5 * float3(across(at.x, row) + across(at.x, row + rowsPerLine - 1));
-
-                // The beam's light over the pixel's height, the pixel widening the spot by its own.
-                float3 spot = mix(float3(DarkSpot), float3(BrightSpot), sqrt(color));
-                float3 variance = spot * spot + linesPerPixel * linesPerPixel / 12;
-                float away = y - (line + center);
-                sum += inside * color * exp(-away * away / (2 * variance)) / sqrt(6.2831853 * variance);
-            }
-
-            float3 around = float3(glow.eval(at * glowPerPixel).rgb);
-            return half4(value(half3(clamp(sum * (1 - GlowShare) + around * GlowShare, 0, 1))), 1);
+            // The dark between lines is ((1 + cos(turn)) / 2) squared, or 3/8 + cos(turn) / 2 + cos(2 turn) / 8, taken over
+            // the pixel's height. It is darkest in the middle of a line's last pixel, so that one pixel in two or three
+            // is dark rather than two that are half so.
+            float turn = 6.2831853 * (at.y + 0.5) * linesPerPixel;
+            float reach = 3.1415927 * linesPerPixel;
+            float dark = 0.375 + 0.5 * cos(turn) * sin(reach) / reach + 0.125 * cos(2 * turn) * sin(2 * reach) / (2 * reach);
+            return half4(value(half3(color * (1 - depth * dark))), 1);
         }
         """;
 }

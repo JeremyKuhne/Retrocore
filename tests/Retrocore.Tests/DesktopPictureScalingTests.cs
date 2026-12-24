@@ -177,42 +177,91 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  Scan lines darken between the beam's passes without changing how bright an even picture is, at two pixels a line
-    ///  too, and where the picture has fewer pixels than dots.
+    ///  Scan lines darken the picture between lines, alike on every line, and change nothing else: no pixel is brighter
+    ///  than without them, and the brightest of a line's has nearly its dot's own light.
     /// </summary>
     /// <param name="pixelsPerLine">The pixels to a line.</param>
     /// <param name="width">The picture's width, of 64 dots.</param>
     /// <param name="rowsPerLine">The frame's rows to a line.</param>
+    /// <param name="hard">Whether each pixel shows one dot.</param>
     [TestMethod]
-    [DataRow(2, 64, 1)]
-    [DataRow(3, 144, 1)]
-    [DataRow(5, 240, 1)]
-    [DataRow(4, 50, 1)]
-    [DataRow(4, 192, 2)]
-    public void ScanLinesKeepThePicturesLight(int pixelsPerLine, int width, int rowsPerLine)
+    [DataRow(2, 128, 1, true)]
+    [DataRow(3, 144, 1, false)]
+    [DataRow(5, 240, 1, false)]
+    [DataRow(5, 200, 1, true)]
+    [DataRow(4, 50, 1, false)]
+    [DataRow(4, 192, 2, false)]
+    public void ScanLinesOnlyDarkenBetweenLines(int pixelsPerLine, int width, int rowsPerLine, bool hard)
     {
         const int dots = 64;
         const int lines = 48;
-        const byte gray = 128;
         int rows = lines * rowsPerLine;
-        uint[] source = [.. Enumerable.Repeat(Black | (gray * 0x01_0101u), dots * rows)];
-        using SKImage glow = PictureGlow.Of(source, dots, rows, dots);
+
+        // Letters' worth of lit and dark dots, the same on every eighth line.
+        uint[] source = new uint[dots * rows];
+        for (int at = 0; at < source.Length; at++)
+        {
+            int line = at / dots / rowsPerLine % 8;
+            source[at] = Black | (((0xB4_5A_2D_96 >> ((at + (line * 5)) % 32)) & 1) == 0 ? 0x30_2010u : 0xA0_C8F0u);
+        }
+
         SKImageInfo frame = new(dots, rows, SKColorType.Rgba8888, SKAlphaType.Opaque);
         using SKImage image = SKImage.FromPixelCopy(frame, MemoryMarshal.AsBytes<uint>(source));
         PixelSize size = new(width, lines * pixelsPerLine);
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
-        PictureDrawing.Draw(surface.Canvas, image, size, opacity: 1, glow, lines).Should().BeTrue();
-        using SKPixmap pixels = surface.PeekPixels();
-
-        // Ten lines from the middle, clear of the edges, where the glow fades.
-        double[] light = [.. Enumerable.Range(20 * pixelsPerLine, 10 * pixelsPerLine)
-            .Select(y => (double)PictureScaler.LightOf(pixels.GetPixelColor(width / 2, y).Green))];
-
-        light.Average().Should().BeApproximately(PictureScaler.LightOf(gray), PictureScaler.LightOf(gray) * 0.04);
-        light.Min().Should().BeLessThan(light.Max() * 0.8);
-        for (int y = pixelsPerLine; y < light.Length; y++)
+        SKImageInfo info = new(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKSurface plain = SKSurface.Create(info);
+        using SKSurface scanned = SKSurface.Create(info);
+        PictureDrawing.Draw(plain.Canvas, image, size, opacity: 1, lines: 0, hard).Should().BeTrue();
+        PictureDrawing.Draw(scanned.Canvas, image, size, opacity: 1, lines, hard).Should().BeTrue();
+        using SKPixmap without = plain.PeekPixels();
+        using SKPixmap with = scanned.PeekPixels();
+        for (int x = 0; x < size.Width; x++)
         {
-            light[y].Should().BeApproximately(light[y - pixelsPerLine], light.Max() * 0.03, "every line is alike");
+            for (int line = 0; line < lines; line++)
+            {
+                double most = 0;
+                double least = 1;
+                for (int y = line * pixelsPerLine; y < (line + 1) * pixelsPerLine; y++)
+                {
+                    double before = LightOf(without.GetPixelColor(x, y).Green);
+                    double after = LightOf(with.GetPixelColor(x, y).Green);
+                    double share = after / before;
+                    most = Math.Max(most, share);
+                    least = Math.Min(least, share);
+                    if (line >= 8)
+                    {
+                        with.GetPixelColor(x, y).Should().Be(with.GetPixelColor(x, y - (8 * pixelsPerLine)), "every line has the same pattern");
+                    }
+                }
+
+                most.Should().BeInRange(0.85, 1.03);
+                least.Should().BeLessThan(0.75);
+            }
+        }
+    }
+
+    // sRGB's transfer function (IEC 61966-2-1).
+    private static double LightOf(byte value)
+    {
+        double part = value / 255.0;
+        return part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
+    }
+
+    /// <summary>
+    ///  With hard edges each pixel shows the one dot its middle is on, as Sharp and Fit draw theirs.
+    /// </summary>
+    [TestMethod]
+    public void HardEdgesMixNothing()
+    {
+        uint[] source = [Black | 0x10_2030u, Black | 0xF0_E0D0u, Black | 0x40_8040u];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(3, 1, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(8, 3, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(8, 3), opacity: 1, lines: 0, hard: true).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+        for (int x = 0; x < 8; x++)
+        {
+            byte expected = (byte)(source[(int)((x + 0.5) * 3 / 8)] >> 8);
+            ((int)pixels.GetPixelColor(x, 1).Green).Should().BeInRange(expected - 1, expected + 1);
         }
     }
 

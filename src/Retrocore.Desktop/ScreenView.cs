@@ -321,16 +321,14 @@ internal sealed class ScreenView : Control
 
     private void DrawFrame(DrawingContext context, WriteableBitmap bitmap, Rect destination, PixelSize size)
     {
-        bool lines = ShowsScanLines;
-        if (_frame is null || (lines && _frame.Glow is null))
+        if (_frame is null)
         {
-            ForgetFrame();
             using ILockedFramebuffer buffer = bitmap.Lock();
-            _frame = new PictureFrame(buffer, lines);
+            _frame = new PictureFrame(buffer);
         }
 
-        int shown = lines ? PictureShape.Lines(_host.KeyMapName, bitmap.PixelSize.Height) : 0;
-        context.Custom(new PictureDrawing(_frame, destination, size, shown, _drawingFailed));
+        int lines = ShowsScanLines ? PictureShape.Lines(_host.KeyMapName, bitmap.PixelSize.Height) : 0;
+        context.Custom(new PictureDrawing(_frame, destination, size, lines, hard: Scaling != PictureScaling.Authentic, _drawingFailed));
     }
 
     private PixelSize InPixels(Rect picture) => new(

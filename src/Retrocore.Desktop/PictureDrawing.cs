@@ -24,15 +24,19 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal sealed class PictureDrawing : ICustomDrawOperation
 {
+    // So steep that the edge between two dots is never inside a pixel.
+    private const float HardEdge = 10_000;
+
     private static volatile bool s_unavailable;
-    private static readonly Lazy<SKRuntimeEffect?> s_enlarge = new(() => Compile(PictureShaders.Enlarged));
-    private static readonly Lazy<SKRuntimeEffect?> s_reduce = new(() => Compile(PictureShaders.Reduced));
+    private static readonly Lazy<SKRuntimeEffect?> s_enlarge = new(() => Compile(PictureShaders.Plain(enlarged: true)));
+    private static readonly Lazy<SKRuntimeEffect?> s_reduce = new(() => Compile(PictureShaders.Plain(enlarged: false)));
     private static readonly Lazy<SKRuntimeEffect?> s_enlargedLines = new(() => Compile(PictureShaders.ScanLines(enlarged: true)));
     private static readonly Lazy<SKRuntimeEffect?> s_reducedLines = new(() => Compile(PictureShaders.ScanLines(enlarged: false)));
 
     private readonly PictureFrame _frame;
     private readonly PixelSize _size;
     private readonly int _lines;
+    private readonly bool _hard;
     private readonly Action _failed;
 
     /// <summary>
@@ -41,13 +45,15 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <param name="frame">The frame, which the drawing holds until it is disposed.</param>
     /// <param name="bounds">Where the picture goes, on whole screen pixels.</param>
     /// <param name="size">The picture's size in screen pixels.</param>
-    /// <param name="lines">The scan lines to show, or 0 to show none; a frame shown with them has its glow.</param>
+    /// <param name="lines">The scan lines to show, or 0 to show none.</param>
+    /// <param name="hard">Whether each pixel shows one dot, as in Sharp and Fit.</param>
     /// <param name="failed">Called on the render thread when the picture can't be drawn this way.</param>
-    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, Action failed)
+    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, bool hard, Action failed)
     {
         _frame = frame.Hold();
         _size = size;
         _lines = lines;
+        _hard = hard;
         _failed = failed;
         Bounds = bounds;
     }
@@ -74,7 +80,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
         int saved = canvas.Save();
         canvas.Translate((float)Bounds.X, (float)Bounds.Y);
         canvas.Scale((float)(Bounds.Width / _size.Width), (float)(Bounds.Height / _size.Height));
-        bool drawn = Draw(canvas, _frame.Image, _size, lease.CurrentOpacity, _frame.Glow, _lines);
+        bool drawn = Draw(canvas, _frame.Image, _size, lease.CurrentOpacity, _lines, _hard);
         canvas.RestoreToCount(saved);
         if (!drawn) { Fail(); }
     }
@@ -86,42 +92,27 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <param name="image">The frame.</param>
     /// <param name="size">The picture's size.</param>
     /// <param name="opacity">How opaque the picture is, from 0 to 1.</param>
-    /// <param name="glow">The frame's glow, for its scan lines.</param>
     /// <param name="lines">The scan lines to show, or 0 to show none.</param>
+    /// <param name="hard">Whether each pixel shows one dot, as in Sharp and Fit.</param>
     /// <returns>False when Skia does not take the shader.</returns>
-    internal static bool Draw(SKCanvas canvas, SKImage image, PixelSize size, double opacity, SKImage? glow = null, int lines = 0)
+    internal static bool Draw(SKCanvas canvas, SKImage image, PixelSize size, double opacity, int lines = 0, bool hard = false)
     {
         // Lines less than two pixels apart can't be told from each other.
-        bool scanned = glow is not null && lines > 0 && size.Height >= 2 * lines;
-        bool wide = size.Width >= image.Width;
+        bool scanned = lines > 0 && size.Height >= 2 * lines;
+        bool enlarged = hard || (size.Width >= image.Width && size.Height >= image.Height);
         Lazy<SKRuntimeEffect?> compiled = scanned
-            ? (wide ? s_enlargedLines : s_reducedLines)
-            : (wide && size.Height >= image.Height ? s_enlarge : s_reduce);
+            ? (enlarged ? s_enlargedLines : s_reducedLines)
+            : (enlarged ? s_enlarge : s_reduce);
 
         if (compiled.Value is not { } effect) { return false; }
         float[] dotsPerPixel = [(float)image.Width / size.Width, (float)image.Height / size.Height];
         using SKShader pixels = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKFilterMode.Nearest));
-        using SKShader? around = scanned
-            ? glow?.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKCubicResampler.Mitchell))
-            : null;
-
         using SKRuntimeEffectUniforms uniforms = new(effect);
         using SKRuntimeEffectChildren children = new(effect);
         uniforms["dotsPerPixel"] = dotsPerPixel;
         children["frame"] = pixels;
-        if (scanned)
-        {
-            float[] glowPerPixel = [(float)PictureGlow.Width / size.Width, (float)PictureGlow.Height / size.Height];
-            float linesPerPixel = (float)lines / size.Height;
-            children["glow"] = around;
-            uniforms["glowPerPixel"] = glowPerPixel;
-            uniforms["lines"] = (float)lines;
-            uniforms["linesPerPixel"] = linesPerPixel;
-            uniforms["rowsPerLine"] = (float)image.Height / lines;
-
-            // With two pixels to a line the beam is over the first, as between them both would be alike.
-            uniforms["center"] = linesPerPixel > 0.4f ? 0.25f : 0.5f;
-        }
+        if (enlarged) { uniforms["edge"] = hard ? HardEdge : PictureScalerAxis.EdgeSharpness; }
+        if (scanned) { uniforms["linesPerPixel"] = (float)lines / size.Height; }
 
         using SKShader? shader = effect.ToShader(uniforms, children);
         if (shader is null) { return false; }
@@ -137,7 +128,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
 
     /// <inheritdoc/>
     public bool Equals(ICustomDrawOperation? other) =>
-        other is PictureDrawing drawing && drawing._frame == _frame && drawing._size == _size && drawing._lines == _lines && drawing.Bounds == Bounds;
+        other is PictureDrawing drawing && drawing._frame == _frame && drawing._size == _size && drawing._lines == _lines && drawing._hard == _hard && drawing.Bounds == Bounds;
 
     /// <inheritdoc/>
     public void Dispose() => _frame.Release();

@@ -150,10 +150,11 @@ closing or dragging it never moves or resizes the machine's picture.
   from the dot clock (`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as
   wide as tall on an NTSC 64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's
   shape. The choice is kept in the settings, and `--scale` sets it.
-  **Effect** in the same panel draws the picture's scan lines, at any scale (`PictureShaders`): each a soft beam, wider the
-  brighter it is, with a faint glow, and as bright overall as without. It is off unless chosen, for each kind of
+  **Effect** in the same panel draws the picture's scan lines, at any scale (`PictureShaders`): the scale's own
+  picture darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp and the middle
+  of a line keeps its color. It is off unless chosen, for each kind of
   machine, needs two pixels to a line, and is left out where Skia does not take the shader; `--scanlines` chooses it. The
-  beam's widths are by eye, as no document gives them. The side pane overlays the picture,
+  darkness is by eye, as no document gives them. The side pane overlays the picture,
   so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its
   zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as

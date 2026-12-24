@@ -379,7 +379,7 @@ internal sealed class MachineControls : StackPanel
                 _window.Screen.InvalidateVisual();
             };
 
-            panel.Children.Add(Row("Effect", effect, "Scanlines draws each line as a period screen's beam did, soft, with a faint glow. Kept for each kind of machine."));
+            panel.Children.Add(Row("Effect", effect, "Scanlines darkens the gaps between lines, as a period screen shows them. Kept for each kind of machine."));
         }
 
         IReadOnlyList<string> screens = host.Screens;

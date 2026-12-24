@@ -39,7 +39,7 @@ The IDs are TIXB.
 - TIXB-2. The ROM is one image of 12K: the part both banks have, the first bank, and the second one, which
   `.logicalorg` puts at the first one's address. The debugger shows the source of the bank that is selected.
 - TIXB-3. A GROM's table of branches, by which the others call it, is a procedure such as `CommandBranches` or
-  `EditorBranches`. Its labels start with `To`. A branch that nothing needs is an endless loop in the cartridge, and is
+  `EditorBranches`. The labels of its branches start with `To`. A branch that nothing needs is an endless loop in the cartridge, and is
   named `Unused` with a number.
 - TIXB-4. The routines of statements, functions and subprograms are named `Statement`, `Function` and `Call` with the
   word in BASIC, as in TI BASIC's source.

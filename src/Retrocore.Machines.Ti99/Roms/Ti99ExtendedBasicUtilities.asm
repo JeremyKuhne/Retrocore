@@ -858,7 +858,7 @@ StringKind:
 
     Set:
     mov  *R13, R2
-    movb @UtilityWorkspace + 5, @VdpWriteAddress ; $00
+    movb @UtilityWorkspace + 5, @VdpWriteAddress
     soc  R1, R2
     movb R2, @VdpWriteAddress
     mov  @2(R13), R1

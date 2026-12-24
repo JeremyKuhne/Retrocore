@@ -136,7 +136,7 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   <c>tiExtendedBasic</c> puts in the SDK's build of the TI Extended BASIC cartridge, version 110
     ///   (<see cref="Ti99SdkModules.BuildExtendedBasic"/>), unless <c>cartridge</c> or <c>cartridgeGroms</c> gives
-    ///   another. It is refused with <c>roms</c> as <c>dumps</c>, where a <c>basic</c> for it doesn't put it in.
+    ///   another. Without one it is refused with <c>roms</c> as <c>dumps</c>, where a <c>basic</c> for it doesn't put it in.
     ///  </para>
     ///  <para>
     ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini

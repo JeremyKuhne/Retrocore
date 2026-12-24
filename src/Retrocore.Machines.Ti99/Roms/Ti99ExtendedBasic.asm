@@ -988,8 +988,7 @@ VdpRegisters:
 .endproc
 
 ;; Reads a first line's number and a step from the screen, for NUM and RES.
-;; Out: $14 = the first, 100 without one, $0E = the step, 10 without one Reads two numbers from the screen with another
-;;   separator, for LIST and what has a range.
+;; Out: $14 = the first, 100 without one, $0E = the step, 10 without one
 .proc ReadLineNumbers
     Separator = $08
     SecondNumber = $0E
@@ -1570,7 +1569,7 @@ VdpRegisters:
     RTN
 .endproc
 
-;; Clears the screen, and loads the colors and the characters.
+;; Clears the screen, starts the random numbers, loads the cursor's pattern, and goes on with <LoadScreen>.
 .proc ShowEmptyScreen
     ALL BLANK
     DST RANDOM_START,@RandomSeed
@@ -1599,7 +1598,7 @@ VdpRegisters:
     RTN
 .endproc
 
-;; Clears the sprites, and sets the colors of the characters.
+;; Clears the sprites.
 .proc ClearSprites
     CLR RAM(SpriteSpeeds)
     MOVE 111,RAM(SpriteSpeeds),RAM(SpriteSpeeds+1)
@@ -7484,7 +7483,7 @@ One:
     BR Unused2
 .endproc
 
-;; The subprograms of CALL, in this GROM and the last two.
+;; The subprograms of CALL, in this GROM and the last one.
 SoundEntry:
     subprogramentry ClearEntry, "SOUND", CallSound
 
@@ -7811,7 +7810,7 @@ ErrEntry:
     XML CONTINUE_BASIC
 .endproc
 
-;; 3.1415926535898.
+;; 3.14159265359.
 Pi:
     .byte $40, $03, $0E, $0F, $5C, $41, $23, $5A
 
@@ -7864,7 +7863,7 @@ RandomStart:
     .byte $42, $03, $23, $15, $00
     .byte $43, $02, $3E, $2A, $17
 
-;; RND: the next number of a sequence, from two parts of 5 digits of 100 each, that are multiplied by two others.
+;; RND: the next number of a sequence, from two parts of seven digits each, that are multiplied by two others.
 .proc FunctionRnd
     MOVE 5,RAM(RandomLow),@Fac
     CLR @StringAddress+1
@@ -7946,10 +7945,10 @@ TenMillion:
 TenMillionth:
     .byte $3C, $0A, $00, $00, $00, $00, $00, $00
 
-;; RANDOMIZE, with a number, or with what comes from the clock.
+;; RANDOMIZE, with a number, or with the console's random numbers, whose seed goes on while a key is awaited.
 .proc StatementRandomize
     CALL EditorBranches::ToCheckStatementEnd
-    BS FromClock
+    BS FromWaiting
 
     ; The number gives the two parts.
     XML PARSE_UP_TO
@@ -7974,8 +7973,8 @@ TenMillionth:
     DST @Fac,RAM(RandomLow)
     XML CONTINUE_BASIC
 
-    FromClock:
-    ; Without a number, how long the machine has run decides.
+    FromWaiting:
+    ; Without a number, it depends on how long the editor has waited for keys.
     DST $4201,@Fac
     CLR @StringAddress
     CALL PutRandomPart
@@ -8522,7 +8521,7 @@ OneNumber:
     RTN
 .endproc
 
-;; Takes the breakpoint from a line in the expansion memory.
+;; Takes the breakpoint from a line.
 ;; In: $52 = the line's place in the line number table
 .proc ClearBreakpoint
     ReadWord = $58
@@ -8703,7 +8702,7 @@ OneNumber:
 .endproc
 
 ;; Reads a volume of CALL SOUND.
-;; Out: Fac = the sound chip's command, without the generator
+;; Out: Fac = the sound chip's command in the second byte, without the generator
 .proc ReadVolume
     XML PARSE_UP_TO
     .byte TOKEN_RIGHT_PARENTHESIS
@@ -8717,7 +8716,7 @@ OneNumber:
 .endproc
 
 ;; Finds the next DATA from a line on.
-;; In: DataLine = one more than the line's address in the line number table
+;; In: DataLine = the last byte of the line's entry in the line number table
 ;; Out: DataPointer = the first item, or 0 in its first byte
 .proc FindDataLine
     ReadWord = $58
@@ -9016,7 +9015,7 @@ SoundStart:
     BR CallKey::Assign
 .endproc
 
-;; 111834, the sound chip's clock of 3579545 Hz through 32, for the frequencies.
+;; 111834, about the sound chip's clock of 3579545 Hz through 32, for the frequencies.
 SoundClock:
     .byte $42, $0B, $12, $22, $00, $00, $00, $00
 
@@ -9302,22 +9301,24 @@ SoundEnd:
     XML DO_TASK
     .byte TASK_INTEGER, 0
     .dbyt 5
-    CALL ScanKeyboard
-    BS AssignKey
-    DNEG @Fac
-    CEQ NO_KEY,@KeyCode
-    BR AssignKey
-    DCLR @Fac
-
-    AssignKey:
-    XML ASSIGN_VALUE
 
     ; The status: 1 for a new key, -1 for the same one, and 0 for none.
+    CALL ScanKeyboard
+    BS AssignStatus
+    DNEG @Fac
+    CEQ NO_KEY,@KeyCode
+    BR AssignStatus
+    DCLR @Fac
+
+    AssignStatus:
+    XML ASSIGN_VALUE
+
+    ; The key's code, or -1 without a key.
     DST FLOAT_ONE,@Fac
     CZ @KeyCode
-    BS NoKey
+    BS ZeroCode
     CEQ NO_KEY,@KeyCode
-    BS OldKey
+    BS NoKey
     CHE 100,@KeyCode
     BR OneDigit
 
@@ -9333,11 +9334,11 @@ SoundEnd:
     ToAssign:
     BR Assign
 
-    OldKey:
+    NoKey:
     DNEG @Fac
     BR Assign
 
-    NoKey:
+    ZeroCode:
     DCLR @Fac
 
     Assign:
@@ -9491,12 +9492,12 @@ SoundEnd:
 
     ; The kind: the file's number, or -1 when no file has made it.
     CLOG $80,RAM(-7(ValueStack))
-    BR Statement
+    BR FromFile
     MOVE 8,ROM(OneNumber),@Fac
     DNEG @Fac
     BR AssignType
 
-    Statement:
+    FromFile:
     ST RAM(-5(ValueStack)),@Fac+1
     XML TO_FLOAT
 
@@ -10459,7 +10460,8 @@ CharsetEntry:
 
 ;; Takes the next word of a string, or several between two #.
 ;; In: $08 = the place, $0A = the string's end
-;; Out: StringSize = the first character, $10 = the last one, Fac = 1 in the second byte for a number's sign
+;; Out: StringSize = the first character, $10 = the last one, Fac = 1 in the second byte for one that starts
+;; below A, such as a number
 .proc TakePhrase
     TextPlace = $08
     TextEnd = $0A

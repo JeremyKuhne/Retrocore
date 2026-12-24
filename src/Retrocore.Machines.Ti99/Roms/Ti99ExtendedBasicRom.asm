@@ -17,7 +17,7 @@
 ;; list there, whose address <GplRoutines> has, and GPL goes back by `XML`.
 ;;
 ;; <Parse> evaluates an expression. Each token has a level, its own number, and an operator takes what is on its right
-;; as long as the tokens there have a lower one than the operator. A value's token is a jump by <ValueRoutines>, and an
+;; as long as the tokens there have a higher one than the operator. A value's token is a jump by <ValueRoutines>, and an
 ;; operator's one by <OperatorRoutines>. The word after a `bl` with <Parse> has the level in its first byte.
 ;;
 ;; The functions such as SIN and LOG of the second bank take their constants from the list in the console's GROM 0,
@@ -84,7 +84,7 @@ Coefficients = Scratchpad + $12
 TextStart = Scratchpad + $59
 TextEnd = Scratchpad + $6B
 
-;; The first address behind <SubroutineStack> that has to stay free.
+;; The last word that <SubroutineStack> can use.
 STACK_END = $83BA
 
 ;; An error of the console's arithmetic, or 0.
@@ -269,7 +269,7 @@ ERROR_SYNTAX = $0003
 ERROR_MEMORY_FULL = $0103
 ERROR_BAD_VALUE = $0203
 ERROR_LINE_NOT_FOUND = $0303
-ERROR_CANNOT_DO = $0403
+ERROR_EMPTY_STACK = $0403
 ERROR_BAD_SUBSCRIPT = $0503
 
 ;; A number in place of a string, or the other way.
@@ -377,7 +377,7 @@ CONSTANT_ATN = $14E
 
 ;; Constants. The first is the version too. A write to $6000 or $6002 selects the bank at $7000, whatever is written.
 ;; <REQUEST_TRACE> is taken from here too.
-One:
+Two:
     .dbyt REQUEST_TRACE
 
 Seven:
@@ -446,7 +446,7 @@ RoutineTable2:
 ;; Out: RamTop = the last address for a program, or 0 without the expansion
 ;; Uses: R0
 .proc FindRam
-    movb R11, @One                      ; $00
+    movb R11, @Two
 
     ; With another maker's memory at $E000 missing, the program ends at $DFFF.
     li   R0, RAM_TOP
@@ -483,9 +483,9 @@ RoutineTable2:
     srl  R7, 8
     movb R11, @Scratchpad(R7)
     movb @R11_LOW, @Scratchpad + 1(R7)
-    movb R11, @Seven                    ; $00
+    movb R11, @Seven
     bl   *R2
-    movb R11, @One                      ; $00
+    movb R11, @Two
     movb @SubroutineStack, R7
     dect @SubroutineStack
     srl  R7, 8
@@ -711,7 +711,7 @@ Six:
     mov  R1, @StringAddress
 
     NotShared:
-    ; An array of strings without subscripts is a string's too: what is taken is its first element.
+    ; A string without subscripts is a string's even if it has them: what is taken then is the first one's size.
     movb R4, R4
     jlt  String
 
@@ -873,7 +873,7 @@ Six:
 
 ;; Gives a variable its value.
 ;; In: Fac = the value; the value stack's top = what <FindValue> says of the variable
-;; Out: R6 = the string's address
+;; Out: R6 = the string's address, unless it was the variable's already
 .proc AssignValue
     mov  R11, R10
     bl   @CheckSameKind
@@ -970,8 +970,7 @@ Six:
     b    *R10
 .endproc
 
-;; Skips the token that is the next byte in GPL, or stops when the program has another.
-;; Entry: GetCharacterForGpl = gets the next token, `XML GET_TOKEN`
+;; Skips the token that is the next byte in GPL, by <GetCharacterForGpl>, or stops when the program has another.
 ;; Also: NEXT (TIEA81)
 .proc SkipToken
     movb *R13, R0
@@ -1163,7 +1162,8 @@ EndAddress:
 .endproc
 
 ;; Runs a program, or the statements of a typed line, `XML RUN_PROGRAM`.
-;; In: LinePointer = behind the entry in the line number table; ProgramPointer = the text of a typed line
+;; In: LinePointer = two bytes on from the line's entry in the line number table; ProgramPointer = the text of a typed
+;; line
 ;; Entry: NextForGpl = goes on with the next statement, `XML RUN_STATEMENT`; Statement = the same; Line = runs the line
 ;; of <LinePointer>
 .proc Execute
@@ -1297,7 +1297,7 @@ EndAddress:
     b    @2(R7)
 .endproc
 
-;; Skips the rest of a statement: DATA, DEF, DIM and others that the scan before the program has read.
+;; Skips the rest of a statement: DEF, DIM and OPTION BASE, which the scan before the program has read.
 ;; Entry: Rest = the same, with the next token first
 .proc SkipStatement
     movb R8, R8
@@ -1394,7 +1394,7 @@ EndAddress:
 
 ;; Has GPL show the line's number for TRACE.
 .proc Trace
-    mov  @One, @BasicError              ; $0002
+    mov  @Two, @BasicError              ; $0002
     li   R11, Execute::Traced
     jmp  WarnOverflow::Call
 .endproc
@@ -1833,7 +1833,8 @@ SubprogramKind:
     cb   @ValueType, @End + 1             ; $65
     jne  AssignNext
 
-    ; The next variable gets a copy of the string, which has an owner now.
+    ; The next variable gets a copy of the string, which has an owner now. R6 has something else when the variable had
+    ; the string already, as in A$,B$=B$.
     mov  R6, @StringAddress
     mov  @Arg, @Fac
     jmp  AssignNext
@@ -2165,7 +2166,7 @@ AnswerTable:
 
 ;; Puts <Fac> on the value stack in VDP RAM. A string that belongs to nobody belongs to the stack's entry then.
 ;; In: Fac = the value
-;; Uses: R0, R1, R6
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R7
 ;; Entry: MemoryFull = stops because there is no room; Stop = with the error in R0; ToStackOverflow = stops because of
 ;; the subroutine stack
 .proc PushValue
@@ -2226,7 +2227,7 @@ AnswerTable:
 
 ;; Takes the value stack's top entry to <Fac>, `XML POP_VALUE`. A string of a variable can have moved, so that its
 ;; address is read again; one that belonged to the entry belongs to nobody again.
-;; Uses: R0, R1, R2, R3, R6
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R7
 ;; Entry: Return = returns to the address in R0; Empty = stops because the stack is empty
 ;; Also: VPOP (TIEA81)
 .proc PopValue
@@ -2257,7 +2258,7 @@ AnswerTable:
     b    *R0
 
     Empty:
-    li   R0, ERROR_CANNOT_DO
+    li   R0, ERROR_EMPTY_STACK
     jmp  PushValue::Stop
 .endproc
 
@@ -2453,9 +2454,9 @@ AnswerTable:
     jh   FunctionSgn::ToMismatch
     clr  @FloatError
     bl   @ConsoleSaveState
-    mov  R2, @Seven                     ; $0007
+    mov  R2, @Seven
     bl   *R2
-    mov  R2, @One                       ; $0002
+    mov  R2, @Two
     bl   @ConsoleLoadState
     movb @FloatError, R0
 
@@ -2766,7 +2767,7 @@ AnswerTable:
     s    R5, R8
     dec  R8
     mov  R5, @Scratchpad + $0A
-    bl   @DeleteText::Move
+    bl   @PutByte
     mov  R0, @Scratchpad + $0A
     b    *R3
 .endproc
@@ -2809,7 +2810,7 @@ CommonCrc:
     cb   R1, @StatementIf::Condition + 1  ; $67
     jne  NotLoop
     c    R0, @Fac
-    jeq  SameKind
+    jeq  SameVariable
     ai   R3, -LOOP_SIZE
     jmp  NextEntry
 
@@ -2819,7 +2820,7 @@ CommonCrc:
     ai   R3, -NUMBER_SIZE
     jmp  NextEntry
 
-    SameKind:
+    SameVariable:
     ; The entries above it move down.
     mov  @ValueStack, R2
     s    R3, R2
@@ -3224,7 +3225,7 @@ CommonCrc:
 
 ;; Moves the strings together to the highest addresses, without those that belong to nobody.
 ;; Out: StringTop, ValueStackLimit = the strings' new place
-;; Uses: R0, R1, R2, R3, R4, R5, R6
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R7
 .proc CollectStrings
     mov  R11, R7
 
@@ -3277,7 +3278,7 @@ CommonCrc:
     jmp  NextString
 .endproc
 
-;; A string in quotes in the program, or without.
+;; A string in quotes in the program.
 .proc StringConstant
     swpb R8
     mov  R8, @StringLength
@@ -3388,7 +3389,7 @@ SharedBit:
 ;; CALL: finds the subprogram, and gives it its arguments.
 ;; Entry: Missing = has GPL look for it on the cards; Stop = stops with the error in R0; Defined = one of the program's;
 ;; ToSyntaxError, ToArgumentError = stops; ArgumentDone = the value of an argument is assigned; CheckNext = looks at the
-;; token after an argument; AfterLast = after the last argument
+;; token after an argument; GoAfterLast = after the last argument
 .proc StatementCall
     bl   @GetCharacter
     movb R8, @NameLength
@@ -5006,7 +5007,7 @@ ZeroCharacter:
     jne  DropPlace
     ci   R3, '-' * $100
     jeq  DropPlace
-    czc  @One, R0
+    czc  @Two, R0
     jeq  PlacesKnown
 
     DropPlace:
@@ -5419,7 +5420,7 @@ ZeroCharacter:
     cb   @-1(R6), @SpaceCharacter       ; $20
     jne  Failed
     mov  @ValueStackLimit, R0
-    czc  @One, R0
+    czc  @Two, R0
     jeq  FinishText
     cb   *R6, @SpaceCharacter           ; $20
     jeq  FinishText

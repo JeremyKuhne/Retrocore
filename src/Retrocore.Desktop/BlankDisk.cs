@@ -1,0 +1,112 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Devices;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  A formatted, empty disk that can be made for a drive.
+/// </summary>
+/// <param name="Kind">The kind of disk.</param>
+/// <param name="Formats">The images the drive takes and saves it as, without dots, the usual first.</param>
+/// <param name="Kilobytes">What it holds, in K, or null for the kind's usual.</param>
+/// <param name="AsksSize">Whether the person says what it holds, as for a hard disk.</param>
+internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Formats, int? Kilobytes = null, bool AsksSize = false)
+{
+    private const int Inch35Kilobytes = 800;
+
+    /// <summary>
+    ///  Gets the disks that can be made for a drive.
+    /// </summary>
+    /// <param name="machine">The machine option, such as <c>apple2</c>.</param>
+    /// <param name="model">The model, as <see cref="MachineCatalog.Model"/> gives it.</param>
+    /// <param name="card">The card the drive is on, as its hardware row says it, or null.</param>
+    /// <param name="drive">The drive.</param>
+    /// <returns>
+    ///  The disks its machine's systems use, the usual first; none for a drive that makes its own
+    ///  (<see cref="DeviceInfo.Blanks"/>), or whose systems' disks <see cref="NewImage"/> doesn't make.
+    /// </returns>
+    internal static IReadOnlyList<BlankDisk> For(string machine, string model, string? card, DeviceState drive)
+    {
+        DeviceInfo info = drive.Info;
+        if (info.Blanks.Count != 0 || !drive.Can(MediaOperations.Insert) || drive.Kind == DeviceKind.Cartridge)
+        {
+            return [];
+        }
+
+        bool apple = machine is "apple2" or "apple2gs" or "apple3";
+        if (apple && drive.Kind == DeviceKind.BlockStorage) { return Make(info, ["prodos"], asksSize: true); }
+        if (apple && info.FloppySize == FloppySize.Inch35) { return Make(info, ["prodos"], Inch35Kilobytes); }
+
+        // No image a 13-sector controller's disk is saved as can be made.
+        if (card?.Contains("13-sector", StringComparison.Ordinal) == true) { return []; }
+
+        string[] kinds = machine switch
+        {
+            "apple2" => ["dos33", "prodos", "pascal", "cpm-softcard"],
+            "apple2gs" => ["prodos", "dos33", "pascal"],
+            "apple3" => ["prodos", "pascal"],
+            "atari800" => info.Controller.Contains("1050", StringComparison.Ordinal) ? ["atari", "atari-enhanced"] : ["atari"],
+            "atarist" => ["atarist", "atarist-360"],
+            "bbc" => ["acorn"],
+            "coco" => ["rsdos"],
+            // A 2040's DOS 1 writes only its own disks.
+            "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
+            "vic20" or "c64" => ["commodore"],
+            "c128" => ["commodore-1571", "commodore"],
+            "adam" => ["adam"],
+            "altair" => ["cpm-altair"],
+            "imsai" or "trs80-model2" => ["cpm-8inch"],
+            "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],
+            "ti99-4a" => ["ti99", "ti99-double"],
+            "trs80-model100" => ["tpdd", "tpdd2"],
+
+            // LDOS's disks are double density, which a Model I reads only with a doubler.
+            "trs80-model1" => info.Controller.Contains("doubler", StringComparison.Ordinal) ? ["ldos"] : [],
+            "trs80-model3" => model is "4" or "4p" ? ["lsdos", "trsdos6", "ldos", "cpm-model4"] : ["ldos"],
+            _ => [],
+        };
+
+        return Make(info, kinds);
+    }
+
+    /// <summary>
+    ///  Gets a volume's name from its image's, so that two disks in one machine don't share one.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>
+    ///  The name, or null for a plain one, when the kind has no names or nothing in the file's is one.
+    /// </returns>
+    internal string? VolumeName(string path)
+    {
+        if (Kind.LongestName == 0) { return null; }
+        IEnumerable<char> plain = Path.GetFileNameWithoutExtension(path).Where(char.IsAsciiLetterOrDigit);
+        string letters = string.Concat(plain.SkipWhile(char.IsAsciiDigit));
+        string name = letters.Length > Kind.LongestName ? letters[..Kind.LongestName] : letters;
+        return NewImage.NameProblem(Kind, name) is null ? name : null;
+    }
+
+    private static List<BlankDisk> Make(DeviceInfo info, string[] ids, int? kilobytes = null, bool asksSize = false)
+    {
+        List<BlankDisk> disks = [];
+        foreach (string id in ids)
+        {
+            NewImageKind kind = NewImage.Kinds.First(candidate => candidate.Id == id);
+
+            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one.
+            string[] formats =
+            [
+                .. kind.Extensions.Select(extension => extension.TrimStart('.'))
+                    .Where(format => info.Formats.Contains(format) && info.SaveFormats.Contains(format))
+                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv"),
+            ];
+
+            if (formats.Length != 0) { disks.Add(new(kind, formats, kilobytes, asksSize)); }
+        }
+
+        return disks;
+    }
+}

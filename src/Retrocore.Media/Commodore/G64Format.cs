@@ -159,54 +159,58 @@ public static class G64Format
     }
 
     /// <summary>
-    ///  Changes sectors of a G64 image where they are on its tracks, as the drive writes them, and nothing else.
+    ///  Changes sectors of a G64 or G71 image where they are on its tracks, as the drive writes them, and nothing else.
     /// </summary>
     /// <param name="image">The image.</param>
-    /// <param name="before">The disk's sectors in order, as <see cref="D64Format.Write"/> reads them.</param>
+    /// <param name="before">The disk's sectors in order, as <see cref="GcrSectors"/> reads them.</param>
     /// <param name="after">The sectors as they are to be.</param>
+    /// <param name="layout">How the sectors are numbered.</param>
     /// <returns>The new image.</returns>
     /// <exception cref="InvalidDataException">
     ///  A sector that is to change is not on its track, or what is written there does not read, or takes another's place.
     /// </exception>
-    internal static byte[] WithSectors(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after)
+    internal static byte[] WithSectors(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, CommodoreLayout layout)
     {
         byte[] changed = image.ToArray();
         byte[] read = new byte[21 * GcrLayout.SectorSize];
-        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        for (int named = 1; named <= layout.Tracks; named++)
         {
-            int sectors = GcrLayout.SectorsOn(track);
-            Range all = (GcrLayout.FirstSector(track) * GcrLayout.SectorSize)..((GcrLayout.FirstSector(track) + sectors) * GcrLayout.SectorSize);
+            int sectors = layout.SectorsOn(named);
+            int first = layout.IndexOf(named, 0);
+            Range all = (first * GcrLayout.SectorSize)..((first + sectors) * GcrLayout.SectorSize);
             ReadOnlySpan<byte> old = before[all];
             ReadOnlySpan<byte> next = after[all];
             if (old.SequenceEqual(next)) { continue; }
 
-            // Tracks are two half-tracks apart. One that the image does not have has no cells.
-            int position = (track - 1) * 2;
+            // Tracks are two half-tracks apart, a side's after the other's. One that the image does not have has no cells.
+            (int side, int onSide) = Math.DivRem(named - 1, GcrLayout.Tracks);
+            int track = onSide + 1;
+            int position = (side * CommodoreDisk.Positions) + (onSide * 2);
             int offset = position < image[9] ? BinaryPrimitives.ReadInt32LittleEndian(image[(HeaderSize + (position * 4))..]) : 0;
             Span<byte> bits = offset == 0
                 ? []
                 : changed.AsSpan(offset + 2, BinaryPrimitives.ReadUInt16LittleEndian(image[offset..]));
 
-            bool[] found = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read);
+            bool[] found = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read, layout.Dos, side);
             for (int sector = 0; sector < sectors; sector++)
             {
                 Range bytes = (sector * GcrLayout.SectorSize)..((sector + 1) * GcrLayout.SectorSize);
                 if (old[bytes].SequenceEqual(next[bytes])) { continue; }
                 found[sector] = true;
-                if (bits.IsEmpty || !GcrLayout.WriteSector(bits, bits.Length * 8, track, sector, next[bytes]))
+                if (bits.IsEmpty || !GcrLayout.WriteSector(bits, bits.Length * 8, named, sector, next[bytes], layout.Dos))
                 {
-                    throw NotThere(track, sector);
+                    throw NotThere(named, sector);
                 }
             }
 
             // A sector that was cut short, or that a protection wrote over another, takes its neighbour's place too.
-            bool[] still = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read);
+            bool[] still = GcrLayout.ReadTrack(bits, bits.Length * 8, track, read, layout.Dos, side);
             for (int sector = 0; sector < sectors; sector++)
             {
                 Range bytes = (sector * GcrLayout.SectorSize)..((sector + 1) * GcrLayout.SectorSize);
                 if (still[sector] != found[sector] || (still[sector] && !read.AsSpan(bytes).SequenceEqual(next[bytes])))
                 {
-                    throw NotThere(track, sector);
+                    throw NotThere(named, sector);
                 }
             }
         }

@@ -11,7 +11,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A listing, printed from each machine on the MX-80 that its launch connects, by the machine's own software and at the
+///  A listing, printed from each machine on the printer that its launch connects, by the machine's own software and at the
 ///  printer's own speed: a character that is sent while it is busy is missing from the page.
 /// </summary>
 [TestClass]
@@ -57,6 +57,40 @@ public class MachineListingTests
         Type(target, list);
         Run(target, 6);
         Lines(target).Where(line => line.Length != 0 && char.IsAsciiDigit(line[0])).Should().Equal(First, Second, Third);
+    }
+
+    /// <summary>
+    ///  BASIC lists and underlines on Radio Shack's own printer, which feeds the paper by itself, by its parallel and its
+    ///  serial port.
+    /// </summary>
+    /// <param name="launch">The launch's machine, and its model after a slash.</param>
+    /// <param name="answers">What starts BASIC, a key at a time.</param>
+    /// <param name="print">What prints, before its operands.</param>
+    [TestMethod]
+    [DataRow("trs80-model1", "\r", "LPRINT ")]
+    [DataRow("trs80-model3", "\r\r", "LPRINT ")]
+    [DataRow("coco/coco2", "", "PRINT#-2,")]
+    public void ListsOnTheDmp100(string launch, string answers, string print)
+    {
+        string[] names = launch.Split('/');
+        JsonObject args = Arguments(names[0]);
+        args["printer"] = "dmp100";
+        args["diskController"] = false;
+        if (names.Length > 1) { args["model"] = names[1]; }
+        DebugTargetBase target = Launch(args);
+        Run(target, 5);
+        foreach (char key in answers)
+        {
+            Type(target, key.ToString());
+            Run(target, 2);
+        }
+
+        Type(target, $"{First}\r{Second}\r{Third}\rLLIST\r");
+        Run(target, 6);
+        Type(target, $"{print}CHR$(15);\"UNDER\";CHR$(14);\"LINE\"\r");
+        Run(target, 4);
+        string[] lines = [.. Lines(target).Where(line => line.Length != 0)];
+        lines.Should().Equal(First, Second, Third, "UNDERLINE");
     }
 
     /// <summary>

@@ -254,7 +254,7 @@ public sealed class MacintoshMachine
     [
         .. Bus.Drives.Present, .. Bus.Drives.HardDisks, .. Bus.HardDisks,
         Bus.ModemPort.Device, Bus.PrinterPort.Device,
-        .. Bus.ImageWriter is { } printer ? (IDevice[])[printer.Device] : []
+        .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
     ];
 
     /// <inheritdoc/>

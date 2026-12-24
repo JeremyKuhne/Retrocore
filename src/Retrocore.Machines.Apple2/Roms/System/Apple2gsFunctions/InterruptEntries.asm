@@ -7,6 +7,9 @@
 .i8
 
     ; Unused.
+.if ROM_VERSION = 0
+    .res NativeBreakEntry - *, $00
+.else
 .if ROM_VERSION = 3
     .res $C06E - *, $00
 .else
@@ -17,6 +20,7 @@
 .proc ReinstallAccessoriesEntry
     jmp ReinstallAccessories
 .endproc
+.endif
 
 ;; Goes to <InterruptVectors>, for a BRK in native mode, and sets the V flag to say so.
 ;; Entry:

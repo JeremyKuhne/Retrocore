@@ -8,7 +8,7 @@ using Retrocore.Machines.Apple2gs;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  An Apple IIgs's ROMs, from dumps or built from the SDK's sources, which have all of ROMs 01 and 03.
+///  An Apple IIgs's ROMs, from dumps or built from the SDK's sources.
 /// </summary>
 internal sealed class Apple2gsRomSet
 {
@@ -61,17 +61,9 @@ internal sealed class Apple2gsRomSet
     internal AssemblyResult? Assembly(string path) => _assemblies.GetValueOrDefault(Path.GetFullPath(path));
 
     /// <summary>
-    ///  Gets whether the SDK has the whole source of a ROM, as it has not of ROM 00.
-    /// </summary>
-    /// <param name="version">The ROM.</param>
-    /// <returns>Whether <see cref="Build"/> builds it.</returns>
-    internal static bool Has(Apple2gsRomVersion version) =>
-        version is Apple2gsRomVersion.Rom01 or Apple2gsRomVersion.Rom03;
-
-    /// <summary>
     ///  Builds the ROMs, a source on each processor at a time.
     /// </summary>
-    /// <param name="version">The ROM, one that <see cref="Has"/> has.</param>
+    /// <param name="version">The ROM.</param>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="ArgumentException">A source is missing or has errors.</exception>

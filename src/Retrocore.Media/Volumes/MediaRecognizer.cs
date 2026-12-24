@@ -33,6 +33,14 @@ public static class MediaRecognizer
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
 
+    // The formats that are a Commodore disk's sectors alone, each of its own size.
+    private static readonly (string Format, CommodoreLayout Layout)[] s_commodore =
+    [
+        ("D64", new(CommodoreDos.Dos2)),
+        ("D71", new(CommodoreDos.Dos2, Sides: 2)),
+        ("D67", new(CommodoreDos.Dos1))
+    ];
+
     /// <summary>
     ///  Reads an image.
     /// </summary>
@@ -77,9 +85,13 @@ public static class MediaRecognizer
         // Only an Alto pack has its size and a directory's label on its second sector.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
 
-        if (D64Format.IsD64(image) && Commodore(image) is { } commodore)
+        foreach ((string format, CommodoreLayout layout) in s_commodore)
         {
-            readings.Add(new("D64", [commodore], DamagedSectors(image)));
+            bool isCoded = layout.Dos == CommodoreDos.Dos2 && image.Length == layout.Size + layout.Sectors;
+            if ((image.Length == layout.Size || isCoded) && Commodore(image, layout) is { } commodore)
+            {
+                readings.Add(new(format, [commodore], DamagedSectors(image, layout)));
+            }
         }
 
         if (EosVolumes.Read(image) is { } adam)
@@ -249,17 +261,17 @@ public static class MediaRecognizer
         }
 
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
-        if (G64Format.IsG64(image))
+        if (G64Format.IsG64(image) || G64Format.IsG71(image))
         {
-            (byte[] Image, IReadOnlyList<string> Unreadable)? sectors = Attempt<(byte[], IReadOnlyList<string>)?>(() => D64Format.Write(G64Format.Read(image)));
-            List<string> notes = [.. (sectors?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
+            string format = G64Format.IsG71(image) ? "G71" : "G64";
+            GcrSectors? read = Attempt(() => GcrSectors.Read(image));
+            List<string> notes = [.. (read?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
             return Or(
-                "G64",
-                sectors is { } read && Gcr(image, read.Image, read.Unreadable) is { } volume ? [new("G64", [volume], notes)] : [],
+                format,
+                read is not null && Gcr(image, read) is { } volume ? [new(format, [volume], notes)] : [],
                 notes);
         }
 
-        if (G64Format.IsG71(image)) { return Or("G71", []); }
         if (AtariDisk.IsAtr(image)) { return Or("ATR", Atari(image, "ATR")); }
         if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Or("T64", []); }
@@ -287,29 +299,22 @@ public static class MediaRecognizer
     private static List<MediaReading> Atari(byte[] image, string format) =>
         Attempt(() => AtariVolumes.Read(image)) is { } volume ? [new(format, [volume], [])] : [];
 
-    // A D64's volume. Its error codes, one for each sector, are kept, and one over 1 marks its sector damaged.
-    private static IMediaVolume? Commodore(byte[] image)
+    // A D64's, D71's or D67's volume. A D64's or D71's error codes, one for each sector, are kept, and one over 1 marks its sector damaged.
+    private static IMediaVolume? Commodore(byte[] image, CommodoreLayout layout)
     {
-        byte[] codes = image[D64Format.Size..];
+        byte[] codes = image[layout.Size..];
         return CommodoreVolumes.Read(
             image,
+            layout,
             index => index < codes.Length && codes[index] > 1,
             changed => [.. changed, .. codes]);
     }
 
-    // A G64's volume, whose sectors change where they are on its tracks.
-    private static IMediaVolume? Gcr(byte[] image, byte[] sectors, IReadOnlyList<string> unreadable)
+    // The volume of a G64 or G71, whose sectors change where they are on its tracks.
+    private static IMediaVolume? Gcr(byte[] image, GcrSectors read)
     {
-        bool[] bad = new bool[GcrLayout.Sectors];
-        for (int track = 1; track <= GcrLayout.Tracks; track++)
-        {
-            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
-            {
-                bad[CbmDosDisk.IndexOf(track, sector)] = unreadable.Contains($"track {track}, sector {sector}");
-            }
-        }
-
-        return CommodoreVolumes.Read(sectors, index => bad[index], changed => G64Format.WithSectors(image, sectors, changed));
+        bool[] bad = read.Lost();
+        return CommodoreVolumes.Read(read.Sectors, read.Layout, index => bad[index], changed => read.Replace(image, read.Sectors, changed));
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
@@ -527,16 +532,16 @@ public static class MediaRecognizer
         return notes;
     }
 
-    // The sectors that a D64 image's error codes, when it has them, mark damaged.
-    private static List<string> DamagedSectors(ReadOnlySpan<byte> image)
+    // The sectors that a D64 or D71 image's error codes, when it has them, mark damaged.
+    private static List<string> DamagedSectors(ReadOnlySpan<byte> image, CommodoreLayout layout)
     {
         List<string> notes = [];
-        ReadOnlySpan<byte> codes = image[D64Format.Size..];
-        for (int track = 1; codes.Length != 0 && track <= GcrLayout.Tracks; track++)
+        ReadOnlySpan<byte> codes = image[layout.Size..];
+        for (int track = 1; codes.Length != 0 && track <= layout.Tracks; track++)
         {
-            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            for (int sector = 0; sector < layout.SectorsOn(track); sector++)
             {
-                byte code = codes[GcrLayout.FirstSector(track) + sector];
+                byte code = codes[layout.IndexOf(track, sector)];
                 if (code <= 1) { continue; }
                 notes.Add($"Track {track}, sector {sector} is marked damaged (code ${code:X2}), and reads as it is.");
             }

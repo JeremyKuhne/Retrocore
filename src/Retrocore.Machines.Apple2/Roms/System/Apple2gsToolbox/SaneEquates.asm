@@ -6,6 +6,9 @@
 .if ROM_VERSION = 3
 ;; The version of SANE: 3.0.
 SANE_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of SANE: 1.0.
+SANE_VERSION = $0100
 .else
 ;; The version of SANE: 2.0.
 SANE_VERSION = $0200

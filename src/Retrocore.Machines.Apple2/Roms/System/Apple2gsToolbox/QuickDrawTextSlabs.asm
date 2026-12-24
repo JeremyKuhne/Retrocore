@@ -23,19 +23,23 @@
     lda [Port],y
     sta TextMode
     jsl ChooseTextSlabVector
+.if ROM_VERSION != 0
     stz ImagePlace
     ldy #PORT_FONT_FLAGS
     lda [Port],y
     and #FONT_FLAG_WORD_COLORS
     beq HaveFlag
     dec ImagePlace
+.endif
 
-    ;; Bit 15 of <ImagePlace> is 1 for colors that are whole words.
+    ;; Bit 15 of <ImagePlace> is 1 for colors that are whole words, which ROM 00 does not have.
     HaveFlag:
     ldy #PORT_TEXT_COLOR
     lda [Port],y
+.if ROM_VERSION != 0
     bit ImagePlace
     bmi HaveTextColor
+.endif
     tax
     lda PortScb
     jsr ColorToWord
@@ -45,8 +49,10 @@
     sta TextColor
     ldy #PORT_TEXT_BACK
     lda [Port],y
+.if ROM_VERSION != 0
     bit ImagePlace
     bmi HaveBackColor
+.endif
     tax
     lda PortScb
     jsr ColorToWord

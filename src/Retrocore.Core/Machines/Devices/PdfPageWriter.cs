@@ -68,7 +68,7 @@ public sealed class PdfPageWriter
     /// <returns>The bytes.</returns>
     /// <exception cref="ArgumentException">The image isn't as large as its width and height say.</exception>
     public byte[] WritePage(ReadOnlySpan<byte> image, int width, int height, double pageWidth, double pageHeight) =>
-        WritePage(image, width, height, pageWidth, pageHeight, text: null);
+        WritePage(image, isInks: false, width, height, pageWidth, pageHeight, text: null);
 
     /// <summary>
     ///  Gets the bytes that add a dot matrix printer's sheet to the document as a page. Its characters are behind the
@@ -81,7 +81,8 @@ public sealed class PdfPageWriter
         ArgumentNullException.ThrowIfNull(sheet);
         PaperFormat format = sheet.Format;
         return WritePage(
-            sheet.Draw(),
+            sheet.HasColor ? sheet.DrawInks() : sheet.Draw(),
+            sheet.HasColor,
             format.Width,
             format.Height,
             format.WidthPoints,
@@ -89,8 +90,10 @@ public sealed class PdfPageWriter
             sheet.Text.Count == 0 ? null : PdfText.Show(sheet));
     }
 
+    // An image of inks is as PrintedSheet draws them, and another has a bit for each dot.
     private byte[] WritePage(
         ReadOnlySpan<byte> image,
+        bool isInks,
         int width,
         int height,
         double pageWidth,
@@ -99,7 +102,7 @@ public sealed class PdfPageWriter
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
-        if (image.Length != (width + 7) / 8 * height)
+        if (image.Length != (isInks ? (width + 1) / 2 : (width + 7) / 8) * height)
         {
             throw new ArgumentException($"{width} x {height} dots don't take {image.Length} bytes.", nameof(image));
         }
@@ -148,7 +151,11 @@ public sealed class PdfPageWriter
         long imageAt = Position(output);
         byte[] packed = Compress(image);
         Write(output, $"{page + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} ");
-        Write(output, "/ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode ");
+        Write(output, isInks
+            ? $"/ColorSpace [/Indexed /DeviceRGB {PrinterInks.Count - 1} <{System.Convert.ToHexString(PrinterInks.Palette)}>] /BitsPerComponent 4 "
+            : "/ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] ");
+
+        Write(output, "/Filter /FlateDecode ");
         Write(output, $"/Length {packed.Length} >>\nstream\n");
         output.Write(packed);
         Write(output, "\nendstream\nendobj\n");

@@ -36,7 +36,7 @@ namespace Retrocore.Machines.Chips;
 public sealed class Microline80Printer : MicrolinePrinter
 {
     private const int LineTenths = 80;
-    private const int CharactersPerSecond = 80;
+    private const int PrintedPerSecond = 80;
 
     // The head starts for 3.6 ms and waits for 20 ms before it goes back. The chart, figure 4-9, seems to have lost the
     // points of its numbers: it has 36 ms here, and 62 for the step that has to be 6.2.
@@ -65,7 +65,7 @@ public sealed class Microline80Printer : MicrolinePrinter
     /// <summary>
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
-    /// <param name="ticksPerSecond">How many of <see cref="MicrolinePrinter.Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public Microline80Printer(long ticksPerSecond, string controller, string id = "printer")
@@ -93,10 +93,7 @@ public sealed class Microline80Printer : MicrolinePrinter
     public static IReadOnlyList<PrinterFont> Fonts { get; } = [MicrolineFont.SevenPinFont];
 
     /// <inheritdoc/>
-    private protected override int CharacterMicroseconds => 400;
-
-    /// <inheritdoc/>
-    private protected override bool HasTwoLines => false;
+    private protected override int CharactersPerSecond => 2_500;
 
     // How many characters a line has.
     private int Capacity => (_isWide, _halfDot) switch
@@ -167,7 +164,7 @@ public sealed class Microline80Printer : MicrolinePrinter
     }
 
     /// <inheritdoc/>
-    private protected override void FinishPage()
+    private protected override void EndLine()
     {
         PrintGathered();
         _isFed = false;
@@ -176,16 +173,16 @@ public sealed class Microline80Printer : MicrolinePrinter
     /// <inheritdoc/>
     private protected override void WorkPass(int first, int end, int halfDot, bool hasGraphics)
     {
-        long printing = (long)end * MicrosecondsPerSecond / (CharactersPerSecond * CharacterHalfDots * halfDot);
+        long printing = (long)end * MicrosecondsPerSecond / (PrintedPerSecond * CharacterHalfDots * halfDot);
         _returnMicroseconds = (long)end * StepMicroseconds / ColumnsPerHeadStep;
-        Work(StartMicroseconds + printing + TurnMicroseconds + _returnMicroseconds, isPass: true);
+        Work(StartMicroseconds + printing + TurnMicroseconds + _returnMicroseconds, MicrosecondsPerSecond);
     }
 
     /// <inheritdoc/>
     private protected override void WorkFeed(int steps)
     {
         long feeding = (long)steps * StepMicroseconds;
-        Work(Math.Max(0, feeding - _returnMicroseconds), isPass: false);
+        Work(Math.Max(0, feeding - _returnMicroseconds), MicrosecondsPerSecond);
         _returnMicroseconds = Math.Max(0, _returnMicroseconds - feeding);
     }
 

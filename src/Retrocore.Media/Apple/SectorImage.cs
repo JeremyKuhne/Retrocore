@@ -23,4 +23,9 @@ public sealed record SectorImage(byte[] Bytes, int Tracks, IReadOnlyList<string>
     ///  Gets how many of the disk's sectors read, of all its tracks.
     /// </summary>
     public int SectorsRead { get; init; }
+
+    /// <summary>
+    ///  Gets which sectors of each track read: a bit for each place that a sector has on the track in <see cref="Bytes"/>.
+    /// </summary>
+    internal IReadOnlyList<int> Found { get; init; } = [];
 }

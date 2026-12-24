@@ -54,7 +54,7 @@
     ;;
     ;; At $Cn14.
     ;; In: A, X, Y = the address of the call's list, from its low byte to its bank
-    ;; Keeps: carry in ROM 01, so only the list's result tells of an error
+    ;; Keeps: carry in ROM 00 and ROM 01, so only the list's result tells of an error
     ;; Out: carry = set for an error in ROM 03
     ExtendedEntry:
     pha

@@ -524,9 +524,9 @@
 
 ;; TickCount: gives the count of ticks. A journal's driver can change it.
 ;;
-;; A bug of Apple's in ROM 01: the function does not set its direct page, so with a journal it uses <JournalData> in
-;; the caller's direct page. ROM 03 does, but then the caller's D is on the stack too, and the address that the journal
-;; gets for the count is two bytes too low.
+;; A bug of Apple's in ROM 00 and ROM 01: the function does not set its direct page, so with a journal it uses
+;; <JournalData> in the caller's direct page. ROM 03 does, but then the caller's D is on the stack too, and the address
+;; that the journal gets for the count is two bytes too low.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc TickCount
     cmp #0

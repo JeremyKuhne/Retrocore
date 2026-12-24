@@ -278,14 +278,15 @@ public sealed class MacDrives : IIwmDrives
         Run();
         MacHardDisk20? holder = _enabledHardDisk;
         IBlockDevice? blocks = holder?.Blocks;
-        bool isPassedByAll = _enabled == ExternalPort && _passed == Connected.Count();
+        bool isPassedByAll = _enabled == ExternalPort && _passed == ConnectedCount;
         change();
         if (holder is not null)
         {
-            int place = Connected.ToList().IndexOf(holder);
-            _passed = place >= 0 && holder.Blocks == blocks ? place : NoDevice;
+            int place = 0;
+            while (ConnectedAt(place) is { } disk && disk != holder) { place++; }
+            _passed = ConnectedAt(place) is not null && holder.Blocks == blocks ? place : NoDevice;
         }
-        else if (isPassedByAll) { _passed = Connected.Count(); }
+        else if (isPassedByAll) { _passed = ConnectedCount; }
 
         SetLines();
     }
@@ -318,17 +319,41 @@ public sealed class MacDrives : IIwmDrives
     {
         1 when _selectsUpper => HasUpper ? Upper : null,
         1 => Internal,
-        ExternalPort when HasExternal && _passed == Connected.Count() => External,
+        ExternalPort when HasExternal && _passed == ConnectedCount => External,
         _ => null
     };
 
-    // The hard disks that are there, in their order.
-    private IEnumerable<MacHardDisk20> Connected =>
-        _hardDisks.Select(place => place.Drive).Where(disk => disk.Blocks is not null);
+    // How many hard disks are there. This and ConnectedAt can run at each access to the external port, so they allocate
+    // nothing.
+    private int ConnectedCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (MacHardDisk20Slot place in _hardDisks)
+            {
+                if (place.Drive.Blocks is not null) { count++; }
+            }
+
+            return count;
+        }
+    }
+
+    // A hard disk that is there, by its place in their order from 0, or null when there are not so many.
+    private MacHardDisk20? ConnectedAt(int index)
+    {
+        if (index < 0) { return null; }
+        foreach (MacHardDisk20Slot place in _hardDisks)
+        {
+            if (place.Drive.Blocks is not null && index-- == 0) { return place.Drive; }
+        }
+
+        return null;
+    }
 
     private void SetLines()
     {
-        _enabledHardDisk = _enabled == ExternalPort ? Connected.ElementAtOrDefault(_passed) : null;
+        _enabledHardDisk = _enabled == ExternalPort ? ConnectedAt(_passed) : null;
         foreach (MacHardDisk20Slot place in _hardDisks)
         {
             place.Drive.SetLines(_phases, enabled: place.Drive == _enabledHardDisk);

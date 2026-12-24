@@ -154,7 +154,11 @@ Signature:
 Signature:
     .assert * = $C7F9, "Signature must stay at $C7F9."
     .byte 'A' & ASCII_BITS, 'T' & ASCII_BITS, 'L' & ASCII_BITS, 'K' & ASCII_BITS
+.if ROM_VERSION = 0
+    .byte $00, $00, $10
+.else
     .byte $00, $10, $10
+.endif
 .endif
 
 .endscope

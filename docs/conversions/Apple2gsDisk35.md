@@ -1,10 +1,10 @@
 # The Apple IIgs's 3.5-inch disk firmware: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm` and its folder: the driver of the Apple 3.5 drives in
-bank `$FF`, `$5600`-`$653F` in ROM 01 and `$3C00`-`$55FF` in ROM 03, which the SmartPort firmware after it calls. It is
-written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256,
-and against the dump when it is there. `Apple2gsDisk35FirmwareTests` and `Apple2gsDiskTests` call it in the ROMs,
-through SmartPort.
+bank `$FF`, `$6500`-`$73FF` in ROM 00, `$5600`-`$653F` in ROM 01 and `$3C00`-`$55FF` in ROM 03, which the SmartPort
+firmware next to it calls. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
+`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there. `Apple2gsDisk35FirmwareTests` and
+`Apple2gsDiskTests` call it in the ROMs, through SmartPort.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 7, for SmartPort's calls and the drive's own; the
 *Apple IIGS Technical Notes*, which correct it; Neil Parker's "Controlling the 3.5 Drive Hardware on the Apple IIGS"
@@ -13,9 +13,9 @@ source's.
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code. ROM 03's driver is largely new: it has another order, for
-  which some files are small, and four files of its own.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`. ROM 03's driver is largely new: it has another order, for which some files are small, and four files of
+  its own.
 - N2. The commands' routines are named `StatusCommand`, `ControlCommand` and so on, since the documents' words for them
   are too common for names that the editor finds in every Apple II source.
 - N3. The IWM's switches are a scope, `Iwm`, of addresses in the data bank, `$E1`.
@@ -27,7 +27,8 @@ source's.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 - `SetHook` with bit 7 set in the hook's number puts the program's routine in place of the drive's own; without it the
   drive's own runs after it, unless the hook had bit 7 before and was not reset since. IIGSFR87 does not say so.
@@ -74,3 +75,13 @@ These are ROM 01's, unless a line names another ROM. The last ones say what ROM 
 - In ROM 03 nothing calls `UnusedReturn`, `NoDriveError`, `UnusedControl`, `DeselectDrives` and `SelectSideLine`, and
   nothing in the ROM reads `UnusedStatusBits`, `LastError`, `LastStatus`, `LastParameters`, `DriveCount` and
   `DetectMark`.
+
+### ROM 00
+
+- `Read` and `Write` have the numbers 8 and 9, and the code takes a command from there on for one with tags. But
+  `ReadTagged` and `WriteTagged` run the commands of plain blocks, so the tags are never moved.
+- `WriteTagged` moves the low two bytes of the block's number; the byte after them stays the number's low byte, so a
+  block whose low byte is not 0 is refused as one that the disk does not have.
+- It has six status codes. The first byte of a drive's status comes from the error that the drive gave, so it does not
+  say that the disk was switched.
+- `StartMotor` sets the two bytes of `UnreadTimes`, which nothing reads.

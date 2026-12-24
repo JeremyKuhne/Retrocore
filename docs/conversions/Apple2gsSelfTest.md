@@ -1,10 +1,10 @@
 # The Apple IIgs's self-test: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm` and its folder: the test of the machine in bank `$FF`,
-`$7140`-`$7FFF` in ROM 01 and `$6400`-`$75FF` in ROM 03. It is written by the SDK from the ROM's bytes; no Apple listing
-of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
-`Apple2gsSelfTestTests` runs it in the ROMs: all of it (with `RETROCORE_IIGS_SELF_TEST` set), and a ROM with a wrong
-sum. No test runs the burn-in, which needs a bit of the Mega II's that Retrocore leaves clear.
+`$7400`-`$7FFF` in ROM 00, `$7140`-`$7FFF` in ROM 01 and `$6400`-`$75FF` in ROM 03. It is written by the SDK from the
+ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it
+is there. `Apple2gsSelfTestTests` runs it in the ROMs: all of it (with `RETROCORE_IIGS_SELF_TEST` set), and a ROM with a
+wrong sum. No test runs the burn-in, which needs a bit of the Mega II's that Retrocore leaves clear.
 
 Documents: Apple II technical note IIgs #95, "ROM Diagnostic Errors" (1990), for the tests' order and codes; IIGSFR87
 (the *Apple IIGS Firmware Reference*) for the battery RAM, the vectors, the Pascal 1.1 protocol and `DIAGTYPE`, the bit
@@ -12,14 +12,15 @@ of the burn-in; the *Apple IIGS Hardware Reference* for the switches, the clock 
 
 ## Decisions
 
-- N1. ROMs 01 and 03: `ROM_VERSION` picks one, and where they differ the source has `.if ROM_VERSION = 3`. The root
-  refuses ROM 00, which has another revision of the code.
+- N1. `ROM_VERSION` picks ROM 00 (0), ROM 01 (1, the default) or ROM 03 (3), and where they differ the source has `.if
+  ROM_VERSION`.
 - N2. The tests share page zero and the pages from `$0800` on, so one place has a name for each test that uses it.
 - N3. ROM 01's reset code that jumps here is `ResetAdb`, in `Apple2gsAdb.asm`.
 
 ## Found in the code
 
-These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed.
+These are ROM 01's, unless a line names another ROM. The last ones say what ROM 03 changed. What ROM 00 does otherwise
+is under [ROM 00](#rom-00).
 
 - The burn-in is the factory's: bit 7 of `$C046` chooses it. It runs the tests again and again and keeps a record in
   the battery RAM's bytes `$A1`-`$B6`: a mark, "KRG", the passes to do, a mask of the tests, the passes done, good and
@@ -55,3 +56,12 @@ These are ROM 01's, unless a line names another ROM. The last ones say what ROM 
   push, and returns to a wrong place.
 - In ROM 03 the shadowing test has codes of its own, 1-4, the address test's codes are in bank 0, the test of the first
   1 KB of a bank starts at 0 and gives a message for bad RAM, without the bits, and the shadowing test ends with RTL.
+
+### ROM 00
+
+- It has eleven tests: the sound test is not there. It does not fill banks `$E0` and `$E1` first.
+- The first pass of a burn-in that starts with Open Apple down leaves out the clock's test and the battery RAM's.
+- When the microcontroller does not answer, `AdbTest` runs into a `brk`: an `lda` has a word where the registers have 8
+  bits.
+- The address test does the four banks by itself, with the address plus the bank in each word.
+- The beep at the end counts its delay itself, at the slow speed.

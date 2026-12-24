@@ -52,7 +52,7 @@ namespace Retrocore.Machines.Chips;
 public sealed partial class Microline82Printer : MicrolinePrinter
 {
     private const int Pins = 9;
-    private const int CharactersPerSecond = 120;
+    private const int PrintedPerSecond = 120;
     private const int PageInches = 11;
 
     // A line feed takes 115 ms at 6 lines to the inch and 95 at 8, and the paper goes on at 2 inches a second.
@@ -64,11 +64,14 @@ public sealed partial class Microline82Printer : MicrolinePrinter
     // The column where the head is.
     private int _head;
 
+    // Whether the paper has moved last, and not the head.
+    private bool _hasFed;
+
     /// <summary>
     ///  Creates the printer, on, with its paper loaded.
     /// </summary>
     /// <param name="model">Which printer it is.</param>
-    /// <param name="ticksPerSecond">How many of <see cref="MicrolinePrinter.Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     public Microline82Printer(MicrolineModel model, long ticksPerSecond, string controller, string id = "printer")
@@ -104,10 +107,7 @@ public sealed partial class Microline82Printer : MicrolinePrinter
     public static IReadOnlyList<PrinterFont> Fonts { get; } = [MicrolineFont.Font];
 
     /// <inheritdoc/>
-    private protected override int CharacterMicroseconds => 150;
-
-    /// <inheritdoc/>
-    private protected override bool HasTwoLines => true;
+    private protected override int CharactersPerSecond => 6_666;
 
     /// <inheritdoc/>
     private protected override bool IsSelected => _isSelected;
@@ -155,12 +155,21 @@ public sealed partial class Microline82Printer : MicrolinePrinter
             _ => 52_000
         };
 
-        Work(
-            overhead + (way * MicrosecondsPerSecond / (CharactersPerSecond * CharacterHalfDots * halfDot)),
-            isPass: true);
+        WorkAhead(
+            overhead + (way * MicrosecondsPerSecond / (PrintedPerSecond * CharacterHalfDots * halfDot)),
+            isNextLine: true);
+
+        _hasFed = false;
     }
 
     /// <inheritdoc/>
-    private protected override void WorkFeed(int steps) =>
-        Work(FeedStartMicroseconds + ((long)steps * MicrosecondsPerSecond / FeedStepsPerSecond), isPass: false);
+    private protected override void WorkFeed(int steps)
+    {
+        // Only the first feed after a pass belongs to its line.
+        WorkAhead(
+            FeedStartMicroseconds + ((long)steps * MicrosecondsPerSecond / FeedStepsPerSecond),
+            isNextLine: _hasFed);
+
+        _hasFed = true;
+    }
 }

@@ -2,6 +2,11 @@
 ;; What the screen shows as the machine starts, the firmware's vectors, and the names of the people who made the
 ;; machine.
 
+.if ROM_VERSION = 0
+;; The copyright notice, which nothing prints, and the initials of the firmware's author.
+CopyrightNotice:
+    .byte "Copyright 1977-1986 by Apple Computer, Inc. All Rights Reserved FAB"
+.else
 ;; The messages that <ShowCopyright> prints, as <PrintMessage> takes them, in the order of their numbers.
 ;;
 ;; A message starts with a byte below $20 and ends with a 0, or it is plain ASCII up to a last character with bit 7 set.
@@ -114,6 +119,7 @@ SCREEN_NAME = $00040F
 ;; The characters of the name.
 NAME_SIZE = 10
 .endif
+.endif
 
 ; What the vectors in bank $E1 start as.
 .if ROM_VERSION = 3
@@ -159,7 +165,34 @@ NAME_SIZE = 10
     jml FIRMWARE_BANK + AlternateDisplayMode
 .endproc
 
-.if ROM_VERSION = 3
+.if ROM_VERSION = 0
+;; The names of the people who made the firmware and the tools (message $FD): in two columns, for a screen of 40.
+FirmwareCredits:
+    .byte 2, ' ', "Firmware", 12, ' ', " Tools", KEY_RETURN
+    .byte " ", 16, MOUSETEXT_MIDLINE, 4, ' ', 16, MOUSETEXT_MIDLINE, KEY_RETURN
+    .byte " Gus Andrade", 9, ' ', "Eagle Berns*", KEY_RETURN
+    .byte " Michael Askins", 6, ' ', "Art Cabral", KEY_RETURN
+    .byte " Fern Bachman Jr*", 4, ' ', "Cheryl Ewy", KEY_RETURN
+    .byte " Peter Baum", 10, ' ', "Steven Glass", KEY_RETURN
+    .byte " Ed Lai", 14, ' ', "Kenton Hanson", KEY_RETURN
+    .byte " Ray Montagne", 8, ' ', "Clayton Lewis", KEY_RETURN
+    .byte " Peter Richert", 7, ' ', "Bennet Marks", KEY_RETURN
+    .byte " Greg Seitz", 10, ' ', "Dan Oliver", KEY_RETURN
+    .byte " Rich Williams", 7, ' ', "John Worthington", 2, KEY_RETURN
+    .byte 0
+
+;; The names of the people who made the hardware and the diagnostics, and of those who ran the project (message $FE).
+HardwareCredits:
+    .byte 2, ' ', "Hardware", 12, ' ', " Diagnostics", KEY_RETURN
+    .byte " ", 17, MOUSETEXT_MIDLINE, 4, ' ', 13, MOUSETEXT_MIDLINE, KEY_RETURN
+    .byte " Gary Knutson", 9, ' ', "Randy Carr", KEY_RETURN
+    .byte " John MacPhee", 9, ' ', "Karl Grabe*", KEY_RETURN
+    .byte " Rob Moore", 12, ' ', "John Reynolds", KEY_RETURN
+    .byte " Jay Rickard", KEY_RETURN
+    .byte " Laurence Thompson", 2, KEY_RETURN
+    .byte "Dan Hillman--Harvey Lehtman--Nancy Stark", KEY_RETURN
+    .byte 0
+.elseif ROM_VERSION = 3
 ;; The names of the people who made the hardware, and of those who ran the project (message $F4): in two columns, for a
 ;; screen of 40.
 HardwareCredits:

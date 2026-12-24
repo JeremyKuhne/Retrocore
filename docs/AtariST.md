@@ -50,7 +50,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
 | `controllers` | Whether game controllers are joysticks; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
-| `printer`, `printerSpeed`, `printerLayout` | `mx80`, `fx80`, `fx850`, `ml80`, `ml82a` or `ml83a` puts one of Epson's or Okidata's printers on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents. See [Printers](Printers.md). |
+| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | `mx80`, `fx80` or `fx850` puts one of Epson's printers on the printer port, `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` a Centronics 779, and `dmp100` Radio Shack's DMP-100, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents, and `printerDensity` is the 779's characters to the inch. See [Printers](Printers.md). |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
 

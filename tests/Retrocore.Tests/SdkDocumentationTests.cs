@@ -11,6 +11,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Commodore;
+using System.Collections.Concurrent;
 
 namespace Retrocore.Tests;
 
@@ -22,6 +23,11 @@ namespace Retrocore.Tests;
 public class SdkDocumentationTests
 {
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+
+    // What takes long to find and stays the same for a whole run: the SDK's modules' documentation, and the root the
+    // editor reads each file through, for which it reads every source in the folders near the file.
+    private static readonly Lazy<List<DocumentationSet>> s_sets = new(ReadSets);
+    private static readonly ConcurrentDictionary<string, string> s_roots = new(StringComparer.Ordinal);
 
     /// <summary>
     ///  Every SDK source passes the documentation lint, with links reaching the other SDK modules.
@@ -359,9 +365,11 @@ public class SdkDocumentationTests
                 [.. analyses, .. AssemblyLint.Warnings(analysis.Result)],
                 [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
             .Where(problem => !SkippedAnalysisExclusion(problem, analysis.Result))
-            .Where(problem => Path.GetFullPath(problem.Path) == root || SourceIncludes.RootOf(Path.GetFullPath(problem.Path)) == root)
+            .Where(problem => Path.GetFullPath(problem.Path) == root || RootOf(Path.GetFullPath(problem.Path)) == root)
             .Select(problem => $"{label} {Path.GetRelativePath(folder, problem.Path)}:{problem.Line + 1}: {problem.Text}");
     }
+
+    private static string RootOf(string path) => s_roots.GetOrAdd(path, SourceIncludes.RootOf);
 
     // An exclusion of the analyses' or the assembler's rules on a line conditional assembly left out, which the editor
     // does not report unused, as nothing there was checked.
@@ -447,21 +455,6 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The TI-99/4A's ROM sources pass the lint as the editor runs it.
-    /// </summary>
-    [TestMethod]
-    public void Ti99DocumentationIsCleanInTheEditor()
-    {
-        string folder = Path.Join(s_inputs, "Ti99");
-        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
-        string[] expected = ["Ti99Basic.asm", "Ti99Console.asm", "Ti99Disk.asm", "Ti99Monitor.asm", "Ti99Rs232.asm"];
-        names.Should().Contain(expected);
-        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
-        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
-    }
-
-    /// <summary>
     ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS, pass the lint as the editor runs it, and TOS
     ///  does as each of its versions.
     /// </summary>
@@ -488,6 +481,31 @@ public class SdkDocumentationTests
 
             SourceAnalysis analysis = SourceAnalysis.Assemble(tos, path => path == tos ? other : null);
             problems.AddRange(Problems(analysis, [analysis], $"TOS {version}").Order());
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
+    ///  The TI-99/4A's sources pass the lint as the editor runs it, and the console's do as the TI-99/4's and the 99/4QI's.
+    /// </summary>
+    [TestMethod]
+    public void Ti99DocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Ti99");
+        List<string> problems = [];
+        foreach (string symbol in (ReadOnlySpan<string>)["", "TI99_4", "QI"])
+        {
+            // The editor takes the console that the source has as its usual one, so the others get theirs in its place.
+            string? Open(string path) => symbol.Length != 0 && File.Exists(path)
+                ? File.ReadAllText(path).ReplaceLineEndings("\n")
+                    .Replace($"\n{symbol} = 0\n", $"\n{symbol} = 1\n", StringComparison.Ordinal)
+                : null;
+
+            List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, Open))];
+            string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
+            names.Should().BeEquivalentTo(["Ti99Basic.asm", "Ti99Console.asm", "Ti99Disk.asm", "Ti99Monitor.asm", "Ti99Rs232.asm"]);
+            problems.AddRange(sdk.SelectMany(analysis => Problems(analysis, sdk, $"SDK {symbol}")).Order());
         }
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
@@ -750,7 +768,9 @@ public class SdkDocumentationTests
     ///  The SDK's modules' documentation, as the editor sees it, for checking a source whose links reach into them.
     /// </summary>
     /// <returns>A set per module.</returns>
-    internal static List<DocumentationSet> Sets()
+    internal static List<DocumentationSet> Sets() => [.. s_sets.Value];
+
+    private static List<DocumentationSet> ReadSets()
     {
         List<DocumentationSet> sets = [];
         foreach ((string file, int origin, int size, Apple2Model model, string module) in (
@@ -901,6 +921,7 @@ public class SdkDocumentationTests
 
         List<DocumentationFile> files = [.. paths
             .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
             .Where(File.Exists)
             .Select(Path.GetFullPath)
             .Distinct(StringComparer.OrdinalIgnoreCase)

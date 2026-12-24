@@ -48,7 +48,9 @@ MiscellaneousFunctions:
     .dword FIRMWARE_BANK + GetIRQEnable - 1
     .dword FIRMWARE_BANK + SetAbsClamp - 1
     .dword FIRMWARE_BANK + GetAbsClamp - 1
+.if ROM_VERSION != 0
     .dword FIRMWARE_BANK + SysBeep - 1
+.endif
 .if ROM_VERSION = 3
     .dword FIRMWARE_BANK + SignMouseLimits - 1
     .dword FIRMWARE_BANK + AddToQueue - 1
@@ -62,12 +64,14 @@ MiscellaneousFunctions:
 MiscellaneousFunctionsEnd:
 
 ;; MTBootInit: starts with no heartbeat tasks, the tick counter at 0, no mouse and a table of IDs: with one, the
-;; Miscellaneous Tools' own, in ROM 01, and with none in ROM 03. Without the memory for the table the machine stops. A
-;; bug of Apple's: the parameters for <SysFailMgr> are the wrong way about, so the error is 0 and the message's address
-;; $000025.
+;; Miscellaneous Tools' own, in ROM 01, and with none in ROM 00 and ROM 03. Without the memory for the table the machine
+;; stops. A bug of Apple's: the parameters for <SysFailMgr> are the wrong way about, so the error is 0 and the message's
+;; address $000025.
 ;; Out: A = 0, carry = clear
 .proc MTBootInit
+.if ROM_VERSION != 0
     phb
+.endif
     lda #0
     sta HeartBeatTasks
     sta HeartBeatTasks + 2
@@ -86,12 +90,25 @@ MiscellaneousFunctionsEnd:
 .if ROM_VERSION = 3
     lda #0
     ldx #MISCELLANEOUS_OWNER
+.elseif ROM_VERSION = 0
+    pea 0
+    pea 0
+    pea 0
+    pea 0
+    pea MISCELLANEOUS_OWNER
+    pea ATTRIBUTE_NO_SPECIAL
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
 .else
     lda #ID_SIZE
     ldx #MISCELLANEOUS_OWNER
 .endif
+.if ROM_VERSION != 0
     ldy #ATTRIBUTE_NO_SPECIAL
     jsr MakeHandle
+.endif
     bcc HaveTable
 
     ; Meant for the firmware's own message.
@@ -103,6 +120,13 @@ MiscellaneousFunctionsEnd:
 
     ;; Keeps the table's handle. In ROM 01 it puts the first ID in the table.
     HaveTable:
+.if ROM_VERSION = 0
+    pla
+    sta IdTableHandle
+    pla
+    sta IdTableHandle + 2
+    jmp Return0
+.else
     txa
     sta IdTableHandle
     tya
@@ -113,6 +137,7 @@ MiscellaneousFunctionsEnd:
     sta a:0,x
 .endif
     plb
+.endif
 .endproc
 
 ;; MTStartUp: does nothing. MTShutDown and functions 7 and 8 do the same.
@@ -137,7 +162,7 @@ MiscellaneousFunctionsEnd:
     jmp Return0
 .endproc
 
-;; MTVersion: puts the version in the caller's result: 2.0 in ROM 01, and 3.0 in ROM 03.
+;; MTVersion: puts the version in the caller's result: 1.0 in ROM 00, 2.0 in ROM 01, and 3.0 in ROM 03.
 ;; Out: A = 0, carry = clear
 .proc MTVersion
     lda #MISCELLANEOUS_VERSION
@@ -218,6 +243,25 @@ MiscellaneousFunctionsEnd:
     phd
     tsc
     tcd
+.if ROM_VERSION = 0
+    sep #%00010000
+    .i8
+    ldx #0
+
+    ;; Copies a word. A bug of Apple's: the bytes come from the program's data bank, whatever the address's bank is.
+    Copy:
+    lda (Buffer)
+    sta Settings,x
+    clc
+    lda Buffer
+    adc #2
+    sta Buffer
+    lda Buffer + 2
+    adc #0
+    sta Buffer + 2
+    inx
+    inx
+.else
     sep #%00110000
     .a8
     .i8
@@ -230,12 +274,16 @@ MiscellaneousFunctionsEnd:
     sta Settings,x
     dex
     dey
+.endif
     bne Copy
     sep #%00110000
     jsl WriteSettingsVector
 
     ; The write has no error.
     rep #%00110000
+.if ROM_VERSION = 0
+    bcs Failed
+.endif
     .a16
     .i16
     jmp Return4::PullPage
@@ -263,14 +311,36 @@ MiscellaneousFunctionsEnd:
     jsl ReadSettingsVector
 .endif
     ldx #0
+.if ROM_VERSION != 0
     ldy #0
+.endif
 .if ROM_VERSION != 3
     rep #%00110000
     .a16
     .i16
     bcs WriteBRam::Failed
+.if ROM_VERSION = 0
+    sep #%00010000
+    .i8
+
+    ;; Copies a word. A bug of Apple's: the bytes go to the program's data bank, whatever the address's bank is.
+    Copy:
+    lda Settings,x
+    sta (Buffer)
+    clc
+    lda Buffer
+    adc #2
+    sta Buffer
+    lda Buffer + 2
+    adc #0
+    sta Buffer + 2
+    inx
+    inx
+.else
     sep #%00110000
 .endif
+.endif
+.if ROM_VERSION != 0
 
     ;; Copies a byte.
     Copy:
@@ -280,6 +350,7 @@ MiscellaneousFunctionsEnd:
     sta [Buffer],y
     dex
     dey
+.endif
     bne Copy
     rep #%00110000
     .a16
@@ -288,7 +359,8 @@ MiscellaneousFunctionsEnd:
 .endproc
 
 ;; WriteBParam: writes a byte of the battery-powered memory. It reads the whole memory first, and writes the whole
-;; memory. An error of the read is lost, and the write has none.
+;; memory. An error of the read is lost, and the write has none. In ROM 00 the return goes wrong after an error of the
+;; read.
 ;; Out: A = 0, carry = clear
 .proc WriteBParam
     sep #%00110000
@@ -309,6 +381,12 @@ MiscellaneousFunctionsEnd:
     sta Settings,x
     jsl WriteSettingsVector
     rep #%00110000
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: the write keeps the read's carry, so after an error of the read this takes D off the stack,
+    ; which is not there.
+    bcs WriteBRam::Failed
+.endif
     .a16
     .i16
     jmp Return4

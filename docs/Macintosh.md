@@ -54,8 +54,8 @@ the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 | `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
-| `imageWriter` | `true` connects an ImageWriter to the printer port; see [Printing](#printing). |
-| `localTalk` | `none` (the default), `computer` or `network`: LocalTalk on the printer port, and what it reaches; see [LocalTalk](#localtalk). Not with `imageWriter`. |
+| `printer` | `none` (the default), `imagewriter` or `imagewriter2`: Apple's printer on the printer port; see [Printing](#printing). `printerSpeed` and `printerLayout` go with it ([Printers](Printers.md)). `imageWriter`, with `true`, is the older way to ask for the first one. |
+| `localTalk` | `none` (the default), `computer` or `network`: LocalTalk on the printer port, and what it reaches; see [LocalTalk](#localtalk). Not with a printer. |
 | `sound` | `speaker` (the default) or `off`. |
 | `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
@@ -145,10 +145,10 @@ or adjust it, get the answer that all is well.
 
 ## Printing
 
-The launch's `imageWriter` option, or **Printer** among the machine's choices, puts Apple's first ImageWriter on the
-printer port. **Record** on the printer names a `.pdf` file, which has every page so far each time a sheet comes out;
-sheets that came out before it was named go into it too. The printer is a mechanical one, at its own speed: a page of
-draft text takes about a minute, and one in Best or High quality several.
+The launch's `printer` option, or **Printer** among the machine's choices, puts Apple's ImageWriter or ImageWriter II on
+the printer port. **Record** on the printer names a PDF, Word or text file, which has every page so far; the
+[printers' guide](Printers.md) has more of that, and of the two printers. They are mechanical ones, at their own speed: a
+page of draft text takes about a minute, and one in Best or High quality several, unless `printerSpeed` is `full`.
 
 - **The driver.** The System disk needs its printing resource, *Imagewriter*, as Systems 1.1 and 4.1 have it. System
   6 wants the printer picked in the Chooser first: ImageWriter, on the printer port.
@@ -160,8 +160,8 @@ draft text takes about a minute, and one in Best or High quality several.
 - **The last sheet** comes out when the paper moves past it. A program that ends without feeding the paper leaves it in
   the printer.
 
-The ImageWriter prints its own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
-It doesn't know the commands of the ImageWriter II, such as those for color.
+The ImageWriters print their own characters in draft quality and pictures in the others, on paper of 8.5 by 11 inches.
+Apple's later drivers, such as System 4.1's, ask the printer which one it is. Only the ImageWriter II prints in color.
 
 ## LocalTalk
 
@@ -232,7 +232,7 @@ shows it all the same.
 ## What is not modeled
 
 - The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their
-  far end is always ready, but for the [ImageWriter's](#printing), which holds the Macintosh while its buffer is full.
+  far end is always ready, but for a [printer's](#printing), which holds the Macintosh while its buffer is full.
 - The keyboard's two-key rollover.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.
 - The format of a disk that the SE FDHD initializes as another kind than it is, such as a 720K disk as an 800K one: what

@@ -13,8 +13,27 @@
     ;; The handle of the region.
     Region = $11
 
-    jsr StartCall
+    StartQuickDrawCall 12
     jsr ReadMapRectangles
+.if ROM_VERSION = 0
+    ; Are the rectangles the same?
+    lda FromTop
+    cmp ToTop
+    bne Differ
+    lda FromLeft
+    cmp ToLeft
+    bne Differ
+    lda FromBottom
+    cmp ToBottom
+    bne Differ
+    lda FromRight
+    cmp ToRight
+    beq Finish
+
+    ;; They are not.
+    Differ:
+    jsr FindMapSizes
+.else
     ldx #6
 
     ;; Are the rectangles the same?
@@ -30,6 +49,7 @@
     ;; They are not.
     Differ:
     jsl FindMapSizesVector
+.endif
     lda Region,s
     sta RegionA
 .if ROM_VERSION = 3
@@ -40,14 +60,19 @@
 .if ROM_VERSION = 3
     sta RegionC + 2
 .endif
-    jsr LockRegionA
+    LockA
     lda [RegionAData]
     cmp #REGION_RECTANGLE_SIZE
     bne HasLines
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: <MapPointAt> uses <RegionBData>, which has the address of some earlier call.
+.else
     lda RegionAData
     sta RegionBData
     lda RegionAData + 2
     sta RegionBData + 2
+.endif
     ldy #2
     jsr MapPointAt
     ldy #6
@@ -55,7 +80,7 @@
 
     ;; Unlocks the region.
     Finish:
-    jsr UnlockRegionA
+    UnlockA
     jmp ReturnBusy12::PullPage
 
     ;; Makes points from its lines.
@@ -211,7 +236,10 @@
     rts
 .endproc
 
-;; Finds the sizes of the two rectangles, through <FindMapSizesVector>.
+;; Finds the sizes of the two rectangles, through `FindMapSizesVector`, but not in ROM 00.
+;;
+;; A bug of Apple's in ROM 00: <HalfHeight>, <ToWidth> and <HalfWidth> are not in the direct page there but at $0100 to
+;; $0105 of the program's data bank.
 .proc FindMapSizes
     sec
     lda FromBottom
@@ -239,7 +267,11 @@
     sec
     sbc FromWidth
     sta WidthChange
+.if ROM_VERSION = 0
+    rts
+.else
     rtl
+.endif
 .endproc
 
 ;; Maps the point in <MapLine> and <MapColumn>.
@@ -383,9 +415,13 @@
     ;; The address of the rectangle.
     Rectangle = $11
 
-    jsr StartCall
+    StartQuickDrawCall 12
     jsr ReadMapRectangles
+.if ROM_VERSION = 0
+    jsr FindMapSizes
+.else
     jsl FindMapSizesVector
+.endif
     lda Rectangle,s
     sta RegionBData
     lda Rectangle + 2,s
@@ -409,9 +445,13 @@
     ;; The address of the point.
     Point = $11
 
-    jsr StartCall
+    StartQuickDrawCall 12
     jsr ReadMapRectangles
+.if ROM_VERSION = 0
+    jsr FindMapSizes
+.else
     jsl FindMapSizesVector
+.endif
     lda Point,s
     sta RegionBData
     lda Point + 2,s

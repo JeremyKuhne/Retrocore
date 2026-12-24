@@ -109,12 +109,20 @@ ERROR_NO_FUNCTION_HERE = $0112
 ERROR_NO_FUNCTION_HERE = $12
 .endif
 
+.if ROM_VERSION = 0
+;; What the system's work area pointer table is before <TLBootInit> makes one: 256 of the zeros at the end of the bank.
+EmptyWorkAreas = $FF00
+.endif
+
 ;; The bytes that <DispatchTool> takes on the stack.
 DISPATCH_FRAME = 10
 
 .if ROM_VERSION = 3
 ;; The version of the Tool Locator: 3.0.
 LOCATOR_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Tool Locator: 1.0.
+LOCATOR_VERSION = $0100
 .else
 ;; The version of the Tool Locator: 2.0.
 LOCATOR_VERSION = $0200
@@ -136,7 +144,7 @@ MemoryFunctions = $FF0000
 .if ROM_VERSION = 3
 ;; The function pointer table of the Scheduler, tool set 7.
 SchedulerFunctions = $FCDBDF
-.else
+.elseif ROM_VERSION = 1
 ;; The function pointer table of the Scheduler, tool set 7.
 SchedulerFunctions = $FFBF45
 .endif
@@ -317,6 +325,9 @@ LINE_FEED = 10
 .if ROM_VERSION = 3
 ;; The version of the Text Tools: 3.0.
 TEXT_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Text Tools: 1.0.
+TEXT_VERSION = $0100
 .else
 ;; The version of the Text Tools: 2.0.
 TEXT_VERSION = $0200
@@ -327,6 +338,9 @@ TEXT_VERSION = $0200
 .if ROM_VERSION = 3
 ;; The version of the Integer Math Tool Set: 3.0.
 MATH_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Integer Math Tool Set: 1.0.
+MATH_VERSION = $0100
 .else
 ;; The version of the Integer Math Tool Set: 2.0.
 MATH_VERSION = $0200
@@ -374,7 +388,7 @@ QUARTER_TURN = $00019220
 ;; Half a turn, as a Fixed.
 HALF_TURN = $00032440
 
-;; The first term of <FracSin> for a sine, about 2, as a Frac without a sign.
+;; The first term of `FracSin` for a sine, about 2, as a Frac without a sign.
 SINE_TERM_1 = $7FFFD609
 
 ;; The second, about -1.333, for the square of the angle.
@@ -392,7 +406,7 @@ COSINE_TERM_2 = $2AA7F29A
 ;; The third, about -0.087.
 COSINE_TERM_3 = $FA6E2A42
 
-;; The first term of <FixATan2>, about 1, as a Frac.
+;; The first term of `FixATan2`, about 1, as a Frac.
 ARC_TERM_1 = $3FFFA073
 
 ;; The second, about -0.3326, for the square of the quotient.
@@ -418,6 +432,9 @@ QuickDrawVectors = $E01E00
 .if ROM_VERSION = 3
 ;; The version of the Desk Manager: 3.0.
 DESK_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Desk Manager: 1.0.
+DESK_VERSION = $0100
 .else
 ;; The version of the Desk Manager: 2.0.
 DESK_VERSION = $0200
@@ -826,6 +843,9 @@ HiResOn = $C057
 .if ROM_VERSION = 3
 ;; The version of the Event Manager: 3.0.
 EVENT_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Event Manager: 1.0.
+EVENT_VERSION = $0100
 .else
 ;; The version of the Event Manager: 2.0.
 EVENT_VERSION = $0200
@@ -1041,13 +1061,21 @@ KEY_REPEATED = %00001000
 .if ROM_VERSION = 3
 ;; The version of the Miscellaneous Tools: 3.0.
 MISCELLANEOUS_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the Miscellaneous Tools: 1.0.
+MISCELLANEOUS_VERSION = $0100
 .else
 ;; The version of the Miscellaneous Tools: 2.0.
 MISCELLANEOUS_VERSION = $0200
 .endif
 
+.if ROM_VERSION = 0
+;; The Miscellaneous Tools' own ID, which is not in the table.
+MISCELLANEOUS_OWNER = $4100
+.else
 ;; The Miscellaneous Tools' own ID, the first in the table.
 MISCELLANEOUS_OWNER = $4101
+.endif
 
 ;; The error for a parameter that is out of range.
 ERROR_BAD_PARAMETER = $0301
@@ -1256,8 +1284,13 @@ HEARTBEAT_SIGNATURE_PLACE = 6
 ;; The place of a heartbeat task's code.
 HEARTBEAT_CODE = 8
 
+.if ROM_VERSION = 0
+;; The count of the addresses in <FirmwareAddresses>.
+FIRMWARE_ADDRESS_COUNT = 14
+.else
 ;; The count of the addresses in <FirmwareAddresses>.
 FIRMWARE_ADDRESS_COUNT = 15
+.endif
 
 ; The mouse firmware, whose X is the slot here.
 
@@ -1454,7 +1487,7 @@ StdRRectVector = QuickDrawVectors + $010
 ;; The vector of <StdOval>.
 StdOvalVector = QuickDrawVectors + $014
 
-;; The vector of <StdArc>.
+;; The vector of `StdArc`. ROM 00 has <StdRect> there.
 StdArcVector = QuickDrawVectors + $018
 
 ;; The vector of <StdPoly>.
@@ -1526,7 +1559,8 @@ FindEdgesVector = QuickDrawVectors + $070
 ;; The vector of <FillBox>.
 FillBoxVector = QuickDrawVectors + $074
 
-;; The vector of <FillBox> for a shape. ROM 01 has the same routine in both, and ROM 03 has <FillBox::Visible> here.
+;; The vector of <FillBox> for a shape. ROM 00 and ROM 01 have the same routine in both, and ROM 03 has
+;; <FillBox::Visible> here.
 FillShapeVector = QuickDrawVectors + $078
 
 ;; The vector of <FindPixelBytes>.
@@ -1574,8 +1608,13 @@ UnlockPortRegionsVector = QuickDrawVectors + $0B0
 ;; The vector of <UnlockAllRegions>.
 UnlockAllRegionsVector = QuickDrawVectors + $0B4
 
+.if ROM_VERSION = 0
+;; The vector of <UnlockMasks>.
+UnlockMasksVector = QuickDrawVectors + $0B8
+.else
 ;; The vector of <FontGlobalsSize>.
 FontGlobalsSizeVector = QuickDrawVectors + $0B8
+.endif
 
 ;; The vector of <StartScan>.
 StartScanVector = QuickDrawVectors + $0BC
@@ -1649,31 +1688,31 @@ ReadVersionVector = QuickDrawVectors + $114
 ;; The vector of <FrameRegion>.
 FrameRegionVector = QuickDrawVectors + $118
 
-;; The vector of <FillOneRegion> for <PaintRgn>.
+;; The vector of the routine that draws a region for <PaintRgn>.
 PaintRegionVector = QuickDrawVectors + $11C
 
-;; The vector of <FillOneRegion> for <EraseRgn>.
+;; The vector of the routine that draws a region for <EraseRgn>.
 EraseRegionVector = QuickDrawVectors + $120
 
-;; The vector of <FillOneRegion> for <InvertRgn>.
+;; The vector of the routine that draws a region for <InvertRgn>.
 InvertRegionVector = QuickDrawVectors + $124
 
-;; The vector of <FillOneRegion> for <FillRgn>.
+;; The vector of the routine that draws a region for <FillRgn>.
 FillRegionVector = QuickDrawVectors + $128
 
 ;; The vector of <FrameRectangle>.
 FrameRectangleVector = QuickDrawVectors + $12C
 
-;; The vector of <FillOneRectangle> for <PaintRect>.
+;; The vector of the routine that draws a rectangle for <PaintRect>.
 PaintRectangleVector = QuickDrawVectors + $130
 
-;; The vector of <FillOneRectangle> for <EraseRect>.
+;; The vector of the routine that draws a rectangle for <EraseRect>.
 EraseRectangleVector = QuickDrawVectors + $134
 
-;; The vector of <FillOneRectangle> for <InvertRect>.
+;; The vector of the routine that draws a rectangle for <InvertRect>.
 InvertRectangleVector = QuickDrawVectors + $138
 
-;; The vector of <FillOneRectangle> for <FillRect>.
+;; The vector of the routine that draws a rectangle for <FillRect>.
 FillRectangleVector = QuickDrawVectors + $13C
 
 ;; The vector of <DrawOneCharacter>.
@@ -1772,6 +1811,7 @@ EmboldenTextVector = QuickDrawVectors + $1B8
 ;; The vector of <UnderlineText>.
 UnderlineTextVector = QuickDrawVectors + $1BC
 
+.if ROM_VERSION != 0
 ;; The vector of <DrawArcShape>.
 DrawArcShapeVector = QuickDrawVectors + $1C0
 
@@ -1816,6 +1856,7 @@ FindTextReachVector = QuickDrawVectors + $1F4
 
 ;; The vector of <ReadFontInfo>.
 ReadFontInfoVector = QuickDrawVectors + $1F8
+.endif
 
 ;; The program's handler of the interrupt that <QDStartUp> takes for the cursor, a long.
 KeptCursorVector = QuickDrawVectors + $1FC
@@ -1828,6 +1869,9 @@ QUICKDRAW = 4
 .if ROM_VERSION = 3
 ;; The version of QuickDraw II: 3.0.
 QUICKDRAW_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of QuickDraw II: 1.0.
+QUICKDRAW_VERSION = $0100
 .else
 ;; The version of QuickDraw II: 2.0.
 QUICKDRAW_VERSION = $0200
@@ -1841,6 +1885,14 @@ QUICKDRAW_PAGE_2 = $0200
 
 ;; The offset of the inner oval of a frame in QuickDraw II's work area.
 INNER_OVAL = $0232
+
+.if ROM_VERSION = 0
+;; The error of QuickDraw II's functions before <QDStartUp>.
+ERROR_QUICKDRAW_NOT_STARTED = $0403
+
+;; The address of QuickDraw II's work area, or 0. Nothing in the ROM reads it.
+QuickDrawWorkArea = $E01FFA
+.endif
 
 ;; The error for a second start of QuickDraw II.
 ERROR_QUICKDRAW_STARTED = $0401
@@ -1913,7 +1965,7 @@ CONTROL_INTERRUPT = %01000000
 ;; The bit of a scan line control byte for 640 pixels.
 CONTROL_640 = %10000000
 
-.if ROM_VERSION = 3
+.if ROM_VERSION != 1
 ;; The table of the addresses of the screen's lines.
 SuperHiResLines = FIRMWARE_BANK + ScreenLines
 .else
@@ -1940,8 +1992,13 @@ SOURCE_SCAN_LINE_ON = 12
 ;; The parameter of <IntSource> that turns the scan line's interrupts off.
 SOURCE_SCAN_LINE_OFF = 13
 
+.if ROM_VERSION = 0
+;; Locked, and at the address that the call gives.
+ATTRIBUTE_SCREEN = $8002
+.else
 ;; Locked, fixed, and at the address that the call gives.
 ATTRIBUTE_SCREEN = $C002
+.endif
 
 ;; The bytes of a port.
 PORT_SIZE = $AA
@@ -2287,11 +2344,21 @@ MayBeEmpty = $B2
 ;; The line of the oval's center.
 MiddleLine = $B4
 
+.if ROM_VERSION = 0
+;; The angle of the arc, in degrees.
+ArcAngle = $AE
+.else
 ;; The angle of the arc, in degrees.
 ArcAngle = $D2
+.endif
 
+.if ROM_VERSION = 0
+;; The angle where the arc starts, in degrees from the top, clockwise.
+StartAngle = $B0
+.else
 ;; The angle where the arc starts, in degrees from the top, clockwise.
 StartAngle = $D4
+.endif
 
 ;; The line where the round corners of the top end.
 LastRoundTop = $D6
@@ -2709,6 +2776,19 @@ PenSlope = $E2
 
 ; MapPt, MapRect, MapRgn and MapPoly.
 
+.if ROM_VERSION = 0
+;; The height of the rectangle that is mapped to.
+ToHeight = $FE
+
+;; Its width.
+ToWidth = $0100
+
+;; Half of the height of the first rectangle, to round.
+HalfHeight = $0102
+
+;; Half of its width.
+HalfWidth = $0104
+.else
 ;; The height of the rectangle that is mapped to.
 ToHeight = $00
 
@@ -2720,6 +2800,7 @@ HalfHeight = $04
 
 ;; Half of its width.
 HalfWidth = $06
+.endif
 
 ;; The top of the rectangle that is mapped from.
 FromTop = $DA
@@ -2995,7 +3076,7 @@ ScanB = $68
 ;; The address of the second region's mask.
 MaskB = $6C
 
-;; The handle of the third region: a shape, or the region that <PPToPort> has as its mask.
+;; The handle of the third region: a shape, or the mask that a program gives for its pixels.
 RegionC = $70
 
 ;; The address of the third region.
@@ -3293,7 +3374,7 @@ NewBufferWidth = $52
 NewBufferWords = $54
 
 ;; Not 0 for a text buffer whose size a program sets with <ForceBufDims>, or the widest character that
-;; <InflateTextBuffer> has room for.
+;; `InflateTextBuffer` has room for.
 NewBufferForced = $56
 
 ; An oval, as <StartOval> has it: the outer one at $200 and the inner one of a frame at <INNER_OVAL>.
@@ -3342,7 +3423,7 @@ OVAL_LINE = 48
 ;; The seed of <Random>.
 RandomSeed = $0100
 
-;; The width that <ForceBufDims> or <InflateTextBuffer> set for the text buffer, or 0.
+;; The width that <ForceBufDims> or `InflateTextBuffer` set for the text buffer, or 0.
 TextBufferForced = $0104
 
 ;; The handle of the screen's memory.
@@ -3578,10 +3659,10 @@ TOOL_FIX_RATIO = $0E0B
 ;; The number of the Toolbox's call <FixMul>.
 TOOL_FIX_MUL = $0F0B
 
-;; The number of the Toolbox's call <FracMul>.
+;; The number of the Toolbox's call `FracMul`, which ROM 00 does not have.
 TOOL_FRAC_MUL = $100B
 
-;; The number of the Toolbox's call <FracDiv>.
+;; The number of the Toolbox's call `FracDiv`, which ROM 00 does not have.
 TOOL_FRAC_DIV = $120B
 
 ;; The number of the Toolbox's call <SetInGlobals>.

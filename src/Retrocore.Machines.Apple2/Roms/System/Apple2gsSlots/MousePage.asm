@@ -331,4 +331,8 @@ CallTable:
 MouseCardSignature:
     .assert * = $C4FB, "MouseCardSignature must stay at $C4FB."
     .byte MOUSE_CARD
+.if ROM_VERSION = 0
+    .byte "FAB", 0
+.else
     .byte "FAB", 1
+.endif

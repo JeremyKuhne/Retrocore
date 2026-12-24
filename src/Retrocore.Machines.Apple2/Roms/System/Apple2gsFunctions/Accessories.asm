@@ -20,6 +20,7 @@
     .i8
 .endproc
 
+.if ROM_VERSION != 0
 ;; Adds "Visit Monitor" and the Memory Peeker to the Control Panel's list of desk accessories (function $92), for the
 ;; Monitor's "#" command, unless they are there.
 .proc InstallAccessories
@@ -209,3 +210,4 @@ MonitorStubBank = MonitorStubCode + MONITOR_STUB_SIZE - 1
     .byte 0
 .endproc
 MONITOR_STUB_SIZE = * - MonitorStub
+.endif

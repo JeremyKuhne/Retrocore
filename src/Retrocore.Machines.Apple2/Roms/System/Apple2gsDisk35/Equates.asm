@@ -82,6 +82,12 @@ IWM_MODE_35 = $0F
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSmartPort:SmartPortService>
 SmartPortService = $5603
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSmartPort:SmartPortService>
+SmartPortService = $5903
+
+;; Inherit: <Apple2gsSmartPort:SetIwmMode>
+SetIwmMode = $5906
 .else
 ;; Inherit: <Apple2gsSmartPort:SmartPortService>
 SmartPortService = $6543
@@ -128,7 +134,14 @@ COMMAND_WRITE_BLOCK = 2
 .if ROM_VERSION = 3
 ;; The command `Init`.
 COMMAND_INIT = 5
+.endif
 
+.if ROM_VERSION = 0
+;; The command `Read`, whose blocks have tags.
+COMMAND_READ = 8
+.endif
+
+.if ROM_VERSION != 1
 ;; The command `Write`, whose blocks have tags.
 COMMAND_WRITE = 9
 .endif
@@ -148,8 +161,13 @@ StatusCode = Parameters
 ;; Control's code.
 ControlCode = Parameters
 
+.if ROM_VERSION = 0
+;; The count of status codes.
+STATUS_CODES = 6
+.else
 ;; The count of status codes.
 STATUS_CODES = 8
+.endif
 
 ;; The count of control codes.
 CONTROL_CODES = 11
@@ -227,7 +245,7 @@ INIT_LAST = $40
 
 ; The status byte and the device information block.
 
-.if ROM_VERSION = 3
+.if ROM_VERSION != 1
 ;; The status byte before the bits for the disk: a block device that can be written, read and formatted.
 STATUS_ALWAYS = %11101000
 .else
@@ -242,7 +260,7 @@ STATUS_ONLINE = %00010000
 ;; The status byte's bit for a disk that cannot be written.
 STATUS_WRITE_PROTECTED = %00000100
 
-;; The status byte's bit for a disk that was switched. Only extended calls have it.
+;; The status byte's bit for a disk that was switched. Only extended calls have it, after ROM 00.
 STATUS_DISK_SWITCHED = %00000001
 
 ;; The blocks of a disk with one side.
@@ -311,10 +329,15 @@ SENSE_NOT_READY = $0B
 ;; The disk was switched.
 SENSE_SWITCHED = $0C
 
+.if ROM_VERSION = 0
+;; The count of <DiskLines>.
+DISK_LINES = 2
+.else
 ;; The count of <DiskLines>.
 DISK_LINES = 3
+.endif
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 1
 ;; The bit of <SenseLines> for <SENSE_SWITCHED>.
 SWITCHED_BIT = %00100000
 .endif
@@ -926,8 +949,19 @@ DEFAULT_INTERLEAVE = 4
 ;; <TWO_SIDES>, or 0 for a format of one side.
 FormatSides = $E10F50
 
+.if ROM_VERSION = 0
+;; Two bytes that <CallDrives> clears and <StartMotor> sets. Nothing reads them.
+UnreadTimes = $E10F51
+
+;; What <StartMotor> puts in <UnreadTimes>.
+UNREAD_TIME_1 = 230
+
+;; What <StartMotor> puts in <UnreadTimes>'s second byte.
+UNREAD_TIME_2 = 120
+.else
 ;; $FF for blocks with their tags, or 0.
 TaggedBlocks = $E10F51
+.endif
 
 ;; The drive whose disk would not come out, or bit 7 set for none.
 EjectPending = $E10F56

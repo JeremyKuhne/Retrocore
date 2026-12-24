@@ -174,6 +174,10 @@
     bra NextSpan
 .endproc
 
+.if ROM_VERSION = 0
+.include "QuickDrawOvalLinesRom00.asm"
+.endif
+
 ;; Removes the points that a list has twice, or any even number of times, and keeps one of the others, through
 ;; <DropPairsVector>.
 ;; In: Points = the list, in order, PointCount = the count
@@ -298,10 +302,15 @@
 
     ;; The last point stays.
     LastAlone:
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: <Work> has the last pair's point, not the one that is left.
+.else
     lda PairLine
     sta Work
     lda PairColumn
     sta Work + 2
+.endif
 
     ;; Writes it when there is a gap.
     KeepLast:
@@ -763,7 +772,7 @@
 ;; OpenRgn: from now on lines and frames add to a region, and nothing is drawn.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc OpenRgn
-    jsr StartCall
+    StartQuickDrawCall 0
     jsr FindOpenRegion
     bcs AlreadyOpen
     ldy #PORT_REGION + 2
@@ -810,7 +819,7 @@
     ;; The error of the region's making.
     MakerError = $BA
 
-    jsr StartCall
+    StartQuickDrawCall 4
     jsr FindOpenRegion
 .if ROM_VERSION = 3
     bcs IsOpen
@@ -1130,8 +1139,8 @@
 
 ;; Takes <InsetBy> columns from both ends of each span, or adds them for a negative one.
 ;;
-;; A bug of Apple's in ROM 01: for a span that now meets the last one, its start becomes the end of the last one, not
-;; its end.
+;; A bug of Apple's in ROM 00 and ROM 01: for a span that now meets the last one, its start becomes the end of the last
+;; one, not its end.
 .proc InsetSpans
     lda InsetBy
     bmi Widen
@@ -1572,8 +1581,8 @@ RegionOperations:
 
 ;; The rest of <CombineRegions>: adds the points where the result changes against the line before.
 ;;
-;; A bug of Apple's in ROM 01: the way out for an error calls code that ends with rtl, which takes a byte of the error
-;; for the bank. So an error does not come back.
+;; A bug of Apple's in ROM 00 and ROM 01: the way out for an error calls code that ends with rtl, which takes a byte of
+;; the error for the bank. So an error does not come back.
 ;; Out: A = the error, carry = set for an error
 .proc CombineResult
     lda SpansFree
@@ -1667,7 +1676,7 @@ RegionOperations:
     dec a
     sta PointCount
 
-    ;; Lets go of the memory for the spans. ROM 01 disposes of it, and ROM 03 keeps it for the next time.
+    ;; Lets go of the memory for the spans. ROM 00 and ROM 01 dispose of it, and ROM 03 keeps it for the next time.
     DropSpans:
 .if ROM_VERSION = 3
     ldx #RegionWorkHandle
@@ -1767,7 +1776,7 @@ RegionOperations:
 ;; SectRgn: finds the pixels that two regions share.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc SectRgn
-    jsr StartCall
+    StartQuickDrawCall 12
     lda #REGION_SECT
     jmp OperateOnRegions
 .endproc
@@ -1775,7 +1784,7 @@ RegionOperations:
 ;; UnionRgn: finds the pixels that one of two regions has.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc UnionRgn
-    jsr StartCall
+    StartQuickDrawCall 12
     lda #REGION_UNION
     jmp OperateOnRegions
 .endproc
@@ -1783,7 +1792,7 @@ RegionOperations:
 ;; DiffRgn: finds the pixels of a region that another one does not have.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc DiffRgn
-    jsr StartCall
+    StartQuickDrawCall 12
     lda #REGION_DIFF
     jmp OperateOnRegions
 .endproc
@@ -1791,7 +1800,7 @@ RegionOperations:
 ;; XorRgn: finds the pixels that only one of two regions has.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc XorRgn
-    jsr StartCall
+    StartQuickDrawCall 12
     lda #REGION_XOR
     jmp OperateOnRegions
 .endproc
@@ -1875,12 +1884,12 @@ RegionOperations:
     sta RegionA
     lda First + 2,s
     sta RegionA + 2
-    jsr LockRegionA
+    LockA
     lda Second,s
     sta RegionB
     lda Second + 2,s
     sta RegionB + 2
-    jsr LockRegionB
+    LockB
     lda #REGION_DIFF
     cmp Operation
     bcc MayBeEmpty
@@ -1987,7 +1996,7 @@ RegionOperations:
     sta RegionA
     lda Result + 2,s
     sta RegionA + 2
-    jsr LockRegionA
+    LockA
     jsl PointsToRegionVector
     lda PointsHandle + 2
     pha
@@ -2061,7 +2070,14 @@ RegionOperations:
     ;; The distance to the right and to the left.
     AcrossBy = $B8
 
+.if ROM_VERSION = 0
+    ; A bug of Apple's: <StartCall> is missing, so the system is not busy meanwhile, and nothing checks that QuickDraw
+    ; II has started.
+    phd
+    tcd
+.else
     jsr StartCall
+.endif
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -2104,7 +2120,11 @@ RegionOperations:
     Finish:
     ldx #RegionA
     jsr UnlockRegion
+.if ROM_VERSION = 0
+    jmp Return8::PullPage
+.else
     jmp ReturnBusy8::PullPage
+.endif
 
     ;; Gives the error. Nothing comes here.
     Failed:
@@ -2112,7 +2132,11 @@ RegionOperations:
     ldx #RegionA
     jsr UnlockRegion
     plx
+.if ROM_VERSION = 0
+    jmp Return8::PullPageWithError
+.else
     jmp ReturnBusy8::PullPageWithError
+.endif
 
     ;; Moves the sides across, and with the lines and columns exchanged down.
     HasLines:
@@ -2183,7 +2207,11 @@ RegionOperations:
     DisposeFailed:
     tax
     ply
+.if ROM_VERSION = 0
+    jmp Return8::PullPageWithError
+.else
     jmp ReturnBusy8::PullPageWithError
+.endif
 
     ;; Exchanges the lines and columns.
     HasPoints:
@@ -2245,7 +2273,11 @@ RegionOperations:
     GiveError:
     plx
     ply
+.if ROM_VERSION = 0
+    jmp Return8::PullPageWithError
+.else
     jmp ReturnBusy8::PullPageWithError
+.endif
 
     ;; Gives the error, and ends the call.
     RegionFailed:
@@ -2260,13 +2292,21 @@ RegionOperations:
     jsl ToolDispatcher
     plx
     ply
+.if ROM_VERSION = 0
+    jmp Return8::PullPageWithError
+.else
     jmp ReturnBusy8::PullPageWithError
+.endif
 
     ;; Gives the error, and ends the call.
     LastFailed:
     tax
     ply
+.if ROM_VERSION = 0
+    jmp Return8::PullPageWithError
+.else
     jmp ReturnBusy8::PullPageWithError
+.endif
 .endproc
 
 ;; OffsetRgn: moves a region.
@@ -2287,7 +2327,14 @@ RegionOperations:
     ;; The distance to the right.
     AcrossBy = $B8
 
+.if ROM_VERSION = 0
+    ; A bug of Apple's: <StartCall> is missing, so the system is not busy meanwhile, and nothing checks that QuickDraw
+    ; II has started.
+    phd
+    tcd
+.else
     jsr StartCall
+.endif
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -2361,5 +2408,9 @@ RegionOperations:
     Finish:
     ldx #RegionA
     jsr UnlockRegion
+.if ROM_VERSION = 0
+    jmp Return8::PullPage
+.else
     jmp ReturnBusy8::PullPage
+.endif
 .endproc

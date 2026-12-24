@@ -14,7 +14,15 @@
 
     ;; Is there such a kind?
     CheckKind:
+.if ROM_VERSION = 0
+    php
+    sei
+
+    ; A bug of Apple's: with a bad kind the flags stay on the stack, so the return goes wrong.
+    lda 14,s
+.else
     lda 13,s
+.endif
     cmp #EVENT_KINDS
     bcc CheckMask
     ldx #ERROR_BAD_EVENT
@@ -22,13 +30,19 @@
 
     ;; Does the mask let it through?
     CheckMask:
+.if ROM_VERSION != 0
     php
     sei
+.endif
     asl a
     tax
     lda FIRMWARE_BANK + EventBits,x
     and EventMask
+.if ROM_VERSION = 0
+    bne FindEntry
+.else
     bne CheckRepeat
+.endif
 
     ;; It does not go in the queue.
     Refuse:
@@ -37,12 +51,14 @@
     plp
     jmp Return6::PullPage
 
+.if ROM_VERSION != 0
     ;; A repeated key only goes into an empty queue, or in ROM 03 into one with no more events than the limit.
     CheckRepeat:
     lda 14,s
     cmp #EVENT_AUTO_KEY
     bne FindEntry
     lda FirstEntry
+.endif
 .if ROM_VERSION = 3
     beq FindEntry
     jsr LockQueue
@@ -58,7 +74,7 @@
     cpx AutoKeyLimit
     bcs Refuse
     bra HaveQueue
-.else
+.elseif ROM_VERSION = 1
     bne Refuse
 .endif
 

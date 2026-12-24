@@ -21,6 +21,10 @@ public sealed class SheetPicture
     private readonly int _stride;
     private readonly byte[] _dots;
     private readonly byte[] _ink;
+
+    // For a sheet in other inks than black, each ink's own dots and the color of each place.
+    private readonly byte[]?[] _inkDots = new byte[]?[PrinterInks.Kinds];
+    private uint[] _colors = [];
     private PrintedSheet? _sheet;
     private int _drawn;
 
@@ -57,6 +61,11 @@ public sealed class SheetPicture
     public ReadOnlySpan<byte> Ink => _ink;
 
     /// <summary>
+    ///  Gets the color of each place's ink, red, green and blue from bit 16 down, or nothing while all of it is black.
+    /// </summary>
+    public ReadOnlySpan<uint> Colors => _colors;
+
+    /// <summary>
     ///  Draws what was printed since the last time, or all of it for another sheet.
     /// </summary>
     /// <param name="sheet">The sheet, or null for a blank one.</param>
@@ -74,6 +83,8 @@ public sealed class SheetPicture
         {
             Array.Clear(_dots);
             Array.Clear(_ink);
+            Array.Clear(_inkDots);
+            _colors = [];
         }
 
         ReadOnlySpan<PrinterStrike> strikes = sheet is null ? [] : sheet.StrikesFrom(_drawn);
@@ -85,7 +96,15 @@ public sealed class SheetPicture
                 continue;
             }
 
+            if (strike.Ink != PrinterInk.Black && _colors.Length == 0)
+            {
+                // Everything so far is black.
+                _colors = new uint[Width * Height];
+                _inkDots[^1] = [.. _dots];
+            }
+
             PrintedSheet.Stamp(_dots, _stride, _format, strike, left: 0, top: 0);
+            if (_colors.Length != 0) { StampInks(strike); }
             int top = strike.Row + (BitOperations.TrailingZeroCount(strike.Pins) * _format.PinRows);
             int bottom = strike.Row + (BitOperations.Log2(strike.Pins) * _format.PinRows) + _format.Dot.Count - 1;
             first = Math.Min(first, Math.Max(0, top / CellSize));
@@ -95,6 +114,47 @@ public sealed class SheetPicture
         _drawn += strikes.Length;
         for (int row = first; row <= last; row++) { Weigh(row); }
         return isCleared ? (0, Height) : first <= last ? (first, last - first + 1) : (0, 0);
+    }
+
+    private void StampInks(PrinterStrike strike)
+    {
+        for (int kind = 0; kind < PrinterInks.Kinds; kind++)
+        {
+            if (((int)strike.Ink >> kind & 1) != 0)
+            {
+                byte[] dots = _inkDots[kind] ??= new byte[_dots.Length];
+                PrintedSheet.Stamp(dots, _stride, _format, strike, left: 0, top: 0);
+            }
+        }
+    }
+
+    // Gets the middle of the colors of a place's dots.
+    private uint Blend(int row, int column)
+    {
+        (int red, int green, int blue, int count) = (0, 0, 0, 0);
+        int at = (row * CellSize * _stride) + (column >> 1);
+        for (int line = 0; line < CellSize; line++, at += _stride)
+        {
+            for (int bit = (column & 1) == 0 ? 7 : 3, end = bit - CellSize; bit > end; bit--)
+            {
+                int inks = 0;
+                for (int kind = 0; kind < PrinterInks.Kinds; kind++)
+                {
+                    if (_inkDots[kind] is { } dots) { inks |= (dots[at] >> bit & 1) << kind; }
+                }
+
+                if (inks != 0)
+                {
+                    (byte r, byte g, byte b) = PrinterInks.Color((PrinterInk)inks);
+                    red += r;
+                    green += g;
+                    blue += b;
+                    count++;
+                }
+            }
+        }
+
+        return count == 0 ? 0 : (uint)(((red / count) << 16) | ((green / count) << 8) | (blue / count));
     }
 
     // Counts the ink on a row of places.
@@ -110,6 +170,7 @@ public sealed class SheetPicture
             }
 
             _ink[(row * Width) + column] = (byte)(count * byte.MaxValue / (CellSize * CellSize));
+            if (_colors.Length != 0) { _colors[(row * Width) + column] = count == 0 ? 0 : Blend(row, column); }
         }
     }
 }

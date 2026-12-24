@@ -288,6 +288,7 @@ StepDown = GoDown
     rts
 .endproc
 
+.if ROM_VERSION != 0
 ;; Gives the marker below which to compact or to purge for a block.
 ;; In: BlockAttributes, BlockAddress = as for <FindRoom>
 ;; Out: X = the offset of the marker from <UsedList>: <Bank0Marker> or <Bank1Marker> for a block that must be in bank 0
@@ -312,6 +313,7 @@ StepDown = GoDown
     ldx #Bank0Marker - UsedList
     rts
 .endproc
+.endif
 
 ;; Looks whether a block fits in the gap between two others, by its attributes.
 ;; In: GapStart, GapEnd = the gap

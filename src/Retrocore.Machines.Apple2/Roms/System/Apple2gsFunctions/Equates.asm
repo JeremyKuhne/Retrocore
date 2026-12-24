@@ -360,11 +360,21 @@ PrintHexByte = $FDDA
 ;; Inherit: <Apple2gsMonitor:CharacterOut>
 CharacterOut = $FDED
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsMonitor:ResetScreenAndHooks>
+ResetScreenAndHooks = $FE44
+.else
 ;; Inherit: <Apple2gsMonitor:ResetScreenAndHooks>
 ResetScreenAndHooks = $FE43
+.endif
 
+.if ROM_VERSION = 0
+;; Inherit: <Apple2gsMonitor:Commands::ToggleText>
+ToggleText = $FE4F
+.else
 ;; Inherit: <Apple2gsMonitor:Commands::ToggleText>
 ToggleText = $FE4E
+.endif
 
 ;; Inherit: <Apple2gsMonitor:SetPcFromA1>
 SetPcFromA1 = $FE62
@@ -555,6 +565,9 @@ PrepareNetwork = $1C00
 .if ROM_VERSION = 3
 ;; Inherit: <Apple2gsSmartPort:StartDiskPort>
 StartDiskPort = $5600
+.elseif ROM_VERSION = 0
+;; Inherit: <Apple2gsSmartPort:StartDiskPort>
+StartDiskPort = $5900
 .else
 ;; Inherit: <Apple2gsSmartPort:StartDiskPort>
 StartDiskPort = $6540
@@ -565,13 +578,20 @@ StartDiskPort = $6540
 ;; Inherit: <Apple2gsFirmware:StartBlink>
 StartBlink = $C3EA
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 0
+;; Asks the ADB microcontroller for the character sets and keyboard layouts that it has, for the settings' lists, and
+;; gives it the settings.
+SendAdbSettings = $85D5
+.elseif ROM_VERSION = 1
 ;; Asks the ADB microcontroller for the character sets and keyboard layouts that it has, for the settings' lists, and
 ;; gives it the settings.
 SendAdbSettings = $85CB
 .endif
 
-.if ROM_VERSION != 3
+.if ROM_VERSION = 0
+;; Synchronizes with the ADB microcontroller and gives it the settings, or shows a fatal error.
+ResetAdb = $850B
+.elseif ROM_VERSION = 1
 ;; Synchronizes with the ADB microcontroller and gives it the settings, or shows a fatal error.
 ResetAdb = $84FC
 .endif
@@ -634,12 +654,18 @@ MESSAGE_FATAL_ERROR = $0C
 .if ROM_VERSION = 3
 ;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
 MESSAGE_WELCOME = $F2
-.else
+.elseif ROM_VERSION = 1
 ;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
 MESSAGE_WELCOME = $FD
 .endif
 
-.if ROM_VERSION = 3
+.if ROM_VERSION = 0
+;; The message with the names of the people who made the firmware and the tools: <FirmwareCredits>.
+MESSAGE_CREDITS = $FD
+
+;; The message with the names of the people who made the hardware: <HardwareCredits>.
+MESSAGE_HARDWARE_CREDITS = $FE
+.elseif ROM_VERSION = 3
 ;; The message with the names of the people who made the machine: <Credits>.
 MESSAGE_CREDITS = $F3
 
@@ -653,7 +679,7 @@ MESSAGE_CREDITS = $FE
 .if ROM_VERSION = 3
 ;; The first message that <Apple2gsFunctions:ShowCopyright> prints, the machine's name.
 MESSAGE_STARTUP = $F5
-.else
+.elseif ROM_VERSION = 1
 ;; The first message that <Apple2gsFunctions:ShowCopyright> prints, the machine's name.
 MESSAGE_STARTUP = $FF
 .endif
@@ -661,7 +687,7 @@ MESSAGE_STARTUP = $FF
 .if ROM_VERSION = 3
 ;; The last message that <Apple2gsFunctions:ShowCopyright> prints, before the ROM's version.
 MESSAGE_ROM_VERSION = $FA
-.else
+.elseif ROM_VERSION = 1
 ;; The last message that <Apple2gsFunctions:ShowCopyright> prints, before the ROM's version.
 MESSAGE_ROM_VERSION = $0104
 .endif
@@ -736,7 +762,7 @@ HEARTBEAT_SIGNATURE = $A55A
 
 ; The vectors in bank $E1, a jump each.
 
-;; The first vector that <InitVectors> copies from <VectorTable1>: the interrupt manager's.
+;; The first vector that <Apple2gsFunctions:InitVectors> copies from <VectorTable1>: the interrupt manager's.
 ;; Also: INTMGRV (IIGSFR87)
 InterruptVectors = $E10010
 
@@ -752,7 +778,7 @@ AbortVector = $E10018
 ;; Also: SYSDMGRV (IIGSFR87)
 SystemDeathVector = $E1001C
 
-;; The first vector that <InitVectors> starts as <Apple2gsFunctions:DefaultVector>: <NetworkVector>.
+;; The first vector that <Apple2gsFunctions:InitVectors> starts as <Apple2gsFunctions:DefaultVector>: <NetworkVector>.
 DefaultVectors = $E10020
 
 ;; The vector of the AppleTalk network's interrupt. The Firmware Reference calls it IRQ.APTALK.
@@ -837,10 +863,10 @@ TraceVector = $E10074
 ;; Also: STEPVECTOR (IIGSFR87)
 StepVector = $E10078
 
-;; The vector to <FindRomTools>.
+;; The vector to `FindRomTools`, for a ROM card with tools. ROM 00 does not look for one.
 RomToolsVector = $E1007C
 
-;; The first vector that <InitVectors> copies from <VectorTable2>: the write to the battery-powered
+;; The first vector that <Apple2gsFunctions:InitVectors> copies from <VectorTable2>: the write to the battery-powered
 ;; memory.
 ;; Also: TOWRITEBR (IIGSFR87)
 FirmwareVectors = $E10080
@@ -855,14 +881,14 @@ ApplySettingsVector = $E10094
 ;; Also: TOPRINTMSG8 (IIGSFR87)
 PrintMessageVector = $E10098
 
-;; The first byte after the vectors, which <InitVectors> clears up to <MessagePointer>.
+;; The first byte after the vectors, which <Apple2gsFunctions:InitVectors> clears up to <MessagePointer>.
 FreeVectors = $E100A8
 
 ;; The address of the table of messages, three bytes.
 ;; Also: MSGPOINTER (IIGSFR87)
 MessagePointer = $E100C0
 
-;; The offset of the last vector that <InitVectors> starts as <Apple2gsFunctions:DefaultVector>.
+;; The offset of the last vector that <Apple2gsFunctions:InitVectors> starts as <Apple2gsFunctions:DefaultVector>.
 LAST_DEFAULT_VECTOR = $5C
 
 ; The firmware's memory in bank $E1.
@@ -885,7 +911,8 @@ InterruptDepth = $E100CB
 ;; What the interrupt handler read from the sound chip's <SOUND_CHIP_INTERRUPT>.
 SoundInterruptSeen = $E100CC
 
-;; A byte that <InitVectors> clears.
+;; A byte that <Apple2gsFunctions:InitVectors> clears. In ROM 00 it is not 0 without a sound chip, and the interrupt
+;; handler looks at it.
 FirmwareFlagD6 = $E100D6
 
 ;; Not 0 when the user's handler gets every vertical blanking interrupt: the mouse firmware sets it, with the mode bit
@@ -953,8 +980,8 @@ BreakSlot = $E1011B
 KeptSecondStack = $E1011C
 .endif
 
-;; The Toolbox's text of the time, for <PrintTime>: over the registers above, so that ROM 01's <Resume> no longer
-;; has the program's stack pointer.
+;; The Toolbox's text of the time, for <PrintTime>: over the registers above, so that ROM 00's and ROM 01's <Resume> no
+;; longer has the program's stack pointer.
 TimeText = BreakAccumulator
 
 ; The Monitor's registers, which its commands show and set.
@@ -988,7 +1015,7 @@ SavedDataBank = $E1012B
 ;; K, the program bank.
 SavedProgramBank = $E1012C
 
-;; M: the state register. ROM 01's <Go> and <Resume> take the language card's bank from L instead.
+;; M: the state register. ROM 00's and ROM 01's <Go> and <Resume> take the language card's bank from L instead.
 SavedMachine = $E1012D
 
 ;; Q: the shadow register, with the speed's fast bit in bit 7.
@@ -1047,8 +1074,9 @@ NumberHigh = $E10140
 NumberDigits = $E10142
 
 ;; Whether the next `PR#` or `IN#` starts the printer port with the Control Panel's settings: 0 for yes. The serial
-;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it, in ROM 01 when
-;; Return keeps its settings and in ROM 03 with each change, and <Apple2gsFunctions:ResetMemory> clears it and the next.
+;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it, in ROM 00 and ROM 01
+;; when Return keeps its settings and in ROM 03 with each change, and <Apple2gsFunctions:ResetMemory> clears it and the
+;; next.
 PrinterPortFlag = $E10143
 
 ;; The modem port's, as <PrinterPortFlag>.

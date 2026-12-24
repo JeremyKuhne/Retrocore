@@ -8,8 +8,7 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  What Okidata's Microline printers have in common: the parallel port, the head, the block graphics and the paper.
-///  Their pages go into a file of a form that <see cref="PrinterJob"/> has.
+///  What Okidata's Microline printers have in common: the head, the block graphics and the paper.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,7 +26,7 @@ namespace Retrocore.Machines.Chips;
 ///   told to.
 ///  </para>
 /// </remarks>
-public abstract partial class MicrolinePrinter : IParallelPrinter, IPagePrinter
+public abstract partial class MicrolinePrinter : ParallelPagePrinter
 {
     /// <summary>
     ///  How far apart lines are at first: 1/6 inch.
@@ -59,30 +58,14 @@ public abstract partial class MicrolinePrinter : IParallelPrinter, IPagePrinter
     /// </summary>
     private protected const int MicrosecondsPerSecond = 1_000_000;
 
-    // The acknowledge pulse lasts 5 us, the shortest that the manuals have.
-    private const int AcknowledgesPerSecond = 200_000;
-
-    private readonly long _ticksPerSecond;
-    private readonly PrinterPaper _paper;
-    private readonly PrinterJob? _job;
-
     // The pins that strike at each column of the paper's grid, those of characters and those of graphics.
     private readonly ushort[] _characterPins;
     private readonly ushort[] _graphicPins;
 
-    private PrinterLines _lines = PrinterLines.Selected;
-    private long _now;
-    private long _busyUntil;
-    private long _printsUntil;
-    private long _acknowledgedUntil;
-
-    // Whether the paper has moved last, and not the head.
-    private bool _hasFed;
-
     /// <summary>
     ///  Creates the printer, with its paper loaded.
     /// </summary>
-    /// <param name="ticksPerSecond">How many of <see cref="Advance"/>'s ticks a second has.</param>
+    /// <param name="ticksPerSecond">How many of <see cref="ParallelPagePrinter.Advance"/>'s ticks a second has.</param>
     /// <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
     /// <param name="id">The device's identifier.</param>
     /// <param name="name">What the device is called.</param>
@@ -101,169 +84,27 @@ public abstract partial class MicrolinePrinter : IParallelPrinter, IPagePrinter
         int lineTenths,
         PrinterFont font,
         Action<PrintedSheet>? takeSheet)
+        : base(
+            ticksPerSecond,
+            controller,
+            id,
+            name,
+            $"{name} dot matrix printer",
+            [font],
+            paper,
+            MicrolinePaper.Start,
+            pins,
+            takeSheet)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerSecond, 1);
-        _ticksPerSecond = ticksPerSecond;
         _characterPins = new ushort[lineTenths * MicrolinePaper.ColumnsPerInch / 10];
         _graphicPins = new ushort[_characterPins.Length];
-        Device = new(
-            id,
-            DeviceKind.Printer,
-            new DeviceInfo
-            {
-                Name = name,
-                Description = $"{name} dot matrix printer",
-                Controller = controller,
-                SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
-            });
-
-        if (takeSheet is null)
-        {
-            _job = new(Device, [font], this, CreateAnother);
-            Device.Job = _job;
-            takeSheet = _job.Add;
-        }
-
-        _paper = new(paper, MicrolinePaper.Start, pins, takeSheet);
     }
-
-    /// <inheritdoc/>
-    public OutputDevice Device { get; }
 
     /// <summary>
     ///  Gets whether the printer feeds the paper after each carriage return: its switch for that, or the cable's
     ///  <c>AUTO FEED XT</c>, for a computer that doesn't send line feeds.
     /// </summary>
     public bool FeedsAfterReturn { get; init; }
-
-    /// <inheritdoc/>
-    public bool IsInstant { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether Word documents have every line where it was printed (<see cref="PrinterJob.KeepsLines"/>).
-    /// </summary>
-    public bool KeepsLines
-    {
-        get => _job is { KeepsLines: true };
-        set => _job?.KeepsLines = value;
-    }
-
-    /// <inheritdoc/>
-    public PaperFormat Paper => _paper.Format;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<PrintedSheet?> LoadedSheets => _paper.Sheets;
-
-    /// <inheritdoc/>
-    public long HeadPosition => _paper.PlaceOnSheets;
-
-    /// <inheritdoc/>
-    public PrinterLines Lines
-    {
-        get => _lines;
-        private set
-        {
-            if (_lines != value)
-            {
-                _lines = value;
-                LinesChanged?.Invoke();
-            }
-        }
-    }
-
-    /// <inheritdoc/>
-    public Action? LinesChanged { get; set; }
-
-    /// <summary>
-    ///  Gets how long the printer takes for a character that it only gathers, in microseconds.
-    /// </summary>
-    private protected abstract int CharacterMicroseconds { get; }
-
-    /// <summary>
-    ///  Gets whether the printer takes a line while it prints the one before.
-    /// </summary>
-    private protected abstract bool HasTwoLines { get; }
-
-    /// <summary>
-    ///  Gets whether the printer is on line. When it isn't, it takes characters but only looks for the one that selects
-    ///  it.
-    /// </summary>
-    private protected virtual bool IsSelected => true;
-
-    // The lines that stay as they are while the printer is busy or acknowledges.
-    private PrinterLines Selection => IsSelected ? PrinterLines.Selected : PrinterLines.None;
-
-    /// <inheritdoc/>
-    public void Strobe(byte value)
-    {
-        if ((_lines & PrinterLines.Busy) != 0)
-        {
-            return;
-        }
-
-        _busyUntil = _now;
-        _job?.Add(value);
-        Take(value);
-        _acknowledgedUntil = 0;
-        if (IsInstant) { _busyUntil = _printsUntil = _now; }
-        _busyUntil += Ticks(CharacterMicroseconds);
-        Lines = Selection | PrinterLines.Busy;
-    }
-
-    /// <inheritdoc/>
-    public void Advance(long ticks)
-    {
-        _now += ticks;
-        if ((_lines & PrinterLines.Busy) != 0)
-        {
-            if (_now >= _busyUntil)
-            {
-                _acknowledgedUntil = _now + Math.Max(1, _ticksPerSecond / AcknowledgesPerSecond);
-                Lines = Selection | PrinterLines.Acknowledge;
-            }
-        }
-        else if ((_lines & PrinterLines.Acknowledge) != 0)
-        {
-            if (_now >= _acknowledgedUntil) { Lines = Selection; }
-        }
-        else if (_paper.HasFinishedSheet && _now - Math.Max(_busyUntil, _printsUntil) >= _ticksPerSecond)
-        {
-            _paper.TearOff();
-        }
-    }
-
-    /// <inheritdoc/>
-    public void Print(ReadOnlySpan<byte> characters)
-    {
-        foreach (byte character in characters) { Take(character); }
-    }
-
-    /// <inheritdoc/>
-    public void TakePaper()
-    {
-        FinishPage();
-        _paper.Reload();
-        if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
-    }
-
-    /// <summary>
-    ///  Takes a character or part of a command.
-    /// </summary>
-    /// <param name="value">What the computer sends.</param>
-    private protected abstract void Take(byte value);
-
-    /// <summary>
-    ///  Prints what is gathered of a line, and has the next one be the first of a page.
-    /// </summary>
-    private protected abstract void FinishPage();
-
-    /// <summary>
-    ///  Creates a printer like this one, just turned on, whose sheets go somewhere else.
-    /// </summary>
-    /// <param name="takeSheet">What takes each sheet.</param>
-    /// <returns>The printer, which no computer drives.</returns>
-    private protected abstract IPagePrinter CreateAnother(Action<PrintedSheet> takeSheet);
 
     /// <summary>
     ///  Gets a character.
@@ -296,21 +137,6 @@ public abstract partial class MicrolinePrinter : IParallelPrinter, IPagePrinter
     {
         _paper.Feed(steps);
         WorkFeed(steps);
-    }
-
-    /// <summary>
-    ///  Has the printer be busy for a time, after what it is busy with. A printer with two lines is only busy until it
-    ///  starts with the second, which can be a feed alone: only the first feed after a pass belongs to its line.
-    /// </summary>
-    /// <param name="microseconds">The time.</param>
-    /// <param name="isPass">Whether the head prints, and not the paper moves after it has.</param>
-    private protected void Work(long microseconds, bool isPass)
-    {
-        long start = Math.Max(_now, _printsUntil);
-        _printsUntil = start + Ticks(microseconds);
-        if (!HasTwoLines) { _busyUntil = _printsUntil; }
-        else if (isPass || _hasFed) { _busyUntil = start; }
-        _hasFed = !isPass;
     }
 
     /// <summary>
@@ -426,6 +252,4 @@ public abstract partial class MicrolinePrinter : IParallelPrinter, IPagePrinter
         Array.Clear(_graphicPins);
         Array.Clear(_characterPins);
     }
-
-    private long Ticks(long microseconds) => microseconds * _ticksPerSecond / MicrosecondsPerSecond;
 }

@@ -2,6 +2,7 @@
 ;; The Monitor's registers, $A2A3-$A4E5: the T, S and "=" commands, and the registers shown after a BRK and by
 ;; Control-E.
 
+.if ROM_VERSION != 0
 ;; Installs the Monitor's desk accessories again when they were, for code that starts the Desk Manager again. ROM 03
 ;; also does so when `SettingAccessories` is not 0.
 .proc ReinstallAccessories
@@ -54,6 +55,7 @@
     Done:
     rts
 .endproc
+.endif
 
 .if ROM_VERSION = 3
 .include "Stepping.asm"
@@ -394,13 +396,14 @@ DECIMAL_LENGTH = 16
 ;; It takes the screen back from Pascal, copies what the interrupt handler saved into the Monitor's registers, prints
 ;; the instruction, and goes on in <ShowRegisters>.
 .proc ShowBreak
-    ; Pascal's 80 columns: the firmware starts again for BASIC, with the text saved around it.
+    ; Pascal's 80 columns: the firmware starts again for BASIC, with the text saved around it after ROM 00.
     lda EightyColumns::Mode
     bpl CopyRegisters
     cmp #MODE_INACTIVE
     beq CopyRegisters
     bit Columns80State
     bpl Turn80Off
+.if ROM_VERSION != 0
     rep #%00110000
     .a16
     .i16
@@ -409,8 +412,10 @@ DECIMAL_LENGTH = 16
     sep #%00110000
     .a8
     .i8
+.endif
     lda #KEY_RETURN | $80
     jsr CallSlot3
+.if ROM_VERSION != 0
     jsr SaveScreenHoles
     rep #%00110000
     .a16
@@ -421,6 +426,7 @@ DECIMAL_LENGTH = 16
     .a8
     .i8
     jsr RestoreScreenHoles
+.endif
     bra CopyRegisters
 
     ;; Pascal's 40 columns: the firmware goes off.
@@ -561,8 +567,8 @@ REGISTERS_SHOWN = 14
 ;; The first register shown as one digit: L, then the flags.
 FIRST_DIGIT_REGISTER = 10
 
-;; Shows the saved registers (function $A5), for <Apple2gsMonitor:ShowRegisters>: each one's name, "=" and
-;; value, on a new line.
+;; Shows the saved registers (function $A5, or $92 in ROM 00), for <Apple2gsMonitor:ShowRegisters>: each one's name, "="
+;; and value, on a new line.
 .proc ShowRegisters
     jsr CallReturn
     ldx #0

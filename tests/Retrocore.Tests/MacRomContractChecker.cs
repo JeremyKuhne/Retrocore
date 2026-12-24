@@ -132,6 +132,8 @@ internal sealed class MacRomContractChecker
 
         // The processor has 24 lines for an address, and a handle's flags can be in the high byte.
         uint address = _machine.Processor.Registers.ProgramCounter & 0xFF_FFFF;
+        bool isEntry = _entries.TryGetValue(address, out string? routine);
+        if (!isEntry && (_running.Count == 0 || _running[^1].Return != address)) { return; }
         uint[] registers = Registers(_machine);
 
         // One routine can go on into the next, and then both return.
@@ -149,7 +151,7 @@ internal sealed class MacRomContractChecker
             }
         }
 
-        if (!_entries.TryGetValue(address, out string? routine)) { return; }
+        if (routine is null) { return; }
         uint through = registers[8 + _routines[routine]];
         uint target = through;
         if (_routines[routine] == 7)

@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace Retrocore.Desktop;
 
@@ -19,6 +20,8 @@ internal static class Options
     ///  The drop-downs' and sliders' width, the same in every row so the column lines up.
     /// </summary>
     internal const double Width = 200;
+
+    private const double LabelWidth = 90;
 
     /// <summary>
     ///  Makes a drop-down.
@@ -64,10 +67,58 @@ internal static class Options
         Grid.SetColumn(control, 1);
         return new Grid
         {
-            ColumnDefinitions = [new ColumnDefinition(new GridLength(90)), new ColumnDefinition(GridLength.Star)],
+            ColumnDefinitions = [new ColumnDefinition(new GridLength(LabelWidth)), new ColumnDefinition(GridLength.Star)],
             Margin = new Thickness(20, 3, 12, 3),
             MinHeight = 26,
             Children = { label, control },
         };
     }
+
+    /// <summary>
+    ///  Makes a line of small text under a row's control, about it.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The line.</returns>
+    internal static TextBlock Hint(string text) => Small(text, new Thickness(20 + LabelWidth, 0, 12, 4), Width);
+
+    /// <summary>
+    ///  Makes a sentence or two on what a section's settings are for.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text, wrapped so the pane is no wider for it.</returns>
+    internal static TextBlock Note(string text) => Small(text, new Thickness(20, 2, 12, 4), LabelWidth + Width);
+
+    /// <summary>
+    ///  Gets a folder's path, cut in the middle where it is long, so the pane is no wider for it: its start, and as much
+    ///  of its end as fits. A network path's start is its server and share.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path, as <c>C:\Users\...\Documents\Retrocore</c>.</returns>
+    internal static string Shorten(string path)
+    {
+        const int Longest = 44;
+        if (path.Length <= Longest) { return path; }
+        char separator = Path.DirectorySeparatorChar;
+        string[] parts = path.Split(separator);
+        int start = path.StartsWith(@"\\", StringComparison.Ordinal) ? 4 : 2;
+        for (int kept = 2; kept > 0 && parts.Length > kept + start; kept--)
+        {
+            string cut = string.Join(separator, [.. parts[..start], "...", .. parts[^kept..]]);
+            if (cut.Length <= Longest) { return cut; }
+        }
+
+        return $"...{path[^(Longest - 3)..]}";
+    }
+
+    private static TextBlock Small(string text, Thickness margin, double width) => new TextBlock
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        FontSize = 12,
+        Opacity = 0.7,
+        MaxWidth = width,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = margin,
+    }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 }

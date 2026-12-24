@@ -2,7 +2,7 @@
 ;; Regions: their calls, their drawing, and their masks ($424A-$523A). A region has its size, its rectangle, and the
 ;; lines where it changes, each with the columns where it changes from the line above.
 
-.if ROM_VERSION = 3
+.if ROM_VERSION != 1
 ;; The addresses of the screen's lines in its bank, for <GetAddress> and the cursor.
 ScreenLines:
     .repeat SCREEN_LINES, line
@@ -10,6 +10,9 @@ ScreenLines:
     .endrepeat
 .endif
 
+.if ROM_VERSION = 0
+.include "QuickDrawRegionDrawingRom00.asm"
+.else
 ;; FrameRgn: draws the frame of a region with the pen, inside of the region.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc FrameRgn
@@ -285,6 +288,7 @@ ScreenLines:
     plb
     rtl
 .endproc
+.endif
 
 ;; Copies the rectangle of the third region to <DrawTop>.
 .proc ReadRegionBounds
@@ -310,7 +314,26 @@ ScreenLines:
     ;; The handle of the region.
     NewRegion = $09
 
-    jsr StartCall
+    StartQuickDrawCall 0
+.if ROM_VERSION = 0
+    PushRoom
+    pea 0
+    pea REGION_RECTANGLE_SIZE
+    pei (QuickDrawOwner)
+    pea 0
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcs NoMemory
+    pla
+    sta RegionA
+
+    ; The handle's high word is still on the stack.
+    sta NewRegion + 2,s
+    pla
+    sta RegionA + 2
+.else
     lda #REGION_RECTANGLE_SIZE
     ldx QuickDrawOwner
     ldy #0
@@ -321,13 +344,23 @@ ScreenLines:
     txa
     sta NewRegion,s
     tya
+.endif
     sta NewRegion + 2,s
     jsr LockRegionA
     lda #REGION_RECTANGLE_SIZE
     sta [RegionAData]
     jsr ClearRegionBounds
     jsr UnlockRegionA
+.if ROM_VERSION = 0
+    jmp ReturnBusy0::PullPage
+
+    ;; There is no memory for it.
+    NoMemory:
+    plx
+    plx
+.else
     lda #0
+.endif
 
     ;; Ends the call.
     Finish:
@@ -341,7 +374,7 @@ ScreenLines:
     ;; The handle of the region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Region,s
     tax
     lda Region + 2,s
@@ -359,7 +392,7 @@ ScreenLines:
     ;; The handle of the region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -416,7 +449,7 @@ ScreenLines:
     ;; The handle of the region.
     Region = $11
 
-    jsr StartCall
+    StartQuickDrawCall 12
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -487,7 +520,7 @@ ScreenLines:
     ;; The handle of the region.
     Region = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -534,7 +567,7 @@ ScreenLines:
     ;; The handle of the region.
     SourceRegion = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda SourceRegion,s
     sta RegionA
     lda SourceRegion + 2,s
@@ -614,7 +647,7 @@ ScreenLines:
     ;; $FFFF when they are, or 0.
     AreEqual = $11
 
-    jsr StartCall
+    StartQuickDrawCall 8
     lda Second,s
     sta RegionA
     lda Second + 2,s
@@ -664,7 +697,7 @@ ScreenLines:
     ;; $FFFF when it is, or 0.
     IsEmpty = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Region,s
     sta RegionA
     lda Region + 2,s
@@ -957,12 +990,30 @@ ScreenLines:
 .proc NewRegionMemory
     pha
     phx
+.if ROM_VERSION = 0
+    PushRoom
+    pea 0
+    pha
+    pei (QuickDrawOwner)
+    pea 0
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    ply
+    sty Work
+    ply
+    sty Work + 2
+.else
     ldx QuickDrawOwner
     ldy #0
     jsr MakeHandle
+.endif
     bcs Failed
+.if ROM_VERSION != 0
     stx Work
     sty Work + 2
+.endif
     plx
     sty 2,x
     ldy Work
@@ -1019,15 +1070,19 @@ ScreenLines:
 .proc UnlockAllRegions
     jsr UnlockRegionC
 
-    ;; Unlocks the port's two regions and the memory, through <UnlockPortRegionsVector> and in
-    ;; ROM 01 <UnlockClippingRegionsVector>.
+    ;; Unlocks the port's two regions and the memory, through <UnlockPortRegionsVector>, and in ROM 00 and ROM 01
+    ;; through <UnlockClippingRegionsVector> too.
     PortRegions:
     jsr UnlockRegionB
 
     ;; Unlocks the clipping region and the memory, through <UnlockClipRegionVector>.
     ClipRegion:
     jsr UnlockRegionA
+.if ROM_VERSION = 0
+    jsl UnlockMasksVector
+.else
     jsl FIRMWARE_BANK + UnlockMasks
+.endif
     rtl
 .endproc
 

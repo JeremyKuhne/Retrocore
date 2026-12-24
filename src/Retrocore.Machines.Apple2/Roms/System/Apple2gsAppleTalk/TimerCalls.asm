@@ -301,9 +301,13 @@
     .a16
     .i16
     jsl l:FIRMWARE_BANK + StartLink
+.if ROM_VERSION = 0
+    rep #%00110000
+.else
     tax
     bne Return
     inc ProtocolsStarted
+.endif
     jsr StartDatagrams
     jsr FreeAllTransactions
 

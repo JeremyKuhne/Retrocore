@@ -117,7 +117,7 @@ SOUND_CONTROL_BITS = %11110000
 ;; The volume that <SoundControl> gets for the test.
 TEST_VOLUME = 4
 
-;; The volume that <TestSoundInterrupts> leaves in <SoundControl>. <SoundTest> then sets <TEST_VOLUME> again.
+;; The volume that `TestSoundInterrupts` leaves in <SoundControl>. `SoundTest` then sets <TEST_VOLUME> again.
 NORMAL_VOLUME = 8
 
 ;; Inherit: <Apple2gsFunctions:SoundData>
@@ -304,6 +304,11 @@ TestPattern = $07
 
 ;; The place of the third byte: 2, 1 and 0.
 ThirdPlace = $09
+
+.if ROM_VERSION = 0
+;; Which of <AddressTestBanks> <AddressTest> has.
+BankIndex = $0A
+.endif
 
 ;; <TestRange>'s value for the other bytes.
 OtherPattern = $0B
@@ -568,3 +573,8 @@ FAST_COUNT = $19
 
 ;; The count at the slow speed, which can be one more.
 SLOW_COUNT = $0C
+
+.if ROM_VERSION = 0
+;; <TestMask> for a burn-in with Open Apple down: all but <ClockTest> and <BatteryTest>.
+BURN_IN_FIRST_TESTS = $FF3F
+.endif

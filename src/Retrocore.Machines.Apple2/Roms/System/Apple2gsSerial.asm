@@ -20,18 +20,18 @@
 ;; 8-bit registers but where a routine says otherwise, at the fast speed. The source assembles in bank $00, and
 ;; <FIRMWARE_BANK> is in the addresses that need the bank.
 ;;
-;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
-;; ROM 03 has this at $0000-$0F12 and $C100-$C2FF of bank $FF. It has Apple2gsSerial/PortCalls.asm and SendQueue.asm
-;; from $0DFA, where ROM 01 has them in the slots' pages, and Apple2gsSerial/PortChoice.asm after them. ROM 00 has
-;; another version, which this source does not build.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. The address ranges here and at the top of the files are ROM
+;; 01's. ROM 00 has this at $4B00-$58FF and $C100-$C2FF of bank $FF, and ROM 03 at $0000-$0F12 and $C100-$C2FF. ROM 03
+;; has Apple2gsSerial/PortCalls.asm and SendQueue.asm from $0DFA, where the others have them in the slots' pages, and
+;; Apple2gsSerial/PortChoice.asm after them.
 ;;
-;; Maintained by hand. Apple2gsSourceTests checks that both builds assemble byte-identically.
+;; Maintained by hand. Apple2gsSourceTests checks that every build assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest test checks.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The firmware runs in native mode with 8-bit registers.
@@ -55,6 +55,8 @@ ROM_VERSION = 1
 
 .if ROM_VERSION = 3
 .org $0000
+.elseif ROM_VERSION = 0
+.org $4B00
 .else
 .org $4800
 .endif

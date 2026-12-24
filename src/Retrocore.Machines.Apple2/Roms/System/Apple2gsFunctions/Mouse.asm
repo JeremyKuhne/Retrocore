@@ -743,7 +743,11 @@
     Compare:
     tya
     bmi NowNegative
+.if ROM_VERSION = 0
+    bit MouseOldHigh
+.else
     lda MouseOldHigh
+.endif
     bpl CompareBoth
 
     ;; The position's sign changed. Without an overflow in this difference it passed 0, and takes the high limit
@@ -764,11 +768,16 @@
 
     ;; The position is negative now.
     NowNegative:
+.if ROM_VERSION = 0
+    bit MouseOldHigh
+.else
     lda MouseOldHigh
+.endif
     bpl SignChanged
 
     ;; Compares numbers without a sign.
     CompareBoth:
+.if ROM_VERSION != 0
     txy
     beq Load
     ldy #MouseY - MouseX
@@ -776,6 +785,7 @@
     ;; The low byte is still in the other half of A.
     Load:
     lda MouseXHigh,y
+.endif
     rep #%00110000
     .a16
     xba

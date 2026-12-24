@@ -31,7 +31,7 @@ public interface IPagePrinter
     bool IsInstant { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether Word documents have every line where it was printed.
+    ///  Gets or sets whether Word documents have every line where it was printed (<see cref="Documents.PrinterJob.KeepsLines"/>).
     /// </summary>
     bool KeepsLines { get; set; }
 

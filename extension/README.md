@@ -128,9 +128,9 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 00, 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
-`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
@@ -158,8 +158,8 @@ The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROM
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
 menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
-TMS9918 (no bitmap mode) and Equation Calculator in its menu. It needs MAME's `ti99_4` set, has no source to show and
-no TI BASIC debugging, and no project targets it. SHIFT types its symbols and editing keys, so its keyboard has no
+TMS9918 (no bitmap mode) and Equation Calculator in its menu, on MAME's `ti99_4` set or the SDK's build of it. No project
+targets it. SHIFT types its symbols and editing keys, so its keyboard has no
 lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
 bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a `.rpk`
 package or a ROM image, banked when over 8 KB) or with a `.wav` tape
@@ -205,11 +205,11 @@ console, has none. The panel's **Joystick** button makes the numeric keypad joys
 too and a second joystick 2, unless `controllers` is false: the left stick or d-pad, with A, B, X or Y to fire. The TMS
 9900's call stack follows `BL` to the `B` that returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and
 LOAD to the `RTWP` that returns from them. GPL, the byte code in the GROMs that TI BASIC, the title screen and many
-cartridges are written in, has a **GPL** thread of its own beside the TMS 9900's, when the console's ROM is the 99/4A's:
-its PC and status byte, its calls, and the console GROMs' sources, with breakpoints and steps by its lines. The
-interpreter in the console ROM runs it, so stepping it runs the whole machine until its instruction ends. Its memory
-references name the GROMs, as `grom:0x2000`; what GPL works on is in the processor's memory from `>8300`, so its `@$72`
-is the byte at `cpu:$8372`.
+cartridges are written in, has a **GPL** thread of its own beside the TMS 9900's, when the console's ROM is the 99/4A's
+or the 99/4's: its PC and status byte, its calls, and the console GROMs' sources, with breakpoints and steps by its
+lines. The interpreter in the console ROM runs it, so stepping it runs the whole machine until its instruction ends. Its
+memory references name the GROMs, as `grom:0x2000`; what GPL works on is in the processor's memory from `>8300`, so its
+`@$72` is the byte at `cpu:$8372`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
@@ -2202,7 +2202,7 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), or an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), or on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2266,12 +2266,12 @@ Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as th
 `superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
 the others: **Record** names the file for what it sends, and **Send** types into it.
 **Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
-and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+and Record names a `.pdf`, `.docx` or `.txt` file for the pages. Its row opens to its mode, line feeds and
 interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
-**FX-80** or **FX-850**, or an **Okidata Microline 80**, **82A** or **83A**, on it, the file has the pages. Its row opens to its four switches, 2 to 4
+**FX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

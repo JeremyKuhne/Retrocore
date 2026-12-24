@@ -49,7 +49,7 @@ public sealed class DeletedFileTests
             (file.Path, file.Name, file.Type).Should().Be((gone, gone, listed.Type));
 
             // A CP/M file this long has several entries, and a Commodore's type is lost.
-            bool hasDoubt = kind.Id == "commodore" || kind.Id.StartsWith("cpm", StringComparison.Ordinal);
+            bool hasDoubt = kind.Id.StartsWith("commodore", StringComparison.Ordinal) || kind.Id.StartsWith("cpm", StringComparison.Ordinal);
             (file.Doubt is not null).Should().Be(hasDoubt, kind.Id);
             (file.Length ?? listed.Length).Should().Be(listed.Length);
             file.Sectors.Should().Be(before.Map().Sectors.Count(use => use.Files.Contains(gone)));

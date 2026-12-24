@@ -13,4 +13,10 @@ namespace Retrocore.Machines.Devices;
 /// </param>
 /// <param name="Pins">The pins, bit 0 the top one.</param>
 /// <param name="IsPicture">Whether the dots are a picture's, sent as dots, and not a character's.</param>
-public readonly record struct PrinterStrike(int Column, int Row, uint Pins, bool IsPicture = false);
+/// <param name="Ink">The ribbon's inks, more than one when the head strikes the dots through each of them.</param>
+public readonly record struct PrinterStrike(
+    int Column,
+    int Row,
+    uint Pins,
+    bool IsPicture = false,
+    PrinterInk Ink = PrinterInk.Black);

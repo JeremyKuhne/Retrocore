@@ -41,14 +41,24 @@ PortState = $05F8 - HOLE_BASE
 ;; Mode bits 8-15: buffers, handshakes, and what has stopped.
 FlowModes = $0678 - HOLE_BASE
 
+.if ROM_VERSION = 0
+;; Mode bits 0-7: what is done with characters.
+LineModes = $06F8 - HOLE_BASE
+.else
 ;; The characters of a line, 0 for no limit.
 LineLength = $06F8 - HOLE_BASE
+.endif
 
 ;; The characters printed on this line.
 LineColumn = $0778 - HOLE_BASE
 
+.if ROM_VERSION = 0
+;; The characters of a line, 0 for no limit.
+LineLength = $07F8 - HOLE_BASE
+.else
 ;; Mode bits 0-7: what is done with characters.
 LineModes = $07F8 - HOLE_BASE
+.endif
 
 ; <CommandState>'s bits.
 
@@ -84,7 +94,7 @@ STATE_TABS = %00001000
 ;; The call came through BASIC's entries, not Pascal's.
 STATE_BASIC = %00000100
 
-;; Characters with errors are taken as they are. Nothing in the firmware sets it.
+;; Characters with errors are taken as they are, but ROM 00 does not look at it. Nothing in the firmware sets it.
 STATE_KEEP_ERRORS = %00000010
 
 ; <FlowModes>' bits.
@@ -404,8 +414,8 @@ TransmitControl = $E11592 - CHIP_B
 BaudRate = $E11594 - CHIP_B
 
 ;; Bit 7 set when the port's characters go through the network's vectors, not through the serial chip. The slots' own
-;; entries clear it, and ROM 03 sets it again for a port that is AppleTalk's. Slot 7's firmware calls <SerialEntries>
-;; without them.
+;; entries clear it, and ROM 03 sets it again for a port that is AppleTalk's. After ROM 00, slot 7's firmware calls
+;; <SerialEntries> without them.
 NetworkFlag = $E11596 - PORT_BASE
 
 ;; The character that <FLOW_KEPT> says there is.

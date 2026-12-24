@@ -46,6 +46,16 @@ public abstract partial class EpsonPrinter
         public int Pitch { get; init; }
 
         /// <summary>
+        ///  Gets the code that the character was sent as, on a printer that can still change it for another.
+        /// </summary>
+        public byte Code { get; init; }
+
+        /// <summary>
+        ///  Gets the printer's own character for the code there, which one that is defined can be in place of.
+        /// </summary>
+        public EpsonCharacter? Own { get; init; }
+
+        /// <summary>
         ///  Gets whether there is nothing to print but an underline.
         /// </summary>
         public bool IsBlank => Dots == 0 && Character is null or { IsBlank: true };

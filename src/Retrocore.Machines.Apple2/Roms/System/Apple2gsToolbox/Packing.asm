@@ -8,7 +8,7 @@
 ;; call.
 ;;
 ;; It looks for 8 bytes whose halves are equal. Without them at the next four places, it writes the bytes before them.
-;; Out: A = 0, carry = clear
+;; Out: A = 0, or in ROM 00 the stack pointer, carry = clear
 .proc PackBytes
     ;; The next byte to pack.
     Source = $01
@@ -397,8 +397,12 @@
     clc
     adc #Result - 7
     tcs
+.if ROM_VERSION != 0
+
+    ; ROM 00 returns with the stack pointer in A.
     lda #0
     clc
+.endif
     rtl
 .endproc
 
@@ -472,7 +476,7 @@
 ;;
 ;; A bug of Apple's: the check of the room takes a packet of <PACKET_FOURS> for half as long as it is, so it can write
 ;; past the end.
-;; Out: A = 0, carry = clear
+;; Out: A = 0, or in ROM 00 the stack pointer, carry = clear
 .proc UnPackBytes
     ;; The next byte of the packets.
     Packet = $01
@@ -791,7 +795,11 @@
     clc
     adc #Result - 7
     tcs
+.if ROM_VERSION != 0
+
+    ; ROM 00 returns with the stack pointer in A.
     lda #0
     clc
+.endif
     rtl
 .endproc

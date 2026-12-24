@@ -174,7 +174,10 @@ public class MicrolinePrinterTests
         first[0].Column.Should().Be(edge + start);
         first.Should().OnlyContain(text => text.Width == width);
         first[^1].Column.Should().Be(edge + start + ((count - 1) * width));
-        sheet.Text[^1].Should().Be(new PrintedText(edge + start, Top + WideLine, width, 'H', PrintedStyles.None));
+        sheet.Text[^1].Should().Be(new PrintedText(edge + start, Top + WideLine, width, 'H', PrintedStyles.None)
+        {
+            Ink = PrinterInk.Black
+        });
 
         // The dots are where the characters are.
         sheet.Strikes.Where(strike => strike.Row == Top).Min(strike => strike.Column).Should().Be(edge + start);

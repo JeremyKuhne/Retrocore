@@ -334,7 +334,12 @@
     pld
     plb
     plp
+.if ROM_VERSION = 0
+    ; A bug of Apple's: the error should be <ERROR_BAD_PARAMETER>, but this is the Tool Locator's for a missing set.
+    ldx #1
+.else
     ldx #ERROR_BAD_PARAMETER
+.endif
     jmp Return6::WithError
 
     ;; Makes the seconds of the day.

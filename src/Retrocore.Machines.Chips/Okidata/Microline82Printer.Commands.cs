@@ -85,7 +85,7 @@ public sealed partial class Microline82Printer
     }
 
     /// <inheritdoc/>
-    private protected override void FinishPage()
+    private protected override void EndLine()
     {
         PrintGathered();
         _fedSteps = 0;

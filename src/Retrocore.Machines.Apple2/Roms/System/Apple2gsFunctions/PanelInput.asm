@@ -241,7 +241,9 @@ RAM_DISK_LIMIT_BANKS = $80
 
     ; The RAM disk's sizes: counts the units of the expansion memory, and one more for 0.
     phy
+.if ROM_VERSION != 0
     ldy #$FF
+.endif
     rep #%00100000
     .a16
     pea 0
@@ -250,9 +252,13 @@ RAM_DISK_LIMIT_BANKS = $80
     sta Panel::Bytes
     lda Panel::ExpansionRam + 2
     sta Panel::Bytes + 2
+.if ROM_VERSION = 0
+    ldy #0
+.else
     cmp #RAM_DISK_LIMIT_BANKS
     bcs StoreCount
     iny
+.endif
 
     ;; Subtracts a unit.
     NextUnit:
@@ -266,7 +272,7 @@ RAM_DISK_LIMIT_BANKS = $80
     sta Panel::Bytes + 2
     bcs NextUnit
 
-    ;; Stores the count, or 255 for 8 MB and more.
+    ;; Stores the count, or after ROM 00 255 for 8 MB and more.
     StoreCount:
     sty Panel::ValueLimit
     pla

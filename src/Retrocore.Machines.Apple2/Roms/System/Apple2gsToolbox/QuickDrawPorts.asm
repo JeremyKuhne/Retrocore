@@ -8,7 +8,7 @@
     ;; The address of the port.
     NewPort = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda NewPort,s
     sta Port
     lda NewPort + 2,s
@@ -54,7 +54,7 @@
     ;; The address of the port.
     NewPort = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda NewPort,s
     sta Port
     lda NewPort + 2,s
@@ -171,6 +171,10 @@
     ;; The address of the port.
     ClosedPort = $09
 
+.if ROM_VERSION = 0
+    ldx #4
+    jsr StartCall
+.endif
     phd
     tsc
     tcd
@@ -180,12 +184,20 @@
     ldy #PORT_VISIBLE_REGION + 2
     jsr DisposeRegion
     bcs Failed
+.if ROM_VERSION = 0
+    jmp ReturnBusy4::PullPage
+.else
     jmp Return4::PullPage
+.endif
 
     ;; Gives the error.
     Failed:
     tax
+.if ROM_VERSION = 0
+    jmp ReturnBusy4::PullPageWithError
+.else
     jmp Return4::PullPageWithError
+.endif
 
     ;; Disposes of the region whose handle's high word is at Y of the port.
     DisposeRegion:
@@ -206,7 +218,7 @@
     ;; The address of the port.
     NewPort = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -226,12 +238,19 @@
     ;; The address of the port.
     Result = $09
 
-    jsr StartCall
+    ; A bug of Apple's in ROM 00, as in <GetSysFont>: this has no parameters, so when QuickDraw II has not started, the
+    ; room for the result goes from the stack.
+    StartQuickDrawCall 4
     lda Port
     sta Result,s
+.if ROM_VERSION = 0
+    lda Port + 1
+    sta Result + 1,s
+.else
     lda Port + 2
     and #$00FF
     sta Result + 2,s
+.endif
     jmp ReturnBusy0::PullPage
 .endproc
 
@@ -241,7 +260,7 @@
     ;; The address of the caller's description of an image.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -270,7 +289,7 @@
     ;; The address for the description of the image.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Record,s
     sta Work
     lda Record + 1,s
@@ -293,7 +312,7 @@
     ;; The address of the rectangle.
     Rectangle = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -329,7 +348,7 @@
     ;; The address for the rectangle.
     Rectangle = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     phb
     lda Rectangle + 1,s
     tax
@@ -362,7 +381,7 @@
     ;; The width.
     NewWidth = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -391,7 +410,7 @@
     ;; The left edge.
     NewLeft = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -429,7 +448,7 @@
     ;; The left edge.
     NewLeft = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -507,7 +526,7 @@
     ;; The handle of the region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Region,s
     tax
     lda Region + 2,s
@@ -532,7 +551,7 @@
     ;; The handle of the caller's region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     ldy #PORT_CLIP_REGION + 2
     lda [Port],y
     pha
@@ -557,7 +576,7 @@
     ;; The address of the rectangle.
     Rectangle = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     ldy #PORT_CLIP_REGION + 2
     lda [Port],y
     pha
@@ -582,7 +601,7 @@
     ;; The handle of the region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Region,s
     tax
     lda Region + 2,s
@@ -607,7 +626,7 @@
     ;; The handle of the caller's region.
     Region = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     ldy #PORT_VISIBLE_REGION + 2
     lda [Port],y
     pha
@@ -629,7 +648,7 @@
 ;; HidePen: lowers the pen's level by one, so that nothing is drawn while it is negative.
 ;; Out: A = 0, carry = clear
 .proc HidePen
-    jsr StartCall
+    StartQuickDrawCall 0
     ldy #PORT_PEN_HIDDEN
     lda [Port],y
     dec a
@@ -650,7 +669,7 @@
 ;; ShowPen: raises the pen's level by one.
 ;; Out: A = 0, carry = clear
 .proc ShowPen
-    jsr StartCall
+    StartQuickDrawCall 0
     ldy #PORT_PEN_HIDDEN
     lda [Port],y
     inc a
@@ -664,7 +683,7 @@
     ;; The address for the point.
     Point = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Point,s
     sta Work
     lda Point + 1,s
@@ -686,7 +705,7 @@
     ;; The address for the pen's state.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Record,s
     tax
     lda Record + 1,s
@@ -716,7 +735,7 @@
     ;; The address of the pen's state.
     Record = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -746,10 +765,26 @@
     jmp ReturnBusy4::PullPage
 .endproc
 
+.if ROM_VERSION = 0
+;; SetPenMode: sets the mode of the pen of the current port.
+;; Out: A = 0, carry = clear
+.proc SetPenMode
+    ldy #PORT_PEN_MODE
+    jmp SetPortWord
+.endproc
+
+;; GetPenMode: gives the mode of the pen of the current port.
+;; Out: A = 0, carry = clear
+.proc GetPenMode
+    ldy #PORT_PEN_MODE
+    jmp GetPortWord
+.endproc
+.endif
+
 ;; SetPenPat: sets the pen's pattern.
 ;; Out: A = 0, carry = clear
 .proc SetPenPat
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl ReadPatternVector
     jsl FIRMWARE_BANK + StorePenPattern
     jmp ReturnBusy4::PullPage
@@ -758,7 +793,7 @@
 ;; GetPenPat: writes the pen's pattern to the caller's.
 ;; Out: A = 0, carry = clear
 .proc GetPenPat
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl CopyPenPatternVector
     jsl FIRMWARE_BANK + WritePattern
     jmp ReturnBusy4::PullPage
@@ -770,7 +805,7 @@
     ;; The number of the color.
     Color = $09
 
-    jsr StartCall
+    StartQuickDrawCall 2
     lda Color,s
     tax
     lda [Port]
@@ -782,7 +817,7 @@
 ;; SetPenMask: sets the pen's mask, eight bytes with a bit for each pixel.
 ;; Out: A = 0, carry = clear
 .proc SetPenMask
-    jsr StartCall
+    StartQuickDrawCall 4
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -797,7 +832,7 @@
 ;; GetPenMask: writes the pen's mask to the caller's.
 ;; Out: A = 0, carry = clear
 .proc GetPenMask
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl CopyPenMaskVector
     jsl FIRMWARE_BANK + WritePenMask
     jmp ReturnBusy4::PullPage
@@ -806,7 +841,7 @@
 ;; SetBackPat: sets the background's pattern.
 ;; Out: A = 0, carry = clear
 .proc SetBackPat
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl ReadPatternVector
     jsl FIRMWARE_BANK + StoreBackPattern
     jmp ReturnBusy4::PullPage
@@ -815,7 +850,7 @@
 ;; GetBackPat: writes the background's pattern to the caller's.
 ;; Out: A = 0, carry = clear
 .proc GetBackPat
-    jsr StartCall
+    StartQuickDrawCall 4
     jsl CopyBackPatternVector
     jsl FIRMWARE_BANK + WritePattern
     jmp ReturnBusy4::PullPage
@@ -827,7 +862,7 @@
     ;; The number of the color.
     Color = $09
 
-    jsr StartCall
+    StartQuickDrawCall 2
     lda Color,s
     tax
     lda [Port]
@@ -842,7 +877,7 @@
     ;; The number of the color.
     Color = $0D
 
-    jsr StartCall
+    StartQuickDrawCall 6
     lda Color,s
     tax
     lda MasterScb
@@ -918,7 +953,7 @@ ColorWords320:
     ;; The width.
     NewWidth = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda NewHeight,s
     ldy #PORT_PEN_SIZE
     sta [Port],y
@@ -935,7 +970,7 @@ ColorWords320:
     ;; The address for the size.
     Point = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Point,s
     sta Work
     lda Point + 1,s
@@ -954,7 +989,7 @@ ColorWords320:
 ;; PenNormal: gives the pen its first size, mode, pattern and mask. Its place stays.
 ;; Out: A = 0, carry = clear
 .proc PenNormal
-    jsr StartCall
+    StartQuickDrawCall 0
 .if ROM_VERSION = 3
     ldx #QUICKDRAW_PAGE_2
     lda <PortKnown,x
@@ -986,7 +1021,7 @@ ColorWords320:
     ;; The column.
     NewColumn = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda NewLine,s
     ldy #PORT_PEN_PLACE
     sta [Port],y
@@ -1006,7 +1041,7 @@ ColorWords320:
     ;; The distance to the right.
     Across = $0B
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda Down,s
     ldy #PORT_PEN_PLACE
     clc
@@ -1027,7 +1062,7 @@ ColorWords320:
     ;; The handle of the font.
     NewFont = $09
 
-    jsr StartCall
+    StartQuickDrawCall 4
     lda NewFont,s
 .if ROM_VERSION = 3
     cmp #SystemFontPointer & $FFFF
@@ -1075,6 +1110,9 @@ ColorWords320:
 .endif
 .endproc
 
+.if ROM_VERSION = 0
+.include "QuickDrawPortFieldsRom00.asm"
+.else
 ;; SetPenMode: sets the mode of the pen of the current port.
 ;; Out: A = 0, carry = clear
 .proc SetPenMode
@@ -1404,6 +1442,7 @@ ColorWords320:
     sta Result + 2,s
     jmp ReturnBusy0::PullPage
 .endproc
+.endif
 
 ;; Copies the port's image description and rectangle to the direct page, from <PortScb> to <PortRight>, through
 ;; <CopyPortHeadVector>.
@@ -1881,7 +1920,7 @@ ColorWords320:
     Done:
     rtl
 .endproc
-.else
+.elseif ROM_VERSION = 1
 ;; Shifts each line of <PatternWork> to the left, around, through <ShiftPatternVector>. A pattern starts at the port's
 ;; column 0, not at the image's edge.
 ;; In: Y = the pixels
@@ -1936,6 +1975,116 @@ ColorWords320:
     inx
     cpx #QUICKDRAW_PAGE_1 + 16
     bcc NextWide
+    rtl
+.endproc
+.else
+;; Shifts each line of <PatternWork> to the left, around, through <ShiftPatternVector>. A pattern starts at the port's
+;; column 0, not at the image's edge. The first byte of an image's word is the left one, so the bytes change places
+;; before and after.
+;; In: Y = the pixels
+.proc ShiftPattern
+    bit PortScb - 1
+    bpl Narrow
+
+    ; A pixel has two bits, and a line of eight pixels is a word.
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    cpy #0
+    beq Done
+    ldx #14
+
+    ;; Shifts a line.
+    NextWide:
+    phx
+    phy
+    lda <PatternWork,x
+    xba
+
+    ;; Turns the word by a pixel.
+    NextWidePixel:
+    tax
+    asl a
+    txa
+    rol a
+    tax
+    asl a
+    txa
+    rol a
+    dey
+    bne NextWidePixel
+    ply
+    plx
+    xba
+    sta <PatternWork,x
+    dex
+    dex
+    bpl NextWide
+
+    ;; Returns.
+    Done:
+    pld
+    rtl
+
+    ;; A pixel has four bits, and a line of eight pixels is two words.
+    Narrow:
+    phd
+    tdc
+    clc
+    adc #QUICKDRAW_PAGE_1
+    tcd
+    cpy #0
+    beq NarrowDone
+    ldx #28
+
+    ;; Shifts a line.
+    NextNarrow:
+    phy
+    lda <PatternWork,x
+    xba
+    sta <PatternWork,x
+    lda <PatternWork + 2,x
+    xba
+    sta <PatternWork + 2,x
+
+    ;; Turns the two words by a pixel.
+    NextNarrowPixel:
+    lda <PatternWork + 2,x
+    asl a
+    rol <PatternWork,x
+    rol <PatternWork + 2,x
+    lda <PatternWork + 2,x
+    asl a
+    rol <PatternWork,x
+    rol <PatternWork + 2,x
+    lda <PatternWork + 2,x
+    asl a
+    rol <PatternWork,x
+    rol <PatternWork + 2,x
+    lda <PatternWork + 2,x
+    asl a
+    rol <PatternWork,x
+    rol <PatternWork + 2,x
+    dey
+    bne NextNarrowPixel
+    lda <PatternWork,x
+    xba
+    sta <PatternWork,x
+    lda <PatternWork + 2,x
+    xba
+    sta <PatternWork + 2,x
+    ply
+    dex
+    dex
+    dex
+    dex
+    bpl NextNarrow
+
+    ;; Returns.
+    NarrowDone:
+    pld
     rtl
 .endproc
 .endif
@@ -2226,7 +2375,7 @@ ColorWords320:
     Done:
     rtl
 .endproc
-.else
+.elseif ROM_VERSION = 1
 ;; Shifts each line of <MaskWork> to the left, around, through <ShiftPenMaskVector>.
 ;; In: A = the pixels
 .proc ShiftPenMask
@@ -2280,8 +2429,99 @@ ColorWords320:
     bcc NextWide
     rtl
 .endproc
+.else
+;; Turns lines of <MaskWork> to the right, around, through <ShiftPenMaskVector>.
+;;
+;; A bug of Apple's: only the first two lines change, they turn the wrong way, and each pixel counts as two bits with
+;; 320 pixels a line too.
+;; In: A = the pixels
+.proc ShiftPenMask
+    cmp #0
+    beq Done
+    asl a
+    asl a
+    bit PortScb - 1
+    bmi Wide
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, two words.
+    NextNarrow:
+    lda <MaskWork + 2,x
+    tay
+    lda <MaskWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <MaskWork,x
+    tya
+    sta <MaskWork + 2,x
+    inx
+    inx
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 8
+    bcc NextNarrow
+
+    ;; Returns.
+    Done:
+    rtl
+
+    ; Nothing comes here.
+    asl a
+
+    ;; A pixel has two bits.
+    Wide:
+    sta PixelShift
+    ldx #QUICKDRAW_PAGE_1
+
+    ;; Shifts a line of eight pixels, a word.
+    NextWide:
+    lda <MaskWork,x
+    tay
+    lda <MaskWork,x
+    phx
+    jsl RotateBitsVector
+    plx
+    sta <MaskWork,x
+    inx
+    inx
+    cpx #QUICKDRAW_PAGE_1 + 4
+    bcc NextWide
+    rtl
+.endproc
 .endif
 
+.if ROM_VERSION = 0
+;; Turns the 32 bits of two words of an image to the right, around, through <RotateBitsVector>. The later ROMs turn them
+;; to the left.
+;; In: A = the first word, Y = the second word, PixelShift = twice the bits
+;; Out: A = the first word, Y = the second word
+.proc RotateBits
+    ;; The second word.
+    SecondWord = Work + 2
+
+    sta Work
+    sty SecondWord
+    jsl FIRMWARE_BANK + ShiftCarry
+    tay
+    lda Work
+    jsl FIRMWARE_BANK + ShiftWord
+    sta Work
+    lda SecondWord
+    jsl FIRMWARE_BANK + ShiftCarry
+    ora Work
+    sta Work
+    lda SecondWord
+    jsl FIRMWARE_BANK + ShiftWord
+    sta SecondWord
+    tya
+    ora SecondWord
+    tay
+    lda Work
+    rtl
+.endproc
+.else
 ;; Turns the 32 bits of two words of an image to the left, around, through <RotateBitsVector>. The first byte of an
 ;; image's word is the left one, so the bytes change places before and after.
 ;; In: A = the first word, Y = the second word, PixelShift = the bits
@@ -2313,3 +2553,4 @@ ColorWords320:
     xba
     rtl
 .endproc
+.endif

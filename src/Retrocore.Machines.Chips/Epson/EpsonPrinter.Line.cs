@@ -241,7 +241,7 @@ public abstract partial class EpsonPrinter
             }
         }
 
-        // The head passes over blanks too, in the ink of what else is there.
+        // The head passes over blanks too, but takes no ink for them that nothing else is in.
         if (isOnLine) { PassOnce(0); }
         if (isDouble) { PassOnce(1); }
 

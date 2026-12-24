@@ -91,6 +91,71 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  The user's folders are looked in in order, before the variable's and the cache's: one that is gone or has no set is
+    ///  passed over, and <c>romDirectory</c> and <c>sdk</c> go before them all. Drives and cards look in the same folders,
+    ///  the one the machine's own came from first.
+    /// </summary>
+    [TestMethod]
+    public void LooksInTheUsersFolders()
+    {
+        string root = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
+        string variable = $"RETROCORE_TEST_ROMS_{Guid.NewGuid():N}";
+        string empty = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
+        string first = Folder("first");
+        string second = Folder("second");
+        string cached = Folder("test-roms");
+        string gone = Path.Join(root, "gone");
+        JsonObject args = [];
+        try
+        {
+            LaunchRoms.WithFolders(args, [gone, empty]);
+            Choose().Should().Be(("dumps", cached), "neither has the set");
+            LaunchRoms.WithFolders(args, [gone, empty, second, first]);
+            Choose().Should().Be(("dumps", second));
+            Folders(from: null).Should().Equal(empty, second, first, cached);
+            Folders(second).Should().Equal(second, empty, first, cached);
+
+            Environment.SetEnvironmentVariable(variable, first);
+            Choose().Should().Be(("dumps", second), "the user's go before the variable's");
+            LaunchRoms.WithFolders(args, [empty]);
+            Choose().Should().Be(("dumps", first));
+            Folders(from: null).Should().Equal(empty, first);
+            LaunchRoms.IsNamed(args, variable, first).Should().BeTrue();
+            LaunchRoms.IsNamed(args, variable, empty).Should().BeFalse();
+
+            LaunchRoms.WithFolders(args, [second]);
+            args["romDirectory"] = first;
+            Choose().Should().Be(("dumps", first), "the launch names its own");
+            Folders(from: null).Should().Equal(first);
+            args.Remove("romDirectory");
+            args["roms"] = "sdk";
+            Choose().Should().Be(("sdk", null));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, value: null);
+            Directory.Delete(root, recursive: true);
+        }
+
+        string Folder(string name)
+        {
+            string folder = Directory.CreateDirectory(Path.Join(root, name)).FullName;
+            File.WriteAllText(Path.Join(folder, "chip"), "");
+            return folder;
+        }
+
+        List<string> Folders(string? from) => LaunchRoms.Folders(args, variable, "test-roms", from, root);
+
+        (string Roms, string? Directory) Choose() => LaunchRoms.Choose(
+            args,
+            variable,
+            "test-roms",
+            folder => File.Exists(Path.Join(folder, "chip")) ? "dumps" : throw new ArgumentException("chip is missing"),
+            () => "sdk",
+            root);
+    }
+
+    /// <summary>
     ///  The cache's folder is any path under the cache, such as a machine's set's folder, and a chip there that is
     ///  missing or cannot be read falls back to the SDK's build under <c>auto</c>, through <see cref="LaunchRoms.Load"/>.
     /// </summary>
@@ -123,7 +188,7 @@ public sealed class LaunchRomsTests
 
             File.WriteAllBytes(chip, new byte[2]);
             Choose("auto").Should().Be(("dumps", cached));
-            LaunchRoms.Folder([], variable, "test-roms/mame/set", root).Should().Be(cached);
+            LaunchRoms.Folders([], variable, "test-roms/mame/set", cache: root).Should().Equal(cached);
         }
         finally
         {

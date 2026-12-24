@@ -960,6 +960,9 @@ internal sealed class MachineSession : DisposableBase
     internal void Start()
     {
         if (Host.Running) { return; }
+
+        // The ROM folders may have changed since it was built.
+        if (!Host.RomFolders.SequenceEqual(RomFolders)) { Replace(MachineFile, Configuration, Host.Capture()); }
         Host.Start();
 
         // The machine's session has the journal now; what the last one kept is its own unsaved state.
@@ -1458,25 +1461,10 @@ internal sealed class MachineSession : DisposableBase
     // The places the machines are in: the user's, or a test's.
     private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
 
-    /// <summary>
-    ///  Keeps a folder of ROM files to use in place of the SDK's, once it has a machine's.
-    /// </summary>
-    /// <param name="configuration">The machine's launch configuration.</param>
-    /// <param name="folder">The folder.</param>
-    /// <returns>Why it doesn't have them, or null once it is kept.</returns>
-    internal string? AddRomFolder(JsonObject configuration, string folder)
-    {
-        if (MachineRoms.Missing(configuration, folder) is { } missing) { return missing; }
-        List<string> folders = _machines?.RomFolders ?? _romFolders;
-        if (folders.Exists(path => DesktopMachines.PathComparer.Equals(path, folder))) { return null; }
-        folders.Add(folder);
-        SaveMachines();
-        return null;
-    }
 
     /// <summary>
-    ///  Gets the folders kept for ROM files to use in place of the SDK's, in the order they are looked in: a machine that
-    ///  takes its ROMs from them does from the first that has them.
+    ///  Gets the folders kept for ROM files to use in place of the SDK's, in the order they are looked in: a machine
+    ///  takes its ROMs from the first that has them all.
     /// </summary>
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
@@ -1491,21 +1479,22 @@ internal sealed class MachineSession : DisposableBase
     internal bool PicksDefaultFolder => !Places.DefaultDataFolderIsSet;
 
     /// <summary>
-    ///  Keeps a folder of ROM files to use in place of the SDK's, once it has those of a machine that takes them.
+    ///  Keeps a folder of ROM files to use in place of the SDK's, once it has those of a machine.
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The machines whose ROMs it has; it is kept unless there are none.</returns>
     internal IReadOnlyList<CatalogMachine> AddRomFolder(string folder)
     {
-        CatalogMachine[] found = [.. MachineCatalog.Machines.Where(machine => MachineRoms.Uses(machine)
-            && MachineRoms.Missing(MachineCatalog.Configuration(machine), folder) is null)];
-
-        if (found.Length != 0) { AddRomFolder(MachineCatalog.Configuration(found[0]), folder); }
+        IReadOnlyList<CatalogMachine> found = MachineRoms.In(folder);
+        List<string> folders = _machines?.RomFolders ?? _romFolders;
+        if (found.Count == 0 || folders.Contains(folder, DesktopMachines.PathComparer)) { return found; }
+        folders.Add(folder);
+        SaveMachines();
         return found;
     }
 
     /// <summary>
-    ///  Lets go of a folder kept for ROM files. A machine set up with them keeps them until it is set up again.
+    ///  Lets go of a folder kept for ROM files. A machine that runs with them keeps them until it next starts.
     /// </summary>
     /// <param name="folder">The folder.</param>
     internal void RemoveRomFolder(string folder)
@@ -1530,15 +1519,6 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the first folder kept that has a machine's ROMs.
-    /// </summary>
-    /// <param name="configuration">The machine's launch configuration.</param>
-    /// <returns>The folder, or null when none has them or the configuration chooses its own.</returns>
-    internal string? RomFolder(JsonObject configuration) => configuration["roms"] is null && configuration["romDirectory"] is null
-        ? (_machines?.RomFolders ?? _romFolders).Find(folder => MachineRoms.Missing(configuration, folder) is null)
-        : null;
-
-    /// <summary>
     ///  Gets the folder the images opened from .zip files are copied to, in local data.
     /// </summary>
     internal string UnzippedFolder => Path.Join(Places.LocalData, "Unzipped");
@@ -1546,7 +1526,7 @@ internal sealed class MachineSession : DisposableBase
     // Builds a configuration kept nowhere, with no journal.
     private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)
     {
-        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romFolder: RomFolder(configuration));
+        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romFolders: RomFolders);
         Finish(host, saved, []);
         _missing = [];
         return host;
@@ -1570,7 +1550,7 @@ internal sealed class MachineSession : DisposableBase
 
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
-        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolder(configuration));
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolders);
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);

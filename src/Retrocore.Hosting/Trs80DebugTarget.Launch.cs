@@ -176,16 +176,6 @@ internal sealed partial class Trs80DebugTarget
                 $"{CharacterGeneratorDump} is {characters.Length} bytes; it should be {Trs80SdkModules.CharacterGeneratorSize}.");
     }
 
-    /// <summary>
-    ///  Gets whether a launch names a folder of the TRS-80s' dumps, in <c>romDirectory</c> or
-    ///  <c>RETROCORE_TRS80_ROMS</c>, rather than leaving <see cref="LaunchRoms"/> to look in the cache's.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>Whether either names a folder.</returns>
-    internal static bool NamesDumps(JsonObject args) =>
-        !string.IsNullOrWhiteSpace(args.String("romDirectory"))
-            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(RomVariable));
-
     private static byte[] SdkSystem(string directory, bool level1, int revision) => Image(level1
         ? Trs80SdkModules.AssembleLevel1(Path.Join(directory, "Level1.asm"))
         : Trs80SdkModules.AssembleLevel2(Path.Join(directory, "Level2.asm"), revision));

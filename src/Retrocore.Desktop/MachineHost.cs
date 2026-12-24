@@ -125,8 +125,8 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    /// <param name="romFolder">A folder to take the machine's ROM files from, or null for where a launch looks.</param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, string? romFolder = null)
+    /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, IReadOnlyList<string>? romFolders = null)
     {
         Configuration = configuration;
         _name = name;
@@ -135,10 +135,11 @@ internal sealed class MachineHost : DisposableBase
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
 
         // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
-        if (romFolder is not null)
+        RomFolders = [.. romFolders ?? []];
+        if (RomFolders.Count != 0)
         {
             launch = (JsonObject)launch.DeepClone();
-            launch["romDirectory"] = romFolder;
+            LaunchRoms.WithFolders(launch, RomFolders);
         }
 
         if (recoveryId is not null)
@@ -197,6 +198,11 @@ internal sealed class MachineHost : DisposableBase
         RefreshHardwareCache();
         _thread = new(Run) { IsBackground = true, Name = "Machine" };
     }
+
+    /// <summary>
+    ///  Gets the folders its ROM files were looked for in as it was built.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders { get; }
 
     /// <summary>
     ///  Gets the launch configuration the machine was built from.

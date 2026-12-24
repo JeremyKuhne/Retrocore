@@ -405,7 +405,9 @@ saved machine's name, and that screen no longer keeps another machine's picture.
 last one's place, and one that says what went wrong closes after 30 seconds with the window in front, unless it asks
 something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
 read, the folders of saved machines, with the one new machines go in, and the folders of original
-ROM files, which the TI-99/4 can use in place of the SDK's, in the order they are looked in.
+ROM files, in the order they are looked in. A machine uses the first folder that has all its own ROMs in place of the
+SDK's build, and its drives and cards the first that has theirs, unless its configuration chooses with `roms` or
+`romDirectory`.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

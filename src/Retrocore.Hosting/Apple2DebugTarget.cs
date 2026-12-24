@@ -203,8 +203,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (programmersAid)
         {
             // A chip in the cache's folder that cannot be used is passed over for the build, as the board's are.
-            string? variable = Environment.GetEnvironmentVariable(RomVariable(model));
-            bool named = !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
+            bool named = dumps is not null && LaunchRoms.IsNamed(args, RomVariable(model), dumps);
             roms = WithProgrammersAid(roms, dumps, named, sdk);
         }
 

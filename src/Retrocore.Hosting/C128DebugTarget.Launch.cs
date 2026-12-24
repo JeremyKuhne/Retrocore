@@ -67,9 +67,13 @@ internal sealed partial class C128DebugTarget
         // in the folders the 128's dumps are looked for in.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1571.asm")) ? dos : null;
-        string? dumps = directory ?? LaunchRoms.Folder(args, "RETROCORE_C128_ROMS", "c128-roms/extract");
-        string? set = dumps is null ? null : DumpFolder(dumps);
-        target.DriveRomDirectories = [args.String("driveRomDirectory"), dumps, set];
+        List<string> folders = LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract", directory);
+        target.DriveRomDirectories =
+        [
+            args.String("driveRomDirectory"),
+            .. folders.SelectMany(folder => (string[])[folder, DumpFolder(folder)]),
+        ];
+
         try
         {
             target.LaunchDisks(args);

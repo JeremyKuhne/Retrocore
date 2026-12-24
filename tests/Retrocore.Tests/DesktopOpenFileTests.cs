@@ -394,38 +394,41 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  A folder of ROM files is kept only with the TI-99/4's, which that machine then uses in place of the SDK's until
-    ///  the folder is let go of; another machine takes none.
+    ///  A folder of ROM files is kept once it has a machine's, and serves each machine whose ROMs it has, from the
+    ///  machine's next start, unless its configuration chooses its own.
     /// </summary>
     [TestMethod]
-    public void ARomFolderServesTheTi994()
+    public void RomFoldersServeEveryMachine()
     {
-        string folder = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(folder);
+        string root = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        string empty = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
+        string ti = Directory.CreateDirectory(Path.Join(root, "ti")).FullName;
+        string mac = MacDebugTargetTests.RomFolder();
         try
         {
-            CatalogMachine original = Machine("ti99-4");
-            using MachineSession session = new(MachineCatalog.Configuration(Machine("c64")), DesktopSettings.Load(path: null));
-            session.AddRomFolder(folder).Should().BeEmpty();
-            session.AddRomFolder(MachineCatalog.Configuration(original), folder).Should().NotBeNull("it has no ROMs");
+            JsonObject configuration = MachineCatalog.Configuration(Machine("mac128k"));
+            using MachineSession session = new(configuration, DesktopSettings.Load(path: null));
+            session.AddRomFolder(empty).Should().BeEmpty();
             session.RomFolders.Should().BeEmpty();
 
-            Ti99DebugTargetTests.WriteOriginalRoms(folder);
-            session.AddRomFolder(MachineCatalog.Configuration(Machine("c64")), folder).Should().NotBeNull();
-            session.AddRomFolder(folder).Should().ContainSingle().Which.Should().Be(original);
-            session.RomFolders.Should().Equal(folder);
+            Ti99DebugTargetTests.WriteOriginalRoms(ti);
+            session.AddRomFolder(ti).Should().ContainSingle().Which.Id.Should().Be("ti99-4");
+            session.AddRomFolder(mac).Should().Contain(Machine("mac128k")).And.NotContain(Machine("ti99-4"));
+            session.RomFolders.Should().Equal(ti, mac);
 
-            session.RomFolder(MachineCatalog.Configuration(original)).Should().Be(folder);
-            session.RomFolder(MachineCatalog.Configuration(Machine("c64"))).Should().BeNull();
-            JsonObject own = MachineCatalog.Configuration(original);
-            own["roms"] = "sdk";
-            session.RomFolder(own).Should().BeNull("its launch chooses its own ROMs");
-            session.RemoveRomFolder(folder);
-            session.RomFolder(MachineCatalog.Configuration(original)).Should().BeNull();
+            // The machine on show was built before, so it takes them as it starts.
+            session.Host.RomFolders.Should().BeEmpty();
+            session.Host.SoundOn = false;
+            session.Start();
+            session.Host.RomFolders.Should().Equal(ti, mac);
+            session.Stop();
+            session.RemoveRomFolder(ti);
+            session.RomFolders.Should().Equal(mac);
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            Directory.Delete(root, recursive: true);
+            Directory.Delete(mac, recursive: true);
         }
     }
 

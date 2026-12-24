@@ -202,8 +202,12 @@ internal sealed partial class Trs80Model100DebugTarget
             }
 
             // A path, or a name in the ROM folder or its MAME and fixture folders.
-            string? directory = LaunchRoms.Folder(args, RomDirectoryVariable, RomFolder);
-            string? found = File.Exists(named) || directory is null ? named : FindRom(directory, [named]);
+            string? found = File.Exists(named)
+                ? named
+                : LaunchRoms.Folders(args, RomDirectoryVariable, RomFolder)
+                    .Select(folder => FindRom(folder, [named]))
+                    .FirstOrDefault(path => path is not null);
+
             return (ReadRom(found ?? named, "ROM"), false);
         }
 

@@ -51,11 +51,11 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   <b>Where neither manual says.</b> The header and the vertical tabs stay where they are when the space between
-///   lines changes, and so does the page's length once the paper has moved. A command that turns something on or off goes by its number's
-///   lowest bit, so the digits do too. The codes after <c>ESC</c> are known with their eighth bit set. A code that the
-///   printer doesn't have is passed over, with the <c>ESC</c> before it. <c>ESC y</c> prints every dot that it is sent,
-///   as this printer's manual has it; the one of its successor, the SG-10, says that every second one of a row is left
-///   out.
+///   lines changes, and so does the page's length once the paper has moved. A command that turns something on or off
+///   goes by its number's lowest bit, so the digits do too. The codes after <c>ESC</c> are known with their eighth bit
+///   set. A code that the printer doesn't have is passed over, with the <c>ESC</c> before it. <c>ESC y</c> prints every
+///   dot that it is sent, as this printer's manual has it; the one of its successor, the SG-10, says that every second
+///   one of a row is left out.
 ///  </para>
 ///  <para>
 ///   <b>Not modeled.</b> Paper doesn't run out, so <c>ESC 8</c> and <c>ESC 9</c> do nothing, and the bell is silent.

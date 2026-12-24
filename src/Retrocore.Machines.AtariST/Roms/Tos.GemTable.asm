@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; TOS: THE TABLE OF GEM'S CALLS
 ;;
-;; The table that <GemCallTrap> goes through for the even instructions from $F000 on, up to TOS 1.04, and the block that
+;; The table that `GemCallTrap` goes through for the even instructions from $F000 on, up to TOS 1.04, and the block that
 ;; tells the BIOS where the AES is.
 
 .if TOS_VERSION < $106

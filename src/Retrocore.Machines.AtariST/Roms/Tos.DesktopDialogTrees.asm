@@ -1147,7 +1147,7 @@ InstallProgramTree:
     Object 4, -1, -1, BUTTON, CHOICE, 0, ProgramNormal - Start, 24, 0, 8, 2 << 8 | 1 ; 6: <ProgramDialog::NORMAL>
     Object 8, -1, -1, LABEL, 0, 0, ProgramApplicationTypeLabel - Start, 10, 8, 17, 1 ; 7
     Object 12, 9, 11, BOX, 0, 0, $1100, 1, 9, 35, 10 << 8 | 1 ; 8
-    Object 10, -1, -1, BUTTON, CHOICE, 0, ProgramGem - Start, 0, 4 << 8, 6, 2 << 8 | 1 ; 9: <ProgramDialog::GEM>
+    Object 10, -1, -1, BUTTON, CHOICE, 0, ProgramGem - Start, 0, 4 << 8, 6, 2 << 8 | 1 ; 9: <ProgramDialog::USES_GEM>
     Object 11, -1, -1, BUTTON, CHOICE, 0, ProgramTos - Start, 7, 4 << 8, 6, 2 << 8 | 1 ; 10: <ProgramDialog::TOS>
     ; 11: <ProgramDialog::PARAMETERS>
     Object 8, -1, -1, BUTTON, CHOICE, 0, ProgramParameters - Start, 14, 4 << 8, 21, 2 << 8 | 1

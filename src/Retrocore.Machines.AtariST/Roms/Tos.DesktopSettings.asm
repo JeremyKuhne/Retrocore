@@ -1393,6 +1393,7 @@
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A3 | SAVED_A4 | SAVED_A5
 .endproc
 
+.if TOS_VERSION < $200
 ;; Makes the drive C the current one, or without it the drive A.
 .proc SetStartDrive
     .enum Frame
@@ -1407,6 +1408,7 @@
     CallGem CallDsetdrv
     ReturnGem 0
 .endproc
+.endif
 
 ;; Makes the objects of the desktop: its background, and an icon for each <InstalledItem> that has a place there.
 .proc PlaceDesktopIcons

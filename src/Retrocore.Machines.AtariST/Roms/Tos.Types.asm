@@ -29,12 +29,35 @@
 
 ;; What the floppy driver keeps for each drive.
 .enum DriveState
+    .if TOS_VERSION >= $206
+    ;; What each command that moves the head gets besides its step rate: a byte. `FDC_NO_SPIN_UP` has the commands not
+    ;; wait for the motor.
+    COMMAND_BITS = 0
+    ;; The track that the drive's head is on, or <TRACK_UNKNOWN>: a word.
+    TRACK = 2
+    ;; The disk's density, as `FloppyDensity` has it: a word.
+    DENSITY = 4
+    ;; The drive's step rate, in the floppy controller's code: a word.
+    STEP_RATE = 6
+    ;; The size.
+    SIZE = 8
+    .elseif TOS_VERSION >= $200
+    ;; The track that the drive's head is on, or <TRACK_UNKNOWN>: a word.
+    TRACK = 0
+    ;; The disk's density, as `FloppyDensity` has it: a word.
+    DENSITY = 2
+    ;; The drive's step rate, in the floppy controller's code: a word.
+    STEP_RATE = 4
+    ;; The size.
+    SIZE = 6
+    .else
     ;; The track that the drive's head is on, or <TRACK_UNKNOWN>: a word.
     TRACK = 0
     ;; The drive's step rate, in the floppy controller's code: a word.
     STEP_RATE = 2
     ;; The size.
     SIZE = 4
+    .endif
 .endenum
 
 ;; The parameters of a drive's disk: the block that `Getbpb` returns, and then what the BIOS keeps for itself.
@@ -63,7 +86,8 @@
     ;; The number of clusters: a word.
     ;; Also: numcl (GEMDOS90)
     CLUSTERS = $E
-    ;; Bit 0 is set for a table with 16 bits for a cluster. A word.
+    ;; Bit 0 is set for a table with 16 bits for a cluster; from TOS 2.06 on, `BPB_ONE_TABLE` for a disk with one table.
+    ;; A word.
     ;; Also: bflags (GEMDOS90)
     FLAGS = $10
     ;; The number of tracks: a word.
@@ -79,8 +103,15 @@
     HIDDEN_SECTORS = $1A
     ;; The disk's serial number, three bytes, which tells one disk from another.
     SERIAL = $1C
+    .if TOS_VERSION >= $206
+    ;; The disk's second serial number, <BootSector::VOLUME_SERIAL>: four bytes.
+    VOLUME_SERIAL = $1F
+    ;; The size.
+    SIZE = $24
+    .else
     ;; The size.
     SIZE = $20
+    .endif
 .endenum
 
 ;; A queue of the bytes that a port has received or is to send: the record that `Iorec` returns.
@@ -125,9 +156,57 @@
     FLOW_CONTROL = $20
     ;; <XON> or <XOFF>, when one is to go before the queue's bytes: a byte.
     URGENT = $21
+    .if TOS_VERSION >= $200
+    ;; The speed, as `Rsconf` has it: a byte, or in TOS 2.05 a word.
+    SPEED = $22
+    .if TOS_VERSION >= $206
+    ;; For the serial controller's ports, the bits of a received byte that count: a byte.
+    DATA_MASK = $23
+    .endif
+    ;; The size.
+    SIZE = $24
+
+    ;; For the serial controller's ports, `Rsconf`'s control byte in place of <RECEIVER_STATUS>: a byte.
+    CONTROL = RECEIVER_STATUS
+    ;; For the serial controller's ports, what its register `SCC_SENDER` has in place of <SENDER_STATUS>: a byte.
+    SENDER_CONTROL = SENDER_STATUS
+    .else
     ;; The size.
     SIZE = $22
+    .endif
 .endenum
+
+.if TOS_VERSION >= $200
+;; The BIOS's routines for a serial device, in `SerialDevices` and for `Bconmap`.
+.enum BiosDevice
+    ;; The routine for `Bconstat`: a long.
+    INPUT_STATUS = 0
+    ;; The routine for `Bconin`: a long.
+    INPUT = 4
+    ;; The routine for `Bcostat`: a long.
+    OUTPUT_STATUS = 8
+    ;; The routine for `Bconout`: a long.
+    OUTPUT = $C
+    ;; The routine for `Rsconf`: a long.
+    SETTINGS = $10
+    ;; The queue that `Iorec` returns: a long.
+    QUEUE = $14
+    ;; The size.
+    SIZE = $18
+.endenum
+
+;; A device's routines among the system's variables from <xconstat> on, as distances from its long there.
+.enum DeviceVectors
+    ;; In <xconstat>.
+    INPUT_STATUS = 0
+    ;; In <xconin>.
+    INPUT = xconin - xconstat
+    ;; In <xcostat>.
+    OUTPUT_STATUS = xcostat - xconstat
+    ;; In <xconout>.
+    OUTPUT = xconout - xconstat
+.endenum
+.endif
 
 ;; The three tables that make characters of keys' numbers: what `Keytbl` returns.
 .enum KeyTables
@@ -198,6 +277,14 @@
 .enum FileMatch
     ;; The pattern that the names must match, as text: 12 bytes, or 0 at the start after the last one.
     PATTERN = 0
+    .if TOS_VERSION < $104
+    ;; The attributes that may match: a byte.
+    WANTED = $C
+    ;; Where the search is: the next entry's place in the directory, a long.
+    PLACE = $D
+    ;; The <Directory>: a long.
+    DIRECTORY = $11
+    .else
     ;; Where the search is: the next entry's place in the directory for a root directory, and else 0, with the drive in
     ;; the low four bits. A long.
     PLACE = $C
@@ -207,6 +294,7 @@
     CLUSTER = $12
     ;; The attributes that may match: a byte.
     WANTED = $14
+    .endif
     ;; The file's attributes: a byte.
     ATTRIBUTES = $15
     ;; The file's time: a word.
@@ -229,6 +317,8 @@
     SECTOR_BYTES = $B
     ;; The sectors of a cluster: a byte.
     CLUSTER_SECTORS = $D
+    ;; The file allocation tables: a byte.
+    TABLES = $10
     ;; The entries of the root directory: a word.
     ROOT_ENTRIES = $11
     ;; The disk's sectors: a word.
@@ -241,6 +331,8 @@
     SIDES = $1A
     ;; The hidden sectors: a word.
     HIDDEN_SECTORS = $1C
+    ;; A second serial number, which newer systems give a disk: four bytes. Only TOS 2.06 looks at it.
+    VOLUME_SERIAL = $27
     ;; The size.
     SIZE = $200
 .endenum
@@ -343,6 +435,12 @@
     FIRST = 1
     ;; In bank 1, the minutes of the alarm: two digits.
     ALARM = 5
+    ;; In bank 1, the hour of the alarm: two digits.
+    ALARM_HOUR = 9
+    ;; In bank 1, the day of the week of the alarm: one digit.
+    ALARM_WEEKDAY = $D
+    ;; In bank 1, the day of the month of the alarm: two digits.
+    ALARM_DAY = $F
     ;; In bank 1: 1 for 24 hours a day.
     HOURS_24 = $15
     ;; In bank 1: the year's number since a leap year.
@@ -449,6 +547,14 @@
     SIZE = $46
 .endenum
 
+.if TOS_VERSION >= $104
+;; How much longer the start of a <Disk> is than up to TOS 1.02: bytes.
+DISK_GROWTH = 2
+.else
+;; How much longer the start of a <Disk> is than up to TOS 1.02: not at all.
+DISK_GROWTH = 0
+.endif
+
 ;; What GEMDOS keeps of a disk. It gives the file allocation table and the root directory cluster numbers below those of
 ;; the files, so that all are read alike.
 .enum Disk
@@ -460,34 +566,43 @@
     FILE_OFFSET = 4
     ;; The drive: a word.
     DRIVE = 6
+    .if TOS_VERSION < $104
+    ;; The sectors of a table: a word.
+    TABLE_SECTORS = 8
+    .else
     ;; The first sector of the second table: a word.
     SECOND_TABLE = 8
     ;; The sectors of a table: a word.
     TABLE_SECTORS = $A
+    .endif
     ;; The sectors of a cluster: a word.
-    CLUSTER_SECTORS = $C
+    CLUSTER_SECTORS = $A + DISK_GROWTH
     ;; The bytes of a cluster: a word.
-    CLUSTER_BYTES = $E
+    CLUSTER_BYTES = $C + DISK_GROWTH
     ;; The bytes of a sector: a word.
-    SECTOR_BYTES = $10
+    SECTOR_BYTES = $E + DISK_GROWTH
     ;; The number of clusters: a word.
-    CLUSTERS = $12
+    CLUSTERS = $10 + DISK_GROWTH
     ;; The logarithm of <Disk::CLUSTER_SECTORS>: a word.
-    CLUSTER_SECTORS_SHIFT = $14
+    CLUSTER_SECTORS_SHIFT = $12 + DISK_GROWTH
     ;; The mask for a sector's number in its cluster: a word.
-    CLUSTER_SECTORS_MASK = $16
+    CLUSTER_SECTORS_MASK = $14 + DISK_GROWTH
     ;; The logarithm of <Disk::SECTOR_BYTES>: a word.
-    SECTOR_SHIFT = $18
+    SECTOR_SHIFT = $16 + DISK_GROWTH
     ;; The mask for a byte's place in its sector: a word.
-    SECTOR_MASK = $1A
+    SECTOR_MASK = $18 + DISK_GROWTH
     ;; The logarithm of <Disk::CLUSTER_BYTES>: a word.
-    CLUSTER_SHIFT = $1C
+    CLUSTER_SHIFT = $1A + DISK_GROWTH
     ;; The table as a file: a long.
-    TABLE = $1E
+    TABLE = $1C + DISK_GROWTH
+    .if TOS_VERSION >= $206
+    ;; `BPB_ONE_TABLE` when the disk has no second table, or 0: a word.
+    HAS_ONE_TABLE = $22
+    .endif
     ;; The root directory: a long.
-    ROOT = $26
+    ROOT = $24 + DISK_GROWTH
     ;; 1 when the table has 16 bits for a cluster, and 0 for 12: a word.
-    HAS_WORDS = $2A
+    HAS_WORDS = $28 + DISK_GROWTH
     ;; The size.
     SIZE = $40
 .endenum
@@ -518,6 +633,10 @@
     PARENT_FILE = $28
     ;; Where in that file its entry is: a long.
     ENTRY_PLACE = $2C
+    .if TOS_VERSION < $104
+    ;; How far the search for the directories in it has come: a long.
+    SEARCHED = $30
+    .endif
     ;; The first open file in it, or 0: a long.
     FILES = $34
     ;; The size.
@@ -1016,7 +1135,7 @@
     LAST = $16
 .endenum
 
-;; What <BlitText> works with, as distances from A4.
+;; What `BlitText` works with, as distances from A4.
 .enum TextJob
     ;; What the character's thickness still adds to its width: a word.
     THICKNESS = -46
@@ -1044,7 +1163,7 @@
     MODE = -24
     ;; The bytes from <EffectBuffer>'s address to the buffer that is free: a word.
     BUFFER = -22
-    ;; Where <SkewText> goes on, as a distance from <SkewNarrow>: a word.
+    ;; Where `SkewText` goes on, as a distance from `SkewNarrow`: a word.
     SKEW_ROUTINE = -20
     ;; The inverted pattern for slanted text, or 0: a word.
     SKEW_MASK = -18
@@ -1207,12 +1326,16 @@
     BLINKS = 0
     ;; The text cursor is on the screen now.
     IS_DRAWN = 1
+    ;; The text cursor isn't hidden. Only TOS 1.00 uses this one and <TextFlag::IS_BUSY>.
+    IS_SHOWN = 2
     ;; A character after the last column goes to the next row.
     WRAPS = 3
     ;; Characters have the color and the background exchanged.
     IS_REVERSED = 4
     ;; ESC j has kept the text cursor's place.
     HAS_SAVED = 5
+    ;; The text cursor is being inverted, so that <BlinkCursor> must leave it alone.
+    IS_BUSY = 6
 .endenum
 
 ;; Where the place of a text is across it.
@@ -1904,6 +2027,13 @@
     ;; The address and the size of the memory for what is under the menus.
     ;; Also: WF_SCREEN (COMPENDIUM92)
     MENU_MEMORY = $11
+    ;; Colors of a part of a window, from TOS 2.05 on: the part, <WindowObject>, and its colors while the window is on
+    ;; top and while it isn't.
+    ;; Also: WF_COLOR (COMPENDIUM92)
+    COLORS = $12
+    ;; The same for the windows that are made later.
+    ;; Also: WF_DCOLOR (COMPENDIUM92)
+    NEW_COLORS = $13
 .endenum
 
 ;; What <GemMessageKind::STEP> asks for.
@@ -1960,6 +2090,32 @@
     SIZE = $A
 .endenum
 
+.if TOS_VERSION >= $206
+;; How much longer a <ProcessRecord> is than up to TOS 2.05: bytes.
+PROCESS_GROWTH = $5E
+.else
+;; How much longer a <ProcessRecord> is than up to TOS 2.05: not at all.
+PROCESS_GROWTH = 0
+.endif
+
+.if TOS_VERSION >= $200
+;; Bit 0 of <ProcessRecord::STATE>: the process can run.
+PROCESS_CAN_RUN = 1
+
+;; Bit 1 of <ProcessRecord::STATE>: the process waits for an event.
+PROCESS_WAITS = 2
+
+;; Bit 2 of <ProcessRecord::STATE>: a <GemMessageKind::CLOSE_ACCESSORY> has come and the process hasn't run since, or
+;; the process is an accessory that has just been started.
+PROCESS_MUST_CLOSE = 4
+
+;; Bit 3 of <ProcessRecord::STATE>: the process has been chosen to run after bit 2 was set, which is clear again.
+PROCESS_CLOSES = 8
+
+;; <ProcessRecord::STATE> of a process in `PausedList`.
+PROCESS_PAUSES = $10
+.endif
+
 ;; A program that the AES runs beside others: the main program with the Desktop, the screen manager, or an accessory.
 .enum ProcessRecord
     ;; The next in the list that the process is in: a long.
@@ -1974,7 +2130,7 @@
     START = $18
     ;; Its number: a word.
     ID = $1C
-    ;; 0 when it can run, 1 when it waits: a word.
+    ;; 0 when it can run, 1 when it waits: a word. From TOS 2.05 on it has bits, and `PROCESS_CAN_RUN`, 1, is the first.
     STATE = $1E
     ;; The bits of its event blocks that are in use: a word.
     USED_EVENTS = $20
@@ -1982,20 +2138,28 @@
     AWAITED_EVENTS = $22
     ;; The bits that have come: a word.
     HAPPENED_EVENTS = $24
+    .if TOS_VERSION >= $206
+    ;; 1 when <ProcessRecord::STEP> has a message that the process hasn't taken yet: a word.
+    HAS_STEP = $26
+    ;; The message of a held scroll arrow, a <GemMessage>, which doesn't go through the queue.
+    STEP = $28
+    ;; The shape of the mouse pointer that `graf_mouse` keeps for it: 37 words.
+    MOUSE_SHAPE = $3A
+    .endif
     ;; Its first <EventBlock>: a long.
-    EVENTS = $26
+    EVENTS = $26 + PROCESS_GROWTH
     ;; The event blocks that wait to read from its queue: a long.
-    READERS = $2A
+    READERS = $2A + PROCESS_GROWTH
     ;; The event blocks that wait to write to its queue: a long.
-    WRITERS = $2E
+    WRITERS = $2E + PROCESS_GROWTH
     ;; The address of <ProcessRecord::QUEUE>: a long.
-    QUEUE_ADDRESS = $32
+    QUEUE_ADDRESS = $32 + PROCESS_GROWTH
     ;; How many bytes wait in the queue: a word.
-    QUEUE_BYTES = $36
+    QUEUE_BYTES = $36 + PROCESS_GROWTH
     ;; The messages for it, 128 bytes.
-    QUEUE = $38
+    QUEUE = $38 + PROCESS_GROWTH
     ;; The size.
-    SIZE = $B8
+    SIZE = $B8 + PROCESS_GROWTH
 .endenum
 
 ;; Where a process's registers and stack are while another runs.
@@ -2124,6 +2288,14 @@
     SIZE = 8
 .endenum
 
+.if TOS_VERSION >= $200
+;; How much longer a <WindowRecord> is than up to TOS 1.62: bytes.
+WINDOW_GROWTH = $4C
+.else
+;; How much longer a <WindowRecord> is than up to TOS 1.62: not at all.
+WINDOW_GROWTH = 0
+.endif
+
 ;; What the AES keeps of a window.
 .enum WindowRecord
     ;; Bit 0 is set when it exists, and bit 1 when a higher window covers some of it: a word.
@@ -2150,12 +2322,18 @@
     SLIDER_WIDTH = $2C
     ;; The vertical slider's size: a word.
     SLIDER_HEIGHT = $2E
+    .if TOS_VERSION >= $200
+    ;; The colors of the 19 objects of the border while the window is on top, a word for each.
+    TOP_COLORS = $30
+    ;; Their colors while it isn't.
+    LOW_COLORS = $56
+    .endif
     ;; The first <VisiblePiece>: a long.
-    VISIBLE = $30
+    VISIBLE = $30 + WINDOW_GROWTH
     ;; The next that `wind_get` gives: a long.
-    NEXT_VISIBLE = $34
+    NEXT_VISIBLE = $34 + WINDOW_GROWTH
     ;; The size.
-    SIZE = $38
+    SIZE = $38 + WINDOW_GROWTH
 .endenum
 
 ;; The AES's own memory, <GemData>.
@@ -2170,42 +2348,63 @@
     ;; their other memory.
     PROCESSES = $1206
     ;; Their <ProcessInput> records.
-    INPUTS = $142E
+    INPUTS = $142E + 3 * PROCESS_GROWTH
     ;; The first of the <EventBlock> records.
-    EVENTS = $149A
+    EVENTS = $149A + 3 * PROCESS_GROWTH
     ;; The queue of the calls that wait.
-    CALLS = $163E
+    CALLS = $163E + 3 * PROCESS_GROWTH
     ;; The records for the windows' visible parts.
-    PIECES = $173E
+    PIECES = $173E + 3 * PROCESS_GROWTH
     ;; The text that is in the text field that is typed in, 81 bytes.
-    FIELD_TEXT = $1AFE
+    FIELD_TEXT = $1AFE + 3 * PROCESS_GROWTH
     ;; Its template, 81 bytes.
-    FIELD_TEMPLATE = $1B4F
+    FIELD_TEMPLATE = $1B4F + 3 * PROCESS_GROWTH
     ;; What says which characters each place takes, 81 bytes.
-    FIELD_ALLOWED = $1BA0
+    FIELD_ALLOWED = $1BA0 + 3 * PROCESS_GROWTH
     ;; The text in its template, as it is drawn, 81 bytes.
-    FIELD_LINE = $1BF1
+    FIELD_LINE = $1BF1 + 3 * PROCESS_GROWTH
     ;; What `Fsfirst` finds for the AES, a <FileMatch>, or the copy of one of the AES's own texts that <FindSystemText>
     ;; makes: 256 bytes.
-    SEARCH = $1C42
+    SEARCH = $1C42 + 3 * PROCESS_GROWTH
     ;; The text of an alert into which <FormatText> has put values.
-    ALERT_TEXT = $1D42
+    ALERT_TEXT = $1D42 + 3 * PROCESS_GROWTH
     ;; The clipboard's directory, for `scrp_read` and `scrp_write`.
-    SCRAP_PATH = $1E42
-    ;; The path of a file that is looked for, 128 bytes.
-    SEARCH_PATH = $1EE6
+    SCRAP_PATH = $1E42 + 3 * PROCESS_GROWTH
+    ;; The path of a file that is looked for, 128 bytes, or up to TOS 1.02 82.
+    SEARCH_PATH = $1EE6 + 3 * PROCESS_GROWTH
     ;; The AES's own <GlobalArray>.
-    ARRAYS = $1F66
+    .if TOS_VERSION < $104
+    ARRAYS = $1F38
+    .else
+    ARRAYS = $1F66 + 3 * PROCESS_GROWTH
+    .endif
     ;; The path of the program to run, 128 bytes.
-    PROGRAM = $2004
-    ;; The text of DESKTOP.INF, 4,192 bytes.
-    DESKTOP_TEXT = $2084
+    .if TOS_VERSION < $104
+    PROGRAM = $1F56
+    .else
+    PROGRAM = $2004 + 3 * PROCESS_GROWTH
+    .endif
+    ;; The text of DESKTOP.INF, 4,192 bytes, or up to TOS 1.02 2,048.
+    .if TOS_VERSION < $104
+    DESKTOP_TEXT = $1FD6
+    .else
+    DESKTOP_TEXT = $2084 + 3 * PROCESS_GROWTH
+    .endif
     ;; The command line for the program, 128 bytes.
-    COMMAND = $30E4
+    .if TOS_VERSION < $104
+    COMMAND = $27D6
+    .else
+    COMMAND = $30E4 + 3 * PROCESS_GROWTH
+    .endif
     ;; The windows.
-    WINDOWS = $3164
+    .if TOS_VERSION < $104
+    WINDOWS = $2856
+    .else
+    WINDOWS = $3164 + 3 * PROCESS_GROWTH
+    .endif
 .endenum
 
+.if TOS_VERSION < $200
 ;; A drive or another thing with an icon on the desktop, or a rule for some files' icons and how they are opened: a line
 ;; of DESKTOP.INF.
 .enum InstalledItem
@@ -2245,7 +2444,7 @@
     ON_DESKTOP = 4
     ;; The Desktop asks for the command line first.
     TAKES_PARAMETERS = 8
-    ;; The command line is one that is kept as it is. Nothing sets it.
+    ;; The command line is one that is kept as it is. Only TOS 1.00 sets it, for a cartridge's program.
     KEEPS_COMMAND = $10
 .endenum
 
@@ -2348,14 +2547,19 @@
     ;; The <FolderRecord> that it shows: a long.
     FOLDER = $18
     ;; Its title: a space, the path without the pattern, and a space. For the cartridge it is the text at
-    ;; <DesktopData::CARTRIDGE_NAME>.
+    ;; <DesktopData::CARTRIDGE_NAME>, or before TOS 1.04 at `CartridgeName`.
     TITLE = $1C
     ;; Its information line.
     INFO = $95
+    .if TOS_VERSION >= $104
     ;; Where it is on the screen.
     AREA = $E6
     ;; The size.
     SIZE = $EE
+    .else
+    ;; The size.
+    SIZE = $E6
+    .endif
 .endenum
 
 ;; Where a window is, for DESKTOP.INF.
@@ -2374,6 +2578,9 @@
     SIZE = $88
 .endenum
 
+.if TOS_VERSION < $104
+.include "Tos.EarlyDesktopTypes.asm"
+.else
 ;; What the Desktop works with. <DesktopState> has its address.
 .enum DesktopData
     ;; The memory for the files that are being listed, or 0: a long.
@@ -2394,7 +2601,7 @@
     ICONS = $34E
     ;; The number of each one's icon, <IconNumber>: 260 words.
     ICON_NUMBERS = $25D6
-    ;; In place of the icons, the files' lines of text, which <DrawFileText> draws.
+    ;; In place of the icons, the files' lines of text, which `DrawFileText` draws.
     TEXT_LINES = $27DE
     ;; How many points the outline of a file has in a window: a word.
     OUTLINE_POINTS = $2FFE
@@ -2594,6 +2801,7 @@
     ;; The size.
     SIZE = $776C + 2 * NEW_SETTING_BYTES
 .endenum
+.endif
 
 ;; What <DesktopData::SORT_ORDER> says.
 .enum SortOrder
@@ -2607,6 +2815,7 @@
     BY_KIND = 3
 .endenum
 
+.if TOS_VERSION >= $104
 ;; The texts of the Desktop's resource. Those from <DesktopText::DOCUMENT> on are alerts. <DesktopText::ERASES_DISK>,
 ;; <DesktopText::COPIES_DISK> and <DesktopText::DISK_SPACE> get their values first.
 .enum DesktopText
@@ -2872,6 +3081,8 @@
     ;; The button to leave the dialog.
     CANCEL = $18
 .endenum
+.endif
+.endif
 
 ;; What the ROM has for the AES and the Desktop: this record, and behind it the AES's resource, the Desktop's one, and
 ;; the text of DESKTOP.INF.
@@ -2884,6 +3095,7 @@
     END = 4
 .endenum
 
+.if TOS_VERSION >= $104 && TOS_VERSION < $200
 ;; The objects of <DesktopDialog::INSTALL_DRIVE>.
 .enum DriveDialog
     ;; The drive's letter.
@@ -2909,7 +3121,7 @@
     ;; The button not to do so.
     NORMAL = 6
     ;; The button for a program that uses GEM.
-    GEM = 9
+    USES_GEM = 9
     ;; The button for one that doesn't.
     TOS = $A
     ;; The button for one that has parameters too.
@@ -2996,7 +3208,10 @@
     NAME = 1
 .endenum
 
-;; What <WorkOnFiles> does.
+.endif
+
+.if TOS_VERSION < $200
+;; What `WorkOnFiles` does.
 .enum FileWork
     ;; Count the files, the folders and their bytes.
     COUNT = 0
@@ -3007,7 +3222,9 @@
     ;; Move them.
     MOVE = 3
 .endenum
+.endif
 
+.if TOS_VERSION >= $104
 ;; The objects of the file selector's dialog.
 .enum FileSelector
     ;; What the file is for.
@@ -3043,6 +3260,39 @@
     ;; The button to take none.
     CANCEL = $2A
 .endenum
+.else
+;; The objects of the file selector's dialog.
+.enum FileSelector
+    ;; The path with the pattern, which can be typed in.
+    PATH = 2
+    ;; The name, which can be typed in.
+    NAME = 3
+    ;; The box that leads to the folder above.
+    CLOSE = 4
+    ;; The pattern above the list.
+    PATTERN = 5
+    ;; The box with the names.
+    LIST = 6
+    ;; The box with the arrows and the slider.
+    BAR = 7
+    ;; The arrow up.
+    UP = 8
+    ;; The arrow down.
+    DOWN = 9
+    ;; What the slider moves in.
+    TRACK = $A
+    ;; The slider.
+    SLIDER = $B
+    ;; The first of nine lines.
+    FIRST_LINE = $C
+    ;; The last line.
+    LAST_LINE = $14
+    ;; The button to take the name.
+    OK = $15
+    ;; The button to leave without one.
+    CANCEL = $16
+.endenum
+.endif
 
 ;; The addresses of the arrays for a call of the VDI.
 .enum ArrayAddresses

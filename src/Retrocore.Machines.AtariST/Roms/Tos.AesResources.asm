@@ -61,12 +61,21 @@
         NUMBER = 8
     .endenum
     link a6,#Frame::LOCALS
+    .if TOS_VERSION < $104
+    move.l a6,[a7]
+    subq.l #4,[a7] ; <Frame::TEXT>
+    .else
     pea [Frame::TEXT,a6]
+    .endif
     move.w [Frame::NUMBER,a6],-[a7]
     move.w #TEXT_RESOURCE,-[a7]
     move.l [GemGlobals],-[a7]
     CallNear FindResource
+    .if TOS_VERSION < $104
+    addq.l #8,a7
+    .else
     adda.w #12,a7
+    .endif
     move.l [Frame::TEXT,a6],[a7]
     move.l #GemData + GemMemory::SEARCH,-[a7]
     CallGem CopyText
@@ -117,7 +126,11 @@
     .endenum
     ; D7: the kind. D6: the number. D3 and D4: the header's word and the size of the kind's records, for
     ; <GetTableEntry>.
+    .if TOS_VERSION < $104
+    link a6,#-2
+    .else
     link a6,#Frame::LOCALS
+    .endif
     movem.l d2-d7,-[a7]
     move.w [Frame::KIND,a6],d7
     move.w [Frame::NUMBER,a6],d6
@@ -127,9 +140,17 @@
     Tree:
     move.w d6,d0
     lsl.w #2,d0
+    .if TOS_VERSION < $104
+    move.w d0,[TreeOffset]
+    .else
     move.w d0,[Frame::OFFSET,a6]
+    .endif
     suba.l a0,a0
+    .if TOS_VERSION < $104
+    movea.w [TreeOffset],a0
+    .else
     movea.w [Frame::OFFSET,a6],a0
+    .endif
     movea.l [ResourceOwner],a1
     adda.l #GlobalArray::TREES,a1
     movea.l [a1],a1
@@ -396,7 +417,11 @@
     adda.l a0,a0
     movea.l [Frame::TEXT,a6,a0.l],a0
     move.l [a0],[a7]
+    .if TOS_VERSION < $104
+    CallGem CountCharacters
+    .else
     CallGem MeasureText
+    .endif
     move.w d0,-[a7]
     addq.w #1,[a7]
     movea.w d6,a0
@@ -457,9 +482,18 @@
         NUMBER = $A
     .endenum
     link a6,#-4
+    .if TOS_VERSION < $102
+    move.w [Frame::NUMBER,a6],[a7]
+    move.w [Frame::KIND,a6],-[a7]
+    .else
     move.l [Frame::KIND,a6],-[a7]
+    .endif
     CallNear GetResourceAddress
+    .if TOS_VERSION < $102
+    addq.l #2,a7
+    .else
     addq.l #4,a7
+    .endif
     move.l d0,[a7]
     CallNearest FixPlace
     ReturnGem 0
@@ -549,9 +583,18 @@
     movea.l [Frame::ANSWER,a6],a5
     move.l [Frame::GLOBAL,a6],[a7]
     CallNearest ChooseOwner
+    .if TOS_VERSION < $102
+    move.w [Frame::KIND + 2,a6],[a7]
+    move.w [Frame::KIND,a6],-[a7]
+    .else
     move.l [Frame::KIND,a6],-[a7]
+    .endif
     CallNear GetResourceAddress
+    .if TOS_VERSION < $102
+    addq.l #2,a7
+    .else
     addq.l #4,a7
+    .endif
     move.l d0,[a5]
     cmpi.l #$FFFFFFFF,[a5]
     bne Found
@@ -579,9 +622,18 @@
     movem.l d6-d7,-[a7]
     move.l [Frame::GLOBAL,a6],[a7]
     CallNear ChooseOwner
+    .if TOS_VERSION < $102
+    move.w [Frame::KIND + 2,a6],[a7]
+    move.w [Frame::KIND,a6],-[a7]
+    .else
     move.l [Frame::KIND,a6],-[a7]
+    .endif
     CallNear GetResourceAddress
+    .if TOS_VERSION < $102
+    addq.l #2,a7
+    .else
     addq.l #4,a7
+    .endif
     move.l d0,d7
     cmp.l #$FFFFFFFF,d7
     beq NotFound
@@ -608,14 +660,26 @@
         NAME = $C
     .endenum
     ; D5: the answer. D6: the handle. D7: the bytes.
+    .if TOS_VERSION < $104
+    link a6,#0
+    .else
     link a6,#Frame::LOCALS
+    .endif
     movem.l d4-d7,-[a7]
     move.l [Frame::NAME,a6],[a7]
+    .if TOS_VERSION < $104
+    move.l [ProgramPath],-[a7]
+    .else
     pea [Frame::PATH,a6]
+    .endif
     CallGem CopyText
     addq.l #4,a7
     clr.l [a7]
+    .if TOS_VERSION < $104
+    move.l [ProgramPath],-[a7]
+    .else
     pea [Frame::PATH,a6]
+    .endif
     CallGem FindProgramFile
     addq.l #4,a7
     tst.w d0
@@ -625,7 +689,11 @@
     OpenIt:
     move.l [Frame::GLOBAL,a6],[ResourceOwner]
     clr.w [a7]
+    .if TOS_VERSION < $104
+    move.l [ProgramPath],-[a7]
+    .else
     pea [Frame::PATH,a6]
+    .endif
     CallGem CallFopen
     addq.l #4,a7
     move.w d0,d6

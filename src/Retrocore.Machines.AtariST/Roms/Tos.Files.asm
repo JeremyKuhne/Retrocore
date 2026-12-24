@@ -89,7 +89,7 @@
     tst.w [Frame::KIND,a6]
     beq Remove
     btst #2,[Frame::KIND + 1,a6]
-    beq WriteBuffers
+    beq WriteThem
     Remove:
     movea.l [OpenFile::DIRECTORY,a5],a3
     adda.l #Directory::FILES,a3
@@ -107,13 +107,16 @@
     move.l a4,d0
     beq IsWrong
     move.l [a4],[a3]
-    bra WriteBuffers
+    bra WriteThem
     IsWrong:
     moveq #ERROR_INTERNAL,d0
     bra Return
 
     ; Writes the buffers.
-    WriteBuffers:
+    WriteThem:
+    .if TOS_VERSION >= $200
+    jsr [WriteBuffers]
+    .else
     moveq #BUFFER_LISTS - 1,d6
     bra TestList
     NextList:
@@ -139,6 +142,7 @@
     TestList:
     tst.w d6
     bge NextList
+    .endif
     clr.l d0
     Return:
     tst.l [a7]+

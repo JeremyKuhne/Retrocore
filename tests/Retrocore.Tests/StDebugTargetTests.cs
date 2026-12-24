@@ -109,7 +109,6 @@ public sealed class StDebugTargetTests
             Refuses("ramKilobytes", 256, "The Atari ST's ramKilobytes is 512, 1024, 2048, 4096, not 256.");
             Refuses("monitor", "rgb", "monitor must be color or monochrome.");
             Refuses("disks", new JsonArray("a.st", "b.st", "c.st"), "The Atari ST has two floppy drives.");
-            Refuses("tos", "1.00", "tos100.bin is missing; romDirectory needs MAME's st set*");
             Refuses("model", "falcon", "model must be st, megast, stacy, ste or megaste, not falcon.");
 
             void Refuses(string option, JsonNode value, string message)
@@ -373,7 +372,16 @@ public sealed class StDebugTargetTests
 
             Refuses("tos", "1.62", "The Atari Mega STE's tos must be one of 2.05, 2.06, not 1.62.");
             Refuses("ramKilobytes", 512, "The Atari Mega STE's ramKilobytes is 1024, 2048, 4096, not 512.");
-            Refuses("tos", "2.05", "atari mega ste 205 018*is missing; romDirectory needs MAME's megaste set*");
+            ((Action)(() => StDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["model"] = "megaste",
+                ["tos"] = "2.05",
+                ["roms"] = "dumps"
+            }))).Should().Throw<ArgumentException>()
+                .WithMessage("atari mega ste 205 018*is missing; romDirectory needs MAME's megaste set*");
+
+            StDebugTarget.Launch(Arguments("tos", "2.05")).Machine.Bus.Peek(0xE0_0003).Should().Be(5, "the SDK builds TOS 2.05");
 
             string set = Path.Join(folder, "megaste");
             byte[] rom = File.ReadAllBytes(Path.Join(set, "tos206.bin"));
@@ -458,13 +466,13 @@ public sealed class StDebugTargetTests
             JsonObject args = new() { ["romDirectory"] = folder, ["controllers"] = false };
             StDebugTarget.MissingRoms(args).Should().BeNull();
             args["tos"] = "1.00";
-            StDebugTarget.MissingRoms(args).Should().Contain("tos100.bin is missing").And.NotEndWith(".");
+            StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds TOS 1.00");
             args["tos"] = "1.04";
             string tos = Path.Join(folder, "tos104.bin");
             File.Move(tos, tos + ".away");
             StDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds TOS 1.04");
             args["roms"] = "dumps";
-            StDebugTarget.MissingRoms(args).Should().Contain("tos104.bin is missing");
+            StDebugTarget.MissingRoms(args).Should().Contain("tos104.bin is missing").And.NotEndWith(".");
             File.Move(tos + ".away", tos);
             args.Remove("roms");
             args["tos"] = "boot";

@@ -1,42 +1,8 @@
 ; retrocore: style=strict
 ;; TOS: THE COLORS, AND FORMS FOR THE SCREEN
 ;;
-;; The VDI's functions that set and tell the palette's colors, that tell a pixel's, and that turn a form's words into
-;; the screen's order. Tos.asm describes the system as a whole.
-
-;; The VDI's function 105, `v_get_pixel`: answers with a pixel's bits on the screen, and with the number of its color.
-.proc AskPixel
-    link a6,#0
-    movem.l d6-d7/a5,-[a7]
-    jsr [GetPixel]
-    move.w d0,d7
-    movea.l [IntegerOutput],a5
-    move.w d7,[a5]+
-
-    ; The color with all of the planes' bits is always the number 1, which the table has at its end.
-    cmpi.w #1,[DevicePlanes]
-    bne TestTwoPlanes
-    tst.w d7
-    bne UseLast
-    TestTwoPlanes:
-    cmpi.w #2,[DevicePlanes]
-    bne Answer
-    cmp.w #3,d7
-    bne Answer
-    UseLast:
-    moveq #15,d7
-    Answer:
-    movea.w d7,a0
-    adda.l a0,a0
-    adda.l #ProgramColors,a0
-    move.w [a0],[a5]
-    movea.l [CallControl],a0
-    move.w #2,[ControlArray::OUTPUT_WORDS,a0]
-    tst.l [a7]+
-    movem.l [a7]+,d7/a5
-    unlk a6
-    rts
-.endproc
+;; The VDI's functions that set and tell the palette's colors, and that turn a form's words into the screen's order.
+;; Tos.asm describes the system as a whole.
 
 ;; The VDI's function 110, `vr_trnfm`: turns a form whose planes follow each other into one with the screen's order of
 ;; words, or back.
@@ -129,12 +95,34 @@
     rts
 .endproc
 
+    .if TOS_VERSION >= $206
+;; For 1 to 4 planes: the number of the last color. There is no screen with 3.
+LastColors:
+    .byte $01, $03, 0, $0F
+
+    .endif
 ;; The VDI's function 14, `vs_color`: sets a color of the palette, by its red, green and blue from 0 to 1000. What was
 ;; asked for is kept in <RequestedColors>.
 .proc SetPaletteColor
-    .if TOS_VERSION >= $106
+    .if TOS_VERSION >= $206
+    ; D5: 0 for the ST's palette, or something else for the STE's. The first call finds out which there is.
+    movem.w d3-d5,-[a7]
+    move.w [DeviceBackgrounds],d5
+    bne KnowsPalette
+    bsr.w AskShifter
+    move.w #ST_COLORS,d5
+    tst.w d0
+    beq HasColors
+    move.w #STE_COLORS,d5
+    HasColors:
+    move.w d5,[DeviceBackgrounds]
+    move.w d5,[DeviceShades]
+    KnowsPalette:
+    sub.w #ST_COLORS,d5
+    .elseif TOS_VERSION >= $106
     movem.w d3-d4,-[a7]
     .endif
+
     ; D0: the color's number. D4: the last color.
     movea.l [IntegerInput],a0
     move.w [a0]+,d0
@@ -163,7 +151,31 @@
     ble GetLevel
     move.w #1000,d2
     GetLevel:
-    .if TOS_VERSION >= $106
+    .if TOS_VERSION >= $206
+    tst.w d5
+    beq GetStLevel
+    mulu #STE_LEVELS - 1,d2
+    add.w #1000 / 2,d2
+    divu #1000,d2
+    bra AddLevel
+    GetStLevel:
+    add.w #COLOR_STEP / 2 + 1,d2
+    divu #COLOR_STEP,d2
+    AddLevel:
+    asl.w #4,d1
+
+    ; The STE has the level's bit 0 in bit 3 of the hardware's digit.
+    tst.w d5
+    beq HasLevel
+    move.w d5,-[a7]
+    move.w d2,d5
+    andi.w #1,d5
+    asl.w #3,d5
+    asr.w #1,d2
+    or.w d5,d2
+    move.w [a7]+,d5
+    HasLevel:
+    .elseif TOS_VERSION >= $106
     mulu #STE_LEVELS - 1,d2
     add.w #1000 / 2,d2
     divu #1000,d2
@@ -191,21 +203,25 @@
     lea [Palette & BUS_LINES],a0
     add.w d0,d0
     move.w d1,[0,a0,d0.w]
-    .if TOS_VERSION >= $106
+    .if TOS_VERSION >= $206
+    movem.w [a7]+,d3-d5
+    .elseif TOS_VERSION >= $106
     movem.w [a7]+,d3-d4
     .endif
     rts
 .endproc
 
+    .if TOS_VERSION < $206
 ;; For 1 to 4 planes: the number of the last color. There is no screen with 3.
 LastColors:
     .byte $01, $03, 0, $0F
 
+    .endif
 ;; <SetPaletteColor> for a screen with one plane, which can only exchange black and white: it does when a color is asked
 ;; for that is one of the two, and leaves the palette as it is for any other.
 ;; In: a0 = the red, green and blue that are asked for, words; a1 = the color's place in <RequestedColors>; d0 = the
-;;   color's number, 0 or 1; from TOS 1.06 on, a7 = the stack, with the low words of D3 and D4 that <SetPaletteColor>
-;;   has kept
+;;   color's number, 0 or 1; from TOS 1.06 on, a7 = the stack, with the low words of D3 and D4, in TOS 2.06 of D5 too,
+;;   that <SetPaletteColor> has kept; in TOS 2.06, d5 = 0 for an ST's palette
 ;; Uses: d0-d2, a0, a1
 .proc SetMonochrome
     move.w [a0]+,d1
@@ -229,16 +245,26 @@ LastColors:
     SetFirstColor:
     move.w d0,[Palette & BUS_LINES]
     Return:
+    .if TOS_VERSION >= $206
+    movem.w [a7]+,d3-d5
+
+    ; There is no return here. The routine goes on into <RoundColor>, which does nothing that matters and returns.
+    .else
     .if TOS_VERSION >= $106
     movem.w [a7]+,d3-d4
     .endif
     rts
+    .endif
 .endproc
 
 ;; Makes a part of a color 0 when it is under the palette's first level, and 1000 when it is above the last but one.
 ;; In: d1 = the part
 ;; Out: d1 = the same, or 0 or 1000
 .proc RoundColor
+    .if TOS_VERSION >= $206
+    tst.w d5
+    beq RoundStColor
+    .endif
     .if TOS_VERSION >= $106
     cmp.w #1000 / (STE_LEVELS - 1) + 1,d1
     .else
@@ -252,8 +278,20 @@ LastColors:
     .endif
     blt Return
     move.w #1000,d1
+    .if TOS_VERSION < $206
+    Return:
+    .endif
+    rts
+    .if TOS_VERSION >= $206
+    RoundStColor:
+    cmp.w #COLOR_STEP - 1,d1
+    blt IsDark
+    cmp.w #6 * COLOR_STEP,d1
+    blt Return
+    move.w #1000,d1
     Return:
     rts
+    .endif
     IsDark:
     moveq #0,d1
     rts
@@ -262,7 +300,25 @@ LastColors:
 ;; The VDI's function 26, `vq_color`: answers with a color's number and its red, green and blue, as they were asked for
 ;; or, when asked with a word that isn't 0, as the palette has them. The number is -1 for a color that isn't there.
 .proc AskColor
+    .if TOS_VERSION < $206
     move.l d4,-[a7]
+    .else
+    movem.l d4-d5,-[a7]
+
+    ; D5: 0 for the ST's palette, or something else for the STE's, as in <SetPaletteColor>.
+    move.w [DeviceBackgrounds],d5
+    bne KnowsPalette
+    bsr.w AskShifter
+    move.w #ST_COLORS,d5
+    tst.w d0
+    beq HasColors
+    move.w #STE_COLORS,d5
+    HasColors:
+    move.w d5,[DeviceBackgrounds]
+    move.w d5,[DeviceShades]
+    KnowsPalette:
+    sub.w #ST_COLORS,d5
+    .endif
     movea.l [CallControl],a0
     move.w #4,[ControlArray::OUTPUT_WORDS,a0]
     movea.l [IntegerInput],a0
@@ -270,11 +326,21 @@ LastColors:
     move.w [a0],d2
     movea.l [IntegerOutput],a0
     move.w [ScreenPlanes],d1
+    .if TOS_VERSION >= $206
+    move.b [LastColors2 - 1,pc,d1.w],d4
+    .else
     move.b [LastColors - 1,pc,d1.w],d4
+    .endif
     cmp.b d4,d0
     bls HasColor
     move.w #$FFFF,[a0]
     bra Return
+    .if TOS_VERSION >= $206
+
+    ; <LastColors> again.
+    LastColors2:
+    .byte $01, $03, 0, $0F
+    .endif
     HasColor:
     move.w d0,[a0]+
     tst.w d2
@@ -286,7 +352,11 @@ LastColors:
     move.w [a1]+,[a0]+
     move.w [a1],[a0]
     Return:
+    .if TOS_VERSION >= $206
+    movem.l [a7]+,d4-d5
+    .else
     move.l [a7]+,d4
+    .endif
     rts
     AskPalette:
     subq.w #1,d1
@@ -305,6 +375,10 @@ LastColors:
     NextPart:
     rol.w #4,d0
     move.w d0,d2
+    .if TOS_VERSION >= $206
+    tst.w d5
+    beq GetStLevel
+    .endif
     .if TOS_VERSION >= $106
     move.w d2,d4
     andi.w #$E,d2
@@ -312,10 +386,21 @@ LastColors:
     andi.w #1,d4
     or.w d4,d2
     add.w d2,d2
-    .else
+    .if TOS_VERSION >= $206
+    move.w [PaletteLevels,pc,d2.w],[a0]+
+    dbf d1,NextPart
+    bra Return
+    GetStLevel:
+    .endif
+    .endif
+    .if TOS_VERSION < $106 || TOS_VERSION >= $206
     and.w #$E,d2
     .endif
+    .if TOS_VERSION >= $206
+    move.w [StPaletteLevels,pc,d2.w],[a0]+
+    .else
     move.w [PaletteLevels,pc,d2.w],[a0]+
+    .endif
     dbf d1,NextPart
     bra Return
 
@@ -340,4 +425,32 @@ PaletteLevels:
     .dbyt 0, 67, 133, 200, 267, 333, 400, 467, 533, 600, 667, 733, 800, 867, 933, 1000
     .else
     .dbyt 0, 142, 285, 428, 571, 714, 857, 1000
+    .endif
+    .if TOS_VERSION >= $206
+
+;; What the eight levels of an ST's palette are of 1000.
+StPaletteLevels:
+    .dbyt 0, 142, 285, 428, 571, 714, 857, 1000
+
+;; Finds the Shifter's cookie.
+;; Out: d0 = the high word of the cookie's value, 0 for an ST and 1 for an STE, in its low word; 0 when there is none
+;; Uses: d0, d1, a0
+.proc AskShifter
+    move.l #COOKIE_SHIFTER,d1
+    movea.l [p_cookies],a0
+    move.l a0,d0
+    beq Return
+    NextCookie:
+    move.l [a0],d0
+    cmp.l d0,d1
+    beq HasCookie
+    tst.l d0
+    beq Return
+    addq.l #8,a0
+    bra NextCookie
+    HasCookie:
+    move.w [4,a0],d0
+    Return:
+    rts
+.endproc
     .endif

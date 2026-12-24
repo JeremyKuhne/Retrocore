@@ -87,7 +87,11 @@
     .endenum
     ; D6: the index. D7: the number.
     link a6,#0
+    .if TOS_VERSION >= $200
+    movem.l d5-d7,-[a7]
+    .else
     movem.l d5-d7/a4-a5,-[a7]
+    .endif
 
     ; Its standard handles.
     clr.w d6
@@ -148,6 +152,12 @@
     blt NextDirectory
 
     ; Its memory.
+    .if TOS_VERSION >= $200
+    move.l [Frame::BASE_PAGE,a6],[a7]
+    jsr [FreeProgramBlocks]
+    tst.l [a7]+
+    movem.l [a7]+,d6-d7
+    .else
     movea.l #Memory + MemoryPool::USED,a4
     movea.l [a4],a5
     bra TestBlock
@@ -170,6 +180,7 @@
     bne NextBlock
     tst.l [a7]+
     movem.l [a7]+,d6-d7/a4-a5
+    .endif
     unlk a6
     rts
 .endproc
@@ -179,6 +190,29 @@
 ;; Out: d0 = with modes 0, 4 and 6 what the program returns, and with 3 and 5 the base page's address; or an error
 .proc Execute
     .enum Frame
+        .if TOS_VERSION >= $200
+        LOCALS = -$5E
+        NEEDED = -$5A
+        LARGEST = -$56
+        FAST_LARGEST = -$52
+        MEMORY_KIND = -$4E
+        HEADER = -$4C
+        CODE_BYTES = HEADER + ProgramHeader::CODE_BYTES
+        DATA_BYTES = HEADER + ProgramHeader::DATA_BYTES
+        CLEARED_BYTES = HEADER + ProgramHeader::CLEARED_BYTES
+        FLAGS = HEADER + ProgramHeader::FLAGS
+        FILE = -$30
+        FILE_ANSWER = -$2E
+        STACK2 = -$26
+        STACK = -$22
+        SIZE = -$1E
+        ANSWER = -$1A
+        ODD_BYTE = -$16
+        INDEX = -$14
+        DEVICE = -$12
+        ENVIRONMENT_KIND = -$12
+        ENVIRONMENT_BLOCK = -$10
+        .else
         .if TOS_VERSION >= $162
         LOCALS = -$64
         UNUSED = -$64
@@ -200,8 +234,12 @@
         ODD_BYTE = -$12
         INDEX = -$10
         DEVICE = -$E
+        .endif
         TEXT = -$C
         TO = -8
+        .if TOS_VERSION >= $200
+        PROGRAM_BLOCK = -4
+        .endif
         BASE_PAGE = -4
         MODE = 8
         NAME = $A
@@ -211,9 +249,10 @@
     link a6,#Frame::LOCALS
 
     ; An error on the way is meant to free what there is of the program. Two faults: a disk's error, or too little
-    ; memory, frees the blocks but leaves them in the list of the used ones as well, as <ShrinkBlock> does; and with
-    ; mode 3, what a file that can't be loaded has got stays with the caller, as <ReleaseProgram> frees only what the
-    ; new program owns. From TOS 1.62 on, a file that isn't a program is refused before anything is taken for it.
+    ; memory, frees the blocks but leaves them in the list of the used ones as well, as <ShrinkBlock> does, until TOS
+    ; 2.05 has <Free> do it; and with mode 3, what a file that can't be loaded has got stays with the caller, as
+    ; <ReleaseProgram> frees only what the new program owns. From TOS 1.62 on, a file that isn't a program is refused
+    ; before anything is taken for it.
     clr.w d0
     ext.l d0
     move.l d0,[Frame::ENVIRONMENT_BLOCK,a6]
@@ -225,7 +264,11 @@
     beq IsMode
     cmpi.w #PEXEC_LOAD,[Frame::MODE,a6]
     blt IsNoMode
+    .if TOS_VERSION >= $200
+    cmpi.w #PEXEC_BASE_PAGE_FLAGS,[Frame::MODE,a6]
+    .else
     cmpi.w #PEXEC_RUN_AND_FREE,[Frame::MODE,a6]
+    .endif
     ble IsMode
     IsNoMode:
     moveq #ERROR_NOT_A_CALL,d0
@@ -271,6 +314,10 @@
     .endif
     tst.l [Frame::PROGRAM_BLOCK,a6]
     beq HasNoProgram
+    .if TOS_VERSION >= $200
+    move.l [Frame::PROGRAM_BLOCK,a6],[a7]
+    jsr [Free]
+    .else
     .if TOS_VERSION >= $162
     move.l [Frame::POOL,a6],[a7]
     .else
@@ -279,13 +326,19 @@
     move.l [Frame::PROGRAM_BLOCK,a6],-[a7]
     jsr [FreeBlock]
     addq.l #4,a7
+    .endif
     HasNoProgram:
     tst.l [Frame::ENVIRONMENT_BLOCK,a6]
     beq HasNoEnvironment
+    .if TOS_VERSION >= $200
+    move.l [Frame::ENVIRONMENT_BLOCK,a6],[a7]
+    jsr [Free]
+    .else
     move.l #Memory,[a7]
     move.l [Frame::ENVIRONMENT_BLOCK,a6],-[a7]
     jsr [FreeBlock]
     addq.l #4,a7
+    .endif
     HasNoEnvironment:
     move.l [Frame::ANSWER,a6],[a7]
     move.l #StartReturnPoint,-[a7]
@@ -333,7 +386,22 @@
     IsProgram:
     bra HasHeader
     HasNoHeader:
+    .if TOS_VERSION >= $200
+    ; With mode 7, the program's name is its flags.
+    cmpi.w #PEXEC_BASE_PAGE_FLAGS,[Frame::MODE,a6]
+    bne HasNoFlags
+    move.l [Frame::NAME,a6],[Frame::FLAGS,a6]
+    bra HasFlags
+    HasNoFlags:
     clr.l [Frame::FLAGS,a6]
+    HasFlags:
+    clr.l d0
+    move.l d0,[Frame::CLEARED_BYTES,a6]
+    move.l d0,[Frame::DATA_BYTES,a6]
+    move.l d0,[Frame::CODE_BYTES,a6]
+    .else
+    clr.l [Frame::FLAGS,a6]
+    .endif
     HasHeader:
     .endif
     cmpi.w #PEXEC_RUN,[Frame::MODE,a6]
@@ -375,21 +443,43 @@
     beq IsEven
     addq.w #1,[Frame::ODD_BYTE,a6]
     IsEven:
+    .if TOS_VERSION >= $200
+
+    ; A program for the TT's fast memory has its environment there too, if there is some.
+    btst #LOADS_IN_FAST_BIT,[Frame::FLAGS + 3,a6]
+    beq IsForScreen
+    move.w #MEMORY_FAST_FIRST,[Frame::ENVIRONMENT_KIND,a6]
+    bra HasEnvironmentKind
+    IsForScreen:
+    clr.w [Frame::ENVIRONMENT_KIND,a6]
+    HasEnvironmentKind:
+    move.w [Frame::ENVIRONMENT_KIND,a6],[a7]
+    .else
     move.l #Memory,[a7]
+    .endif
     move.w [Frame::INDEX,a6],d0
     add.w [Frame::ODD_BYTE,a6],d0
     addq.w #2,d0
     ext.l d0
     move.l d0,-[a7]
+    .if TOS_VERSION >= $200
+    jsr [AllocateKind]
+    addq.l #4,a7
+    move.l d0,[Frame::ENVIRONMENT_BLOCK,a6]
+    move.l d0,[Frame::TEXT,a6]
+    .else
     jsr [TakeBlock]
     addq.l #4,a7
     move.l d0,[Frame::ENVIRONMENT_BLOCK,a6]
+    .endif
     bne HasBlock
     moveq #ERROR_NO_MEMORY,d0
     bra.w Return
     HasBlock:
+    .if TOS_VERSION < $200
     movea.l [Frame::ENVIRONMENT_BLOCK,a6],a0
     move.l [MemoryBlock::START,a0],[Frame::TEXT,a6]
+    .endif
     bra TestCopied
     CopyCharacter:
     movea.l [Frame::TEXT,a6],a0
@@ -403,6 +493,92 @@
     tst.w d0
     bne CopyCharacter
 
+    .if TOS_VERSION >= $200
+    ; The largest free block is for the program. One for the fast memory has it there, if the largest block there is
+    ; larger than the largest of the other memory, or has what the program needs: its parts, and as many times 128
+    ; Kbytes as the flags' highest four bits say, and one more.
+    btst #LOADS_IN_FAST_BIT,[Frame::FLAGS + 3,a6]
+    beq.w AskLargest
+    move.l [Frame::FLAGS,a6],d0
+    and.l #$F0000000,d0
+    moveq #28,d1
+    asr.l d1,d0
+    and.l #$F,d0
+    move.l d0,[Frame::NEEDED,a6]
+    move.l [Frame::NEEDED,a6],d0
+    addq.l #1,d0
+    moveq #17,d1
+    asl.l d1,d0
+    move.l d0,[Frame::NEEDED,a6]
+    move.l [Frame::CODE_BYTES,a6],d0
+    add.l [Frame::DATA_BYTES,a6],d0
+    add.l [Frame::CLEARED_BYTES,a6],d0
+    add.l d0,[Frame::NEEDED,a6]
+    move.w #MEMORY_FAST,[a7]
+    move.l #-1,-[a7]
+    jsr [AllocateKind]
+    addq.l #4,a7
+    move.l d0,[Frame::FAST_LARGEST,a6]
+    clr.w [a7]
+    move.l #-1,-[a7]
+    jsr [AllocateKind]
+    addq.l #4,a7
+    move.l d0,[Frame::LARGEST,a6]
+    move.l [Frame::FAST_LARGEST,a6],d0
+    cmp.l [Frame::LARGEST,a6],d0
+    bgt TakeFast
+    move.l [Frame::FAST_LARGEST,a6],d0
+    cmp.l [Frame::NEEDED,a6],d0
+    ble TakeOther
+    TakeFast:
+    move.l [Frame::FAST_LARGEST,a6],[Frame::SIZE,a6]
+    move.w #MEMORY_FAST,[Frame::MEMORY_KIND,a6]
+    bra IsChosen
+    TakeOther:
+    move.l [Frame::LARGEST,a6],[Frame::SIZE,a6]
+    clr.w [Frame::MEMORY_KIND,a6]
+    IsChosen:
+    bra TestSize
+    AskLargest:
+    clr.w [Frame::MEMORY_KIND,a6]
+    clr.w [a7]
+    move.l #-1,-[a7]
+    jsr [AllocateKind]
+    addq.l #4,a7
+    move.l d0,[Frame::SIZE,a6]
+
+    ; There must be room for the program's parts, its base page and a stack.
+    TestSize:
+    move.l [Frame::CODE_BYTES,a6],d0
+    add.l [Frame::DATA_BYTES,a6],d0
+    add.l [Frame::CLEARED_BYTES,a6],d0
+    add.l #BasePage::SIZE + SMALLEST_STACK,d0
+    cmp.l [Frame::SIZE,a6],d0
+    ble IsEnough
+    move.l [Frame::ENVIRONMENT_BLOCK,a6],[a7]
+    jsr [Free]
+    moveq #ERROR_NO_MEMORY,d0
+    bra.w Return
+    IsEnough:
+    move.w [Frame::MEMORY_KIND,a6],[a7]
+    move.l [Frame::SIZE,a6],-[a7]
+    jsr [AllocateKind]
+    addq.l #4,a7
+    move.l d0,[Frame::BASE_PAGE,a6]
+
+    ; With mode 0 the program has its own memory, and else the caller has it.
+    tst.w [Frame::MODE,a6]
+    bne IsCallers
+    move.l [Frame::BASE_PAGE,a6],[a7]
+    move.l [Frame::ENVIRONMENT_BLOCK,a6],-[a7]
+    jsr [SetOwner]
+    addq.l #4,a7
+    move.l [Frame::BASE_PAGE,a6],[a7]
+    move.l [Frame::PROGRAM_BLOCK,a6],-[a7]
+    jsr [SetOwner]
+    addq.l #4,a7
+    IsCallers:
+    .else
     ; The largest free block is for the program, if there is room for a base page.
     .if TOS_VERSION >= $162
     move.l #Memory,[Frame::POOL,a6]
@@ -451,10 +627,13 @@
     move.l d0,[MemoryBlock::OWNER,a1]
     movea.l [Frame::PROGRAM_BLOCK,a6],a1
     move.l d0,[MemoryBlock::OWNER,a1]
+    .endif
 
     ; The base page.
+    .if TOS_VERSION < $200
     movea.l [Frame::PROGRAM_BLOCK,a6],a0
     move.l [MemoryBlock::BYTES,a0],[Frame::SIZE,a6]
+    .endif
     movea.l [Frame::BASE_PAGE,a6],a0
     move.l [Frame::BASE_PAGE,a6],[a0]
     move.l [Frame::BASE_PAGE,a6],d0
@@ -483,8 +662,12 @@
     move.l [Frame::FLAGS,a6],[BasePage::FLAGS,a0]
     .endif
     movea.l [Frame::BASE_PAGE,a6],a0
+    .if TOS_VERSION >= $200
+    move.l [Frame::ENVIRONMENT_BLOCK,a6],[BasePage::ENVIRONMENT,a0]
+    .else
     movea.l [Frame::ENVIRONMENT_BLOCK,a6],a1
     move.l [MemoryBlock::START,a1],[BasePage::ENVIRONMENT,a0]
+    .endif
 
     ; The standard handles are the caller's.
     clr.w [Frame::INDEX,a6]
@@ -538,7 +721,7 @@
     movea.l [Frame::BASE_PAGE,a6],a0
     movea.l [CurrentProgram],a1
     move.b [BasePage::DRIVE,a1],[BasePage::DRIVE,a0]
-    .if TOS_VERSION >= $162
+    .if TOS_VERSION = $162
     movea.l [Frame::BASE_PAGE,a6],a0
     movea.l [CurrentProgram],a1
     move.b [BasePage::BEFORE_DRIVE,a1],[BasePage::BEFORE_DRIVE,a0]
@@ -644,7 +827,7 @@
     move.l [Frame::STACK2,a6],[Frame::STACK,a6]
     subq.l #4,[Frame::STACK,a6]
     movea.l [Frame::STACK,a6],a0
-    move.l #CurrentTime,[a0]
+    move.l #FirstStackEnd,[a0]
     movea.l [Frame::BASE_PAGE,a6],a0
     move.l [Frame::STACK,a6],d0
     move.l d0,[BasePage::SAVED_STACK,a0]

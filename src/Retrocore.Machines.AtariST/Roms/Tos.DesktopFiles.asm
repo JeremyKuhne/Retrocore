@@ -1759,30 +1759,3 @@
     addq.l #4,a7
     ReturnGem SAVED_A5
 .endproc
-
-;; Fills in the <GlobalArray> of the Desktop, as `appl_init` does for a program. The two first words are exchanged: the
-;; version gets 1, and the number of programs <GEM_VERSION>.
-;; Out: d0 = 1
-.proc StartDesktopGlobals
-    lea [DesktopGlobals],a1
-    move.l #1 << 16 | GEM_VERSION,[a1]
-    movea.l [CurrentProcess],a0
-    move.w [ProcessRecord::ID,a0],[GlobalArray::ID,a1]
-    move.w [ScreenPlaneCount],[GlobalArray::PLANES,a1]
-    move.l #GemData,[GlobalArray::MEMORY,a1]
-    move.w [IconDrives],[GlobalArray::ICON_DRIVES,a1]
-    move.w [NoDrives],[GlobalArray::NO_DRIVES,a1]
-    move.w [ProcessRecord::ID,a0],[DesktopId]
-    moveq #1,d0
-    rts
-.endproc
-
-;; Keeps the drives that have icons on the desktop.
-;; In: a7 = the stack, with the return address and two words, for <IconDrives> and <NoDrives>
-;; Out: d0 = 1
-.proc KeepDriveBits
-    move.w [4,a7],[IconDrives]
-    move.w [6,a7],[NoDrives]
-    moveq #1,d0
-    rts
-.endproc

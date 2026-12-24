@@ -14,7 +14,12 @@
 ;; Uses: d1-d2, a0-a2
 .proc LoadAccessory
     .enum Frame
+        .if TOS_VERSION >= $200
+        LOCALS = -$A
+        PROCESS = -$A
+        .else
         LOCALS = -6
+        .endif
         PAGE = -6
         IS_READY = -2
         NAME = 8
@@ -71,6 +76,11 @@
     move.l #StartAccessory,-[a7]
     CallGem StartProcess
     addq.l #8,a7
+    .if TOS_VERSION >= $200
+    move.l d0,[Frame::PROCESS,a6]
+    movea.l [Frame::PROCESS,a6],a0
+    ori.w #PROCESS_MUST_CLOSE,[ProcessRecord::STATE,a0]
+    .endif
     moveq #1,d0
     bra Return
     AnswerNo:
@@ -85,23 +95,38 @@
 ;; Uses: d0-d2, a0-a2
 .proc LoadAccessories
     .enum Frame
+        .if TOS_VERSION >= $200
+        LOCALS = -$3E
+        NAME = -$3E
+        FOUND = -$3A
+        DRIVE = -8
+        .else
         LOCALS = -$40
         NAME = -$40
         FOUND = -$3C
         DRIVE = -$A
         COUNT = -4
+        .endif
         IS_FOUND = -2
     .endenum
     ; D7: the index.
     link a6,#Frame::LOCALS
     movem.l d6-d7,-[a7]
     clr.w [AccessoryCount]
+    .if TOS_VERSION >= $200
+    clr.w [AccessoriesLoaded]
+    .else
     clr.w [Frame::COUNT,a6]
+    .endif
     CallGem FindCartridgePrograms
     tst.w d0
     beq TestDrives
     CallGem LoadCartridgeAccessories
+    .if TOS_VERSION >= $200
+    add.w d0,[AccessoriesLoaded]
+    .else
     add.w d0,[Frame::COUNT,a6]
+    .endif
     TestDrives:
     CallGem ReadDrives
     tst.w d0
@@ -144,13 +169,21 @@
     clr.w d7
     bra TestNext
     LoadNext:
+    .if TOS_VERSION >= $200
+    move.w [AccessoriesLoaded],[a7]
+    .else
     move.w [Frame::COUNT,a6],[a7]
+    .endif
     move.l [Frame::NAME,a6],-[a7]
     CallNear LoadAccessory
     addq.l #4,a7
     tst.w d0
     beq FindNext
+    .if TOS_VERSION >= $200
+    addq.w #1,[AccessoriesLoaded]
+    .else
     addq.w #1,[Frame::COUNT,a6]
+    .endif
     FindNext:
     CallGem CallFsnext
     move.w d0,[Frame::IS_FOUND,a6]
@@ -158,7 +191,11 @@
     TestNext:
     cmp.w #ACCESSORY_LIMIT,d7
     bge Return
+    .if TOS_VERSION >= $200
+    cmpi.w #ACCESSORY_LIMIT,[AccessoriesLoaded]
+    .else
     cmpi.w #ACCESSORY_LIMIT,[Frame::COUNT,a6]
+    .endif
     bge Return
     tst.w [Frame::IS_FOUND,a6]
     bne LoadNext
@@ -223,6 +260,13 @@
     movea.l d0,a3
     move.l a3,d0
     beq.w AnswerNo
+    .if TOS_VERSION >= $200
+    move.l a3,[a7]
+    clr.w -[a7]
+    move.w #ACCESSORY_ROOM,-[a7]
+    CallGem FillMemory
+    addq.l #4,a7
+    .endif
     movea.w [AccessoryCount],a0
     adda.l a0,a0
     adda.l a0,a0
@@ -309,7 +353,12 @@
 ;; Uses: d0-d2, a0-a2
 .proc HandleWindowClick
     .enum Frame
+        .if TOS_VERSION >= $206
+        LOCALS = -$36
+        PROCESS = -$36
+        .else
         LOCALS = -$32
+        .endif
         TREE = -$22
         SLIDER_TOP = -$1E
         SLIDER_LEFT = -$1C
@@ -536,9 +585,17 @@
     clr.w [a7]
     CallGem LockScreen
     moveq #1,d3
+    .if TOS_VERSION >= $206
+    move.l [WindowRecord::PROCESS,a5],[Frame::PROCESS,a6]
+    SendAgain:
+    movea.l [Frame::PROCESS,a6],a0
+    cmpi.w #PROCESS_WAITS,[ProcessRecord::STATE,a0]
+    bne KeepStep
+    .else
     SendAgain:
     tst.w [StepIsSent]
     bne LetOthersRun
+    .endif
     move.w [Frame::NEW_HEIGHT,a6],[a7]
     move.w [Frame::NEW_WIDTH,a6],-[a7]
     move.w [Frame::NEW_Y,a6],-[a7]
@@ -550,7 +607,36 @@
     move.l #ManagerMessage,-[a7]
     CallGem SendMessage
     adda.w #16,a7
+    .if TOS_VERSION >= $206
+    bra LetOthersRun
+
+    ; A program that doesn't wait finds the message in its record.
+    KeepStep:
+    movea.l [Frame::PROCESS,a6],a0
+    tst.w [ProcessRecord::HAS_STEP,a0]
+    bne LetOthersRun
+    movea.l [Frame::PROCESS,a6],a0
+    move.w #1,[ProcessRecord::HAS_STEP,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w d4,[ProcessRecord::STEP,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    movea.l [CurrentProcess],a1
+    move.w [ProcessRecord::ID,a1],[ProcessRecord::STEP + GemMessage::SENDER,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w #16,[ProcessRecord::STEP + 4,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w d7,[ProcessRecord::STEP + GemMessage::WINDOW,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w [Frame::NEW_X,a6],[ProcessRecord::STEP + 8,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w [Frame::NEW_Y,a6],[ProcessRecord::STEP + 10,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w [Frame::NEW_WIDTH,a6],[ProcessRecord::STEP + 12,a0]
+    movea.l [Frame::PROCESS,a6],a0
+    move.w [Frame::NEW_HEIGHT,a6],[ProcessRecord::STEP + 14,a0]
+    .else
     move.w #1,[StepIsSent]
+    .endif
     LetOthersRun:
     CallGem GiveWay
     tst.w d3
@@ -561,7 +647,11 @@
     CallGem WaitTicks
     TestPressed:
     btst #0,[GemButtons + 1]
+    .if TOS_VERSION >= $206
+    bne.w SendAgain
+    .else
     bne SendAgain
+    .endif
     move.w #1,[a7]
     CallGem LockScreen
     bra Return
@@ -584,7 +674,7 @@
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
 
-;; Handles a click outside of the work area of the window on top, unless <ShowMenuBar> has made it up.
+;; Handles a click outside of the work area of the window on top; up to TOS 1.62 not one that <ShowMenuBar> has made up.
 ;; In: a7 = the stack, with the return address and the mouse's place, x and y, which are words
 ;; Uses: d0-d2, a0-a2
 .proc HandleBorderClick
@@ -597,17 +687,21 @@
     movem.l d4-d7,-[a7]
     move.w [Frame::X,a6],d7
     move.w [Frame::Y,a6],d6
+    .if TOS_VERSION < $200
     tst.w [SkippedClicks]
     beq FindWindow
     subq.w #1,[SkippedClicks]
     bra Return
     FindWindow:
+    .endif
     move.w d6,[a7]
     move.w d7,-[a7]
     CallGem FindWindowAt
     addq.l #2,a7
     move.w d0,d5
+    .if TOS_VERSION < $200
     tst.w d5
+    .endif
     ble Return
     move.w d6,[a7]
     move.w d7,-[a7]
@@ -803,7 +897,11 @@
     move.w [MouseIsShown],[WasMouseShown]
     move.w [MouseHides],[MouseHidesBefore]
     move.l [ArrowShape],[a7]
+    .if TOS_VERSION >= $206
+    CallGem PutMouseShape
+    .else
     CallGem SetMouseShape
+    .endif
     tst.w [MouseIsShown]
     bne ClearHides
     clr.w [a7]

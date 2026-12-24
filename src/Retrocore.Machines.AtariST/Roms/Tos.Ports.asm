@@ -5,6 +5,13 @@
 ;; with the MFP's interrupts and timers. What comes in goes through queues (<SerialBuffer>). Tos.asm describes the
 ;; system as a whole.
 
+.if TOS_VERSION < $102
+
+    ; Nothing uses these bytes.
+    .byte $AE, $D6, $8C, $17, $FB, $80, $6A, $2B, $A6, $00
+
+.endif
+
 ;; <TimeRoutine>'s routine: takes the keyboard's report of its clock, and makes GEMDOS's date and time of it. The year
 ;; is counted from 80, so that 00 becomes 2028.
 .proc TakeTime
@@ -36,18 +43,22 @@
     rts
 .endproc
 
-;; Asks the keyboard for its clock, and waits for the answer for a second.
-;; Out: d0 = the date and the time, or 0 when there was no answer
+;; Asks the keyboard for its clock, and waits for the answer: for a second, or up to TOS 1.02 for ever.
+;; Out: d0 = the date and the time, or from TOS 1.04 on 0 when there was no answer
 .proc GetKeyboardTime
     move.b #-1 & $FFFF,[TimeAwaited,a5]
     move.b #COMMAND_GET_TIME,d1
     bsr.w SendKeyboardByte
+    .if TOS_VERSION >= $104
     movea.l [_hz_200,a5],a0
     adda.w #TICKS_PER_SECOND,a0
     moveq #0,d0
+    .endif
     Wait:
+    .if TOS_VERSION >= $104
     cmpa.l [_hz_200,a5],a0
     bcs Done
+    .endif
     tst.b [TimeAwaited,a5]
     bne Wait
     move.l [KeyboardTime,a5],d0
@@ -55,8 +66,8 @@
     rts
 .endproc
 
-;; Sets the keyboard's clock. A fault: from 2000 on the year's first digit is over 9, and the keyboard keeps the year
-;; that it had.
+;; Sets the keyboard's clock. A fault: from 2000 to 2059 the year's first digit is over 9, and the keyboard keeps the
+;; year that it had.
 .proc SetKeyboardTime
     .enum Frame
         TIME = 4
@@ -106,12 +117,25 @@
 ;; Out: a0 = the place
 .proc PutDigits
     moveq #0,d1
+    .if TOS_VERSION < $102
+    moveq #10,d3
+    CountTen:
+    sub.b d3,d0
+    bmi HasTens
+    addq.b #1,d1
+    bra CountTen
+    HasTens:
+    addi.b #10,d0
+    asl.b #4,d1
+    add.b d1,d0
+    .else
     move.b d0,d1
     divs #$A,d1
     asl.w #4,d1
     move.w d1,d0
     swap d1
     add.w d1,d0
+    .endif
     move.b d0,-[a0]
     rts
 .endproc
@@ -120,12 +144,24 @@
 ;; In: a0 = their address
 ;; Out: d0 = the number, a0 = the next address
 .proc TakeDigits
+    .if TOS_VERSION < $102
+    moveq #0,d0
+    move.b [a0],d0
+    lsr.b #4,d0
+    lsl.b #1,d0
+    move.b d0,d1
+    asl.b #2,d0
+    add.b d1,d0
+    move.b [a0]+,d1
+    andi.w #$F,d1
+    .else
     move.b [a0]+,d0
     move.b d0,d1
     and.w #$F,d0
     and.w #$F0,d1
     asr.w #4,d1
     mulu #$A,d1
+    .endif
     add.w d1,d0
     rts
 .endproc
@@ -135,7 +171,11 @@
 ;; Out: d0 = -1 when it can, or 0
 .proc MidiOutputStatus
     moveq #-1,d0
+    .if TOS_VERSION < $104
+    move.b [MidiControl],d2
+    .else
     move.b [MidiControl - ADDRESSES,a5],d2
+    .endif
     btst #SEND_READY_BIT,d2
     bne Done
     moveq #0,d0
@@ -155,7 +195,11 @@
 ;; Sends a byte to the MIDI port, once it can take one.
 ;; In: d1 = the byte, a5 = 0
 .proc SendMidiByte
+    .if TOS_VERSION < $104
+    lea [MidiControl],a1
+    .else
     lea [MidiControl - ADDRESSES,a5],a1
+    .endif
     Wait:
     move.b [SerialChip::CONTROL,a1],d2
     btst #SEND_READY_BIT,d2
@@ -185,7 +229,11 @@
 ;; Out: d0 = -1 when a byte is there, or 0
 .proc MidiStatus
     lea [Midi,a5],a0
+    .if TOS_VERSION < $104
+    lea [MidiControl],a1
+    .else
     lea [MidiControl - ADDRESSES,a5],a1
+    .endif
     moveq #-1,d0
     lea [SerialBuffer::HEAD,a0],a2
     lea [SerialBuffer::TAIL,a0],a3
@@ -213,8 +261,12 @@
     moveq #0,d1
     HasPlace:
     movea.l [SerialBuffer::BYTES,a0],a1
+    .if TOS_VERSION < $104
+    move.b [0,a1,d1.w],d0
+    .else
     and.l #$FFFF,d1
     move.b [0,a1,d1.l],d0
+    .endif
     move.w d1,[SerialBuffer::HEAD,a0]
     Done:
     move [a7]+,sr
@@ -265,12 +317,16 @@
     bsr.w AccessSoundChip
 
     ; The strobe tells the printer: it goes low and high again.
+    .if TOS_VERSION >= $104
     move sr,-[a7]
     ori #INTERRUPT_BITS,sr
+    .endif
     bsr LowerStrobe
     bsr LowerStrobe
     bsr RaiseStrobe
+    .if TOS_VERSION >= $104
     move [a7]+,sr
+    .endif
     moveq #-1,d0
     rts
 .endproc
@@ -316,6 +372,10 @@
     Done:
     rts
 .endproc
+
+.if TOS_VERSION < $102
+.include "Tos.FirstSerial.asm"
+.else
 
 ;; `Bconstat` for the serial port.
 ;; Out: d0 = -1 when a byte is there, or 0
@@ -400,6 +460,8 @@
     rts
 .endproc
 
+.endif
+
 ;; Whether the keyboard can take a byte.
 ;; Out: d0 = -1 when it can, or 0
 .proc KeyboardOutputStatus
@@ -421,8 +483,8 @@
     ; Falls into SendKeyboardByte.
 .endproc
 
-;; Sends a byte to the keyboard's processor, once the line can take one, and after a pause that gives the processor
-;; time.
+;; Sends a byte to the keyboard's processor, once the line can take one, and from TOS 1.02 on after a pause that gives
+;; the processor time.
 ;; In: d1 = the byte
 ;; Uses: d2, a1
 .proc SendKeyboardByte
@@ -431,10 +493,12 @@
     move.b [SerialChip::CONTROL,a1],d2
     btst #SEND_READY_BIT,d2
     beq Wait
+    .if TOS_VERSION >= $102
     move.w #KEYBOARD_PAUSE - 1,d2
     NextPause:
     bsr Pause
     dbf d2,NextPause
+    .endif
     move.b d1,[SerialChip::DATA,a1]
     Pause:
     rts
@@ -494,8 +558,12 @@
     moveq #0,d1
     HasPlace:
     movea.l [SerialBuffer::BYTES,a0],a1
+    .if TOS_VERSION < $104
+    move.l [0,a1,d1.w],d0
+    .else
     and.l #$FFFF,d1
     move.l [0,a1,d1.l],d0
+    .endif
     move.w d1,[SerialBuffer::HEAD,a0]
     Done:
     move [a7]+,sr
@@ -519,6 +587,10 @@
     Done:
     rts
 .endproc
+
+.if TOS_VERSION < $104
+.include "Tos.KeyTables.asm"
+.endif
 .endif
 
 ;; Starts the MFP with its timers, the serial port, the keyboard's and the MIDI port's lines, and all that belongs to
@@ -531,7 +603,9 @@
     movep.l d0,[MfpRegister::ENABLE_B,a0]
     movep.l d0,[MfpRegister::IN_SERVICE_B,a0]
     move.b #MFP_VECTORS | SOFTWARE_END,[MfpRegister::VECTORS,a0]
+    .if TOS_VERSION >= $102
     bset #CTS_BIT,[MfpRegister::EDGES,a0]
+    .endif
 
     ; Timer C, the system timer, at 200 Hz. <etv_timer>'s routine runs at every fourth tick.
     move.w #$1111,[TickBits,a5]
@@ -549,10 +623,16 @@
     moveq #TIMER_BY_4,d1
     moveq #2,d2
     bsr.w SetTimer
+    .if TOS_VERSION >= $104
     move.w #1,[SerialSpeed]
+    .endif
 
-    ; The serial port: 8 bits, a stop bit, and no parity, with the receiver and the sender on.
+    ; The serial port: 8 bits, a stop bit, or in TOS 1.00 two, and no parity, with the receiver and the sender on.
+    .if TOS_VERSION < $102
+    move.l #$980101,d0
+    .else
     move.l #$880101,d0
+    .endif
     movep.l d0,[MfpRegister::SYNC_CHARACTER,a0]
 
     ; The lines RTS and DTR say that the computer is there.
@@ -569,7 +649,7 @@
     moveq #SerialBuffer::SIZE - 1,d0
     bsr.w CopyBytes
 
-    ; The keyboard's and the MIDI port's routines, and their lines.
+    ; The keyboard's and the MIDI port's routines, and the MIDI port's line.
     move.l #NoErrorRoutine,d0
     move.l d0,[KeyboardErrorRoutine,a5]
     move.l d0,[MidiErrorRoutine,a5]
@@ -593,7 +673,7 @@
     move.l d0,[PrinterFailed,a5]
     bsr.w RaiseStrobe
 
-    ; The keys' repeat, and their queue and tables.
+    ; The keys' repeat, their queue and tables, and the keyboard's line.
     move.b #15,[RepeatDelay,a5]
     move.b #2,[RepeatRate,a5]
     lea [KeyQueue,a5],a0
@@ -622,6 +702,11 @@
     lea [TakeClearToSend],a2
     moveq #CTS_INTERRUPT,d0
     bsr.w SetInterrupt
+    .if TOS_VERSION < $102
+    movea.l #KeyboardStartCommands,a2
+    moveq #3,d3
+    bsr.w SendKeyboardBytes
+    .endif
 .endproc
 
 ;; The keyboard's reports that nothing wants end here.
@@ -638,6 +723,15 @@
     rts
 .endproc
 
+.if TOS_VERSION < $102
+
+;; What the keyboard is sent at the start: the reset and its argument, and then no reports of the mouse and none of the
+;; joysticks.
+KeyboardStartCommands:
+    .byte $80, 1, $12, $1A
+
+.endif
+
 ;; What <KeyQueue> starts as.
 KeyboardStart:
     Long KeyboardKeys
@@ -651,9 +745,17 @@ MidiStart:
 ;; What <Serial> starts as. <XON> and <XOFF> are in use.
 SerialPortStart:
     Long ReceivedBytes
+    .if TOS_VERSION < $102
+    .dbyt 256, 0, 0, 64, 192
+    .else
     .dbyt 256, 0, 0, 128, 192
+    .endif
     Long BytesToSend
+    .if TOS_VERSION < $102
+    .dbyt 256, 0, 0, 64, 192
+    .else
     .dbyt 256, 0, 0, 128, 192
+    .endif
     .byte 0, 0, 0, 0, FLOW_XON, 0
 
 ;; The serial port's interrupts, from <SEND_ERROR_INTERRUPT> on.
@@ -851,14 +953,29 @@ TimerCounts:
 ;; Out: d1 = the bit, a1 = the register
 .proc FindInterruptBit
     move.b d0,d1
+    .if TOS_VERSION < $102
+    cmpi.b #8,d0
+    blt TestGroup
+    subq.w #8,d1
+    TestGroup:
+    cmpi.b #8,d0
+    bge Return
+    addq.w #2,a1
+    Return:
+    .else
     cmpi.b #8,d1
     blt InGroupB
     subq.w #8,d1
     rts
     InGroupB:
     addq.l #2,a1
+    .endif
     rts
 .endproc
+
+.if TOS_VERSION < $102
+.include "Tos.FirstSerialQueues.asm"
+.else
 
 ;; The interrupt of a byte that the serial port has received: puts it in the queue. The other side is asked to wait when
 ;; the queue becomes too long.
@@ -1010,8 +1127,12 @@ TimerCounts:
     cmp.w [SerialBuffer::HEAD,a0],d1
     beq Wait
     movea.l [SerialBuffer::BYTES,a0],a1
+    .if TOS_VERSION < $104
+    move.b d0,[0,a1,d1.w]
+    .else
     and.l #$FFFF,d1
     move.b d0,[0,a1,d1.l]
+    .endif
     move.w d1,[SerialBuffer::TAIL,a0]
     rts
 .endproc
@@ -1027,8 +1148,12 @@ TimerCounts:
     bsr NextPlace
     movea.l [SerialBuffer::BYTES,a0],a1
     moveq #0,d0
+    .if TOS_VERSION < $104
+    move.b [0,a1,d1.w],d0
+    .else
     and.l #$FFFF,d1
     move.b [0,a1,d1.l],d0
+    .endif
     move.w d1,[SerialBuffer::HEAD,a0]
     rts
 .endproc
@@ -1089,13 +1214,15 @@ Queues:
     Long KeyQueue
     Long Midi
 
+.endif
+
 ;; The XBIOS call `Rsconf`: sets the serial port's speed, its flow control and the MFP's registers, but for negative
-;; arguments; up to TOS 1.04, only -1 is one for the flow control. A speed of -2 only asks for the speed.
+;; arguments; in TOS 1.04, only -1 is one for the flow control. From TOS 1.04 on, a speed of -2 only asks for the speed.
 ;;
-;; For the flow control, both kinds at once make <XON> and <XOFF> alone. Up to TOS 1.04, RTS and CTS alone become none,
-;; a fault, so nothing can turn them on. From TOS 1.06 on they work, and negative values and those above 3
-;; change nothing.
-;; Out: d0 = the MFP's registers before, from <MfpRegister::SERIAL_CONTROL> on, or the speed
+;; For the flow control, both kinds at once make <XON> and <XOFF> alone, but not in TOS 1.00, which takes every value as
+;; it is. In TOS 1.04, RTS and CTS alone become none, a fault, so nothing can turn them on. From TOS 1.06 on they work,
+;; and negative values and those above 3 change nothing.
+;; Out: d0 = the MFP's registers before, from <MfpRegister::SERIAL_CONTROL> on, or from TOS 1.04 on the speed for -2
 .proc SetSerialPort
     .enum Frame
         SPEED = 4
@@ -1109,17 +1236,35 @@ Queues:
         SYNC = $E
         SYNC_LOW = $F
     .endenum
+    .if TOS_VERSION >= $104
     cmpi.w #ASK_SPEED & $FFFF,[Frame::SPEED,a7]
     bne SetIt
     move.w [SerialSpeed],d0
     rts
     SetIt:
+    .endif
     ori #INTERRUPT_BITS,sr
+    .if TOS_VERSION < $102
+    bsr.w FindSerialPort
+    .else
     lea [Serial],a0
     lea [Mfp],a1
+    .endif
     movep.l [MfpRegister::SERIAL_CONTROL,a1],d7
 
     ; The flow control.
+    .if TOS_VERSION < $104
+    tst.w [Frame::FLOW_CONTROL,a7]
+    bmi FlowDone
+    move.b [Frame::FLOW_CONTROL + 1,a7],[SerialPort::FLOW_CONTROL,a0]
+    .if TOS_VERSION >= $102
+    move.b [SerialPort::FLOW_CONTROL,a0],d0
+    beq FlowDone
+    and.b #~FLOW_RTS & $FF,d0
+    beq FlowDone
+    move.b #FLOW_XON,[SerialPort::FLOW_CONTROL,a0]
+    .endif
+    .else
     move.w [Frame::FLOW_CONTROL,a7],d0
     .if TOS_VERSION >= $106
     cmp.w #FLOW_XON | FLOW_RTS,d0
@@ -1137,6 +1282,11 @@ Queues:
     .endif
     HasFlow:
     move.b d0,[SerialPort::FLOW_CONTROL,a0]
+    .endif
+    .if TOS_VERSION < $102
+    moveq #0,d0
+    moveq #0,d2
+    .endif
     FlowDone:
     tst.w [Frame::SPEED,a7]
     bmi SpeedDone
@@ -1147,7 +1297,9 @@ Queues:
     move.b d0,[MfpRegister::SENDER,a1]
     SetSerialSpeed:
     move.w [Frame::SPEED,a7],d1
+    .if TOS_VERSION >= $104
     move.w d1,[SerialSpeed]
+    .endif
     lea [SpeedControls],a2
     move.b [0,a2,d1.w],d0
     lea [SpeedCounts],a2
@@ -1190,18 +1342,59 @@ SpeedControls:
 SpeedCounts:
     .byte $01, $02, $04, $05, $08, $0A, $0B, $10, $20, $40, $60, $80, $8F, $AF, $40, $60
 
+.if TOS_VERSION < $102
+
+;; Goes on by one place in the serial port's input queue.
+;; In: d1 = the place, a0 = <Serial>'s address
+;; Out: d1 = the next
+.proc NextPlace
+    addq.w #1,d1
+    cmp.w [SerialPort::INPUT + SerialBuffer::SIZE_BYTES,a0],d1
+    bcs Done
+    moveq #0,d1
+    Done:
+    rts
+.endproc
+
+;; Goes on by one place in the serial port's output queue.
+;; In: d2 = the place, a0 = <Serial>'s address
+;; Out: d2 = the next
+.proc NextOutputPlace
+    addq.w #1,d2
+    cmp.w [SerialPort::OUTPUT + SerialBuffer::SIZE_BYTES,a0],d2
+    bcs Done
+    moveq #0,d2
+    Done:
+    rts
+.endproc
+
+.endif
+
 ;; The interrupt that the keyboard's and the MIDI port's lines share: has both looked at until neither has anything.
 .proc TakeInput
     movem.l d0-d3/a0-a3/a5,-[a7]
+    .if TOS_VERSION >= $104
     suba.l a5,a5
+    .endif
+    .if TOS_VERSION < $104
+    lea [0],a5
+    .endif
     Again:
     movea.l [MidiSystem,a5],a2
     jsr [a2]
     movea.l [KeyboardSystem,a5],a2
     jsr [a2]
+    .if TOS_VERSION < $104
+    btst #KEYBOARD_BIT,[Mfp]
+    .else
     btst #KEYBOARD_BIT,[Mfp - ADDRESSES,a5]
+    .endif
     beq Again
+    .if TOS_VERSION < $104
+    bclr #SERIAL_BIT,[MfpInServiceB]
+    .else
     bclr #SERIAL_BIT,[MfpInServiceB - ADDRESSES,a5]
+    .endif
     movem.l [a7]+,d0-d3/a0-a3/a5
     rte
 .endproc
@@ -1209,7 +1402,11 @@ SpeedCounts:
 ;; <MidiSystem>'s routine: takes a byte from the MIDI port, if there is one.
 .proc LookAtMidi
     lea [Midi,a5],a0
+    .if TOS_VERSION < $104
+    lea [MidiControl],a1
+    .else
     lea [MidiControl - ADDRESSES,a5],a1
+    .endif
     movea.l [MidiErrorRoutine,a5],a2
     bra LookAtLine
 .endproc

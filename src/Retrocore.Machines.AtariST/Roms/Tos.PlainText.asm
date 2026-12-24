@@ -60,8 +60,10 @@
     move.w [a7]+,d3
     move.w [a7]+,d2
     move.w [a7]+,d0
+    .if TOS_VERSION >= $104
     tst.w d1
     beq.w DrawTextToScreen::RestoreText
+    .endif
 
     ; What the effects need. In a font whose characters are all equally wide, thick text is counted as no wider. In the
     ; buffer it gets wider all the same, which the place of turned text and the test for the rectangle leave out.

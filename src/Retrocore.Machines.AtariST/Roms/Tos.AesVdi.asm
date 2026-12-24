@@ -3,6 +3,23 @@
 ;;
 ;; How the AES calls the VDI, and what it does with the screen and the mouse pointer through it.
 
+.if TOS_VERSION < $104
+;; Gets the memory for what is under a menu or an alert, 13,312 bytes.
+;; Out: MenuSave = its address
+;; Uses: d0-d2, a0-a2
+.proc MakeMenuSave
+    clr.l -[a7]
+    clr.l -[a7]
+    pea [MenuSave]
+    CallGem SetForm
+    pea [MENU_SAVE_BYTES]
+    CallGem CallMalloc, CallMalloc2
+    move.l d0,[MenuSave]
+    lea [16,a7],a7
+    rts
+.endproc
+.endif
+
 ;; Gives back the memory for what is under a menu.
 ;; Uses: d0-d2, a0-a2
 .proc FreeMenuSave
@@ -377,6 +394,7 @@
     rts
 .endproc
 
+.if TOS_VERSION < $206
 ;; Gives the mouse pointer a shape.
 ;; In: a7 = the stack, with the return address and the address of the shape's 37 words
 ;; Uses: d0-d2, a0-a2
@@ -395,6 +413,7 @@
     bsr.w CallVdiFromList
     bra ShowMouse
 .endproc
+.endif
 
 ;; Tells where the mouse pointer is.
 ;; In: a7 = the stack, with the return address and the addresses for x and y, two words

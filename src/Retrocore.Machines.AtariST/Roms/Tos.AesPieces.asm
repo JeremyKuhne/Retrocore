@@ -5,6 +5,33 @@
 ;; no higher window covers. <ChangeWindow> has them made anew, from the lowest window up. A new window gets a single
 ;; piece, and the pieces of all lower ones are cut around it.
 
+.if TOS_VERSION < $104
+;; Puts all the 80 records for the windows' parts, <GemMemory::PIECES>, into the list of the free ones.
+.proc FreeAllPieces
+    link a6,#0
+    movem.l d6-d7,-[a7]
+    clr.l [FreePieces]
+    clr.w d7
+    bra TestIfDone
+    FreeNext:
+    move.w d7,d0
+    muls #VisiblePiece::SIZE,d0
+    add.l #GemData,d0
+    movea.l d0,a0
+    move.l [FreePieces],[GemMemory::PIECES,a0]
+    move.w d7,d0
+    muls #VisiblePiece::SIZE,d0
+    add.l #GemData,d0
+    add.l #GemMemory::PIECES,d0
+    move.l d0,[FreePieces]
+    addq.w #1,d7
+    TestIfDone:
+    cmp.w #PIECE_COUNT,d7
+    blt FreeNext
+    ReturnGem SAVED_D7
+.endproc
+.endif
+
 ;; Takes a <VisiblePiece> that isn't used.
 ;; Out: d0 = its address, or 0 when there is none
 ;; Uses: d1-d2, a0-a2
@@ -315,21 +342,35 @@
     beq Return
     clr.l [CoveringPiece]
     move.w #8,[a7]
+    .if TOS_VERSION < $102
+    clr.w -[a7]
+    clr.w -[a7]
+    .else
     clr.l -[a7]
+    .endif
     move.l #CutPieces,-[a7]
     move.w [Frame::WINDOW,a6],-[a7]
     clr.w -[a7]
     move.l [Frame::TREE,a6],-[a7]
     CallGem VisitObjects, VisitObjects2
-    adda.w #16,a7
+    DropFewArguments 16
     CallNear TakePiece
     movea.l d0,a4
     clr.l [a4]
+    .if TOS_VERSION < $104
+    move.l a4,[a7]
+    addq.l #4,[a7]
+    .else
     pea [VisiblePiece::AREA,a4]
+    .endif
     move.w [Frame::WINDOW,a6],-[a7]
     move.w #WindowPlace::WITH_SHADOW,-[a7]
     CallGem GetWindowPlace
+    .if TOS_VERSION < $104
+    addq.l #4,a7
+    .else
     addq.l #8,a7
+    .endif
     move.l a4,[WindowRecord::VISIBLE,a5]
     Return:
     ReturnGem SAVED_A3 | SAVED_A4 | SAVED_A5

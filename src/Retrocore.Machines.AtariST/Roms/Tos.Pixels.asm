@@ -542,10 +542,18 @@ FastTextControls:
     and.w d1,d0
     move.w [0,a4,d0.w],[BlitterInput - BlitterControl,a5]
     move.w d4,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d5
+    Wait:
+    bset d5,[a5]
+    nop
+    bne Wait
+    .else
     Wait:
     tas [a5]
     nop
     bmi Wait
+    .endif
     addq.l #2,a1
     dbf d6,NextPlane
     rts
@@ -572,10 +580,18 @@ FastTextControls:
     and.w d1,d0
     move.w [0,a4,d0.w],[BlitterInput - BlitterControl,a5]
     move.w d4,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d5
+    WaitForPlane:
+    bset d5,[a5]
+    nop
+    bne WaitForPlane
+    .else
     WaitForPlane:
     tas [a5]
     nop
     bmi WaitForPlane
+    .endif
     addq.l #2,a1
     dbf d6,NextPlaneOfPattern
     rts
@@ -609,14 +625,23 @@ FastTextControls:
     clr.w d4
     DrawLine:
     move.w d1,[a5]
+    .if TOS_VERSION < $104
+    moveq #BLITTER_GO_BIT,d2
+    WaitForLine:
+    bset d2,[a5]
+    nop
+    bne WaitForLine
+    .else
     WaitForLine:
     tas [a5]
     nop
     bmi WaitForLine
+    .endif
     dbf d7,NextLine
     move.w d5,d7
     adda.w d3,a0
     addq.l #2,a1
     dbf d6,NextPlaneByLine
     rts
+
 .endproc

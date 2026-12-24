@@ -51,6 +51,37 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  A disk's sectors are listed, read and written, whatever is on it, and it is formatted.
+    /// </summary>
+    [TestMethod]
+    public void ReadsWritesAndFormatsSectors()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "sectors", disk).Should().Be("DOS order, 560 sectors, 143,360 bytes\nTracks 0 to 34: sectors 0 to 15 of 256 bytes\n");
+        string sector = Path.Join(_folder, "sector.bin");
+        Run(0, "read", disk, "17/0", sector).Should().StartWith("Copied track 17, sector 0, 256 bytes");
+        byte[] table = File.ReadAllBytes(sector);
+        table.Should().Equal(MediaVolumeTests.Dos()[(17 * 4096)..((17 * 4096) + 256)]);
+        Run(0, "read", disk, "17/0").Should().StartWith("0000");
+        Run(1, "read", disk, "17/0", sector).Should().Contain("--overwrite");
+        Run(1, "read", disk, "17").Should().Contain("track/sector, from 0/0 to 34/15");
+
+        Run(0, "write", disk, "0/1", sector).Should().Contain("to track 0, sector 1");
+        File.ReadAllBytes(disk)[256..512].Should().Equal(table);
+        Run(1, "write", disk, "0/1", Write("short.bin", new byte[3])).Should().Contain("256 bytes, not 3");
+
+        Run(0, "format", disk).Should().Contain("Formatted").And.Contain("DOS 3.3 \"254\", 496 of 560");
+        Run(0, "format", disk, "prodos", "WORK").Should().Contain("ProDOS \"WORK\"");
+        Run(1, "format", disk, "ldos").Should().Contain("The kinds that fit it are prodos, dos33, pascal, cpm-softcard.");
+
+        string blank = Path.Join(_folder, "blank.woz");
+        Run(0, "new", blank, "blank-apple2").Should().Contain("Unformatted");
+        Run(0, "sectors", blank).Should().Contain("may not be formatted");
+        Run(0, "format", blank, "dos33").Should().Contain("Volume 1: DOS 3.3");
+        Run(0, "sectors", blank).Should().Contain("Tracks 0 to 34: sectors 0 to 15 of 256 bytes");
+    }
+
+    /// <summary>
     ///  A volume's sectors are shown by what has them, and a file's own when it is named.
     /// </summary>
     [TestMethod]

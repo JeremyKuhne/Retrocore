@@ -165,9 +165,10 @@ public static class Jv3Format
     /// </summary>
     /// <param name="disk">The disk with changed sectors.</param>
     /// <param name="image">The original image.</param>
+    /// <param name="mends">Whether a sector with a bad checksum may become one with a good one, with new data.</param>
     /// <returns>The patched image.</returns>
     /// <exception cref="InvalidDataException">A sector is ambiguous, truncated or cannot be patched safely.</exception>
-    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image)
+    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image, bool mends = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
         FloppyDisk original = Read(image);
@@ -190,13 +191,14 @@ public static class Jv3Format
                 throw new InvalidDataException($"JV3 sector {track}:{side}:{number} changed geometry.");
             }
 
-            if (was.CrcError != now.CrcError)
+            bool mended = mends && was.CrcError && !now.CrcError;
+            if (was.CrcError != now.CrcError && !mended)
             {
                 throw new InvalidDataException($"JV3 sector {track}:{side}:{number} changes its CRC error flag.");
             }
 
-            if (was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark) { continue; }
-            if (was.CrcError)
+            if (!mended && was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark) { continue; }
+            if (was.CrcError && !mended)
             {
                 throw new InvalidDataException($"JV3 sector {track}:{side}:{number} has a CRC error and cannot be overwritten.");
             }
@@ -206,11 +208,14 @@ public static class Jv3Format
                 throw new InvalidDataException($"JV3 cannot hold double-density data mark ${now.DataAddressMark:X2}.");
             }
 
+            int kept = mended ? flags & ~ErrorFlag : flags;
             if (now.DataAddressMark != was.DataAddressMark)
             {
                 int mark = now.DoubleDensity ? (now.DataAddressMark == 0xFB ? 0 : 1) : 0xFB - now.DataAddressMark;
-                result[table + (entry * 3) + 2] = (byte)((flags & ~MarkMask) | (mark << 5));
+                kept = (kept & ~MarkMask) | (mark << 5);
             }
+
+            result[table + (entry * 3) + 2] = (byte)kept;
 
             now.Data.CopyTo(result.AsSpan(data, size));
         }

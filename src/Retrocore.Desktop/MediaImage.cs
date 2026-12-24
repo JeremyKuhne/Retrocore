@@ -58,6 +58,15 @@ internal sealed class MediaImage
         : this(name, path: null, Changed(drive)?.Bytes ?? bytes, drive.Extension, again) => Drive = Changed(drive)?.Drive ?? drive;
 
     /// <summary>
+    ///  Reads the sectors of its disk, whatever file system it has, or none.
+    /// </summary>
+    /// <param name="volume">The volume, from 1, whose reading of the image is meant, or null for the likeliest.</param>
+    /// <returns>The disk, which has no sectors when it is not formatted.</returns>
+    /// <exception cref="InvalidDataException">It is a tape, or does not read.</exception>
+    internal RawDisk Sectors(int? volume) =>
+        RawDisk.Open(Bytes, Extension, volume is { } number && number <= Volumes.Count ? ReadingOf(number) : Readings[0]);
+
+    /// <summary>
     ///  Gets whether it is a recording of sound.
     /// </summary>
     internal bool IsRecording => WaveSignal.Read(Bytes, parts: 1) is not null;

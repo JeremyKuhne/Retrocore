@@ -1,0 +1,128 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Atari;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Formats the disk in an image again: gives it an empty file system, in the format that the image has.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The disk is made as <see cref="NewImage"/> makes a new one, and everything that was on it is gone. A disk keeps its
+///   size, as a drive's does. One that holds more or less than the system's usual disk is refused, and so is a locked one.
+///  </para>
+/// </remarks>
+public static class ImageFormatter
+{
+    /// <summary>
+    ///  Gets the kinds of disk that an image can be formatted as.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="extension">The image's extension, with or without its dot, or null.</param>
+    /// <returns>The kinds that have the image's format and size, the ones for the system it has now first.</returns>
+    public static IReadOnlyList<NewImageKind> Kinds(byte[] image, string? extension)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        FormatTarget target = FormatTarget.Of(image, extension);
+        return [.. from kind in NewImage.Kinds
+                   let made = Make(target, kind, name: null, system: null)
+                   where made is not null
+                   orderby !target.Systems.Contains(System(made.Value))
+                   select kind];
+    }
+
+    /// <summary>
+    ///  Formats an image.
+    /// </summary>
+    /// <param name="image">The image, which is not changed.</param>
+    /// <param name="extension">The image's extension, with or without its dot, or null.</param>
+    /// <param name="kind">The kind of disk to make it, or null for the kind that it is.</param>
+    /// <param name="name">
+    ///  The volume's name, or null for the one it has, when the kind takes it, or else a plain one.
+    /// </param>
+    /// <param name="system">A volume whose system it takes, to start its machine, or null for none.</param>
+    /// <returns>The formatted disk's image.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The kind does not fit the image, or takes no such name or system, or none was given and the image's is not known.
+    /// </exception>
+    /// <exception cref="IOException">The image is locked.</exception>
+    /// <exception cref="InvalidDataException">The image does not read.</exception>
+    public static byte[] Format(
+        byte[] image,
+        string? extension,
+        NewImageKind? kind = null,
+        string? name = null,
+        IMediaVolume? system = null)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        FormatTarget target = FormatTarget.Of(image, extension);
+        CheckUnlocked(image, target);
+        if (kind is null)
+        {
+            kind = Kinds(image, extension) is [{ } first, ..]
+                && Make(target, first, name: null, system: null) is { } same
+                && target.Systems.Contains(System(same))
+                    ? first
+                    : throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
+        }
+
+        name ??= target.Names.FirstOrDefault(own => kind.LongestName != 0 && NewImage.NameProblem(kind, own) is null);
+        return Make(target, kind, name, system)?.Image
+            ?? throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
+    }
+
+    // The empty disk in the image's own format and size, or null when the kind has none.
+    private static (byte[] Image, string Extension)? Make(FormatTarget target, NewImageKind kind, string? name, IMediaVolume? system)
+    {
+        // Sectors alone are the system's that has their extension, as .st is the Atari ST's: one of the same size with another
+        // would not be found where the image is used.
+        if (target.Container.Length == 0
+            && !kind.Extensions.Contains(target.Extension)
+            && NewImage.Kinds.Any(other => other.Extensions.Contains(target.Extension)))
+        {
+            return null;
+        }
+
+        int? kilobytes = null;
+        if (kind.Kilobytes is { } sizes)
+        {
+            // Without sectors there is no size to keep, so the disk is the usual one.
+            kilobytes = target.Disk is { } disk ? (int)(disk.Capacity / 1024) : sizes.Usual;
+            if (kilobytes < sizes.Least || kilobytes > sizes.Most || target.Disk?.Capacity % 1024 > 0) { return null; }
+        }
+
+        // The image's own extension first: it says the order of a disk's sectors, which nothing in one of an empty disk does.
+        foreach (string extension in kind.Extensions.OrderBy(extension => extension != target.Extension))
+        {
+            if (FormatTarget.ContainerOf(extension) != target.Container) { continue; }
+            if (extension is ".dsk" or ".do" or ".woz" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
+            byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);
+            if (target.Disk is not null && RawDisk.Open(made, extension).Capacity != target.Disk.Capacity) { continue; }
+
+            // Under the image's own name it has to read as that system too, which other names can keep it from.
+            if (System((made, target.Extension)) == System((made, extension))) { return (made, extension); }
+        }
+
+        return null;
+    }
+
+    private static string System((byte[] Image, string Extension) made) =>
+        MediaRecognizer.Read(made.Image, made.Extension)[0].Volumes is [IMediaVolume volume, ..] ? volume.FileSystem : "";
+
+    private static void CheckUnlocked(byte[] image, FormatTarget target)
+    {
+        bool isLocked = target.Container switch
+        {
+            "2MG" => TwoImgContainer.IsLocked(image),
+            "WOZ" => WozDisk.Load(image, writable: true).IsWriteProtected,
+            "ATR" => AtariDisk.Load(image).IsWriteProtected,
+            "DMK" or "JV3" or "IMD" => FloppyChanges.Read(image, target.Container).IsWriteProtected,
+            _ => false
+        };
+
+        if (isLocked) { throw new IOException($"The {target.Container} image is locked, so it is not formatted."); }
+    }
+}

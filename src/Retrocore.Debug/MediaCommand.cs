@@ -50,6 +50,12 @@ namespace Retrocore.Debug;
 ///   it replaces is kept as its backup (<see cref="ImageWriter"/>).
 ///  </para>
 ///  <para>
+///   <c>sectors image</c> lists the sectors that a disk has, whatever is on it (<see cref="RawDisk"/>), <c>read</c> shows
+///   one in hex or copies it to a file, and <c>write</c> puts a file's bytes in one. A sector is <c>17/0</c>, a track and a
+///   number, or <c>1/0/5</c> with the side between them, or a block's number alone. <c>format image [kind]</c> gives the
+///   disk an empty file system (<see cref="ImageFormatter"/>), as another change.
+///  </para>
+///  <para>
 ///   <c>--text</c> makes <c>get</c>'s copies of text and BASIC programs ones to read here, and has <c>put</c> convert such
 ///   a file to the image's system (<see cref="TextConversion"/>).
 ///  </para>
@@ -82,6 +88,10 @@ internal static class MediaCommand
                retrocore media mkdir <image> <directory> [--volume <number>]
                retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
                retrocore media new
+               retrocore media format <image> [kind] [name] [--system <disk>]
+               retrocore media sectors <image> [--volume <number>]
+               retrocore media read <image> <sector> [output] [--volume <number>] [--overwrite]
+               retrocore media write <image> <sector> <file> [--volume <number>]
                retrocore media convert <image> [new image] [--format <format>] [--lossy] [--volume <number>] [--overwrite]
         """;
 
@@ -169,10 +179,10 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex and --code, only it and the copies --text, only find --contents, only put --type and --address, only new --size and
-        // --system, and only convert the others.
+        // Only view takes --hex and --code, only it and the copies --text, only find --contents, only put --type and --address, only new --size, only it
+        // and format --system, and only convert the others.
         bool viewing = names is ["view", ..];
-        if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
+        if ((size is not null && names is not ["new", _, _, ..]) || (system is not null && names is not ["new" or "format", _, _, ..]))
         {
             error.WriteLine(Usage);
             return 2;
@@ -260,6 +270,20 @@ internal static class MediaCommand
                     return New(image, kind, name: null, size, system, overwrite, output);
                 case ["new", string image, string kind, string name] when !all && !json && number is null:
                     return New(image, kind, name, size, system, overwrite, output);
+                case ["format", string image] when !all && !overwrite && !json && number is null:
+                    return MediaSectorCommands.Format(image, id: null, name: null, system, output, error);
+                case ["format", string image, string kind] when !all && !overwrite && !json && number is null:
+                    return MediaSectorCommands.Format(image, kind, name: null, system, output, error);
+                case ["format", string image, string kind, string name] when !all && !overwrite && !json && number is null:
+                    return MediaSectorCommands.Format(image, kind, name, system, output, error);
+                case ["sectors", string image] when !all && !overwrite && !json:
+                    return MediaSectorCommands.List(image, number, output, error);
+                case ["read", string image, string sector] when !all && !overwrite && !json:
+                    return MediaSectorCommands.Read(image, number, sector, target: null, overwrite, output, error);
+                case ["read", string image, string sector, string target] when !all && !json:
+                    return MediaSectorCommands.Read(image, number, sector, target, overwrite, output, error);
+                case ["write", string image, string sector, string file] when !all && !overwrite && !json:
+                    return MediaSectorCommands.Write(image, number, sector, file, output, error);
                 case ["convert", string image] when !all && !overwrite && !json:
                     return ListFormats(image, number, output, error);
                 case ["convert", string image, string converted] when !all && !json:
@@ -271,35 +295,66 @@ internal static class MediaCommand
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
         {
-            error.WriteLine(exception.Message);
+            error.WriteLine(Message(exception));
             return 1;
         }
+    }
+
+    /// <summary>
+    ///  Gets what a problem says, without the name of the parameter that .NET adds to an argument's.
+    /// </summary>
+    /// <param name="exception">The problem.</param>
+    /// <returns>What it says.</returns>
+    internal static string Message(Exception exception) => exception is ArgumentException { ParamName: { } parameter }
+        ? exception.Message.Replace($" (Parameter '{parameter}')", "", StringComparison.Ordinal)
+        : exception.Message;
+
+    /// <summary>
+    ///  Finds a kind of disk by what the command line calls it.
+    /// </summary>
+    /// <param name="id">Its <see cref="NewImageKind.Id"/>, in any case.</param>
+    /// <returns>The kind.</returns>
+    /// <exception cref="ArgumentException">There is none.</exception>
+    internal static NewImageKind Kind(string id)
+    {
+        NewImageKind[] kinds = [.. NewImage.Kinds, .. NewImage.Unformatted];
+        return kinds.FirstOrDefault(kind => string.Equals(kind.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"'{id}' is no kind of disk. The kinds are {string.Join(", ", kinds.Select(kind => kind.Id))}.");
     }
 
     // The disks that new makes, with the formats of each and what else it takes.
     private static void ListKinds(TextWriter output)
     {
-        foreach (NewImageKind kind in NewImage.Kinds)
+        foreach (NewImageKind kind in NewImage.Kinds.Concat(NewImage.Unformatted))
         {
             string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
             string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
-            output.WriteLine($"{kind.Id,-15}{kind.System,-31}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+            output.WriteLine($"{kind.Id,-16}{kind.System,-34}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
         }
     }
 
     private static int New(string image, string id, string? name, int? size, string? system, bool overwrite, TextWriter output)
     {
-        NewImageKind kind = NewImage.Kinds.FirstOrDefault(kind => string.Equals(kind.Id, id, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"'{id}' is no kind of disk. The kinds are {string.Join(", ", NewImage.Kinds.Select(kind => kind.Id))}.");
-
+        NewImageKind kind = Kind(id);
         if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
         NewImageFile.Write(image, kind, name, size, system, overwrite);
-        output.WriteLine($"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+        bool isBlank = NewImage.Unformatted.Contains(kind);
+        output.WriteLine(isBlank
+            ? $"Made {image}: {kind.System}."
+            : $"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+
         return 0;
     }
 
-    // How an image reads: as the volume asked for, or first, though no file system does.
-    private static MediaReading Reading(string image, IReadOnlyList<MediaReading> readings, int? number, TextWriter error)
+    /// <summary>
+    ///  Gets how an image reads: as the volume asked for, or first, though no file system does.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <param name="readings">The ways it reads.</param>
+    /// <param name="number">The volume's number, or null.</param>
+    /// <param name="error">Where what of it did not read goes.</param>
+    /// <returns>The reading.</returns>
+    internal static MediaReading Reading(string image, IReadOnlyList<MediaReading> readings, int? number, TextWriter error)
     {
         MediaReading reading = number is null ? readings[0] : Open(image, readings, number).Reading;
         foreach (string note in reading.Notes)
@@ -529,16 +584,40 @@ internal static class MediaCommand
     /// <param name="change">Gives the image with the change.</param>
     internal static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
-        ImageEdit edit = new(image, File.ReadAllBytes(image));
-        edit.CheckWritable();
+        ImageEdit edit = Edit(image);
         (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(edit.Bytes, Path.GetExtension(image)), number);
         if (volume is not IEditableVolume editable)
         {
             throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
         }
 
+        Save(edit, change(editable), error);
+    }
+
+    /// <summary>
+    ///  Reads an image to change it.
+    /// </summary>
+    /// <param name="image">Its path.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="IOException">It may not be written.</exception>
+    internal static ImageEdit Edit(string image)
+    {
+        ImageEdit edit = new(image, File.ReadAllBytes(image));
+        edit.CheckWritable();
+        return edit;
+    }
+
+    /// <summary>
+    ///  Writes an image that was changed, as <see cref="Change"/> does.
+    /// </summary>
+    /// <param name="edit">The image as it was read.</param>
+    /// <param name="changed">The image with the change.</param>
+    /// <param name="error">Where what the save has to say goes.</param>
+    /// <exception cref="IOException">It cannot be written.</exception>
+    internal static void Save(ImageEdit edit, byte[] changed, TextWriter error)
+    {
         // As when an unchanged disk is saved, nothing is written, so the backup still has the image before the last change.
-        if (!edit.Apply("Change", change(editable))) { return; }
+        if (!edit.Apply("Change", changed)) { return; }
         (ImageWrite written, string? note) = edit.Save();
         if (written.Outcome != "written")
         {
@@ -581,7 +660,14 @@ internal static class MediaCommand
             : throw new InvalidDataException($"{Path.GetFileName(image)} has volumes 1 to {volumes.Length}, not {number}.");
     }
 
-    private static int Info(string image, bool json, TextWriter output)
+    /// <summary>
+    ///  Describes an image: its format, and its volumes.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <param name="json">Whether to do so as JSON.</param>
+    /// <param name="output">Where the description goes.</param>
+    /// <returns>The exit code.</returns>
+    internal static int Info(string image, bool json, TextWriter output)
     {
         IReadOnlyList<MediaReading> readings = Read(image);
         int number = 0;

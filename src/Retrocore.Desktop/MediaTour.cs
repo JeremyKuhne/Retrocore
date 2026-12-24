@@ -419,15 +419,15 @@ internal static class MediaTour
         Press(window, Key.Escape);
         await Settle(window);
         await shot("m12b-unreadable");
-        Expect(window.Map is null && window.PreviewText.Contains("no file system", StringComparison.Ordinal), "the map says that the volume is gone");
-        Expect(window.Left.IsKeyboardFocusWithin, "and the list has the keyboard");
+        Expect(window.Map is { IsRaw: true }, "the disk's sectors show once its volume is gone");
+        Expect(window.Left.Location is ImageLocation { Volume: null }, "and the pane says that it has none");
         await window.Undo();
         await Settle(window);
-        Expect(window.Map is not null && window.Left.IsKeyboardFocusWithin, "the map is back, and leaves the keyboard where it is");
+        Expect(window.Map is { IsRaw: false }, "the volume's map is back");
         map.View.Focus();
         await window.Undo(redo: true);
         await Settle(window);
-        Expect(window.Map is null && window.Left.IsKeyboardFocusWithin, "a map that goes gives the keyboard to the list");
+        Expect(map.IsRaw && map.View.IsFocused, "and goes, and the keyboard stays on it");
         await window.Undo();
         await Settle(window);
         map.View.Focus();
@@ -436,6 +436,14 @@ internal static class MediaTour
         Expect(window.Map is not null && map.View.IsFocused, "a map that is read again keeps the keyboard");
         Expect(window.Left.Rows.Any(item => item.Name == "MAZE"), "Undo brings back a disk that no longer read");
         Expect(MediaImage.Open(disk).Bytes.SequenceEqual(before), "and every byte of it");
+
+        // The disk's own sectors are beside its volume's map.
+        window.ShowSectors();
+        await Settle(window);
+        Expect(window.Map is { IsRaw: true }, "the disk's sectors show though its files read");
+        await shot("m12c-sectors");
+        window.ShowMap();
+        await Settle(window);
 
         // Another program writes the file, which the window has no changes to now.
         byte[] written = [.. before];
@@ -777,6 +785,44 @@ internal static class MediaTour
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }
 
+    // Opens a disk with nothing on it, formats it, writes one of its sectors, and formats it again for another system.
+    private static async Task FormatDisk(MediaWindow window, string disks, Func<string, Task> shot)
+    {
+        string disk = Path.Join(disks, "blank.woz");
+        await window.MakeImage(disk, NewImage.Unformatted.First(kind => kind.Id == "blank-apple2"), name: null, kilobytes: null, system: null);
+        await Settle(window);
+        MediaPane pane = window.Right.Location?.Title == "blank.woz" ? window.Right : window.Left;
+        Expect(pane.Location is ImageLocation { Volume: null }, "a disk with nothing on it opens");
+        await shot("m04m-unformatted");
+        Task format = window.FormatDisk();
+        await shot("m04n-format");
+        Press(window, Key.Enter);
+        await format;
+        await Settle(window);
+        Expect(pane.Location is ImageLocation { Volume.FileSystem: "DOS 3.3" }, "it is formatted as what was picked");
+        window.ShowSectors();
+        await Settle(window);
+        DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the sectors.");
+        map.View.Focus();
+        map.View.Select(20);
+        Press(window, Key.Enter);
+        await Settle(window);
+        HexFileEditor editor = window.Editor as HexFileEditor ?? throw new TourCheckException("Expected the hex editor.");
+        editor.View.Type("A5");
+        Press(window, Key.Escape);
+        await Settle(window);
+        await shot("m04o-sector");
+        Expect(map.IsRaw && map.Said.Contains("written", StringComparison.Ordinal), "a sector is written on its track");
+        Expect(MediaImage.Open(disk).Sectors(volume: null).ReadSector(20)[0] == 0xA5, "and reads back from it");
+        await window.Undo();
+        await window.Undo();
+        await Settle(window);
+        Expect(pane.Location is ImageLocation { Volume: null }, "Undo takes the format back");
+        window.ShowAs(kind: null);
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+    }
+
     // Edits text on a Commodore disk, and goes over its map, whose tracks do not all have as many sectors.
     private static async Task CommodoreDisk(MediaWindow window, string disks, Func<string, Task> shot)
     {
@@ -913,6 +959,7 @@ internal static class MediaTour
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
 
         await CheckDisk(window, disks, shot);
+        await FormatDisk(window, disks, shot);
         await CommodoreDisk(window, disks, shot);
         NewImageKind proDos = NewImage.Kinds.First(kind => kind.Id == "prodos");
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "FRESH", kilobytes: 800, system: null, window.Right);

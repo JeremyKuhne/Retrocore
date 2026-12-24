@@ -1,0 +1,410 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+using Retrocore.Media.Acorn;
+using Retrocore.Media.Adam;
+using Retrocore.Media.Altair;
+using Retrocore.Media.Alto;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Tpdd;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Reads the sectors of each format of disk image, for <see cref="RawDisk"/>.
+/// </summary>
+internal static class RawDisks
+{
+    private const int AppleSectors = 16;
+    private const int BlockSize = 512;
+
+    /// <summary>
+    ///  Reads an image's sectors.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="kind">Its extension, in capitals and without its dot.</param>
+    /// <param name="format">Its format, as <see cref="MediaReading.Format"/> gives it.</param>
+    /// <returns>The disk, which can have no sectors.</returns>
+    /// <exception cref="InvalidDataException">The image does not read, or is not of a disk.</exception>
+    internal static RawDisk Read(byte[] image, string kind, string format)
+    {
+        switch (format)
+        {
+            case "DOS order" or "ProDOS order":
+                return Apple(format, image, format == "ProDOS order", changed => changed);
+            case "D13":
+                return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
+            case "WOZ":
+                return Woz(image);
+            case "2MG":
+                return TwoMg(image);
+            case "DiskCopy 4.2":
+                return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
+            case "D64":
+                return D64Format.IsD64(image) ? Commodore(format, image, CommodoreDos.Dos2, sides: 1) : throw Size(format);
+            case "D71":
+                return D71Format.IsD71(image) ? Commodore(format, image, CommodoreDos.Dos2, sides: 2) : throw Size(format);
+            case "D67":
+                return D67Format.IsD67(image) ? Commodore(format, image, CommodoreDos.Dos1, sides: 1) : throw Size(format);
+            case "G64":
+                return G64(image);
+            case "G71":
+                return G71(image);
+            case "ATR" or "ATX" or "XFD":
+                return Atari(image, format);
+            case "DDP":
+                return Blocks(format, image, changed => changed, EosDirectory.BlockSize);
+            case "ADAM":
+                return Floppy(format, image, () => AdamDiskFormat.Read(image), disk => AdamDiskFormat.Encode(disk).Bytes);
+            case "PDD1" or "PDD2":
+                return Portable(format, image);
+            case "SSD" or "DSD":
+                return Acorn(format, image);
+            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
+                FloppyDisk disk = FloppyChanges.Read(image, format);
+                return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
+            case "TD0":
+                return Floppy(format, TelediskFormat.Read(image), make: null);
+            case "A2R":
+                return Floppy(format, A2rFormat.Read(image), make: null);
+            case StxFormat.Name:
+                return Floppy(format, StxFormat.Read(image), make: null);
+            case StDiskFormat.Name:
+                StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
+                return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
+            case Ti99DiskFormat.Name:
+                return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
+            case "Altair 8-inch":
+                return Flat(format, image, Tracks(AltairDisk.Tracks, AltairDisk.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
+            case MediaRecognizer.Ibm3740Sectors:
+                return Floppy(format, image, () => Ibm3740Format.Read(image), disk => Ibm3740Format.Encode(disk).Bytes);
+            case "Kaypro sectors":
+                return Floppy(format, image, () => KayproFormat.Read(image), disk => KayproFormat.Encode(disk).Bytes);
+            case "Diablo 31" or "Diablo 44":
+                return Alto(format, image);
+            case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk:
+                return Blocks(format, image, changed => changed);
+            case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
+                throw new InvalidDataException("The image is of a tape, which has no sectors.");
+            default:
+                return Read(image, kind, Guess(image, kind));
+        }
+    }
+
+    // The format of an image that no file system reads in: what its extension says when it fits, or else what its size does.
+    // Only the sizes that one format alone has are known without an extension.
+    private static string Guess(byte[] image, string kind)
+    {
+        int length = image.Length;
+        switch (kind)
+        {
+            case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
+                return kind;
+            case "JV3" when Jv3Format.IsJv3(image):
+            case "JV1" when length % (Jv1Format.SectorsPerTrack * Jv1Format.SectorSize) == 0:
+            case "JVC" or "XFD" or "D13" or "SSD" or "DSD" when length != 0 && length % 128 == 0:
+                return kind;
+            case "ST" when StGeometry.Find(image) is not null:
+                return StDiskFormat.Name;
+            case "PO" when IsApple(length):
+                return "ProDOS order";
+            case "DO" when IsApple(length):
+                return "DOS order";
+        }
+
+        if (IsDmk(image)) { return "DMK"; }
+        if (D71Format.IsD71(image)) { return "D71"; }
+        if (D67Format.IsD67(image)) { return "D67"; }
+        if (D64Format.IsD64(image)) { return "D64"; }
+        if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
+        if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
+        if (AltoPages.IsPack(length))
+        {
+            return new AltoPages(image).Count > AltoPages.Model31Cylinders * AltoPages.CylinderPages ? "Diablo 44" : "Diablo 31";
+        }
+
+        if (length == DiskBlocks.DiskSize) { return "DOS order"; }
+        if (kind != "XFD" && Ibm3740Format.IsImage(length)) { return MediaRecognizer.Ibm3740Sectors; }
+        if (length == AdamDiskFormat.SingleSidedLength) { return "ADAM"; }
+        if (length == JvcFormat.Tracks * JvcFormat.SectorsPerTrack * JvcFormat.SectorSize) { return "JVC"; }
+        if (length == KayproFormat.SingleSidedLength) { return "Kaypro sectors"; }
+        if (kind == "DSK" && length is 92160 or 184320) { return Ti99DiskFormat.Name; }
+        return length != 0 && length % BlockSize == 0
+            ? "Sectors"
+            : throw new InvalidDataException("Retrocore does not know this image's format, and it is not whole sectors.");
+    }
+
+    // The header alone could be another disk's first sector, so a sector must read too.
+    private static bool IsDmk(byte[] image) =>
+        DmkFormat.IsDmk(image) && DmkFormat.ImageLength(image) == image.Length && DmkFormat.Read(image).Tracks().Any();
+
+    private static bool IsApple(int length)
+    {
+        const int Track = AppleSectors * DosDisk.SectorSize;
+        return length % Track == 0 && length / Track is >= DosDisk.TrackCount and <= 40;
+    }
+
+    private static InvalidDataException Size(string format) => new($"The image is not the size of a {format}.");
+
+    // The sectors of tracks that follow one another in the image.
+    private static IEnumerable<(RawSector Sector, int Offset)> Tracks(int tracks, int perTrack, int size) =>
+        from index in Enumerable.Range(0, tracks * perTrack)
+        select (new RawSector(index / perTrack, Side: null, index % perTrack, size), index * size);
+
+    // A disk whose image, or what is unpacked from it, has each sector's bytes in one place.
+    private static RawDisk Flat(
+        string format,
+        byte[] data,
+        IEnumerable<(RawSector Sector, int Offset)> places,
+        Func<byte[], byte[]>? save,
+        string unit = "sector")
+    {
+        (RawSector Sector, int Offset)[] all = [.. places.Where(place => place.Offset + place.Sector.Size <= data.Length)];
+        return new(
+            format,
+            unit,
+            [.. all.Select(place => place.Sector)],
+            index => data.AsSpan(all[index].Offset, all[index].Sector.Size).ToArray(),
+            save is null ? null : Write);
+
+        byte[] Write(int index, byte[] contents)
+        {
+            byte[] changed = [.. data];
+            contents.CopyTo(changed, all[index].Offset);
+            return save(changed);
+        }
+    }
+
+    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize) => Flat(
+        format,
+        data,
+        Enumerable.Range(0, data.Length / size).Select(block => (new RawSector(Track: null, Side: null, block, size), block * size)),
+        save,
+        "block");
+
+    // Sixteen sectors a track, by DOS's numbers in either order.
+    private static RawDisk Apple(string format, byte[] data, bool proDosOrder, Func<byte[], byte[]> save) => Flat(
+        format,
+        proDosOrder ? DosDisk.FromProDosOrder(data) : data,
+        Tracks(data.Length / (AppleSectors * DosDisk.SectorSize), AppleSectors, DosDisk.SectorSize),
+        changed => save(proDosOrder ? DosDisk.ToProDosOrder(changed) : changed));
+
+    private static RawDisk TwoMg(byte[] image)
+    {
+        byte[] data = TwoImgContainer.Data(image, out bool proDosOrder).ToArray();
+        return IsApple(data.Length) ? Apple("2MG", data, proDosOrder, Replace) : Blocks("2MG", data, Replace);
+
+        byte[] Replace(byte[] changed) => TwoImgContainer.IsLocked(image)
+            ? throw new IOException("The 2MG image is locked, so it is not changed.")
+            : TwoImgContainer.Replace(image, changed);
+    }
+
+    private static int DataLength(byte[] image) =>
+        (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(0x40)), (uint)(image.Length - DiskCopyImage.HeaderSize));
+
+    // A WOZ's sectors are read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Woz(byte[] image)
+    {
+        WozDisk disk = WozDisk.Load(image);
+        SectorImage sixteen = SectorDiskReader.Decode(disk, proDosOrder: false);
+        SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
+        bool isThirteen = thirteen.SectorsRead > sixteen.SectorsRead;
+        SectorImage read = isThirteen ? thirteen : sixteen;
+        int perTrack = isThirteen ? 13 : AppleSectors;
+        return Flat(
+            "WOZ",
+            read.Bytes,
+            Tracks(read.Tracks, perTrack, DosDisk.SectorSize)
+                .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
+                .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
+            isThirteen ? null : changed => WozSectors.Replace(image, read.Bytes, changed));
+    }
+
+    // Notes a sector that did not read.
+    private static RawSector Marked(RawSector sector, bool read) =>
+        read ? sector : sector with { Problem = "It does not read.", HasData = false };
+
+    // A Commodore drive numbers its tracks from 1, and a 1571's second side after the first.
+    private static IEnumerable<(RawSector Sector, int Offset)> CommodoreSectors(CommodoreDos dos, int sides) =>
+        from track in Enumerable.Range(0, GcrLayout.Tracks * sides)
+        let place = (track % GcrLayout.Tracks) + 1
+        let first = (track / GcrLayout.Tracks * GcrLayout.SectorCount(dos)) + GcrLayout.FirstSector(place, dos)
+        from sector in Enumerable.Range(0, GcrLayout.SectorsOn(place, dos))
+        select (new RawSector(track + 1, Side: null, sector, GcrLayout.SectorSize), (first + sector) * GcrLayout.SectorSize);
+
+    // An image can end with a code for each sector, and one over 1 marks its sector damaged.
+    private static RawDisk Commodore(string format, byte[] image, CommodoreDos dos, int sides)
+    {
+        int length = GcrLayout.SectorCount(dos) * sides * GcrLayout.SectorSize;
+        byte[] codes = image[length..];
+        return Flat(
+            format,
+            image,
+            CommodoreSectors(dos, sides).Select(place => (Coded(place.Sector, place.Offset / GcrLayout.SectorSize), place.Offset)),
+            changed => changed);
+
+        RawSector Coded(RawSector sector, int index)
+        {
+            if (index >= codes.Length || codes[index] <= 1) { return sector; }
+            return sector with { Problem = $"The image marks it damaged (code ${codes[index]:X2})." };
+        }
+    }
+
+    private static RawDisk G64(byte[] image)
+    {
+        (byte[] sectors, IReadOnlyList<string> unreadable) = D64Format.Write(G64Format.Read(image));
+        return Flat("G64", sectors, Gcr(unreadable, sides: 1), changed => G64Format.WithSectors(image, sectors, changed));
+    }
+
+    private static RawDisk G71(byte[] image)
+    {
+        CommodoreDisk disk = G64Format.Read(image);
+        (byte[] sectors, IReadOnlyList<string> unreadable) = D71Format.Write(disk);
+        return Flat("G71", sectors, Gcr(unreadable, disk.Back is { HasWriting: true } ? 2 : 1), save: null);
+    }
+
+    // The sectors of tracks that have any that reads.
+    private static IEnumerable<(RawSector Sector, int Offset)> Gcr(IReadOnlyList<string> unreadable, int sides)
+    {
+        HashSet<string> lost = [.. unreadable];
+        return CommodoreSectors(CommodoreDos.Dos2, sides)
+            .Select(place => (Sector: Marked(place.Sector, !lost.Contains(place.Sector.Name("sector"))), place.Offset))
+            .GroupBy(place => place.Sector.Track)
+            .Where(track => track.Any(place => place.Sector.HasData))
+            .SelectMany(track => track);
+    }
+
+    // Atari's sectors are numbered over the disk, from 1. The first three have 128 bytes on every disk.
+    private static RawDisk Atari(byte[] image, string format)
+    {
+        AtariDisk disk = AtariDisk.Load(image);
+        if (disk.Tracks is { } tracks) { return Floppy(format, tracks, make: null); }
+        int start = AtariDisk.IsAtr(image) ? AtariDisk.HeaderSize : 0;
+        bool padded = disk.SectorSize == 256 && AtariDisk.IsPadded(image);
+        return Flat(
+            format,
+            image,
+            Enumerable.Range(1, disk.SectorCount).Select(sector => (
+                new RawSector(Track: null, Side: null, sector, disk.SizeOf(sector)),
+                start + AtariDisk.OffsetOf(sector, disk.SectorSize, padded))),
+            changed => disk.IsWriteProtected
+                ? throw new IOException("The ATR image is locked, so it is not changed.")
+                : changed);
+    }
+
+    private static RawDisk Portable(string format, byte[] image) => Flat(
+        format,
+        image,
+        Enumerable.Range(0, image.Length / TpddDisk.RecordSize).Select(sector => (
+            new RawSector(Track: null, Side: null, sector, TpddDisk.SectorSize),
+            ((sector + 1) * TpddDisk.RecordSize) - TpddDisk.SectorSize)),
+        changed => changed);
+
+    // A DSD has its sides' tracks in turn.
+    private static RawDisk Acorn(string format, byte[] image)
+    {
+        int sides = format == "DSD" ? 2 : 1;
+        return Flat(
+            format,
+            image,
+            Enumerable.Range(0, image.Length / AcornDiskImage.SectorSize).Select(index =>
+            {
+                (int track, int sector) = Math.DivRem(index, AcornDiskImage.SectorsPerTrack);
+                int? side = sides == 2 ? track % sides : null;
+                return (new RawSector(track / sides, side, sector, AcornDiskImage.SectorSize), index * AcornDiskImage.SectorSize);
+            }),
+            changed => changed);
+    }
+
+    // A pack's pages have their data, with the bytes of each word as the Alto counts them.
+    private static RawDisk Alto(string format, byte[] image)
+    {
+        AltoPages pages = new(image);
+        return new(
+            format,
+            "page",
+            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, AltoPages.PageBytes))],
+            Read,
+            Write);
+
+        byte[] Read(int page)
+        {
+            byte[] data = new byte[AltoPages.PageBytes];
+            pages.Read(page, data);
+            return data;
+        }
+
+        byte[] Write(int page, byte[] contents)
+        {
+            AltoPages changed = new([.. image]);
+            changed.Write(page, contents);
+            return changed.Image;
+        }
+    }
+
+    // A floppy disk whose image has nothing but sectors, so it is made again with one of them changed.
+    private static RawDisk Floppy(string format, byte[] image, Func<FloppyDisk> read, Func<FloppyDisk, byte[]> encode)
+    {
+        return Floppy(format, read(), Make);
+
+        byte[] Make(Action<FloppyDisk> change)
+        {
+            FloppyDisk disk = read();
+            change(disk);
+
+            // What an image has after its sectors stays.
+            byte[] sectors = encode(disk);
+            return sectors.Length >= image.Length ? sectors : [.. sectors, .. image.AsSpan(sectors.Length)];
+        }
+    }
+
+    // A floppy disk's sectors in the order of their numbers. The disk has them in the order that the head passes them.
+    private static RawDisk Floppy(string format, FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
+    {
+        List<RawSector> sectors = [];
+        List<(int Cylinder, int Side, int Place)> places = [];
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> track) in disk.Tracks())
+        {
+            Dictionary<byte, int> copies = [];
+            foreach (int place in Enumerable.Range(0, track.Count).OrderBy(place => track[place].Sector))
+            {
+                FloppySector sector = track[place];
+                int copy = copies[sector.Sector] = copies.GetValueOrDefault(sector.Sector) + 1;
+                sectors.Add(new(cylinder, disk.Sides > 1 ? side : null, sector.Sector, sector.Data.Length)
+                {
+                    Copy = copy,
+                    Problem = ProblemOf(sector),
+                    HasData = sector.HasData && !sector.Data.IsEmpty
+                });
+
+                places.Add((cylinder, side, place));
+            }
+        }
+
+        return new(format, "sector", sectors, index => Sector(disk, index).Data.ToArray(), make is null ? null : Write);
+
+        static string? ProblemOf(FloppySector sector)
+        {
+            if (!sector.HasData) { return "It has no data."; }
+            if (sector.IdCrcError) { return "Its ID field has a bad checksum."; }
+            return sector.CrcError ? "Its checksum is bad." : null;
+        }
+
+        FloppySector Sector(FloppyDisk from, int index)
+        {
+            (int cylinder, int side, int place) = places[index];
+            return from.Track(cylinder, side)[place];
+        }
+
+        byte[] Write(int index, byte[] contents) => make(changed =>
+        {
+            FloppySector sector = Sector(changed, index);
+            changed.Write(sector, contents, sector.DataAddressMark);
+        });
+    }
+}

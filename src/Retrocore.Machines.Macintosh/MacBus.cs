@@ -8,6 +8,7 @@ using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Macintosh;
 
@@ -307,21 +308,23 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public SccSerialPort PrinterPort { get; }
 
     /// <summary>
-    ///  Gets the ImageWriter on the printer port, or null without one (see <see cref="ConnectImageWriter"/>).
+    ///  Gets the printer on the printer port, or null without one (see <see cref="ConnectPrinter"/>).
     /// </summary>
-    public ImageWriter? ImageWriter { get; private set; }
+    public ISerialPrinter? Printer { get; private set; }
 
     /// <summary>
-    ///  Connects an ImageWriter to the printer port, whose handshake line is then the printer's DTR.
+    ///  Connects a printer to the printer port, whose handshake line is then the printer's DTR.
     /// </summary>
+    /// <param name="printer">
+    ///  The printer, whose ticks are <see cref="MacintoshMachine.ClocksPerSecond"/>'s. Apple's software is for an
+    ///  <see cref="ImageWriter"/>.
+    /// </param>
     /// <exception cref="InvalidOperationException">There is something on the port already.</exception>
-    public void ConnectImageWriter()
+    public void ConnectPrinter(ISerialPrinter printer)
     {
         CheckPrinterPortIsFree();
-        ImageWriter printer = new((long)MacintoshMachine.ClocksPerSecond);
-        printer.ReadyChanged = () => PrinterPort.FarEndReady = printer.IsReady;
-        PrinterPort.Transmitted = printer.Receive;
-        ImageWriter = printer;
+        PrinterPort.Connect(printer);
+        Printer = printer;
     }
 
     /// <summary>
@@ -342,7 +345,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private void CheckPrinterPortIsFree()
     {
-        if (ImageWriter is not null) { throw new InvalidOperationException("The printer port has an ImageWriter."); }
+        if (Printer is not null) { throw new InvalidOperationException("The printer port has a printer."); }
         if (LocalTalk is not null) { throw new InvalidOperationException("The printer port has a LocalTalk box."); }
     }
 
@@ -572,7 +575,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         LocalTalk?.RunTo(clock);
         ModemPort.Sender.Advance(elapsed);
         PrinterPort.Sender.Advance(elapsed);
-        ImageWriter?.Advance(elapsed);
+        Printer?.Advance(elapsed);
         if (clock >= Mouse.NextEvent)
         {
             Mouse.Advance(clock);

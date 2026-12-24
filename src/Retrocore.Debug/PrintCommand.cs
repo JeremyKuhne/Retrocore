@@ -13,13 +13,15 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer mx80|fx80|fx850|centronics779|dmp100] [--layout flowing|printed]
-///   [--density number] [--auto-lf]</c> writes the output in the form that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>.
-///   <c>--density</c> is the Centronics 779's characters to the inch. <c>--auto-lf</c> feeds the paper after each
-///   carriage return, for a computer that leaves line feeds to the printer. <c>--print font output.ttf [--printer
-///   mx80|fx80|fx850|centronics779|dmp100] [--face name] [--bold] [--italic]</c> writes the printer's characters as a
-///   TrueType font. The FX printers have several faces: <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with
-///   <c>-ps</c> after it each is proportionally spaced.
+///   <c>--print input output [--printer mx80|fx80|fx850|centronics779|dmp100|imagewriter|imagewriter2]
+///   [--layout flowing|printed] [--density number] [--auto-lf]</c> writes the output in the form that its extension
+///   names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--density</c> is the Centronics 779's characters to the inch.
+///   <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line feeds to the printer.
+///   <c>--print font output.ttf [--printer name] [--face name] [--bold] [--italic]</c> writes the printer's characters
+///   as a TrueType font. The FX printers have several faces:
+///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
+///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>iw2-draft</c>,
+///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand

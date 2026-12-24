@@ -134,7 +134,18 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
+            .WithMessage("printer must be none, mx80, fx80, fx850*");
+
+        // Only an Apple's port is for an ImageWriter.
+        Func<string> imageWriter = () => Value(new() { ["printer"] = "imagewriter2", ["printerLayout"] = "printed" });
+        if (machine == "apple2gs")
+        {
+            imageWriter().Should().Be("ImageWriter II");
+        }
+        else
+        {
+            imageWriter.Should().Throw<ArgumentException>().WithMessage("printer must be none, mx80, fx80, fx850, centronics779 or dmp100.");
+        }
 
         string Value(JsonObject args)
         {
@@ -172,7 +183,7 @@ public partial class LaunchPrinterTests
     [TestMethod]
     public void PrinterIsOnItsOwnSerialPort()
     {
-        Description("dmp100").Should().StartWith("On the serial I/O port, by its own serial port.");
+        Description("dmp100").Should().StartWith("On the serial I/O port. Its pages");
         Description("mx80").Should().StartWith("On the serial I/O port, through a serial interface.");
 
         static string Description(string printer) =>

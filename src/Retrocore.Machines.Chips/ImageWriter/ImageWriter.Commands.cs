@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices;
+
 namespace Retrocore.Machines.Chips;
 
 public sealed partial class ImageWriter
 {
     private const int MaximumTabs = 32;
+    private const int DefaultPageSteps = 11 * ImageWriterPaper.StepsPerInch;
 
     private const byte Backspace = 0x08;
     private const byte HorizontalTab = 0x09;
@@ -25,12 +28,28 @@ public sealed partial class ImageWriter
     private const byte UnitSeparator = 0x1F;
     private const byte EndOfCustomCharacters = 0x04;
 
+    // The colors after ESC K, of the ribbon's inks: black, yellow, magenta, cyan, orange, green and purple.
+    private static ReadOnlySpan<PrinterInk> Inks =>
+    [
+        PrinterInk.Black,
+        PrinterInk.Yellow,
+        PrinterInk.Magenta,
+        PrinterInk.Cyan,
+        PrinterInk.Yellow | PrinterInk.Magenta,
+        PrinterInk.Yellow | PrinterInk.Cyan,
+        PrinterInk.Magenta | PrinterInk.Cyan
+    ];
+
     private readonly List<byte> _arguments = [];
     private readonly SortedSet<int> _tabs = [];
 
     // The two bytes of switches that ESC D sets the bits of, and ESC Z clears.
     private byte _switchesA;
     private byte _switchesB;
+
+    // Whether the last character was a carriage return, and whether a feed may move the paper.
+    private bool _isAfterReturn;
+    private bool _canFeed;
 
     private bool _isSelected = true;
     private InputPhase _phase;
@@ -46,21 +65,26 @@ public sealed partial class ImageWriter
     private bool IgnoresEighthBit => (_switchesB & 0x20) != 0;
 
     // Sets the printer's instructions as they are at power-up, all but the vertical tabs. The custom characters stay
-    // loaded.
+    // loaded, and what width they can have stays as it is.
     private void RestoreSettings()
     {
-        _switchesA = 0;
-        _switchesB = 0x20;
+        _switchesA = (byte)((IsSecond ? 0x50 : 0) | (FeedsAfterReturn ? 0x80 : 0));
+        _switchesB = (byte)(IsSecond ? 0x24 : 0x20);
+        _quality = ImageWriterQuality.Draft;
+        _ink = PrinterInk.Black;
+        _isShort = false;
+        _script = PrintedStyles.None;
+        _pageSteps = DefaultPageSteps;
+        _pagePlace %= _pageSteps;
         _pitch = ImageWriterPitch.Elite;
         _font = FontKind.Normal;
-        _spacing = 1;
+        _spacing = IsSecond ? 0 : 1;
         _isBold = false;
         _isUnderlined = false;
         _isWide = false;
         _margin = 0;
         _place = 0;
         _tabs.Clear();
-        _customWidth = 8;
         _lineSteps = StepsAtSixLines;
         _isReverse = false;
         _keepsPlaceOnLineFeed = false;
@@ -122,6 +146,8 @@ public sealed partial class ImageWriter
 
     private void TakeText(byte value)
     {
+        _canFeed = !IsReturnOnly || _isAfterReturn;
+        _isAfterReturn = value == CarriageReturn;
         switch (value)
         {
             case Backspace:
@@ -139,14 +165,14 @@ public sealed partial class ImageWriter
                 }
 
                 break;
-            case LineFeed:
+            case LineFeed when _canFeed:
                 EndLine();
                 FeedLine();
                 break;
             case VerticalTab when IsVerticalTabLineEnd:
                 EndLine();
                 break;
-            case FormFeed:
+            case FormFeed when _canFeed:
                 EndLine();
                 FeedForm();
                 break;
@@ -167,14 +193,14 @@ public sealed partial class ImageWriter
             case Escape:
                 _phase = InputPhase.Code;
                 break;
-            case GroupSeparator:
+            case GroupSeparator when !IsSecond:
                 _arguments.Clear();
                 _phase = InputPhase.Form;
                 break;
             case UnitSeparator:
                 _phase = InputPhase.LineCount;
                 break;
-            case Deselect:
+            case Deselect when !IsSecond || (_switchesA & 0x10) == 0:
                 _isSelected = false;
                 break;
             case var character when IsPrinting(character):
@@ -199,6 +225,11 @@ public sealed partial class ImageWriter
         if (ImageWriterPitch.FromCode(code) is { } pitch)
         {
             _pitch = pitch;
+            return;
+        }
+
+        if (IsSecond && TakeSecondCode(code))
+        {
             return;
         }
 
@@ -228,10 +259,10 @@ public sealed partial class ImageWriter
                 _phase = InputPhase.CustomCharacters;
                 break;
             case '-':
-                _customWidth = 8;
+                SetCustomWidth(8);
                 break;
             case '+':
-                _customWidth = 16;
+                SetCustomWidth(16);
                 break;
             case '\'':
                 _font = FontKind.Custom;
@@ -268,6 +299,7 @@ public sealed partial class ImageWriter
                 break;
             case 'v':
                 _formLine = 0;
+                _pagePlace = 0;
                 break;
             case '0':
                 _tabs.Clear();
@@ -279,6 +311,67 @@ public sealed partial class ImageWriter
             case >= '1' and <= '6' when _pitch.IsProportional:
                 _place = Math.Min(_place + ((code - '0') * DotWidth), LineLength);
                 break;
+        }
+    }
+
+    // Takes a code that only the ImageWriter II has.
+    private bool TakeSecondCode(byte code)
+    {
+        switch ((char)code)
+        {
+            case 'a' or 'K':
+                Await(1);
+                break;
+            case 'H':
+                Await(4);
+                break;
+            case 'm':
+                _quality = ImageWriterQuality.Correspondence;
+                break;
+            case 'M':
+                _quality = ImageWriterQuality.NearLetter;
+                break;
+            case '&':
+                _font = FontKind.MouseText;
+                break;
+            case 'w':
+                _isShort = true;
+                break;
+            case 'W':
+                _isShort = false;
+                break;
+            case 'x':
+                _script = PrintedStyles.Superscript;
+                break;
+            case 'y':
+                _script = PrintedStyles.Subscript;
+                break;
+            case 'z':
+                _script = PrintedStyles.None;
+                break;
+            case '?':
+                // What it is: an ImageWriter with a 10-inch carriage and a color ribbon.
+                foreach (byte character in "IW10C"u8)
+                {
+                    _answer?.Invoke(character);
+                }
+
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    // The ImageWriter II's memory for custom characters is laid out anew, and it takes the eighth bit from then on.
+    private void SetCustomWidth(int width)
+    {
+        _customWidth = width;
+        if (IsSecond)
+        {
+            _customCharacters.Clear();
+            _switchesB &= 0xDF;
         }
     }
 
@@ -310,14 +403,30 @@ public sealed partial class ImageWriter
             case 'T' when Number(arguments) is > 0 and { } steps:
                 _lineSteps = steps;
                 break;
-            case 'L' when Number(arguments) is { } margin && margin * CharacterWidth < LineLength:
+            case 'a' when (arguments[0] & 0x7F) - '0' is >= 0 and <= 2 and { } quality:
+                _quality = quality switch
+                {
+                    0 => ImageWriterQuality.Correspondence,
+                    1 => ImageWriterQuality.Draft,
+                    _ => ImageWriterQuality.NearLetter
+                };
+
+                break;
+            case 'K' when (arguments[0] & 0x7F) - '0' is >= 0 and { } color && color < Inks.Length:
+                _ink = Inks[color];
+                break;
+            case 'H' when Number(arguments) is > 0 and { } length:
+                _pageSteps = length;
+                _pagePlace %= length;
+                break;
+            case 'L' when Number(arguments) is { } margin && (long)margin * CharacterWidth < LineLength:
                 // The head is still at the start of a line that nothing is on.
                 bool isAtMargin = IsLineEmpty && _place == _margin;
                 _margin = margin * CharacterWidth;
                 if (isAtMargin) { _place = _margin; }
                 break;
             case 'F' when Number(arguments) is { } dots:
-                _place = Math.Min(_margin + (dots * DotWidth), LineLength);
+                _place = (int)Math.Min(_margin + ((long)dots * DotWidth), LineLength);
                 break;
             case 'u' when Number(arguments) is { } tab:
                 SetTab(tab);
@@ -366,11 +475,12 @@ public sealed partial class ImageWriter
         return number;
     }
 
-    // A tab's number is a character's position, from 1 at the margin. The proportional pitches count 10 to the inch.
+    // A tab's number is a character's position, from 1 at the margin. The first printer's proportional pitches count 10 to
+    // the inch.
     private int? TabPlace(int number)
     {
-        int width = _pitch.IsProportional ? LineLength / 80 : CharacterWidth;
-        return number > 0 && _margin + ((number - 1) * width) is < LineLength and { } place ? place : null;
+        int width = _pitch.IsProportional && !IsSecond ? LineLength / 80 : CharacterWidth;
+        return number > 0 && _margin + ((number - 1L) * width) is < LineLength and { } place ? (int)place : null;
     }
 
     private void SetTab(int number)
@@ -455,10 +565,10 @@ public sealed partial class ImageWriter
         if (width != 0 && IsPrinting(character) && (character < 0x80 || (_customWidth == 8 && character < 0xF0)))
         {
             int shift = code >= 'a' ? 1 : 0;
-            ushort[] columns = new ushort[Math.Min(width, _customWidth)];
+            uint[] columns = new uint[Math.Min(width, _customWidth)];
             for (int index = 0; index < columns.Length; index++)
             {
-                columns[index] = (ushort)(_arguments[2 + index] << shift);
+                columns[index] = (uint)_arguments[2 + index] << shift;
             }
 
             _customCharacters[character] = columns;

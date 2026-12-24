@@ -236,10 +236,13 @@ public sealed class Apple2SuperSerialTests
         Prompt(machine);
         Type(machine, "10 PR#1:FOR I=1 TO 40:PRINT I;\" THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG\":NEXT:PRINT CHR$(12)\r20 PR#0\rRUN\r");
         bool held = false;
-        for (int i = 0; i < 3000 && printer.Device.Held.Length == 0; i++)
+        byte[] pages = [];
+        for (int i = 0; i < 3000 && pages.Length == 0; i++)
         {
             Run(machine, 20_000);
             held |= !printer.IsReady;
+            // Each second.
+            if (i % 50 == 0) { pages = printer.Device.TakeContents("PDF"); }
         }
 
         held.Should().BeTrue("the buffer holds 1K, and the lines are twice that");
@@ -252,9 +255,15 @@ public sealed class Apple2SuperSerialTests
             other.Receive(value);
         }
 
-        for (int i = 0; i < 1000 && other.Device.Held.Length == 0; i++) { other.Advance(1000); }
-        printer.Device.Held.Length.Should().BeGreaterThan(1000);
-        printer.Device.Held.SequenceEqual(other.Device.Held).Should().BeTrue("nothing was lost");
+        byte[] others = [];
+        for (int i = 0; i < 1000 && others.Length == 0; i++)
+        {
+            other.Advance(1000);
+            others = other.Device.TakeContents("PDF");
+        }
+
+        pages.Length.Should().BeGreaterThan(1000);
+        pages.AsSpan().SequenceEqual(others).Should().BeTrue("nothing was lost");
     }
 
     /// <summary>

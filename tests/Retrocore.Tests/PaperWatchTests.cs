@@ -110,4 +110,38 @@ public class PaperWatchTests
         live.Draw(sheet: null).Should().Be((0, live.Height), "another sheet starts again");
         live.Ink.ContainsAnyExcept((byte)0).Should().BeFalse();
     }
+
+    /// <summary>
+    ///  A sheet in more than black has the color of each place's ink, whether it is drawn at once or as it is printed.
+    /// </summary>
+    [TestMethod]
+    public void PictureHasTheRibbonsColors()
+    {
+        List<PrintedSheet> sheets = [];
+        IPagePrinter printer = ImageWriter.Create(ImageWriterModel.ImageWriter2, feedsAfterReturn: true, sheets.Add);
+        printer.Print("\eV0020\u007F\r"u8);
+        PrintedSheet sheet = printer.LoadedSheets[0] ?? throw new AssertFailedException();
+        SheetPicture live = new(printer.Paper);
+        live.Draw(sheet);
+        live.Colors.IsEmpty.Should().BeTrue();
+        printer.Print("\eK1\eV0020\u007F\r\eK5\eV0020\u007F\r"u8);
+        live.Draw(sheet);
+
+        // An inch down and a quarter in, and a sixth further down for each line; a place is 4 of 432 to the inch.
+        Color(108).Should().Be((0, 0, 0));
+        Color(108 + 18).Should().Be(PrinterInks.Color(PrinterInk.Yellow));
+        Color(108 + 36).Should().Be(PrinterInks.Color(PrinterInk.Yellow | PrinterInk.Cyan));
+        SheetPicture whole = new(printer.Paper);
+        whole.Draw(sheet);
+        whole.Colors.SequenceEqual(live.Colors).Should().BeTrue();
+        whole.Ink.SequenceEqual(live.Ink).Should().BeTrue();
+        live.Draw(sheet: null);
+        live.Colors.IsEmpty.Should().BeTrue();
+
+        (byte, byte, byte) Color(int row)
+        {
+            uint color = live.Colors[((row + 2) * live.Width) + 27 + 3];
+            return ((byte)(color >> 16), (byte)(color >> 8), (byte)color);
+        }
+    }
 }

@@ -2202,7 +2202,7 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`) instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), or on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2266,7 +2266,7 @@ Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as th
 `superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
 the others: **Record** names the file for what it sends, and **Send** types into it.
 **Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
-and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+and Record names a `.pdf`, `.docx` or `.txt` file for the pages. Its row opens to its mode, line feeds and
 interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res

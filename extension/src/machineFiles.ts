@@ -489,10 +489,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             return undefined;
         }
         // What the file holds, which its launch.json entry gives up when it launches the file: what the setup writes, the
-        // machine and its ROM, and every setting, default or not. (A Multi-Pak's slots stay, as the disks and cards a
+        // machine and its ROM, and every setting, default or not, with a Macintosh's former option for its printer. (A Multi-Pak's slots stay, as the disks and cards a
         // launch gives may not be the file's; the host then takes them as overrides.)
         const held = new Set([
-            ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision",
+            ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision", "imageWriter",
             ...machineById(machine.setup.machineId)?.choices.map(choice => choice.option) ?? []
         ]);
         let movable = true;

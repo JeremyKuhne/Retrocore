@@ -24,6 +24,17 @@ function allows(schema: OptionSchema, value: unknown): boolean {
 /** The settings of a machine's printer port, as the launch defaults them. */
 const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"], ["printerDensity", 10]];
 
+test("a Macintosh's former option for its ImageWriter is its printer, and leaves with it", () => {
+    const former = { machine: "macplus", imageWriter: true, printerSpeed: "full" };
+    const choices = machineById("macplus")?.choices ?? [];
+    const printer = choices.find(choice => choice.option === "printer");
+    assert.ok(printer);
+    assert.equal(settingValue(printer, former), "imagewriter");
+    assert.ok(shownChoices(choices, former).some(choice => choice.option === "printerSpeed"));
+    assert.deepEqual(withSetting(former, printer, "imagewriter2"), { machine: "macplus", printer: "imagewriter2", printerSpeed: "full" });
+    assert.deepEqual(withSetting(former, printer, "none"), { machine: "macplus" });
+});
+
 test("each machine's configuration is launch options package.json declares, with values it allows", () => {
     for (const machine of machines) {
         for (const [option, value] of Object.entries(machine.configuration)) {
@@ -275,7 +286,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
             ...id === "macplus" || id.startsWith("macse") || id === "macclassic" ? [["ramKilobytes", 1024]] : [], ...id.startsWith("macse") ? [["upperDrive", false]] : [],
-            ["externalDrive", false], ["imageWriter", false], ["localTalk", "none"], ["sound", "speaker"]
+            ["externalDrive", false], ...printing.filter(([option]) => option !== "printerDensity"), ["localTalk", "none"], ["sound", "speaker"]
         ], "as the launch defaults them");
         const drive = mac?.choices.find(choice => choice.option === "externalDrive");
         assert.ok(drive);

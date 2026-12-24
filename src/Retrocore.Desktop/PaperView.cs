@@ -22,7 +22,7 @@ internal sealed class PaperView : Control
     private static readonly IBrush s_mark = Brush.Parse("#3b7dd8");
     private static readonly Pen s_perforation = new(Brush.Parse("#b9b6a8"), 1, new DashStyle([2, 3], 0));
 
-    // The ink's color, as the bitmaps have it.
+    // Black ink's color, as the bitmaps have it.
     private const byte Red = 0x1E;
     private const byte Green = 0x1E;
     private const byte Blue = 0x26;
@@ -189,12 +189,15 @@ internal sealed class PaperView : Control
             Span<byte> target;
             unsafe { target = new Span<byte>((byte*)buffer.Address + (y * buffer.RowBytes), width * 4); }
             ReadOnlySpan<byte> ink = sheet.Picture.Ink.Slice(y * width, width);
+            ReadOnlySpan<uint> colors = sheet.Picture.Colors.IsEmpty ? [] : sheet.Picture.Colors.Slice(y * width, width);
             for (int x = 0; x < width; x++)
             {
+                // No ink is darker here than the black one.
                 int level = ink[x];
-                target[x * 4] = (byte)(Blue * level / byte.MaxValue);
-                target[(x * 4) + 1] = (byte)(Green * level / byte.MaxValue);
-                target[(x * 4) + 2] = (byte)(Red * level / byte.MaxValue);
+                uint color = colors.IsEmpty ? 0 : colors[x];
+                target[x * 4] = (byte)(Math.Max(Blue, (byte)color) * level / byte.MaxValue);
+                target[(x * 4) + 1] = (byte)(Math.Max(Green, (byte)(color >> 8)) * level / byte.MaxValue);
+                target[(x * 4) + 2] = (byte)(Math.Max(Red, (byte)(color >> 16)) * level / byte.MaxValue);
                 target[(x * 4) + 3] = (byte)level;
             }
         }

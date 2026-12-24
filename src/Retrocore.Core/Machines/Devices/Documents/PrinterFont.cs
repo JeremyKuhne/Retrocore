@@ -12,21 +12,30 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <param name="Italic">Its slanted ones.</param>
 /// <remarks>
 ///  <para>
-///   A character's space is twelve half dots, a tenth of an inch, wide, unless the font is proportional and each has
-///   its own.
+///   At its usual size a character's space is a tenth of an inch wide, unless the font is proportional and each has its
+///   own. What isn't set is as on Epson's printers.
 ///  </para>
 /// </remarks>
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
 {
     /// <summary>
-    ///  Gets whether the characters are printed in two passes, the second 1/216 inch lower, with columns a quarter of a
-    ///  dot apart.
+    ///  Gets whether the characters are printed in two passes, the second below the first by a step of the paper, with
+    ///  columns half as far apart as others unless <see cref="ColumnsPerInch"/> says how far.
     /// </summary>
     public bool IsFine { get; init; }
 
     /// <summary>
-    ///  Gets how many of the head's pins an inch would have: 72, as on Epson's printers with nine, unless it says
-    ///  otherwise. The second pass of <see cref="IsFine"/> goes with 72.
+    ///  Gets how many columns of dots an inch has: 120, or twice as many in a font that is <see cref="IsFine"/>.
+    /// </summary>
+    public int ColumnsPerInch
+    {
+        get => field != 0 ? field : IsFine ? 240 : 120;
+        init;
+    }
+
+    /// <summary>
+    ///  Gets how many of the head's pins an inch would have: 72, as on every printer with nine here, unless it says
+    ///  otherwise.
     /// </summary>
     public int PinsPerInch { get; init; } = 72;
 
@@ -37,9 +46,31 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public int UnderlineRow { get; init; } = 8;
 
     /// <summary>
+    ///  Gets how many of the units that <see cref="PrinterGlyph.Width"/> counts an inch has.
+    /// </summary>
+    public int WidthsPerInch { get; init; } = 120;
+
+    /// <summary>
+    ///  Gets how many of the steps that the second pass is lower by an inch has.
+    /// </summary>
+    public int StepsPerInch { get; init; } = 216;
+
+    /// <summary>
     ///  Gets whether each character has a width of its own.
     /// </summary>
     public bool IsProportional { get; init; }
+
+    /// <summary>
+    ///  Gets the width of a blank, as a part of an inch.
+    /// </summary>
+    internal double BlankWidth
+    {
+        get
+        {
+            PrinterGlyph blank = Upright.FirstOrDefault(glyph => glyph.Character == ' ');
+            return (double)(blank.Width > 0 ? blank.Width : 12) / WidthsPerInch;
+        }
+    }
 
     /// <summary>
     ///  Makes a TrueType font file.

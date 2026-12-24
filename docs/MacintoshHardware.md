@@ -76,7 +76,8 @@ size and hash. The text beside each scan is OCR, so a number taken from it has t
     `mac-binary-ii.txt` in the info-mac archive's `dev/info`. Its mirrors weren't reachable, so the header's offsets are
     from excerpts and secondary descriptions, and are to be checked against it.
 36. In `docs/imagewriter`: *Apple ImageWriter User's Manual, Part I: Reference* (Apple, 030-0730-B): the commands,
-    the characters' dots and the handshake. The *ImageWriter II Owner's Guide* there tells the later printer's apart.
+    the characters' dots and the handshake. *Apple ImageWriter II Technical Reference Manual* (Addison-Wesley, 1986) has
+    the same of the later printer, and the *ImageWriter II Owner's Guide* where its paper starts.
 37. `macintosh-classic-service-manual`: Apple's service procedures for the Macintosh Classic: its parts, memory and
     drives.
 38. `macintosh-classic-special-options-z030-4042-a`: Apple's booklet for its owners.

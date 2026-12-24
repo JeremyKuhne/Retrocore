@@ -33,6 +33,9 @@ SE_ROM = 0
 ;; Whether to build the Macintosh SE FDHD's ROM: no, only `SeRom.asm` can.
 FDHD_ROM = 0
 
+;; Whether to build the Macintosh Classic's ROM: no, only `SeRom.asm` can.
+CLASSIC_ROM = 0
+
 .include "LowMemory.asm"
 .include "LowMemory128KRom.asm"
 .include "PlusRom.Variables.asm"

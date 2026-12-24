@@ -8,9 +8,17 @@
 ;; The end of the ROM's resources. After it the chips have the initials of three of the ROM's makers, over and over.
 ResourcesEnd:
     .repeat 92
+    .if CLASSIC_ROM
+    .byte "SWC GMR GGD "
+    .else
     .byte "SWC JSP GGD "
+    .endif
     .endrepeat
+    .if CLASSIC_ROM
+    .byte "SWC GMR "
+    .else
     .byte "SWC JSP "
+    .endif
 
 ;; Where the rest of the ROM goes to routines of this part.
 .scope SecondPart

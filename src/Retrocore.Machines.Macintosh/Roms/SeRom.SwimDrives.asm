@@ -398,12 +398,19 @@ PhasesByLine:
 .proc ChooseIsmDrive
     cmpi.w #DiskVariable::SECOND_DRIVE,d1
     bgt External
+    .if CLASSIC_ROM
+    bsr.w ClassicFar::ChooseInternal
+    .repeat 8
+    nop
+    .endrepeat
+    .else
     cmpi.w #DiskVariable::FIRST_DRIVE,d1
     bne Upper
     bset #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
     bra Inside
     Upper:
     bclr #SePortA::DRIVE_SELECT_BIT,[Via::BUFFER_A,a2]
+    .endif
     Inside:
     move.b #IsmMode::DRIVE_2,[Ism::CLEAR_MODE,a0]
     move.b #IsmMode::MOTOR_ON | IsmMode::DRIVE_1,[Ism::SET_MODE,a0]

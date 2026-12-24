@@ -139,13 +139,15 @@ internal sealed class MfsVolume : MacVolume
     ///  Makes the image that a change gives of the changed blocks, or null when they are it.
     /// </param>
     /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
+    /// <param name="tags">The blocks' tags, 12 bytes for each, or nothing.</param>
     /// <returns>The volume.</returns>
     /// <exception cref="InvalidDataException">The blocks don't hold one.</exception>
     public static MfsVolume Read(
         ReadOnlySpan<byte> blocks,
         Func<byte[], byte[]>? container = null,
-        TimeProvider? clock = null) => IsVolume(blocks)
-            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System)
+        TimeProvider? clock = null,
+        ReadOnlyMemory<byte> tags = default) => IsVolume(blocks)
+            ? new(blocks.ToArray(), container ?? (changed => changed), clock ?? TimeProvider.System) { Tags = tags }
             : throw new InvalidDataException("The blocks have no MFS volume.");
 
     /// <inheritdoc/>
@@ -228,11 +230,79 @@ internal sealed class MfsVolume : MacVolume
     /// <inheritdoc/>
     protected override void MarkTables(SectorMapBuilder map)
     {
-        int end = MapStart + (((_count * 3) + 1) / 2);
-        IEnumerable<int> tables = Enumerable.Range(InformationStart / BlockSize, (end + BlockSize - 1 - InformationStart) / BlockSize);
-        foreach (int block in tables.Concat(Enumerable.Range(_directory, _directoryBlocks)))
+        foreach (int block in Tables) { map.Mark(block, SectorKind.Directory); }
+    }
+
+    /// <inheritdoc/>
+    public override uint TagDate => Now;
+
+    /// <inheritdoc/>
+    protected override bool AreTagsDated => true;
+
+    /// <inheritdoc/>
+    protected override uint FirstFile => 1;
+
+    /// <inheritdoc/>
+    protected override bool HasNumber(uint number) =>
+        _entries.Values.Any(entry => BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry + 18)) == number);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   There are none: the File Manager closes the directory up over a deleted file's entry and clears what is left, and
+    ///   clears the file's blocks in the map.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<MacDeletedFile> Remnants() => [];
+
+    /// <inheritdoc/>
+    protected override void Restore(MacDeletedFile file, byte[] name)
+    {
+        Span<byte> entry = Image.AsSpan(NewEntry(name), EntrySize);
+        file.FinderInfo.Span.CopyTo(entry[2..]);
+        BinaryPrimitives.WriteUInt32BigEndian(entry[18..], file.Number);
+        Fork(file.Data, entry[22..]);
+        Fork(file.Resources, entry[32..]);
+        BinaryPrimitives.WriteUInt32BigEndian(entry[42..], file.Created);
+        BinaryPrimitives.WriteUInt32BigEndian(entry[46..], file.Modified);
+        uint next = BinaryPrimitives.ReadUInt32BigEndian(Information[30..]);
+        BinaryPrimitives.WriteUInt32BigEndian(Information[30..], Math.Max(next, file.Number + 1));
+
+        void Fork(MacDeletedFork fork, Span<byte> place)
         {
-            map.Mark(block, SectorKind.Directory);
+            int next = 0;
+            foreach (int block in fork.Blocks.Reverse())
+            {
+                SetNext(block + FirstNumber, next == 0 ? LastBlock : next);
+                next = block + FirstNumber;
+            }
+
+            BinaryPrimitives.WriteUInt16BigEndian(place, (ushort)next);
+            BinaryPrimitives.WriteUInt32BigEndian(place[2..], fork.Length);
+            BinaryPrimitives.WriteInt32BigEndian(place[6..], fork.Blocks.Count * _size);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override IEnumerable<int> Tables
+    {
+        get
+        {
+            // The directory doesn't always follow the information and the map at once: it can be among the files' blocks.
+            int end = MapStart + (((_count * 3) + 1) / 2);
+            return Enumerable.Range(InformationStart / BlockSize, (end + BlockSize - 1 - InformationStart) / BlockSize)
+                .Concat(Enumerable.Range(_directory, _directoryBlocks));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override IEnumerable<(uint File, bool IsTable, bool IsResource, IEnumerable<int> Blocks)> TaggedForks()
+    {
+        foreach (int entry in _entries.Values)
+        {
+            uint number = BinaryPrimitives.ReadUInt32BigEndian(Image.AsSpan(entry + 18));
+            yield return (number, false, false, Chain(entry + 22).Select(block => block - FirstNumber));
+            yield return (number, false, true, Chain(entry + 32).Select(block => block - FirstNumber));
         }
     }
 

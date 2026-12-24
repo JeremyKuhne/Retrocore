@@ -158,7 +158,8 @@ every other name is this source's own.
    calls, the printer's, which need a printer's file, and the two that give the cache back. The packages' arithmetic is
    compared with .NET's (`MacPlusRomSourceNumberTests`): sums, products, quotients, roots, remainders, comparisons and
    conversions, the flags that they raise, logarithms, powers and angles, and numbers written as text and read back.
-   **AppleTalk is only checked by its bytes and by reading**, as this project's serial chip has no SDLC.
+   AppleTalk's drivers open, find a node number, and look up and register names with another Macintosh's
+   (`MacLocalTalkTests`); **the rest of AppleTalk is only checked by its bytes and by reading**.
 
 ## Decisions
 

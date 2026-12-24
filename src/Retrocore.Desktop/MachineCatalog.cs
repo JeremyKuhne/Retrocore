@@ -119,6 +119,14 @@ internal static class MachineCatalog
         new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
     ], Default: false);
 
+    // What the Macintosh's LocalTalk cable reaches, on the same port.
+    private static readonly MachineChoice s_macLocalTalk = new("localTalk", "LocalTalk",
+    [
+        new("None", "none", "Leaves the printer port to a printer, a file or a terminal"),
+        new("This computer", "computer", "Reaches the other Macintoshes running on this computer"),
+        new("Local network", "network", "Reaches the network's Macintoshes set to this, and others over LToUDP"),
+    ], "none");
+
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
@@ -834,24 +842,26 @@ internal static class MachineCatalog
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
-            Options(("machine", "mac512k"), ("model", "512ke")), [s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "mac512k"), ("model", "512ke")),
+            [s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
-            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
-            Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macSound]),
+            Options(("machine", "macse")),
+            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
-            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
+            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("macclassic", "Macintosh Classic",
-            "The 1990 model with a 1.4 MB floppy drive and a startup disk in its ROM, on MAME's macclasc ROM set",
+            "The 1990 model with a 1.4 MB floppy drive and, in Apple's own ROM, a startup disk",
             Options(("machine", "macse"), ("model", "classic")),
-            [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macSound]),
+            [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),

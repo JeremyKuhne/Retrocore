@@ -109,6 +109,29 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  A Macintosh's printer port takes an ImageWriter or LocalTalk, and says that it is in use for the other.
+    /// </summary>
+    [TestMethod]
+    public void APrinterPortTakesOneThing()
+    {
+        using MachineSession session = Session("macplus");
+        Of("imageWriter").Unavailable.Should().BeNull();
+        Of("localTalk").Unavailable.Should().BeNull();
+
+        Set("imageWriter", value: true);
+        Of("localTalk").Unavailable.Should().Be("port in use");
+        Set("imageWriter", value: false);
+        Set("localTalk", "computer");
+        Of("imageWriter").Unavailable.Should().Be("port in use");
+        Of("localTalk").Unavailable.Should().BeNull("it can change to the network's");
+
+        Expansion Of(string option) => For(session).Single(expansion => expansion.Choice?.Option == option);
+
+        void Set(string option, object value) =>
+            session.SetSetting(Of(option).Choice ?? throw new InvalidOperationException("No setting."), value);
+    }
+
+    /// <summary>
     ///  A cartridge goes in and comes out of a machine that is off, and its machine file keeps it.
     /// </summary>
     /// <param name="id">The machine.</param>

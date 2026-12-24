@@ -99,7 +99,7 @@ public sealed class MacClassicTests
     }
 
     /// <summary>
-    ///  The SE's <c>model</c> makes it the Classic, with the ROM of its own set, which the SDK can't build.
+    ///  The SE's <c>model</c> makes it the Classic, with the ROM of its own set or the SDK's build.
     /// </summary>
     [TestMethod]
     public void LaunchTakesTheModel()
@@ -120,7 +120,8 @@ public sealed class MacClassicTests
             Action launch = () => MacDebugTarget.Launch(args);
             launch.Should().Throw<ArgumentException>().WithMessage("*no place for upperDrive*");
             JsonObject sdk = new() { ["machine"] = "macse", ["model"] = "classic", ["roms"] = "sdk" };
-            MacDebugTarget.MissingRoms("macse", sdk).Should().Contain("no source of the Macintosh Classic's ROM");
+            MacDebugTarget.MissingRoms("macse", sdk).Should().BeNull("the SDK builds it");
+            MacDebugTarget.Launch(sdk).Hardware()[1].Value.Should().StartWith("512 KB");
         }
         finally
         {
@@ -135,7 +136,10 @@ public sealed class MacClassicTests
     [TestMethod]
     public void RomStartsFromItsOwnDisk()
     {
-        MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacClassic);
+        MacintoshMachine machine = new(
+            MacModel.MacClassic,
+            MacRoms.LoadSeDumpOrSkip(MacModel.MacClassic),
+            transceiver: MacRoms.LoadTransceiver());
 
         // Once the ROM takes keys, and before it looks at them.
         machine.Run(3 * MacintoshMachine.ClocksPerSecond);
@@ -171,6 +175,24 @@ public sealed class MacClassicTests
         MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacClassic);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
         Starts(machine).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The debugger shows the SDK's source for Apple's own ROM, though the source leaves the disk in it out.
+    /// </summary>
+    [TestMethod]
+    public void SourceMapsApplesRom()
+    {
+        MacRoms.LoadSeDumpOrSkip(MacModel.MacClassic);
+        JsonObject args = new()
+        {
+            ["machine"] = "macse", ["model"] = "classic", ["roms"] = "dumps", ["romDirectory"] = MacRoms.Directory
+        };
+
+        MacDebugTarget target = MacDebugTarget.Launch(args);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Resolve("TestForHours").Should().BeInRange(0x43_E000, 0x43_FFFF);
     }
 
     private static bool Starts(MacintoshMachine machine) => MacDrivesTests.RunUntil(

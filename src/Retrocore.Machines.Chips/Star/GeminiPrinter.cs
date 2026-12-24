@@ -40,8 +40,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   <b>Speeds.</b> The head prints 120 characters a second at 10 to the inch, and the paper moves 10 lines a second
-///   (chapter 1). The manual gives no speed for the other pitches or for emphasized characters. Here the first print as
-///   many characters a second, and the others half as many.
+///   (chapter 1). The manual gives no speed for the other pitches, or for wide or emphasized characters. Here the
+///   first print as many characters a second, wide or emphasized ones half as many, and ones that are both a quarter.
 ///  </para>
 ///  <para>
 ///   <b>Pages.</b> The lines of <c>ESC C</c> are as far apart as they are when the paper next moves, as chapter 9's

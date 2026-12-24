@@ -22,8 +22,8 @@ Apple IIgs them or any of the others. The first ImageWriter also goes on an Appl
 ([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for
-programs that ask for a Star or a Gemini. The Centronics 779 is for plain text in capitals, as
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for programs that ask for a
+Star or a Gemini. The Centronics 779 is for plain text in capitals, as
 a TRS-80 Model I's owner had it in 1978. The DMP-100 is for programs that ask for a Radio Shack printer: its codes are
 others than Epson's.
 

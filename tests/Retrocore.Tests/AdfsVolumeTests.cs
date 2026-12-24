@@ -4,6 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Floppy;
@@ -172,7 +173,7 @@ public sealed class AdfsVolumeTests
     ///  A directory takes 47 entries, a file goes in the first space that holds it, and a full disk refuses more.
     /// </summary>
     [TestMethod]
-    public void LimitsAreTheAdfss()
+    public void LimitsAreAsInTheAdfs()
     {
         AdfsVolume volume = Blank();
         for (int index = 0; index < 47; index++) { volume = Sequential(volume.Write($"F{index:00}", [(byte)index])); }
@@ -272,6 +273,52 @@ public sealed class AdfsVolumeTests
         volume = Sequential(sectors[..(7 * SectorSize)]);
         volume.List().Single().Problem.Should().Contain("ends before");
         volume.Invoking(each => each.Write("B", [4])).Should().Throw<InvalidDataException>();
+
+        // One with the sides in turn ends in the middle of the disk.
+        volume = Sequential(AdfsVolume.Format("", 2560));
+        volume = Sequential(volume.Write("FIRST", new byte[20 * SectorSize]));
+        volume = Sequential(volume.Write("FILL", new byte[1253 * SectorSize]));
+        byte[] inTurn = AdfsDiskFormat.Reorder(volume.Write("SIDE1", [1, 2, 3]), toImage: true);
+        volume = Open(inTurn[..(40 * SectorSize)], ".adl");
+        volume.List().Select(file => file.Problem is null).Should().Equal(false, false, true);
+        volume.Read("SIDE1").Should().Equal(1, 2, 3);
+        volume.Invoking(each => each.Write("B", [4])).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  What an image has after its disk stays, and does not keep the disk from its other uses.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">The image's extension.</param>
+    [TestMethod]
+    [DataRow("adfs", ".adl")]
+    [DataRow("adfs-160", ".adf")]
+    public void WhatFollowsTheDiskStays(string kind, string extension)
+    {
+        byte[] disk = NewImage.Create(Kind(kind), extension);
+        byte[] image = [.. disk, 9, 8, 7];
+        byte[] changed = Open(image, extension).Write("A", [1]);
+        changed[disk.Length..].Should().Equal(9, 8, 7);
+        RawDisk raw = RawDisk.Open(image, extension);
+        raw.Sectors.Should().HaveCount(disk.Length / SectorSize);
+        raw.WriteSector(20, new byte[SectorSize])[disk.Length..].Should().Equal(9, 8, 7);
+        ImageConverter.Convert(image, extension, MediaRecognizer.Read(image, extension)[0], "IMD").Image.Bytes.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    ///  A disk of one side is converted as one, though its image has sectors on the other.
+    /// </summary>
+    [TestMethod]
+    public void ASecondSideIsNotTheFileSystems()
+    {
+        FloppyDisk disk = AdfsDiskFormat.Read(Blank().Write("FILL", new byte[100 * SectorSize]), "ADF");
+        disk.Add(0, 1, new(0, 1, 0, new byte[SectorSize], doubleDensity: true));
+        byte[] image = ImdFormat.Encode(disk).Bytes;
+        MediaReading reading = MediaRecognizer.Read(image, ".imd")[0];
+        ConvertedImage converted = ImageConverter.All(image, ".imd", reading).Single(each => each.Format is "ADF" or "ADL");
+        converted.Format.Should().Be("ADF");
+        Open(converted.Image.Bytes, ".adf").List().Single().Problem.Should().BeNull();
+        Open(converted.Image.Bytes, ".adf").Read("FILL").Should().Equal(new byte[100 * SectorSize]);
     }
 
     /// <summary>
@@ -321,6 +368,24 @@ public sealed class AdfsVolumeTests
         volume = Sequential(broken);
         volume.List()[0].Problem.Should().NotBeNull();
         VolumeCheck.Check(volume).Should().NotBeEmpty();
+
+        // Nor is one with the root's own name, which no entry has.
+        broken = [.. disk];
+        "$\r"u8.CopyTo(broken.AsSpan(Root + 5));
+        broken[Root + 5 + 3] |= 0x80;
+        volume = Sequential(broken);
+        volume.List()[0].Path.Should().Be("?");
+        VolumeCheck.Check(volume).Should().BeEmpty();
+
+        // An empty file has no first sector to be wrong.
+        broken = Sequential(disk).Write("EMPTY", []);
+        broken.AsSpan(Root + 5 + 26 + 22, 3).Fill(0xFF);
+        Sequential(broken).Read("EMPTY").Should().BeEmpty();
+
+        // A two-sided disk whose root does not read is still one.
+        broken = NewImage.Create(Kind("adfs"), ".adl");
+        broken[Root]++;
+        Open(broken, ".adl").Problems.Should().ContainSingle().Which.Should().Contain("root directory");
     }
 
     /// <summary>
@@ -339,7 +404,7 @@ public sealed class AdfsVolumeTests
     }
 
     /// <summary>
-    ///  A change that needs a sector the image has with a bad checksum is refused.
+    ///  A sector that the image has with a bad checksum is given to no file, and a change to what is in it is refused.
     /// </summary>
     [TestMethod]
     public void ALostSectorIsNotWritten()
@@ -351,8 +416,15 @@ public sealed class AdfsVolumeTests
         AdfsVolume volume = Open(image, ".imd");
         volume.List().Single().Problem.Should().Contain("damaged");
         volume.Read("ONE").Should().Equal(1);
-        volume.Invoking(each => each.Write("ONE", [2], overwrite: true)).Should().NotThrow();
-        Open(volume.Write("TWO", [2]), ".imd").Read("TWO").Should().Equal(2);
+        volume = Open(volume.Write("ONE", [2], overwrite: true), ".imd");
+        volume.Read("ONE").Should().Equal(2);
+        volume.Map().Sectors[8].Files.Should().Equal("ONE");
+
+        disk = AdfsDiskFormat.Read(Blank().MakeDirectory("DIR"), "ADF");
+        sector = AdfsDiskFormat.Find(disk, 7, tracks: 40).Should().BeOfType<FloppySector>().Subject;
+        disk.Write(sector, sector.Data, sector.DataAddressMark, crcError: true);
+        volume = Open(ImdFormat.Encode(disk).Bytes, ".imd");
+        volume.Invoking(each => each.Write("DIR/A", [1])).Should().Throw<InvalidDataException>().WithMessage("*sector 7 of track 0*");
     }
 
     /// <summary>
@@ -380,18 +452,32 @@ public sealed class AdfsVolumeTests
     }
 
     /// <summary>
-    ///  Files go between the DFS and the ADFS with their addresses, and through local files with theirs beside them.
+    ///  Files go between the DFS and the ADFS with their addresses and locks.
     /// </summary>
     [TestMethod]
     public void FilesGoBetweenAcornsSystems()
     {
-        string dfs = Path.Join(_folder, "dfs.ssd");
+        VolumeEditor dfs = Editor("dfs.ssd", "acorn");
+        VolumeEditor adfs = Editor("adfs.adl", "adfs");
+        AdfsVolume from = Blank();
+        from = Sequential(from.Write("OWN", [1, 2, 3], new(Address: 0xFFFF1900, ExecutionAddress: 0xFFFF1903, Locked: true)));
+        new VolumeImport(dfs, _ => NameTaken.Refuse).Files(from, from.List(), "");
+        dfs.Volume.List().Single().Should().Be(from.List().Single() with { Name = "$.OWN", Path = "$.OWN" });
+        new VolumeImport(adfs, _ => NameTaken.Refuse).Files(dfs.Volume, dfs.Volume.List(), "");
+        adfs.Volume.List().Should().Equal(from.List());
+        adfs.Volume.Read("OWN").Should().Equal(1, 2, 3);
+    }
+
+    /// <summary>
+    ///  Files go through local ones, whose <c>.inf</c> files keep their names, addresses and locks.
+    /// </summary>
+    [TestMethod]
+    public void FilesGoThroughLocalOnes()
+    {
         string adfs = Path.Join(_folder, "adfs.adl");
-        Run("new", dfs, "acorn").Should().Be(0);
         Run("new", adfs, "adfs", "Work").Should().Be(0);
         string file = Path.Join(_folder, "Notes.txt");
         File.WriteAllText(file, "One\nTwo\n");
-        Run("put", dfs, file, "Notes", "--text").Should().Be(0);
         Run("mkdir", adfs, "TEXT").Should().Be(0);
         Run("put", adfs, file, "TEXT", "--text").Should().Be(0);
         Run("put", adfs, file).Should().Be(0);
@@ -412,9 +498,13 @@ public sealed class AdfsVolumeTests
         Open(File.ReadAllBytes(adfs), ".adl").List().Single(each => each.Name == "GAME").Should().Be(
             new MediaFile("GAME", "GAME", "", 3, Locked: true, Address: 0xFFFF1900, ExecutionAddress: 0xFFFF8023, Sectors: 1));
 
-        string name = Path.Join(_folder, "ALongerName.txt");
+        File.WriteAllBytes(adfs, Open(File.ReadAllBytes(adfs), ".adl").MakeDirectory("LONGERNAME"));
+        string name = Path.Join(_folder, "LONGERNAME.txt");
         File.WriteAllText(name, "x");
         Run("put", adfs, name).Should().NotBe(0);
+        Open(File.ReadAllBytes(adfs), ".adl").List("LONGERNAME").Should().BeEmpty();
+        Run("put", adfs, name, "HIGH", "--address", "$FFFF1900").Should().Be(0);
+        Open(File.ReadAllBytes(adfs), ".adl").List().Single(each => each.Name == "HIGH").Address.Should().Be(0xFFFF1900);
     }
 
     /// <summary>
@@ -470,6 +560,13 @@ public sealed class AdfsVolumeTests
         }
 
         return files;
+    }
+
+    private VolumeEditor Editor(string name, string kind)
+    {
+        string path = Path.Join(_folder, name);
+        File.WriteAllBytes(path, NewImage.Create(Kind(kind), Path.GetExtension(name)));
+        return new(new ImageEdit(path, File.ReadAllBytes(path)), 1);
     }
 
     private static int Run(params string[] arguments)

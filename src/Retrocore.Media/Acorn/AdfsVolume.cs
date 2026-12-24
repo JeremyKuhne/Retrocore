@@ -15,7 +15,7 @@ namespace Retrocore.Media.Acorn;
 /// <remarks>
 ///  <para>
 ///   The disk is as the <em>Advanced Disc Filing System User Guide</em> (Acorn, 1985), "Technical information", the
-///   <em>Electron Plus 3 User Guide</em> (Acorn, 1985), chapter 9, and the <em>BBC Microcomputer System Master Series
+///   <em>Electron Plus 3 User Guide</em> (Acorn, 1984), chapter 9, and the <em>BBC Microcomputer System Master Series
 ///   Reference Manual</em>, part 1 (Acorn, 1986), J.10, describe it. The user guide's "ACCESS" has the E attribute but not
 ///   where it is: real disks have it in the fifth character of a name, as the others are in the first four.
 ///  </para>
@@ -99,22 +99,27 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
 
     private readonly byte[] _disk;
     private readonly int _sectors;
-    private readonly int _present;
     private readonly bool _isFloppy;
     private readonly Func<byte[], byte[]>? _save;
     private readonly Func<int, bool> _isLost;
+    private readonly Func<int, bool> _isCut;
 
     // The entry that holds each directory, by its first sector; null until something asks.
     private Dictionary<int, int>? _holders;
 
-    private AdfsVolume(byte[] disk, int present, bool isFloppy, Func<byte[], byte[]>? save, Func<int, bool> isLost)
+    private AdfsVolume(
+        byte[] disk,
+        bool isFloppy,
+        Func<byte[], byte[]>? save,
+        Func<int, bool> isLost,
+        Func<int, bool> isCut)
     {
         _disk = disk;
         _sectors = AdfsDiskFormat.Sectors(disk);
-        _present = present;
         _isFloppy = isFloppy;
         _save = save;
         _isLost = isLost;
+        _isCut = isCut;
         string title = Text(disk.AsSpan((Root * SectorSize) + TitleAt, TitleLength), slash: '/');
         Name = title == "$" ? "" : title;
         Space = new(AdfsMap.Runs(disk).Sum(run => run.Length), _sectors, SectorSize, "sectors");
@@ -143,12 +148,25 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
     /// <param name="isFloppy">Whether it has tracks of 16 sectors.</param>
     /// <param name="save">Makes the image from the changed sectors, or null when it is only read.</param>
     /// <param name="isLost">Whether the image lacks a sector or has it damaged, or null for none.</param>
+    /// <param name="isCut">
+    ///  Whether the image ends before a sector does, or null when it does so where <paramref name="sectors"/> do.
+    /// </param>
     /// <returns>The volume.</returns>
-    internal static AdfsVolume Read(byte[] sectors, bool isFloppy, Func<byte[], byte[]>? save, Func<int, bool>? isLost = null)
+    internal static AdfsVolume Read(
+        byte[] sectors,
+        bool isFloppy,
+        Func<byte[], byte[]>? save,
+        Func<int, bool>? isLost = null,
+        Func<int, bool>? isCut = null)
     {
         byte[] disk = new byte[(long)AdfsDiskFormat.Sectors(sectors) * SectorSize];
         sectors.AsSpan(0, Math.Min(sectors.Length, disk.Length)).CopyTo(disk);
-        return new(disk, sectors.Length, isFloppy, save, isLost ?? (_ => false));
+        return new(
+            disk,
+            isFloppy,
+            save,
+            isLost ?? (_ => false),
+            isCut ?? (index => ((long)index + 1) * SectorSize > sectors.Length));
     }
 
     /// <summary>
@@ -179,6 +197,11 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
 
     /// <inheritdoc/>
     public IReadOnlyList<string> Problems => field ??= FindProblems();
+
+    /// <summary>
+    ///  Gets whether the root directory reads.
+    /// </summary>
+    internal bool HasRoot => DirectoryProblem(Root) is null;
 
     /// <inheritdoc/>
     public bool HasAppleTypes => false;
@@ -240,7 +263,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         if (entry.IsDirectory) { throw new InvalidDataException($"'{path}' is a directory."); }
         return Damage(entry) is { } damage
             ? throw new InvalidDataException($"'{path}' does not read. {damage}")
-            : _disk.AsSpan(entry.Start * SectorSize, (int)entry.Length).ToArray();
+            : entry.Length == 0 ? [] : _disk.AsSpan(entry.Start * SectorSize, (int)entry.Length).ToArray();
     }
 
     /// <inheritdoc/>
@@ -297,7 +320,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         }
 
         if (DirectoryProblem(Root) is { } root) { problems.Add($"The root directory does not read. {root}"); }
-        if (_present < _disk.Length && Tree().Select(item => item.Entry).FirstOrDefault(IsCut) is { } cut)
+        if (Tree().Select(item => item.Entry).FirstOrDefault(IsCut) is { } cut)
         {
             problems.Add($"The image ends before {cut.Name} does, so it is not changed.");
         }
@@ -305,7 +328,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
         return problems;
     }
 
-    private bool IsCut(AdfsEntry entry) => SectorsOf(entry) != 0 && ((long)entry.Start + SectorsOf(entry)) * SectorSize > _present;
+    private bool IsCut(AdfsEntry entry) => Extent(entry).Any(_isCut);
 
     private static int SectorsOf(AdfsEntry entry) => entry.IsDirectory ? DirectorySectors : entry.Sectors;
 
@@ -483,7 +506,7 @@ internal sealed partial class AdfsVolume : IDirectoryVolume, IRepairableVolume
             text[length++] = character switch
             {
                 '/' => slash,
-                '.' or Slash when slash == Slash => '?',
+                '.' or '$' or Slash when slash == Slash => '?',
                 < ' ' or '\x7F' => '?',
                 _ => character
             };

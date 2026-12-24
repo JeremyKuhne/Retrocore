@@ -56,7 +56,7 @@ internal static class AdfsMap
     }
 
     /// <summary>
-    ///  Says what is wrong with a map, whose runs go up the disk and do not touch.
+    ///  Says what is wrong with a map, whose runs go up the disk and do not overlap.
     /// </summary>
     /// <param name="map">The map's sectors.</param>
     /// <returns>What is wrong, or null.</returns>

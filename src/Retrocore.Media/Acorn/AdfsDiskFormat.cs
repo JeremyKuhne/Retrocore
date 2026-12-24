@@ -95,7 +95,7 @@ public static class AdfsDiskFormat
     }
 
     /// <summary>
-    ///  Reads an image. Sectors that it leaves off its end read as zeros.
+    ///  Reads an image. Sectors that it leaves off its end read as zeros, and what follows the disk is not read.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="format"><see cref="Name"/> or <see cref="InterleavedName"/>.</param>
@@ -110,15 +110,14 @@ public static class AdfsDiskFormat
             int count = (image.Length + SectorSize - 1) / SectorSize;
             sectors = format == InterleavedName || count > 1280 ? LargestSectors : count > 640 ? 1280 : 640;
             shape = Shape(sectors) ?? (0, 0);
-        }
-
-        if (image.IsEmpty || image.Length > sectors * SectorSize)
-        {
-            throw new InvalidDataException("An ADFS floppy disk's image is of 160K, 320K or 640K.");
+            if (image.IsEmpty || image.Length > sectors * SectorSize)
+            {
+                throw new InvalidDataException("An ADFS floppy disk's image is of 160K, 320K or 640K.");
+            }
         }
 
         byte[] whole = new byte[sectors * SectorSize];
-        image.CopyTo(whole);
+        image[..Math.Min(image.Length, whole.Length)].CopyTo(whole);
         if (shape.Sides == 2 && format == InterleavedName) { whole = Reorder(whole, toImage: false); }
         FloppyDisk disk = new();
         for (int index = 0; index < sectors; index++)

@@ -401,9 +401,9 @@ public static class ImageConverter
             if (disk.Sides > 1) { targets.Add(new("DSD", "dsd", () => Acorn("DSD"))); }
         }
 
-        if (AdfsVolumes.Read(disk, make: null) is not null)
+        if (AdfsVolumes.Read(disk, make: null) is { Space.Total: int total })
         {
-            string name = disk.Sides > 1 ? AdfsDiskFormat.InterleavedName : AdfsDiskFormat.Name;
+            string name = total == AdfsDiskFormat.LargestSectors ? AdfsDiskFormat.InterleavedName : AdfsDiskFormat.Name;
             targets.Add(new(name, name.ToLowerInvariant(), () => Lose(AdfsDiskFormat.Encode(disk, name), name, keepsLock: false)));
         }
 

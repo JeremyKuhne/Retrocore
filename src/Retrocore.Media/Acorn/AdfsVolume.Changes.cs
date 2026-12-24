@@ -203,7 +203,7 @@ internal sealed partial class AdfsVolume
     // The volume to make a change in, unless this one is damaged.
     private AdfsVolume Copy() => Problems is [string problem, ..]
         ? throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}")
-        : new([.. _disk], _present, _isFloppy, _save, _isLost);
+        : new([.. _disk], _isFloppy, _save, _isLost, _isCut);
 
     private byte[] Image(byte[] disk) => _save is null
         ? throw new InvalidDataException("The image's format is only read. Convert it to another to change it.")

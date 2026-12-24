@@ -17,7 +17,7 @@ internal static class AdfsVolumes
     /// </summary>
     internal const string HardDisk = "ADFS hard disk";
 
-    // The most sectors of a hard disk that is read: 512 MB, which is as much as the ADFS takes.
+    // The most sectors of a hard disk that is read: 512 MB.
     private const int MostSectors = 512 * 1024 * 1024 / AdfsDiskFormat.SectorSize;
 
     /// <summary>
@@ -43,11 +43,20 @@ internal static class AdfsVolumes
         AdfsVolume inTurn = AdfsVolume.Read(
             AdfsDiskFormat.Reorder(Whole(image), toImage: false),
             isFloppy: true,
-            changed => With(AdfsDiskFormat.Reorder(changed, toImage: true)));
+            changed => With(AdfsDiskFormat.Reorder(changed, toImage: true)),
+            isCut: IsCut);
 
         return Damaged(ordered) < Damaged(inTurn)
             ? new(AdfsDiskFormat.Name, [ordered], [])
             : new(AdfsDiskFormat.InterleavedName, [inTurn], []);
+
+        // Whether the image, with the sides in turn, ends before a sector does.
+        bool IsCut(int index)
+        {
+            (int track, int side, int sector) = AdfsDiskFormat.Place(index, shape.Tracks);
+            int before = (((track * 2) + side) * AdfsDiskFormat.SectorsPerTrack) + sector;
+            return (before + 1) * AdfsDiskFormat.SectorSize > image.Length;
+        }
 
         byte[] InOrder(byte[] changed) => With(changed);
 
@@ -101,9 +110,10 @@ internal static class AdfsVolumes
         }
     }
 
-    // How many directories do not read.
+    // How many directories do not read, or none when the root does not, which is the same in both orders.
     private static int Damaged(AdfsVolume volume)
     {
+        if (!volume.HasRoot) { return 0; }
         int damaged = 0;
         Queue<string> directories = new([""]);
         while (directories.TryDequeue(out string? directory))

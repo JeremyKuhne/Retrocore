@@ -114,7 +114,7 @@ internal static class MediaCommand
         bool contents = false;
         int? number = null;
         string? type = null;
-        int? address = null;
+        long? address = null;
         int? size = null;
         string? system = null;
         string? format = null;
@@ -443,12 +443,12 @@ internal static class MediaCommand
     }
 
     // An address in decimal, or in hex after a $ or 0x.
-    private static int? Address(string text)
+    private static long? Address(string text)
     {
         bool hex = text.StartsWith('$') || text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
         string digits = !hex ? text : text[(text[0] == '$' ? 1 : 2)..];
         NumberStyles style = hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None;
-        return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
+        return uint.TryParse(digits, style, CultureInfo.InvariantCulture, out uint value) ? value : null;
     }
 
     // A TI's name or an ADFS's for a local file, with a slash or a colon for its period. One that is too long is refused as it is, as shortened it
@@ -534,10 +534,10 @@ internal static class MediaCommand
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
             }
 
-            // Either Acorn file system's own names and local ones, as the ADFS takes them.
+            // A DFS file's name or a local one as the ADFS takes it, where a period would divide directories.
             if (volume.FileSystem == "Acorn ADFS")
             {
-                own = ShortName(volume, own.StartsWith("$.", StringComparison.Ordinal) ? own[2..] : own);
+                own = ShortName(volume, own.StartsWith("$.", StringComparison.Ordinal) ? own[2..] : own).Replace('.', ':');
                 if (!given) { name = own; }
             }
 

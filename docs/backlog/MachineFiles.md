@@ -237,7 +237,8 @@ A library is a folder of images, organized however its owner likes, with one `li
 - **Names are unique.** A library's name is how machines refer to it; two libraries of one name are reported and the
   second is not used until one is renamed. Each data folder's `Software\` is named for its data folder when it is not the
   default one. Making another folder the default writes both libraries' names into their `library.retrocore` first, so
-  machines still find their disks; the new default's is `Software` only when no other data folder's library has that name.
+  machines still find their disks; the new default's is `Software` only when no other data folder's library has that name in its
+  file, and a folder whose library is not used, as another has its name, can't become the default.
 - **ROM libraries** are libraries of ROM dumps (`"kind": "roms"`), found by SHA-256. A machine needing a dump looks in
   them before `RETROCORE_CACHE`; a launch's explicit paths still win.
 

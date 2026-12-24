@@ -189,7 +189,7 @@ internal sealed class TreeRow : Border
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
             more.Click += (_, _) => OpenMore(more);
 
-            // An empty cartridge port's stays out of the way, before its Insert.
+            // A dim row's stays out of the way, before its Insert.
             if (node.Dim)
             {
                 _quiet.Add(more);

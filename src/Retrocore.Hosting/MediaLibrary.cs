@@ -91,10 +91,22 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         }
 
         // A data folder's library that kept the name Software when another folder became the default (KeepName) has it still.
-        if (defaultFolder.Length != 0 && candidates.Skip(1).Any(other => !Same(other.Root, candidates[0].Root)
-            && string.Equals(NameOf(Path.Join(other.Root, FileName)).Name, DataFolderLibrary, StringComparison.OrdinalIgnoreCase)))
+        // The default's is then named for its folder, or by its full path where another data folder's goes by that name.
+        if (defaultFolder.Length != 0)
         {
-            candidates[0] = candidates[0] with { Name = FolderName(defaultFolder) };
+            List<(string? Given, string Fallback)> others =
+            [
+                .. candidates.Skip(1)
+                    .Where(other => !Same(other.Root, candidates[0].Root))
+                    .Select(other => (NameOf(Path.Join(other.Root, FileName)).Name, other.Name)),
+            ];
+
+            if (others.Any(other => string.Equals(other.Given, DataFolderLibrary, StringComparison.OrdinalIgnoreCase)))
+            {
+                string name = FolderName(defaultFolder);
+                bool taken = others.Any(other => string.Equals(other.Given ?? other.Fallback, name, StringComparison.OrdinalIgnoreCase));
+                candidates[0] = candidates[0] with { Name = taken ? defaultFolder : name };
+            }
         }
 
         foreach (LibraryLocation library in locations.Libraries)
@@ -102,7 +114,6 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
             if (FullPath(library.Path) is not { } full) { continue; }
             candidates.Add((full, FolderName(full), library.ReadOnly));
         }
-
 
         List<MediaLibrary> found = [];
         foreach ((string root, string fallback, bool readOnly) in candidates)
@@ -129,14 +140,22 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
     ///  still find their disks in it when another data folder becomes the default one.
     /// </summary>
     /// <param name="places">The user's places.</param>
-    /// <param name="dataFolder">The data folder. One without a library is left alone.</param>
+    /// <param name="dataFolder">The data folder. One without a <c>Software</c> folder is left alone.</param>
     /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
-    /// <exception cref="IOException">The library's file cannot be read or written, or is of a newer format.</exception>
+    /// <exception cref="IOException">
+    ///  The library's file cannot be read or written, or is of a newer format, or the library is not used, as another has
+    ///  its name.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">The library's file cannot be read or written.</exception>
     internal static void KeepName(RetrocorePlaces places, string dataFolder)
     {
         string root = Path.Join(Path.GetFullPath(dataFolder), DataFolderLibrary);
-        if (Find(places, []).FirstOrDefault(library => Same(library.Root, root)) is not { } found) { return; }
+        if (!Directory.Exists(root)) { return; }
+        if (Find(places, []).FirstOrDefault(library => Same(library.Root, root)) is not { } found)
+        {
+            throw new IOException($"Another library has the same name as {root}. Give it a name of its own in its {FileName} first.");
+        }
+
         string path = Path.Join(root, FileName);
         using FileStream _ = ImageWriter.Lock(MediaLibraries.RealPath(path) ?? path);
         LibraryFile file = LibraryFile.Load(path) ?? new();

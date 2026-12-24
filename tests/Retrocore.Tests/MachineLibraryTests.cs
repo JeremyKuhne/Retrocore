@@ -375,6 +375,47 @@ public sealed class MachineLibraryTests
     }
 
     /// <summary>
+    ///  A data folder whose library would take another's name does not take it by becoming the default one: it is refused
+    ///  when its library is there, and one made in it later goes by its full path.
+    /// </summary>
+    /// <param name="first">
+    ///  The folder whose name the other has too, or null where that is the name of the built-in one's library.
+    /// </param>
+    /// <param name="second">The folder that becomes the default.</param>
+    [TestMethod]
+    [DataRow(null, "Software")]
+    [DataRow("One/Work", "Two/Work")]
+    public void ANewDefaultTakesNoOtherLibrarysName(string? first, string second)
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore", "Software");
+        Directory.CreateDirectory(standard);
+        List<string> expected = [$"Software {standard}"];
+        if (first is not null)
+        {
+            string other = Path.GetFullPath(Path.Join(_root, first));
+            Directory.CreateDirectory(Path.Join(other, "Software"));
+            library.AddDataFolder(other);
+            expected.Add($"Work {Path.Join(other, "Software")}");
+        }
+
+        string folder = Path.GetFullPath(Path.Join(_root, second));
+        string later = Path.Join(folder, "Software");
+        Directory.CreateDirectory(later);
+        library.AddDataFolder(folder);
+        Assert.ThrowsExactly<IOException>(() => library.SetDefaultDataFolder(folder));
+        Assert.AreEqual(Path.Join(_root, "Documents", "Retrocore"), Places.DefaultDataFolder(Locations.Load(Places.LocationsFile)));
+
+        Directory.Delete(later);
+        library.SetDefaultDataFolder(folder);
+        Directory.CreateDirectory(later);
+        expected.Add($"{folder} {later}");
+        List<string> problems = [];
+        CollectionAssert.AreEquivalent(expected, MediaLibrary.Find(Places, problems).Select(found => $"{found.Name} {found.Root}").ToList());
+        Assert.IsEmpty(problems);
+    }
+
+    /// <summary>
     ///  A new machine is not made when locations.json, which names the default data folder, cannot be read, rather than
     ///  going to the built-in folder.
     /// </summary>

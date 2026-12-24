@@ -11,7 +11,11 @@
     movea.w [a6]+,a0
     adda.l a6,a0
     suba.l a1,a1
+    .if CLASSIC_ROM
+    moveq #3,d1
+    .else
     move.w #3,d1
+    .endif
     NextMegabyte:
     move.l [a1],d2
     adda.l #$100000,a1
@@ -20,6 +24,10 @@
     jmp [a0]
 .endproc
 
+.if CLASSIC_ROM
+    ; Nothing is here.
+    .res $43E000 - *
+.else
 ;; After the driver's second part the chips have the initials of the people who made it, over and over, and then the
 ;; day.
 FinalInitials:
@@ -32,6 +40,7 @@ FinalInitials:
 ;; The day of this ROM, and the length of that text, after it.
 RomDate:
     .byte "Tue, Oct 11, 1988", * - RomDate
+.endif
 .else
 ;; The end of the ROM's resources. After it the chips have the initials of the people who made the ROM, over and over,
 ;; and then the day.

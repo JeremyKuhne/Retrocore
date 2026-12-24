@@ -3,7 +3,8 @@
 ;;
 ;; What the reset starts, <TestHardware>, and the memory test that the startup calls again later. None of this can rely
 ;; on memory, so the routines take where to return to in A6, or in A5 where they call others. When a tester connects two
-;; lines of the VIA, the self-test ends in <TestMonitor>, which a program can call too, through <RunSelfTest>.
+;; lines of the VIA, or in the Macintosh Classic holds one low, the self-test ends in <TestMonitor>, which a program can
+;; call too, through <RunSelfTest>.
 
 ; What D7 has during the self-test: a number in its low word, and flags in its high one.
 
@@ -122,10 +123,17 @@ EXCEPTION = $FF00
     DRIVE_SELECT_BIT = 4
 .endenum
 
-;; The line of port A that the self-test drives, to find a tester's connector.
+;; The line of port A that the self-test drives, to find a tester's connector. In a Macintosh Classic it only reads it.
 JUMPER_OUT_BIT = 0
 
-;; The line of port A that a tester's connector joins to <JUMPER_OUT_BIT>.
+.if CLASSIC_ROM
+;; The lines of port B that are outputs for <TestForHours>: the clock chip's three, and line 6, which holds the SCSI
+;; chip's interrupts back.
+BURN_IN_DIRECTIONS = 1 << 6 | 1 << PortB::CLOCK_ENABLE_BIT | 1 << PortB::CLOCK_SHIFT_BIT | 1 << PortB::CLOCK_DATA_BIT
+.endif
+
+;; The line of port A that a tester's connector joins to <JUMPER_OUT_BIT>. The Macintosh Classic's ROM doesn't look at
+;; it.
 JUMPER_IN_BIT = 1
 
 ;; The stack for exceptions during the self-test, before the memory's end is known.
@@ -338,12 +346,32 @@ TestVectors:
     moveq #0,d1
     move.w #SelfTest::PORTS,d7
     lea [ViaBase].l,a1
+    .if CLASSIC_ROM
+    move.b #1 << SePortA::DRIVE_SELECT_BIT | 1 << SePortA::SYNC_MODEM_BIT,[Via::DIRECTION_A,a1]
+    .else
     move.b #1 << JUMPER_OUT_BIT | 1 << SePortA::SYNC_MODEM_BIT,[Via::DIRECTION_A,a1]
+    .endif
     move.b [Via::BUFFER_A,a1],d0
     bset #SePortA::SYNC_MODEM_BIT,d0
     move.b d0,[Via::BUFFER_A,a1]
     btst #MonitorFlag::EXCEPTION_BIT,d7
     bne.w StopSelfTest
+    .if CLASSIC_ROM
+
+    ; Line 0 of port A is low on a board that is to test itself for hours, by <TestForHours>. This sets the lines of
+    ; port B for it.
+    lea [ViaBase].l,a2
+    bclr #JUMPER_OUT_BIT,[Via::DIRECTION_A,a2]
+    btst #JUMPER_OUT_BIT,[Via::BUFFER_A,a2]
+    bne JumperRead
+    bset #MonitorFlag::CONNECTED_BIT,d7
+    move.b [Via::DIRECTION_B,a2],d0
+    ori.b #BURN_IN_DIRECTIONS,d0
+    move.b d0,[Via::DIRECTION_B,a2]
+    move.b #$FF,[a2]
+    lea [JumperRead,pc],a6
+    jmp [ClassicCalls::TestForHours].l
+    .else
 
     ; A tester's connector has the two lines 0 and 1 of port A joined: line 1 then follows line 0.
     lea [ViaBase].l,a2
@@ -359,6 +387,7 @@ TestVectors:
     btst #JUMPER_IN_BIT,d0
     beq JumperRead
     bset #MonitorFlag::CONNECTED_BIT,d7
+    .endif
 
     ; The ROM's sum.
     JumperRead:
@@ -958,8 +987,13 @@ TestVectors:
     lea [TestRead,pc],a6
     jmp [ReadNumber,pc]
     TestRead:
+    .if CLASSIC_ROM
+    movea.l d1,a2
+    move a2,usp
+    .else
     movea.l d1,a0
     move a0,usp
+    .endif
     moveq #2,d2
     lea [FlagsRead,pc],a6
     jmp [ReadNumber,pc]
@@ -970,8 +1004,13 @@ TestVectors:
     or.l d1,d7
     btst #MonitorFlag::REPEAT_NUMBERS_BIT,d7
     beq NextRound
+    .if CLASSIC_ROM
+    move usp,a2
+    move.l a2,d0
+    .else
     move usp,a0
     move.l a0,d0
+    .endif
     moveq #4,d2
     lea [TestSent,pc],a6
     jmp [SendNumber,pc]
@@ -982,8 +1021,13 @@ TestVectors:
     jmp [SendNumber,pc]
     NextRound:
     moveq #0,d6
+    .if CLASSIC_ROM
+    move usp,a2
+    move.l a2,d1
+    .else
     move usp,a0
     move.l a0,d1
+    .endif
     swap d1
     move.b #'?',d5
     cmp.w [TestCount,pc],d1
@@ -1006,11 +1050,19 @@ TestVectors:
     btst #MonitorFlag::STOP_BIT,d7
     bne RoundsDone
     CountRound:
+    .if CLASSIC_ROM
+    move usp,a2
+    move.l a2,d1
+    subq.w #1,d1
+    movea.l d1,a2
+    move a2,usp
+    .else
     move usp,a0
     move.l a0,d1
     subq.w #1,d1
     movea.l d1,a0
     move a0,usp
+    .endif
     tst.w d1
     beq RoundsDone
 
@@ -1297,7 +1349,11 @@ TestVectors:
     lea [SccReadBase].l,a0
     move.b [SCC_CHANNEL_A + SCC_DATA,a0],d0
     lea [ViaBase].l,a1
+    .if CLASSIC_ROM
+    move.b #1 << SePortA::DRIVE_SELECT_BIT | 1 << SePortA::SYNC_MODEM_BIT,[Via::DIRECTION_A,a1]
+    .else
     move.b #1 << JUMPER_OUT_BIT | 1 << SePortA::SYNC_MODEM_BIT,[Via::DIRECTION_A,a1]
+    .endif
     move.b [Via::BUFFER_A,a1],d0
     bset #SePortA::SYNC_MODEM_BIT,d0
     move.b d0,[Via::BUFFER_A,a1]
@@ -1464,6 +1520,51 @@ TestVectors:
     jmp [a5]
 .endproc
 
+.if CLASSIC_ROM
+;; What <SizeMemory> writes: 'Tina'.
+SIZE_MARK = $54696E61
+
+;; The most memory that there can be.
+MOST_MEMORY = $400000
+
+;; Finds how much memory there is: writes a mark at the end of the largest memory that there can be, and looks for it
+;; at the end of each half megabyte. Smaller memory answers there too, and so has the mark sooner.
+;; In: a6 = where to return to
+;; Out: d6 = the address after memory, or 0 if there is none, d0-d2, a0-a1 = changed
+.proc SizeMemory
+    moveq #0,d6
+    move.l #SIZE_MARK,d1
+    moveq #8,d0
+    swap d0
+    movea.l #MOST_MEMORY - 4,a1
+    move.l [a1],d2
+    move.l d1,[a1]
+    move.l [a1],d1
+    suba.l a0,a0
+    subq.l #4,a0
+    NextSize:
+    adda.l d0,a0
+    cmpa.l a1,a0
+    bhi Return
+    cmp.l [a0],d1
+    bne NextSize
+
+    ; What was there before has to come back at the end too.
+    move.l d2,[a0]+
+    cmp.l [a1]+,d2
+    bne Return
+    move.l a0,d6
+    Return:
+    jmp [a6]
+.endproc
+
+    ; The name of one of the ROM's makers, in the place of what was here in the Macintosh SE's ROM.
+    .res 2
+    .repeat 26
+    .byte "Gary"
+    .endrepeat
+.else
+
 ;; Finds how much memory there is, by writing to the first address after each size that there can be. When there is no
 ;; memory, or what is there is also elsewhere, that is the size.
 ;; In: a6 = where to return to
@@ -1554,6 +1655,7 @@ TestVectors:
     Long $200000
     Long 0
 .endproc
+.endif
 
 ;; Tests the memory's data lines, with a one that goes round among zeros, and a zero among ones.
 ;; In: d6 = 0, as failures are added to it, a6 = where to return to
@@ -1581,7 +1683,7 @@ TestVectors:
     jmp [a6]
 .endproc
 
-;; Adds up the ROM's words, which the checksum before them has to be.
+;; Adds up the ROM's words, which the checksum before them has to be: in the Macintosh Classic's ROM the first half's.
 ;; In: d6 = 0, as it stays when the sum is right, a6 = where to return to
 ;; Out: d6 = its low word is $FFFF if the sum is wrong, d0-d1, d3-d4, a0 = changed
 .proc SumRom

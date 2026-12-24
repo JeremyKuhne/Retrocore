@@ -849,7 +849,7 @@ internal static class MachineCatalog
             Options(("machine", "macse"), ("model", "fdhd")),
             [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macSound]),
         new("macclassic", "Macintosh Classic",
-            "The 1990 model with a 1.4 MB floppy drive and a startup disk in its ROM, on MAME's macclasc ROM set",
+            "The 1990 model with a 1.4 MB floppy drive and, in Apple's own ROM, a startup disk",
             Options(("machine", "macse"), ("model", "classic")),
             [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macSound]),
         new("colecovision", "ColecoVision",

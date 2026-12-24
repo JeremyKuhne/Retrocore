@@ -365,7 +365,7 @@ CONSTANT_BYTES = 32
 EJECT_DELAY = 2000
 
 ;; How often the driver looks whether the disk is out, and how long it waits in between, in tenths of a millisecond.
-EJECT_LOOKS = 16
+EJECT_LOOKS = 16 + CLASSIC_ROM * 10
 EJECT_LOOK_TIME = 1000
 
 ;; How long it waits after that, in tenths of a millisecond.
@@ -377,8 +377,8 @@ ERASE_TIME = 7
 ;; The calls that <SonyDriver> takes.
 DISK_CALLS = RomDriver::READS | RomDriver::WRITES | RomDriver::CONTROLS | RomDriver::ANSWERS
 
-;; Calls a routine that is in the other part of the driver. Only the Macintosh SE FDHD's ROM has two parts, often too
-;; far from each other for a relative call, which goes through the jumps in `Far` instead.
+;; Calls a routine that is in the other part of the driver. Only the Macintosh SE FDHD's ROM and the Classic's have two
+;; parts, often too far from each other for a relative call, which goes through the jumps in `Far` instead.
 ;; Parameters:
 ;;   name = the routine's name in `Far`
 ;;   routine = the routine, if it has another name
@@ -394,7 +394,8 @@ DISK_CALLS = RomDriver::READS | RomDriver::WRITES | RomDriver::CONTROLS | RomDri
     .endif
 .endmacro
 
-;; Calls a routine that is near, but that only the Macintosh SE FDHD's ROM calls with a short branch.
+;; Calls a routine that is near, but that only the Macintosh SE FDHD's ROM and the Classic's call with a short
+;; branch.
 ;; Parameters: routine = the routine
 .macro NearCall routine
     .if FDHD_ROM
@@ -597,9 +598,16 @@ DiskConstants:
     moveq #DriveLine::TWO_HEADS,d0
     bsr.w ReadDriveLine
     smi [DriveRecord::TWO_HEADS,a1,d1.w]
+    .if CLASSIC_ROM
+    bsr.w ClassicFar::FindOwnSpeed
+    beq DriveDone
+    nop
+    nop
+    .else
     moveq #DriveLine::OWN_SPEED,d0
     bsr.w ReadDriveLine
     smi [DriveRecord::OWN_SPEED,a1,d1.w]
+    .endif
     .if FDHD_ROM
 
     ; A SuperDrive answers <DriveLine::OWN_SPEED> by its disk, so this one says more.
@@ -1878,13 +1886,23 @@ HighDensityFormat:
     bra Go
     .if FDHD_ROM
     PauseIfGcr:
+    .if CLASSIC_ROM
+
+    ; This one goes by the drive instead: it leaves out the pause for each drive that <OpenDisk> takes.
+    tst.b [DriveRecord::OWN_SPEED,a1,d1.w]
+    .else
     tst.b [DriveRecord::MFM,a1,d6.w]
+    .endif
     bmi NoPauseNow
     .endif
     Pause:
     move.w [DiskVariable::SECTOR_TIME,a1],d0
-    .if FDHD_ROM
+    .if CLASSIC_ROM
+    tst.b [DriveRecord::MFM,a1,d1.w]
+    .elseif FDHD_ROM
     tst.b [DriveRecord::MFM,a1,d6.w]
+    .endif
+    .if FDHD_ROM
     bpl PauseKnown
     moveq #MFM_SECTOR_TIME,d0
     PauseKnown:

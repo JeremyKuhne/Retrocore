@@ -212,6 +212,7 @@ public sealed class MacDebugTargetTests
     [DataRow("mac128k", null, "Rom64K.asm")]
     [DataRow("macse", null, "SeRom.asm")]
     [DataRow("macse", "fdhd", "SeRom.asm")]
+    [DataRow("macse", "classic", "SeRom.asm")]
     public void LaunchBuildsTheRom(string machine, string? model, string source)
     {
         JsonObject args = new() { ["machine"] = machine, ["model"] = model, ["roms"] = "sdk" };

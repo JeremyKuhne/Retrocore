@@ -107,6 +107,7 @@ public sealed class ProjectBuildTests
     [DataRow("mac512ke", "68000", "nop", 0x1_0000, 2)]
     [DataRow("macplus", "68000", "nop", 0x1_0000, 2)]
     [DataRow("macse", "68000", "nop", 0x1_0000, 2)]
+    [DataRow("macsefdhd", "68000", "nop", 0x1_0000, 2)]
     [DataRow("atarist", "68000", "nop", 0x1_0000, 2)]
     [DataRow("megast", "68000", "nop", 0x1_0000, 2)]
     [DataRow("stacy", "68000", "nop", 0x1_0000, 2)]

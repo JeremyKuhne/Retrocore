@@ -271,7 +271,7 @@ internal sealed partial class MacDebugTarget
     private void AddRom(DebugInfo debug, string root)
     {
         string source = SourcePath(root, RomSource(_machine.Model));
-        if (!File.Exists(source)) { return; }
+        if (_machine.Model.HasSuperDrives || !File.Exists(source)) { return; }
 
         // The launch may have built it already, from the same folder.
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
@@ -499,11 +499,13 @@ internal sealed partial class MacDebugTarget
     {
         bool hasScsi = _machine.Model.HasScsi;
         string parameterBytes = _machine.Model.HasExtendedClock ? "256" : "20";
-        string kilobytes = _machine.Model.HasDoubleSidedDrives ? "800K" : "400K";
+        MacModel model = _machine.Model;
+        string kilobytes = model.HasSuperDrives ? "1.4 MB" : model.HasDoubleSidedDrives ? "800K" : "400K";
+        string controller = model.HasSuperDrives ? "a SWIM" : "an IWM";
         (string set, string first, string second) = RomChips(_machine.Model);
         MacDrives drives = _machine.Bus.Drives;
         bool isSE = _machine.Model.IsSE;
-        string year = isSE ? "1987" : HasLargeRom ? "1986" : "1984";
+        string year = model.HasSuperDrives ? "1989" : isSE ? "1987" : HasLargeRom ? "1986" : "1984";
         string places = (drives.HasUpper, drives.HasExternal) switch
         {
             (true, true) => "Two internal and an external",
@@ -539,12 +541,13 @@ internal sealed partial class MacDebugTarget
                 "chips",
                 "Peripherals",
                 hasScsi
-                    ? "A 6522 VIA, a Z8530 SCC, an IWM, an NCR 5380 and Apple's clock chip"
+                    ? $"A 6522 VIA, a Z8530 SCC, {controller}, an NCR 5380 and Apple's clock chip"
                     : "A 6522 VIA, a Z8530 SCC, an IWM and Apple's clock chip",
                 isSE
                     ? "The VIA talks to the clock and to the PIC1654 that runs the keyboard's and the mouse's Apple "
-                        + "Desktop Bus; the SCC runs the serial ports, the IWM the floppy drives and the 5380 the SCSI "
-                        + "port."
+                        + "Desktop Bus; the SCC runs the serial ports, "
+                        + (model.HasSuperDrives ? "the SWIM" : "the IWM")
+                        + " the floppy drives and the 5380 the SCSI port."
                     : "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the "
                         + "mouse's interrupts, and the IWM the floppy drives"
                         + (hasScsi ? ", and the 5380 the SCSI port." : ".")),

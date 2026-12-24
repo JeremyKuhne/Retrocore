@@ -206,6 +206,15 @@ public static class MediaRecognizer
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
         }
 
+        if (DiskCopyMfmImage.IsImage(image) && Attempt(() => DiskCopyMfmImage.Read(image).Disk) is not null)
+        {
+            byte[] data = image.AsSpan(DiskCopyImage.HeaderSize).ToArray();
+            if (MacDisk(data, "DiskCopy 4.2", Replace) is { } macintosh) { return [macintosh]; }
+            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
+
+            byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
+        }
+
         if (A2rImage.IsA2r(image))
         {
             (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(

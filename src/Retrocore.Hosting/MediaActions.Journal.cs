@@ -387,7 +387,12 @@ internal static partial class MediaActions
         Trs80Model100FileTapeCodec file => new() { ["kind"] = "model100TapeFile", ["format"] = file.Format },
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
         CocoTapeCodec coco => new() { ["kind"] = "cocoTape", ["format"] = coco.Format },
-        DiskCopyCodec diskCopy => new() { ["kind"] = "diskCopy", ["format"] = diskCopy.Format },
+        DiskCopyCodec diskCopy => new()
+        {
+            ["kind"] = "diskCopy",
+            ["format"] = diskCopy.Format,
+            ["name"] = diskCopy.Name,
+        },
         AdamDataPackCodec => new() { ["kind"] = "adamDataPack" },
         ProFileImageCodec profile => new()
         {
@@ -428,7 +433,7 @@ internal static partial class MediaActions
             "model100TapeFile" when Trs80Model100FileTapeCodec.IsFileFormat(format) => new Trs80Model100FileTapeCodec(format),
             "waveTape" => new WaveTapeCodec(),
             "cocoTape" => new CocoTapeCodec(format),
-            "diskCopy" => new DiskCopyCodec(format),
+            "diskCopy" => new DiskCopyCodec(format) { Name = codec.String("name") ?? "" },
             "adamDataPack" => new AdamDataPackCodec(),
             "profile" => new ProFileImageCodec(format, codec.Bool("diskCopy") == true, codec.String("name") ?? ProFileImageCodec.DefaultName),
             _ => null,

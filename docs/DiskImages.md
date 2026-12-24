@@ -361,9 +361,9 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Disk | Formats |
 | --- | --- |
 | Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2 |
-| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
+| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
-| Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K and 800K |
+| Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |

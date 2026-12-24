@@ -9,8 +9,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  One of the classic Macintosh's 400K or 800K drives, as a host sees it: its disk, with what the host calls it, and
-///  the disks the machine ejected.
+///  One of the classic Macintosh's 400K, 800K or 1.4 MB drives, as a host sees it: its disk, with what the host calls
+///  it, and the disks the machine ejected.
 /// </summary>
 public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSource
 {
@@ -29,6 +29,14 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         Id = "800K",
         Label = "800K disk",
         Description = "Two sides, 1,600 sectors, for the Finder to initialize",
+        Formats = s_formats
+    };
+
+    private static readonly BlankMedium s_blankHighDensity = new()
+    {
+        Id = "1440K",
+        Label = "1.4 MB disk",
+        Description = "High density, 2,880 sectors, for the Finder to initialize",
         Formats = s_formats
     };
 
@@ -57,14 +65,19 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
             ShortName = shortName,
             Description = description,
             FloppySize = FloppySize.Inch35,
-            Controller = "IWM on the logic board",
+            Controller = drives.Controller,
             Formats = s_formats,
             SaveFormats = s_formats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
                 | MediaOperations.Save,
-            Blanks = drive.IsSingleSided ? [s_blank] : [s_blankDoubleSided, s_blank],
+            Blanks = drive.Kind switch
+            {
+                SonyDriveKind.SingleSided => [s_blank],
+                SonyDriveKind.SuperDrive => [s_blankHighDensity, s_blankDoubleSided, s_blank],
+                _ => [s_blankDoubleSided, s_blank]
+            },
             Tracks = DiskCopyImage.Tracks,
             Sides = drive.IsSingleSided ? 1 : 2
         };
@@ -85,12 +98,17 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public DeviceInfo Info { get; }
 
     /// <summary>
-    ///  Gets the disk in the drive, if any, as of the last write that ended.
+    ///  Gets the 400K or 800K disk in the drive, if any, as of the last write that ended.
     /// </summary>
     public DiskCopyImage? Disk => Drive.Medium as DiskCopyImage;
 
+    /// <summary>
+    ///  Gets the 720K or 1.4 MB disk in the drive, if any, as of the last write that ended.
+    /// </summary>
+    public Disk35Disk? MfmDisk => Drive.Disk;
+
     /// <inheritdoc/>
-    public MediaState? Media => Disk is { } disk
+    public MediaState? Media => Drive.Medium is { } disk
         ? new(_label, _format, disk.IsWriteProtected, disk.IsDirty || Drive.IsTrackWritten)
         : null;
 
@@ -106,7 +124,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         {
             _drives.Run();
             Drive.Store();
-            return Disk;
+            return Drive.Medium;
         }
     }
 
@@ -114,7 +132,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <inheritdoc/>
-    public DeviceActivity Activity => !Drive.IsMotorOn || Disk is null
+    public DeviceActivity Activity => !Drive.IsMotorOn || Drive.Medium is null
         ? DeviceActivity.Idle
         : Drive.IsWriting ? DeviceActivity.Writing : DeviceActivity.Reading;
 
@@ -130,7 +148,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public bool HasEjected => _ejected.Count != 0;
 
     /// <summary>
-    ///  Inserts a disk, in place of any in the drive.
+    ///  Inserts a 400K or 800K disk, in place of any in the drive.
     /// </summary>
     /// <param name="disk">The disk, of one side for a 400K drive.</param>
     /// <param name="label">What the host calls it, such as its image's path.</param>
@@ -146,19 +164,47 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
 
         _drives.Run();
         Drive.Insert(disk);
-        MountGeneration = MountGenerations.Next();
-        _label = label ?? "";
-        _format = format ?? "";
+        Inserted(label, format);
+    }
+
+    /// <summary>
+    ///  Inserts a 720K or 1.4 MB disk, in place of any in the drive.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="label">What the host calls it, such as its image's path.</param>
+    /// <param name="format">Its image format, such as <c>IMG</c>.</param>
+    /// <exception cref="ArgumentException">
+    ///  The drive isn't a 1.4 MB one, or the disk is a 400K or 800K one, which a <see cref="DiskCopyImage"/> holds here.
+    /// </exception>
+    public void Insert(Disk35Disk disk, string label = "", string format = "")
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (!disk.IsMfm)
+        {
+            throw new ArgumentException("A 400K or 800K disk is a DiskCopyImage here, with its tags.", nameof(disk));
+        }
+
+        if (!Drive.IsSuperDrive)
+        {
+            string size = disk.IsHighDensity ? "a 1.4 MB" : "an MS-DOS 720K";
+            throw new ArgumentException(
+                $"{Info.Name} is {(Drive.IsSingleSided ? "a 400K" : "an 800K")} drive, and this is {size} disk.",
+                nameof(disk));
+        }
+
+        _drives.Run();
+        Drive.Insert(disk);
+        Inserted(label, format);
     }
 
     /// <summary>
     ///  Takes the disk out, leaving any unsaved changes to the caller.
     /// </summary>
     /// <returns>The disk, or null for an empty drive.</returns>
-    public DiskCopyImage? Eject()
+    public IMedium? Eject()
     {
         _drives.Run();
-        if (Drive.Eject() is not DiskCopyImage disk) { return null; }
+        if (Drive.Eject() is not { } disk) { return null; }
         MountGeneration = MountGenerations.Next();
         _label = _format = "";
         return disk;
@@ -179,7 +225,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole)
     {
-        DiskCopyImage disk = Loaded;
+        IMedium disk = Loaded;
         if (whole) { disk.MarkSaved(); }
         else { disk.MarkChanged(); }
         _label = label;
@@ -187,11 +233,21 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     }
 
     /// <inheritdoc/>
-    public void Mount(IMedium medium, string label, string format) => Insert(
-        medium as DiskCopyImage
-            ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),
-        label,
-        format);
+    public void Mount(IMedium medium, string label, string format)
+    {
+        switch (medium)
+        {
+            case DiskCopyImage disk:
+                Insert(disk, label, format);
+                break;
+            case Disk35Disk disk:
+                Insert(disk, label, format);
+                break;
+            default:
+                string kind = medium?.GetType().Name ?? "null";
+                throw new ArgumentException($"{Info.Name} does not take a {kind}.", nameof(medium));
+        }
+    }
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();
@@ -214,6 +270,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
             throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
         }
 
+        if (kind == s_blankHighDensity.Id) { return Disk35Disk.Blank(Disk35Format.Mfm1440); }
         int sides = kind == s_blankDoubleSided.Id ? 2 : 1;
         byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize * sides];
         return DiskCopyImage.Create("Blank", data, [], DiskCopyImage.MacintoshFormat(sides));
@@ -231,5 +288,12 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         _label = _format = "";
     }
 
-    private DiskCopyImage Loaded => Disk ?? throw new InvalidOperationException($"{Info.Name} is empty.");
+    private void Inserted(string label, string format)
+    {
+        MountGeneration = MountGenerations.Next();
+        _label = label ?? "";
+        _format = format ?? "";
+    }
+
+    private IMedium Loaded => Drive.Medium ?? throw new InvalidOperationException($"{Info.Name} is empty.");
 }

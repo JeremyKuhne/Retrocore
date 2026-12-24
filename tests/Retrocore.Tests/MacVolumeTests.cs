@@ -166,6 +166,27 @@ public class MacVolumeTests
             Single(contained, "2mg", "2MG").Read("Top").Should().Equal("Hi"u8.ToArray());
         }
 
+        // So do a 720K and a 1.4 MB disk.
+        foreach (int blocks in (ReadOnlySpan<int>)[1440, 2880])
+        {
+            byte[] mfm = new byte[blocks * BlockSize];
+            volume.CopyTo(mfm, 0);
+            MediaReading raw = MediaRecognizer.Read(mfm, "img").Should().ContainSingle().Which;
+            byte[] copy = ImageConverter.Convert(mfm, "img", raw, "dc42").Image.Bytes;
+            Single(copy, "dc42", "DiskCopy 4.2").Read("Top").Should().Equal("Hi"u8.ToArray());
+            MediaReading reading = MediaRecognizer.Read(copy, "dc42").Should().ContainSingle().Which;
+            ImageConverter.Convert(copy, "dc42", reading, "po").Image.Bytes.Should().Equal(mfm);
+        }
+
+        // A change to a file leaves the rest of the DiskCopy image, such as its name.
+        byte[] large = new byte[2880 * BlockSize];
+        NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "mac800"), ".img", "Work").CopyTo(large, 0);
+        large = ImageConverter.Convert(large, "img", MediaRecognizer.Read(large, "img")[0], "dc42").Image.Bytes;
+        byte[] changed = ((IEditableVolume)Single(large, "dc42", "DiskCopy 4.2")).Write("New", "Hi"u8);
+        changed.Length.Should().Be(large.Length);
+        changed.AsSpan(0, 5).ToArray().Should().Equal("\u0004Work"u8.ToArray());
+        Single(changed, "dc42", "DiskCopy 4.2").Read("New").Should().Equal("Hi"u8.ToArray());
+
         // What only starts as a Macintosh's hard disk does is still ProDOS's.
         byte[] proDos = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "prodos"), ".po", "WORK", 800);
         "ER"u8.CopyTo(proDos);

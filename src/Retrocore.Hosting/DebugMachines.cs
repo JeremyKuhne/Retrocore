@@ -140,7 +140,8 @@ internal static class DebugMachines
     internal const string MacPlus = "macplus";
 
     /// <summary>
-    ///  The Macintosh SE, with one or two 800K internal floppy drives, the Apple Desktop Bus and SCSI hard disks.
+    ///  The Macintosh SE, with one or two internal floppy drives, 800K or on the SE FDHD 1.4 MB, the Apple Desktop Bus
+    ///  and SCSI hard disks.
     /// </summary>
     internal const string MacSE = "macse";
 

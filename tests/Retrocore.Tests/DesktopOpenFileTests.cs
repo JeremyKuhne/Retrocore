@@ -152,6 +152,32 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A Macintosh's 1.4 MB disk goes to the one whose drives take it, and an 800K one to the Plus.
+    /// </summary>
+    /// <param name="name">The image's name.</param>
+    /// <param name="length">The disk's bytes.</param>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("mac.img", 819_200, "macplus")]
+    [DataRow("mac.dsk", 1_474_560, "macsefdhd")]
+    [DataRow("mac.dc42", 819_200, "macplus")]
+    [DataRow("mac.dc42", 1_474_560, "macsefdhd")]
+    [DataRow("copy.img", 1_474_560, "macsefdhd")]
+    public void AMacintoshDiskGoesToADriveThatTakesIt(string name, int length, string machine)
+    {
+        byte[] disk = new byte[length];
+        byte[] volume = NewImage.Create(NewImage.Kinds.First(each => each.Id == "mac800"), ".img");
+        volume.CopyTo(disk, 0);
+        if (name.EndsWith(".dc42", StringComparison.Ordinal) || name == "copy.img")
+        {
+            MediaReading reading = MediaRecognizer.Read(disk, ".img")[0];
+            disk = ImageConverter.Convert(disk, ".img", reading, "dc42").Image.Bytes;
+        }
+
+        (StartFile.Best(Write(name, disk))?.Machine.Id).Should().Be(machine);
+    }
+
+    /// <summary>
     ///  An archive says to extract it, and a file no machine takes says so.
     /// </summary>
     [TestMethod]

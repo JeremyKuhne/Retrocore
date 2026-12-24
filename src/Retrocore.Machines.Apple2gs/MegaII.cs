@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Apple2gs;
 
@@ -199,6 +200,23 @@ public sealed class MegaII
     ///  and its general purpose input, DCD.
     /// </summary>
     public SccSerialPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the serial interface of the printer on port 1, or null without one.
+    /// </summary>
+    public SerialPrinterInterface? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to port 1.
+    /// </summary>
+    /// <param name="printer">Its interface, whose ticks are the machine's clock's.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    internal void ConnectPrinter(SerialPrinterInterface printer)
+    {
+        if (Printer is not null) { throw new InvalidOperationException("The printer port has a printer."); }
+        PrinterPort.Connect(printer);
+        Printer = printer;
+    }
 
     /// <summary>
     ///  Gets port 2, for a modem.
@@ -491,6 +509,7 @@ public sealed class MegaII
         Scc.RunTo(_clock.Now);
         PrinterPort.Sender.Advance(elapsed);
         ModemPort.Sender.Advance(elapsed);
+        Printer?.Advance(elapsed);
     }
 
     private void SetDiskInterface(byte value)

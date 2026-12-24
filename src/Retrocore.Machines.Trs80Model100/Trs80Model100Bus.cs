@@ -64,8 +64,9 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   Other ports read $FF. The UART is the serial port (<see cref="Serial"/>), whose received data drives RST 6.5;
 ///   its status reads its overrun, framing and parity errors and its transmitter's empty buffer, no carrier, as the
 ///   modem has no line, and bits 5 to 7 (RP, +5V and power good) high, as MAME's driver has them. What is printed
-///   goes to <see cref="Printer"/>: the byte on the 81C55's port A is taken as STROBE goes active, port $E0 bit 1
-///   rising, and the printer is never busy.
+///   goes to <see cref="PrinterPort"/>: the byte on the 81C55's port A is taken as STROBE goes active, port $E0 bit 1
+///   rising. Port C bit 1 (the manual's BUSY low) is high while the printer is on line, which a Centronics printer's SLCT says, and
+///   BUSY (bit 2) while it can't take a character (Technical Reference Manual, "Printer Interface").
 ///  </para>
 ///  <para>
 ///   The buzzer follows port B bit 5 while bit 2 is set; with bit 2 clear, it follows the 81C55's timer output while
@@ -107,11 +108,15 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
     public Trs80Model100Serial Serial { get; }
 
     /// <summary>
-    ///  Gets the printer port's output, which the host sends to a file.
+    ///  Gets the printer port.
     /// </summary>
-    public OutputDevice Printer { get; } = OutputDevice.Printer(
-        "Centronics parallel printer",
-        "the 81C55's port A, with STROBE on port $E0 bit 1");
+    public ParallelPort PrinterPort { get; } =
+        new(Trs80Model100Timing.ClockHertz, "the 81C55's port A, with STROBE on port $E0 bit 1");
+
+    /// <summary>
+    ///  Gets the printer.
+    /// </summary>
+    public OutputDevice Printer => PrinterPort.Device;
 
     /// <summary>
     ///  Gets the cassette port.
@@ -247,7 +252,7 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
                 break;
             case 0xE:
                 // STROBE going active takes the byte on port A.
-                if ((value & ~_control & 2) != 0) { Printer.Send(Pio.PortA); }
+                if ((value & ~_control & 2) != 0) { PrinterPort.Strobe(Pio.PortA); }
                 _control = value;
                 Clock.SetStrobe((value & 4) != 0);
                 break;
@@ -273,6 +278,7 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
         Pio.Tick();
         Clock.Tick();
         Keyboard.Tick();
+        PrinterPort.Advance(1);
         Serial.Tick(poweredOff);
         Audio.Tick(Speaker);
     }
@@ -312,10 +318,21 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
         }
     }
 
-    // Port C's inputs: the clock's DATA OUT, the printer not busy, no wand, and RS-232 CTS and DSR (active low),
+    // Port C's inputs: the clock's DATA OUT, the printer on line and busy, no wand, and RS-232 CTS and DSR (active low),
     // which the Portable Disk Drive's cable asserts while it is plugged in and the UART is not on the modem, and
     // nothing else does.
-    private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | (Serial.DiskDrive.Connected && !Serial.OnModem ? 0 : 0x30));
+    private byte PortC
+    {
+        get
+        {
+            PrinterLines lines = PrinterPort.Lines;
+            int value = Clock.DataOut ? 0x01 : 0;
+            if ((lines & PrinterLines.Selected) != 0) { value |= 0x02; }
+            if ((lines & PrinterLines.Busy) != 0) { value |= 0x04; }
+            if (!Serial.DiskDrive.Connected || Serial.OnModem) { value |= 0x30; }
+            return (byte)value;
+        }
+    }
 
     private void PortAWritten(byte value)
     {

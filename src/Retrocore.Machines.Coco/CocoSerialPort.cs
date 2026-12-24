@@ -19,15 +19,16 @@ namespace Retrocore.Machines.Coco;
 ///   read here as a receiver at the other end of the cable would read it, at <see cref="BaudRate"/>: a fall starts a
 ///   character, the start bit is checked half way through, each bit is sampled in its middle, and a character whose
 ///   stop bit is a 0 is dropped and counted in <see cref="FramingErrors"/>. Whole characters go to
-///   <see cref="Device"/>, whose file the host names with Record, and to <see cref="Transmitted"/>. Each goes as its
-///   stop bit is sampled, half way through it.
+///   <see cref="Printer"/>, or without one to <see cref="Device"/>, whose file the host names with Record, and to
+///   <see cref="Transmitted"/>. Each goes as its stop bit is sampled, half way through it.
 ///  </para>
 ///  <para>
 ///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects the
-///   printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one too); this
-///   printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>) connects the other
-///   end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and a stop
-///   bit at <see cref="BaudRate"/>, one after another. The carrier detect pin, on PIA 1's CA1, is not driven.
+///   printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one too): PB0
+///   reads 0 while the printer that <see cref="Connect"/> gave it is ready, and always without one. A line's cable
+///   (<see cref="CocoSerialCable.Line"/>) connects the other end's data: idle at 1, and each character from
+///   <see cref="Receive"/> as a start bit, eight data bits and a stop bit at <see cref="BaudRate"/>, one after another.
+///   The carrier detect pin, on PIA 1's CA1, is not driven.
 ///  </para>
 ///  <para>
 ///   On the CoCo 3 the serial input also reaches the GIME, whose serial interrupt (bit 2 of <c>$FF92</c> and
@@ -56,6 +57,9 @@ public sealed class CocoSerialPort : ISerialLine, ISerialInput
     private double _nextSample;
     private int _receiveShift;
     private bool _lastOutput = true;
+
+    // When the printer was last run to.
+    private ulong _printerTime;
 
     // The sender of what PB0 reads on a line's cable.
     private bool _sending;
@@ -91,6 +95,28 @@ public sealed class CocoSerialPort : ISerialLine, ISerialInput
             field = value;
             if (!_sending) { Input = value == CocoSerialCable.Line; }
         }
+    }
+
+    /// <summary>
+    ///  Gets the printer's serial interface, or null without one, when what is sent goes to <see cref="Device"/>.
+    /// </summary>
+    public SerialPrinterInterface? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to a printer's cable, before the machine starts.
+    /// </summary>
+    /// <param name="printer">Its interface, whose ticks are the machine's time units.</param>
+    /// <exception cref="InvalidOperationException">There is one already, or the cable is a line's.</exception>
+    public void Connect(SerialPrinterInterface printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        if (Printer is not null) { throw new InvalidOperationException("The serial I/O port has a printer."); }
+        if (Cable != CocoSerialCable.Printer)
+        {
+            throw new InvalidOperationException("The serial I/O port has a line's cable.");
+        }
+
+        Printer = printer;
     }
 
     /// <summary>
@@ -179,6 +205,8 @@ public sealed class CocoSerialPort : ISerialLine, ISerialInput
     internal bool Tick(ulong now, bool output)
     {
         ReceiveFromMachine(now, output);
+        Printer?.Advance((long)(now - _printerTime));
+        _printerTime = now;
         bool input = SendToMachine(now);
         bool fell = Input && !input;
         Input = input;
@@ -211,7 +239,8 @@ public sealed class CocoSerialPort : ISerialLine, ISerialInput
                 default:
                     if (output)
                     {
-                        Device.Send((byte)_receiveShift);
+                        if (Printer is { } printer) { printer.Receive((byte)_receiveShift); }
+                        else { Device.Send((byte)_receiveShift); }
                         Transmitted?.Invoke((byte)_receiveShift);
                     }
                     else
@@ -234,9 +263,8 @@ public sealed class CocoSerialPort : ISerialLine, ISerialInput
     {
         if (Cable == CocoSerialCable.Printer)
         {
-            // The printer is ready: its busy line is low.
             _sending = false;
-            return false;
+            return Printer is { IsReady: false };
         }
 
         if (!_sending)

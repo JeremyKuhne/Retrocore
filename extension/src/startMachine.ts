@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
 import { portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
-import { machineById, machines, type Machine } from "./machines";
+import { machineById, machines, shownChoices, type Machine } from "./machines";
 import { basicModule, describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
 // How many recent quick starts Start Machine lists.
@@ -119,8 +119,9 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
     for (;;) {
         const current = machineById(setup.machineId) ?? machine;
         const actions: ActionItem[] = [{ label: "$(play) Start", detail: describeSetup(setup), action: "start" }];
-        if (current.choices.length !== 0) {
-            actions.push({ label: "$(settings) Options…", detail: "Configure " + current.choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
+        const choices = shownChoices(current.choices, setupConfiguration(setup));
+        if (choices.length !== 0) {
+            actions.push({ label: "$(settings) Options…", detail: "Configure " + choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
         }
 
         actions.push({ label: "$(save) Save as Launch Configuration", detail: "Add to workspace launch.json", action: "save" });
@@ -186,7 +187,7 @@ async function pickOptions(setup: Setup): Promise<Setup> {
     for (;;) {
         const machine = machineById(current.machineId);
         if (machine === undefined) return current;
-        const items = machine.choices.map(choice => {
+        const items = shownChoices(machine.choices, setupConfiguration(current)).map(choice => {
             const value = optionValue(machine, current, choice.option);
             return { label: choice.label, description: choice.values.find(candidate => candidate.value === value)?.label, choice };
         });

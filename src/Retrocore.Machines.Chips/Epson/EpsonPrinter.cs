@@ -128,6 +128,12 @@ public abstract partial class EpsonPrinter : IParallelPrinter, IPagePrinter
     public PaperFormat Paper => _paper.Format;
 
     /// <inheritdoc/>
+    public IReadOnlyList<PrintedSheet?> LoadedSheets => _paper.Sheets;
+
+    /// <inheritdoc/>
+    public long HeadPosition => _paper.PlaceOnSheets;
+
+    /// <inheritdoc/>
     public PrinterLines Lines
     {
         get => _lines;

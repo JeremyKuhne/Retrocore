@@ -40,7 +40,6 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
         Bus = new(roms, model, diskInterface ?? model == BbcModel.ModelB);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
-        Devices = [Bus.Cassette, .. Bus.Drives];
     }
 
     /// <summary>
@@ -86,10 +85,11 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cassette recorder, then the disk drives.
+    ///   The cassette recorder, then the disk drives, then the Model B's printer.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+        [Bus.Cassette, .. Bus.Drives, .. Bus.PrinterPort is { } port ? (IDevice[])[port.Device] : []];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

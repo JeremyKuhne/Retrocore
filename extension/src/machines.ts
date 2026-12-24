@@ -26,6 +26,8 @@ export interface MachineChoice {
     values: ChoiceValue[];
     /** The value used when nothing is chosen, as the debug host defaults it. */
     default: string | number | boolean;
+    /** What the machine has to have for this one to matter, such as the printer whose speed it is. */
+    needs?: "printer";
 }
 
 /** A cartridge a machine's BASIC is in: what the open dialog asks for, and the extensions it offers. */
@@ -320,17 +322,46 @@ const petRam: MachineChoice = {
     default: 8
 };
 
-const printer: MachineChoice = {
+// The printers that a machine's port can have at the end of its cable.
+const printerOn = (none: string, port: string): MachineChoice => ({
     option: "printer",
     label: "Printer",
     values: [
-        { label: "None", detail: "What is printed goes to a file as it is", value: "none" },
-        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF, Word or text file", value: "mx80" },
+        { label: "None", detail: none, value: "none" },
+        { label: "Epson MX-80", detail: `${port}; its pages go into a PDF, Word or text file`, value: "mx80" },
         { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
         { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
     ],
     default: "none"
-};
+});
+
+const printerSettings: MachineChoice[] = [
+    {
+        option: "printerSpeed",
+        label: "Printer speed",
+        values: [
+            { label: "Its own", detail: "The computer waits while it prints", value: "real" },
+            { label: "Full", detail: "It takes characters as fast as they come", value: "full" }
+        ],
+        default: "real",
+        needs: "printer"
+    },
+    {
+        option: "printerLayout",
+        label: "Printed documents",
+        values: [
+            { label: "Flowing", detail: "Lines that a program wrapped are paragraphs again in a Word document", value: "flowing" },
+            { label: "As printed", detail: "Every line of a Word document stays where it was printed", value: "printed" }
+        ],
+        default: "flowing",
+        needs: "printer"
+    }
+];
+
+const printing = [printerOn("What is printed goes to a file as it is", "On the parallel port"), ...printerSettings];
+const serialPrinting = [printerOn("Nothing on the serial port but its file or terminal", "On the serial port, through a serial interface"), ...printerSettings];
+const cardPrinting = [printerOn("Nothing on the card's serial ports but their files", "On the RS232 card's first port, through a serial interface, with the card"), ...printerSettings];
+const lifPrinting = [printerOn("No printer on the LIF", "On the LIF's cable"), ...printerSettings];
 
 const kayproSound: MachineChoice = {
     option: "sound",
@@ -1089,6 +1120,7 @@ const atariChoices: MachineChoice[] = [
         ],
         default: "joystick"
     },
+    ...printing,
     {
         option: "sound",
         label: "Sound",
@@ -1281,7 +1313,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
-        choices: [model1Rom, model1Ram(48), model1Expansion(true), printer, lowercase]
+        choices: [model1Rom, model1Ram(48), model1Expansion(true), ...printing, lowercase]
     },
     {
         id: "trs80-model1-level1",
@@ -1306,7 +1338,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
-        choices: [model3Rom, model3Ram]
+        choices: [model3Rom, model3Ram, ...printing]
     },
     {
         id: "trs80-model3-level1",
@@ -1317,7 +1349,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["cas"],
         basicDialects: ["level1"],
         dos: false,
-        choices: [model3Rom, model3Ram]
+        choices: [model3Rom, model3Ram, ...printing]
     },
     {
         id: "trs80-model4",
@@ -1328,7 +1360,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
-        choices: [model4Ram]
+        choices: [model4Ram, ...printing]
     },
     {
         id: "trs80-model4p",
@@ -1339,7 +1371,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [model4Ram]
+        choices: [model4Ram, ...printing]
     },
     {
         id: "trs80-model2",
@@ -1350,7 +1382,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [model2Ram]
+        choices: [model2Ram, ...printing]
     },
     {
         id: "trs80-model12",
@@ -1361,7 +1393,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [model2Ram]
+        choices: [model2Ram, ...printing]
     },
     {
         id: "trs80-model16",
@@ -1372,7 +1404,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [model2Ram]
+        choices: [model2Ram, ...printing]
     },
     // The Model 100 and Tandy 102 run your ROM, from romDirectory (or RETROCORE_TRS80M100_ROMS, or the cache's
     // trs80m100-roms), or the SDK's build of it when there is none. A launch's ramImage keeps the RAM between sessions, as the battery does.
@@ -1386,7 +1418,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
-        choices: [model100Ram, model100Sound]
+        choices: [model100Ram, ...printing, model100Sound]
     },
     {
         id: "tandy102",
@@ -1398,7 +1430,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
-        choices: [model100Ram, model100Sound]
+        choices: [model100Ram, ...printing, model100Sound]
     },
     {
         id: "apple1",
@@ -1462,7 +1494,7 @@ export const machines: readonly Machine[] = [
             },
             cocoCpu,
             cocoDisk,
-            cocoSound
+            ...serialPrinting, cocoSound
         ]
     },
     {
@@ -1487,7 +1519,7 @@ export const machines: readonly Machine[] = [
             },
             cocoCpu,
             cocoDisk,
-            cocoSound
+            ...serialPrinting, cocoSound
         ]
     },
     {
@@ -1506,7 +1538,7 @@ export const machines: readonly Machine[] = [
             coco3Gime,
             cocoCpu,
             cocoDisk,
-            cocoSound
+            ...serialPrinting, cocoSound
         ]
     },
     // The Micro-SEP 1600's BASIC has Spanish words, which the editor's Color BASIC does not know.
@@ -1520,7 +1552,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["colorbasic"],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [cocoCloneMemory, cocoCpu, cocoDisk, cocoSound]
+        choices: [cocoCloneMemory, cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "mx1600",
@@ -1532,7 +1564,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["colorbasic"],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoDisk, cocoSound]
+        choices: [cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "color64",
@@ -1544,7 +1576,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["colorbasic"],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoDisk, cocoSound]
+        choices: [cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "cd6809",
@@ -1556,7 +1588,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["colorbasic"],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [cocoCloneMemory, cocoCpu, cocoDisk, cocoSound]
+        choices: [cocoCloneMemory, cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "microsep1600",
@@ -1568,7 +1600,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoDisk, cocoSound]
+        choices: [cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "microsep3",
@@ -1580,7 +1612,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["colorbasic"],
         cartridgeFormats: ["ccc", "rom"],
         dos: false,
-        choices: [coco3Memory, coco3Monitor, coco3Gime, cocoCpu, cocoDisk, cocoSound]
+        choices: [coco3Memory, coco3Monitor, coco3Gime, cocoCpu, cocoDisk, ...serialPrinting, cocoSound]
     },
     {
         id: "dragon32",
@@ -1601,7 +1633,7 @@ export const machines: readonly Machine[] = [
             },
             cocoCpu,
             dragonDisk,
-            cocoSound
+            ...printing, cocoSound
         ]
     },
     {
@@ -1614,7 +1646,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, dragonDisk, cocoSound]
+        choices: [cocoCpu, dragonDisk, ...printing, cocoSound]
     },
     {
         id: "tano64",
@@ -1626,7 +1658,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, tanoDisk, cocoSound]
+        choices: [cocoCpu, tanoDisk, ...printing, cocoSound]
     },
     {
         id: "dragon200",
@@ -1638,7 +1670,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, dragonDisk, cocoSound]
+        choices: [cocoCpu, dragonDisk, ...printing, cocoSound]
     },
     {
         id: "dragon200e",
@@ -1650,7 +1682,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["dragonbasic"],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, dragonDisk, cocoSound]
+        choices: [cocoCpu, dragonDisk, ...printing, cocoSound]
     },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
@@ -1772,7 +1804,7 @@ export const machines: readonly Machine[] = [
                 ],
                 default: true
             },
-            bbcSound
+            ...printing, bbcSound
         ]
     },
     {
@@ -1893,7 +1925,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [stTos, stRam, stMonitor, printer, stSound]
+        choices: [stTos, stRam, stMonitor, ...printing, stSound]
     },
     {
         id: "megast",
@@ -1906,7 +1938,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [megaStTos, megaStRam, stMonitor, printer, stSound]
+        choices: [megaStTos, megaStRam, stMonitor, ...printing, stSound]
     },
     {
         id: "stacy",
@@ -1919,7 +1951,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [stacyTos, stacyRam, stacyMonitor, printer, stSound]
+        choices: [stacyTos, stacyRam, stacyMonitor, ...printing, stSound]
     },
     {
         id: "atariste",
@@ -1932,7 +1964,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [steTos, steRam, stMonitor, printer, steSound]
+        choices: [steTos, steRam, stMonitor, ...printing, steSound]
     },
     {
         id: "megaste",
@@ -1945,7 +1977,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [megaSteTos, megaSteRam, stMonitor, printer, steSound]
+        choices: [megaSteTos, megaSteRam, stMonitor, ...printing, steSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
@@ -2073,7 +2105,8 @@ export const machines: readonly Machine[] = [
                     { label: "Channel B", detail: "Where CP/M 2.2 reads its keyboard with a VIO-C", value: "b" }
                 ],
                 default: "a"
-            }
+            },
+            ...lifPrinting
         ]
     },
     // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
@@ -2145,7 +2178,7 @@ export const machines: readonly Machine[] = [
         // CP/M boots from drive A and the launch types MBASIC at its prompt, so the disk must have both.
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: [printer, kayproSound]
+        choices: [...printing, kayproSound]
     },
     {
         id: "kaypro4",
@@ -2157,7 +2190,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["mbasic"],
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: [printer, kayproSound]
+        choices: [...printing, kayproSound]
     },
     // The Apple IIgs runs MAME's dumps of its ROMs and its keyboard microcontroller's firmware, from romDirectory (or
     // RETROCORE_IIGS_ROMS, or the cache's apple2gs-roms/extract), or the SDK's build of them. A disk goes in the disk port's
@@ -2172,7 +2205,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(256), iigsSound]
+        choices: [iigsRam(256), ...serialPrinting, iigsSound]
     },
     {
         id: "apple2gs-rom03",
@@ -2184,7 +2217,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(1152), iigsSound]
+        choices: [iigsRam(1152), ...serialPrinting, iigsSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
@@ -2359,7 +2392,7 @@ export const machines: readonly Machine[] = [
         // Its BASIC is in GROMs as well as ROM, and of the files the dialog can pick only a package has both.
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
     },
     {
         id: "ti99-4qi",
@@ -2373,7 +2406,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["tibasic", "tiextendedbasic"],
         basicModules: { tiextendedbasic: { title: "TI Extended BASIC's cartridge", formats: ["rpk"] } },
         dos: false,
-        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Video, ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
     },
     // The 99/4 needs MAME's ti99_4 set, as the SDK has no source for its ROMs. The debugger can't run a BASIC file in its
     // TI BASIC, and no project targets it.
@@ -2389,7 +2422,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Pcode, ti99Speech, ti99Sound]
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99Sound]
     }
 ];
 
@@ -2552,9 +2585,19 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
     return typeof configuration.software === "string" && configuration.software !== "none";
 }
 
+/** Whether a launch connects a printer. */
+export function hasPrinter(configuration: Record<string, unknown>): boolean {
+    return typeof configuration.printer === "string" && configuration.printer !== "none";
+}
+
+/** A machine's choices that matter for a configuration: without a printer, its speed and its documents don't. */
+export function shownChoices(choices: MachineChoice[], configuration: Record<string, unknown>): MachineChoice[] {
+    return choices.filter(choice => choice.needs === undefined || hasPrinter(configuration));
+}
+
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -2568,6 +2611,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
+    // A TI-99/4A's printer is on the RS232 card, and brings it.
+    if (choice.option === "rs232Card" && hasPrinter(configuration)) return true;
     // The Alto has a Trident drive for each pack given.
     if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
     // An IMSAI's SCS-1 and BASICs know only capitals.
@@ -2598,10 +2643,11 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * A launch configuration with one choice set, leaving the option out when it is what it would be without it, and
  * keeping what still fits: a Model I given more than 16 KB gets its Expansion Interface, and one given more whose
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
- * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the printer, as
- * its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
+ * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and a Model I's
+ * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
- * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs.
+ * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
+ * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. Without a printer, its speed and its documents' layout go too.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2616,7 +2662,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         if (launch.rom !== "level2") changed.rom = launch.rom;
         if (launch.revision !== undefined) changed.revision = launch.revision;
         if (isLevel1(changed)) {
-            for (const option of ["disks", "diskController", "doubler", "printer"]) delete changed[option];
+            for (const option of changed.machine === "trs80-model1" ? ["disks", "diskController", "doubler", "printer"] : ["disks", "diskController", "doubler"]) delete changed[option];
         }
     } else {
         changed[choice.option] = value;
@@ -2624,6 +2670,15 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         if (choice.option === "pcodeCard" && value === true && changed.memoryExpansion === false) {
             delete changed.memoryExpansion;
         }
+        // So does a printer the board that its port is on, which can't leave without it.
+        if (choice.option === "printer" && value !== "none") {
+            for (const board of ["rs232Card", "linePrinter"]) {
+                if (changed[board] === false) delete changed[board];
+            }
+            // A Color Computer's serial port has one cable.
+            if (changed.serialCable === "line") delete changed.serialCable;
+        }
+        if (choice.option === "rs232Card" && value === false) delete changed.printer;
         // A Macintosh's external or upper drive takes its disk with it; the upper one's stays third without the external's.
         if (value === false && Array.isArray(changed.disks)) {
             const disks: unknown[] = changed.disks;
@@ -2647,6 +2702,9 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         else if (choice.option === "expansionInterface" && value === false) delete changed.printer;
         dropImplied(changed, model1Expansion(true));
         dropImplied(changed, model1Ram(48));
+    }
+    if (!hasPrinter(changed)) {
+        for (const setting of printerSettings) delete changed[setting.option];
     }
     if (!rom) dropImplied(changed, choice);
     return changed;

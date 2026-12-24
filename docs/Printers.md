@@ -1,14 +1,18 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, and what it prints comes out as pages. The Macintosh's own printer, on its serial port, is in the
-[Macintosh guide](Macintosh.md#printing).
+parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
+port, is in the [Macintosh guide](Macintosh.md#printing).
 
-| Printer | Option | Machines |
-| --- | --- | --- |
-| [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` | TRS-80 Model I with the Expansion Interface, Kaypro II and 4, Atari ST family |
-| [Epson FX-80](#the-fx-80), 1983 | `fx80` | the same |
-| [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` | the same |
+| Printer | Option |
+| --- | --- |
+| [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
+| [Epson FX-80](#the-fx-80), 1983 | `fx80` |
+| [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+
+[The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
+and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
+and the TI-99/4A.
 
 Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
@@ -31,6 +35,10 @@ out goes into it, also what came before it was named, so a page can be had in an
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
 after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out too.
+
+**Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
+is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
+away.
 
 **The speed.** The printer takes the time that Epson's did, 80 characters a second and a fifth of a second for a line
 feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
@@ -69,8 +77,41 @@ Model I needs. The second form writes the printer's characters as a TrueType fon
 
 ## The machines
 
-- **TRS-80 Model I.** Its software ends a line with a carriage return alone, so the printer's switch for a line feed
-  after each one is on. `LPRINT` and `LLIST` print from BASIC.
+A computer that leaves line feeds to the printer has the printer's switch for them on: a line feed after each carriage
+return.
+
+| Machine | Where the printer is | Line feeds |
+| --- | --- | --- |
+| TRS-80 Model I | The Expansion Interface's port | the printer's |
+| TRS-80 Models II, 12, 16, III, 4, 4P and 100, Tandy 102 | The parallel port | the printer's |
+| Color Computer 1, 2 and 3 and their clones | The serial I/O port, at `serialBaud`, with `serialCable` `printer` | the printer's |
+| Dragons | The parallel port | the printer's |
+| Atari 400, 800, XL and XE | The 850 Interface Module's parallel port, `P:` | the printer's |
+| BBC Micro Model B | The printer port | the printer's |
+| Atari ST family | The parallel port | the computer's |
+| Kaypro II and 4 | The parallel port | the computer's |
+| Apple IIgs | Port 1, the printer port | the computer's |
+| IMSAI 8080 | The LIF, which `printer` fits | the computer's |
+| TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
+
+A printer on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
+its busy line stops the computer before it is full. Without the option, the port writes what is sent to a file as it
+comes.
+
+What prints from each:
+
+- **TRS-80s.** `LPRINT` and `LLIST` print from BASIC. TRSDOS on the Model II prints a directory with `DIR {PRT}`, LS-DOS
+  with `DIR (P)`.
+- **Color Computer and Dragon.** `LLIST` and `PRINT #-2`. A Color Computer sends about 60 characters a second at first:
+  `POKE 150,41` has it send 120, with `"serialBaud": 1200` in the launch.
+- **Atari 8-bit.** `LPRINT` and `LIST "P:"`.
+- **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
+- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
+  `PRINT CHR$(27);"="` has the printer clear the bit.
+- **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
+  `"switches": 32768` too.
+- **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
+  more, such as `RS232.BA=9600`. The card's parallel port takes no printer, as its handshake isn't documented.
 - **Kaypro.** CP/M's list device: `PIP LST:=FILE.TXT`, Ctrl-P at the prompt, and `LPRINT` and `LLIST` in MBASIC.
 - **Atari ST.** TOS prints for Atari's own printer until it is told otherwise. For Alternate-Help's picture of the
   screen, set 960 pixels per line, which is TOS's word for an Epson, in the *Install Printer* accessory. TOS sends about
@@ -90,8 +131,8 @@ It has the commands and characters of Graftrax Plus, from the *MX Printer Manual
 The paper is 8.5 by 11 inches, with the head's 8 inches in the middle of it and the first line half an inch from the
 top.
 
-Its switches are as Epson set them, but for the line feed after a carriage return on the Model I. The bell is silent,
-and paper never runs out.
+Its switches are as Epson set them, but for the line feed after a carriage return ([The machines](#the-machines)). The
+bell is silent, and paper never runs out.
 
 ## The FX-80
 

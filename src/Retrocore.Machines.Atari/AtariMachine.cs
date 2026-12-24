@@ -104,14 +104,6 @@ public sealed class AtariMachine
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
         Bus = new(roms, model, ramSize ?? model.DefaultRamSize, standard, chip, left, right, diskDrives, driveKind, serialPorts);
-        Devices =
-        [
-            Bus.Cassette,
-            .. Bus.Drives,
-            Bus.PrinterPort.Device,
-            .. Bus.SerialPorts?.Ports.Select(port => port.Device) ?? []
-        ];
-
         Bus.Keyboard.ShiftLock = () => Bus.Peek(0x02BE);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         if (model.IsXl) { Bus.Keyboard.ResetLine = Reset; }
@@ -169,7 +161,13 @@ public sealed class AtariMachine
     ///   The cassette recorder, the disk drives, the printer, then the 850's serial ports.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        Bus.Cassette,
+        .. Bus.Drives,
+        Bus.PrinterPort.Device,
+        .. Bus.SerialPorts?.Ports.Select(port => port.Device) ?? []
+    ];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

@@ -266,7 +266,7 @@ try {
     await launch({ model: "bbcb", disks: [disk] });
     await screen(text => text.includes("BBC Computer 32K") && text.includes("Acorn DFS") && /^>/m.test(text), "the Model B's prompt");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "sound", "cassette", "disk"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "sound", "cassette", "disk", "printer"]);
     // The chips the dumps and the SDK's build share; the row ends with where they came from.
     assert.match(hardware.rom.value, /^MOS 1\.20, BASIC II, DNFS 1\.20(, from the SDK's sources)?$/);
     assert.equal(hardware.memory.value, "32 KB");

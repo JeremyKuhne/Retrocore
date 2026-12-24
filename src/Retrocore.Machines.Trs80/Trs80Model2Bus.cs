@@ -41,6 +41,7 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private bool _clockPhase;
     private bool _clockInterrupt;
     private byte _control;
+    private bool _printerAcknowledges;
 
     /// <summary>
     ///  Creates the bus.
@@ -55,7 +56,8 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Disks = new(Trs80Model2Timing.ClockHertz, wd179x: true, eightInch: true);
         Ctc = new();
         Sio = new(Transmitted);
-        Pio = new(PortA, () => 0xFF, Printer.Send);
+        Pio = new(PortA, () => 0xFF, PrinterPort.Strobe);
+        PrinterPort.LinesChanged = PrinterChanged;
         Dma = new(Read, Write, port => In(port), (port, value) => Out(port, value));
         DaisyChain = new(Ctc, Sio, Dma, Pio);
     }
@@ -96,9 +98,14 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Z80Dma Dma { get; }
 
     /// <summary>
-    ///  Gets the printer, which takes the PIO's port B.
+    ///  Gets the printer port: the PIO's port B, which the printer's acknowledge interrupts, and port A's status bits.
     /// </summary>
-    public OutputDevice Printer { get; } = OutputDevice.Printer("Centronics parallel printer", "Z80 PIO port B");
+    public ParallelPort PrinterPort { get; } = new(Trs80Model2Timing.ClockHertz, "Z80 PIO port B");
+
+    /// <summary>
+    ///  Gets the printer.
+    /// </summary>
+    public OutputDevice Printer => PrinterPort.Device;
 
     /// <summary>
     ///  Gets serial port A, which takes what the SIO's channel A sends.
@@ -289,6 +296,7 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Disks.Tick();
         Dma.Ready = Disks.DataRequest;
         Dma.Tick();
+        PrinterPort.Advance(1);
         Pio.Tick();
     }
 
@@ -326,13 +334,30 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     // PIO port A: bit 0 the controller's INTRQ, bit 1 a two-sided disk, bit 2 the selected drive's door opened since it
-    // was last selected: each 1 when true, as the Technical Reference Manual's Table 7 gives them.
+    // was last selected: each 1 when true, as the Technical Reference Manual's Table 7 gives them. Of the printer's, bit
+    // 7 is 1 while it is busy, bit 6 without paper and bit 5 while it isn't selected. The table has bit 4 as 0 for a
+    // fault, but TRSDOS 1.2 and 2.0 and LS-DOS 6.3.1 all take a 1 there as an error, so a fault reads 1 here. Bit 3 is an
+    // output, PRIME, which resets some printers and does nothing here.
     private byte PortA()
     {
         int value = Disks.InterruptRequest ? 0x01 : 0;
         if (Disks.SelectedDrive >= 0 && Disks.Disk(Disks.SelectedDrive) is { Sides: 2 }) { value |= 0x02; }
         if (Disks.DiskChanged) { value |= 0x04; }
+        PrinterLines lines = PrinterPort.Lines;
+        if ((lines & PrinterLines.Fault) != 0) { value |= 0x10; }
+        if ((lines & PrinterLines.Selected) == 0) { value |= 0x20; }
+        if ((lines & PrinterLines.PaperOut) != 0) { value |= 0x40; }
+        if ((lines & PrinterLines.Busy) != 0) { value |= 0x80; }
         return (byte)value;
+    }
+
+    // The printer's acknowledge pulse is port B's strobe, whose rising edge says that the character is taken ("FDC -
+    // Printer Interface" in the Technical Reference Manual).
+    private void PrinterChanged()
+    {
+        bool acknowledges = (PrinterPort.Lines & PrinterLines.Acknowledge) != 0;
+        if (_printerAcknowledges && !acknowledges) { Pio.StrobeB(); }
+        _printerAcknowledges = acknowledges;
     }
 
     private int Physical(ushort address) => address < 0x8000 ? address : (_bank << 15) | (address & 0x7FFF);

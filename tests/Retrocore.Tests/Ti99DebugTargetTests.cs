@@ -61,6 +61,7 @@ public class Ti99DebugTargetTests
                 "cartridgeRam",
                 "disks",
                 "rs232",
+                "printer",
                 "speech",
                 "pcode",
                 "joysticks");
@@ -70,7 +71,7 @@ public class Ti99DebugTargetTests
             target.Hardware()[6].Value.Should().Be("off");
             target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[9].Value.Should().Be("none");
-            target.Hardware()[13].Value.Should()
+            target.Hardware()[14].Value.Should()
                 .Be("controllers off; joystick 1 centered, joystick 2 centered");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
@@ -730,7 +731,7 @@ public class Ti99DebugTargetTests
 
             using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
             {
-                target.Hardware()[12].Value.Should().Be("P-Code card");
+                target.Hardware()[13].Value.Should().Be("P-Code card");
                 target.Machine.ExpansionBox?.MemoryExpansion.Should().NotBeNull();
                 Ti99PcodeCard? card = target.Machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Single();
                 card?.Groms.Select(grom => (int)grom.Contents[0]).Should().Equal(0, 1, 2, 3, 4, 5, 6, 7);
@@ -858,7 +859,7 @@ public class Ti99DebugTargetTests
                 ["speech"] = true
             });
 
-            target.Hardware()[11].Value.Should().Be("Speech Synthesizer");
+            target.Hardware()[12].Value.Should().Be("Speech Synthesizer");
             target.Machine.Speech.Should().NotBeNull();
             target.Machine.Speech?.Through.Should().BeSameAs(target.Machine.ExpansionBox);
             using Ti99DebugTarget built = Ti99DebugTarget.Launch(new JsonObject
@@ -898,7 +899,7 @@ public class Ti99DebugTargetTests
                 ["controllers"] = false
             });
 
-            bare.Hardware()[11].Value.Should().Be("none");
+            bare.Hardware()[12].Value.Should().Be("none");
             bare.Machine.Speech.Should().BeNull();
         }
         finally
@@ -1575,7 +1576,7 @@ public class Ti99DebugTargetTests
 
             LowRows(6).Should().Be(0b0_0011);
             LowRows(7).Should().Be(0b1_0101, "past half way pushes, as the keys do; half way doesn't");
-            target.Hardware()[13].Value.Should()
+            target.Hardware()[14].Value.Should()
                 .Be("controllers off; joystick 1 fire, left, joystick 2 fire, right, up");
 
             target.Dispose();

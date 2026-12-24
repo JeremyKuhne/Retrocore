@@ -456,7 +456,7 @@ try {
     await prompt(text => text.includes("DISK EXTENDED COLOR BASIC") && /\nOK/.test(text), "Disk BASIC's OK");
     assert.equal((await request("threads")).threads[0].name, "CoCo 2 6809");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "cassette", "cartridge", "disk", "serial"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "cassette", "cartridge", "disk", "serial", "printer"]);
     assert.equal(hardware.serial.value, "Serial I/O to a printer at 600 baud");
     assert.deepEqual(hardware.serial.devices, ["serial"]);
     // The dumps and the SDK's build are the same chips; only the row's end says which.

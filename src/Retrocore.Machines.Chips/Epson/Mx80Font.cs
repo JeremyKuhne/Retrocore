@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices.Documents;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -24,6 +26,16 @@ internal static partial class Mx80Font
     // What the characters from 129 to 159 are; the control codes are among them.
     private const string Symbols = "£¨´`§┌\0\0\0\0\0\0\0\0\0\0\0\0\0\0┐├┤┬└┘\0│─┴┼";
 
+    private static PrinterFont? s_font;
+
+    /// <summary>
+    ///  Gets the characters as a font.
+    /// </summary>
+    internal static PrinterFont Font => s_font ??= new(
+        "Retrocore MX-80",
+        [.. Glyphs(First, Italic)],
+        [.. Glyphs(Italic, Last + 1)]);
+
     /// <summary>
     ///  Gets a character's dots.
     /// </summary>
@@ -45,4 +57,15 @@ internal static partial class Mx80Font
         >= FirstSymbol => Symbols[character - FirstSymbol],
         _ => (char)character
     };
+
+    private static IEnumerable<PrinterGlyph> Glyphs(int first, int end)
+    {
+        for (int character = first; character < end; character++)
+        {
+            if (s_characters[character - First] is { Length: > 0 } columns)
+            {
+                yield return new(Unicode((byte)character), columns);
+            }
+        }
+    }
 }

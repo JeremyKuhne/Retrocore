@@ -38,5 +38,11 @@ public enum PrintedStyles
     /// <summary>
     ///  Small, at the bottom of the line.
     /// </summary>
-    Subscript = 0x10
+    Subscript = 0x10,
+
+    /// <summary>
+    ///  Crossed out by a hyphen, a slash or an X printed over it. A printer doesn't know it: it is what the documents
+    ///  make of two characters in one place.
+    /// </summary>
+    Strikethrough = 0x20
 }

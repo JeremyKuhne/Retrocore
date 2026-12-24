@@ -1,0 +1,28 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Devices;
+
+/// <summary>
+///  A printer that prints on sheets of paper, as its owner sees it: characters go in, and the sheets come out.
+/// </summary>
+public interface IPagePrinter
+{
+    /// <summary>
+    ///  Gets what the sheets are.
+    /// </summary>
+    PaperFormat Paper { get; }
+
+    /// <summary>
+    ///  Prints characters at once.
+    /// </summary>
+    /// <param name="characters">The characters.</param>
+    void Print(ReadOnlySpan<byte> characters);
+
+    /// <summary>
+    ///  Prints what the printer has gathered of a line, takes the paper out, and loads new paper. The sheets up to the
+    ///  last one that is printed on or has passed the head come out.
+    /// </summary>
+    void TakePaper();
+}

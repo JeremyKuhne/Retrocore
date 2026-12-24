@@ -21,7 +21,7 @@ without side effects, so a debugger can show it at any time, even mid-instructio
 | `IBlockStorage` | Storage addressed by block, with its `BlockCount` and the `LastBlock` the machine read or wrote. |
 | `IOutputDevice` | A printer or serial port, whose bytes go to a file the host names: what it holds, `Held`, sent while there was no file to take it, and the bytes `Written` to the file it has. Its `Media` is that file, null without one. |
 | `ParallelPort` | A computer's Centronics port. Its `Device` is the output device of what is at the cable's end: until the host calls `Connect` with an `IParallelPrinter`, one that is always ready and keeps the characters as they come. The machine calls `Strobe` with a character and reads the printer's `Lines`: busy, acknowledge, out of paper, selected and fault. The Model I, the Kaypros and the Atari ST have one, so their programs wait for a printer that is busy. |
-| `PrinterPaper` | A dot matrix printer's paper, whose sheets (`PrintedSheet`) keep the head's strikes until they are torn off. `PaperFormat` says how large a sheet is and how fine the grid that its dots are drawn on, and `PdfPageOutput` makes each sheet a page of a PDF. |
+| `PrinterPaper` | A dot matrix printer's paper, whose sheets (`PrintedSheet`) keep the head's strikes until they are torn off. `PaperFormat` says how large a sheet is and how fine the grid that its dots are drawn on, and `PrinterJob` keeps what the printer was sent and makes its sheets into a PDF, a Word document or text (`IPrintJob`, `Documents`). |
 | `ISerialInput` | The far end of a serial port's line, which the host sends into: the characters `Pending`, a `Refusal` when the port cannot take any as it is set up, `Send` and `Clear`. An `OutputDevice` serial port the host can send into has one as its `Input`, whose `Refusal` says when the port, as set up, can take none (the Color Computer's serial I/O port always has one, refused on a printer's cable); `SerialSender` is the shared one, which paces characters at the port's rate. |
 
 Inserting media belongs to the concrete devices, since the image formats are the machine's own:
@@ -84,7 +84,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Macintosh 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Hard Disk 20s | `hd20-0`-`hd20-3` | One place on the external drive port, or as many as the launch's `hd20Disks` has, up to two on the SEs and the Classic: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md#hard-disk-20)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | ImageWriter | `printer` | With the launch's `imageWriter`: Apple's dot matrix printer on the printer port. **Record** names a `.pdf` file, which has every sheet so far after each one comes out ([Macintosh.md](Macintosh.md#printing)). |
-| Model I (with the Expansion Interface), Kaypro II and 4, Atari ST | Epson MX-80 | `printer` | With the launch's `printer`: the printer in the parallel port's place. **Record** names a `.pdf` file, which has every sheet so far after each one comes out ([Printers.md](Printers.md)). |
+| Model I (with the Expansion Interface), Kaypro II and 4, Atari ST | Epson MX-80 | `printer` | With the launch's `printer`: the printer in the parallel port's place. **Record** names a `.pdf`, `.docx` or `.txt` file, which has every sheet so far after each one comes out, or a `.prn` file for the characters ([Printers.md](Printers.md)). |
 | Xerox Alto | Diablo drives | `disk0`, `disk1` | Packs of the Model 31 (`.dsk`) or 44 (`.dsk44`), both drives the same model, saved to their images. |
 | Xerox Alto | Trident drives | `trident0`-`trident7` | With the launch's `tridentDrives` or `hardDisks`: packs of the T-80 (`.dsk80`, 76 MB) or T-300 (`.dsk300`, 289 MB), saved to their images. A blank one has no format until the Alto's `TRIEX` or `TFU` writes it. |
 | Xerox Alto | Dover printer | `printer` | With the launch's `doverPrinter`: the Orbit, Xerox's image generator, and a Dover laser printer on it. **Record** names a `.pdf` file, which has every sheet so far after each one comes out. Xerox's `Orbit` prints text files, and `Spruce` Press files, with the fonts on a Trident pack. |
@@ -327,8 +327,10 @@ will be ready to record when the machine next runs. Tape images go in the machin
 no blanks yet.
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
-then each byte as the machine sends it, or a dot matrix printer's pages as a PDF ([Printers.md](Printers.md)), with the file flushed as the frames run and readable by other programs
-meanwhile. Another `record` switches files, but if the new file cannot be opened, the first stays attached. A `record`
+then each byte as the machine sends it, or a dot matrix printer's pages in the form that the extension names ([Printers.md](Printers.md)), with the file flushed
+as the frames run and readable by other programs meanwhile. A Word document can't be added to, so each page replaces it as
+a save does an image, only over what Retrocore wrote last; a failure is its media's `warning`, and the next page and
+`eject` try again. Another `record` switches files, but if the new file cannot be opened, the first stays attached. A `record`
 to the currently writable file is refused so it is not truncated. `eject` closes the file, and later bytes are held for
 the next. A file that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so
 naming another file loses nothing; the Drives view marks it unwritable and gives the reason. A `record` or `eject` that

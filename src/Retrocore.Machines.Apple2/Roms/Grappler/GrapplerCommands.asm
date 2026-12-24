@@ -24,20 +24,21 @@
     lda GivenCharacter
     jmp USER_CARD_ROUTINE
 
-    ; The digit after a picture's `*`. The return, a letter or anything else counts as if there were no `*`.
+    ; The digit after a picture's `*`, 0 to 7. The return, a letter or anything else counts as if there were no `*`.
     Density:
     dec TextFlags,x
     lda GivenCharacter
     and #$7F
     cmp #'0'
     bcc NoDigit
-    cmp #'9' + 1
+    cmp #'7' + 1
     bcc IsDensity
     NoDigit:
     jmp TakeOption
     IsDensity:
+    eor MoreOptions
     and #MORE_DENSITY
-    ora MoreOptions
+    eor MoreOptions
     sta MoreOptions
     rts
 

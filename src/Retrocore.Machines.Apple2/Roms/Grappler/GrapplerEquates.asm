@@ -22,6 +22,12 @@ Columns80LastCursor = $047B
 ;; The 6502's stack page: the byte an RTS or a JSR left just below the stack pointer is at `StackPage,x` after a TSX.
 StackPage = $0100
 
+;; Which IIe it is, in the Monitor.
+SecondModelId = $FBC0
+
+;; <SecondModelId> in an original IIe, whose other character set has capitals in inverse where later ones have pictures.
+SECOND_MODEL_ORIGINAL = $EA
+
 ;; <ModelId> in an enhanced or original IIe, a IIc and a IIgs, which have the soft switches from $C000 to $C01F.
 MODEL_IIE = $06
 
@@ -201,7 +207,7 @@ OPTION_MIXED = $40
 ;; `L`: at the left margin.
 OPTION_LEFT = $80
 
-; <MoreOptions>. Bits 2-0 are the digit after `*`, an Epson's density.
+; <MoreOptions>. Bits 2-0 are the digit after `*`, 0 to 7, an Epson's density.
 
 ;; The text screen instead of the hi-res one.
 MORE_TEXT = $40

@@ -72,6 +72,7 @@
     tay
     lda ExpansionRomOff
     plp
+    cld
     jmp BasicOutput
 
     ; Pascal 1.0 or CP/M, whose X is the slot's page.

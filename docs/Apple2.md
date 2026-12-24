@@ -251,7 +251,7 @@ differs from 3.2 in these ways:
 - On an Apple II or II Plus, which has no double hi-res screen, `e` prints the usual one.
 - BASIC's commas past column 40 go to the next column, where the original drops them.
 - A line that ends by itself starts the next without a stray space, and the left margin follows a picture at once.
-- Carriage returns and line feeds always have bit 7 clear, also after `H`.
+- The carriage return and line feed that end a line have bit 7 clear, also after `H`.
 - `V` prints the SDK's name for the firmware, and version 3.2's undocumented `Z` does nothing.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,

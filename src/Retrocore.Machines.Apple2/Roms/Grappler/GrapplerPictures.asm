@@ -146,7 +146,10 @@ TEXT_INDENT = 20
     sta MoreChoices
     bpl MainMemory
 
-    ; An Apple II or II Plus has one memory, and no switches to read.
+    ; An Apple II or II Plus has one memory, and no switches to read. With Pascal's or CP/M's memory where the Monitor
+    ; is, the machine is taken to be a IIe.
+    bit Caller
+    bpl TwoMemories
     lda ModelId
     cmp #MODEL_IIE
     beq TwoMemories
@@ -315,11 +318,15 @@ TEXT_INDENT = 20
     bit OtherSet
     bpl Flashing
 
-    ; The other set has pictures from $40 to $5F, which print as spaces, and then small letters.
+    ; The other set has pictures from $40 to $5F, which print as spaces, or an original IIe's capitals, and then small
+    ; letters.
     cmp #$60
     bcs Plain
     cmp #$40
     bcc Plain
+    ldx SecondModelId
+    cpx #SECOND_MODEL_ORIGINAL
+    beq Plain
     lda #Ascii::SP
     bne Print
 

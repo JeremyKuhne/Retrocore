@@ -200,6 +200,47 @@ public sealed class Apple2GrapplerTests
     }
 
     /// <summary>
+    ///  Command S prints inverse capitals and small letters as plain ones while a IIe shows its other character set. The
+    ///  enhanced IIe's pictures print as spaces, where the original's set has the capitals again.
+    /// </summary>
+    /// <param name="model">The machine.</param>
+    /// <param name="expected">What prints.</param>
+    [TestMethod]
+    [DataRow(Apple2Model.IIe, "AABb")]
+    [DataRow(Apple2Model.IIeEnhanced, "A Bb")]
+    public void PrintsTheOtherCharacterSet(Apple2Model model, string expected)
+    {
+        Apple2Machine machine = new(model, SdkModules.BuildRoms(model, s_inputs));
+        Apple2GrapplerCard card = Install(machine);
+        Prompt(machine);
+        machine.Bus.Write(0xC00F, 0);
+
+        // Line 10 of the screen.
+        byte[] codes = [0x01, 0x41, 0x02, 0x62];
+        for (int i = 0; i < codes.Length; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x0528 + i), codes[i]); }
+        Type(machine, "PR#1:PRINT CHR$(9);\"S\";CHR$(13);:PR#0\r");
+        Drain(machine, card);
+        Text(card).Split("\r\n")[10].Trim().Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Command 8S prints the 80-column screen for Pascal, whose memory is where the Monitor's is for BASIC.
+    /// </summary>
+    [TestMethod]
+    public void PrintsThe80ColumnScreenForPascal()
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine);
+        machine.Bus.SetRam(auxiliary: true, 0x0400, 0xC1);
+        machine.Bus.SetRam(auxiliary: false, 0x0400, 0xC2);
+        machine.Bus.PokeArea(Apple2MemoryArea.MainLanguageCard, 0xFBB3, 0).Should().BeTrue();
+        machine.Bus.Read(0xC080);
+        Pascal(machine, entry: 0x0D);
+        foreach (char character in "\u00198S\r") { Pascal(machine, entry: 0x0F, a: (byte)character); }
+        Text(card).Split('\r')[0].Should().HaveLength(80).And.StartWith("AB");
+    }
+
+    /// <summary>
     ///  Command G's columns of dots, in each printer's own graphics commands, are the screen's.
     /// </summary>
     /// <param name="printer">The printer.</param>
@@ -338,6 +379,7 @@ public sealed class Apple2GrapplerTests
     [TestMethod]
     [DataRow("GE", "\eL\u0030\u0002", 2)]
     [DataRow("G*5", "\e*\u0005\u0018\u0001", 1)]
+    [DataRow("G*2*5", "\e*\u0005\u0018\u0001", 1)]
     [DataRow("G*1E", "\e*\u0001\u0018\u0001", 1)]
     [DataRow("G*", "\eK\u0018\u0001", 1)]
     [DataRow("G*E", "\eL\u0030\u0002", 2)]

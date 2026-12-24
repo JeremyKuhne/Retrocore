@@ -22,13 +22,16 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal sealed class DesktopSettings
 {
-    /// <summary>
-    ///  The fewest zoom steps: 1.2 to the -3, about 58%.
-    /// </summary>
-    internal const int MinimumZoom = -3;
+    // The zoom levels, in percent, from the least; level 0 is 100%.
+    private static readonly int[] s_zooms = [50, 75, 100, 125, 150, 175, 200, 250, 300];
 
     /// <summary>
-    ///  The most zoom steps: 1.2 to the 6, about 300%.
+    ///  The least zoom level, 50%.
+    /// </summary>
+    internal const int MinimumZoom = -2;
+
+    /// <summary>
+    ///  The most zoom level, 300%.
     /// </summary>
     internal const int MaximumZoom = 6;
 
@@ -60,7 +63,7 @@ internal sealed class DesktopSettings
     internal string ThemeName { get; set; }
 
     /// <summary>
-    ///  Gets or sets the zoom, in VS Code's steps of 20%: 0 is 100%.
+    ///  Gets or sets the zoom level: 0 is 100%, and each level is a step in or out from it.
     /// </summary>
     internal int Zoom { get; set; }
 
@@ -82,16 +85,16 @@ internal sealed class DesktopSettings
         };
 
     /// <summary>
-    ///  Gets the zoom as a scale, 1.2 to the power of <see cref="Zoom"/>.
+    ///  Gets the zoom as a scale.
     /// </summary>
-    internal double Scale => ScaleOf(Zoom);
+    internal double Scale => PercentOf(Zoom) / 100.0;
 
     /// <summary>
-    ///  Gets a zoom level as a scale.
+    ///  Gets a zoom level in percent.
     /// </summary>
-    /// <param name="level">The level, 0 for 100%.</param>
-    /// <returns>The scale, 1.2 to the power of the level.</returns>
-    internal static double ScaleOf(int level) => Math.Pow(1.2, level);
+    /// <param name="level">The level, from the least to the most.</param>
+    /// <returns>The percentage.</returns>
+    internal static int PercentOf(int level) => s_zooms[level - MinimumZoom];
 
     /// <summary>
     ///  Gets or sets how opaque the side pane's background is, in percent, from

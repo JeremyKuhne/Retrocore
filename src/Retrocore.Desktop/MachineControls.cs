@@ -142,7 +142,7 @@ internal sealed class MachineControls : StackPanel
         _zoomText.IsVisible = _settings.Zoom != 0;
     }
 
-    private static string Percent(int level) => $"{DesktopSettings.ScaleOf(level) * 100:0}%";
+    private static string Percent(int level) => $"{DesktopSettings.PercentOf(level)}%";
 
     // The largest is at the top, as the menu opens upward from the bar.
     private IReadOnlyList<IReadOnlyList<TreeAction>> ZoomLevels() =>

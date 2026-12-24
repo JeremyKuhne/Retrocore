@@ -128,8 +128,8 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Light and dark.** The window follows the system's light or dark mode by default, and changes with it while open.
   **Settings → Appearance → Theme** picks Follow System, Light or Dark. The colours are VS Code's Light Modern and
   Dark Modern, so the window reads as the editor beside it does; Avalonia's own controls follow the same variant.
-- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom as VS Code's do, in steps of
-  20%, from about 58% to 300%:
+- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom to
+  50, 75, 100, 125, 150, 175, 200, 250 or 300%:
   - Ctrl+= (or Ctrl++) zooms in, Ctrl+- zooms out and Ctrl+0 goes back to 100%, whenever the screen does not have the
     keyboard: while it does, those keys go to the machine;
   - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard, as no

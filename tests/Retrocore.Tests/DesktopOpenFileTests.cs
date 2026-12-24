@@ -647,7 +647,11 @@ public sealed class DesktopOpenFileTests
     public void ZoomKeysAndNarrowPanes()
     {
         DesktopSettings settings = DesktopSettings.Load(path: null);
+        settings.Scale.Should().Be(1);
+        DesktopSettings.PercentOf(DesktopSettings.MinimumZoom).Should().Be(50);
+        DesktopSettings.PercentOf(DesktopSettings.MaximumZoom).Should().Be(300);
         settings.Zoom = 2;
+        settings.Scale.Should().Be(1.5);
         settings.ZoomFor(Key.OemPlus, KeyModifiers.Control).Should().Be(3);
         settings.ZoomFor(Key.Subtract, KeyModifiers.Control).Should().Be(1);
         settings.ZoomFor(Key.D0, KeyModifiers.Control).Should().Be(0);

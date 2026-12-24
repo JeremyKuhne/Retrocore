@@ -670,7 +670,7 @@ internal sealed class MainWindow : Window
     internal void CloseOverlays() => _overlay.Children.Clear();
 
     /// <summary>
-    ///  Zooms the window's chrome by steps of 20%.
+    ///  Zooms the window's chrome by levels.
     /// </summary>
     /// <param name="steps">The steps, in or out.</param>
     internal void ZoomBy(int steps) => ZoomTo(_settings.Zoom + steps);

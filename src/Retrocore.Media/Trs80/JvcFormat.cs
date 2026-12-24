@@ -21,7 +21,8 @@ namespace Retrocore.Media.Trs80;
 ///   Images of OS-9 disks usually have no header even when the disk has two sides, as other programs read the geometry
 ///   from the disk itself: its first sector, OS-9's identification sector, gives the disk's sectors, sides and
 ///   sectors per track. A headerless image whose identification sector describes two sides of 18 sectors that fill it
-///   is read as that and saves back without a header (<see cref="Sides"/>).
+///   is read as that and saves back without a header (<see cref="Sides"/>). So is one whose directory is that of a
+///   DragonDOS disk of two sides, though a disk converted or made here gets the header, which other programs go by.
 ///  </para>
 ///  <para>
 ///   A disk saves back with the header it was read with, its sides grown to the disk's, so a geometry other than
@@ -48,6 +49,9 @@ public static class JvcFormat
     ///  Disk BASIC's tracks.
     /// </summary>
     public const int Tracks = 35;
+
+    // The track of a DragonDOS disk's directory.
+    private const int DragonDosDirectory = 20;
 
     // The header's fields and the values a shorter header leaves them.
     private static readonly byte[] s_defaults = [SectorsPerTrack, 1, 1, 1];
@@ -125,6 +129,11 @@ public static class JvcFormat
             first.Count > 0 ? first.Min(sector => sector.Sector) : (byte)1,
         ];
 
+        // Other programs do not look for DragonDOS's two sides in the directory, so the header says them.
+        IReadOnlyList<FloppySector> directory = disk.Cylinders > DragonDosDirectory ? disk.Track(DragonDosDirectory, 0) : [];
+        FloppySector? map = directory.FirstOrDefault(sector => sector.Sector == 1 && sector.Data.Length == SectorSize);
+        if (map is not null && DragonDosDisk.Shape(map.Data) is { Sides: 2 }) { fields[1] = 2; }
+
         // The shortest header that gives the geometry: none for Disk BASIC's.
         int length = fields.Length;
         while (length > 0 && fields[length - 1] == s_defaults[length - 1]) { length--; }
@@ -181,7 +190,7 @@ public static class JvcFormat
 
     /// <summary>
     ///  Gets how many sides an image has: its header's, or without one, two for an OS-9 disk whose identification
-    ///  sector says so and one otherwise.
+    ///  sector says so, or a DragonDOS disk whose directory does, and one otherwise.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <returns>The sides.</returns>
@@ -199,7 +208,16 @@ public static class JvcFormat
             && (image[0x10] & 1) != 0
             && ((image[0x11] << 8) | image[0x12]) == SectorsPerTrack;
 
-        return twoSides ? 2 : 1;
+        return twoSides || IsDragonDos(image) ? 2 : 1;
+    }
+
+    // Whether bare sectors are those of DragonDOS's disk of two sides, whose directory is where that puts it.
+    private static bool IsDragonDos(ReadOnlySpan<byte> image)
+    {
+        const int Directory = DragonDosDirectory * 2 * SectorsPerTrack * SectorSize;
+        return image.Length >= Directory + SectorSize
+            && DragonDosDisk.Shape(image.Slice(Directory, SectorSize)) is { Sides: 2 } shape
+            && shape.Tracks * 2 * SectorsPerTrack * SectorSize == image.Length;
     }
 
     /// <summary>

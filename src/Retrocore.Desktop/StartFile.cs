@@ -224,6 +224,7 @@ internal static class StartFile
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" => "atarist",
             "RS-DOS" => "coco2",
+            "DragonDOS" => "dragon64",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Kaypro II)" => "kaypro2",

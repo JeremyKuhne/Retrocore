@@ -29,9 +29,8 @@ internal static partial class TrueTypeFont
     private const int Ascent = 1620;
     private const int Descent = UnitsPerEm - Ascent;
 
-    // The seventh pin's dot stands on the baseline. A dot is 0.29 mm across, as Epson's are.
+    // The seventh pin's dot stands on the baseline.
     private const int BaselinePin = 6;
-    private const int Radius = 74;
 
     // The glyph for characters that the font doesn't have, the dot, and then the characters.
     private const int DotGlyph = 1;
@@ -51,6 +50,7 @@ internal static partial class TrueTypeFont
     /// <returns>The file.</returns>
     internal static byte[] Write(PrinterFont font, bool isBold, bool isItalic)
     {
+        int radius = Radius(font);
         PrinterGlyph[] characters = PrintedAccents.Add(isItalic ? font.Italic : font.Upright);
         TableData glyphs = new();
         TableData locations = new();
@@ -62,21 +62,21 @@ internal static partial class TrueTypeFont
         locations.Long(0);
         int leastRight = Advance;
         Close(left: 0, Advance);
-        AddDot(glyphs);
-        Close(-Radius, Advance);
+        AddDot(glyphs, radius);
+        Close(-radius, Advance);
         foreach (PrinterGlyph character in characters)
         {
             List<(int X, int Y)> dots = Dots(character.Columns, font, isBold);
             if (dots.Count != 0)
             {
-                int end = dots.Max(dot => dot.X) + Radius;
+                int end = dots.Max(dot => dot.X) + radius;
                 right = Math.Max(right, end);
                 leastRight = Math.Min(leastRight, (character.Width * widthUnit) - end);
                 mostDots = Math.Max(mostDots, dots.Count);
-                AddCharacter(glyphs, dots);
+                AddCharacter(glyphs, dots, radius);
             }
 
-            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - Radius, character.Width * widthUnit);
+            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - radius, character.Width * widthUnit);
         }
 
         (string Tag, byte[] Data)[] tables =
@@ -112,14 +112,15 @@ internal static partial class TrueTypeFont
     // The middles of a character's dots, each once.
     private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, PrinterFont font, bool isBold)
     {
+        int radius = Radius(font);
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < columns.Count; column++)
         {
             for (uint pins = columns[column]; pins != 0; pins &= pins - 1)
             {
                 int pin = BitOperations.TrailingZeroCount(pins);
-                int x = Radius + (column * UnitsPerInch / font.ColumnsPerInch);
-                int y = Radius + (font.IsFine
+                int x = radius + (column * UnitsPerInch / font.ColumnsPerInch);
+                int y = radius + (font.IsFine
                     ? Pins(font, BaselinePin - (pin / 2)) - (pin % 2 * UnitsPerInch / font.StepsPerInch)
                     : Pins(font, BaselinePin - pin));
 
@@ -134,15 +135,17 @@ internal static partial class TrueTypeFont
     // How far apart pins are, the first and the last of so many spaces.
     private static int Pins(PrinterFont font, int count) => count * UnitsPerInch / font.PinsPerInch;
 
+    private static int Radius(PrinterFont font) => (int)Math.Round(font.DotMillimeters / 25.4 * UnitsPerInch / 2);
+
     // A circle about the origin: points on it every 45 degrees and, between them, the corners of the octagon around it.
-    private static void AddDot(TableData glyphs)
+    private static void AddDot(TableData glyphs, int radius)
     {
         const int Points = 16;
         glyphs.Word(1);
-        glyphs.Word(-Radius);
-        glyphs.Word(-Radius);
-        glyphs.Word(Radius);
-        glyphs.Word(Radius);
+        glyphs.Word(-radius);
+        glyphs.Word(-radius);
+        glyphs.Word(radius);
+        glyphs.Word(radius);
         glyphs.Word(Points - 1);
         glyphs.Word(0);
 
@@ -154,9 +157,9 @@ internal static partial class TrueTypeFont
             bool isOnCurve = point % 2 == 0;
             glyphs.Byte(isOnCurve ? 1 : 0);
             double angle = -point * Math.PI / 8;
-            double radius = isOnCurve ? Radius : Radius / Math.Cos(Math.PI / 8);
-            xs.Add((int)Math.Round(radius * Math.Cos(angle)));
-            ys.Add((int)Math.Round(radius * Math.Sin(angle)));
+            double distance = isOnCurve ? radius : radius / Math.Cos(Math.PI / 8);
+            xs.Add((int)Math.Round(distance * Math.Cos(angle)));
+            ys.Add((int)Math.Round(distance * Math.Sin(angle)));
         }
 
         foreach (List<int> places in (List<int>[])[xs, ys])
@@ -170,13 +173,13 @@ internal static partial class TrueTypeFont
         }
     }
 
-    private static void AddCharacter(TableData glyphs, List<(int X, int Y)> dots)
+    private static void AddCharacter(TableData glyphs, List<(int X, int Y)> dots, int radius)
     {
         glyphs.Word(-1);
-        glyphs.Word(dots.Min(dot => dot.X) - Radius);
-        glyphs.Word(dots.Min(dot => dot.Y) - Radius);
-        glyphs.Word(dots.Max(dot => dot.X) + Radius);
-        glyphs.Word(dots.Max(dot => dot.Y) + Radius);
+        glyphs.Word(dots.Min(dot => dot.X) - radius);
+        glyphs.Word(dots.Min(dot => dot.Y) - radius);
+        glyphs.Word(dots.Max(dot => dot.X) + radius);
+        glyphs.Word(dots.Max(dot => dot.Y) + radius);
         for (int index = 0; index < dots.Count; index++)
         {
             int more = index == dots.Count - 1 ? 0 : MoreComponents;
@@ -205,12 +208,12 @@ internal static partial class TrueTypeFont
         table.Long(Made);
         table.Long(0);
         table.Long(Made);
-        table.Word(-Radius);
+        table.Word(-Radius(font));
 
         // No dot is below the underline's row, in the second pass if there is one.
         table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine ? UnitsPerInch / font.StepsPerInch : 0));
         table.Word(right);
-        table.Word(Pins(font, BaselinePin) + (2 * Radius));
+        table.Word(Pins(font, BaselinePin) + (2 * Radius(font)));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
         table.Word(6);
         table.Word(2);
@@ -270,7 +273,7 @@ internal static partial class TrueTypeFont
 
         // It can be embedded and installed. Then small characters' and the strikeout's sizes and places.
         table.Word(0);
-        ReadOnlySpan<int> sizes = [1296, 1404, 0, 302, 1296, 1404, 0, 972, 2 * Radius, 540];
+        ReadOnlySpan<int> sizes = [1296, 1404, 0, 302, 1296, 1404, 0, 972, 2 * Radius(font), 540];
         foreach (int size in sizes)
         {
             table.Word(size);
@@ -311,8 +314,8 @@ internal static partial class TrueTypeFont
         table.Long(0x0003_0000);
         table.Long(isItalic ? unchecked((uint)(-10 << 16)) : 0);
 
-        table.Word(Pins(font, BaselinePin - font.UnderlineRow) + (2 * Radius));
-        table.Word(2 * Radius);
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) + (2 * Radius(font)));
+        table.Word(2 * Radius(font));
         table.Long(font.IsProportional ? 0u : 1);
         for (int index = 0; index < 4; index++)
         {

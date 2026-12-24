@@ -123,8 +123,12 @@ internal static class GrapplerCards
     }
 
     // Which kind a printer that can be connected is, for the card's switches.
-    private static GrapplerPrinter Kind(PrinterModel? model) =>
-        model?.Id == "gemini10x" ? GrapplerPrinter.Star : GrapplerPrinter.Epson;
+    private static GrapplerPrinter Kind(PrinterModel? model) => model?.Id switch
+    {
+        "gemini10x" => GrapplerPrinter.Star,
+        "ml80" or "ml82a" or "ml83a" => GrapplerPrinter.Okidata,
+        _ => GrapplerPrinter.Epson
+    };
 
     /// <summary>
     ///  Gets what connects the printer that a card's arguments name. The firmware sends line feeds itself, so the

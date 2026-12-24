@@ -291,11 +291,13 @@ internal static partial class WordDocument
         }
 
         Start(writer, "sectPr");
-        Element(
-            writer,
-            "pgSz",
-            ("w", Number(format.WidthPoints * TwipsPerInch / 72)),
-            ("h", Number(format.HeightPoints * TwipsPerInch / 72)));
+        Start(writer, "pgSz");
+        Attribute(writer, "w", Number(format.WidthPoints * TwipsPerInch / 72));
+        Attribute(writer, "h", Number(format.HeightPoints * TwipsPerInch / 72));
+
+        // Word needs to be told that a page wider than high is one, to have it print the right way around.
+        if (format.WidthPoints > format.HeightPoints) { Attribute(writer, "orient", "landscape"); }
+        writer.WriteEndElement();
 
         Element(
             writer,

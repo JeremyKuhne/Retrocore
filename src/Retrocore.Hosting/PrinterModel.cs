@@ -64,6 +64,19 @@ internal sealed record PrinterModel(
             },
             (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
         new(
+            "ml80",
+            "Okidata Microline 80",
+            Microline80Printer.Fonts,
+            (port, switches) => new Microline80Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => Microline80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
+        Microline("ml82a", "Okidata Microline 82A", MicrolineModel.Ml82A),
+        Microline("ml83a", "Okidata Microline 83A", MicrolineModel.Ml83A),
+        new(
             "centronics779",
             "Centronics 779",
             Centronics779Printer.Fonts,
@@ -151,6 +164,19 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
+
+    private static PrinterModel Microline(string id, string name, MicrolineModel model) => new(
+        id,
+        name,
+        Microline82Printer.Fonts,
+        (port, switches) =>
+            new Microline82Printer(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+        (switches, takeSheet) => Microline82Printer.Create(model, switches.FeedsAfterReturn, takeSheet));
 
     private static PrinterModel Apple(string id, ImageWriterModel model) => new(
         id,

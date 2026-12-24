@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     // What the message for a printer that isn't one names, on a machine with a parallel port.
-    private const string Parallel = "mx80, fx80, fx850, gemini10x, centronics779 or dmp100";
+    private const string Parallel = "mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100";
 
     /// <summary>
     ///  The option puts one of the printers on the port, at its own speed or at once, and its row in the
@@ -88,6 +88,18 @@ public partial class LaunchPrinterTests
         GeminiPrinter star = port.Printer.Should().BeOfType<GeminiPrinter>().Which;
         star.IsInstant.Should().BeFalse();
         star.KeepsLines.Should().BeTrue();
+
+        (row, port) = Launch(new() { ["printer"] = "ml80", ["printerSpeed"] = "full", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 80");
+        Microline80Printer microline = port.Printer.Should().BeOfType<Microline80Printer>().Which;
+        microline.IsInstant.Should().BeTrue();
+        microline.KeepsLines.Should().BeTrue();
+        (row, port) = Launch(new() { ["printer"] = "ml82a", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Okidata Microline 82A");
+        Microline82Printer ml82A = port.Printer.Should().BeOfType<Microline82Printer>().Which;
+        ml82A.IsInstant.Should().BeFalse();
+        ml82A.KeepsLines.Should().BeTrue();
+        Launch(new() { ["printer"] = "ml83a" }).Row.Value.Should().Be("Okidata Microline 83A");
 
         Refuses(new() { ["printer"] = "daisy" }, $"printer must be none, {Parallel}.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");

@@ -34,10 +34,14 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     }
 
     /// <summary>
-    ///  Gets how many of the head's pins an inch would have: 72, as on every printer with nine here, unless it says
-    ///  otherwise.
+    ///  Gets how many of the head's pins an inch would have: 72 unless it says otherwise.
     /// </summary>
     public int PinsPerInch { get; init; } = 72;
+
+    /// <summary>
+    ///  Gets how wide a dot is: 0.29 mm unless it says otherwise.
+    /// </summary>
+    public double DotMillimeters { get; init; } = 0.29;
 
     /// <summary>
     ///  Gets the row of dots that the underline is in, with the top one 0. No character has dots below it. It is the

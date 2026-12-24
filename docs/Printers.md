@@ -14,7 +14,7 @@ parallel port, or to its serial port, and what it prints comes out as pages.
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs them
-or an Epson.
+or an Epson. The first ImageWriter also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)).
 
 Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the FX-850 prints the best letters.

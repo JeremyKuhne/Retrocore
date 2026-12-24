@@ -3389,7 +3389,7 @@
                     "imageWriter": {
                       "type": "boolean",
                       "default": false,
-                      "description": "Puts Apple's ImageWriter printer on the card, in printer mode unless mode is given. Its pages are held until Retro Devices' Record names a PDF file."
+                      "description": "Puts Apple's ImageWriter printer on the card, in printer mode unless mode is given. Its pages are held until Retro Devices' Record names a PDF, Word or text file."
                     }
                   }
                 },

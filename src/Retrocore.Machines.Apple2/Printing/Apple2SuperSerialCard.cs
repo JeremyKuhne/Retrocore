@@ -76,7 +76,11 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
         string controller = $"Super Serial Card in slot {slot}";
         if (imageWriter)
         {
-            ImageWriter printer = new(Apple2Machine.ReferenceHertz, $"slot{slot}printer", $"ImageWriter (slot {slot})", controller);
+            ImageWriter printer = new(
+                Apple2Machine.ReferenceHertz,
+                id: $"slot{slot}printer",
+                name: $"ImageWriter (slot {slot})",
+                controller: controller);
             printer.ReadyChanged = () => Acia.DataCarrierDetect = Acia.DataSetReady = !printer.IsReady;
             Acia.Transmitted = printer.Receive;
             ImageWriter = printer;

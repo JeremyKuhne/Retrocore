@@ -180,8 +180,8 @@ serial card for a printer, a modem or a terminal, with a 6551 and Apple's own fi
 [`SuperSerial/`](../src/Retrocore.Machines.Apple2/Roms/SuperSerial/SuperSerialCard.asm). What it sends goes to a file that
 **Record** names, held until then, and it takes what the host **sends**. The firmware sends text as the Apple keeps it,
 with bit 7 set; a `.txt` file has it clear, and a `.bin` file has the bytes as they were sent. With an ImageWriter on it
-(`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf` file for the
-pages. The printer's handshake holds the firmware up while it prints.
+(`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
+`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints.
 
 ```json
 "superSerialCards": [{ "slot": 1, "imageWriter": true }, { "slot": 2, "baud": 1200 }]

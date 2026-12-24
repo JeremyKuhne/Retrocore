@@ -112,7 +112,7 @@ internal static class SuperSerialCards
     {
         bool communications = IsOn(card, SuperSerialSwitches.Communications);
         string use = card.ImageWriter is not null
-            ? "An ImageWriter on Apple's serial card. Its pages are held until Record names a PDF file. "
+            ? "An ImageWriter on Apple's serial card. Its pages are held until Record names a PDF, Word or text file. "
             : "Apple's serial card, for a printer, a modem or a terminal. What it sends is held until Record names a file, and "
                 + "Send types into it. ";
 

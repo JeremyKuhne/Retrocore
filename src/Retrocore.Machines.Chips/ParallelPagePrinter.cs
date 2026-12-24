@@ -8,8 +8,8 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  What dot matrix printers on a parallel port have in common: the port's lines, the time that the printer is busy, and
-///  the paper, whose pages go into a file of a form that <see cref="PrinterJob"/> has.
+///  What dot matrix printers on a parallel port have in common: the port's lines, the time that the printer is busy,
+///  and the paper, whose pages go into a file of a form that <see cref="PrinterJob"/> has.
 /// </summary>
 /// <remarks>
 ///  <para>

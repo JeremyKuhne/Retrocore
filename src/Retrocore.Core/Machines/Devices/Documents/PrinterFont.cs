@@ -31,6 +31,12 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public int PinsPerInch { get; init; } = 72;
 
     /// <summary>
+    ///  Gets the row of dots that the underline is in, with the top one 0. No character has dots below it. It is the
+    ///  ninth pin's unless the font says otherwise.
+    /// </summary>
+    public int UnderlineRow { get; init; } = 8;
+
+    /// <summary>
     ///  Gets whether each character has a width of its own.
     /// </summary>
     public bool IsProportional { get; init; }

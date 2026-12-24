@@ -13,9 +13,9 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The paper is 9.5 inches wide with the strips of holes that its pins pull it by, and 8.5 without them. Printing
 ///   starts about 1.2 inches from the printer's left edge, and the holes' middles are about 3/4 inch from it
-///   (<i>Operation Manual</i>, figures 3 and 7), so the 8 inches are in the middle, as nearly as those say. The first line
-///   is half an inch from the top, which leaves a page of 60 lines in the middle of its sheet; the manual leaves that to
-///   the paper feed dial.
+///   (<i>Operation Manual</i>, figures 3 and 7), so the 8 inches are in the middle, as nearly as those say. The first
+///   line is half an inch from the top, so that 60 lines and six blank ones after them, a page of 66, are in the middle
+///   of the sheet; the manual leaves that to the paper feed dial.
 ///  </para>
 ///  <para>
 ///   A line has 480 dots, 60 to the inch, and the seven dots of a column are 1/9 inch high, 63 to the inch. The paper

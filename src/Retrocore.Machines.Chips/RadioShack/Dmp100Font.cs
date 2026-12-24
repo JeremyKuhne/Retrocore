@@ -11,11 +11,11 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The <i>DMP-100 Operation Manual</i> lists the characters, and shows the dots of only the A, the B and the C (figure
-///   11). Seikosha, whose name is on the printer's circuit board (<i>DMP-100 Service Manual</i>, appendix A), sold the
-///   same mechanism as its own GP-100, and the "GP-100 Character Composition" charts of the <i>Seikosha GP-100A</i>
-///   manual (section 4-7), those for the USA, are what these are read from. Their A, B and C are the DMP-100's. That the
-///   others are too is an assumption.
+///   The <i>DMP-100 Operation Manual</i> lists the characters, and shows the dots of only the A, the B and the C
+///   (figure 11). Seikosha, whose name is on the printer's circuit board (<i>DMP-100 Service Manual</i>, appendix A),
+///   sold the same mechanism as its own GP-100, and the "GP-100 Character Composition" charts of the <i>Seikosha
+///   GP-100A</i> manual (section 4-7), those for the USA, are what these are read from. Their A, B and C are the
+///   DMP-100's. That the others are too is an assumption.
 ///  </para>
 /// </remarks>
 internal static partial class Dmp100Font
@@ -31,7 +31,12 @@ internal static partial class Dmp100Font
     {
         get
         {
-            return s_font ??= new("Retrocore DMP-100", Glyphs(), Glyphs()) { PinsPerInch = Dmp100Paper.DotsPerInch };
+            // The underline is right below the seven rows of the characters.
+            return s_font ??= new("Retrocore DMP-100", Glyphs(), Glyphs())
+            {
+                PinsPerInch = Dmp100Paper.DotsPerInch,
+                UnderlineRow = 7
+            };
 
             // A font's columns are half a dot apart.
             static PrinterGlyph[] Glyphs() =>

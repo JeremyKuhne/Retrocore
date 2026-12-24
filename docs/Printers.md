@@ -25,7 +25,7 @@ Without a printer, the port writes the characters a program sends to a file as t
 
 | File | What it has |
 | --- | --- |
-| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. |
+| `.pdf` | The pages as they look on paper. The dots are where the print head put them, with the size and shape that it prints them, and the text behind them can be searched and copied. |
 | `.docx` | A [Word document](#word-documents) to edit. |
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
@@ -100,9 +100,8 @@ lines are twice as far apart.
 
 An Epson on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
 its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a buffer: the
-computer waits while it prints each line. The real one takes 600 or 1200 baud, and Retrocore's what the machine sends.
-Without the option, the port writes what is sent to a file as it
-comes.
+computer waits while it prints each line. The real one takes 600 or 1200 baud; Retrocore's takes the rate that the
+machine sends at. Without the option, the port writes what is sent to a file as it comes.
 
 What prints from each:
 

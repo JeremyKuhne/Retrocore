@@ -50,8 +50,8 @@ public sealed partial class Dmp100Printer
         _characters.RemoveAll(other => other.Column < start + width && start < other.Column + other.Width);
 
         // 127 is a blank too.
-        _characters.Add(
-            (start, width, code == 0x7F ? ' ' : (char)code, _isUnderlined ? PrintedStyles.Underline : PrintedStyles.None));
+        char character = code == 0x7F ? ' ' : (char)code;
+        _characters.Add((start, width, character, _isUnderlined ? PrintedStyles.Underline : PrintedStyles.None));
 
         ReadOnlySpan<byte> columns = Dmp100Font.Columns(code);
         for (int column = 0; column < width; column++)

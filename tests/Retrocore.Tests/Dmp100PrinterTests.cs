@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Text;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -39,8 +40,8 @@ public class Dmp100PrinterTests
     }
 
     /// <summary>
-    ///  The rest are as the GP-100's charts have them, and none hangs below the line. The codes are those of ASCII, with
-    ///  a blank for 127, and all others above 31 print nothing.
+    ///  The rest are as the GP-100's charts have them, and none hangs below the line. The codes are those of ASCII,
+    ///  with a blank for 127, and all others above 31 print nothing.
     /// </summary>
     [TestMethod]
     public void HasTheChartsCharacters()
@@ -107,8 +108,8 @@ public class Dmp100PrinterTests
     }
 
     /// <summary>
-    ///  In the graphic mode the lowest bit is the top dot, and a pattern can repeat up to 256 times. Each mode passes over
-    ///  the other's codes.
+    ///  In the graphic mode the lowest bit is the top dot, and a pattern can repeat up to 256 times. Each mode passes
+    ///  over the other's codes.
     /// </summary>
     [TestMethod]
     public void PrintsPictures()
@@ -218,7 +219,7 @@ public class Dmp100PrinterTests
     }
 
     /// <summary>
-    ///  A sheet has 66 lines, and taking the paper out prints what the line has, with its underline.
+    ///  A sheet is 66 lines long, and taking the paper out prints what the line has, with its underline.
     /// </summary>
     [TestMethod]
     public void TakesThePaperOut()
@@ -253,6 +254,20 @@ public class Dmp100PrinterTests
         font.Upright.Should().HaveCount(95);
         font.ToTrueType(isBold: false, isItalic: false).Should()
             .NotEqual((font with { PinsPerInch = 72 }).ToTrueType(isBold: false, isItalic: false));
+
+        // The underline is 1/63 inch below the seventh dot, which is on the baseline: 12,960 units to the inch, and
+        // from the middle of the dot to the top of a line as thick as it is.
+        UnderlinePosition(font).Should().Be((-12960 / 63) + 148);
+        UnderlinePosition(font with { UnderlineRow = 8 }).Should().Be((-2 * 12960 / 63) + 148);
+    }
+
+    // Finds the post table in the font's directory, and in it the underline's place.
+    private static int UnderlinePosition(PrinterFont font)
+    {
+        ReadOnlySpan<byte> file = font.ToTrueType(isBold: false, isItalic: false);
+        ReadOnlySpan<byte> entry = file[file.IndexOf("post"u8)..];
+        int table = BinaryPrimitives.ReadInt32BigEndian(entry[8..]);
+        return BinaryPrimitives.ReadInt16BigEndian(file[(table + 8)..]);
     }
 
     private static string Text(string codes) => Encoding.UTF8.GetString(PrinterJob.Convert(

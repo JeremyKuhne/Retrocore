@@ -208,8 +208,8 @@ internal static partial class TrueTypeFont
         table.Long(Made);
         table.Word(-Radius);
 
-        // The lowest dot is the ninth pin's, in the second pass if there is one.
-        table.Word(Pins(font, BaselinePin - 8) - (font.IsFine ? PassPitch : 0));
+        // No dot is below the underline's row, in the second pass if there is one.
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine ? PassPitch : 0));
         table.Word(right);
         table.Word(Pins(font, BaselinePin) + (2 * Radius));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
@@ -312,8 +312,7 @@ internal static partial class TrueTypeFont
         table.Long(0x0003_0000);
         table.Long(isItalic ? unchecked((uint)(-10 << 16)) : 0);
 
-        // The underline is the ninth pin's row.
-        table.Word(Pins(font, BaselinePin - 8) + (2 * Radius));
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) + (2 * Radius));
         table.Word(2 * Radius);
         table.Long(font.IsProportional ? 0u : 1);
         for (int index = 0; index < 4; index++)

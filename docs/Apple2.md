@@ -211,7 +211,7 @@ only by code that uses `Apple2SuperSerialCard`. Removing the card closes the fil
 still in an ImageWriter.
 
 **The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
-commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`,
+commands print the hi-res and text screens. With one of [the printers](Printers.md) on it, `mx80`, `fx80`, `jx80`,
 `fx850` or `centronics779`, the pages go to a file that **Record** names, as PDF, Word or text:
 
 ```json

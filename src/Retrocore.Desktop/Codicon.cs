@@ -110,8 +110,10 @@ internal static class Codicon
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
             + "M10.5,8.5 V10.5 H13.5 V8.5 M10.5,15.5 V13.5 H13.5 V15.5",
 
-        // A library of machines: two books and one that leans, with a computer over their corner.
-        ["library-computer"] = "M1.5,2.5 H6.5 V13.5 H1.5 Z M4,2.5 V13.5 M9.4,6.5 L8.6,3.4 L11.4,2.6 L12.4,6.5 "
+        // A library of machines: two books that touch and one that leans, cut away around a computer over their corner.
+        ["library-computer"] = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
+            + "M6.5,13.5 H5.5 A1,1 0 0 1 4.5,12.5 V3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V6.5 "
+            + "M9.9,6.5 L9.3,4.1 A0.9,0.9 0 0 1 9.9,3 L11.1,2.7 A0.9,0.9 0 0 1 12.2,3.4 L12.9,6.5 "
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V12.5 A1,1 0 0 1 14.5,13.5 H9.5 A1,1 0 0 1 8.5,12.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
             + "M12,13.5 V15.5 M10.5,15.5 H13.5",
 

@@ -221,10 +221,11 @@ internal sealed class CpmEnvironment : TargetEnvironment
                 || launch.Int("mouse") == 4
                 || launch.Int("disk35") == 4
                 || InSlot4("proFiles")
-                || InSlot4("superSerialCards")))
+                || InSlot4("superSerialCards")
+                || InSlot4("grapplerCards")))
         {
             throw new ProjectException(
-                $"{where}: a cpm target on the Apple II puts the SoftCard in slot 4, so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile or a Super Serial Card there.");
+                $"{where}: a cpm target on the Apple II puts the SoftCard in slot 4, so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile, a Super Serial Card or a Grappler+ there.");
         }
 
         bool InSlot4(string option) => launch[option] is JsonArray cards

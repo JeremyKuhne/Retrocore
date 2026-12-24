@@ -50,11 +50,11 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | Slot | II and II Plus | IIe |
 | --- | --- | --- |
 | 0 | The language card or a firmware card, or empty (`slot0`) | Built in: the IIe's language card |
-| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The same as the II Plus |
-| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The 80-column firmware |
-| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller or a Super Serial Card | The same as the II Plus |
-| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller or a Super Serial Card | The same as the II Plus |
+| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The same as the II Plus |
+| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The 80-column firmware |
+| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -209,6 +209,44 @@ Control-A `X D` at the Apple's keyboard after `IN#2`. SW1-7 and SW2-7, which cho
 there, since what is on the line drives it either way. The switches of its Serial Interface Card emulations can be set
 only by code that uses `Apple2SuperSerialCard`. Removing the card closes the file its output goes to, without a sheet an
 ImageWriter hasn't finished.
+
+**The Grappler+** goes in any free slot too (`grapplerCards`, or Add Card): Orange Micro's parallel printer card, whose
+commands print the hi-res and text screens. What it prints goes to a file that **Record** names, held until then: the
+characters, the printer's own commands and the columns of dots, as a printer would get them.
+
+```json
+"grapplerCards": [{ "slot": 1, "printer": "epson" }]
+```
+
+`printer` is the kind the card's switches 2 to 4 choose, whose graphics commands it sends: `epson` (the default), `cItoh`
+(and the NEC 8023), `star`, `anadex`, `okidata`, `appleDotMatrix`, `okidata84`, or `transparent`, which passes everything
+on, for a letter quality printer. `sevenBits` is switch 1, which holds bit 7 of the data low. The card's row in the
+hardware list has the four switches as checkboxes.
+
+`PR#1` prints, and a command is Control-I, a number if it takes one, and a letter: `PRINT CHR$(9);"80N"` sets lines of 80
+characters, and `PRINT CHR$(9);"GD"` prints the hi-res screen at double size. The firmware is the SDK's own, in
+[`Grappler/`](../src/Retrocore.Machines.Apple2/Roms/Grappler/GrapplerCard.asm), written from the card's
+User's Guide; its header lists the commands. `rom` names a 4 KB dump of Orange Micro's to run instead.
+
+| Access | What it does |
+| --- | --- |
+| Read +0 to +7 | The interrupt in bit 7, switches 2 to 4 in bits 6-4 (1 is off), and the printer's busy, paper out, select and acknowledge in bits 3-0 |
+| Write +0, +4 | Prints the byte; +4 also asks for an interrupt when the printer acknowledges it |
+| Write +1 | Selects the ROM's second 2 KB at $C800; reading the card's page selects the first |
+| Write +2 | Ends the interrupt |
+
+What the SDK's firmware prints was compared with what Orange Micro's do: with version 3.2 for every kind of
+printer, and with 1.1 for text and the C.Itoh. It differs from 3.2 in these ways:
+
+- A picture that starts at the left edge has no blank line before it, and one as wide as the paper starts at the edge
+  instead of 5 characters in. On the Okidatas and the Star its place across the paper differs a little, and the
+  Anadex's has 32 bands of dots at normal size, without the original's extra one. `M`'s starts at column 20, as the guide
+  says.
+- `e`, the double hi-res screen, prints each line of dots once on an Epson or a Star, at the shape of the hi-res screen.
+- BASIC's commas past column 40 go to the next column, where the original drops them.
+- A line that ends by itself starts the next without a stray space, and the left margin follows a picture at once.
+- Carriage returns and line feeds always have bit 7 clear, also after `H`.
+- `V` prints the SDK's name for the firmware, and version 3.2's undocumented `Z` does nothing.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
 which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
@@ -381,6 +419,7 @@ the tests pin every build by digest.
 | [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm) | The emulated 3.5 disk controller's firmware, $Cn00-$CnFF in any slot |
 | [`Disk35/Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm) | Apple's Apple II 3.5 Disk Controller Card EPROM (341-0438-A, 32 KB): the host's slot page and $CA00-$CFFF code, the diagnostics, the card's start-up self-test and its 65C02 firmware |
 | [`SuperSerial/SuperSerialCard.asm`](../src/Retrocore.Machines.Apple2/Roms/SuperSerial/SuperSerialCard.asm) | The Super Serial Card's ROM (341-0065-A, 2 KB), which the emulated card runs: $C800-$CEFF, shared with other cards, and $Cn00-$CnFF in any slot |
+| [`Grappler/GrapplerCard.asm`](../src/Retrocore.Machines.Apple2/Roms/Grappler/GrapplerCard.asm), [`Grappler/GrapplerBank2.asm`](../src/Retrocore.Machines.Apple2/Roms/Grappler/GrapplerBank2.asm) | The SDK's own firmware for the Grappler+ (4 KB), two banks that both run at $C800-$CFFF; the first 256 bytes are also $Cn00-$CnFF in any slot |
 
 Each of the emulated cards' firmware debugs at its source: a breakpoint in it stops there, and the call stack shows its
 lines. The mouse, ProFile and 3.5 controller cards' firmware reaches nothing inside itself by an absolute address, so
@@ -423,6 +462,7 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
+| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "epson", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
@@ -492,6 +532,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2MouseTests`, `MouseInterfaceSourceTests` | The mouse card's firmware run on each CPU: its identification, routines, screen holes, clamping, interrupts and BASIC's `IN#`/`PR#`; Apple's mouse firmware's source against the EPROM (from `mouse-roms` under `RETROCORE_CACHE`, or `RETROCORE_MOUSE_ROMS`) and its identification against the emulator's |
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2SuperSerialTests`, `SuperSerialSourceTests`, `SuperSerialLaunchTests` | The Super Serial Card's ports and switches, and Apple's firmware printing, reading and taking commands for BASIC and Pascal, with an ImageWriter's handshake; its source against its digest and the ROM (from `apple2-card-roms` under `RETROCORE_CACHE`, or `RETROCORE_APPLE2_CARD_ROMS`); and the launch, saved cards and breakpoints in the firmware |
+| `Apple2GrapplerTests`, `GrapplerLaunchTests` | The Grappler+'s ports, banks and interrupt; the SDK's firmware taking the text commands, printing the screens for each kind of printer, read back dot by dot, and answering Pascal and CP/M, against Orange Micro's ROMs where they are found (from `apple2-card-roms`, as above); and the launch, saved cards and breakpoints in both banks |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |
 | `Apple2SoftCardTests`, `Apple2CpmTests`, `Apple2SoftCardOracleTests`, `tools/Test-SoftCardDap.mjs` | The SoftCard's switch, translation, clock, refresh read, reset and IIe switches; each SoftCard CP/M disk booting to `A>` and listing its files on the II Plus and the IIe; the Z80's instructions from the first switch to CP/M's prompt against MAME (`tools/SoftCardOracle.lua`); and the Z80 thread through the debug adapter |
 | `SoftCardExerciserTests` | ZEXALL and ZEXDOC, the Z80 instruction exercisers, as commands of the SoftCard's CP/M on a II Plus: ZEXALL's short tests, and with `RETROCORE_SOFTCARD_ZEX` set every test of both |

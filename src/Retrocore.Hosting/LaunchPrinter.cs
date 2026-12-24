@@ -141,7 +141,9 @@ internal static class LaunchPrinter
     /// <param name="ticksPerSecond">How fast the port's time passes.</param>
     /// <param name="controller">What drives the port.</param>
     /// <param name="connect">Connects the printer to the port.</param>
-    /// <param name="takesOthers">Whether the port also takes the other printers, through a serial interface or their own port.</param>
+    /// <param name="takesOthers">
+    ///  Whether the port also takes the other printers, through a serial interface or their own port.
+    /// </param>
     /// <exception cref="ArgumentException">An option is invalid.</exception>
     internal static void ConnectApple(
         JsonObject args,

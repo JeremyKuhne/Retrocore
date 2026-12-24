@@ -3151,6 +3151,7 @@
                   "none",
                   "mx80",
                   "fx80",
+                  "jx80",
                   "fx850",
                   "gemini10x",
                   "ml80",
@@ -3168,6 +3169,7 @@
                   "Nothing but a file, which takes what is printed as it is. On a VIC-20, 64 or 128, no printer on the serial bus.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
+                  "Epson's JX-80, an FX-80 with a ribbon of four colors, which make seven.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
                   "Star's Gemini-10X, whose commands are like the MX-80's but not the same, with elite and condensed characters, symbols, lines and blocks, and characters that programs define.",
                   "Okidata's Microline 80, with a head of seven pins and block graphics.",
@@ -3448,6 +3450,7 @@
                       "enum": [
                         "mx80",
                         "fx80",
+                        "jx80",
                         "fx850",
                         "gemini10x",
                         "ml80",
@@ -3465,7 +3468,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "A printer on the card, mx80, fx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "A printer on the card, mx80, fx80, jx80, fx850, gemini10x, ml80, ml82a, ml83a, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

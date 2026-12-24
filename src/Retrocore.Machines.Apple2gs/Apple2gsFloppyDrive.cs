@@ -33,7 +33,7 @@ public sealed class Apple2gsFloppyDrive : IDiskDrive, IMediumSlot
             Description = "Apple 5.25 Drive",
             FloppySize = FloppySize.Inch525,
             Controller = "Disk port, slot 6",
-            Formats = ["woz", "dsk", "do", "po"],
+            Formats = ["woz", "dsk", "do", "po", "nib"],
             SaveFormats = ["woz", "dsk", "do", "po"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,

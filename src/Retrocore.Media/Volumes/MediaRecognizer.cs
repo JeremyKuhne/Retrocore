@@ -163,32 +163,20 @@ public static class MediaRecognizer
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
             // A copy-protected disk or a 3.5-inch one has no sectors to read.
-            SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(WozDisk.Load(image)));
-            if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
-            {
-                IMediaVolume volume = AppleVolumes.Dos(
-                    thirteen.Bytes[..ThirteenSectorDisk],
-                    13,
-                    _ => throw new InvalidDataException("A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it."));
+            return DiskII(
+                "WOZ",
+                () => WozDisk.Load(image),
+                (before, changed) => WozSectors.Replace(image, before, changed),
+                "A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it.");
+        }
 
-                return [new("WOZ", [volume], thirteen.Unreadable)];
-            }
-
-            SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
-            if (sectors is null) { return Or("WOZ", []); }
-            List<MediaReading> found = AppleSectors(
-                sectors.Bytes,
-                [false],
-                sectors.Unreadable,
-                _ => "WOZ",
-                Replace);
-
-            // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
-            byte[] Replace(byte[] changed) => sectors.Unreadable is [string lost, ..]
-                ? throw new InvalidDataException($"Not all of the WOZ image reads, so it is not changed. {lost}")
-                : WozSectors.Replace(image, sectors.Bytes, changed);
-
-            return Or("WOZ", found, sectors.Unreadable);
+        if (NibImage.IsNib(image))
+        {
+            return DiskII(
+                NibImage.Name,
+                () => NibImage.Read(image),
+                (_, _) => throw new InvalidDataException("A NIB image is only read. Convert it to WOZ or DSK to change it."),
+                "A NIB image is only read. Convert it to D13 to change it.");
         }
 
         if (TwoImgContainer.IsTwoImg(image))
@@ -295,6 +283,32 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // The readings of a disk of a Disk II's bits, of 13 sectors a track, which are only read, or 16.
+    private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], byte[]> replace, string onlyRead)
+    {
+        SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(load()));
+        if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
+        {
+            IMediaVolume volume = AppleVolumes.Dos(
+                thirteen.Bytes[..ThirteenSectorDisk],
+                13,
+                _ => throw new InvalidDataException(onlyRead));
+
+            return [new(format, [volume], thirteen.Unreadable)];
+        }
+
+        SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(load(), proDosOrder: false));
+        if (sectors is null) { return Or(format, []); }
+        List<MediaReading> found = AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => format, Replace);
+
+        // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
+        byte[] Replace(byte[] changed) => sectors.Unreadable is [string lost, ..]
+            ? throw new InvalidDataException($"Not all of the {format} image reads, so it is not changed. {lost}")
+            : replace(sectors.Bytes, changed);
+
+        return Or(format, found, sectors.Unreadable);
     }
 
     // The reading of an Atari's disk, when it is one of its DOS.

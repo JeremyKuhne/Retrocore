@@ -58,6 +58,7 @@ internal sealed record PrinterModel(
             },
             (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
+        Fx("jx80", "Epson JX-80", FxPrinterModel.Jx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
             "gemini10x",

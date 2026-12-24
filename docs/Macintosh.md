@@ -84,8 +84,7 @@ Reset, on the editor's key bar or in the panel the desktop app's keyboard icon o
 
 The drives save to their images: a DiskCopy 4.2 image with the 12 bytes of tags that each sector has, and a raw one
 without them, which the Finder doesn't need. A MOOF has the disk's tracks as they are, so a copy-protected disk's too, and
-no 720K disk. An image's size, not its name, says that it is raw: 409,600 bytes for a
-400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
+no 720K disk. An image's size, not its name, says that it is raw: 409,600 bytes for a 400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
 drive makes an empty 400K disk, on the 512K enhanced, the Plus and the SE an 800K one too, and on the SE FDHD also a 1.4
 MB one, which the Finder asks to initialize. The Macintosh ejects disks itself,
 by its software and not a button: a changed disk it ejects is kept, as `ejected`, until a `save`, `insertAgain` or

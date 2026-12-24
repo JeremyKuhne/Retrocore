@@ -45,8 +45,8 @@
     bne PrepareStart
     move.b #'C',[-2,a0]
 
-    ; At the first start the resolution is taken as the BIOS has set it, up to TOS 1.06. Later it is the low one, but
-    ; for a monochrome monitor's.
+    ; At the first start the number is 1. Up to TOS 1.06 that keeps the resolution that the BIOS has set
+    ; (<SetScreenMode>). Later it stands for the low one, which a monochrome monitor doesn't take.
     PrepareStart:
     clr.w [ChangesResolution]
     move.w #1,d0
@@ -351,7 +351,7 @@
     addq.l #8,a7
     move.l [TitleTree],[Frame::TREE,a6]
     .if TOS_VERSION >= $106
-    ; The background, which a program that starts by itself keeps, is green but on a monochrome screen, and in
+    ; The background, which a program that starts by itself keeps, is green, except on a monochrome screen, and in
     ; the resolution 4, which an ST or STE doesn't have.
     move.w #XBIOS_GET_RESOLUTION,[a7]
     CallGem AskXbios

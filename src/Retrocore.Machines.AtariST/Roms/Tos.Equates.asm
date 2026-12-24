@@ -1493,7 +1493,7 @@ GET_RESOLUTION = 4
 ;; The XBIOS's call `Blitmode`.
 BLITTER_CALL = $40
 
-;; The memory for what is under a menu: up to TOS 1.04 the least, and from TOS 1.06 on always this much.
+;; The memory for what is under a menu: up to TOS 1.04 at least this much, from TOS 1.06 on just this much.
 SMALLEST_SAVE = $3400
 
 ;; The normal font, for <DrawLettersAt> and <EditedText::FONT>.

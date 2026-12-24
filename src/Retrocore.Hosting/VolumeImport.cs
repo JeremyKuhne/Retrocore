@@ -221,6 +221,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         // A slash in a Macintosh's name shows as the colon that it doesn't allow.
         bool toMacintosh = FilePreview.IsMacintosh(editor.Volume.FileSystem);
         string own = toMacintosh && FilePreview.IsMacintosh(from.FileSystem) ? file.Name.Replace('/', ':') : file.Name;
+
+        // A TI's hard disk shows a name's slashes as periods, which it cannot have.
+        if (FilePreview.IsTi99(from.FileSystem) && FilePreview.IsTi99(editor.Volume.FileSystem))
+        {
+            own = own.Replace('.', '/');
+        }
+
         if (file.IsDirectory)
         {
             if (Directory(file.Path, own, directory) is not { } inside) { return false; }
@@ -382,7 +389,10 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
     private void Placed(string name, string given, string path, string directory)
     {
         _written.Add(At(path, directory)?.Path ?? path);
-        if (!string.Equals(name, given, StringComparison.OrdinalIgnoreCase)) { _renamed.Add((name, path)); }
+
+        // A TI's hard disk keeps a slash and shows it as a period.
+        string shown = FilePreview.IsTi99(editor.Volume.FileSystem) && editor.Volume is IDirectoryVolume ? name.Replace('/', '.') : name;
+        if (!string.Equals(shown, given, StringComparison.OrdinalIgnoreCase)) { _renamed.Add((name, path)); }
     }
 
     // Writes a file with its type and lock, or as near as the volume has them, saying what it lacks.

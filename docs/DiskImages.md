@@ -41,7 +41,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a hard disk's blocks, a SCSI one's with its
 partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in
 place of an address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which
-no such name has, since `/` divides directories here.
+no such name has, since `/` divides directories here. On a TI-99/4A's hard disk it shows as a period, which no TI's name
+has.
 
 ```text
 > retrocore media ls "System Tools.img"
@@ -87,7 +88,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST or Macintosh HFS volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
 
 [Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
@@ -106,7 +107,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Adam EOS, on 160K disks and Data Packs | DSK, DDP |
-| TI-99/4A | DSK, DMK, IMD, JV3 |
+| TI-99/4A | DSK, DMK, IMD, JV3; the sectors of a hard disk of Myarc's controller |
 | Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
@@ -131,9 +132,9 @@ not given to a new file.
   copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
-- On ProDOS, SOS, an Atari ST's and a Macintosh's HFS disk a name after the file can be a directory, or end in `/`, to
-  copy into it. A new file or directory has the computer's date and time. A ProDOS volume with a file of GS/OS's
-  extended kind, with a resource fork, takes renames and locks, but no other change yet.
+- On ProDOS, SOS, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can be a directory,
+  or end in `/`, to copy into it. A new file or directory has the computer's date and time. A ProDOS volume with a file
+  of GS/OS's extended kind, with a resource fork, takes renames and locks, but no other change yet.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks.
@@ -208,6 +209,11 @@ not given to a new file.
   before each one of a `VAR` file; `--text` makes them of [text](#text-and-basic). A `.tfi` file, as the
   [copies](#copies) are, says its type and lock itself, and its name unless the file was renamed. The address that `ls`
   shows for a program in machine code is in its contents, so `--address` is refused.
+- On a TI-99/4A's hard disk, as Myarc's controller has them, files are as on its floppy disks, in directories of up to
+  127 files and 114 directories, and get the computer's date and time. A slash in a name is a period here, both ways:
+  `LOAD/SYS` lists as `LOAD.SYS`. A file with records of more than 255 bytes, or of none, is not copied out, as a `.tfi`
+  copy has no place for their length, and is replaced only by one of another type. An empty directory is deleted as a
+  file is. Deleting the file that stands for `DSK1` takes that away from the disk.
 - On a Portable Disk Drive's disk a name is up to 24 characters. The Model 100's own have up to 6, a period and an
   extension of 2, and its DOSes put spaces before the period: `NOTE.DO` is written as `NOTE  .DO`, in capitals, and
   either form finds it. A bank has up to 40 files of up to 65,534 bytes. The extension is the file's type and a program
@@ -372,6 +378,7 @@ format. `media new` alone lists the kinds:
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
 | `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
+| `ti99-hd` | TI-99/4A hard disk for Myarc's controller, 64K to 32,768K | IMG, HDA | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42 | 27 characters | |
@@ -380,7 +387,7 @@ format. `media new` alone lists the kinds:
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K. For an Atari ST's hard disk it is the whole disk, 20,480 unless
-  it is given.
+  it is given, and for a TI-99/4A's 19,680, or whole cylinders of 32K that hold as much.
 - An Atari ST's hard disk has the fewest partitions that are each under 16 MB, up to four, and four larger ones past
   64 MB, which take version 3 or later of Atari's driver. TOS sees them once [the driver runs](AtariST.md#hard-disks).
 - A volume that has a name is `BLANK` when none is given.
@@ -477,8 +484,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's hard
-  disks have no other format here.
+- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's and
+  a TI-99/4A's hard disks have no other format here.
 
 ### Apple NIB images
 
@@ -762,6 +769,7 @@ only first   NOTES  T, 600 bytes.
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R, SCP |
+| TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk, A2R and SCP |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
@@ -788,7 +796,8 @@ CP/M disks and two-sided disks do not read.
 The TI-99/4A's disks are those of TI's own controller, with nine sectors of single density on a track, and the later
 controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors do not read. The files of a disk with
 its own catalog, as many of the PLATO lessons have, do not list, and the [check](#checking-and-repairing) finds their
-sectors in use by no file.
+sectors in use by no file. A hard disk's image has nothing that marks it, so it is one when its first sector, its map
+and its root directory agree. The disk of `DSK1` that one can keep in a file is a file here.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An

@@ -222,7 +222,7 @@ public class ImageWriter2Tests
         WordText document = new(Convert("docx", $"\eM{Text}"));
         document.Lines.Should().Equal("Black orange");
         document.Paragraphs[0].ToString().Should().Contain("w:color");
-        Encoding.UTF8.GetString(Convert("txt", Text)).Trim().Should().Be("Black orange");
+        Encoding.UTF8.GetString(Convert("txt", Text)).Should().StartWith("Black orange\n", "its first line is an inch down");
 
         // A picture's dots are in the inks' colors, too.
         byte[] file = Convert("docx", "\eK6\eV0060\u007F\n");
@@ -272,6 +272,10 @@ public class ImageWriter2Tests
         Lines("\eH 144\n\n\ev.\f.\n").Should().Equal(48, 48 + 144);
         Lines("\eH0144\f\n\n\er\f\ef.\n").Should().Equal(144);
         Lines("\eH0144\n\ec.\f.\n").Should().Equal(24, SheetSteps);
+
+        // A page length that a reset makes shorter than how far down the paper is.
+        string far = $"\eT99{new string('\n', 17)}";
+        Lines($"\eH3000{far}\ec\f.\n").Should().Equal(2 * SheetSteps);
     }
 
     /// <summary>
@@ -402,7 +406,7 @@ public class ImageWriter2Tests
             .Select(pin => (strike.Column - 108, (strike.Row / 3) - 144 + (2 * pin))))
     ];
 
-    private static PrintedSheet Print(string text) => Sheets(text) is [var first, ..] ? first : new(ImageWriterPaper.Format);
+    private static PrintedSheet Print(string text) => Sheets(text) is [var first, ..] ? first : new(ImageWriterPaper.Format(ImageWriterModel.ImageWriter2));
 
     private static List<PrintedSheet> Sheets(string text)
     {

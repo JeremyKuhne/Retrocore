@@ -163,14 +163,14 @@ public class ImageWriterTests
 
     /// <summary>
     ///  The manual's own example of a custom character, a plus-or-minus sign on the ampersand, and one of 16 dots on the
-    ///  bottom eight wires.
+    ///  bottom eight wires, whose width a reset leaves as it is.
     /// </summary>
     [TestMethod]
     public void CustomCharactersPrintAsTheManualsExample()
     {
         // Its columns are given as binary numbers: 0, 48, 48, 7E, 48, 48 and 0.
         const string Sign = "\e-\eI&G\0HH~HH\0\u0004&\e'&A\e$&\n";
-        string wide = $"\e+\eIBp{new string('\u0081', 16)}\u0004\e'B\e$!\n";
+        string wide = $"\e+\ec{Pica}\eIBp{new string('\u0081', 16)}\u0004\e'B\e$!\n";
         ImageWriterPage page = Print(Pica + Sign + wide);
         page.Character(0, 1)[1].Should().StartWith("...#...");
         page.Row(0, 3)[8..15].Should().Be(".#####.");

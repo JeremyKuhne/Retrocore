@@ -125,6 +125,13 @@ public sealed class DesktopExpansionTests
         Of("printer").Unavailable.Should().Be("port in use");
         Of("localTalk").Unavailable.Should().BeNull("it can change to the network's");
 
+        // The option that a machine file from before had for the ImageWriter.
+        JsonObject former = new() { ["imageWriter"] = true, ["printerSpeed"] = "full" };
+        MachineChoice printer = Of("printer").Choice ?? throw new InvalidOperationException("No setting.");
+        MachineCatalog.Value(printer, former).Should().Be("imagewriter");
+        MachineCatalog.HasPrinter(former).Should().BeTrue();
+        MachineCatalog.WithSetting(former, printer, "none").Should().BeEmpty();
+
         Expansion Of(string option) => For(session).Single(expansion => expansion.Choice?.Option == option);
 
         void Set(string option, object value) =>

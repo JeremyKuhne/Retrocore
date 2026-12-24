@@ -1534,6 +1534,7 @@ internal static class MachineCatalog
         // So does a printer the board that its port is on, and its own settings leave with it.
         if (choice.Option == "printer")
         {
+            changed.Remove(FormerImageWriter);
             if (Equals(value, objB: "none"))
             {
                 changed.Remove(s_printerSpeed.Option);
@@ -1611,7 +1612,7 @@ internal static class MachineCatalog
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
-    ///  caps lock on.
+    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -1619,6 +1620,7 @@ internal static class MachineCatalog
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
+        if (choice.Option == "printer" && HasFormerImageWriter(configuration)) { return "imagewriter"; }
         if (choice.Option == "rs232Card" && HasPrinter(configuration)) { return true; }
         if (choice.Option == "diskDrives") { return DrivesNeeded(configuration); }
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
@@ -1653,7 +1655,14 @@ internal static class MachineCatalog
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it does.</returns>
-    internal static bool HasPrinter(JsonObject configuration) => Text(configuration["printer"]) is not (null or "none");
+    internal static bool HasPrinter(JsonObject configuration) =>
+        (Text(configuration["printer"]) ?? (HasFormerImageWriter(configuration) ? "imagewriter" : "none")) != "none";
+
+    // The option that connected a Macintosh's ImageWriter before printer did, which the debug host still takes.
+    private const string FormerImageWriter = "imageWriter";
+
+    private static bool HasFormerImageWriter(JsonObject configuration) =>
+        configuration[FormerImageWriter] is JsonValue value && value.TryGetValue(out bool has) && has;
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

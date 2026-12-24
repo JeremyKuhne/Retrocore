@@ -20,7 +20,7 @@ internal enum ImageWriterQuality
     Correspondence,
 
     /// <summary>
-    ///  In two passes, with twice as many rows and columns of dots.
+    ///  In two passes, with twice as many rows of dots and, but for the proportional characters, twice as many columns.
     /// </summary>
     NearLetter
 }

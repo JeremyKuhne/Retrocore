@@ -17,8 +17,9 @@ namespace Retrocore.Machines.Chips;
 ///   codes of its chapters 4 and 5, with those that its appendix G says came with serial number 216001, the characters
 ///   of appendix D and the handshake of appendix F. The second is built from the <i>Apple ImageWriter II Technical
 ///   Reference Manual</i> (Addison-Wesley, 1986): the codes of chapters 3 to 8, the characters of appendix C, the
-///   specifications of appendix D and the interface of appendix E. Where its paper starts is from its Owner's Guide. A code that a printer doesn't have, such as the
-///   second's on the first, is passed over with the one character after its <c>ESC</c>.
+///   specifications of appendix D and the interface of appendix E. Where its paper starts is from its Owner's Guide. A
+///   code that a printer doesn't have, such as the second's on the first, is passed over with the one character after
+///   its <c>ESC</c>.
 ///  </para>
 ///  <para>
 ///   <b>Switches</b> are as they leave the factory: American, 66 lines a page, the eighth bit of text ignored, elite,
@@ -27,8 +28,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   <b>The line.</b> What comes in waits in a buffer of 1K, or 2K on the ImageWriter II, (<see cref="Receive"/>) until
 ///   the printer is free to take it. Dots gather in a line, which a carriage return, a line feed, a form feed, a move to
-///   a vertical tab or a character that doesn't fit in its 8 inches prints. The printer is then busy for as long as the head takes to pass over them:
-///   the specifications' 120 characters a second at 10 to the inch, taken here as 960 columns of dots a second at every
+///   a vertical tab or a character that doesn't fit in its 8 inches prints. The printer is then busy for as long as the
+///   head takes to pass over them: the specifications' 120 characters a second at 10 to the inch, taken here as 960 columns of dots a second at every
 ///   pitch, and two passes for boldface. A line feed at 6 to the inch takes their 1/10 second. With it and the pause at
 ///   the line's end, a line of 80 characters takes the 1/72 minute that they give.
 ///  </para>
@@ -145,7 +146,7 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
             takeSheet = _job.Add;
         }
 
-        _paper = new(ImageWriterPaper.Format, IsSecond ? ImageWriterPaper.SecondStart : ImageWriterPaper.Start, ImageWriterPaper.Wires, takeSheet);
+        _paper = new(ImageWriterPaper.Format(model), ImageWriterPaper.Start(model), ImageWriterPaper.Wires, takeSheet);
         ResetForm();
         RestoreSettings();
     }

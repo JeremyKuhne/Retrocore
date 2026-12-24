@@ -65,7 +65,7 @@ public sealed partial class ImageWriter
     private bool IgnoresEighthBit => (_switchesB & 0x20) != 0;
 
     // Sets the printer's instructions as they are at power-up, all but the vertical tabs. The custom characters stay
-    // loaded.
+    // loaded, and what width they can have stays as it is.
     private void RestoreSettings()
     {
         _switchesA = (byte)((IsSecond ? 0x50 : 0) | (FeedsAfterReturn ? 0x80 : 0));
@@ -75,6 +75,7 @@ public sealed partial class ImageWriter
         _isShort = false;
         _script = PrintedStyles.None;
         _pageSteps = DefaultPageSteps;
+        _pagePlace %= _pageSteps;
         _pitch = ImageWriterPitch.Elite;
         _font = FontKind.Normal;
         _spacing = IsSecond ? 0 : 1;
@@ -84,7 +85,6 @@ public sealed partial class ImageWriter
         _margin = 0;
         _place = 0;
         _tabs.Clear();
-        _customWidth = 8;
         _lineSteps = StepsAtSixLines;
         _isReverse = false;
         _keepsPlaceOnLineFeed = false;

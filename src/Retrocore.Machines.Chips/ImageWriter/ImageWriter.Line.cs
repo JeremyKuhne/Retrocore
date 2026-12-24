@@ -67,7 +67,8 @@ public sealed partial class ImageWriter
 
     private bool IsVerticalTabLineEnd => !IsSecond && (_switchesA & 0x40) != 0;
 
-    // Whether only a carriage return prints the line. A line feed or a form feed is then for one alone.
+    // Whether only a carriage return prints the line. A feed of any kind then counts only right after one:
+    // the manual says so of LF and FF, and a feed of several lines is taken here as that many of LF.
     private bool IsReturnOnly => IsSecond && (_switchesA & 0x40) == 0;
 
     private bool IsLineFeedWhenFull => (_switchesA & 0x20) != 0;

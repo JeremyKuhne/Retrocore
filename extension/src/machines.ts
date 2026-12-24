@@ -2597,9 +2597,9 @@ function runsSoftware(configuration: Record<string, unknown>): boolean {
     return typeof configuration.software === "string" && configuration.software !== "none";
 }
 
-/** Whether a launch connects a printer. */
+/** Whether a launch connects a printer: with printer, or with a Macintosh's former option, imageWriter, which the debug host still takes. */
 export function hasPrinter(configuration: Record<string, unknown>): boolean {
-    return typeof configuration.printer === "string" && configuration.printer !== "none";
+    return typeof configuration.printer === "string" ? configuration.printer !== "none" : configuration.imageWriter === true;
 }
 
 /** A machine's choices that matter for a configuration: without a printer, its speed and its documents don't. */
@@ -2623,6 +2623,7 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
+    if (choice.option === "printer" && configuration.imageWriter === true) return "imagewriter";
     // A TI-99/4A's printer is on the RS232 card, and brings it.
     if (choice.option === "rs232Card" && hasPrinter(configuration)) return true;
     // The Alto has a Trident drive for each pack given.
@@ -2678,6 +2679,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        if (choice.option === "printer") delete changed.imageWriter;
         // The P-Code card needs the memory expansion, which it brings when the launch doesn't rule it out.
         if (choice.option === "pcodeCard" && value === true && changed.memoryExpansion === false) {
             delete changed.memoryExpansion;

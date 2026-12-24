@@ -20,7 +20,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
 {
     /// <summary>
     ///  Gets whether the characters are printed in two passes, the second below the first by a step of the paper, with
-    ///  columns half as far apart as others.
+    ///  columns half as far apart as others unless <see cref="ColumnsPerInch"/> says how far.
     /// </summary>
     public bool IsFine { get; init; }
 

@@ -24,6 +24,17 @@ function allows(schema: OptionSchema, value: unknown): boolean {
 /** The settings of a machine's printer port, as the launch defaults them. */
 const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"]];
 
+test("a Macintosh's former option for its ImageWriter is its printer, and leaves with it", () => {
+    const former = { machine: "macplus", imageWriter: true, printerSpeed: "full" };
+    const choices = machineById("macplus")?.choices ?? [];
+    const printer = choices.find(choice => choice.option === "printer");
+    assert.ok(printer);
+    assert.equal(settingValue(printer, former), "imagewriter");
+    assert.ok(shownChoices(choices, former).some(choice => choice.option === "printerSpeed"));
+    assert.deepEqual(withSetting(former, printer, "imagewriter2"), { machine: "macplus", printer: "imagewriter2", printerSpeed: "full" });
+    assert.deepEqual(withSetting(former, printer, "none"), { machine: "macplus" });
+});
+
 test("each machine's configuration is launch options package.json declares, with values it allows", () => {
     for (const machine of machines) {
         for (const [option, value] of Object.entries(machine.configuration)) {

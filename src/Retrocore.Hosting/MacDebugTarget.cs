@@ -614,7 +614,7 @@ internal sealed partial class MacDebugTarget
                 "Serial ports",
                 "Modem and printer, on the Z8530's channels A and B",
                 "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
-                    + "the host sends at its rate.",
+                    + "the host sends at its rate. A printer on the printer port gets it in the file's place.",
                 [_machine.Bus.ModemPort.Device.Id, _machine.Bus.PrinterPort.Device.Id]),
             LaunchPrinter.SerialRow(_machine.Bus.Printer, "the printer port"),
             LocalTalkRow(),

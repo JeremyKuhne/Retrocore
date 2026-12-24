@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
@@ -65,6 +64,7 @@ public sealed class RawDiskTests
     [DataRow("dos32", ".d13", "34/12", "track 34, sector 12")]
     [DataRow("commodore", ".d64", "35/16", "track 35, sector 16")]
     [DataRow("commodore", ".g64", "35/16", "track 35, sector 16")]
+    [DataRow("commodore-1571", ".g71", "70/16", "track 70, sector 16")]
     [DataRow("rsdos", ".dsk", "34/18", "track 34, sector 18")]
     [DataRow("cpm-kaypro4", ".img", "39/1/19", "track 39, side 1, sector 19")]
     [DataRow("acorn", ".dsd", "79/1/9", "track 79, side 1, sector 9")]
@@ -160,6 +160,7 @@ public sealed class RawDiskTests
     [TestMethod]
     [DataRow("dos33", ".woz")]
     [DataRow("commodore", ".g64")]
+    [DataRow("commodore-1571", ".g71")]
     public void WritesZerosOnASectorThatDoesNotRead(string id, string extension)
     {
         byte[] image = NewImage.Create(Kind(id), extension);
@@ -227,7 +228,6 @@ public sealed class RawDiskTests
     {
         byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 1, 0, 0, .. NewImage.Create(Kind("rsdos"), ".dsk")];
         ImageFormatter.Kinds(vdk, ".vdk").Should().BeEmpty();
-        ImageFormatter.Kinds(G64Format.Write(new CommodoreDisk(), both: true), ".g71").Should().BeEmpty();
     }
 
     /// <summary>
@@ -265,12 +265,12 @@ public sealed class RawDiskTests
     [TestMethod]
     public void AFormatThatIsOnlyReadSaysSo()
     {
-        byte[] image = G64Format.Write(D71Format.Read(new byte[D71Format.Size]), both: true);
-        RawDisk disk = RawDisk.Open(image, ".g71");
-        disk.Format.Should().Be("G71");
-        disk.Sectors[^1].Address.Should().Be("70/16");
+        byte[] sectors = NewImage.Create(Kind("dos32"), ".d13");
+        byte[] image = ImageConverter.Convert(sectors, ".d13", MediaRecognizer.Read(sectors, ".d13")[0], "woz").Image.Bytes;
+        RawDisk disk = RawDisk.Open(image, ".woz");
+        disk.Sectors[^1].Address.Should().Be("34/12");
         disk.CanWrite.Should().BeFalse();
-        disk.Invoking(whole => whole.WriteSector(0, new byte[256])).Should().Throw<InvalidDataException>().WithMessage("*only reads G71*");
+        disk.Invoking(whole => whole.WriteSector(0, new byte[256])).Should().Throw<InvalidDataException>().WithMessage("*only reads WOZ*");
     }
 
     /// <summary>

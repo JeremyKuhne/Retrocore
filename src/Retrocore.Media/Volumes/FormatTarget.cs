@@ -63,6 +63,7 @@ internal sealed record FormatTarget(
         ".msa" => "MSA",
         ".dc42" => "DiskCopy 4.2",
         ".g64" => "G64",
+        ".g71" => "G71",
         ".atr" => "ATR",
         _ => ""
     };

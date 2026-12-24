@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
-///  A file in a DOS 2 disk's directory.
+///  A file in a Commodore disk's directory.
 /// </summary>
 /// <param name="Name">The name, without its padding.</param>
 /// <param name="Type">The type, from the entry's low three bits.</param>

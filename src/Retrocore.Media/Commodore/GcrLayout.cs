@@ -41,6 +41,7 @@ public static class GcrLayout
     public const int SectorSize = 256;
 
     private const int HeaderGap = 9;
+    private const int Dos1Sync = 20;
 
     private static readonly byte[] s_encode =
     [
@@ -123,7 +124,7 @@ public static class GcrLayout
         int named = track + (Tracks * side);
         int zone = Zone(track);
         int total = TrackBits(zone);
-        int sync = dos == CommodoreDos.Dos1 ? 20 : 40;
+        int sync = dos == CommodoreDos.Dos1 ? Dos1Sync : 40;
         int gap = (dos == CommodoreDos.Dos1 ? s_dos1Gaps : s_gaps)[zone];
         GcrBitWriter writer = new(total);
         for (int sector = 0; sector < SectorsOn(track, dos); sector++)
@@ -314,14 +315,23 @@ public static class GcrLayout
     /// </summary>
     /// <param name="bits">The cells, packed eight to a byte.</param>
     /// <param name="count">How many.</param>
-    /// <param name="track">The track, 1-35.</param>
+    /// <param name="track">The track as its headers name it, 1-35, or 36-70 on a 1571's second side.</param>
     /// <param name="sector">The sector.</param>
     /// <param name="data">Its new bytes.</param>
+    /// <param name="dos">
+    ///  The DOS that formatted the disk. DOS 1 leaves a sector's data block to its first write.
+    /// </param>
     /// <returns>
-    ///  Whether a header names the sector and has a data block after it, whether or not that read. Each that does is
-    ///  written.
+    ///  Whether a header names the sector and has a data block after it, whether or not that read, or is one of DOS 1's
+    ///  with none yet. Each that does is written.
     /// </returns>
-    internal static bool WriteSector(Span<byte> bits, int count, int track, int sector, ReadOnlySpan<byte> data)
+    internal static bool WriteSector(
+        Span<byte> bits,
+        int count,
+        int track,
+        int sector,
+        ReadOnlySpan<byte> data,
+        CommodoreDos dos = CommodoreDos.Dos2)
     {
         bool written = false;
         int position = 0;
@@ -338,13 +348,27 @@ public static class GcrLayout
 
             if (!found) { continue; }
             position = at;
+            int from = at;
             if (NextSync(bits, count, ref position, count * 2) is not (>= 0 and int block))
             {
                 break;
             }
 
             at = block;
-            if (ReadByte(bits, count, ref at, ref valid) != 0x07 || !valid) { continue; }
+            byte mark = ReadByte(bits, count, ref at, ref valid);
+            if (dos == CommodoreDos.Dos1 && valid && mark == 0x08)
+            {
+                // The next sector's header: this one has no block yet, so its sync and mark go where the drive puts them,
+                // after one byte of the gap.
+                at = from + 10;
+                for (int cell = 0; cell < Dos1Sync; cell++) { SetBit(bits, count, at++, one: true); }
+                WriteByte(bits, count, ref at, 0x07);
+            }
+            else if (mark != 0x07 || !valid)
+            {
+                continue;
+            }
+
             byte sum = 0;
             foreach (byte value in data)
             {
@@ -366,10 +390,15 @@ public static class GcrLayout
         int code = Encode(value);
         for (int cell = 9; cell >= 0; cell--, position++)
         {
-            int at = position % count;
-            byte mask = (byte)(0x80 >> (at & 7));
-            bits[at >> 3] = (byte)((code >> cell & 1) != 0 ? bits[at >> 3] | mask : bits[at >> 3] & ~mask);
+            SetBit(bits, count, position, (code >> cell & 1) != 0);
         }
+    }
+
+    private static void SetBit(Span<byte> bits, int count, int position, bool one)
+    {
+        int at = position % count;
+        byte mask = (byte)(0x80 >> (at & 7));
+        bits[at >> 3] = (byte)(one ? bits[at >> 3] | mask : bits[at >> 3] & ~mask);
     }
 
     /// <summary>

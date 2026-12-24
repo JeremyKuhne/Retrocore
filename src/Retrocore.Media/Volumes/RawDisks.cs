@@ -46,15 +46,13 @@ internal static class RawDisks
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
             case "D64":
-                return D64Format.IsD64(image) ? Commodore(format, image, CommodoreDos.Dos2, sides: 1) : throw Size(format);
+                return D64Format.IsD64(image) ? Commodore(format, image, new(CommodoreDos.Dos2)) : throw Size(format);
             case "D71":
-                return D71Format.IsD71(image) ? Commodore(format, image, CommodoreDos.Dos2, sides: 2) : throw Size(format);
+                return D71Format.IsD71(image) ? Commodore(format, image, new(CommodoreDos.Dos2, Sides: 2)) : throw Size(format);
             case "D67":
-                return D67Format.IsD67(image) ? Commodore(format, image, CommodoreDos.Dos1, sides: 1) : throw Size(format);
-            case "G64":
-                return G64(image);
-            case "G71":
-                return G71(image);
+                return D67Format.IsD67(image) ? Commodore(format, image, new(CommodoreDos.Dos1)) : throw Size(format);
+            case "G64" or "G71":
+                return Gcr(format, image);
             case "ATR" or "ATX" or "XFD":
                 return Atari(image, format);
             case "DDP":
@@ -189,17 +187,14 @@ internal static class RawDisks
 
         byte[] Write(int index, byte[] contents)
         {
-            (RawSector sector, int offset) = all[index];
+            int offset = all[index].Offset;
             byte[] changed = [.. data];
             contents.CopyTo(changed, offset);
 
-            // What stands for a sector that did not read is not its bytes, so it differs from any that are written.
-            byte[] before = data;
-            if (!sector.HasData)
-            {
-                before = [.. data];
-                for (int at = 0; at < contents.Length; at++) { before[offset + at] = (byte)~contents[at]; }
-            }
+            // The sector is written even when it seems to have these bytes: what stands for one that did not read, or that
+            // DOS 1 never wrote, is not on the disk.
+            byte[] before = [.. data];
+            for (int at = 0; at < contents.Length; at++) { before[offset + at] = (byte)~contents[at]; }
 
             return save(before, changed, offset);
         }
@@ -260,22 +255,20 @@ internal static class RawDisks
         read ? sector : sector with { Problem = "It does not read.", HasData = false };
 
     // A Commodore drive numbers its tracks from 1, and a 1571's second side after the first.
-    private static IEnumerable<(RawSector Sector, int Offset)> CommodoreSectors(CommodoreDos dos, int sides) =>
-        from track in Enumerable.Range(0, GcrLayout.Tracks * sides)
-        let place = (track % GcrLayout.Tracks) + 1
-        let first = (track / GcrLayout.Tracks * GcrLayout.SectorCount(dos)) + GcrLayout.FirstSector(place, dos)
-        from sector in Enumerable.Range(0, GcrLayout.SectorsOn(place, dos))
-        select (new RawSector(track + 1, Side: null, sector, GcrLayout.SectorSize), (first + sector) * GcrLayout.SectorSize);
+    private static IEnumerable<(RawSector Sector, int Offset)> CommodoreSectors(CommodoreLayout layout) =>
+        from track in Enumerable.Range(1, layout.Tracks)
+        from sector in Enumerable.Range(0, layout.SectorsOn(track))
+        select (new RawSector(track, Side: null, sector, GcrLayout.SectorSize), layout.IndexOf(track, sector) * GcrLayout.SectorSize);
 
     // An image can end with a code for each sector, and one over 1 marks its sector damaged.
-    private static RawDisk Commodore(string format, byte[] image, CommodoreDos dos, int sides)
+    private static RawDisk Commodore(string format, byte[] image, CommodoreLayout layout)
     {
-        int length = GcrLayout.SectorCount(dos) * sides * GcrLayout.SectorSize;
+        int length = layout.Size;
         byte[] codes = image[length..];
         return Flat(
             format,
             image,
-            CommodoreSectors(dos, sides).Select(place => (Coded(place.Sector, place.Offset / GcrLayout.SectorSize), place.Offset)),
+            CommodoreSectors(layout).Select(place => (Coded(place.Sector, place.Offset / GcrLayout.SectorSize), place.Offset)),
             Mend);
 
         // A sector that is written is good, whatever its code said.
@@ -293,30 +286,23 @@ internal static class RawDisks
         }
     }
 
-    private static RawDisk G64(byte[] image)
+    // The sectors of a G64's or G71's tracks that have any that reads.
+    private static RawDisk Gcr(string format, byte[] image)
     {
-        (byte[] sectors, IReadOnlyList<string> unreadable) = D64Format.Write(G64Format.Read(image));
-        return Flat("G64", sectors, Gcr(unreadable, sides: 1), (before, changed, _) => G64Format.WithSectors(image, before, changed), full: sectors.Length);
-    }
+        GcrSectors read = GcrSectors.Read(image);
+        bool[] lost = read.Lost();
+        return Flat(
+            format,
+            read.Sectors,
+            CommodoreSectors(read.Layout)
+                .Select(place => (Sector: Marked(place.Sector, !lost[place.Offset / GcrLayout.SectorSize]), place.Offset))
+                .GroupBy(place => place.Sector.Track)
+                .Where(track => track.Any(place => place.Sector.HasData))
+                .SelectMany(track => track),
+            (before, changed, _) => read.Replace(image, before, changed),
 
-    private static RawDisk G71(byte[] image)
-    {
-        CommodoreDisk disk = G64Format.Read(image);
-        (byte[] sectors, IReadOnlyList<string> unreadable) = D71Format.Write(disk);
-        int sides = disk.Back is { HasWriting: true } ? 2 : 1;
-        Func<byte[], byte[]>? save = null;
-        return Flat("G71", sectors, Gcr(unreadable, sides), save);
-    }
-
-    // The sectors of tracks that have any that reads.
-    private static IEnumerable<(RawSector Sector, int Offset)> Gcr(IReadOnlyList<string> unreadable, int sides)
-    {
-        HashSet<string> lost = [.. unreadable];
-        return CommodoreSectors(CommodoreDos.Dos2, sides)
-            .Select(place => (Sector: Marked(place.Sector, !lost.Contains(place.Sector.Name("sector"))), place.Offset))
-            .GroupBy(place => place.Sector.Track)
-            .Where(track => track.Any(place => place.Sector.HasData))
-            .SelectMany(track => track);
+            // DOS 2's size, though DOS 1 has seven sectors more, so that a disk of either can be formatted as the other's.
+            full: GcrLayout.Sectors * GcrLayout.SectorSize * (format == "G71" ? 2 : 1));
     }
 
     // Atari's sectors are numbered over the disk, from 1. The first three have 128 bytes on every disk.

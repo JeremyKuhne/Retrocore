@@ -45,6 +45,10 @@ internal sealed partial class LanguageWorkspace
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _scheduling = new();
 
+    // The roots with something new to assemble that no stored analysis has yet, from when it is scheduled until an analysis is
+    // stored or the latest attempt ends. Used under _scheduling.
+    private readonly HashSet<string> _outdated = [with(StringComparer.OrdinalIgnoreCase)];
+
     // Requests waiting on a root, released each time an analysis of it is stored and when its latest attempt ends.
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _assembled = new(StringComparer.OrdinalIgnoreCase);
 
@@ -104,7 +108,7 @@ internal sealed partial class LanguageWorkspace
             ClearBibliographyCache();
         }
 
-        // The text changes and its root is in flight together, so that IsCurrent never sees the new text with the old
+        // The text changes and its root is marked outdated together, so that IsCurrent never sees the new text with the old
         // analysis as current.
         lock (_scheduling)
         {
@@ -205,7 +209,7 @@ internal sealed partial class LanguageWorkspace
             {
                 foreach (string root in _analyses.Keys.Concat(_inFlight.Keys).Distinct(LibraryFile.PathComparer))
                 {
-                    Schedule(root);
+                    Schedule(root, isOutdated: false);
                 }
             }
 
@@ -342,7 +346,7 @@ internal sealed partial class LanguageWorkspace
         _unlinkedWords = [("", common), .. folders];
         foreach (string root in _analyses.Keys.Concat(_pending.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            Schedule(root);
+            Schedule(root, isOutdated: false);
         }
     }
 
@@ -380,7 +384,7 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
-    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running,
+    ///  Gets whether an analysis is of a file's root as it is now: the latest, with nothing newer to assemble,
     ///  and assembled from the text each of its open files has now, which an edit to a file another root owns (an
     ///  include several roots share) changes without scheduling this one.
     /// </summary>
@@ -392,7 +396,7 @@ internal sealed partial class LanguageWorkspace
         string root = RootOf(path);
         lock (_scheduling)
         {
-            if (_inFlight.ContainsKey(root)
+            if (_outdated.Contains(root)
                 || !_analyses.TryGetValue(root, out SourceAnalysis? latest)
                 || !ReferenceEquals(latest, analysis))
             {
@@ -506,7 +510,9 @@ internal sealed partial class LanguageWorkspace
         return SdkHeaderMarker(path) is not null ? path : SourceIncludes.RootOf(path);
     }
 
-    private void Schedule(string root)
+    // Schedules a root's analysis. When no text has changed, only what the documentation's checks use, the root isn't
+    // outdated: its stored analysis stays current until the new one is stored.
+    private void Schedule(string root, bool isOutdated = true)
     {
         CancellationTokenSource next = new();
 
@@ -516,6 +522,7 @@ internal sealed partial class LanguageWorkspace
         lock (_scheduling)
         {
             _inFlight[root] = next;
+            if (isOutdated) { _outdated.Add(root); }
             if (_pending.TryGetValue(root, out CancellationTokenSource? previous)) { previous.Cancel(); }
             _pending[root] = next;
         }
@@ -534,7 +541,14 @@ internal sealed partial class LanguageWorkspace
             finally
             {
                 // Waiters go on with what there is once the latest attempt ends, whether or not it stored one.
-                if (_inFlight.TryRemove(KeyValuePair.Create(root, next))) { Release(root); }
+                lock (_scheduling)
+                {
+                    if (_inFlight.TryRemove(KeyValuePair.Create(root, next)))
+                    {
+                        _outdated.Remove(root);
+                        Release(root);
+                    }
+                }
             }
         });
     }
@@ -569,6 +583,7 @@ internal sealed partial class LanguageWorkspace
             }
 
             _analyses[root] = analysis;
+            _outdated.Remove(root);
             if (analysis.Result.Success) { _lastGood[root] = analysis; }
 
             // Browsing owns only the header, not its dependencies, and cannot take it away from an assembly.
@@ -886,7 +901,7 @@ internal sealed partial class LanguageWorkspace
     {
         // Check the documentation of what was analyzed while the index was building.
         _sdkIndexed = true;
-        foreach (string root in _pending.Keys) { Schedule(root); }
+        foreach (string root in _pending.Keys) { Schedule(root, isOutdated: false); }
     }
 
 }

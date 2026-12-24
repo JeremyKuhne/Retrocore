@@ -83,8 +83,9 @@ public static class MediaRecognizer
 
         if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
 
-        // Only an Alto pack has its size and a directory's label on its second sector.
+        // Only an Alto pack has its size and a directory's label on a file system's page 1.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
+        if (AltoVolume.ReadTrident(image) is [{ } first, ..] tridents) { readings.Add(new(first.Pack, tridents, [])); }
 
         foreach ((string format, CommodoreLayout layout) in s_commodore)
         {

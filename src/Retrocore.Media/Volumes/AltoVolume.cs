@@ -30,15 +30,39 @@ internal sealed class AltoVolume : FlatFiles
     private AltoVolume(AltoFileSystem files, FlatVolume volume) : base(volume) => _files = files;
 
     /// <summary>
-    ///  Reads a pack.
+    ///  Reads a Diablo pack.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="clock">What gives a changed file its dates, or null for the host's clock.</param>
     /// <returns>The volume, or null when the image is not a pack whose main directory reads.</returns>
-    internal static AltoVolume? Read(byte[] image, TimeProvider? clock = null)
+    internal static AltoVolume? Read(byte[] image, TimeProvider? clock = null) =>
+        AltoFileSystem.Open(image, clock) is { } files ? new(files, Listing(files, name: "")) : null;
+
+    /// <summary>
+    ///  Reads a Trident pack.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="clock">What gives a changed file its dates, or null for the host's clock.</param>
+    /// <returns>
+    ///  A volume for each file system whose main directory reads: up to three on a T-300, which are numbered as TFU numbers them.
+    /// </returns>
+    internal static IReadOnlyList<AltoVolume> ReadTrident(byte[] image, TimeProvider? clock = null)
     {
-        if (AltoFileSystem.Open(image, clock) is not { } files) { return null; }
-        FlatVolume volume = new("Alto", "", new(files.FreePages, files.PageCount, AltoPages.PageBytes, "pages"))
+        if (!TridentPages.IsPack(image.Length)) { return []; }
+        IReadOnlyList<TridentPages> systems = TridentPages.Systems(image);
+        List<AltoVolume> volumes = [];
+        foreach (TridentPages pages in systems)
+        {
+            if (AltoFileSystem.Open(pages, clock) is not { } files) { continue; }
+            volumes.Add(new(files, Listing(files, systems.Count == 1 ? "" : $"File system {pages.System}")));
+        }
+
+        return volumes;
+    }
+
+    private static FlatVolume Listing(AltoFileSystem files, string name)
+    {
+        FlatVolume volume = new("Alto", name, new(files.FreePages, files.PageCount, files.PageBytes, "pages"))
         {
             Listing = path => path.EndsWith('.') ? path[..^1] : path,
             Own = [AltoFileSystem.DirectoryName, AltoFileSystem.DescriptorName]
@@ -56,16 +80,23 @@ internal sealed class AltoVolume : FlatFiles
                 Modified: file.Written,
                 Problem: file.Problem);
 
-            volume.Add(listed, file.Problem is null ? files.Read(file) : null);
+            if (file.Problem is null)
+            {
+                volume.AddUnread(listed, () => files.Read(file));
+            }
+            else
+            {
+                volume.Add(listed, contents: null);
+            }
         }
 
-        return new(files, volume);
+        return volume;
     }
 
     /// <summary>
     ///  Gets the pack's kind, by its size.
     /// </summary>
-    internal string Pack => _files.IsModel44 ? "Diablo 44" : "Diablo 31";
+    internal string Pack => _files.Pack;
 
     /// <inheritdoc/>
     protected override NameRule Names => s_names;

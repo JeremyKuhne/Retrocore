@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Alto;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -81,6 +82,36 @@ public class AltoTridentSoftwareTests
         bool Copied() => Holding(diablo, Text).Any(sector => !before.Contains(sector));
         RunUntil(alto, Copied).Should().BeTrue("TFU corrects the bit");
         pack.Track(index).Read(Cell).Should().Be(0x512E, "it is still bad on the pack");
+    }
+
+    /// <summary>
+    ///  TFU reads a file from a pack that Retrocore made, and Retrocore reads the one that TFU writes to it.
+    /// </summary>
+    [TestMethod]
+    public void TfuTakesAPackMadeHere()
+    {
+        byte[] contents = [.. Enumerable.Range(0, 5000).Select(value => (byte)(value * 7 / 3))];
+        byte[] image = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "alto-trident"), ".dsk80");
+        image = ((IEditableVolume)AltoVolume.ReadTrident(image)[0]).Write("Made.Here", contents);
+        TridentPack pack = TridentPack.FromImage(image);
+        AltoMachine alto = Boot(pack);
+        DiabloPack diablo = alto.Disk.Drives[0].Pack ?? throw new InvalidOperationException("No pack.");
+        Type(alto, "tfu copy dp0:x.cm _ made.here\r", 0);
+        bool Copied() => AltoVolume.Read(diablo.ToImage()) is { } volume
+            && volume.List().Any(file => file.Name.Equals("x.cm", StringComparison.OrdinalIgnoreCase) && file.Problem is null && file.Length == 5000);
+
+        RunUntil(alto, Copied).Should().BeTrue("TFU copies the file");
+        AltoVolume.Read(diablo.ToImage())?.Read("x.cm").Should().Equal(contents);
+        AltoDisplayTests.RunFor(alto, 20_000_000);
+
+        Type(alto, "tfu copy back.cm _ dp0:com.cm\r", 0);
+        AltoVolume Trident() => AltoVolume.ReadTrident(pack.ToImage())[0];
+        bool IsBack() => Trident().List().Any(file => file.Name.Equals("back.cm", StringComparison.OrdinalIgnoreCase) && file.Problem is null && file.Length > 0);
+        for (int wait = 0; wait < 20 && !IsBack(); wait++) { AltoDisplayTests.RunFor(alto, 10_000_000); }
+        AltoVolume changed = Trident();
+        changed.Problems.Should().BeEmpty();
+        changed.Read("made.here").Should().Equal(contents);
+        System.Text.Encoding.Latin1.GetString(changed.Read("back.cm")).Should().StartWith("TFU.RUN copy back.cm _ dp0:com.cm");
     }
 
     // A pack as TFU's Certify leaves it: every header right, and nothing else.

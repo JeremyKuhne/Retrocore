@@ -25,8 +25,8 @@ namespace Retrocore.Media.Alto;
 ///  </para>
 ///  <para>
 ///   Files are changed in place, as the Alto's own programs do it, so that a program or a boot sector that keeps a
-///   file's address as a hint finds it still. The boot sector, page 0, is a copy of the first data page of the file it
-///   starts, and changes with it.
+///   file's address as a hint finds it still. A Diablo pack's boot sector, page 0, is a copy of the first data page of
+///   the file it starts, and changes with it.
 ///  </para>
 /// </remarks>
 internal sealed class AltoFileSystem
@@ -46,6 +46,7 @@ internal sealed class AltoFileSystem
     ///  The name of the file that says which pages are free.
     /// </summary>
     internal const string DescriptorName = "DiskDescriptor";
+
     private const int DirectoryLeader = 1;
 
     // A leader page's words.
@@ -60,13 +61,10 @@ internal sealed class AltoFileSystem
 
     // A disk descriptor's words.
     private const int DisksWord = 0;
-    private const int TracksWord = 1;
-    private const int HeadsWord = 2;
-    private const int SectorsWord = 3;
     private const int SerialWord = 4;
     private const int TableLengthWord = 7;
     private const int FreePagesWord = 9;
-    private const int TableWord = 16;
+    private const int DescriptorWords = 32;
 
     // A directory entry: a word of its type and length, a file pointer of five words, and the name.
     private const int EntryName = 6;
@@ -74,8 +72,7 @@ internal sealed class AltoFileSystem
     private const int TypeShift = 10;
     private const int LengthMask = (1 << TypeShift) - 1;
 
-    // A new pack's directory, of the manual's 3,000 words, its free entries each of the length that Xerox's packs have.
-    private const int NewDirectoryWords = 3000;
+    // A new directory's free entries are each of the length that Xerox's packs have.
     private const int FreeEntryWords = 100;
 
     private readonly AltoPages _pages;
@@ -99,14 +96,20 @@ internal sealed class AltoFileSystem
     internal IReadOnlyList<AltoFile> Files => _files;
 
     /// <summary>
-    ///  Gets the pages that the file system has: all of the pack's, but where a Model 44 pack is used as a Model 31's.
+    ///  Gets the pages that the file system has: all of its place on the pack, or fewer, as where a Model 44 pack is
+    ///  used as a Model 31's.
     /// </summary>
     internal int PageCount { get; private set; }
 
     /// <summary>
-    ///  Gets whether the pack is a Model 44's, rather than a Model 31's.
+    ///  Gets a page's bytes of data.
     /// </summary>
-    internal bool IsModel44 => _pages.Count == AltoPages.Model44Cylinders * AltoPages.CylinderPages;
+    internal int PageBytes => _pages.PageBytes;
+
+    /// <summary>
+    ///  Gets the pack's kind, by its size.
+    /// </summary>
+    internal string Pack => _pages.Format;
 
     /// <summary>
     ///  Gets the pages that no file has.
@@ -124,15 +127,22 @@ internal sealed class AltoFileSystem
     internal byte[] Image => _pages.Image;
 
     /// <summary>
-    ///  Opens a pack's file system.
+    ///  Opens a Diablo pack's file system.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="clock">What gives a changed file its dates, or null for the host's clock.</param>
     /// <returns>The file system, or null when the image is not a pack with a main directory that reads.</returns>
-    internal static AltoFileSystem? Open(byte[] image, TimeProvider? clock = null)
+    internal static AltoFileSystem? Open(byte[] image, TimeProvider? clock = null) =>
+        DiabloPages.IsPack(image.Length) ? Open(new DiabloPages(image), clock) : null;
+
+    /// <summary>
+    ///  Opens the file system of a pack's pages.
+    /// </summary>
+    /// <param name="pages">The pages.</param>
+    /// <param name="clock">What gives a changed file its dates, or null for the host's clock.</param>
+    /// <returns>The file system, or null when they have no main directory that reads.</returns>
+    internal static AltoFileSystem? Open(AltoPages pages, TimeProvider? clock = null)
     {
-        if (!AltoPages.IsPack(image.Length)) { return null; }
-        AltoPages pages = new(image);
         AltoFileId id = pages.Label(DirectoryLeader).Id;
         if (!id.IsDirectory) { return null; }
         (List<int> chain, int length, string? problem) = Follow(pages, DirectoryLeader, id);
@@ -140,56 +150,76 @@ internal sealed class AltoFileSystem
     }
 
     /// <summary>
-    ///  Makes a pack with a file system and no files but its own two.
+    ///  Makes a Diablo pack with a file system and no files but its own two.
     /// </summary>
     /// <param name="cylinders">The pack's cylinders.</param>
     /// <param name="clock">What gives the files their dates, or null for the host's clock.</param>
     /// <returns>The image.</returns>
     internal static byte[] Format(int cylinders, TimeProvider? clock = null)
     {
-        AltoPages pages = AltoPages.Create(cylinders);
-        for (int page = 1; page < pages.Count; page++) { pages.SetLabel(page, new(0, 0, 0, 0, AltoFileId.Free)); }
+        DiabloPages pages = DiabloPages.Create(cylinders);
+        Format(pages, clock);
+        return pages.Image;
+    }
 
-        // Both files' pages are the pack's first, in order.
-        int directoryPages = (NewDirectoryWords * 2 / AltoPages.PageBytes) + 2;
-        int descriptorLeader = DirectoryLeader + directoryPages;
+    /// <summary>
+    ///  Makes a Trident pack with no files but the file systems' own.
+    /// </summary>
+    /// <param name="heads">The pack's sides.</param>
+    /// <param name="clock">What gives the files their dates, or null for the host's clock.</param>
+    /// <returns>The image.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A T-300's pack has its two large file systems. The third place, of 49 cylinders, is left as it is: Xerox's manual
+    ///   says that a file system there is "probably not worthwhile".
+    ///  </para>
+    /// </remarks>
+    internal static byte[] FormatTrident(int heads, TimeProvider? clock = null)
+    {
+        byte[] image = TridentPages.Create(heads);
+        foreach (TridentPages pages in TridentPages.Systems(image).Take(2)) { Format(pages, clock); }
+        return image;
+    }
+
+    private static void Format(AltoPages pages, TimeProvider? clock)
+    {
+        for (int page = 1; page < pages.Count; page++) { pages.SetFree(page); }
+        int directoryPages = PagesFor(pages, pages.NewDirectoryWords * 2);
+        int descriptorLeader = pages.NewDescriptorLeader(directoryPages);
         AltoFileId descriptorId = new(0, (ushort)(AltoFileId.SysDir.SerialLow + 1), 1);
-        ushort[] directory = new ushort[NewDirectoryWords];
+        ushort[] directory = new ushort[pages.NewDirectoryWords];
         int end = SetEntry(directory, 0, DirectoryName, AltoFileId.SysDir, DirectoryLeader);
         end += SetEntry(directory, end, DescriptorName, descriptorId, descriptorLeader);
         SetFree(directory, end, directory.Length - end);
 
         int tableWords = (pages.Count + 15) / 16;
-        ushort[] descriptor = new ushort[TableWord + tableWords];
-        descriptor[DisksWord] = 1;
-        descriptor[TracksWord] = (ushort)cylinders;
-        descriptor[HeadsWord] = AltoPages.Heads;
-        descriptor[SectorsWord] = AltoPages.Sectors;
+        ushort[] descriptor = new ushort[pages.TableWord + tableWords];
+        pages.Describe(descriptor, descriptorLeader);
         descriptor[SerialWord + 1] = descriptorId.SerialLow;
         descriptor[TableLengthWord] = (ushort)tableWords;
-        int used = descriptorLeader + (descriptor.Length * 2 / AltoPages.PageBytes) + 2;
-        for (int page = 0; page < used; page++) { descriptor[TableWord + (page / 16)] |= Bit(page); }
+        List<int> directoryChain = [.. Enumerable.Range(DirectoryLeader, directoryPages)];
+        List<int> descriptorChain = [.. Enumerable.Range(descriptorLeader, PagesFor(pages, descriptor.Length * 2))];
 
         // The table's last word is full, though the pack ends within it.
-        for (int page = pages.Count; page < tableWords * 16; page++)
+        IEnumerable<int> past = Enumerable.Range(pages.Count, (tableWords * 16) - pages.Count);
+        foreach (int page in (IEnumerable<int>)[0, .. directoryChain, .. descriptorChain, .. past])
         {
-            descriptor[TableWord + (page / 16)] |= Bit(page);
+            descriptor[pages.TableWord + (page / 16)] |= Bit(page);
         }
 
-        descriptor[FreePagesWord] = (ushort)(pages.Count - used);
+        descriptor[FreePagesWord] = (ushort)(pages.Count - 1 - directoryChain.Count - descriptorChain.Count);
 
         uint now = Seconds(clock ?? TimeProvider.System);
         SetLeader(pages, DirectoryLeader, DirectoryName, now);
-        ReadOnlySpan<ushort> shape = [(1 << 8) | 5, .. descriptor.AsSpan(DisksWord, 4)];
+        ReadOnlySpan<ushort> shape = pages.CanStart ? [(1 << 8) | 5, .. descriptor.AsSpan(DisksWord, 4)] : [];
         for (int word = 0; word < shape.Length; word++)
         {
             pages.SetWord(DirectoryLeader, PropertiesWord + word, shape[word]);
         }
 
         SetLeader(pages, descriptorLeader, DescriptorName, now);
-        SetChain(pages, [.. Enumerable.Range(DirectoryLeader, directoryPages)], AltoFileId.SysDir, Bytes(directory));
-        SetChain(pages, [.. Enumerable.Range(descriptorLeader, used - descriptorLeader)], descriptorId, Bytes(descriptor));
-        return pages.Image;
+        SetChain(pages, directoryChain, AltoFileId.SysDir, Bytes(directory));
+        SetChain(pages, descriptorChain, descriptorId, Bytes(descriptor));
     }
 
     /// <summary>
@@ -198,7 +228,7 @@ internal sealed class AltoFileSystem
     /// <returns>The copy.</returns>
     /// <exception cref="InvalidDataException">It is damaged, so it cannot be changed.</exception>
     internal AltoFileSystem Copy() => Problem is null
-        ? new(new([.. Image]), [.. _directory], _clock)
+        ? new(_pages.Copied(), [.. _directory], _clock)
         : throw new InvalidDataException($"The pack is damaged, so it is not changed. {Problem}");
 
     /// <summary>
@@ -225,7 +255,7 @@ internal sealed class AltoFileSystem
     internal void Add(string name, ReadOnlySpan<byte> contents)
     {
         AltoFileId id = NextId();
-        List<int> pages = Allocate(PagesFor(contents.Length), after: 0);
+        List<int> pages = Allocate(PagesFor(_pages, contents.Length), after: 0);
         uint now = Seconds(_clock);
         SetLeader(_pages, pages[0], name, now);
         SetChain(_pages, pages, id, contents);
@@ -242,7 +272,7 @@ internal sealed class AltoFileSystem
     {
         bool boots = Boots(file);
         List<int> pages = [.. file.Pages];
-        int needed = PagesFor(contents.Length);
+        int needed = PagesFor(_pages, contents.Length);
         if (needed > pages.Count) { pages.AddRange(Allocate(needed - pages.Count, pages[^1])); }
         Release(pages[needed..]);
         pages = pages[..needed];
@@ -250,7 +280,7 @@ internal sealed class AltoFileSystem
         SetDate(_pages, pages[0], CreatedWord, Seconds(_clock));
         SetDate(_pages, pages[0], WrittenWord, Seconds(_clock));
         SetChain(_pages, pages, file.Id, contents);
-        if (boots) { _pages.Copy(pages[1], 0); }
+        if (boots) { (_pages as DiabloPages)?.Copy(pages[1], 0); }
     }
 
     /// <summary>
@@ -284,7 +314,7 @@ internal sealed class AltoFileSystem
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns>Whether it does.</returns>
-    internal bool Boots(AltoFile file) => file.Pages.Count > 1 && _pages.Label(0) == _pages.Label(file.Pages[1]);
+    internal bool Boots(AltoFile file) => _pages.CanStart && file.Pages.Count > 1 && _pages.Label(0) == _pages.Label(file.Pages[1]);
 
     /// <summary>
     ///  Gets whether a file is one of the file system's own, its directory or its descriptor.
@@ -295,7 +325,7 @@ internal sealed class AltoFileSystem
         file.Leader == DirectoryLeader || MediaFileRules.Same(file.Name, DescriptorName);
 
     // The pages of a file of so many bytes: the leader, the full pages, and a last one that is not full.
-    private static int PagesFor(int length) => (length / AltoPages.PageBytes) + 2;
+    private static int PagesFor(AltoPages pages, int length) => (length / pages.PageBytes) + 2;
 
     private static ushort Bit(int page) => (ushort)(0x8000 >> (page % 16));
 
@@ -319,13 +349,13 @@ internal sealed class AltoFileSystem
         while (true)
         {
             AltoLabel label = pages.Label(page);
-            ushort previous = chain.Count == 0 ? (ushort)0 : AltoPages.RealAddress(chain[^1]);
+            uint previous = chain.Count == 0 ? 0 : pages.RealAddress(chain[^1]);
             if (label.Id != id || label.Number != chain.Count || label.Previous != previous)
             {
                 return (chain, length, $"Its page {chain.Count}, at disk page {page}, has another file's label.");
             }
 
-            if (label.Characters > AltoPages.PageBytes || (label.Next != 0 && label.Characters != AltoPages.PageBytes))
+            if (label.Characters > pages.PageBytes || (label.Next != 0 && label.Characters != pages.PageBytes))
             {
                 return (chain, length, $"Its page {chain.Count} has {label.Characters} characters.");
             }
@@ -340,7 +370,7 @@ internal sealed class AltoFileSystem
             page = pages.PageAt(label.Next);
             if (page < 0)
             {
-                return (chain, length, $"Its page {chain.Count} is at {Convert.ToString(label.Next, 8)}B, which the pack does not have.");
+                return (chain, length, $"Its page {chain.Count} is at {Convert.ToString((long)label.Next, 8)}B, which the pack does not have.");
             }
         }
     }
@@ -348,9 +378,9 @@ internal sealed class AltoFileSystem
     private static byte[] Contents(AltoPages pages, IReadOnlyList<int> chain, int length)
     {
         byte[] contents = new byte[length];
-        for (int start = 0; start < length; start += AltoPages.PageBytes)
+        for (int start = 0; start < length; start += pages.PageBytes)
         {
-            pages.Read(chain[(start / AltoPages.PageBytes) + 1], contents.AsSpan(start, Math.Min(AltoPages.PageBytes, length - start)));
+            pages.Read(chain[(start / pages.PageBytes) + 1], contents.AsSpan(start, Math.Min(pages.PageBytes, length - start)));
         }
 
         return contents;
@@ -361,11 +391,11 @@ internal sealed class AltoFileSystem
     {
         for (int number = 0; number < chain.Count; number++)
         {
-            int start = Math.Max(0, number - 1) * AltoPages.PageBytes;
-            int count = number == 0 ? AltoPages.PageBytes : Math.Min(AltoPages.PageBytes, contents.Length - start);
+            int start = Math.Max(0, number - 1) * pages.PageBytes;
+            int count = number == 0 ? pages.PageBytes : Math.Min(pages.PageBytes, contents.Length - start);
             AltoLabel label = new(
-                number == chain.Count - 1 ? (ushort)0 : AltoPages.RealAddress(chain[number + 1]),
-                number == 0 ? (ushort)0 : AltoPages.RealAddress(chain[number - 1]),
+                number == chain.Count - 1 ? 0 : pages.RealAddress(chain[number + 1]),
+                number == 0 ? 0 : pages.RealAddress(chain[number - 1]),
                 (ushort)count,
                 (ushort)number,
                 id);
@@ -376,7 +406,7 @@ internal sealed class AltoFileSystem
 
         pages.SetWord(chain[0], LastPageWord, (ushort)chain[^1]);
         pages.SetWord(chain[0], LastPageWord + 1, (ushort)(chain.Count - 1));
-        pages.SetWord(chain[0], LastPageWord + 2, (ushort)(contents.Length % AltoPages.PageBytes));
+        pages.SetWord(chain[0], LastPageWord + 2, (ushort)(contents.Length % pages.PageBytes));
     }
 
     private static void SetLeader(AltoPages pages, int page, string name, uint now)
@@ -521,33 +551,59 @@ internal sealed class AltoFileSystem
             return $"It has no {DescriptorName} that reads.";
         }
 
-        if (descriptor.Length < TableWord * 2) { return $"Its {DescriptorName} is too short."; }
+        if (descriptor.Length < Math.Max(_pages.TableWord, DescriptorWords) * 2)
+        {
+            return $"Its {DescriptorName} is too short.";
+        }
+
         int disks = DescriptorWord(descriptor, DisksWord);
-        int tracks = DescriptorWord(descriptor, TracksWord);
         if (disks != 1) { return $"Its file system is on {disks} packs, and Retrocore reads one."; }
-        int count = tracks * AltoPages.CylinderPages;
+        ushort[] words = [.. Enumerable.Range(0, DescriptorWords).Select(word => DescriptorWord(descriptor, word))];
+        int count = _pages.CountOf(words, words[TableLengthWord] * 16);
         if (count == 0
             || count > _pages.Count
-            || DescriptorWord(descriptor, HeadsWord) != AltoPages.Heads
-            || DescriptorWord(descriptor, SectorsWord) != AltoPages.Sectors
-            || DescriptorWord(descriptor, TableLengthWord) * 16 < count
-            || descriptor.Length < (TableWord + ((count + 15) / 16)) * 2)
+            || descriptor.Length < (_pages.TableWord + ((count + 15) / 16)) * 2)
         {
             return $"Its {DescriptorName} is of another disk.";
         }
 
+        if (_pages.CanEndInTable) { count = EndOf(descriptor, count); }
         PageCount = count;
-        return null;
+        for (int index = 0; index < _files.Count; index++)
+        {
+            if (_files[index] is { Problem: null } file && file.Pages.Any(page => page >= count))
+            {
+                _files[index] = file with { Problem = "It has pages past the file system's end." };
+            }
+        }
+
+        // A change writes to both of these.
+        return _files.Find(file => file.Problem is not null && (file.Leader == DirectoryLeader || file.Name == descriptor.Name))?.Problem;
+    }
+
+    // Leaves out the last pages that the table has as used, though no file has them.
+    private int EndOf(AltoFile descriptor, int count)
+    {
+        HashSet<int> used = [.. _files.SelectMany(file => file.Pages)];
+        int least = count - 15;
+        while (count > least
+            && !used.Contains(count - 1)
+            && (DescriptorWord(descriptor, _pages.TableWord + ((count - 1) / 16)) & Bit(count - 1)) != 0)
+        {
+            count--;
+        }
+
+        return count;
     }
 
     private AltoFile Descriptor => _files.Find(file => MediaFileRules.Same(file.Name, DescriptorName))
         ?? throw new InvalidOperationException("The file system has no descriptor.");
 
     private ushort DescriptorWord(AltoFile descriptor, int word) =>
-        _pages.Word(descriptor.Pages[(word / AltoPages.PageWords) + 1], word % AltoPages.PageWords);
+        _pages.Word(descriptor.Pages[(word / _pages.PageWords) + 1], word % _pages.PageWords);
 
     private void SetDescriptorWord(AltoFile descriptor, int word, ushort value) =>
-        _pages.SetWord(descriptor.Pages[(word / AltoPages.PageWords) + 1], word % AltoPages.PageWords, value);
+        _pages.SetWord(descriptor.Pages[(word / _pages.PageWords) + 1], word % _pages.PageWords, value);
 
     // Takes the next serial number.
     private AltoFileId NextId()
@@ -582,7 +638,7 @@ internal sealed class AltoFileSystem
 
     private void Release(IReadOnlyList<int> pages)
     {
-        foreach (int page in pages) { _pages.SetLabel(page, new(0, 0, 0, 0, AltoFileId.Free)); }
+        foreach (int page in pages) { _pages.SetFree(page); }
         Mark(pages, used: false);
     }
 
@@ -591,12 +647,12 @@ internal sealed class AltoFileSystem
         AltoFile descriptor = Descriptor;
         foreach (int page in pages)
         {
-            int place = TableWord + (page / 16);
+            int place = _pages.TableWord + (page / 16);
             int word = DescriptorWord(descriptor, place);
             SetDescriptorWord(descriptor, place, (ushort)(used ? word | Bit(page) : word & ~Bit(page)));
         }
 
-        int free = Enumerable.Range(0, PageCount).Count(page => (DescriptorWord(descriptor, TableWord + (page / 16)) & Bit(page)) == 0);
+        int free = Enumerable.Range(0, PageCount).Count(page => (DescriptorWord(descriptor, _pages.TableWord + (page / 16)) & Bit(page)) == 0);
         SetDescriptorWord(descriptor, FreePagesWord, (ushort)free);
     }
 

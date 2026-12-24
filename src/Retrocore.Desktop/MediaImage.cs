@@ -15,14 +15,14 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest blank disk made is of 256 MB, and a 2MG image has a header too. A larger image isn't opened.
-    private const long Longest = (256 * 1024 * 1024) + 64;
+    // The largest images made are an Alto's T-300 pack, of 276 MB, and blank disks of 256 MB. A larger image isn't opened.
+    private const long Longest = 288 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
         ".2mg", ".a2r", ".adf", ".atr", ".atx", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
-        ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
+        ".dsk44", ".dsk80", ".dsk300", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
         ".tap", ".td0", ".uef", ".vdk", ".wav", ".woz", ".xfd"
     ];
 
@@ -162,7 +162,7 @@ internal sealed class MediaImage
         if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
         if (file.Length > Longest)
         {
-            throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
+            throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
         return Of(File.ReadAllBytes(path));

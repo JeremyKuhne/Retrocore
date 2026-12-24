@@ -481,18 +481,27 @@ internal sealed class MachineLibrary
     internal void RemoveDataFolder(string folder) => ChangeDataFolders(folders => folders.RemoveAll(Is(folder)));
 
     /// <summary>
-    ///  Makes a data folder the default one, where new machines go. The one that was stays listed.
+    ///  Makes a data folder the default one, where new machines go. The one that was stays listed, and both folders'
+    ///  libraries keep their names, which saved machines find their disks by.
     /// </summary>
     /// <param name="folder">The folder.</param>
-    /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
+    /// <exception cref="InvalidDataException">A library's file cannot be understood, so the default stays.</exception>
+    /// <exception cref="IOException">
+    ///  <c>locations.json</c>, or a library's file, cannot be read or written, so the default stays.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal void SetDefaultDataFolder(string folder) => ChangeDataFolders(folders =>
+    internal void SetDefaultDataFolder(string folder)
     {
-        for (int index = 0; index < folders.Count; index++)
+        MediaLibrary.KeepName(_places, DefaultDataFolder());
+        MediaLibrary.KeepName(_places, folder);
+        ChangeDataFolders(folders =>
         {
-            folders[index] = folders[index] with { IsDefault = Is(folder)(folders[index]) };
-        }
-    });
+            for (int index = 0; index < folders.Count; index++)
+            {
+                folders[index] = folders[index] with { IsDefault = Is(folder)(folders[index]) };
+            }
+        });
+    }
 
     private static Predicate<DataFolderLocation> Is(string folder) =>
         location => PathComparer.Equals(Path.GetFullPath(location.Path), Path.GetFullPath(folder));

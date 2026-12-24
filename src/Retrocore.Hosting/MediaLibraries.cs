@@ -315,8 +315,12 @@ internal static class MediaLibraries
                 Path.TrimEndingDirectorySeparator(folder),
                 LaunchMedia.PathComparison));
 
-    // A path with every link on its way followed, to it and its folders, or null when they cannot be read.
-    private static string? RealPath(string path)
+    /// <summary>
+    ///  Gets a path with every link on its way followed, to it and its folders.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path, or null when the links cannot be read.</returns>
+    internal static string? RealPath(string path)
     {
         try
         {

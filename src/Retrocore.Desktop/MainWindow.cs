@@ -25,7 +25,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The window: an activity bar on the left, a side pane that collapses, the machine's screen, and a status bar
-///  across the bottom, laid out as VS Code lays out its own, in its light or dark colours, and zoomed as it zooms.
+///  across the bottom, laid out as VS Code lays out its own, in its light or dark colours. The zoom in the
+///  settings sizes all of it but the screen.
 /// </summary>
 internal sealed class MainWindow : Window
 {

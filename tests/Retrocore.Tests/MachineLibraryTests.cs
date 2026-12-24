@@ -117,12 +117,15 @@ public sealed class MachineLibraryTests
         // The oldest's journal keeps a disk, so it waits and does not count: the eleventh lets none go, and the twelfth
         // lets the next oldest go.
         keeping.Add(ids[0]);
-        library.Create(new JsonObject
+        string tenth = Text(library.Create(new JsonObject
         {
             ["name"] = "Start 10",
             ["machine"] = "apple2-iiplus",
             ["recent"] = true,
-        });
+        })["id"]);
+
+        // The next is made within the clock's tick of it.
+        Directory.SetLastWriteTimeUtc(Path.Join(library.RecentFolder, tenth), DateTime.UtcNow.AddMinutes(-1));
 
         Assert.AreEqual(MachineLibrary.RecentCount + 1, Array(library.List([])["recent"]).Count);
         library.Create(new JsonObject
@@ -335,6 +338,40 @@ public sealed class MachineLibraryTests
         library.RemoveDataFolder(work);
         CollectionAssert.AreEqual(new[] { $"{standard} True" }, Listed());
         Assert.IsTrue(File.Exists(made), "the folder's machines stay");
+    }
+
+    /// <summary>
+    ///  A folder's library of disks keeps its name when another folder becomes the default one, so the machines that name
+    ///  it still find their disks, and the new default's never takes it.
+    /// </summary>
+    [TestMethod]
+    public void LibrariesKeepTheirNamesWhenTheDefaultChanges()
+    {
+        MachineLibrary library = new(Places);
+        string standard = Path.Join(_root, "Documents", "Retrocore", "Software");
+        string work = Path.Join(_root, "Work");
+        Directory.CreateDirectory(standard);
+        Directory.CreateDirectory(work);
+        string[] Named()
+        {
+            List<string> problems = [];
+            string[] named = [.. MediaLibrary.Find(Places, problems).Select(found => $"{found.Name} {found.Root}").Order(StringComparer.Ordinal)];
+            Assert.IsEmpty(problems);
+            return named;
+        }
+
+        library.AddDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}" }, Named());
+        library.SetDefaultDataFolder(work);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}" }, Named());
+
+        // One made in the new default later.
+        string later = Path.Join(work, "Software");
+        Directory.CreateDirectory(later);
+        CollectionAssert.AreEqual(new[] { $"Software {standard}", $"Work {later}" }, Named());
+
+        library.SetDefaultDataFolder(Path.Join(_root, "Documents", "Retrocore"));
+        CollectionAssert.AreEqual(new[] { $"Software {standard}", $"Work {later}" }, Named());
     }
 
     /// <summary>

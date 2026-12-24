@@ -327,6 +327,15 @@ public sealed class PrinterJobTests
         PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "gothic"]).Should().Be(2);
         PrintCommand.Run([raw, word, "--printer", "fx80"]).Should().Be(0);
 
+        string narrow = Path.Join(_folder, "n.txt");
+        File.WriteAllText(raw, new string('n', 90) + "\r");
+        PrintCommand.Run([raw, narrow, "--printer", "centronics779"]).Should().Be(0);
+        File.ReadAllText(narrow).TrimEnd().Should().Be(new string('N', 80));
+        PrintCommand.Run([raw, narrow, "--printer", "centronics779", "--density", "16.5"]).Should().Be(0);
+        File.ReadAllText(narrow).TrimEnd().Should().Be(new string('N', 90));
+        PrintCommand.Run([raw, narrow, "--printer", "centronics779", "--density", "17"]).Should().Be(2);
+        PrintCommand.Run([raw, narrow, "--printer", "centronics779", "--density", "pica"]).Should().Be(2);
+
         PrintCommand.Run([raw, Path.Join(_folder, "a.gif")]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--printer", "daisy"]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--layout"]).Should().Be(2);

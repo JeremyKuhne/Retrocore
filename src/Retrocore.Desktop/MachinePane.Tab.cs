@@ -296,7 +296,7 @@ internal sealed partial class MachinePane
         [
             .. choices.Where(choice => choice.Option is not ("sound" or "slot0")
                 && !IsCartridgeChoice(choice)
-                && (!choice.NeedsPrinter || MachineCatalog.HasPrinter(_session.Configuration))
+                && MachineCatalog.IsForPrinter(choice, _session.Configuration)
                 && !added.Any(entry => entry.Choice == choice))
         ];
 

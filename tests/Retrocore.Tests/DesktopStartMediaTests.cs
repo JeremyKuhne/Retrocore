@@ -200,6 +200,20 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.HasPrinter(printing).Should().BeFalse();
         printing.ContainsKey("printerSpeed").Should().BeFalse();
 
+        // A setting that one printer has stays only with that printer.
+        MachineChoice density = ti.Choices.Single(choice => choice.Option == "printerDensity");
+        MachineCatalog.IsForPrinter(density, printing).Should().BeFalse();
+        printing = MachineCatalog.WithSetting(printing, serialPrinter, "centronics779");
+        MachineCatalog.IsForPrinter(density, printing).Should().BeTrue();
+        printing = MachineCatalog.WithSetting(printing, density, 16.5);
+        printing["printerDensity"]?.GetValue<double>().Should().Be(16.5);
+        MachineCatalog.Value(density, printing).Should().Be(16.5);
+        MachineCatalog.WithSetting(printing, density, 10).ContainsKey("printerDensity").Should().BeFalse();
+        printing = MachineCatalog.WithSetting(printing, speed, "full");
+        printing = MachineCatalog.WithSetting(printing, serialPrinter, "mx80");
+        printing.ContainsKey("printerDensity").Should().BeFalse();
+        printing.ContainsKey("printerSpeed").Should().BeTrue();
+
         // The console's own 32K serves the card too.
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
         JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");

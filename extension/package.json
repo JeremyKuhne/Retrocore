@@ -3151,13 +3151,15 @@
                   "none",
                   "mx80",
                   "fx80",
-                  "fx850"
+                  "fx850",
+                  "centronics779"
                 ],
                 "enumDescriptions": [
                   "Nothing but a file, which takes what is printed as it is.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
-                  "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters."
+                  "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
+                  "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, in one size that printerDensity sets."
                 ],
                 "default": "none",
                 "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, or an IMSAI's LIF, and through a serial interface on a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF and the RS232 card come with it."
@@ -3187,6 +3189,13 @@
                 ],
                 "default": "flowing",
                 "description": "With printer: how the Word documents of its pages are laid out."
+              },
+              "printerDensity": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 16.5,
+                "default": 10,
+                "description": "With printer centronics779: how many characters it prints to the inch, by the knob at its rear. Lines are 8 inches long, 80 characters at 10 to the inch and 132 at 16.5; what goes past the end of one is lost."
               },
               "localTalk": {
                 "type": "string",

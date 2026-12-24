@@ -99,7 +99,7 @@ The original disks of Blue Max and Drol boot from their `.atx` images, and not f
 The printer, `P:`, is one on an 850 Interface Module's parallel port, always there and on: `LPRINT` and `LIST "P:"` go
 to the file that **Record** names, held until then. As through an 850, an end of line comes out as a carriage return with
 no line feed, a second one straight after it as a blank and another, and the OS's double width and sideways lines are
-refused. The launch's `printer` puts an Epson on the port ([Printers.md](Printers.md)). Each frame's command ends when
+refused. The launch's `printer` puts one on the port ([Printers.md](Printers.md)). Each frame's command ends when
 the printer has taken its characters, and gives error 139 if that takes 30 seconds.
 
 The 850's four serial ports, `R1:` to `R4:`, are there with the launch's `serialPorts`. **Record** names each one's file,

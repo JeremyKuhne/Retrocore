@@ -131,6 +131,16 @@ internal static class MachineCatalog
         new("As printed", "printed", "Every line of a Word document stays where it was printed"),
     ], "flowing") { NeedsPrinter = true };
 
+    private static readonly MachineChoice s_printerDensity = new("printerDensity", "Print density",
+    [
+        new("10 to the inch", 10, "80 characters on a line"),
+        new("12 to the inch", 12, "96 characters on a line"),
+        new("15 to the inch", 15, "120 characters on a line"),
+        new("16.5 to the inch", 16.5, "132 characters on a line, all that the printer holds"),
+    ], 10) { NeedsPrinter = true, OnlyPrinter = "centronics779" };
+
+    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerDensity];
+
     // What a machine's port can have at the end of its cable, and how that prints.
     private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
     private static readonly MachineChoice[] s_serialPrinting = Printing(
@@ -154,9 +164,9 @@ internal static class MachineCatalog
             new("Epson MX-80", "mx80", $"{port}; its pages go into a PDF, Word or text file"),
             new("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
             new("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),
+            new("Centronics 779", "centronics779", "The first TRS-80 Line Printer: capitals only, and no other modes"),
         ], "none"),
-        s_printerSpeed,
-        s_printerLayout,
+        .. s_printerSettings,
     ];
 
     // What the Macintosh's LocalTalk cable reaches, on its printer port too.
@@ -1520,12 +1530,13 @@ internal static class MachineCatalog
         // So does a printer the board that its port is on, and its own settings leave with it.
         if (choice.Option == "printer")
         {
-            if (Equals(value, objB: "none"))
+            changed["printer"] = Node(value);
+            foreach (MachineChoice setting in s_printerSettings)
             {
-                changed.Remove(s_printerSpeed.Option);
-                changed.Remove(s_printerLayout.Option);
+                if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }
             }
-            else
+
+            if (HasPrinter(changed))
             {
                 foreach (string board in s_printerBoards)
                 {
@@ -1584,6 +1595,7 @@ internal static class MachineCatalog
     {
         bool flag => JsonValue.Create(flag),
         int number => JsonValue.Create(number),
+        double real => JsonValue.Create(real),
         _ => JsonValue.Create(value.ToString() ?? ""),
     };
 
@@ -1641,6 +1653,17 @@ internal static class MachineCatalog
     /// <returns>True when it does.</returns>
     internal static bool HasPrinter(JsonObject configuration) => Text(configuration["printer"]) is not (null or "none");
 
+    /// <summary>
+    ///  Gets whether a setting matters with the printer that a launch configuration connects: one of a printer's own
+    ///  only with a printer that has it.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
+        !choice.NeedsPrinter
+            || (HasPrinter(configuration) && (choice.OnlyPrinter is null || choice.OnlyPrinter == Text(configuration["printer"])));
+
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>
         Text(configuration["machine"]) == "dragon"
@@ -1656,9 +1679,9 @@ internal static class MachineCatalog
     {
         if (value.TryGetValue(out bool flag)) { return flag; }
         if (value.TryGetValue(out int number)) { return number; }
-        if (value.TryGetValue(out double real) && real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue)
+        if (value.TryGetValue(out double real))
         {
-            return (int)real;
+            return real == Math.Floor(real) && real is >= int.MinValue and <= int.MaxValue ? (int)real : real;
         }
 
         return value.TryGetValue(out string? text) ? text : null;

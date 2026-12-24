@@ -9,13 +9,15 @@ port, is in the [Macintosh guide](Macintosh.md#printing).
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Centronics 779](#the-centronics-779), which Radio Shack sold as the first TRS-80 Line Printer | `centronics779` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
 and the TI-99/4A.
 
 Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Centronics 779
+is for plain text in capitals, as a TRS-80 Model I's owner had it in 1978.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -40,8 +42,8 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away.
 
-**The speed.** The printer takes the time that Epson's did, 80 characters a second and a fifth of a second for a line
-feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
+**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
+line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
 come.
 
 ## Word documents
@@ -67,12 +69,13 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850|centronics779] [--layout flowing|printed]
+    [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
 The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
-Model I needs. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
+Model I needs. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
 `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
 
 ## The machines
@@ -161,3 +164,26 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The Centronics 779
+
+Radio Shack sold it as the TRS-80 Line Printer, 26-1150 with a roll of paper and 26-1152 with a tractor. It is built from
+their operator's and service manuals, with the schematic in the second:
+
+- 64 characters of 5 by 7 dots, drawn again from the operator's manual's chart: capitals, digits and signs. Small letters
+  print as capitals.
+- No commands. A carriage return prints the line, a line feed moves the paper, and every other control code is ignored.
+- From 10 to 16.5 characters to the inch, by a knob at its rear: `printerDensity` in a launch, or **Print density** among
+  the machine's choices. The head goes 8 inches, 80 characters at 10 to the inch and 132 at 16.5, and what is left of a
+  line there is lost.
+- 60 characters a second at 10 to the inch and 100 at 16.5, 21 full lines a minute.
+
+Two of its ways surprise programs:
+
+- **Blank lines.** A carriage return with nothing before it does nothing, so `LPRINT` alone leaves no blank line, and
+  `LPRINT " "` does.
+- **The top of the page.** It has no form feed. Level II BASIC sends line feeds instead for `LPRINT CHR$(11)`, and for
+  `CHR$(12)`, by its own count of the lines on the page. Other computers' form feeds do nothing.
+
+The paper is 8.5 by 11 inches, with the first line half an inch from the top. The manuals don't say how large the pins are
+or how far apart, so they are as Epson's.

@@ -15,14 +15,14 @@ namespace Retrocore.Hosting;
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
 /// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
 /// <param name="Create">
-///  Creates one that no computer drives, which feeds the paper after a carriage return or not, and whose sheets go
-///  where they are told.
+///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
+///  told.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
     IReadOnlyList<PrinterFont> Fonts,
     Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
-    Func<bool, Action<PrintedSheet>, IPagePrinter> Create)
+    Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create)
 {
     /// <summary>
     ///  Gets the printers.
@@ -38,9 +38,23 @@ internal sealed record PrinterModel(
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines
             },
-            Mx80Printer.Create),
+            (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        new(
+            "centronics779",
+            Centronics779Printer.Fonts,
+            (port, switches) => new Centronics779Printer(
+                port.TicksPerSecond,
+                port.Device.Info.Controller,
+                port.Device.Id,
+                switches.Density)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet))
     ];
 
     /// <summary>
@@ -74,5 +88,5 @@ internal sealed record PrinterModel(
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines
         },
-        (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+        (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
 }

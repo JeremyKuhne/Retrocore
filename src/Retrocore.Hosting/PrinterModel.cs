@@ -5,6 +5,7 @@
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
+using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
 
 namespace Retrocore.Hosting;
 
@@ -13,16 +14,23 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Id">What the <c>printer</c> option calls it.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
-/// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
+/// <param name="Connect">
+///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface.
+/// </param>
 /// <param name="Create">
 ///  Creates one that no computer drives, which feeds the paper after a carriage return or not, and whose sheets go
 ///  where they are told.
 /// </param>
+/// <param name="ConnectSerial">
+///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
+///  is driven by what the text says; null for one without.
+/// </param>
 internal sealed record PrinterModel(
     string Id,
     IReadOnlyList<PrinterFont> Fonts,
-    Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
-    Func<bool, Action<PrintedSheet>, IPagePrinter> Create)
+    Func<ParallelPort, PrinterSwitches, IParallelPrinter>? Connect,
+    Func<bool, Action<PrintedSheet>, IPagePrinter> Create,
+    Func<long, string, PrinterSwitches, ISerialPrinter>? ConnectSerial = null)
 {
     /// <summary>
     ///  Gets the printers.
@@ -40,7 +48,9 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        Apple("imagewriter", ImageWriterModel.ImageWriter),
+        Apple("imagewriter2", ImageWriterModel.ImageWriter2)
     ];
 
     /// <summary>
@@ -75,4 +85,16 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (feedsAfterReturn, takeSheet) => FxPrinter.Create(model, feedsAfterReturn, takeSheet));
+
+    private static PrinterModel Apple(string id, ImageWriterModel model) => new(
+        id,
+        AppleImageWriter.Fonts(model),
+        Connect: null,
+        (feedsAfterReturn, takeSheet) => AppleImageWriter.Create(model, feedsAfterReturn, takeSheet),
+        (ticksPerSecond, controller, switches) => new AppleImageWriter(ticksPerSecond, model, controller: controller)
+        {
+            FeedsAfterReturn = switches.FeedsAfterReturn,
+            IsInstant = switches.IsInstant,
+            KeepsLines = switches.KeepsLines
+        });
 }

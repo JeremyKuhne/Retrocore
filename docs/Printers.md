@@ -1,20 +1,22 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, or to its serial port, and what it prints comes out as pages. The Macintosh's own printer, on its serial
-port, is in the [Macintosh guide](Macintosh.md#printing).
+parallel port, or to its serial port, and what it prints comes out as pages.
 
 | Printer | Option |
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
+| [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
-and the TI-99/4A.
+and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs them
+or an Epson.
 
-Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
+Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
@@ -23,7 +25,7 @@ Without a printer, the port writes the characters a program sends to a file as t
 
 | File | What it has |
 | --- | --- |
-| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. |
+| `.pdf` | The pages as they look on paper. The dots are where the print head put them, round and as large as its pins, and the text behind them can be searched and copied. A color ribbon's colors are there. |
 | `.docx` | A [Word document](#word-documents) to edit. |
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
@@ -40,14 +42,14 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away.
 
-**The speed.** The printer takes the time that Epson's did, 80 characters a second and a fifth of a second for a line
-feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
+**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a
+line feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
 come.
 
 ## Word documents
 
-The document has text, not a picture of it: the printer's modes become bold, italic, underlined, small, wide and tall
-text, in fonts with the printer's own characters that are stored in the file. A program that prints over what it has
+The document has text, not a picture of it: the printer's modes become bold, italic, underlined, small, wide, tall and
+colored text, in fonts with the printer's own characters that are stored in the file. A program that prints over what it has
 printed is understood: the same characters again are bold, `_` underlines, `-` or `/` strikes out, and an accent goes
 on its letter. Pictures are pictures, behind the text if there is some on them.
 
@@ -67,13 +69,16 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
-The output is a `.pdf`, `.docx` or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
+The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
+or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a
 Model I needs. The second form writes the printer's characters as a TrueType font. The FX printers' faces are `draft`,
-`roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
+`roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced. The ImageWriter's are `imagewriter` and
+`imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
+`iw2-nlq-ps`.
 
 ## The machines
 
@@ -91,10 +96,11 @@ return.
 | Atari ST family | The parallel port | the computer's |
 | Kaypro II and 4 | The parallel port | the computer's |
 | Apple IIgs | Port 1, the printer port | the computer's |
+| Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 
-A printer on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters wait in it, and
+An Epson on a serial port has a serial interface board, such as Epson made for them: 2K of characters wait in it, and
 its busy line stops the computer before it is full. Without the option, the port writes what is sent to a file as it
 comes.
 
@@ -107,7 +113,8 @@ What prints from each:
 - **Atari 8-bit.** `LPRINT` and `LIST "P:"`.
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
 - **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
-  `PRINT CHR$(27);"="` has the printer clear the bit.
+  `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it.
+- **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
 - **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
@@ -161,3 +168,41 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The ImageWriter
+
+Apple's first, from the *Apple ImageWriter User's Manual, Part I: Reference*:
+
+- Six pitches from 9 to 17 characters to the inch and two proportional ones, in double width, bold and underlined.
+- The characters of seven languages, drawn again from the manual's charts, and up to 175 that a program defines.
+- Line feeds in steps of 1/144 inch, up or down, forms with vertical tabs, up to 32 tabs, and a margin.
+- Pictures of 72 to 160 dots to the inch, as its pitches are.
+- 120 characters a second.
+
+The first line is half an inch from the top of the paper.
+
+## The ImageWriter II
+
+It has the ImageWriter's commands but for the forms with vertical tabs, and more, from the *Apple ImageWriter II
+Technical Reference Manual*:
+
+- Three qualities (`ESC a`): draft at 250 characters a second, which it starts with, correspondence at 180, whose
+  letters are the first ImageWriter's, and near letter quality at 45, in two passes. What draft or near letter quality
+  don't have, such as bold in draft, prints in correspondence quality.
+- **Color** (`ESC K`), from a ribbon with yellow, magenta, cyan and black, which mix to orange, green and purple. Text
+  and pictures are colored in the PDF, in the Word document and on the paper's window.
+- Superscripts, subscripts (`ESC x`, `ESC y`) and letters of half the height (`ESC w`).
+- MouseText (`ESC &`), the Apple II's symbols for drawing windows and menus, and Danish.
+- Forms of any length (`ESC H`), and skipping the perforation.
+- It says what it is when a program asks (`ESC ?`), by which the Macintosh's driver knows it.
+
+The first line is an inch from the top, as with the paper under its bail, and the Macintosh turns the paper back by
+about half an inch before it prints. From AppleSoft on an Apple IIgs, this prints in near letter quality and orange:
+
+```
+PR#1
+PRINT CHR$(27);"M";CHR$(27);"K4";"HELLO"
+```
+
+Its switches are as they left the factory. The sheet feeder, the 32K buffer and the AppleTalk card are left out, and so
+are the buttons on its panel.

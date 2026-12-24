@@ -32,10 +32,19 @@ public sealed class PrintedSheet(PaperFormat format)
     public IReadOnlyList<PrintedText> Text => _text;
 
     /// <summary>
+    ///  Gets whether anything on it is in another ink than black.
+    /// </summary>
+    public bool HasColor { get; private set; }
+
+    /// <summary>
     ///  Marks the sheet.
     /// </summary>
     /// <param name="strike">The pins that strike it.</param>
-    internal void Add(PrinterStrike strike) => _strikes.Add(strike);
+    internal void Add(PrinterStrike strike)
+    {
+        _strikes.Add(strike);
+        HasColor |= strike.Ink != PrinterInk.Black;
+    }
 
     /// <summary>
     ///  Says what strikes print.
@@ -65,6 +74,55 @@ public sealed class PrintedSheet(PaperFormat format)
         int stride = Stride(width);
         byte[] pixels = new byte[stride * height];
         foreach (PrinterStrike strike in strikes) { Stamp(pixels, stride, Format, strike, left, top); }
+        return pixels;
+    }
+
+    /// <summary>
+    ///  Draws the sheet in its colors.
+    /// </summary>
+    /// <returns>
+    ///  The rows from the top, each starting on a byte, two pixels a byte, the left one the high half: the
+    ///  <see cref="PrinterInk"/> that is there.
+    /// </returns>
+    public byte[] DrawInks() => DrawInks(_strikes, left: 0, top: 0, Format.Width, Format.Height);
+
+    /// <summary>
+    ///  Draws some of the dots in their colors, on a part of the sheet.
+    /// </summary>
+    /// <param name="strikes">The strikes to draw.</param>
+    /// <param name="left">The part's first column.</param>
+    /// <param name="top">Its first row.</param>
+    /// <param name="width">How many columns it has.</param>
+    /// <param name="height">How many rows it has.</param>
+    /// <returns>Its rows from the top, as <see cref="DrawInks()"/> gives the sheet's.</returns>
+    internal byte[] DrawInks(IReadOnlyCollection<PrinterStrike> strikes, int left, int top, int width, int height)
+    {
+        int stride = Stride(width);
+        int inkStride = (width + 1) / 2;
+        byte[] pixels = new byte[inkStride * height];
+        for (int kind = 0; kind < PrinterInks.Kinds; kind++)
+        {
+            PrinterInk ink = (PrinterInk)(1 << kind);
+            byte[] dots = Draw(strikes.Where(strike => (strike.Ink & ink) != 0), left, top, width, height);
+            for (int index = 0; index < dots.Length; index++)
+            {
+                if (dots[index] == 0)
+                {
+                    continue;
+                }
+
+                (int row, int start) = Math.DivRem(index, stride);
+                for (int bit = 0; bit < 8 && (8 * start) + bit < width; bit++)
+                {
+                    if ((dots[index] & (0x80 >> bit)) != 0)
+                    {
+                        int column = (8 * start) + bit;
+                        pixels[(row * inkStride) + (column >> 1)] |= (byte)((int)ink << ((column & 1) == 0 ? 4 : 0));
+                    }
+                }
+            }
+        }
+
         return pixels;
     }
 

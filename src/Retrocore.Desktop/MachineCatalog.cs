@@ -112,13 +112,6 @@ internal static class MachineCatalog
         [new("None", Value: false), new("1.4 MB", Value: true, "Above the first, where a hard disk could be fitted")],
         Default: false);
 
-    // The Macintosh's printer, on its printer port.
-    private static readonly MachineChoice s_macPrinter = new("imageWriter", "Printer",
-    [
-        new("None", Value: false, "Nothing on the printer port but its file or terminal"),
-        new("ImageWriter", Value: true, "On the printer port; its pages go into a PDF file"),
-    ], Default: false);
-
     private static readonly MachineChoice s_printerSpeed = new("printerSpeed", "Printer speed",
     [
         new("Its own", "real", "The computer waits while it prints"),
@@ -136,6 +129,27 @@ internal static class MachineCatalog
     private static readonly MachineChoice[] s_serialPrinting = Printing(
         "Nothing on the serial port but its file or terminal",
         "On the serial port, through a serial interface");
+
+    // Apple's printers, for the serial ports of its computers.
+    private static readonly ChoiceValue[] s_imageWriters =
+    [
+        new("ImageWriter", "imagewriter", "Apple's own; its pages go into a PDF, Word or text file"),
+        new("ImageWriter II", "imagewriter2", "Also with near letter quality, MouseText and a four-color ribbon"),
+    ];
+
+    private static readonly MachineChoice[] s_iigsPrinting =
+    [
+        s_serialPrinting[0] with { Values = [.. s_serialPrinting[0].Values, .. s_imageWriters] },
+        s_printerSpeed,
+        s_printerLayout,
+    ];
+
+    private static readonly MachineChoice[] s_macPrinting =
+    [
+        new("printer", "Printer", [new("None", "none", "Nothing on the printer port but its file or terminal"), .. s_imageWriters], "none"),
+        s_printerSpeed,
+        s_printerLayout,
+    ];
 
     private static readonly MachineChoice[] s_cardPrinting = Printing(
         "Nothing on the card's serial ports but their files",
@@ -885,33 +899,33 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_serialPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_serialPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac128k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "mac128k")), [s_macDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
-            Options(("machine", "mac512k")), [s_macDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "mac512k")), [s_macDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
             Options(("machine", "mac512k"), ("model", "512ke")),
-            [s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
-            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macse", "Macintosh SE",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
             Options(("machine", "macse")),
-            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macSEDrive, s_macPlusDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macsefdhd", "Macintosh SE FDHD", "The SE of 1989 with a SWIM and 1.4 MB floppy drives",
             Options(("machine", "macse"), ("model", "fdhd")),
-            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macFdhdUpperDrive, s_macFdhdDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("macclassic", "Macintosh Classic",
             "The 1990 model with a 1.4 MB floppy drive and, in Apple's own ROM, a startup disk",
             Options(("machine", "macse"), ("model", "classic")),
-            [s_macPlusRam, s_macFdhdDrive, s_macPrinter, s_macLocalTalk, s_macSound]),
+            [s_macPlusRam, s_macFdhdDrive, .. s_macPrinting, s_macLocalTalk, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),

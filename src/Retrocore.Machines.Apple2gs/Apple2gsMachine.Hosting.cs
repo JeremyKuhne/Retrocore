@@ -19,9 +19,11 @@ public sealed partial class Apple2gsMachine
     /// <summary>
     ///  Connects a printer to the printer port, before the machine starts.
     /// </summary>
-    /// <param name="printer">Its serial interface, made for the <see cref="Apple2gsClock.Rate"/>.</param>
+    /// <param name="printer">
+    ///  The printer, or the serial interface of one, made for the <see cref="Apple2gsClock.Rate"/>.
+    /// </param>
     /// <exception cref="InvalidOperationException">There is one already.</exception>
-    public void ConnectPrinter(Devices.SerialPrinterInterface printer)
+    public void ConnectPrinter(Devices.ISerialPrinter printer)
     {
         ArgumentNullException.ThrowIfNull(printer);
         Bus.MegaII.ConnectPrinter(printer);
@@ -94,7 +96,7 @@ public sealed partial class Apple2gsMachine
                     .. _cardDevices,
                     megaII.PrinterPort.Device,
                     megaII.ModemPort.Device,
-                    .. megaII.Printer is { } printer ? (IReadOnlyList<Devices.IDevice>)[printer.Port.Device] : []
+                    .. megaII.Printer is { } printer ? (IReadOnlyList<Devices.IDevice>)[printer.Device] : []
                 ];
             }
 

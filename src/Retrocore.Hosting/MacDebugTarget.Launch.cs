@@ -40,7 +40,7 @@ internal sealed partial class MacDebugTarget
     ///  and the SE's second internal one, which <c>upperDrive</c> or a third entry puts in, the Plus's or SE's SCSI
     ///  hard disks in <c>hardDisks</c>, by their IDs from 0, Apple's Hard Disk 20s on the external drive port of all
     ///  but the 128K in <c>hd20Disks</c>, in their order there, an ImageWriter on the printer port with
-    ///  <c>imageWriter</c>, or LocalTalk there with <c>localTalk</c>, <c>computer</c> or <c>network</c> for what its
+    ///  <c>printer</c>, <c>imagewriter</c> or <c>imagewriter2</c>, or LocalTalk there with <c>localTalk</c>, <c>computer</c> or <c>network</c> for what its
     ///  cable reaches, the clock chip's parameter RAM from the <c>parameterMemory</c> file, which keeps it between
     ///  sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and the <c>sound</c>,
     ///  <c>speaker</c> (the default) or <c>off</c>.
@@ -116,7 +116,12 @@ internal sealed partial class MacDebugTarget
         string?[] hd20Disks = args.ImagePaths("hd20Disks", "HD20.img");
         if (hd20Disks.Length != 0) { InsertHd20Disks(machine, hd20Disks); }
 
-        if (args.Bool("imageWriter") == true) { machine.Bus.ConnectImageWriter(); }
+        LaunchPrinter.ConnectApple(
+            PrinterArguments(args),
+            (long)MacintoshMachine.ClocksPerSecond,
+            "the printer port, SCC channel B",
+            machine.Bus.ConnectPrinter,
+            takesOthers: false);
 
         MacDebugTarget target = new(machine) { BuiltRom = built, _localTalkNetwork = localTalk };
         if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }

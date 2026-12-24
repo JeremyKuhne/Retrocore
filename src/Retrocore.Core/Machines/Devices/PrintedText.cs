@@ -31,4 +31,13 @@ public readonly record struct PrintedText(int Column, int Row, int Width, char C
         get => field == 0 ? Width : field;
         init;
     }
+
+    /// <summary>
+    ///  Gets the inks it is printed in: black unless another is set.
+    /// </summary>
+    public PrinterInk Ink
+    {
+        get => field == PrinterInk.None ? PrinterInk.Black : field;
+        init;
+    }
 }

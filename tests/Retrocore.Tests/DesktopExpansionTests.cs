@@ -115,14 +115,14 @@ public sealed class DesktopExpansionTests
     public void APrinterPortTakesOneThing()
     {
         using MachineSession session = Session("macplus");
-        Of("imageWriter").Unavailable.Should().BeNull();
+        Of("printer").Unavailable.Should().BeNull();
         Of("localTalk").Unavailable.Should().BeNull();
 
-        Set("imageWriter", value: true);
+        Set("printer", "imagewriter2");
         Of("localTalk").Unavailable.Should().Be("port in use");
-        Set("imageWriter", value: false);
+        Set("printer", "none");
         Set("localTalk", "computer");
-        Of("imageWriter").Unavailable.Should().Be("port in use");
+        Of("printer").Unavailable.Should().Be("port in use");
         Of("localTalk").Unavailable.Should().BeNull("it can change to the network's");
 
         Expansion Of(string option) => For(session).Single(expansion => expansion.Choice?.Option == option);

@@ -15,6 +15,7 @@ public class ImageWriterTests
 {
     private const char Escape = '\e';
     private const string Pica = "\eN";
+    private const int SheetSteps = 11 * 144;
 
     /// <summary>
     ///  Each pitch has its own number of dots in the 8-inch line, 8 to a character, and the characters are the same.
@@ -237,8 +238,8 @@ public class ImageWriterTests
                         .Should().Contain(column => column != 0, $"{(char)character} in language {language} has dots");
                 }
 
-                ushort[] accent = [.. ImageWriterFont.Columns((byte)'`', proportional, language, slashedZero: false)];
-                ushort[] american = [.. ImageWriterFont.Columns((byte)'`', proportional, 0, slashedZero: false)];
+                uint[] accent = [.. ImageWriterFont.Columns((byte)'`', proportional, language, slashedZero: false)];
+                uint[] american = [.. ImageWriterFont.Columns((byte)'`', proportional, 0, slashedZero: false)];
                 accent.SequenceEqual(american).Should().Be(language != 1);
             }
         }
@@ -320,7 +321,7 @@ public class ImageWriterTests
         printer.IsReady.Should().BeTrue();
         Send(printer, "\r.\f");
         Run(printer, TicksPerSecond);
-        ImageWriterPage page = new(PdfPages.Read(printer.Device.Held)[0]);
+        ImageWriterPage page = ImageWriterPage.Read(printer, 0);
         page.Row(24, 0).Should().BeEmpty("the last character didn't fit in the buffer, and the others were passed over");
     }
 
@@ -340,9 +341,9 @@ public class ImageWriterTests
         // Lines of 8 dots, each with a line feed: 1249 of them, which finish 19 sheets, the first after 17.
         Send(printer, "\eD \0\eL079\eV9999\u0001");
         printer.Advance(1);
-        printer.Device.Held.IsEmpty.Should().BeTrue();
+        printer.HeadPosition.Should().BeLessThan(SheetSteps);
         Run(printer, TicksPerSecond);
-        printer.Device.Held.IsEmpty.Should().BeFalse();
+        PdfPages.Read(printer.Device.TakeContents("PDF")).Should().HaveCount(3, "there were 30 seconds for it");
 
         // In hundredths of a second, up to when it takes a character after them.
         int TimeOf(string text)
@@ -371,12 +372,9 @@ public class ImageWriterTests
         const int TicksPerSecond = 100_000;
         ImageWriter printer = new(TicksPerSecond);
         Send(printer, $"{Pica}!\f\er\n\n\n\n\ef.\n\n\n\n\ev");
-        for (int tenths = 0; tenths < 200 && printer.Device.Held.IsEmpty; tenths++)
-        {
-            printer.Advance(TicksPerSecond / 10);
-        }
-
-        List<(string Paper, int Width, int Height, byte[] Dots)> pages = PdfPages.Read(printer.Device.Held);
+        Run(printer, TicksPerSecond);
+        printer.HeadPosition.Should().Be(SheetSteps / 22, "the first sheet is out, and the head at the next one's first line");
+        List<(string Paper, int Width, int Height, byte[] Dots)> pages = PdfPages.Read(printer.Device.TakeContents("PDF"));
         pages.Should().ContainSingle();
         (pages[0].Paper, pages[0].Width, pages[0].Height).Should().Be(("612 792", 3672, 4752));
 
@@ -384,7 +382,7 @@ public class ImageWriterTests
         ImageWriterPage.Read(printer, 0).Row(62 * 24, 5).Should().Be("...##", "four lines up is on the first sheet again");
         Send(printer, "!\f\f\n!\f");
         Run(printer, TicksPerSecond);
-        PdfPages.Read(printer.Device.Held).Should().HaveCount(4);
+        PdfPages.Read(printer.Device.TakeContents("PDF")).Should().HaveCount(4);
         ImageWriterPage.Read(printer, 1).Row(0, 0).Should().Be("...#");
         ImageWriterPage.Read(printer, 2).IsBlank.Should().BeTrue();
         ImageWriterPage.Read(printer, 3).Row(24, 0).Should().Be("...#");

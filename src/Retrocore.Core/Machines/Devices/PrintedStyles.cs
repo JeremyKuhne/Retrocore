@@ -49,5 +49,10 @@ public enum PrintedStyles
     /// <summary>
     ///  Twice as high, upward from the line.
     /// </summary>
-    Tall = 0x40
+    Tall = 0x40,
+
+    /// <summary>
+    ///  Half as high, in the middle of the line.
+    /// </summary>
+    Short = 0x80
 }

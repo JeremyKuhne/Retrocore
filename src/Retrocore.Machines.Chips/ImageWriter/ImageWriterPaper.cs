@@ -12,8 +12,9 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   The paper starts with its first sheet's top edge half an inch above the head's top wire: the three lines below the
-///   perforation that the manual has its pages of 60 lines start at, and where the Macintosh's pages expect it. The 8
-///   inches that the head prints on are in the middle of the paper's 8.5. A sheet is torn off, and goes into the file,
+///   perforation that the manual has its pages of 60 lines start at, and where the Macintosh's pages expect it. The
+///   ImageWriter II's starts an inch above, with its edge under the paper bail, as the <i>ImageWriter II Owner's Guide</i>
+///   has it loaded for tearing sheets off; the Macintosh first rolls it back by about half an inch. The 8 inches that the head prints on are in the middle of the paper's 8.5. A sheet is torn off, and goes into the file,
 ///   once it has passed the head and either something is printed on a later one or the printer is idle.
 ///  </para>
 ///  <para>
@@ -40,9 +41,15 @@ internal static class ImageWriterPaper
     internal const int Start = StepsPerInch / 2;
 
     /// <summary>
-    ///  How many parts the head's 8 inches have, for the places of dots: a whole number for each pitch's.
+    ///  How far down it the ImageWriter II's does.
     /// </summary>
-    internal const int LineLength = 576 * 340 * 107;
+    internal const int SecondStart = StepsPerInch;
+
+    /// <summary>
+    ///  How many parts the head's 8 inches have, for the places of dots: a whole number for each pitch's, and for a half
+    ///  and two thirds of one, which the ImageWriter II's near letter quality and draft are apart.
+    /// </summary>
+    internal const int LineLength = 6 * 576 * 340 * 107;
 
     /// <summary>
     ///  How many of the grid's columns the head's 8 inches have.

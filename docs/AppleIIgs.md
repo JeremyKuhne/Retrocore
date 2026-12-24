@@ -47,8 +47,6 @@ has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
-| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF file. The [Apple II's guide](Apple2.md) describes the card. |
-| `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "epson" }`, for slots 1 to 7. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
@@ -64,9 +62,9 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 ## Cards
 
 **Add Card** on an empty slot in the Retro Devices view, or **Add an Expansion** in the desktop app's machine pane, puts in a 16- or
-13-sector Disk II controller, a Mockingboard, a ProFile card, a Super Serial Card, with an ImageWriter on it or not, a
-Grappler+, or a [3.5 controller with Apple's firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and
-1440K disks too, and **Remove Card** takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in
+13-sector Disk II controller, a Mockingboard, a ProFile card or a [3.5 controller with Apple's
+firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and 1440K disks too, and **Remove Card**
+takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in
 slot 4 and the 3.5-inch drives' in slot 5, and the Control Panel's Slots setting chooses which of the two the firmware
 uses. A card that goes in, as at each launch that has it, sets its slot to Your Card, and one that comes out sets it
 back, but for slot 7, whose standard setting is Your Card. The firmware reads the settings only as the power comes on:
@@ -106,7 +104,7 @@ and sets its button with `pressed`.
   the source of the ROM names, such as `BlinkCount` at `$E1/0145` or, on ROM 01, `SettingBorder` at `$E1/02DC`, has that
   name, and an expression can use it.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
-  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts an Epson on port 1
+  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts an ImageWriter or an Epson on port 1
   ([Printers.md](Printers.md)). A 3.5 controller's drives are named by its slot, as
   `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
   3.5-inch disk that the machine ejects is kept for you to save.
@@ -304,5 +302,4 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and Apple's own printer on them: an ImageWriter
-  goes on a Super Serial Card instead, and the ImageWriter II isn't built.
+  port, copy-protected 3.5-inch disks as WOZ images, and MIDI on the serial ports.

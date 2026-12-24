@@ -10,7 +10,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface:
-///  its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>.
+///  its <c>printer</c> option, with <c>printerSpeed</c> and <c>printerLayout</c>. Apple's computers also take the
+///  ImageWriters, which have a serial interface of their own.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -18,10 +19,9 @@ internal static class LaunchPrinter
         "Its pages are held until Record names a file: PDF, Word, text or the characters as they were sent.";
 
     /// <summary>
-    ///  Gets the printers' names, for a message.
+    ///  Gets the names of all printers, for a message.
     /// </summary>
-    internal static string Ids =>
-        $"{string.Join(", ", PrinterModel.All.SkipLast(1).Select(model => model.Id))} or {PrinterModel.All[^1].Id}";
+    internal static string Ids => Names(PrinterModel.All);
 
     /// <summary>
     ///  Gets whether a launch asks for a printer.
@@ -55,26 +55,10 @@ internal static class LaunchPrinter
     /// <exception cref="ArgumentException">An option is invalid.</exception>
     internal static void Connect(JsonObject args, ParallelPort port, bool feedsAfterReturn = false)
     {
-        bool isInstant = (args.String("printerSpeed") ?? "real") switch
+        if (Find(args, model => model.Connect is not null, feedsAfterReturn) is ({ Connect: { } create }, var switches))
         {
-            "real" => false,
-            "full" => true,
-            _ => throw new ArgumentException("printerSpeed must be real or full.")
-        };
-
-        bool keepsLines = KeepsLines(args.String("printerLayout"))
-            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
-
-        string printer = args.String("printer") ?? "none";
-        if (printer == "none")
-        {
-            return;
+            port.Connect(create(port, switches));
         }
-
-        PrinterModel model = PrinterModel.Find(printer)
-            ?? throw new ArgumentException($"printer must be none, {Ids}.");
-
-        port.Connect(model.Connect(port, new(feedsAfterReturn, isInstant, keepsLines)));
     }
 
     /// <summary>
@@ -101,19 +85,83 @@ internal static class LaunchPrinter
     }
 
     /// <summary>
+    ///  Connects the printer that a launch asks for to an Apple computer's serial port, which an ImageWriter is made
+    ///  for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="ticksPerSecond">How fast the port's time passes.</param>
+    /// <param name="controller">What drives the port.</param>
+    /// <param name="connect">Connects the printer to the port.</param>
+    /// <param name="takesOthers">Whether the port also takes the other printers, through a serial interface.</param>
+    /// <exception cref="ArgumentException">An option is invalid.</exception>
+    internal static void ConnectApple(
+        JsonObject args,
+        long ticksPerSecond,
+        string controller,
+        Action<ISerialPrinter> connect,
+        bool takesOthers)
+    {
+        if (Find(args, model => takesOthers || model.ConnectSerial is not null) is not (var printer, var switches))
+        {
+            return;
+        }
+
+        if (printer.ConnectSerial is { } create)
+        {
+            connect(create(ticksPerSecond, controller, switches));
+        }
+        else if (printer.Connect is { } createParallel)
+        {
+            SerialPrinterInterface board = new(ticksPerSecond, controller);
+            board.Port.Connect(createParallel(board.Port, switches));
+            connect(board);
+        }
+    }
+
+    // Reads the options: the printer, of those that the port takes, or null without one, and how it is set up.
+    private static (PrinterModel Model, PrinterSwitches Switches)? Find(
+        JsonObject args,
+        Func<PrinterModel, bool> takes,
+        bool feedsAfterReturn = false)
+    {
+        bool isInstant = (args.String("printerSpeed") ?? "real") switch
+        {
+            "real" => false,
+            "full" => true,
+            _ => throw new ArgumentException("printerSpeed must be real or full.")
+        };
+
+        bool keepsLines = KeepsLines(args.String("printerLayout"))
+            ?? throw new ArgumentException("printerLayout must be flowing or printed.");
+
+        string printer = args.String("printer") ?? "none";
+        if (printer == "none")
+        {
+            return null;
+        }
+
+        return PrinterModel.Find(printer) is { } model && takes(model)
+            ? (model, new(feedsAfterReturn, isInstant, keepsLines))
+            : throw new ArgumentException($"printer must be none, {Names([.. PrinterModel.All.Where(takes)])}.");
+    }
+
+    private static string Names(IReadOnlyList<PrinterModel> models) =>
+        $"{string.Join(", ", models.SkipLast(1).Select(model => model.Id))} or {models[^1].Id}";
+
+    /// <summary>
     ///  Gets the printer's row among the hardware of a machine whose printer is on a serial port.
     /// </summary>
-    /// <param name="printer">The printer's serial interface, or null without one.</param>
+    /// <param name="printer">The printer, or the serial interface of one, or null without one.</param>
     /// <param name="where">Which port it is on, such as <c>the serial I/O port</c>.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow SerialRow(SerialPrinterInterface? printer, string where) => printer is null
+    internal static HardwareRow SerialRow(ISerialPrinter? printer, string where) => printer is null
         ? new("printer", "Printer", "none", $"The launch's printer option connects one to {where}.")
         : new(
             "printer",
             "Printer",
-            printer.Port.Device.Info.Name,
-            $"On {where}, through a serial interface. {PagesHeld}",
-            [printer.Port.Device.Id]);
+            printer.Device.Info.Name,
+            $"On {where}{(printer is SerialPrinterInterface ? ", through a serial interface" : "")}. {PagesHeld}",
+            [printer.Device.Id]);
 
     /// <summary>
     ///  Gets the printer's row among a machine's hardware.

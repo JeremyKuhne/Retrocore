@@ -49,9 +49,6 @@ internal static partial class WordDocument
     // How many of a font file's bytes are hidden.
     private const int HiddenBytes = 32;
 
-    // A character's space at 12 points, in tenths of an inch. Others are narrower or wider versions of that one.
-    private const int CharactersPerInch = 10;
-
     /// <summary>
     ///  Writes a document.
     /// </summary>
@@ -70,7 +67,7 @@ internal static partial class WordDocument
         using (ZipArchive package = new(file, ZipArchiveMode.Create, leaveOpen: true))
         {
             // The pictures are numbered as the text is written.
-            byte[] body = Part(writer => WriteBody(writer, layout, pictures, run => run.Face == usual ? null : fonts[run.Face].Family));
+            byte[] body = Part(writer => WriteBody(writer, layout, pictures, fonts, usual));
             Add(package, "[Content_Types].xml", Part(WriteContentTypes));
             Add(package, "_rels/.rels", Part(writer => WriteRelationships(writer, [("officeDocument", "word/document.xml")])));
             Add(package, "word/document.xml", body);
@@ -281,7 +278,8 @@ internal static partial class WordDocument
         XmlWriter writer,
         DocumentLayout layout,
         List<PrintedPicture> pictures,
-        Func<DocumentRun, string?> family)
+        IReadOnlyList<PrinterFont> fonts,
+        int usual)
     {
         PaperFormat format = layout.Format;
         Start(writer, "document");
@@ -289,7 +287,7 @@ internal static partial class WordDocument
         Start(writer, "body");
         foreach (DocumentParagraph paragraph in layout.Paragraphs)
         {
-            WriteParagraph(writer, layout, paragraph, pictures, family);
+            WriteParagraph(writer, layout, paragraph, pictures, fonts, usual);
         }
 
         Start(writer, "sectPr");
@@ -323,7 +321,8 @@ internal static partial class WordDocument
         DocumentLayout layout,
         DocumentParagraph paragraph,
         List<PrintedPicture> pictures,
-        Func<DocumentRun, string?> family)
+        IReadOnlyList<PrinterFont> fonts,
+        int usual)
     {
         PaperFormat format = layout.Format;
         Start(writer, "p");
@@ -395,7 +394,7 @@ internal static partial class WordDocument
 
         foreach (DocumentRun run in paragraph.Runs)
         {
-            WriteRun(writer, format, run, family(run));
+            WriteRun(writer, format, run, fonts[run.Face], isUsual: run.Face == usual);
         }
 
         writer.WriteEndElement();
@@ -406,21 +405,30 @@ internal static partial class WordDocument
 
     private static bool IsTall(DocumentRun run) => (run.Styles & PrintedStyles.Tall) != 0;
 
-    private static void WriteRun(XmlWriter writer, PaperFormat format, DocumentRun run, string? family)
+    private static void WriteRun(XmlWriter writer, PaperFormat format, DocumentRun run, PrinterFont font, bool isUsual)
     {
         Start(writer, "r");
         Start(writer, "rPr");
-        if (family is not null)
+        if (!isUsual)
         {
+            string family = font.Family;
             Element(writer, "rFonts", ("ascii", family), ("eastAsia", family), ("hAnsi", family), ("cs", family));
         }
 
         if ((run.Styles & PrintedStyles.Bold) != 0) { Element(writer, "b"); }
         if ((run.Styles & PrintedStyles.Italic) != 0) { Element(writer, "i"); }
         if ((run.Styles & PrintedStyles.Strikethrough) != 0) { Element(writer, "strike"); }
-        int percent = Scale(run.Width, 100 * CharactersPerInch, format.ColumnsPerInch) / (IsTall(run) ? 2 : 1);
+        if (run.Ink != PrinterInk.Black)
+        {
+            (byte red, byte green, byte blue) = PrinterInks.Color(run.Ink);
+            Element(writer, "color", ("val", $"{red:X2}{green:X2}{blue:X2}"));
+        }
+
+        // A character of another size is as much wider or narrower, and w has it as wide as it was printed.
+        int halfPoints = IsTall(run) ? 2 * HalfPoints : (run.Styles & PrintedStyles.Short) != 0 ? HalfPoints / 2 : HalfPoints;
+        int percent = (int)Math.Round(100.0 * run.Width * HalfPoints / (format.ColumnsPerInch * font.BlankWidth * halfPoints));
         if (percent is not (0 or 100)) { Element(writer, "w", ("val", Number(percent))); }
-        if (IsTall(run)) { Element(writer, "sz", ("val", Number(2 * HalfPoints))); }
+        if (halfPoints != HalfPoints) { Element(writer, "sz", ("val", Number(halfPoints))); }
         if ((run.Styles & PrintedStyles.Underline) != 0) { Element(writer, "u", ("val", "single")); }
         if ((run.Styles & PrintedStyles.Superscript) != 0) { Element(writer, "vertAlign", ("val", "superscript")); }
         else if ((run.Styles & PrintedStyles.Subscript) != 0) { Element(writer, "vertAlign", ("val", "subscript")); }

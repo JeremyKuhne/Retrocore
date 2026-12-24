@@ -562,8 +562,8 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>diskController</c> names CorComp's or Myarc's card, with four drives and its DSR ROM from one of
-    ///  MAME's sets for it; without the ROM, with one of the wrong size, with a disk too many or with another name, it
-    ///  is refused.
+    ///  MAME's sets for it, or without them the SDK's build; without either, with a ROM of the wrong size, with a disk too
+    ///  many or with another name, it is refused.
     /// </summary>
     /// <param name="name">The option's value.</param>
     /// <param name="set">The MAME set.</param>
@@ -593,9 +593,18 @@ public class Ti99DebugTargetTests
                 };
             }
 
-            Action launch = () => Ti99DebugTarget.Launch(Options());
-            launch.Should().Throw<ArgumentException>().WithMessage($"*needs its DSR ROM*{set}*");
+            using (Ti99DebugTarget built = Ti99DebugTarget.Launch(Options()))
+            {
+                byte[] build = name == "myarc" ? Ti99SdkModules.BuildMyarc() : Ti99SdkModules.BuildCorComp();
+                built.Machine.DiskController?.RomImage.Span.SequenceEqual(build).Should().BeTrue();
+            }
 
+            JsonObject dumps = Options();
+            dumps["roms"] = "dumps";
+            Action noRom = () => Ti99DebugTarget.Launch(dumps);
+            noRom.Should().Throw<ArgumentException>().WithMessage($"*needs its DSR ROM*{set}*");
+
+            Action launch = () => Ti99DebugTarget.Launch(Options());
             string setFolder = Directory.CreateDirectory(Path.Join(folder, set)).FullName;
             string[] files = [.. chips.Split(' ').Select(chip => Path.Join(setFolder, chip))];
             foreach (string file in files) { File.WriteAllBytes(file, new byte[chipSize]); }
@@ -620,6 +629,11 @@ public class Ti99DebugTargetTests
 
             File.WriteAllBytes(files[0], new byte[chipSize / 2]);
             launch.Should().Throw<ArgumentException>().WithMessage($"*{set}*not {files.Length * chipSize}*");
+            if (files.Length > 1)
+            {
+                File.Delete(files[0]);
+                launch.Should().Throw<ArgumentException>().WithMessage($"*{set}*has both of its chips*");
+            }
 
             JsonObject unknown = Options();
             unknown["diskController"] = "atronic";
@@ -654,8 +668,15 @@ public class Ti99DebugTargetTests
                 ["hardDisks"] = new JsonArray([.. disks.Select(path => (JsonNode?)path)])
             };
 
-            Action noRom = () => Ti99DebugTarget.Launch(Options(disk));
+            JsonObject dumps = Options(disk);
+            dumps["roms"] = "dumps";
+            Action noRom = () => Ti99DebugTarget.Launch(dumps);
             noRom.Should().Throw<ArgumentException>().WithMessage("*needs its DSR ROM*ti99_hfdc*");
+            using (Ti99DebugTarget built = Ti99DebugTarget.Launch(Options(disk)))
+            {
+                built.Machine.DiskController?.RomImage.Span.SequenceEqual(Ti99SdkModules.BuildHfdc()).Should().BeTrue();
+            }
+
             string setFolder = Directory.CreateDirectory(Path.Join(folder, "ti99_hfdc")).FullName;
             File.WriteAllBytes(Path.Join(setFolder, "hfdc_dsr.u34"), new byte[Ti99HfdcController.RomSize]);
 
@@ -834,7 +855,8 @@ public class Ti99DebugTargetTests
     ///  A launch's <c>speech</c> plugs in the Speech Synthesizer, with the expansion box behind it, and its speech ROMs
     ///  from MAME's <c>ti99_speech</c> set, which may be in <c>romDirectory</c>, its <c>ti99_speech</c> folder or
     ///  the <c>ti99_4a</c> folder; the first chip is the vocabulary's first 16 KB, and a chip of the wrong size or
-    ///  none is refused. The SDK's build of the console takes them from there too.
+    ///  only one is refused. The SDK's build of the console takes them from there too. Without them, the vocabulary is
+    ///  the SDK's build of it, unless the launch wants dumps.
     /// </summary>
     [TestMethod]
     public void TheSpeechSynthesizerTakesItsRoms()
@@ -842,6 +864,10 @@ public class Ti99DebugTargetTests
         string folder = RomFolder(subfolder: "ti99_4a");
         try
         {
+            Ti99DebugTarget.LoadSpeechRoms(folder, build: true).Should().Equal(Ti99SdkModules.BuildSpeech());
+            Action none = () => Ti99DebugTarget.LoadSpeechRoms(folder, build: false);
+            none.Should().Throw<ArgumentException>().WithMessage("*cd2325a.u2a is missing*");
+
             string set = Directory.CreateDirectory(Path.Join(folder, "ti99_speech")).FullName;
             byte[] first = new byte[Ti99SpeechSynthesizer.RomSize];
             first[0] = 0xAA;
@@ -872,16 +898,16 @@ public class Ti99DebugTargetTests
             });
 
             built.Machine.Speech.Should().NotBeNull("the folder's speech ROMs serve the SDK's console too");
-            byte[] vocabulary = Ti99DebugTarget.LoadSpeechRoms(folder);
+            byte[] vocabulary = Ti99DebugTarget.LoadSpeechRoms(folder, build: true);
             vocabulary.Should().HaveCount(2 * Ti99SpeechSynthesizer.RomSize);
             vocabulary[0].Should().Be(0xAA);
             vocabulary[Ti99SpeechSynthesizer.RomSize].Should().Be(0x55);
 
             File.Move(Path.Join(set, "cd2325a.u2a"), Path.Join(folder, "ti99_4a", "cd2325a.u2a"));
             File.Move(Path.Join(set, "cd2326a.u2b"), Path.Join(folder, "ti99_4a", "cd2326a.u2b"));
-            Ti99DebugTarget.LoadSpeechRoms(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            Ti99DebugTarget.LoadSpeechRoms(folder, build: true)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
             File.WriteAllBytes(Path.Join(folder, "ti99_4a", "cd2326a.u2b"), new byte[0x2000]);
-            Action wrongSize = () => Ti99DebugTarget.LoadSpeechRoms(folder);
+            Action wrongSize = () => Ti99DebugTarget.LoadSpeechRoms(folder, build: true);
             wrongSize.Should().Throw<ArgumentException>().WithMessage("*8192 bytes*");
             File.Delete(Path.Join(folder, "ti99_4a", "cd2326a.u2b"));
             Action missing = () => Ti99DebugTarget.Launch(new JsonObject

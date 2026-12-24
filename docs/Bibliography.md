@@ -31,6 +31,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TIDISKFN | Functional Specification for the 99/4 Disk Peripheral, version 3.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
+| CC9900 | 9900 Disk Controller Card reference manual | | CorComp | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/CorComp/corcomp%20floppy%20controller%20manual.pdf> |
+| MYDDCC1 | Disk Memory System manual, model DDCC-1 | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/myarc%20floppy%20disk%20card%20manual.pdf> |
+| MYHFDC | Hard and Floppy Disk Controller manual, 4th edition | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/MYARC%20HFDC%20Manual%204th%20edition.pdf> |
+| HDC9234 | HDC9234 Universal Disk Controller data sheet | | Standard Microsystems | <https://ftp.whtech.com/datasheets%20and%20manuals/Datasheets%20-%20Misc/SMC%20HDC9234.pdf> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | IKBD85 | Intelligent Keyboard (ikbd) Protocol | February 1985 | Atari | <https://archive.org/details/rearc_atari-st-e-tt-toolkit-b1-52-intelligent-keyboard-ikbd-protocol-1985-02-26> |
@@ -156,6 +160,10 @@ text, only M6502's is in the repository, as `m6502.asm`. The full method, with t
 conversion's log, [`docs/conversions/Basic.md`](conversions/Basic.md). A name is cited from a document only
 where the check found that the document gives that name for that thing:
 
+- **CC9900, MYDDCC1:** the scans' OCR text, for the ROMs of CorComp's and Myarc's disk controllers: the devices, the
+  disks' formats and, for CorComp's, the `CALL` statements, each found in the code.
+- **MYHFDC, HDC9234:** the manual's text and the data sheet's OCR text, for the ROM of Myarc's hard disk controller: the
+  CRU bits, the memory map, the data on a hard disk and the subprograms, and the controller's registers and commands.
 - **M6502:** the repository's `m6502.asm`. Each MACRO-10 overlay build was assembled on it, and a name is cited for a
   build where `m6502.asm` defines it and the overlay build gives it the same value as the native build. Where the
   overlay's definition is in a vendor's `.mac`, a matching value shows only that the overlay kept Microsoft's label on

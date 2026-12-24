@@ -1018,20 +1018,14 @@ internal sealed class MainWindow : Window
     private StackPanel SavedMachineSettings()
     {
         TextBlock note = Options.Note("");
-        ViewTree tree = new() { Flat = true };
-        FlatButton add = Options.Button(
-            "Add Folder...",
-            "Choose another folder to list machines from, such as one on a network drive or shared with another PC");
+        FolderList list = new("Folders of saved machines", "Add a folder of machines, such as one on a network drive");
 
-        add.Click += async (_, _) =>
-        {
-            if (await PickFolder("Choose a Folder of Saved Machines") is { } folder)
-            {
-                Change(library => library.AddDataFolder(folder));
-            }
-        };
+        list.Add = () => _ = AddFolder();
+        list.Open = folder => _ = OpenFolder(Path.Join(folder.Path, "Machines"));
+        list.Remove = folder => Change(library => library.RemoveDataFolder(folder.Path));
+        list.MakeDefault = _session.PicksDefaultFolder ? folder => Change(library => library.SetDefaultDataFolder(folder.Path)) : null;
 
-        StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, tree, add } };
+        StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
         Show();
         machines.AttachedToVisualTree += (_, _) => Show();
         return machines;
@@ -1039,39 +1033,31 @@ internal sealed class MainWindow : Window
         void Show()
         {
             if (!_session.KeepsMachines) { return; }
-            JsonObject list = _session.ListMachines();
-            JsonObject[] folders = [.. (list["dataFolders"] as JsonArray ?? []).OfType<JsonObject>()];
-            note.Text = list["locationsError"]?.GetValue<string>() is { } error
+            JsonObject machines = _session.ListMachines();
+            JsonObject[] folders = [.. (machines["dataFolders"] as JsonArray ?? []).OfType<JsonObject>()];
+            note.Text = machines["locationsError"]?.GetValue<string>() is { } error
                 ? $"Could not read the list of folders: {error}"
                 : folders.Length > 1
                     ? "The machines you save, with their disks and tapes. New ones go in the default folder."
                     : "The machines you save, with their disks and tapes, go in this folder.";
 
-            tree.Show([.. folders.Select(folder => Row(folder, only: folders.Length == 1))]);
+            list.Show([.. folders.Select(folder => Item(folder, only: folders.Length == 1))]);
         }
 
-        TreeNode Row(JsonObject folder, bool only)
+        static FolderItem Item(JsonObject folder, bool only)
         {
-            string path = folder["path"]?.GetValue<string>() ?? "";
             bool usual = folder["default"]?.GetValue<bool>() == true;
             bool missing = folder["missing"]?.GetValue<bool>() == true;
-            List<TreeAction> change = [];
-            if (!usual)
+            string? note = missing ? "unavailable" : usual && !only ? "default" : null;
+            return new FolderItem(folder["path"]?.GetValue<string>() ?? "", missing, usual, note);
+        }
+
+        async Task AddFolder()
+        {
+            if (await PickFolder("Choose a Folder of Saved Machines") is { } folder)
             {
-                if (_session.PicksDefaultFolder)
-                {
-                    change.Add(new(Icon: null, "Make Default", () => Change(library => library.SetDefaultDataFolder(path))));
-                }
-
-                change.Add(new(Icon: null, "Remove from List", () => Change(library => library.RemoveDataFolder(path))));
+                Change(library => library.AddDataFolder(folder));
             }
-
-            return FolderRow(
-                path,
-                missing ? "unavailable" : usual && !only ? "default" : null,
-                Path.Join(path, "Machines"),
-                missing,
-                change);
         }
 
         void Change(Action<MachineLibrary> change)
@@ -1094,14 +1080,14 @@ internal sealed class MainWindow : Window
     private StackPanel RomSettings()
     {
         TextBlock note = Options.Note("");
-        ViewTree tree = new() { Flat = true };
-        FlatButton add = Options.Button("Add Folder...", "Choose a folder of ROM files. Nothing is copied from it.");
-        add.Click += async (_, _) =>
-        {
-            if (await _machinePane.AddRomFolder()) { Show(); }
-        };
+        FolderList list = new("Folders of ROM files", "Add a folder of ROM files. Nothing is copied from it.");
 
-        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, tree, add } };
+        list.Add = () => _ = AddFolder();
+        list.Open = folder => _ = OpenFolder(folder.Path);
+        list.Remove = folder => Change(() => _session.RemoveRomFolder(folder.Path));
+        list.Move = (folder, by) => Change(() => _session.MoveRomFolder(folder.Path, by));
+
+        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
         Show();
 
         // Again each time the settings are shown, as New Machine can add a folder too.
@@ -1118,24 +1104,15 @@ internal sealed class MainWindow : Window
                 _ => "it looks for ROM files in these folders, in order, and uses the first that has them.",
             };
 
-            tree.Show([.. folders.Select((folder, index) => FolderRow(
-                folder,
-                Directory.Exists(folder) ? null : "unavailable",
-                folder,
-                missing: !Directory.Exists(folder),
-                Changes(folder, first: index == 0, last: index == folders.Count - 1)))]);
+            list.Show([.. folders.Select(folder => Directory.Exists(folder)
+                ? new FolderItem(folder)
+                : new FolderItem(folder, Missing: true, Note: "unavailable"))]);
         }
 
-        List<TreeAction> Changes(string folder, bool first, bool last)
+        async Task AddFolder()
         {
-            List<TreeAction> changes = [];
-            if (!first) { changes.Add(new(Icon: null, "Move Up", () => Move(folder, by: -1))); }
-            if (!last) { changes.Add(new(Icon: null, "Move Down", () => Move(folder, by: 1))); }
-            changes.Add(new(Icon: null, "Remove from List", () => Change(() => _session.RemoveRomFolder(folder))));
-            return changes;
+            if (await _machinePane.AddRomFolder()) { Show(); }
         }
-
-        void Move(string folder, int by) => Change(() => _session.MoveRomFolder(folder, by));
 
         void Change(Action change)
         {
@@ -1143,19 +1120,6 @@ internal sealed class MainWindow : Window
             Show();
         }
     }
-
-    // A folder in the settings: its name and place, with what can be done with it in its menu.
-    private TreeNode FolderRow(string path, string? description, string opens, bool missing, IReadOnlyList<TreeAction> change) => new()
-    {
-        Id = path,
-        Label = Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path,
-        Description = description,
-        Detail = Options.Shorten(path),
-        Icon = missing ? "warning" : "folder",
-        Tooltip = path,
-        ShowsActions = true,
-        Menu = [[new(Icon: null, "Open Folder", () => _ = OpenFolder(opens))], change],
-    };
 
     private async Task<string?> PickFolder(string title)
     {

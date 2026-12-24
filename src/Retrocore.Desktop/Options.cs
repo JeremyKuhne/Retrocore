@@ -109,22 +109,6 @@ internal static class Options
         return $"...{path[^(Longest - 3)..]}";
     }
 
-    /// <summary>
-    ///  Makes a button that stands under a section's text.
-    /// </summary>
-    /// <param name="label">Its label.</param>
-    /// <param name="tooltip">What it does.</param>
-    /// <returns>The button.</returns>
-    internal static FlatButton Button(string label, string tooltip)
-    {
-        FlatButton button = FlatButton.Text(label, primary: false, tooltip);
-        button.MinWidth = 0;
-        button.Focusable = true;
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.Margin = new Thickness(20, 4, 12, 4);
-        return button;
-    }
-
     private static TextBlock Small(string text, Thickness margin, double width) => new TextBlock
     {
         Text = text,

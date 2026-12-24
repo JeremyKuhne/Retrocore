@@ -161,9 +161,10 @@ There are no cards in its VME slot and no 68881 in its socket, so both answer wi
 
 ## Disks and ports
 
-The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, which pack them, as well as DMK and IMD.
-A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, unless a
-[printer](Printers.md) is connected, and the serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
+The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, which pack them, as well as DMK and IMD,
+and read A2R and SCP flux captures. A changed disk saves to its image. The printer, serial and MIDI ports write what the
+machine sends to a file, unless a [printer](Printers.md) is connected, and the serial ports and MIDI IN take what the
+host sends ([Devices](Devices.md)).
 
 An `.stx` image, which the Pasti tools make of a copy-protected disk, has what the protection looks at: where each
 sector is on its track, ID fields with no data, bits that read at random, sectors that take longer or shorter to read,

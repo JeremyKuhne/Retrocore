@@ -149,7 +149,15 @@ public sealed class ScpImage
         }
 
         ScpImage scp = new(image);
-        for (int entry = 0; entry < TableEntries; entry++) { scp.Check(entry); }
+        long flux = 0;
+        for (int entry = 0; entry < TableEntries; entry++) { flux += scp.Check(entry); }
+
+        // Tracks that share their data would make a small image take more memory than there is.
+        if (flux > image.Length)
+        {
+            throw new InvalidDataException("The SCP image's tracks have more data than it holds, so it is damaged.");
+        }
+
         return scp;
     }
 
@@ -176,8 +184,10 @@ public sealed class ScpImage
                 }
             }
 
+            double duration = (double)Field(entry, 0, 0) * BaseTickNanoseconds / TickNanoseconds;
             yield return new(entry / 2, entry % 2, TickNanoseconds, () => Intervals(track))
             {
+                RevolutionTicks = duration > 0 ? duration : null,
                 IndexTicks = index,
                 IsLoop = Revolutions == 1,
             };
@@ -216,21 +226,27 @@ public sealed class ScpImage
     private uint Field(int entry, int revolution, int field) =>
         BinaryPrimitives.ReadUInt32LittleEndian(_image.AsSpan((int)Offset(entry) + 4 + (revolution * 12) + (field * 4)));
 
-    private void Check(int entry)
+    // Checks that a track is in the image, and gets the length of its flux.
+    private long Check(int entry)
     {
         long offset = Offset(entry);
-        if (offset == 0) { return; }
+        if (offset == 0) { return 0; }
         if (offset + 4 + (Revolutions * 12L) > _image.Length || !_image.AsSpan((int)offset).StartsWith("TRK"u8))
         {
             throw new InvalidDataException($"The SCP image has no track where its table puts entry {entry}, so it is damaged or cut short.");
         }
 
+        long flux = 0;
         for (int revolution = 0; revolution < Revolutions; revolution++)
         {
-            if (offset + Field(entry, revolution, 2) + (Field(entry, revolution, 1) * 2L) > _image.Length)
+            long length = Field(entry, revolution, 1) * 2L;
+            flux += length;
+            if (offset + Field(entry, revolution, 2) + length > _image.Length)
             {
                 throw new InvalidDataException($"The SCP image's track at entry {entry} runs past its end, so it is cut short.");
             }
         }
+
+        return flux;
     }
 }

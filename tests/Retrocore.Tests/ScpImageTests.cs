@@ -74,13 +74,23 @@ public class ScpImageTests
     [DataRow(2)]
     public void ReadsAFieldAcrossTheIndex(int revolutions)
     {
-        // The index is in the middle of the fifth sector or so.
+        // The index is in the middle of the fifth sector or so, a cell after a transition: the next time counts from the
+        // one before the index, but the first is from the index itself, as nothing before it was read.
         List<byte> cells = Fm(0, 0).Cells;
         int middle = cells.Count / 2;
-        while (cells[middle - 1] == 0) { middle++; }
+        while (cells[middle - 1] != 0 || cells[middle - 2] == 0) { middle++; }
         List<byte> turned = [.. cells[middle..], .. cells[..middle]];
+        int[] first = Intervals(turned, FmCellTicks, 1);
+        int[] next = [first[0] + FmCellTicks, .. first[1..]];
+        byte[] image = Image(FromIndex, heads: 0, diskType: 0x80, revolutions, (0, revolutions == 1 ? [first] : [first, next]));
 
-        FloppyDisk disk = FluxImage.Decode(Scp(revolutions, (0, (turned, FmCellTicks))), "SCP").Disk;
+        // Every revolution takes as long.
+        for (int revolution = 0; revolution < revolutions; revolution++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(Header + 4 + (revolution * 12)), (uint)(turned.Count * FmCellTicks * TickNanoseconds / 25));
+        }
+
+        FloppyDisk disk = FluxImage.Decode(image, "SCP").Disk;
 
         disk.Track(0, 0).Select(sector => (int)sector.Sector).Should().BeEquivalentTo(Enumerable.Range(0, 10));
         disk.Track(0, 0).Should().AllSatisfy(sector => sector.CrcError.Should().BeFalse());
@@ -176,6 +186,11 @@ public class ScpImageTests
 
         // A table entry past the image, after a good one.
         Refuse(With(0x10 + 7, 0x7F), "*entry 1*");
+
+        // Two tracks that share one's data.
+        byte[] shared = With(0x10 + 4, image[0x10]);
+        shared[0x10 + 5] = image[0x10 + 1];
+        Refuse(shared, "*more data than it holds*");
 
         byte[] With(int offset, byte value)
         {

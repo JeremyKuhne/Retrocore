@@ -16,11 +16,6 @@ namespace Retrocore.Media.Floppy;
 public static class FluxImage
 {
     /// <summary>
-    ///  Gets the formats' extensions, without dots.
-    /// </summary>
-    public static IReadOnlyList<string> Extensions { get; } = ["a2r", "scp"];
-
-    /// <summary>
     ///  Gets whether a format, by its name, is one of flux.
     /// </summary>
     /// <param name="format">The name, such as <c>SCP</c>.</param>

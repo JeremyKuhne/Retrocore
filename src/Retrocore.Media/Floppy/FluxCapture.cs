@@ -11,23 +11,25 @@ namespace Retrocore.Media.Floppy;
 /// <param name="Side">The side, 0 or 1.</param>
 /// <param name="TickNanoseconds">The length of a tick in nanoseconds.</param>
 /// <param name="Intervals">
-///  Reads the ticks from each flux transition to the next, the first from the capture's start. A disk's captures can take
-///  hundreds of megabytes, so each is read when its track is decoded.
+///  Reads the ticks from each flux transition to the next, the first from the capture's start. An image can leave
+///  them in its bytes until the track is decoded, as a disk's can take hundreds of megabytes.
 /// </param>
 internal sealed record FluxCapture(int Cylinder, int Side, double TickNanoseconds, Func<int[]> Intervals)
 {
     /// <summary>
-    ///  Gets the ticks that a revolution takes, as the image gives it, or null when only the index times do.
+    ///  Gets the ticks that a revolution takes, as the image gives it, or null when it does not.
     /// </summary>
     public double? RevolutionTicks { get; init; }
 
     /// <summary>
-    ///  Gets the times of the index pulses after the capture's start, in ticks; empty when the image has none.
+    ///  Gets the times of the index pulses from the capture's start, in ticks; empty when the image does not say.
+    ///  One at 0 is a capture that starts at the index.
     /// </summary>
     public IReadOnlyList<double> IndexTicks { get; init; } = [];
 
     /// <summary>
-    ///  Gets whether the capture is one revolution that loops on itself, so a field can go across its end.
+    ///  Gets whether the capture is one revolution that loops on itself, so a field can go across its end. What
+    ///  <see cref="RevolutionTicks"/> has past the last transition is the start of the first interval's next pass.
     /// </summary>
     public bool IsLoop { get; init; }
 }

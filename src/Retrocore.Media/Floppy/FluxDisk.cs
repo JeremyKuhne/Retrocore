@@ -11,16 +11,17 @@ namespace Retrocore.Media.Floppy;
 /// <remarks>
 ///  <para>
 ///   Each track's captures are decoded in FM at 4 and 2 microsecond cells and MFM at 2 and 1, which cover 5¼- and
-///   8-inch disks in both densities and high-density disks in MFM. A drive that turns at 360 rpm, as a 1.2 MB one does,
-///   reads the cells of a disk recorded at 300 in 5/6 of their time, so its captures are decoded at those too. A track's sectors are its revolutions' together:
-///   a sector is one copy a revolution read, matched to the others by its ID and its place on the track; the first
-///   copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, the first read on a
-///   tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field followed,
-///   is left out and counted (<see cref="FluxTrack"/>).
+///   8-inch disks in both densities and high-density disks in MFM. A drive that turns at 360 rpm, as a 1.2 MB one
+///   does, reads the cells of a disk recorded at 300 in 5/6 of their time, so its captures are decoded at those too.
+///   Of the passes in one density, the one that reads the most sectors is kept. A track's sectors are its revolutions'
+///   together: a sector is one copy a revolution read, matched to the others by its ID and its place on the track; the
+///   first copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, the first read
+///   on a tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field
+///   followed, is left out and counted (<see cref="FluxTrack"/>).
 ///  </para>
 ///  <para>
-///   A drive of 80 tracks passes each track of a 40-track disk twice, so the disk's track 1 is where it reads its own
-///   track 2. A disk whose ID fields say so is read as one of 40 tracks, from every other track of the drive.
+///   A drive of 80 tracks steps twice for each track of a 40-track disk, so the disk's track 1 is where it reads its
+///   own track 2. A disk whose ID fields say so is read as one of 40 tracks, from every other track of the drive.
 ///  </para>
 /// </remarks>
 internal static class FluxDisk
@@ -169,7 +170,7 @@ internal static class FluxDisk
             // A loop is one revolution, so it is read twice over, and a field across the loop's seam is read whole.
             bool loops = capture.IsLoop;
             int[] intervals = capture.Intervals();
-            if (loops) { intervals = [.. intervals, .. intervals]; }
+            if (loops) { intervals = Loop(intervals, capture.RevolutionTicks); }
             double given = GivenRevolution(capture, tick) ?? nominalRevolution;
             List<FluxSector> found = Read(intervals, tick, given < FastRevolution ? s_fastPasses : s_passes);
             double revolution = loops && capture.RevolutionTicks is { } loop ? loop * tick : Revolution(found) ?? given;
@@ -196,6 +197,20 @@ internal static class FluxDisk
         }
 
         return sectors;
+    }
+
+    // A revolution's intervals twice over. The time from the last transition to the revolution's end goes before the first
+    // transition of the second, which is measured from its start.
+    private static int[] Loop(int[] intervals, double? revolution)
+    {
+        int[] twice = [.. intervals, .. intervals];
+        double rest = (revolution ?? 0) - intervals.Sum(interval => (double)interval);
+        if (intervals.Length != 0 && rest > 0)
+        {
+            twice[intervals.Length] = (int)Math.Min(twice[intervals.Length] + rest, int.MaxValue);
+        }
+
+        return twice;
     }
 
     // The sectors of the pass that reads each density best: another pass, at cells near those, can misread the same marks.
@@ -259,7 +274,8 @@ internal static class FluxDisk
         : capture.IndexTicks is [double first, double second, ..] && second > first ? (second - first) * tick : null;
 
     // Where the index is in the first capture of a track, in revolutions, so the track's sectors are in order from it: its
-    // first index time, or 0 for a capture with none, which starts at the index.
+    // first index time, or 0 for a capture with none, which is taken to start there: a hard-sectored disk's, or one whose
+    // image does not say where it starts.
     private static double Index(FluxCapture capture, double revolution, double tick) =>
         capture.IndexTicks.Count != 0 ? Wrap(capture.IndexTicks[0] * tick / revolution) : 0;
 

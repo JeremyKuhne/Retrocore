@@ -26,7 +26,7 @@ internal static class FluxFixtures
     internal const int MfmCellTicks = 16;
 
     /// <summary>
-    ///  Makes a sector of 256 bytes that no other has.
+    ///  Makes a sector of 256 bytes, which differ from those of its neighbors on the disk.
     /// </summary>
     /// <param name="track">The track.</param>
     /// <param name="side">The side.</param>
@@ -34,7 +34,7 @@ internal static class FluxFixtures
     /// <param name="mark">The data mark.</param>
     /// <returns>The sector.</returns>
     internal static Sector Filled(byte track, byte side, byte number, byte mark = 0xFB) =>
-        (track, side, number, mark, [.. Enumerable.Range(0, 256).Select(index => (byte)((index * 7) + number + track))], false, false);
+        (track, side, number, mark, [.. Enumerable.Range(0, 256).Select(index => (byte)((index * 7) + number + (track * 31) + (side * 101)))], false, false);
 
     /// <summary>
     ///  Makes the cells of an FM track, as the FD1771 formats one: gaps of <c>$FF</c>, six <c>$00</c>s before each mark,

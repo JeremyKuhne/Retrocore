@@ -251,9 +251,8 @@ internal static class StartFile
         }
     }
 
-    // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh:
-    // Devices, "The Driver Descriptor Record"), or it is one HFS volume, whose master directory block, block 2, begins
-    // with BD (Inside Macintosh: Files, "Master Directory Blocks").
+    // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh,
+    // Volume V), or it is one HFS volume, whose master directory block, block 2, begins with BD (Volume IV).
     private static bool IsMacDisk(ReadOnlySpan<byte> image) =>
         image.StartsWith("ER"u8) || (image.Length > 1026 && image[1024..].StartsWith("BD"u8));
 

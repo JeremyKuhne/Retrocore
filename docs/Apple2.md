@@ -248,7 +248,8 @@ differs from 3.2 in these ways:
   them, so `E` does nothing more there, nor with `*`.
 - `D` and `R` do nothing with `S` on every printer, also on the NEC and the ProWriter, where the guide allows them. `M` does
   nothing with `e`.
-- On an Apple II or II Plus, which has no double hi-res screen, `e` prints the usual one.
+- On an Apple II or II Plus, which has no double hi-res screen, `e` prints the usual one for BASIC. For Pascal and CP/M the
+  firmware takes the machine to be a IIe, so there `e` and `8S` print each byte of the screen twice.
 - BASIC's commas past column 40 go to the next column, where the original drops them.
 - A line that ends by itself starts the next without a stray space, and the left margin follows a picture at once.
 - The carriage return and line feed that end a line have bit 7 clear, also after `H`.

@@ -1586,7 +1586,7 @@
     btst #0,[InstalledItem::FLAGS + 1,a5] ; <ItemFlag::USES_GEM>
     beq TestFlags
     movea.l d7,a0
-    adda.l #ProgramDialog::GEM * ScreenObject::SIZE + ScreenObject::STATE,a0
+    adda.l #ProgramDialog::USES_GEM * ScreenObject::SIZE + ScreenObject::STATE,a0
     move.w #1,[a0]
     bra DoFindDesktopWindow2
     TestFlags:
@@ -1668,13 +1668,13 @@
     CallGem GetDialogText
     adda.w #10,a7
     move.w #3,[a7]
-    move.w #ProgramDialog::GEM,-[a7]
+    move.w #ProgramDialog::USES_GEM,-[a7]
     move.l d7,-[a7]
     CallGem FindSelected, FindSelected2
     addq.l #6,a7
     move.w d0,[Frame::CHOICE,a6]
 
-    ; The buttons give the flags. <ProgramDialog::GEM>, the first, also gives the mode `1` for the start with the
+    ; The buttons give the flags. <ProgramDialog::USES_GEM>, the first, also gives the mode `1` for the start with the
     ; system.
     move.b #'0',[Frame::MODE,a6]
     move.w [Frame::CHOICE,a6],d0
@@ -1701,7 +1701,7 @@
     ClearState:
     movea.l d7,a0
     move.w [Frame::CHOICE,a6],d1
-    add.w #ProgramDialog::GEM,d1
+    add.w #ProgramDialog::USES_GEM,d1
     muls #ScreenObject::SIZE,d1
     adda.l d1,a0
     adda.l #ScreenObject::STATE,a0

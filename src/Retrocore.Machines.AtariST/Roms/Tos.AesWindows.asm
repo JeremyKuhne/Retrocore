@@ -96,17 +96,24 @@
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7
 .endproc
 
-;; Makes the record of a new window. Its name, its information line and its rectangles aren't set.
+;; Makes the record of a new window. Its name, its information line and its rectangles aren't set. From TOS 2.05 on, it
+;; also gets the colors that `TopWindowColors` and `LowWindowColors` have now.
 ;; In: a7 = the stack, with the return address, the <ProcessRecord> of its program, and the window and its parts,
 ;;   <WindowPart>, two words
 ;; Uses: d0-d2, a0-a2
 .proc StartWindowRecord
     .enum Frame
+        LOCALS = -2
+        PART = -2
         PROCESS = 8
         WINDOW = $C
         PARTS = $E
     .endenum
+    .if TOS_VERSION >= $200
+    link a6,#Frame::LOCALS
+    .else
     link a6,#0
+    .endif
     movem.l d7/a5,-[a7]
     move.w [Frame::WINDOW,a6],d0
     muls #WindowRecord::SIZE,d0
@@ -122,6 +129,31 @@
     moveq #-1,d0
     move.w d0,[WindowRecord::SLIDER_HEIGHT,a5]
     move.w d0,[WindowRecord::SLIDER_WIDTH,a5]
+    .if TOS_VERSION >= $200
+    clr.w [Frame::PART,a6]
+    bra TestPart
+    NextPart:
+    movea.l a5,a0
+    movea.w [Frame::PART,a6],a1
+    adda.l a1,a1
+    adda.l a1,a0
+    movea.w [Frame::PART,a6],a1
+    adda.l a1,a1
+    adda.l #TopWindowColors,a1
+    move.w [a1],[WindowRecord::TOP_COLORS,a0]
+    movea.l a5,a0
+    movea.w [Frame::PART,a6],a1
+    adda.l a1,a1
+    adda.l a1,a0
+    movea.w [Frame::PART,a6],a1
+    adda.l a1,a1
+    adda.l #LowWindowColors,a1
+    move.w [a1],[WindowRecord::LOW_COLORS,a0]
+    addq.w #1,[Frame::PART,a6]
+    TestPart:
+    cmpi.w #BORDER_OBJECTS,[Frame::PART,a6]
+    blt NextPart
+    .endif
     ReturnGem SAVED_A5
 .endproc
 
@@ -233,6 +265,56 @@
     ReturnGem 0
 .endproc
 
+.if TOS_VERSION >= $200
+;; Gives an object of <BorderObjects> the color that a window has for it. Only objects of the kind
+;; <ObjectKind::BOXED_TEXT> have their own word for it; the others keep the character that is with it.
+;; In: a7 = the stack, with the return address; the object, a word, <WindowObject>; the address of the <WindowRecord>;
+;;   and 1 when the window is on top, or else 0, a word
+;; Uses: d0-d1, a0
+.proc ColorBorder
+    .enum Frame
+        OBJECT = 8
+        RECORD = $A
+        IS_TOP = $E
+    .endenum
+    ; D7: the color. A5: the address of the object.
+    link a6,#0
+    movem.l d6-d7/a5,-[a7]
+    tst.w [Frame::IS_TOP,a6]
+    beq TakeLow
+    movea.w [Frame::OBJECT,a6],a0
+    adda.l a0,a0
+    adda.l [Frame::RECORD,a6],a0
+    move.w [WindowRecord::TOP_COLORS,a0],d7
+    bra SetColor
+    TakeLow:
+    movea.w [Frame::OBJECT,a6],a0
+    adda.l a0,a0
+    adda.l [Frame::RECORD,a6],a0
+    move.w [WindowRecord::LOW_COLORS,a0],d7
+    SetColor:
+    move.w [Frame::OBJECT,a6],d0
+    muls #ScreenObject::SIZE,d0
+    movea.l d0,a5
+    adda.l #BorderObjects,a5
+    cmpi.w #ObjectKind::BOXED_TEXT,[ScreenObject::KIND,a5]
+    bne IsBox
+    movea.l [ScreenObject::DETAILS,a5],a0
+    move.w d7,[EditedText::COLOR,a0]
+    bra Return
+    IsBox:
+    move.l [ScreenObject::DETAILS,a5],d0
+    and.l #$FFFF0000,d0
+    move.w d7,d1
+    ext.l d1
+    and.l #$FFFF,d1
+    or.l d1,d0
+    move.l d0,[ScreenObject::DETAILS,a5]
+    Return:
+    ReturnGem SAVED_D7 | SAVED_A5
+.endproc
+.endif
+
 ;; Puts an object with nothing in it into <BorderObjects>.
 ;; In: a7 = the stack, with the return address, the object that is to contain it and the object, two words,
 ;;   <WindowObject>, and its rectangle
@@ -244,6 +326,22 @@
         AREA = $C
     .endenum
     ; D7: the object.
+    .if TOS_VERSION >= $200
+    link a6,#0
+    movem.l d6-d7/a5,-[a7]
+    move.w [Frame::OBJECT,a6],d7
+    move.w d7,d0
+    muls #ScreenObject::SIZE,d0
+    movea.l d0,a5
+    adda.l #BorderObjects,a5
+    pea [ScreenObject::X,a5]
+    pea [Frame::AREA,a6]
+    CallGem CopyRectangle
+    addq.l #8,a7
+    moveq #-1,d0
+    move.w d0,[ScreenObject::LAST,a5]
+    move.w d0,[ScreenObject::FIRST,a5]
+    .else
     link a6,#0
     movem.l d6-d7,-[a7]
     move.w [Frame::OBJECT,a6],d7
@@ -266,12 +364,17 @@
     add.l #BorderObjects,d1
     movea.l d1,a1
     move.w d0,[ScreenObject::FIRST,a1]
+    .endif
     move.w d7,[a7]
     move.w [Frame::PARENT,a6],-[a7]
     move.l #BorderObjects,-[a7]
     CallNear AppendObject
     addq.l #6,a7
+    .if TOS_VERSION >= $200
+    ReturnGem SAVED_D7 | SAVED_A5
+    .else
     ReturnGem SAVED_D7
+    .endif
 .endproc
 
 ;; Puts an object into <BorderObjects> that is as wide or as high as a bar.
@@ -302,7 +405,11 @@
     move.l [Frame::PLACE_DOWN,a6],-[a7]
     move.w d6,-[a7]
     move.w d7,-[a7]
+    .if TOS_VERSION >= $200
+    bsr PlaceBorder
+    .else
     CallNear PlaceBorder
+    .endif
     adda.w #10,a7
     bra Return
     PlaceAcross:
@@ -587,9 +694,32 @@
 
 ;; Puts a bar with two arrows and a slider into <BorderObjects>. For another window than the one on top it stays empty.
 ;; In: a7 = the stack, with the return address, and nine words: the window's parts, <WindowPart>, whether it is on top,
-;;   the bar, <WindowObject::BAR_Y> or <WindowObject::BAR_X>, the slider's place and its size, and the bar's rectangle
+;;   the bar, <WindowObject::BAR_Y> or <WindowObject::BAR_X>, the slider's place and its size, or from TOS 2.05 on in
+;;   the room of these two the address of the `WindowRecord`, and the bar's rectangle
 ;; Uses: d0-d2, a0-a2
 .proc BuildBar
+    .if TOS_VERSION >= $200
+    .enum Frame
+        LOCALS = -$1A
+        LENGTH = -$1A
+        SLIDER_BORDER = -$16
+        SMALLEST = -$14
+        TRACK = -$12
+        SECOND_ARROW = -$10
+        SLIDER_PART = -$E
+        SECOND_PART = -$C
+        FIRST_PART = -$A
+        SLIDER = -8
+        IS_DOWN = -6
+        SIZE = -4
+        PLACE = -2
+        PARTS = 8
+        IS_TOP = $A
+        BAR = $C
+        RECORD = $E
+        AREA = $12
+    .endenum
+    .else
     .enum Frame
         LOCALS = -$14
         LENGTH = -$14
@@ -608,9 +738,15 @@
         SIZE = $10
         AREA = $12
     .endenum
+    .endif
     ; D7, D6, D5 and D4: the bar's rectangle, and then what is left of it for the track. D3: the first arrow.
     link a6,#Frame::LOCALS
+    .if TOS_VERSION >= $200
+    movem.l d2-d7/a5,-[a7]
+    movea.l [Frame::RECORD,a6],a5
+    .else
     movem.l d2-d7,-[a7]
+    .endif
     move.w [Frame::AREA,a6],d7
     move.w [Frame::AREA + Rectangle::Y,a6],d6
     move.w [Frame::AREA + Rectangle::WIDTH,a6],d5
@@ -625,6 +761,10 @@
     move.w d0,[Frame::IS_DOWN,a6]
     tst.w [Frame::IS_DOWN,a6]
     beq PrepareAcross
+    .if TOS_VERSION >= $200
+    move.w [WindowRecord::SLIDER_Y,a5],[Frame::PLACE,a6]
+    move.w [WindowRecord::SLIDER_HEIGHT,a5],[Frame::SIZE,a6]
+    .endif
     move.w #WindowPart::UP_ARROW,[Frame::FIRST_PART,a6]
     move.w #WindowPart::DOWN_ARROW,[Frame::SECOND_PART,a6]
     move.w #WindowPart::SLIDER_Y,[Frame::SLIDER_PART,a6]
@@ -632,8 +772,15 @@
     move.w #WindowObject::DOWN_ARROW,[Frame::SECOND_ARROW,a6]
     move.w #WindowObject::TRACK_Y,[Frame::TRACK,a6]
     move.w [BoxHeight],[Frame::SMALLEST,a6]
+    .if TOS_VERSION >= $200
+    move.w #WindowObject::SLIDER_Y,[Frame::SLIDER_BORDER,a6]
+    .endif
     bra PlaceBar
     PrepareAcross:
+    .if TOS_VERSION >= $200
+    move.w [WindowRecord::SLIDER_X,a5],[Frame::PLACE,a6]
+    move.w [WindowRecord::SLIDER_WIDTH,a5],[Frame::SIZE,a6]
+    .endif
     move.w #WindowPart::LEFT_ARROW,[Frame::FIRST_PART,a6]
     move.w #WindowPart::RIGHT_ARROW,[Frame::SECOND_PART,a6]
     move.w #WindowPart::SLIDER_X,[Frame::SLIDER_PART,a6]
@@ -641,7 +788,37 @@
     move.w #WindowObject::RIGHT_ARROW,[Frame::SECOND_ARROW,a6]
     move.w #WindowObject::TRACK_X,[Frame::TRACK,a6]
     move.w [BoxWidth],[Frame::SMALLEST,a6]
+    .if TOS_VERSION >= $200
+    move.w #WindowObject::SLIDER_X,[Frame::SLIDER_BORDER,a6]
+    .endif
     PlaceBar:
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a5,-[a7]
+    move.w [Frame::BAR,a6],-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a5,-[a7]
+    move.w d3,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a5,-[a7]
+    move.w [Frame::SECOND_ARROW,a6],-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a5,-[a7]
+    move.w [Frame::TRACK,a6],-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a5,-[a7]
+    move.w [Frame::SLIDER_BORDER,a6],-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w d4,[a7]
     move.w d5,-[a7]
     move.w d6,-[a7]
@@ -739,7 +916,12 @@
     move.l #BorderObjects + 18 * ScreenObject::SIZE + ScreenObject::X,[a7]
     move.l #BorderObjects + 13 * ScreenObject::SIZE + ScreenObject::X,-[a7]
     move.w [Frame::SMALLEST,a6],-[a7]
+    .if TOS_VERSION >= $200
+    move.w [Frame::SIZE,a6],-[a7]
+    move.w [Frame::PLACE,a6],-[a7]
+    .else
     move.l [Frame::PLACE,a6],-[a7]
+    .endif
     move.w [Frame::LENGTH,a6],-[a7]
     move.w [Frame::IS_DOWN,a6],-[a7]
     CallNear PlaceSlider
@@ -769,7 +951,11 @@
     CallNear AppendObject
     addq.l #6,a7
     Return:
+    .if TOS_VERSION >= $200
+    ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
+    .else
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7
+    .endif
 .endproc
 
 ;; Gives the keyboard and the mouse to the program of the window on top, or without a window to that of the desktop.
@@ -862,6 +1048,13 @@
     addq.l #4,a7
     move.w [a5],[Frame::X,a6]
     move.w [Rectangle::Y,a5],[Frame::Y,a6]
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    clr.w -[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     clr.w d0
     move.w d0,[Rectangle::Y,a5]
     move.w d0,[a5]
@@ -871,6 +1064,13 @@
     move.w d6,d0
     and.w #TITLE_PARTS,d0
     beq.w TestInfo
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::TITLE_LINE,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.l [Rectangle::Y,a5],-[a7]
     move.w [a5],-[a7]
@@ -883,10 +1083,17 @@
     beq TestFullBox
     tst.w [Frame::IS_TOP,a6]
     beq TestFullBox
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::CLOSE_BOX,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.w [BoxWidth],-[a7]
     move.l [a5],-[a7]
-    move.l #1 << 16 | 2,-[a7]
+    move.l #WindowObject::TITLE_LINE << 16 | WindowObject::CLOSE_BOX,-[a7]
     CallNear PlaceBorder
     adda.w #10,a7
     move.w [BoxWidth],d0
@@ -898,6 +1105,13 @@
     tst.w [Frame::IS_TOP,a6]
     beq TestTitle
     sub.w [BoxWidth],d3
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::FULL_BOX,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.w [BoxWidth],-[a7]
     move.w [Rectangle::Y,a5],-[a7]
@@ -910,6 +1124,13 @@
     TestTitle:
     btst #0,d6 ; <WindowPart::TITLE>
     beq UnderTitle
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::TITLE,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.w d3,-[a7]
     move.l [a5],-[a7]
@@ -917,6 +1138,7 @@
     CallNear PlaceBorder
     adda.w #10,a7
 
+    .if TOS_VERSION < $200
     ; The title of the window on top has a pattern.
     tst.w [Frame::IS_TOP,a6]
     beq PlainTitle
@@ -924,6 +1146,7 @@
     bra UnderTitle
     PlainTitle:
     move.w #$1100,[TitleText + EditedText::COLOR]
+    .endif
     UnderTitle:
     clr.w [a5]
     move.w [BoxHeight],d0
@@ -935,6 +1158,13 @@
     TestInfo:
     btst #4,d6 ; <WindowPart::INFO>
     beq PlaceInside
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::INFO,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.l [Rectangle::Y,a5],-[a7]
     move.w [a5],-[a7]
@@ -1001,8 +1231,12 @@
     addq.w #2,[a7]
     clr.w -[a7]
     move.w [a5],-[a7]
+    .if TOS_VERSION >= $200
+    move.l a4,-[a7]
+    .else
     move.w [WindowRecord::SLIDER_HEIGHT,a4],-[a7]
     move.w [WindowRecord::SLIDER_Y,a4],-[a7]
+    .endif
     move.w #WindowObject::BAR_Y,-[a7]
     move.w [Frame::IS_TOP,a6],-[a7]
     move.w d6,-[a7]
@@ -1019,8 +1253,12 @@
     addq.w #2,[a7]
     move.w [Rectangle::Y,a5],-[a7]
     clr.w -[a7]
+    .if TOS_VERSION >= $200
+    move.l a4,-[a7]
+    .else
     move.w [WindowRecord::SLIDER_WIDTH,a4],-[a7]
     move.w [WindowRecord::SLIDER_X,a4],-[a7]
+    .endif
     move.w #WindowObject::BAR_X,-[a7]
     move.w [Frame::IS_TOP,a6],-[a7]
     move.w d6,-[a7]
@@ -1033,22 +1271,45 @@
     beq Return
     tst.w d4
     beq Return
+    .if TOS_VERSION >= $200
+    move.w [Frame::IS_TOP,a6],[a7]
+    move.l a4,-[a7]
+    move.w #WindowObject::SIZE_BOX,-[a7]
+    bsr.w ColorBorder
+    addq.l #6,a7
+    .endif
     move.w [BoxHeight],[a7]
     move.w [BoxWidth],-[a7]
     move.l [a5],-[a7]
     move.l #WindowObject::INSIDE << 16 | WindowObject::SIZE_BOX,-[a7]
     CallNear PlaceBorder
     adda.w #10,a7
+    .if TOS_VERSION >= $200
+    move.l #$FFFF,d0
+    and.l d0,[BorderObjects + 8 * ScreenObject::SIZE + ScreenObject::DETAILS]
+    .endif
     tst.w [Frame::IS_TOP,a6]
     beq WithoutSign
     btst #5,d6 ; <WindowPart::SIZE_BOX>
     beq WithoutSign
+    .if TOS_VERSION >= $200
+    move.l #$6010000,d0
+    .else
     move.l #$6011100,d0
+    .endif
     bra SetSizeBox
     WithoutSign:
+    .if TOS_VERSION >= $200
+    move.l #$10000,d0
+    .else
     move.l #$11100,d0
+    .endif
     SetSizeBox:
+    .if TOS_VERSION >= $200
+    or.l d0,[BorderObjects + 8 * ScreenObject::SIZE + ScreenObject::DETAILS]
+    .else
     move.l d0,[BorderObjects + 8 * ScreenObject::SIZE + ScreenObject::DETAILS]
+    .endif
     Return:
     ReturnGem SAVED_D3 | SAVED_D4 | SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
 .endproc
@@ -1932,6 +2193,38 @@
     ReturnGem SAVED_D6 | SAVED_D7 | SAVED_A4 | SAVED_A5
 .endproc
 
+.if TOS_VERSION >= $200
+;; Sets the colors that new windows get, and then does <StartWindows>. On top, the title and the two sliders' tracks
+;; have a pattern.
+;; Uses: d0-d2, a0-a2
+.proc StartWindowColors
+    ; D7: the part.
+    link a6,#0
+    movem.l d6-d7,-[a7]
+    clr.w d7
+    bra TestPart
+    NextPart:
+    movea.w d7,a0
+    adda.l a0,a0
+    adda.l #LowWindowColors,a0
+    move.w #$1101,d0
+    move.w d0,[a0]
+    movea.w d7,a1
+    adda.l a1,a1
+    adda.l #TopWindowColors,a1
+    move.w d0,[a1]
+    addq.w #1,d7
+    TestPart:
+    cmp.w #BORDER_OBJECTS,d7
+    blt NextPart
+    ori.w #$A0,[TopWindowColors + WindowObject::TITLE * 2]
+    ori.w #$10,[TopWindowColors + WindowObject::TRACK_Y * 2]
+    ori.w #$10,[TopWindowColors + WindowObject::TRACK_X * 2]
+    bsr.w StartWindows
+    ReturnGem SAVED_D7
+.endproc
+.endif
+
 ;; Takes a window, but doesn't show it: the AES's `wind_create`.
 ;; In: a7 = the stack, with the return address, its parts, <WindowPart>, a word, and the address of its largest
 ;;   <Rectangle>
@@ -2150,7 +2443,11 @@
     move.w [TopWindow],d0
     SetTop:
     move.w d0,[a5]
+    .if TOS_VERSION >= $206
+    bra.w TestIfPlace
+    .else
     bra TestIfPlace
+    .endif
     Visible:
     pea [Frame::AREA,a6]
     move.w d7,-[a7]
@@ -2178,6 +2475,18 @@
     CallGem GetMenuMemory
     addq.l #8,a7
     bra TestIfPlace
+    .if TOS_VERSION >= $206
+    OwnDesktop:
+    tst.l [::OwnDesktop]
+    beq IsAtaris
+    move.l [::OwnDesktop],[a5]
+    move.w [OwnDesktopObject],[Rectangle::WIDTH,a5]
+    bra DesktopDone
+    IsAtaris:
+    move.l [WindowTree],[a5]
+    clr.w [Rectangle::WIDTH,a5]
+    DesktopDone:
+    .endif
     bra TestIfPlace
     Choose:
     subq.w #WindowField::WORK_AREA,d0
@@ -2355,11 +2664,63 @@
     CallNear DrawWindow
     addq.l #6,a7
     SliderDone:
+    .if TOS_VERSION >= $200
+    bra.w TestIfText
+
+    ; -1 leaves a color as it is.
+    OwnColors:
+    cmpi.w #-1,[2,a5]
+    beq TestLow
+    movea.l a4,a0
+    movea.w [a5],a1
+    adda.l a1,a1
+    adda.l a1,a0
+    move.w [2,a5],[WindowRecord::TOP_COLORS,a0]
+    TestLow:
+    cmpi.w #-1,[4,a5]
+    beq DrawPart
+    movea.l a4,a0
+    movea.w [a5],a1
+    adda.l a1,a1
+    adda.l a1,a0
+    move.w [4,a5],[WindowRecord::LOW_COLORS,a0]
+    DrawPart:
+    move.w #1,[a7]
+    move.w #8,-[a7]
+    move.w [a5],-[a7]
+    move.w d7,-[a7]
+    bsr.w DrawWindow
+    addq.l #6,a7
     bra TestIfText
+    NewColors:
+    cmpi.w #-1,[2,a5]
+    beq TestNewLow
+    movea.w [a5],a0
+    adda.l a0,a0
+    adda.l #TopWindowColors,a0
+    move.w [2,a5],[a0]
+    TestNewLow:
+    cmpi.w #-1,[4,a5]
+    beq ColorsDone
+    movea.w [a5],a0
+    adda.l a0,a0
+    adda.l #LowWindowColors,a0
+    move.w [4,a5],[a0]
+    ColorsDone:
+    .else
+    bra TestIfText
+    .endif
+    .if TOS_VERSION = $205
+    bra TestIfText
+    .endif
     bra TestIfText
     Choose:
     subq.w #WindowField::NAME,d0
+    .if TOS_VERSION >= $200
+    cmp.w #WindowField::NEW_COLORS - WindowField::NAME,d0
+    .else
     cmp.w #WindowField::SLIDER_HEIGHT - WindowField::NAME,d0
+    .endif
     bhi TestIfText
     asl.w #2,d0
     movea.w d0,a0

@@ -15,6 +15,7 @@
     move.l a7,[MouseStack]
     lea [MouseStackEnd],a7
     movem.l d0-d2/a0-a2,-[a7]
+    .if TOS_VERSION >= $104
     cmp.w [ButtonsNow],d0
     beq Return
     tst.w [ClickTicks]
@@ -33,8 +34,13 @@
     move.w d0,[ClickedButtons]
     move.w [ClickTime],[ClickTicks]
     bra SetButtons
+    .endif
     TellIt:
     move.w d0,-[a7]
+    .if TOS_VERSION < $104
+    jsr [TakeButtonChange]
+    addq.l #2,a7
+    .else
     move.w #1,-[a7]
     move.w d0,-[a7]
     pea [HandleButtons]
@@ -43,6 +49,7 @@
     move.w [a7]+,d0
     SetButtons:
     move.w d0,[ButtonsNow]
+    .endif
     Return:
     movem.l [a7]+,d0-d2/a0-a2
     movea.l [MouseStack],a7
@@ -76,24 +83,33 @@
     .endenum
     move.w [Frame::X,a7],d0
     move.w [Frame::Y,a7],d1
+    .if TOS_VERSION < $104
+    movea.l [PointerRoutine],a0
+    jsr [a0]
+    .else
     move.l [PointerRoutine],-[a7]
+    .endif
     rts
 .endproc
 
-;; A routine that does nothing: what the VDI calls for the mouse during <PlayEvents>, and <PointerRoutine> at first.
+;; A routine that does nothing: <PointerRoutine> at first, and from TOS 1.02 on also what the VDI calls for the mouse
+;; during <PlayEvents>.
 .proc IgnorePointer
     rts
 .endproc
 
 ;; The AES's routine for the timer's interrupt. When the first of <TimerEvents> has happened, it has <HandleTicks>
-;; called. If there is no room for the call, it tries again with the next interrupt.
+;; called. If there is no room for the call, from TOS 1.04 on it tries again with the next interrupt; before that the
+;; call is lost.
 ;;
 ;; It ends with the routine that was there before, <OldTickRoutine>.
 ;; Uses: d0-d2, a0-a2
 .proc CountTick
     move.l a7,[TimerStack]
     lea [TimerStackEnd],a7
+    .if TOS_VERSION >= $104
     addq.l #1,[TickCount]
+    .endif
     tst.l [TicksLeft]
     beq CountClicks
     addq.l #1,[TicksPassed]
@@ -103,18 +119,30 @@
     move.l #HandleTicks,-[a7]
     jsr [AddPendingCall]
     addq.l #8,a7
+    .if TOS_VERSION >= $104
     tst.w d0
     bne CountClicks
     addq.l #1,[TicksLeft]
+    .endif
     CountClicks:
     move.w #1,-[a7]
+    .if TOS_VERSION < $104
+    jsr [CountClickTime]
+    .else
     bsr CountClickTime
+    .endif
     addq.l #2,a7
     movea.l [TimerStack],a7
+    .if TOS_VERSION < $104
+    movea.l [OldTickRoutine],a0
+    jsr [a0]
+    .else
     move.l [OldTickRoutine],-[a7]
+    .endif
     rts
 .endproc
 
+.if TOS_VERSION >= $104
 ;; Takes interrupts off the time in which clicks are counted, <ClickTicks>. When it is over, the clicks are told, and if
 ;; the buttons have changed since, their state as well.
 ;; In: a7 = the stack, with the return address and the number of the interrupts, a word
@@ -162,3 +190,4 @@
     Return:
     rts
 .endproc
+.endif

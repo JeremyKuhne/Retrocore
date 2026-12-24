@@ -58,8 +58,9 @@
 ;; Has the user choose a file: the AES's `fsel_input` and `fsel_exinput`.
 ;;
 ;; <RunDialog> comes back with every click on an object of the list, its slider or a drive's button, and after handling
-;; it the dialog goes on. OK and Cancel end it only when the path hasn't been changed: a new path is read first. The
-;; path is copied to a field of 122 bytes without a look at its length.
+;; it the dialog goes on. OK, and up to TOS 1.62 Cancel too, ends it only when the path hasn't been changed: a new path
+;; is read first. From TOS 2.05 on Cancel always ends it. The path is copied to a field of 122 bytes without a look at
+;; its length.
 ;; In: a7 = the stack, with the return address, the path with its pattern, the name, the address for the button, a word,
 ;;   and the title
 ;; Out: d0 = 1, or 0 when there isn't enough memory. The path and the name are what was chosen, and the button's word is
@@ -280,6 +281,14 @@
     movea.l d5,a1
     adda.l #FileSelector::TRACK * ScreenObject::SIZE + ScreenObject::HEIGHT,a1
     move.w [a1],[a0]
+    .if TOS_VERSION >= $206
+    clr.l [a7]
+    move.w #KEEP_POINTER,-[a7]
+    CallGem ChangeMouse
+    addq.l #2,a7
+    move.l [ArrowShape],[a7]
+    CallGem SetMouseShape
+    .endif
     move.w #8,[a7]
     clr.w -[a7]
     move.l d5,-[a7]
@@ -400,7 +409,11 @@
     move.l d0,[a7]
     addq.l #1,[a7]
     move.l [SelectorPattern],-[a7]
+    .if TOS_VERSION >= $206
+    CallGem CopyTextToEnd
+    .else
     CallGem JoinFileName
+    .endif
     addq.l #4,a7
     ReadPath:
     movea.l [SelectorPath],a0
@@ -640,6 +653,10 @@
     move.w [Frame::ANSWER,a6],d0
     and.w #$7FFF,d0
     move.w d0,[Frame::OBJECT,a6]
+    .if TOS_VERSION >= $200
+    cmpi.w #FileSelector::CANCEL,[Frame::OBJECT,a6]
+    beq End
+    .endif
     move.l [ShownPath],[a7]
     move.l [SelectorPath],-[a7]
     CallGem IsSameText
@@ -704,6 +721,12 @@
     move.l a6,[a7]
     addi.l #Frame::OLD_CLIP,[a7]
     CallGem SetDrawingArea
+    .if TOS_VERSION >= $206
+    clr.l [a7]
+    move.w #KEPT_POINTER,-[a7]
+    CallGem ChangeMouse
+    addq.l #2,a7
+    .endif
     moveq #1,d0
     Return:
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7
@@ -785,8 +808,15 @@
     CallNear ShowLines
     moveq #1,d6
     Return:
+    .if TOS_VERSION >= $206
+    clr.l [a7]
+    move.w #LAST_POINTER,-[a7]
+    CallGem ChangeMouse
+    addq.l #2,a7
+    .else
     move.l [ArrowShape],[a7]
     CallGem SetMouseShape
+    .endif
     move.w d6,d0
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
@@ -849,8 +879,19 @@
     move.l d0,[Frame::END,a6]
     movea.l [Frame::END,a6],a0
     cmpi.b #BACKSLASH,[a0]
-    bne TakePattern
+    bne MeasurePattern
     addq.l #1,[Frame::END,a6]
+    MeasurePattern:
+    .if TOS_VERSION >= $200
+
+    ; A pattern has at most 12 characters, or in TOS 2.05 at most 11.
+    move.l [Frame::END,a6],[a7]
+    CallGem MeasureText
+    cmp.w #MOST_PATTERN_LETTERS,d0
+    ble TakePattern
+    movea.l [Frame::END,a6],a0
+    clr.b [MOST_PATTERN_LETTERS,a0]
+    .endif
 
     ; The folder is read with the pattern `*.*`, so that all its folders are found.
     TakePattern:

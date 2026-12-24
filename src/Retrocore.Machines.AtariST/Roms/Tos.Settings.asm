@@ -62,6 +62,9 @@
     move.w [Workstation::SCALES_TEXT,a4],[Scales]
     move.l [Workstation::FONT,a4],[CurrentFont]
     movea.l [CurrentFont],a0
+    .if TOS_VERSION < $104
+    clr.w d0
+    .endif
     move.w [FontHeader::FLAGS,a0],d0
     and.w #1 << FontFlag::IS_MONOSPACED,d0
     move.w d0,[IsMonospaced]
@@ -151,6 +154,9 @@
     FullTurn:
     subi.w #ANGLE_360,[Frame::ANGLE,a6]
     bra LookUp
+    .if TOS_VERSION < $104
+    bra LookUp
+    .endif
     GoToQuarter:
     cmp.w #4,d0
     bhi LookUp
@@ -563,28 +569,50 @@
 ;; there: the number of points answered says whether the mouse has moved, and that of words whether a button has changed
 ;; or a key was pressed.
 .proc GetLocator
+    .if TOS_VERSION < $104
+    .enum Frame
+        LOCALS = -2
+        ANSWER = -2
+    .endenum
+    link a6,#Frame::LOCALS
+    movem.l d7/a5,-[a7]
+    .else
     ; D6: whether it has pressed. D7: whether it has moved.
     link a6,#0
     movem.l d3-d7/a5,-[a7]
+    .endif
     movea.l [IntegerInput],a0
     move.w #1,[a0]
     movea.l [PointInput],a5
+    .if TOS_VERSION < $104
+    move.w [a5]+,[PointerX]
+    move.w [a5],[PointerY]
+    .else
     move.w [a5]+,d5
     move.w [a5],d4
     move.w d4,[a7]
     move.w d5,-[a7]
     jsr [SetPointerPlace]
+    .endif
 
     ; It waits. The pointer is shown however often it was hidden.
+    .if TOS_VERSION >= $104
     addq.l #2,a7
+    .endif
     tst.w [LocatorMode]
     bne Look
     move.w #1,[PointerHides]
     jsr [ShowPointer]
     WaitForPress:
     jsr [AskLocator]
+    .if TOS_VERSION < $104
+    move.w d0,[Frame::ANSWER,a6]
+    cmp.w #1,d0
+    bne WaitForPress
+    .else
     and.w #1,d0
     beq WaitForPress
+    .endif
     movea.l [CallControl],a5
     move.w #1,[ControlArray::OUTPUT_WORDS,a5]
     move.w #1,[ControlArray::OUTPUT_POINTS,a5]
@@ -598,35 +626,61 @@
     jsr [HidePointer]
     bra.w Return
     Look:
+    .if TOS_VERSION < $104
+    jsr [AskLocator]
+    move.w d0,[Frame::ANSWER,a6]
+    movea.l [CallControl],a5
+    move.w #1,[ControlArray::OUTPUT_POINTS,a5]
+    clr.w [ControlArray::OUTPUT_WORDS,a5]
+    move.w [Frame::ANSWER,a6],d0
+    bra GoToAnswer
+    Nothing:
+    clr.w [ControlArray::OUTPUT_POINTS,a5]
+    .else
     clr.w d7
     clr.w d6
     jsr [AskLocator]
     bra GoToAnswer
     Nothing:
+    .endif
     bra SetCounts
     Pressed:
+    .if TOS_VERSION < $104
+    clr.w [ControlArray::OUTPUT_POINTS,a5]
+    move.w #1,[ControlArray::OUTPUT_WORDS,a5]
+    .else
     moveq #1,d6
+    .endif
     move.w [InputCharacter],d0
     and.w #$FF,d0
     movea.l [IntegerOutput],a1
     move.w d0,[a1]
     bra SetCounts
     Moved:
+    .if TOS_VERSION >= $104
     moveq #1,d7
+    .endif
     movea.l [PointOutput],a5
     move.w [X1],[a5]+
     move.w [Y1],[a5]
     bra SetCounts
     MovedAndPressed:
+    .if TOS_VERSION < $104
+    move.w #1,[ControlArray::OUTPUT_WORDS,a5]
+    .else
     moveq #1,d7
     moveq #1,d6
     move.w [InputCharacter],d0
     and.w #$FF,d0
     movea.l [IntegerOutput],a1
     move.w d0,[a1]
+    .endif
     movea.l [PointOutput],a5
     move.w [X1],[a5]+
     move.w [Y1],[a5]
+    .if TOS_VERSION < $104
+    bra SetCounts
+    .endif
     bra SetCounts
     GoToAnswer:
     tst.w d0
@@ -638,12 +692,18 @@
     cmp.w #3,d0
     beq MovedAndPressed
     SetCounts:
+    .if TOS_VERSION >= $104
     movea.l [CallControl],a5
     move.w d7,[ControlArray::OUTPUT_POINTS,a5]
     move.w d6,[ControlArray::OUTPUT_WORDS,a5]
+    .endif
     Return:
     tst.l [a7]+
+    .if TOS_VERSION < $104
+    movem.l [a7]+,a5
+    .else
     movem.l [a7]+,d4-d7/a5
+    .endif
     unlk a6
     rts
 .endproc
@@ -672,6 +732,27 @@
     rts
 .endproc
 
+.if TOS_VERSION < $104
+;; The VDI's function 124, `vq_mouse`: answers with the mouse's buttons and the pointer's place.
+;; Uses: d0, a0-a1
+.proc SampleMouse
+    link a6,#0
+    movem.l d7/a5,-[a7]
+    movea.l [IntegerOutput],a0
+    move.w [PointerButtons],[a0]
+    movea.l [CallControl],a5
+    move.w #1,[ControlArray::OUTPUT_WORDS,a5]
+    move.w #1,[ControlArray::OUTPUT_POINTS,a5]
+    movea.l [PointOutput],a5
+    move.w [PointerX],[a5]+
+    move.w [PointerY],[a5]
+    tst.l [a7]+
+    movem.l [a7]+,a5
+    unlk a6
+    rts
+.endproc
+.endif
+
 ;; The VDI's function 29, `vrq_valuator` and `vsm_valuator`: does nothing, as there is no valuator.
 .proc GetValuator
     link a6,#-4
@@ -680,7 +761,8 @@
 .endproc
 
 ;; The VDI's function 30, `vrq_choice` and `vsm_choice`: asks for the choice device, which there isn't one of. Because
-;; of <AskValuator>, the answer is always 1.
+;; of <AskValuator>, the answer is always 1. In TOS 1.02 <AskValuator> doesn't set D0, so the call may wait for ever or
+;; answer what D0 had.
 .proc GetChoice
     .enum Frame
         LOCALS = -6
@@ -889,6 +971,9 @@
     SetKeyboard:
     move.w d7,[StringMode]
     bra Return
+    .if TOS_VERSION < $104
+    bra Return
+    .endif
     GoToDevice:
     cmp.w #4,d0
     bhi Return
@@ -928,6 +1013,9 @@
     bra Return
     TellKeyboard:
     move.w [StringMode],[a5]
+    .if TOS_VERSION < $104
+    bra Return
+    .endif
     bra Return
     GoToDevice:
     cmp.w #4,d0
@@ -1272,6 +1360,9 @@
     clr.w [ValuatorMode]
     clr.w [ChoiceMode]
     clr.w [StringMode]
+    .if TOS_VERSION < $104
+    move.w #1,[PointerHides]
+    .endif
 
     ; The pointer starts in the middle.
     move.w [DeviceTable],d0
@@ -1369,6 +1460,7 @@
     TestIndex3:
     cmp.w #45,d7
     blt RepeatStepIndex3
+    .if TOS_VERSION >= $102
 
     ; The seventh word is how many squares of 16 by 16 pixels can be copied in a second, 5000 instead of 1000 with the
     ; blitter.
@@ -1384,6 +1476,7 @@
     WithoutBlitter:
     movea.l [IntegerOutput],a0
     move.w #1000,[$C,a0]
+    .endif
     Return:
     tst.l [a7]+
     movem.l [a7]+,d7/a4-a5
@@ -1706,6 +1799,9 @@
     Text:
     jsr [DrawJustified]
     bra Return
+    .if TOS_VERSION < $104
+    bra Return
+    .endif
     GoToShape:
     cmp.w #9,d0
     bhi Return

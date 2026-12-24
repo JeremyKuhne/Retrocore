@@ -58,7 +58,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
 | The Atari ST's keyboard's program (`src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard*.asm`) | Written in the style | [IntelligentKeyboard.md](IntelligentKeyboard.md) |
 | The first Atari STs' boot ROM (`src/Retrocore.Machines.AtariST/Roms/BootRom.asm`) | Written in the style | [AtariStBootRom.md](AtariStBootRom.md) |
-| The Atari ST's TOS 1.04, 1.06 and 1.62 (`src/Retrocore.Machines.AtariST/Roms/Tos*.asm`) | Written in the style: the whole ROMs | [AtariStTos.md](AtariStTos.md) |
+| The Atari ST's TOS 1.00, 1.02, 1.04, 1.06, 1.62, 2.05 and 2.06 (`src/Retrocore.Machines.AtariST/Roms/Tos*.asm`) | Written in the style: the whole ROMs | [AtariStTos.md](AtariStTos.md) |
 | The Macintosh Plus's ROM, revision 3, and 1 and 2 by a switch (`src/Retrocore.Machines.Macintosh/Roms/PlusRom*.asm`) | Written in the style: the whole ROM, with its drivers, definition procedures and packages | [MacPlusRom.md](MacPlusRom.md) |
 | The Macintosh 128K's and 512K's ROM, one source with a switch (`src/Retrocore.Machines.Macintosh/Roms/Rom64K*.asm`) | Written in the style: the whole ROM | [Mac64KRom.md](Mac64KRom.md) |
 | The Macintosh SE's, SE FDHD's and Classic's ROMs, with the Plus's files where they are mostly the same (`src/Retrocore.Machines.Macintosh/Roms/SeRom*.asm`), and its Apple Desktop Bus transceiver's firmware (`AdbTransceiver.asm`) | Written in the style: all three ROMs, the Classic's but for the startup disk in it, and the firmware | [MacSeRom.md](MacSeRom.md) |

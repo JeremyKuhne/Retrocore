@@ -25,12 +25,11 @@ the keyboard's. They come from the folder `romDirectory` names, else `RETROCORE_
 `tos162.bin` and `keyboard.u1`, there or in its `ste` folder, and the Mega STE's those of the `megaste` set,
 `tos206.bin` or the two chips of TOS 2.05 and `keyboard.u1`, there or in its `megaste` folder.
 
-The ST, the Mega ST and the STacy need no dumps for TOS 1.04, and the STE none at all. Where one isn't there, the SDK
-builds it from its source, byte for byte the same: TOS 1.04, 1.06 and 1.62 from
-[`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
+No model needs dumps. Where one isn't there, the SDK builds it from its source, byte for byte the same: every version of
+TOS from [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm), the keyboard's ROM from
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), and the boot ROM of the
 first 520STs from [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). `roms` set to `sdk` builds them
-whether there are dumps or not, and set to `dumps` never does. TOS 1.00 and 1.02, and the Mega STE's, need their dumps.
+whether there are dumps or not, and set to `dumps` never does.
 
 **The boot ROM** has no TOS: it shows a picture that asks for a disk, and starts the disk, which brings TOS, as Atari's
 first disks did. `"tos": "boot"` starts an ST with it. A click on **OK** or Return tries drive A again, and then drive
@@ -223,8 +222,8 @@ a program that loads code of its own there. Both run at once. A breakpoint in th
 source of Atari's program there,
 [`IntelligentKeyboard.asm`](../src/Retrocore.Machines.AtariST/Roms/IntelligentKeyboard.asm), which says how it works,
 what it keeps where in its RAM, and where it differs from Atari's description of its commands. With the boot ROM it
-shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS 1.04, 1.06
-and 1.62 it shows all of their source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
+shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/Roms/BootRom.asm). With TOS it shows all
+of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
 and the Desktop.
 
 ## What isn't emulated

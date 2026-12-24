@@ -160,9 +160,10 @@ public static class MediaRecognizer
     // An image whose format its first bytes give, or null.
     private static List<MediaReading>? Signed(byte[] image)
     {
+        if (RecordedDisk35.IsImage(image)) { return Recorded(image); }
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
-            // A copy-protected disk or a 3.5-inch one has no sectors to read.
+            // A copy-protected disk has no sectors to read.
             return DiskII(
                 "WOZ",
                 () => WozDisk.Load(image),
@@ -281,6 +282,43 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // The readings of a 3.5-inch disk's tracks, by the sectors that read from them.
+    private static List<MediaReading> Recorded(byte[] image)
+    {
+        string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
+        RecordedDisk35? disk = Attempt(() => RecordedDisk35.Load(image, writable: true));
+        if (disk is null) { return Or(format, []); }
+        RecordedSectors35 sectors = RecordedSectors35.Read(disk);
+        IReadOnlyList<string> unread = sectors.Unread();
+        MediaReading? reading = MacDisk(sectors.Data, format, disk.IsMfm ? Replace : ReplaceTagged, sectors.Tags);
+        if (reading is null && ProDosVolume.IsVolume(sectors.Data))
+        {
+            reading = BlockReading(sectors.Data, format, Replace);
+        }
+
+        return [reading is null ? new(format, [], unread) : reading with { Notes = [.. unread, .. reading.Notes] }];
+
+        byte[] Replace(byte[] changed)
+        {
+            CheckWhole();
+            return RecordedSectors35.Replace(image, sectors.Data, changed);
+        }
+
+        byte[] ReplaceTagged(byte[] changed)
+        {
+            CheckWhole();
+            DiskCopyImage tagged = DiskCopyImage.Load(MacTags.Replace(sectors.ToDiskCopy().ToImage(), changed));
+            return RecordedSectors35.Replace(image, sectors.Data, changed, tagged.Tags);
+        }
+
+        // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
+        void CheckWhole()
+        {
+            if (unread is not [string lost, ..]) { return; }
+            throw new InvalidDataException($"Not all of the {format} image reads, so it is not changed. {lost}");
+        }
     }
 
     // The readings of a disk of a Disk II's bits, of 13 sectors a track, which are only read, or 16.

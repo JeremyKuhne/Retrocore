@@ -28,6 +28,7 @@ public static class ImageConverter
     private const string CommentNote = "The image's comment is not kept.";
     private const string NameNote = "The VDK's name for the disk is not kept.";
     private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
+    private const string MoofMetaNote = "What the MOOF says of its disk, such as its title, is not kept.";
     private const string NotMacintosh = "-not a Macintosh disk-";
     private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
     private const int Disk400K = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
@@ -112,6 +113,7 @@ public static class ImageConverter
         ArgumentNullException.ThrowIfNull(reading);
         IReadOnlyList<ConversionTarget> targets = reading.Format switch
         {
+            "WOZ" or "MOOF" when RecordedDisk35.IsImage(image) => Recorded(image),
             "WOZ" => DiskII(WozDisk.Load(image, writable: true), HasMeta(image) ? MetaNote : null),
             NibImage.Name => DiskII(NibImage.Read(image)),
             "DOS order" => DiskII(Sectors(image, "DO")),
@@ -299,6 +301,7 @@ public static class ImageConverter
             new("2MG", "2mg", () => new(twoImg, []))
         ];
 
+        AddRecorded(targets, blocks.Length, () => WithLock(blocks, locked), extra);
         if (blocks.Length is Disk400K or Disk400K * 2)
         {
             (string name, byte kind) = DiskCopyLabel(blocks);
@@ -314,45 +317,111 @@ public static class ImageConverter
         EncodedImage Bare(string name, byte[] file) => With(new(file, []), extra, LockNote(name, locked));
     }
 
+    private static MediumSnapshot WithLock(byte[] blocks, bool locked)
+    {
+        Disk35Disk disk = Disk35Disk.Load(blocks);
+        disk.IsWriteProtected = locked;
+        return disk.Snapshot();
+    }
+
+    // The images of tracks that can be of a disk of some size.
+    private static void AddRecorded(List<ConversionTarget> targets, int size, Func<MediumSnapshot> snapshot, string? extra)
+    {
+        if (size is not (Disk400K or Disk400K * 2) && size != Disk35Disk.BlocksOf(Disk35Format.Mfm1440) * BlockSize)
+        {
+            return;
+        }
+
+        if (size <= Disk400K * 2)
+        {
+            targets.Add(new("WOZ", "woz", () => With(new RecordedDisk35Codec(isMoof: false).Encode(snapshot()), extra)));
+        }
+
+        targets.Add(new("MOOF", "moof", () => With(new RecordedDisk35Codec(isMoof: true).Encode(snapshot()), extra)));
+    }
+
+    // A 3.5-inch disk's tracks, whose sectors alone the other formats have.
+    private static List<ConversionTarget> Recorded(byte[] image)
+    {
+        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
+        MediumSnapshot snapshot = disk.Snapshot();
+        string? extra = !HasMeta(image) ? null : disk.IsMoof ? MoofMetaNote : MetaNote;
+        List<ConversionTarget> targets =
+        [
+            new("PO", "po", () => Blocks("PO")),
+            new("HDV", "hdv", () => Blocks("HDV")),
+            new("2MG", "2mg", () => Blocks("2MG")),
+            new("DC42", "dc42", DiskCopy)
+        ];
+
+        AddRecorded(targets, Disk35Disk.BlocksOf(disk.Format) * BlockSize, () => snapshot, extra);
+        return targets;
+
+        EncodedImage DiskCopy()
+        {
+            string name = DiskCopyLabel(RecordedSectors35.Read(disk).Data).Name;
+            return Encode(new DiskCopyCodec("DC42") { Name = name }, "DC42");
+        }
+
+        EncodedImage Blocks(string format)
+        {
+            IImageCodec codec = BlockImageCodec.For(format) ?? throw new ArgumentException($"{format} holds no blocks.", nameof(format));
+            EncodedImage encoded = codec.Encode(snapshot);
+
+            // The codec only notes the tags that it leaves out.
+            return With(
+                new(encoded.Bytes, [.. encoded.Losses, .. LostTags(RecordedSectors35.Read(disk).Tags)]),
+                extra,
+                LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
+        }
+
+        EncodedImage Encode(IImageCodec codec, string format) =>
+            With(codec.Encode(snapshot), extra, LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
+    }
+
     // A DiskCopy disk, whose tags no other format here has a place for.
-    private static IReadOnlyList<ConversionTarget> DiskCopy(byte[] image)
+    private static List<ConversionTarget> DiskCopy(byte[] image)
     {
         if (DiskCopyMfmImage.IsImage(image))
         {
             (Disk35Disk mfm, string name) = DiskCopyMfmImage.Read(image);
-            return DiskCopy(mfm.ToImage(), name, []);
+            return DiskCopy(mfm.ToImage(), name, [], mfm.Snapshot);
         }
 
         DiskCopyImage disk = DiskCopyImage.Load(image);
-        byte[] blocks = disk.Data.ToArray();
-        int tagged = 0;
-        for (int sector = 0; sector < disk.Tags.Length / DiskCopyImage.TagSize; sector++)
-        {
-            if (disk.Tags.Slice(sector * DiskCopyImage.TagSize, DiskCopyImage.TagSize).ContainsAnyExcept((byte)0))
-            {
-                tagged++;
-            }
-        }
-
-        IReadOnlyList<string> losses = tagged == 0
-            ? []
-            : [$"The tags of {tagged} sector{(tagged == 1 ? "" : "s")}, which a Macintosh or Lisa keeps beside the data."];
-
-        return DiskCopy(blocks, disk.Name, losses);
+        return DiskCopy(disk.Data.ToArray(), disk.Name, LostTags(disk.Tags), disk.Snapshot);
     }
 
-    private static IReadOnlyList<ConversionTarget> DiskCopy(byte[] blocks, string name, IReadOnlyList<string> losses)
+    private static IReadOnlyList<string> LostTags(ReadOnlySpan<byte> tags)
+    {
+        int tagged = 0;
+        for (int sector = 0; sector < tags.Length / DiskCopyImage.TagSize; sector++)
+        {
+            ReadOnlySpan<byte> own = tags.Slice(sector * DiskCopyImage.TagSize, DiskCopyImage.TagSize);
+            if (own.ContainsAnyExcept((byte)0)) { tagged++; }
+        }
+
+        return tagged == 0
+            ? []
+            : [$"The tags of {tagged} sector{(tagged == 1 ? "" : "s")}, which a Macintosh or Lisa keeps beside the data."];
+    }
+
+    private static List<ConversionTarget> DiskCopy(byte[] blocks, string name, IReadOnlyList<string> losses, Func<MediumSnapshot> snapshot)
     {
         string? named = name is "" or NotMacintosh || name == DiskCopyLabel(blocks).Name
             ? null
             : $"DiskCopy's name for the disk, \"{name}\", is not kept.";
 
-        return
+        List<ConversionTarget> targets =
         [
             new("PO", "po", () => With(new(blocks, losses), named)),
             new("HDV", "hdv", () => With(new(blocks, losses), named)),
             new("2MG", "2mg", () => With(new(Wrap(blocks, locked: false), losses), named))
         ];
+
+        // A disk of tracks has the tags too. The codec says that it does not keep DiskCopy's name, whatever that is.
+        AddRecorded(targets, blocks.Length, snapshot, extra: null);
+        return targets;
     }
 
     // The name and format byte DiskCopy gives a disk. A Macintosh's master directory, in the third block, starts with

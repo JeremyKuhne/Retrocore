@@ -310,6 +310,8 @@ internal static partial class MediaActions
         IMedium medium = (type, kind) switch
         {
             (nameof(WozDisk), WozDisk.SnapshotKind) => WozDisk.Load(image, writable: true),
+            (nameof(RecordedDisk35), RecordedDisk35.WozSnapshotKind or RecordedDisk35.MoofSnapshotKind) =>
+                RecordedDisk35.Load(image, writable: true),
             (nameof(Disk35Disk), TwoImgContainer.SnapshotKind) => Disk35Disk.Load(image, writeProtected),
             (nameof(MemoryBlockDevice), TwoImgContainer.SnapshotKind) => MemoryBlockDevice.Load(image, writeProtected),
             (nameof(FloppyDisk), DmkFormat.SnapshotKind) => DmkFormat.ReadSnapshot(image),
@@ -350,6 +352,7 @@ internal static partial class MediaActions
             ["proDosOrder"] = sectors.ProDosOrder,
         },
         WozCodec woz => new() { ["kind"] = "woz", ["version"] = woz.SourceVersion },
+        RecordedDisk35Codec recorded => new() { ["kind"] = "recorded35", ["moof"] = recorded.IsMoof },
         BlockImageCodec blocks => new()
         {
             ["kind"] = "block",
@@ -411,6 +414,7 @@ internal static partial class MediaActions
         {
             "sector" => new SectorImageCodec(format, codec.Bool("proDosOrder") == true),
             "woz" => new WozCodec(codec.Int("version") ?? 2),
+            "recorded35" => new RecordedDisk35Codec(codec.Bool("moof") == true),
             "block" => BlockImageCodec.For(codec.Bool("twoImg") == true ? "2MG" : format),
             "floppy" when codec.String("jvcHeader") is { } header => FloppyImageCodec.ForImage("JVC", Convert.FromBase64String(header)),
             "floppy" when codec.String("layout") is { } layout => FloppyImageCodec.ForLayout(format, Decompress(Convert.FromBase64String(layout))),

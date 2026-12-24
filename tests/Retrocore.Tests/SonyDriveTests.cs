@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 ///  The 800K drive against Sony's specification, 699-0452-A (Apple, 1986).
 /// </summary>
 [TestClass]
-public class SonyDriveTests
+public partial class SonyDriveTests
 {
     // Ten clocks a microsecond, so that a cell is 20.
     private const int ClocksPerMillisecond = 10_000;

@@ -22,7 +22,7 @@ internal sealed class MediaImage
     [
         with(StringComparer.OrdinalIgnoreCase),
         ".2mg", ".a2r", ".adf", ".atr", ".atx", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
-        ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".st", ".stx", ".t64",
+        ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".moof", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".st", ".stx", ".t64",
         ".tap", ".td0", ".uef", ".vdk", ".wav", ".woz", ".xfd"
     ];
 

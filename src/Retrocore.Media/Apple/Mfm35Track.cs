@@ -83,7 +83,28 @@ public static class Mfm35Track
     /// <param name="track">The track the bits are on, 0-79.</param>
     /// <param name="side">The side the bits are on, 0 or 1.</param>
     /// <returns>The sectors found: those with this track, side and a good CRC in both fields.</returns>
-    public static int ReadSectors(ReadOnlySpan<byte> bits, int bitCount, Disk35Disk disk, int track, int side)
+    public static int ReadSectors(ReadOnlySpan<byte> bits, int bitCount, Disk35Disk disk, int track, int side) =>
+        BitOperations.PopCount(FindSectors(bits, bitCount, disk, track, side, places: null));
+
+    /// <summary>
+    ///  Finds the sectors on a track's bits, puts those that differ on a disk, and gives where each is.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="disk">The disk, 720K or 1440K, not write-protected.</param>
+    /// <param name="track">The track the bits are on, 0-79.</param>
+    /// <param name="side">The side the bits are on, 0 or 1.</param>
+    /// <param name="places">
+    ///  Receives every copy the track has of a sector that reads, by the bit after its data field's three marks, or null.
+    /// </param>
+    /// <returns>A bit for each sector found.</returns>
+    internal static uint FindSectors(
+        ReadOnlySpan<byte> bits,
+        int bitCount,
+        Disk35Disk disk,
+        int track,
+        int side,
+        List<(int Sector, int Start)>? places)
     {
         ArgumentNullException.ThrowIfNull(disk);
         int sectors = SectorsOn(disk);
@@ -118,12 +139,42 @@ public static class Mfm35Track
                 disk.ReadBlock(block, old);
                 if (!read.SequenceEqual(old)) { disk.WriteBlock(block, read); }
                 found |= 1u << sector;
+                if (places?.Contains((sector, start % bitCount)) == false) { places.Add((sector, start % bitCount)); }
             }
 
             sector = -1;
         }
 
-        return BitOperations.PopCount(found);
+        return found;
+    }
+
+    /// <summary>
+    ///  Writes a sector's data and its CRC over what is there.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="start">The bit after the three marks of its data field.</param>
+    /// <param name="data">The 512 bytes.</param>
+    internal static void WriteData(Span<byte> bits, int bitCount, int start, ReadOnlySpan<byte> data)
+    {
+        Span<byte> field = [DataMark, .. data];
+        Span<byte> packed = stackalloc byte[(3 + field.Length + 2 + 1) * 2];
+        MfmBitWriter writer = new(packed);
+        WriteMarked(ref writer, field);
+
+        // The clock of the bit after the field goes by the field's last one too.
+        int length = (field.Length + 2) * 16;
+        int next = (start + length + 1) % bitCount;
+        bool isNextSet = (bits[next >> 3] & (0x80 >> (next & 7))) != 0;
+        writer.Byte(isNextSet ? (byte)0x80 : (byte)0);
+        for (int bit = 0; bit <= length; bit++)
+        {
+            int from = (3 * 16) + bit;
+            int at = (start + bit) % bitCount;
+            byte mask = (byte)(0x80 >> (at & 7));
+            bool isSet = (packed[from >> 3] & (0x80 >> (from & 7))) != 0;
+            bits[at >> 3] = isSet ? (byte)(bits[at >> 3] | mask) : (byte)(bits[at >> 3] & ~mask);
+        }
     }
 
     private static int SectorsOn(Disk35Disk disk) => disk.Format switch
@@ -137,6 +188,11 @@ public static class Mfm35Track
     private static void WriteField(ref MfmBitWriter writer, scoped ReadOnlySpan<byte> field)
     {
         writer.Fill(count: 12, value: 0);
+        WriteMarked(ref writer, field);
+    }
+
+    private static void WriteMarked(ref MfmBitWriter writer, scoped ReadOnlySpan<byte> field)
+    {
         for (int i = 0; i < 3; i++) { writer.SyncMark(); }
         foreach (byte value in field) { writer.Byte(value); }
         ushort crc = Crc(field);

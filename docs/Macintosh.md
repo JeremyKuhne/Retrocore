@@ -47,7 +47,7 @@ the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 | --- | --- |
 | `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. The SE's: `fdhd`, the SE FDHD, or `classic`, the Classic. |
 | `ramKilobytes` | The Plus's or SE's memory: 1024 (the default), 2048, 2560 or 4096. |
-| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
+| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), raw ones, a disk's sectors alone (`.img` or `.dsk`), or [MOOF](DiskImages.md#woz-and-moof-images-of-35-inch-disks) ones (`.moof`), a disk's own tracks, of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. The Classic has no place for it. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
@@ -83,7 +83,8 @@ Reset, on the editor's key bar or in the panel the desktop app's keyboard icon o
 ## Disks
 
 The drives save to their images: a DiskCopy 4.2 image with the 12 bytes of tags that each sector has, and a raw one
-without them, which the Finder doesn't need. An image's size, not its name, says that it is raw: 409,600 bytes for a
+without them, which the Finder doesn't need. A MOOF has the disk's tracks as they are, so a copy-protected disk's too, and
+no 720K disk. An image's size, not its name, says that it is raw: 409,600 bytes for a
 400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
 drive makes an empty 400K disk, on the 512K enhanced, the Plus and the SE an 800K one too, and on the SE FDHD also a 1.4
 MB one, which the Finder asks to initialize. The Macintosh ejects disks itself,

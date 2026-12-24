@@ -100,7 +100,8 @@ public static class ImageFormatter
         foreach (string extension in kind.Extensions.OrderBy(extension => extension != target.Extension))
         {
             if (FormatTarget.ContainerOf(extension) != target.Container) { continue; }
-            if (extension is ".dsk" or ".do" or ".woz" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
+            if (extension is ".dsk" or ".do" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
+            if (extension == ".woz" && kilobytes is { } size && !NewImage.IsWozSize(size)) { continue; }
             byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);
             if (capacity is not null && RawDisk.Open(made, extension).FullCapacity != capacity) { continue; }
 
@@ -119,6 +120,7 @@ public static class ImageFormatter
         bool isLocked = target.Container switch
         {
             "2MG" => TwoImgContainer.IsLocked(image),
+            "WOZ" or "MOOF" when RecordedDisk35.IsImage(image) => RecordedDisk35.Load(image, writable: true).IsWriteProtected,
             "WOZ" => WozDisk.Load(image, writable: true).IsWriteProtected,
             "ATR" => AtariDisk.Load(image).IsWriteProtected,
             "DMK" or "JV3" or "IMD" => FloppyChanges.Read(image, target.Container).IsWriteProtected,

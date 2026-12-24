@@ -18,6 +18,9 @@ namespace Retrocore.Media;
 ///   The Macintosh SE FDHD's and Classic's MFM disks, 720K and 1440K, are <see cref="Disk35Disk"/>s, which it writes
 ///   in the same formats. They have no tags, and the name that DiskCopy gave the image is the codec's to keep.
 ///  </para>
+///  <para>
+///   Of a <see cref="RecordedDisk35"/> it writes the sectors that read, and lists the others.
+///  </para>
 /// </remarks>
 public sealed class DiskCopyCodec : IImageCodec
 {
@@ -106,6 +109,18 @@ public sealed class DiskCopyCodec : IImageCodec
         {
             _ = TwoImgContainer.Read(snapshot.Image.Span, out ReadOnlySpan<byte> blocks, out _);
             return new(IsRaw ? blocks.ToArray() : DiskCopyMfmImage.Write(blocks, Name), []);
+        }
+
+        if (snapshot.Kind is RecordedDisk35.WozSnapshotKind or RecordedDisk35.MoofSnapshotKind)
+        {
+            RecordedDisk35 recorded = RecordedDisk35.Load(snapshot.Image.Span, writable: true);
+            RecordedSectors35 sectors = RecordedSectors35.Read(recorded);
+            (IReadOnlyList<string> losses, IReadOnlyList<string> notes) = sectors.Lacks(Format, keepsTags: !IsRaw);
+            byte[] image = IsRaw
+                ? sectors.Data
+                : recorded.IsMfm ? DiskCopyMfmImage.Write(sectors.Data, Name) : sectors.ToDiskCopy(Name).ToImage();
+
+            return new(image, losses) { Notes = notes };
         }
 
         if (snapshot.Kind != DiskCopyImage.SnapshotKind)

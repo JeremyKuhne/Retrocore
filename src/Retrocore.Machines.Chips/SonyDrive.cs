@@ -53,6 +53,13 @@ namespace Retrocore.Machines.Chips;
 ///   disk's own kind of sectors go in its blocks.
 ///  </para>
 ///  <para>
+///   A <see cref="RecordedDisk35"/>, from a WOZ or MOOF image, has its own bits or times under the head instead, and
+///   what is written goes in them as it is, a whole track of the other mode aside. Its revolution takes as long as its
+///   bits do. Where it has no transition for 8 microseconds the drive's amplifier gives noise, as [6] and [7] have it:
+///   here a pulse in about three of ten of the 2 microseconds after that, so a track with nothing on it reads as
+///   something else each time, and so does a protected disk's gap.
+///  </para>
+///  <para>
 ///   The single-sided drive [5] has fewer lines: it says it has one side. The line that says on the others that the
 ///   disk was switched is the eject command's own here, and always reads 1. [5] has two more reserved. By [4] software
 ///   tells this drive from the 800K one by the last's reading 0. The other, which is 0 on the others once they are
@@ -68,7 +75,8 @@ namespace Retrocore.Machines.Chips;
 ///   1986); [2] Neil Parker, <em>Controlling the 3.5 Drive Hardware on the Apple IIGS</em> (1994); [3] <em>Macintosh
 ///   versus IIgs Sector Sizes and Two-to-One Interleave</em> (Apple memorandum, 1988); [4] <em>Apple Drive Command and
 ///   Status Codes</em> (<c>apple-drive-command-and-status-codes</c>); [5] <em>Specification for 3.5 Inch Single Sided Disk Drive</em>,
-///   699-0285-A (Apple, December 1984).
+///   699-0285-A (Apple, December 1984); [6] <em>WOZ Disk Image Reference 2.1</em> and [7] <em>MOOF Disk Image
+///   Reference 1.0</em>, John K. Morris (<see href="https://applesaucefdc.com/"/>).
 ///  </para>
 /// </remarks>
 public sealed class SonyDrive
@@ -84,6 +92,10 @@ public sealed class SonyDrive
     private const int Strobe = 0x8;
     private const int Select = 0x8;
 
+    // The longest without a transition before the drive gives noise, and how often it can: 8 and 2 microseconds.
+    private const int QuietTicks = 64;
+    private const int NoiseTicks = 16;
+
     // The format bytes of disks with a 2:1 interleave.
     private const byte SingleSidedFormat = 0x02;
     private const byte DoubleSidedFormat = 0x22;
@@ -91,7 +103,7 @@ public sealed class SonyDrive
     private readonly ClockRate _clock;
     private long _cellsPerSecond;
     private int _writeCell;
-    private readonly Dictionary<int, (byte[] Bits, bool IsMfm)> _tracks = [];
+    private readonly Dictionary<int, SonyTrack> _tracks = [];
     private DiskCopyImage? _image;
     private int _sides;
     private byte[]? _bits;
@@ -99,6 +111,9 @@ public sealed class SonyDrive
     private int _bitTrack = -1;
     private int _bitSide;
     private bool _areBitsMfm;
+    private int _bitTicks = RecordedDisk35.GcrCellTicks;
+    private int _quiet;
+    private uint _random = 0x6502D15C;
     private int _position;
     private long _fraction;
     private int _writeClocks;
@@ -160,8 +175,9 @@ public sealed class SonyDrive
     } = ZoneSpeeds[0];
 
     /// <summary>
-    ///  Gets the disk in the drive, if any: a <see cref="Disk35Disk"/> or a <see cref="DiskCopyImage"/>. Before reading
-    ///  it, turn the drive to the present with <see cref="Iwm.Run"/> and call <see cref="Store"/>.
+    ///  Gets the disk in the drive, if any: a <see cref="Disk35Disk"/>, a <see cref="DiskCopyImage"/> or a
+    ///  <see cref="RecordedDisk35"/>. Before reading it, turn the drive to the present with <see cref="Iwm.Run"/> and
+    ///  call <see cref="Store"/>.
     /// </summary>
     public IMedium? Medium { get; private set; }
 
@@ -169,6 +185,10 @@ public sealed class SonyDrive
     ///  Gets the disk in the drive if it is a <see cref="Disk35Disk"/>.
     /// </summary>
     public Disk35Disk? Disk => Medium as Disk35Disk;
+
+    private RecordedDisk35? Recorded => Medium as RecordedDisk35;
+
+    private bool IsHighDensity => Medium is Disk35Disk { IsHighDensity: true } or RecordedDisk35 { IsMfm: true };
 
     /// <summary>
     ///  Gets the head's track, 0-79.
@@ -234,10 +254,10 @@ public sealed class SonyDrive
         0x9 => Medium is { IsWriteProtected: false },
         0xA => Track != 0,
         0xB when IsMfm => IsIndex,
-        0xB => IsTurning && (_position * 120L / BitsOn(Track) & 1) != 0,
+        0xB => IsTurning && (_position * 120L / CellsAround & 1) != 0,
         0xD => IsMfm,
         0xE => !IsReady || IsSingleSided,
-        0xF => !IsSingleSided && !(IsSuperDrive && Disk is { IsHighDensity: true }),
+        0xF => !IsSingleSided && !(IsSuperDrive && IsHighDensity),
         _ => false
     };
 
@@ -245,7 +265,10 @@ public sealed class SonyDrive
     // while the drive is not enabled (3.8's note, on a disk put back by hand).
     private bool IsTurning => Medium is not null && (IsMotorOn || _now < _insertionTurnEnd);
 
-    private bool IsIndex => IsMfm && IsTurning && _position < BitsOn(Track) / IndexParts;
+    private bool IsIndex => IsMfm && IsTurning && _position < CellsAround / IndexParts;
+
+    // The cells in the revolution that the position is in, which a recorded track has its own number of.
+    private int CellsAround => Recorded is not null && _bitCount != 0 ? _bitCount : BitsOn(Track);
 
     private bool IsReady => IsTurning && _now >= _ready;
 
@@ -276,6 +299,22 @@ public sealed class SonyDrive
     {
         ArgumentNullException.ThrowIfNull(disk);
         Insert(disk, disk, disk.Sides);
+    }
+
+    /// <summary>
+    ///  Puts a disk of recorded tracks in, in place of any there.
+    /// </summary>
+    /// <param name="disk">A 400K or 800K disk, or for a SuperDrive a 1440K one too.</param>
+    /// <exception cref="ArgumentException">The disk is an MFM one, and this is not a SuperDrive.</exception>
+    public void Insert(RecordedDisk35 disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (disk.IsMfm && !IsSuperDrive)
+        {
+            throw new ArgumentException("Only a SuperDrive reads MFM disks.", nameof(disk));
+        }
+
+        Insert(disk, image: null, disk.Sides);
     }
 
     private void Insert(IMedium medium, DiskCopyImage? image, int sides)
@@ -426,7 +465,8 @@ public sealed class SonyDrive
 
         byte[] bits = LoadTrack();
         bool isData = (_lines & 7) == DataLines && (Side == 0 || !IsSingleSided);
-        long step = _cellsPerSecond * (long)_clock.Denominator;
+        bool isNoisy = Recorded is not null;
+        long step = CellsPerSecond * (long)_clock.Denominator;
         long cell = (long)_clock.Numerator;
         int turned = 0;
         while (turned < clocks && !pulse)
@@ -436,12 +476,28 @@ public sealed class SonyDrive
             _fraction += wanted * step;
             if (_fraction < cell) { break; }
             _fraction -= cell;
-            pulse = isData && (bits[_position >> 3] & (0x80 >> (_position & 7))) != 0;
+            pulse = (bits[_position >> 3] & (0x80 >> (_position & 7))) != 0;
+            if (isNoisy)
+            {
+                _quiet = pulse ? 0 : _quiet + _bitTicks;
+                pulse |= _quiet >= QuietTicks && IsNoise();
+            }
+
+            pulse &= isData;
             Advance();
         }
 
         _now += turned;
         return turned;
+    }
+
+    private bool IsNoise()
+    {
+        _quiet -= NoiseTicks;
+        _random ^= _random << 13;
+        _random ^= _random >> 17;
+        _random ^= _random << 5;
+        return _random % 10 < 3;
     }
 
     /// <summary>
@@ -455,7 +511,7 @@ public sealed class SonyDrive
         _now += (long)clocks;
         if (!IsTurning) { return; }
         LoadTrack();
-        long turned = _fraction + ((long)clocks * _cellsPerSecond * (long)_clock.Denominator);
+        long turned = _fraction + ((long)clocks * CellsPerSecond * (long)_clock.Denominator);
         long cell = (long)_clock.Numerator;
         _fraction = turned % cell;
         _position = (int)((_position + (turned / cell)) % _bitCount);
@@ -473,6 +529,7 @@ public sealed class SonyDrive
         IsWriting = true;
         if (!IsTurning) { return; }
         byte[] bits = LoadTrack();
+        if (!_isWritten && IsWritable && Recorded is { } disk) { bits = PrepareToWrite(disk, bits); }
         _writeClocks += clocks;
         while (_writeClocks >= _writeCell * 3 / 2)
         {
@@ -487,15 +544,41 @@ public sealed class SonyDrive
 
     private void Record(byte[] bits, bool flux)
     {
-        if (Medium is { IsWriteProtected: false } && _bitSide < _sides)
+        if (IsWritable)
         {
             byte mask = (byte)(0x80 >> (_position & 7));
             bits[_position >> 3] = (byte)(flux ? bits[_position >> 3] | mask : bits[_position >> 3] & ~mask);
-            if (!_isWritten) { _tracks[(_bitTrack << 1) | _bitSide] = (bits, _areBitsMfm); }
+            if (!_isWritten) { _tracks[(_bitTrack << 1) | _bitSide] = new(bits, _bitCount, _areBitsMfm, _bitTicks); }
             _isWritten = true;
+            if (Recorded is { } disk && disk.IsMfm == _areBitsMfm)
+            {
+                disk.WriteBit(_bitTrack, _bitSide, _position, flux);
+            }
         }
 
         Advance();
+    }
+
+    private bool IsWritable => Medium is { IsWriteProtected: false } && _bitSide < _sides;
+
+    // Has the disk keep the track under the head as bits that it can write over: one that has only been written in the
+    // other mode as it reads now, one with nothing on it as a revolution of nothing, and one of times as bits.
+    private byte[] PrepareToWrite(RecordedDisk35 disk, byte[] bits)
+    {
+        if (disk.IsMfm != _areBitsMfm) { return bits; }
+        int key = (_bitTrack << 1) | _bitSide;
+        if (_tracks[key].IsMfm != _areBitsMfm)
+        {
+            disk.SetTrack(_bitTrack, _bitSide, bits, _bitCount);
+            return bits;
+        }
+
+        RecordedTrack35? before = disk.Track(_bitTrack, _bitSide);
+        disk.PrepareToWrite(_bitTrack, _bitSide, _bitCount);
+        if (ReferenceEquals(before, disk.Track(_bitTrack, _bitSide))) { return bits; }
+        _tracks.Remove(key);
+        _bits = null;
+        return LoadTrack();
     }
 
     private void Advance() => _position = _position + 1 == _bitCount ? 0 : _position + 1;
@@ -505,15 +588,33 @@ public sealed class SonyDrive
     {
         int side = Side;
         if (_bits is { } loaded && _bitTrack == Track && _bitSide == side && _areBitsMfm == IsMfm) { return loaded; }
-        int count = BitsOn(Track);
-        _position = _bitCount == 0 ? 0 : (int)((long)_position * count / _bitCount);
-        _bitCount = count;
+        int key = (Track << 1) | side;
+        if (!_tracks.TryGetValue(key, out SonyTrack track)) { _tracks[key] = track = BuildTrack(side); }
+        if (track.IsMfm != IsMfm)
+        {
+            int cells = BitsOn(Track);
+            track = new(Resample(track.Bits, track.Count, cells), cells, IsMfm, NominalTicks(IsMfm));
+        }
+
+        _position = _bitCount == 0 ? 0 : (int)((long)_position * track.Count / _bitCount);
+        _bitCount = track.Count;
+        _bitTicks = track.CellTicks;
         _bitTrack = Track;
         _bitSide = side;
         _areBitsMfm = IsMfm;
-        int key = (Track << 1) | side;
-        if (!_tracks.TryGetValue(key, out (byte[] Bits, bool IsMfm) track)) { _tracks[key] = track = BuildTrack(side); }
-        return _bits = track.IsMfm == IsMfm ? track.Bits : Resample(track.Bits, BitsOn(Track, track.IsMfm), count);
+        return _bits = track.Bits;
+    }
+
+    private static int NominalTicks(bool isMfm) => isMfm ? RecordedDisk35.MfmCellTicks : RecordedDisk35.GcrCellTicks;
+
+    // How many of the loaded track's cells pass the head in a second.
+    private long CellsPerSecond
+    {
+        get
+        {
+            int nominal = NominalTicks(_areBitsMfm);
+            return _bitTicks == nominal ? _cellsPerSecond : _cellsPerSecond * nominal / _bitTicks;
+        }
     }
 
     // The transitions of a track recorded at another speed, each in the cell that passes the head as it does.
@@ -531,15 +632,27 @@ public sealed class SonyDrive
     }
 
     // A track of the disk's own kind of sectors, or an empty one on the side a disk lacks.
-    private (byte[] Bits, bool IsMfm) BuildTrack(int side)
+    private SonyTrack BuildTrack(int side)
     {
-        if (Disk is { IsMfm: true } disk) { return (Mfm35Track.Build(disk, Track, side), true); }
+        if (Recorded is { } recorded)
+        {
+            int nominal = BitsOn(Track, recorded.IsMfm);
+            return side < recorded.Sides && recorded.Track(Track, side) is { } track
+                ? new(track.Cells.Bits.ToArray(), track.Cells.BitCount, recorded.IsMfm, track.IsFlux ? 1 : recorded.CellTicks)
+                : new(new byte[(nominal + 7) / 8], nominal, recorded.IsMfm, NominalTicks(recorded.IsMfm));
+        }
+
+        if (Disk is { IsMfm: true } disk)
+        {
+            return new(Mfm35Track.Build(disk, Track, side), BitsOn(Track, isMfm: true), IsMfm: true, NominalTicks(isMfm: true));
+        }
+
         int count = BitsOn(Track, isMfm: false);
         byte[] bits = _image is { } image && side < image.Sides
             ? SonyGcrTrack.Build(image, Track, side, count, spread: true)
             : new byte[(count + 7) / 8];
 
-        return (bits, false);
+        return new(bits, count, IsMfm: false, NominalTicks(isMfm: false));
     }
 
     private void EndWrite()
@@ -587,5 +700,5 @@ public sealed class SonyDrive
 
     private int BitsOn(int track, bool isMfm) => !isMfm
         ? GcrCells * 60 / ZoneSpeeds[Zone(track)]
-        : Mfm35Track.BitsOn(Disk is { IsHighDensity: true } ? Disk35Format.Mfm1440 : Disk35Format.Mfm720);
+        : Mfm35Track.BitsOn(IsHighDensity ? Disk35Format.Mfm1440 : Disk35Format.Mfm720);
 }

@@ -69,7 +69,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model II, Kaypro II and 4 | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. The Kaypro's port takes what the host **sends**, at the rate and format the program set, while its receiver is on; the Model II's receive nothing yet. See [Kaypro.md](Kaypro.md#the-machine). |
 | Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk saves in its own model's format, is journalled and can be undone; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
-| Apple IIgs | 3.5-inch drives | `disk35d1`, `disk35d2` | The disk port's Apple 3.5 Drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` and `.dsk` images, with write protection, and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
+| Apple IIgs | 3.5-inch drives | `disk35d1`, `disk35d2` | The disk port's Apple 3.5 Drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` and `.woz` images, with write protection, and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
 | Apple IIgs | 3.5 controller's drives | `slotNdisk35d1`, `slotNdisk35d2` | Present for each 3.5 controller with Apple's firmware, which **Add Card** puts in a slot. SuperDrives, as on the Apple II. |
 | Apple IIgs | 5.25-inch drives | `disk525d1`, `disk525d2` | The disk port's Apple 5.25 Drives, slot 6, taking the Apple II's `.dsk`, `.do`, `.po`, `.woz` and `.nib` disks. |
 | Apple IIgs | Disk II cards' drives | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | As on the Apple II, for each Disk II card that **Add Card** puts in a slot, besides the disk port's drives. |
@@ -82,7 +82,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file, but for a printer port with the launch's `printer`; the serial port and MIDI IN take what the host **sends**. |
 | Atari Mega STE | Two more serial ports | `modem2`, `serial2` | What the Z8530's channels send, as the `serial` port's; each takes what the host **sends**. |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Hard disks | `acsi0`-`acsi7` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([AtariST.md](AtariST.md#hard-disks)). |
-| Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K, 1.4 MB on the SE FDHD and the Classic and 800K on the others, and, when they are there, the external one, `disk2`, and the SEs' second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
+| Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Floppy drives | `disk1`-`disk3` | The internal drive, 400K on the 128K and 512K, 1.4 MB on the SE FDHD and the Classic and 800K on the others, and, when they are there, the external one, `disk2`, and the SEs' second internal one, `disk3`, take DiskCopy 4.2 `.dc42` or `.image` disks, raw `.img` or `.dsk` ones or `.moof` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus, SE, SE FDHD, Classic | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Hard Disk 20s | `hd20-0`-`hd20-3` | One place on the external drive port, or as many as the launch's `hd20Disks` has, up to two on the SEs and the Classic: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md#hard-disk-20)). |
 | Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD, Classic | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on, and a printer on the printer port gets it in the file's place ([Macintosh.md](Macintosh.md)). |
@@ -431,7 +431,7 @@ saved as another format then comes from that image. A drive's `saveFormats` list
 offers; without it, Record offers what the
 drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
 images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2
-images and raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones.
+images, MOOF ones and raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones.
 Commodore's PET, VIC-20 and C64 floppy drives save
 G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
 saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD and DMK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
@@ -489,7 +489,7 @@ DMK and JV3, and for an image changed since the disk matched it, whose changes c
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
-that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, 2MG,
+that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, MOOF, 2MG,
 DMK or STX; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
 each one back where it was, after the launch and its `machineState` have set the machine up, still changed against
 its image (and stale or a conflict as the image is now), so a stop or relaunch loses no changes. A disk saved or let
@@ -571,7 +571,7 @@ kept. Each library is indexed in local data (`Libraries\`, [LibraryIndex.cs](../
 by each file's path, length and time, and a file is read only when it is new or its length or time changed, for its
 SHA-256 and what it says of itself ([ImageMetadata.cs](../src/Retrocore.Hosting/ImageMetadata.cs)): a WOZ's `META`
 title, subtitle, publisher, developer, year, side, the machines it runs on and the memory it needs (else its `INFO`
-chunk's), a 2MG's comment and creator, and a disk's file system and volume from its catalog (DOS 3.3 and 3.2, ProDOS and
+chunk's), a MOOF's `META`, a 2MG's comment and creator, and a disk's file system and volume from its catalog (DOS 3.3 and 3.2, ProDOS and
 SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps it, is listed and not read.
 Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
 image says. The language server answers `retrocore/libraries/list` with the libraries
@@ -672,7 +672,7 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
 - `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
   each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
   missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
-  WOZ, DMK and STX, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
+  WOZ, MOOF, DMK and STX, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;
@@ -731,7 +731,7 @@ it out, and the journal then drops a disk saved or let go. A launch image that i
 leaves its drive empty for the kept disk where leaving it out does (an image in a list such as `disks`, a tape's, or
 an Apple II's `diskImage`, whose card stays, empty: the Retrocore Block Controller for a block image, unless
 `diskController: "diskII"`, or `diskBootRom` with no `diskController`, gave the image to the Disk II, which stays
-instead, as it does for a floppy; an Apple IIgs's `diskImage`, unless a `.woz`, `.do` or `.nib`, leaves an empty Retrocore Block Controller); the disk shows its image as deleted and saves as another
+instead, as it does for a floppy; an Apple IIgs's `diskImage`, unless a `.woz`, `.moof`, `.do` or `.nib`, leaves an empty Retrocore Block Controller); the disk shows its image as deleted and saves as another
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
 fails the machine, as would a gone ROM: one the journal keeps nothing of, an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the

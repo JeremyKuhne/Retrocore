@@ -13,7 +13,10 @@ namespace Retrocore.Media.Volumes;
 /// <param name="Container">
 ///  The format's name, when it has something around the disk's sectors, or an empty string for sectors alone.
 /// </param>
-/// <param name="Disk">Its sectors, or null when it has none, as an unformatted disk does not.</param>
+/// <param name="Disk">
+///  Its sectors, or null when it has none, as an unformatted disk does not. A WOZ or MOOF of a 3.5-inch disk says what
+///  size it is without any.
+/// </param>
 /// <param name="Systems">The file systems on it now.</param>
 /// <param name="Names">Its volumes' names.</param>
 internal sealed record FormatTarget(
@@ -26,7 +29,7 @@ internal sealed record FormatTarget(
     // The formats with something around the sectors.
     private static readonly string[] s_containers =
     [
-        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX", NibImage.Name
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "STX", NibImage.Name
     ];
 
     /// <summary>
@@ -45,7 +48,7 @@ internal sealed record FormatTarget(
         return new(
             $".{(extension ?? "").TrimStart('.').ToLowerInvariant()}",
             s_containers.Contains(format) ? format : "",
-            disk.Sectors.Count == 0 ? null : disk,
+            disk.Sectors.Count == 0 && !RecordedDisk35.IsImage(image) ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
             [.. volumes.Select(volume => volume.Name)]);
     }
@@ -63,6 +66,7 @@ internal sealed record FormatTarget(
         ".vdk" => VdkFormat.Name,
         ".2mg" => "2MG",
         ".woz" => "WOZ",
+        ".moof" => "MOOF",
         ".msa" => "MSA",
         ".dc42" => "DiskCopy 4.2",
         ".g64" => "G64",

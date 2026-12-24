@@ -48,6 +48,7 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
+        Fx("jx80", FxPrinterModel.Jx80),
         Fx("fx850", FxPrinterModel.Fx850),
         Apple("imagewriter", ImageWriterModel.ImageWriter),
         Apple("imagewriter2", ImageWriterModel.ImageWriter2)

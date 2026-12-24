@@ -3151,6 +3151,7 @@
                   "none",
                   "mx80",
                   "fx80",
+                  "jx80",
                   "fx850",
                   "imagewriter",
                   "imagewriter2"
@@ -3159,6 +3160,7 @@
                   "Nothing but a file, which takes what is printed as it is.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
+                  "Epson's JX-80, an FX-80 with a ribbon of four colors, which make seven.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
                   "Apple's ImageWriter, on a Macintosh or an Apple IIgs only.",
                   "Apple's ImageWriter II, on a Macintosh or an Apple IIgs only, which also has draft and near letter quality, MouseText, and a color ribbon."

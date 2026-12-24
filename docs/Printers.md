@@ -7,6 +7,7 @@ parallel port, or to its serial port, and what it prints comes out as pages.
 | --- | --- |
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
+| [Epson JX-80](#the-jx-80), 1984, an FX-80 with color | `jx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
 | [Apple ImageWriter](#the-imagewriter), 1983 | `imagewriter` |
 | [Apple ImageWriter II](#the-imagewriter-ii), 1985, with near letter quality and color | `imagewriter2` |
@@ -16,8 +17,8 @@ and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the
 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs them
 or an Epson. The first ImageWriter also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)).
 
-Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
+Most programs that print on an Epson work with any of the Epsons. The FX-80 suits those that ask for one, or for an "Epson
+FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -154,6 +155,19 @@ MX-80's:
 - 160 characters a second.
 
 Like the MX-80's, its characters were drawn again from the manual's charts.
+
+## The JX-80
+
+It is an FX-80 with a color ribbon, from its *Quick Reference* card and Epson's *ESC/P Reference Manual*. Beyond the
+FX-80's commands:
+
+- Seven colors, with `ESC r` and a number, for text and pictures: 0 black, 1 magenta, 2 blue, 3 violet, 4 yellow, 5
+  orange and 6 green. In BASIC, `LPRINT CHR$(27);"r";CHR$(1);"MAGENTA"`.
+- The characters of two more countries: Norway, and a second set for Denmark.
+
+The ribbon has black, magenta, blue and yellow. The other colors are two of them on top of each other, and so are
+others that a program makes by printing over a line, which the manual says to do with the yellow first. The head
+passes over a line once for each of the ribbon's colors in it, so a line in green takes twice as long as one in black.
 
 ## The FX-850
 

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
 using System.Runtime.InteropServices;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Chips;
 
@@ -36,10 +38,9 @@ public abstract partial class EpsonPrinter
     private protected readonly List<LineItem> _line = [];
 
     // The pins that strike in each column of the paper's grid, by how many of the paper's steps below the line the head
-    // passes. Pictures are apart.
-    private readonly SortedDictionary<int, ushort[]> _passes = [];
+    // passes and by the inks that it strikes through, the lightest first. Pictures are apart.
+    private readonly SortedDictionary<(int Steps, PrinterInk Ink, bool IsPicture), ushort[]> _passes = [];
     private readonly Stack<ushort[]> _blankPasses = [];
-    private readonly ushort[] _pictures = new ushort[EpsonPaper.LineColumns];
 
     /// <summary>
     ///  Gets whether the paper goes back after a second pass, and doesn't stay 1/216 inch further on.
@@ -83,7 +84,7 @@ public abstract partial class EpsonPrinter
         {
             LineItem item = line[index];
             isBlank &= IsNothing(item);
-            if (item.Dots != 0) { AddPins(_pictures, item.Place, item.Dots); }
+            if (item.Dots != 0) { AddPins(Passes(0, item.Ink, isPicture: true), item.Place, item.Dots); }
             if (item.Character is { } character) { StrikeCharacter(item, character); }
             if ((item.Styles & LineStyles.Underlined) != 0 && !isBlank && index <= last)
             {
@@ -120,16 +121,22 @@ public abstract partial class EpsonPrinter
             for (int copy = 0; copy < (isWide ? 2 : 1); copy++)
             {
                 int left = place + (copy * (isFine ? item.HalfDot : 2 * item.HalfDot));
-                StrikeColumn(left, pins, secondPins, isFine, styles);
+                StrikeColumn(left, pins, secondPins, isFine, styles, item.Ink);
                 if ((styles & LineStyles.Emphasized) != 0)
                 {
-                    StrikeColumn(left + item.HalfDot, pins, secondPins, isFine, styles);
+                    StrikeColumn(left + item.HalfDot, pins, secondPins, isFine, styles, item.Ink);
                 }
             }
         }
     }
 
-    private void StrikeColumn(int place, int pins, int secondPins, bool isFine, LineStyles styles)
+    private void StrikeColumn(
+        int place,
+        int pins,
+        int secondPins,
+        bool isFine,
+        LineStyles styles,
+        PrinterInk ink)
     {
         if ((styles & LineStyles.Tall) != 0)
         {
@@ -137,8 +144,8 @@ public abstract partial class EpsonPrinter
             int secondRows = isFine ? secondPins : pins;
             for (int pin = 0; pin < EpsonPaper.Pins; pin++)
             {
-                if ((pins & (1 << pin)) != 0) { StrikeTall(place, 2 * pin); }
-                if ((secondRows & (1 << pin)) != 0) { StrikeTall(place, (2 * pin) + 1); }
+                if ((pins & (1 << pin)) != 0) { StrikeTall(place, 2 * pin, ink); }
+                if ((secondRows & (1 << pin)) != 0) { StrikeTall(place, (2 * pin) + 1, ink); }
             }
 
             return;
@@ -148,16 +155,16 @@ public abstract partial class EpsonPrinter
         {
             int shift = (styles & LineStyles.Subscript) != 0 ? SubscriptPin : 0;
             int rows = pins | secondPins;
-            AddPins(Passes(0), place, (int)DotColumns.EveryOther((uint)rows) << shift);
-            AddPins(Passes(1), place, (int)DotColumns.EveryOther((uint)rows >> 1) << shift);
+            AddPins(Passes(0, ink), place, (int)DotColumns.EveryOther((uint)rows) << shift);
+            AddPins(Passes(1, ink), place, (int)DotColumns.EveryOther((uint)rows >> 1) << shift);
             return;
         }
 
-        AddPins(Passes(0), place, pins);
-        if (secondPins != 0) { AddPins(Passes(1), place, secondPins); }
+        AddPins(Passes(0, ink), place, pins);
+        if (secondPins != 0) { AddPins(Passes(1, ink), place, secondPins); }
     }
 
-    private void StrikeTall(int place, int row)
+    private void StrikeTall(int place, int row, PrinterInk ink)
     {
         int offset = -TallRise;
         int pin = row;
@@ -167,7 +174,7 @@ public abstract partial class EpsonPrinter
             pin -= EpsonPaper.Pins;
         }
 
-        AddPins(Passes(offset * StepsPerDot), place, 1 << pin);
+        AddPins(Passes(offset * StepsPerDot, ink), place, 1 << pin);
     }
 
     // The line goes on to the next character; the last one's is as wide as its dots.
@@ -185,8 +192,8 @@ public abstract partial class EpsonPrinter
 
         void Underline(int place)
         {
-            AddPins(Passes(UnderlineOffset), place, UnderlinePin);
-            if (isDouble) { AddPins(Passes(UnderlineOffset + 1), place, UnderlinePin); }
+            AddPins(Passes(UnderlineOffset, item.Ink), place, UnderlinePin);
+            if (isDouble) { AddPins(Passes(UnderlineOffset + 1, item.Ink), place, UnderlinePin); }
         }
     }
 
@@ -197,13 +204,13 @@ public abstract partial class EpsonPrinter
         if (column >= 0 && column < pass.Length) { pass[column] |= (ushort)pins; }
     }
 
-    // Gets the pins of the pass that is so many of the paper's steps below the line.
-    private ushort[] Passes(int steps)
+    // Gets the pins of the pass in some inks that is so many of the paper's steps below the line.
+    private ushort[] Passes(int steps, PrinterInk ink, bool isPicture = false)
     {
-        if (!_passes.TryGetValue(steps, out ushort[]? pins))
+        if (!_passes.TryGetValue((steps, ink, isPicture), out ushort[]? pins))
         {
             pins = _blankPasses.TryPop(out ushort[]? blank) ? blank : new ushort[EpsonPaper.LineColumns];
-            _passes.Add(steps, pins);
+            _passes.Add((steps, ink, isPicture), pins);
         }
 
         return pins;
@@ -214,9 +221,6 @@ public abstract partial class EpsonPrinter
         long work = 0;
         foreach (LineItem item in line)
         {
-            // Of tall characters alone there are no dots in the pass between their two.
-            if ((item.Styles & LineStyles.Tall) == 0) { Passes(0); }
-            if ((item.Styles & LineStyles.DoubleStrike) != 0) { Passes(1); }
             work += item.Work;
             if (item.Character is { } character)
             {
@@ -227,19 +231,28 @@ public abstract partial class EpsonPrinter
                     character.Unicode,
                     item.PrintedStyles,
                     item.Face,
-                    EpsonPaper.Column(item.Pitch));
+                    EpsonPaper.Column(item.Pitch),
+                    item.Ink);
             }
         }
 
         // With one way to print, the head first goes back.
         if (IsOneWay) { work += Math.Max(0, line[^1].Place + line[^1].Width - line[0].Place); }
         int place = 0;
-        foreach ((int steps, ushort[] pins) in _passes)
+        PrinterInk passed = PrinterInk.None;
+        foreach (((int steps, PrinterInk ink, bool isPicture), ushort[] pins) in _passes)
         {
-            if (steps != place) { Feed(steps - place); }
+            if (steps != place)
+            {
+                Feed(steps - place);
+                passed = PrinterInk.None;
+            }
+
+            // The head goes over the line once for each of the ribbon's inks.
             place = steps;
-            Pass(pins, isLine: steps == 0);
-            Work(work, PlacesPerSecond);
+            Pass(pins, ink, isPicture);
+            Work(BitOperations.PopCount((uint)(ink & ~passed)) * work, PlacesPerSecond);
+            passed |= ink;
             Array.Clear(pins);
             _blankPasses.Push(pins);
         }
@@ -250,14 +263,11 @@ public abstract partial class EpsonPrinter
         _paper.TearOff();
     }
 
-    private void Pass(ushort[] pins, bool isLine)
+    private void Pass(ushort[] pins, PrinterInk ink, bool isPicture)
     {
         for (int column = 0; column < pins.Length; column++)
         {
-            if (isLine && _pictures[column] != 0) { _paper.Strike(column, _pictures[column], isPicture: true); }
-            if (pins[column] != 0) { _paper.Strike(column, pins[column]); }
+            if (pins[column] != 0) { _paper.Strike(column, pins[column], isPicture, ink); }
         }
-
-        if (isLine) { Array.Clear(_pictures); }
     }
 }

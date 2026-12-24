@@ -15,6 +15,11 @@ public enum FxPrinterModel
     Fx80,
 
     /// <summary>
+    ///  The JX-80 of 1984, an FX-80 with a ribbon of four colors.
+    /// </summary>
+    Jx80,
+
+    /// <summary>
     ///  The FX-850 of 1988, with two faces of near letter quality.
     /// </summary>
     Fx850

@@ -8,8 +8,8 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  Epson's FX-80 or FX-850: parallel dot matrix printers with a head of nine pins and the commands that most programs
-///  know as ESC/P. Its pages go into a file of a form that <see cref="PrinterJob"/> has.
+///  Epson's FX-80, JX-80 or FX-850: parallel dot matrix printers with a head of nine pins and the commands that most
+///  programs know as ESC/P. Its pages go into a file of a form that <see cref="PrinterJob"/> has.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,6 +17,15 @@ namespace Retrocore.Machines.Chips;
 ///   and volume 2 has them by number in appendix B, with the characters in appendix A), the <i>FX-850/FX-1050 User's
 ///   Manual</i> (Seiko Epson, 1988, with the commands in chapter 8) and the <i>ESC/P Reference Manual</i> (Epson
 ///   America, 1997), whose pages for 9-pin printers settle what the others leave open.
+///  </para>
+///  <para>
+///   <b>The JX-80</b> is an FX-80 with a ribbon of four colors. Epson's <i>JX-80 Color Printer Quick Reference</i> card
+///   and the ESC/P manual (T-23 to T-35 and F-112) give it the FX-80's commands, speed and switches, and beyond them
+///   <c>ESC r</c> for the color and two more languages for <c>ESC R</c>; its User's Manual wasn't found. The printer
+///   moves the ribbon up and down, and prints a mixed color twice, the lighter ink first (<i>Creative Computing</i>,
+///   September 1985). Here the head passes over a line once for each ink that is in it. None of these says how long
+///   the ribbon takes to move, which is left out, or what a line does with a change of color: it is taken as other
+///   changes are, from the next character on. The card's blue is the ESC/P manual's cyan, and its orange the red.
 ///  </para>
 ///  <para>
 ///   <b>Switches</b> are as they leave the factory: ten characters to the inch, single strike, a plain zero, the
@@ -125,5 +134,10 @@ public sealed partial class FxPrinter : EpsonPrinter
     private protected override IPagePrinter CreateAnother(Action<PrintedSheet> takeSheet) =>
         Create(_model, FeedsAfterReturn, takeSheet);
 
-    private static string Name(FxPrinterModel model) => model == FxPrinterModel.Fx850 ? "Epson FX-850" : "Epson FX-80";
+    private static string Name(FxPrinterModel model) => model switch
+    {
+        FxPrinterModel.Fx80 => "Epson FX-80",
+        FxPrinterModel.Jx80 => "Epson JX-80",
+        _ => "Epson FX-850"
+    };
 }

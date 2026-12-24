@@ -330,6 +330,7 @@ const printerOn = (none: string, port: string): MachineChoice => ({
         { label: "None", detail: none, value: "none" },
         { label: "Epson MX-80", detail: `${port}; its pages go into a PDF, Word or text file`, value: "mx80" },
         { label: "Epson FX-80", detail: "Also with proportional letters and finer pictures", value: "fx80" },
+        { label: "Epson JX-80", detail: "An FX-80 with a color ribbon", value: "jx80" },
         { label: "Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif", value: "fx850" }
     ],
     default: "none"

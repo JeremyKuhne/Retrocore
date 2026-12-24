@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Chips;
 
@@ -29,6 +30,7 @@ public sealed partial class FxPrinter
     private bool _isDoubleStrike;
     private bool _isItalic;
     private bool _isUnderlined;
+    private PrinterInk _ink = PrinterInk.Black;
     private bool _isLineWide;
     private bool _isWide;
     private bool _isTall;
@@ -149,7 +151,8 @@ public sealed partial class FxPrinter
         {
             Shift = -start * halfDot * (isWide ? 2 : 1),
             Face = FxFont.Face(Typeface, IsProportional),
-            Pitch = (ColumnWidth + _characterSpace) * (isWide ? 2 : 1)
+            Pitch = (ColumnWidth + _characterSpace) * (isWide ? 2 : 1),
+            Ink = _ink
         });
 
         _place += width;
@@ -248,7 +251,8 @@ public sealed partial class FxPrinter
             int work = ((_pictureWidth * _pictureSlowness) + 1) / FullSpeed;
             _line.Add(new(_place, _pictureWidth, Character: null, HalfDot: 0, LineStyles.None, work)
             {
-                Dots = (ushort)pins
+                Dots = (ushort)pins,
+                Ink = _ink
             });
 
             _place += _pictureWidth;
@@ -336,7 +340,10 @@ public sealed partial class FxPrinter
         MoveTo(_place + distance);
         if (_isUnderlined && _place > start)
         {
-            _line.Add(new(start, _place - start, Character: null, HalfDot, Styles, Work: _place - start));
+            _line.Add(new(start, _place - start, Character: null, HalfDot, Styles, Work: _place - start)
+            {
+                Ink = _ink
+            });
         }
     }
 

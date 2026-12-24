@@ -326,6 +326,8 @@ public sealed class PrinterJobTests
         Encoding.BigEndianUnicode.GetString(Read("r.ttf")).Should().NotBeEmpty();
         PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "gothic"]).Should().Be(2);
         PrintCommand.Run([raw, word, "--printer", "fx80"]).Should().Be(0);
+        PrintCommand.Run([raw, word, "--auto-lf", "--printer", "gemini10x"]).Should().Be(0);
+        PrintCommand.Run(["font", roman, "--printer", "gemini10x", "--face", "gemini-10x", "--italic"]).Should().Be(0);
 
         PrintCommand.Run([raw, Path.Join(_folder, "a.gif")]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--printer", "daisy"]).Should().Be(2);

@@ -21,8 +21,8 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     /// <summary>
-    ///  The option puts an MX-80, FX-80 or FX-850 on the port, at its own speed or at once, and its row in the
-    ///  hardware list; without it the port writes what it is sent.
+    ///  The option puts an Epson or a Star on the port, at its own speed or at once, and its row in the hardware
+    ///  list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>
     [TestMethod]
@@ -53,7 +53,13 @@ public partial class LaunchPrinterTests
         fx.KeepsLines.Should().BeTrue();
         Launch(new() { ["printer"] = "fx850" }).Row.Value.Should().Be("Epson FX-850");
 
-        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80 or fx850.");
+        (row, port) = Launch(new() { ["printer"] = "gemini10x", ["printerLayout"] = "printed" });
+        row.Value.Should().Be("Star Gemini-10X");
+        GeminiPrinter star = port.Printer.Should().BeOfType<GeminiPrinter>().Which;
+        star.IsInstant.Should().BeFalse();
+        star.KeepsLines.Should().BeTrue();
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none, mx80, fx80, fx850 or gemini10x.");
         Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });
@@ -106,7 +112,7 @@ public partial class LaunchPrinterTests
         Value(new() { ["printer"] = "none" }).Should().Be("none");
         Value(new() { ["printer"] = "fx80", ["printerLayout"] = "printed" }).Should().StartWith("Epson FX-80");
         ((Action)(() => Value(new() { ["printer"] = "daisy" }))).Should().Throw<ArgumentException>()
-            .WithMessage("printer must be none, mx80, fx80 or fx850.");
+            .WithMessage("printer must be none, mx80, fx80, fx850 or gemini10x.");
 
         string Value(JsonObject args)
         {

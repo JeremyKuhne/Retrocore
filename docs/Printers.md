@@ -9,13 +9,15 @@ port, is in the [Macintosh guide](Macintosh.md#printing).
 | [Epson MX-80](#the-mx-80) with Graftrax Plus, 1982 | `mx80` |
 | [Epson FX-80](#the-fx-80), 1983 | `fx80` |
 | [Epson FX-850](#the-fx-850), 1988, with near letter quality | `fx850` |
+| [Star Gemini-10X](#the-gemini-10x), 1983 | `gemini10x` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple IIgs, the IMSAI 8080
 and the TI-99/4A.
 
-Most programs that print on an Epson work with any of them. The FX-80 suits those that ask for one, or for an "Epson
-FX" or "IBM/Epson" printer; the FX-850 prints the best letters.
+Most programs that print on an Epson work with any of the three. The FX-80 suits those that ask for one, or for an "Epson
+FX" or "IBM/Epson" printer; the FX-850 prints the best letters. The Gemini-10X is for
+programs that ask for a Star or a Gemini.
 
 Without a printer, the port writes the characters a program sends to a file as they come ([Devices](Devices.md)).
 
@@ -40,7 +42,7 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
 away.
 
-**The speed.** The printer takes the time that Epson's did, 80 characters a second and a fifth of a second for a line
+**The speed.** The printer takes the time that the real one did, 80 characters a second and a fifth of a second for a line
 feed on the MX-80, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
 come.
 
@@ -67,7 +69,7 @@ as Word does, it is left alone, the printer shows a warning, and the next sheet 
 The `retrocore` host prints a file of what a program sent, such as one that Record saved as `.prn`:
 
 ```
-retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850] [--layout flowing|printed] [--auto-lf]
+retrocore --print letter.prn letter.docx [--printer mx80|fx80|fx850|gemini10x] [--layout flowing|printed] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 
@@ -106,8 +108,8 @@ What prints from each:
   `POKE 150,41` has it send 120, with `"serialBaud": 1200` in the launch.
 - **Atari 8-bit.** `LPRINT` and `LIST "P:"`.
 - **BBC Micro.** Ctrl-B prints what the screen shows until Ctrl-C.
-- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson:
-  `PRINT CHR$(27);"="` has the printer clear the bit.
+- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson
+  and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit.
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
 - **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
@@ -161,3 +163,24 @@ It has the FX-80's commands but for turning the paper back, and those of the *FX
 - 220 characters a second, or 45 in near letter quality.
 
 Its panel, its sheet feeder and its mode for IBM's commands are left out.
+
+## The Gemini-10X
+
+It has the commands and characters of the *Gemini-10X/15X User's Manual*. Many commands are the MX-80's, but not all, so
+a program should be set up for a Star:
+
+- 10, 12 or 17 characters to the inch (`ESC B`), either in double width; emphasized at 10 to the inch only, double
+  strike, italics, underlining, superscripts and subscripts.
+- Line feeds in steps of 1/144 inch, form lengths, a first line further down the page (`ESC R`), skipping the
+  perforation, margins (`ESC M`, `ESC Q`), and tabs both ways, which count columns and lines from 1.
+- Pictures of 60, 120 or 240 dots to the inch (`ESC K`, `ESC L`, `ESC y`, `ESC z`).
+- Symbols and accents from 160, and blocks, lines and triangles to draw with from 224. The codes from 128 to 159 are the
+  control codes again, not lines or italics.
+- The characters of eight countries (`ESC 7`), characters that a program defines (`ESC *`, `ESC $`), and a macro of up
+  to 16 codes (`ESC +`, `ESC !`).
+- 120 characters a second, and ten lines.
+
+Its characters were drawn again from the manual's charts, and from those of its successor, the SG-10, for the letters of
+other countries that the Gemini's manual names but doesn't chart. Those are upright in italics too. A Word document has
+its x, N and n with a bar above, and its T with a small x, but Unicode has no characters for them, so a text file has
+codes for private use there.

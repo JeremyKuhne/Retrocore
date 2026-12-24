@@ -105,7 +105,7 @@ MBASIC.COM on `MBasic.img`) when they are there.
 | `bootSeconds` | Machine time to run the ROM before the debugger takes over (0 by default). |
 | `fastDisk` | Runs unthrottled while the disk controller is busy (true by default). |
 | `sound` | `speaker` (the default) or `off`: what the display panel plays, the keyboard's bell and key clicks. Sound plays in time only at the machine's real speed. |
-| `printer`, `printerSpeed`, `printerLayout` | `mx80`, `fx80` or `fx850` puts one of Epson's printers on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents. See [Printers](Printers.md). |
+| `printer`, `printerSpeed`, `printerLayout` | `mx80`, `fx80`, `fx850` or `gemini10x` puts one of Epson's printers or Star's on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents. See [Printers](Printers.md). |
 
 ## Debugging
 

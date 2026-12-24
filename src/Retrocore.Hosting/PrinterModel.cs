@@ -40,7 +40,17 @@ internal sealed record PrinterModel(
             },
             Mx80Printer.Create),
         Fx("fx80", FxPrinterModel.Fx80),
-        Fx("fx850", FxPrinterModel.Fx850)
+        Fx("fx850", FxPrinterModel.Fx850),
+        new(
+            "gemini10x",
+            GeminiPrinter.Fonts,
+            (port, switches) => new GeminiPrinter(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            GeminiPrinter.Create)
     ];
 
     /// <summary>

@@ -78,7 +78,11 @@ internal static partial class ImageMetadata
             else
             {
                 string kind = extension.TrimStart('.').ToLowerInvariant();
-                if (kind is "dsk" or "do" or "po" or "d13" or "hdv")
+                if (kind == "nib")
+                {
+                    ReadCatalog(NibImage.Read(image), metadata);
+                }
+                else if (kind is "dsk" or "do" or "po" or "d13" or "hdv")
                 {
                     ReadCatalog(image, proDosOrder: kind is "po" or "hdv", metadata);
                 }
@@ -148,11 +152,7 @@ internal static partial class ImageMetadata
             {
                 try
                 {
-                    SectorImage sectors = SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false);
-                    if (sectors.Bytes.Length >= SixteenSectorDisk)
-                    {
-                        ReadCatalog(sectors.Bytes[..SixteenSectorDisk], proDosOrder: false, metadata);
-                    }
+                    ReadCatalog(WozDisk.Load(image), metadata);
                 }
                 catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
                 {
@@ -219,6 +219,18 @@ internal static partial class ImageMetadata
 
         byte[] data = TwoImgContainer.Data(image, out bool proDosOrder).ToArray();
         ReadCatalog(data, proDosOrder, metadata);
+    }
+
+    // The catalog of the sectors on a Disk II disk's tracks, 13 or 16 to each.
+    private static void ReadCatalog(WozDisk disk, JsonObject metadata)
+    {
+        SectorImage sixteen = SectorDiskReader.Decode(disk, proDosOrder: false);
+        SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
+        (byte[] sectors, int length) = thirteen.SectorsRead > sixteen.SectorsRead
+            ? (thirteen.Bytes, ThirteenSectorDisk)
+            : (sixteen.Bytes, SixteenSectorDisk);
+
+        if (sectors.Length >= length) { ReadCatalog(sectors[..length], proDosOrder: false, metadata); }
     }
 
     // A disk's file system and volume: DOS 3.3 or 3.2 by its VTOC, ProDOS (or SOS) by its volume directory, or Pascal.

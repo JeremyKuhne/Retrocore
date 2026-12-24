@@ -17,9 +17,9 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c> or <c>.woz</c> image,
-///   or a p-System IV.0 volume of a TI-99/4A disk, as a <c>.dsk</c> image. The p-System's files can be listed,
-///   extracted and disassembled, and no more.
+///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c>, <c>.woz</c> or
+///   <c>.nib</c> image, or a p-System IV.0 volume of a TI-99/4A disk, as a <c>.dsk</c> image. The p-System's files can
+///   be listed, extracted and disassembled, and no more.
 ///  </para>
 ///  <para>
 ///   <c>--pascal disassemble code output.asm</c> writes the code file as p-code source (see
@@ -106,9 +106,9 @@ internal static partial class PascalCommand
     {
         bool proDos = path.EndsWith(".po", StringComparison.OrdinalIgnoreCase);
         byte[] image = File.ReadAllBytes(path);
-        if (path.EndsWith(".woz", StringComparison.OrdinalIgnoreCase))
+        if (DiskImageFile.Recorded(path, image) is { } disk)
         {
-            image = SectorDiskReader.Read(WozDisk.Load(image), proDosOrder: false);
+            image = SectorDiskReader.Read(disk, proDosOrder: false);
             proDos = false;
         }
 
@@ -124,9 +124,9 @@ internal static partial class PascalCommand
     {
         bool proDos = path.EndsWith(".po", StringComparison.OrdinalIgnoreCase);
         byte[] image = File.ReadAllBytes(path);
-        if (path.EndsWith(".woz", StringComparison.OrdinalIgnoreCase))
+        if (DiskImageFile.Recorded(path, image) is { } disk)
         {
-            image = SectorDiskReader.Read(WozDisk.Load(image), proDosOrder: false);
+            image = SectorDiskReader.Read(disk, proDosOrder: false);
             proDos = false;
         }
 
@@ -136,7 +136,7 @@ internal static partial class PascalCommand
     // Builds a SOS volume from other disks' files.
     private static int Sos(string output, string name, string[] args)
     {
-        if (!IsDisk(output) || output.EndsWith(".woz", StringComparison.OrdinalIgnoreCase))
+        if (Path.GetExtension(output).ToUpperInvariant() is not (".DSK" or ".DO" or ".PO"))
         {
             return Fail($"{output} is not a .dsk, .do or .po image.", code: 2);
         }
@@ -172,7 +172,7 @@ internal static partial class PascalCommand
     }
 
     private static bool IsDisk(string path) =>
-        Path.GetExtension(path).ToUpperInvariant() is ".DSK" or ".DO" or ".PO" or ".WOZ";
+        Path.GetExtension(path).ToUpperInvariant() is ".DSK" or ".DO" or ".PO" or ".WOZ" or ".NIB";
 
     // A code file from a path, or from a disk and a name; the argument after it names a segment and procedure.
     private static PascalCodeFile? CodeFile(string[] args, out string? which) =>

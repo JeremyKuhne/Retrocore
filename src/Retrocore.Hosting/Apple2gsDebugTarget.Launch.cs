@@ -264,7 +264,7 @@ internal sealed partial class Apple2gsDebugTarget
     /// </summary>
     /// <param name="path">The image, which may be gone.</param>
     /// <returns>Whether it may have been in the block controller.</returns>
-    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".do");
+    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".do" or ".nib");
 
     // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB.
     private static bool Is525(string path)

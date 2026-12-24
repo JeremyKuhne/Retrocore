@@ -154,7 +154,7 @@ At a prompt the interpreter waits for a key in the card's ROM, and runs no p-cod
 
 ## Disks and code files
 
-`Retrocore.Debug --pascal` reads Pascal and SOS volumes from `.dsk`, `.po` or `.woz` images:
+`Retrocore.Debug --pascal` reads Pascal and SOS volumes from `.dsk`, `.po`, `.woz` or `.nib` images:
 
 - `--pascal catalog disk` lists the files;
 - `--pascal extract disk NAME output` copies one out, a text file as plain text (`--raw` keeps Pascal's format);

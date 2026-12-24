@@ -320,6 +320,16 @@ const petRam: MachineChoice = {
     default: 8
 };
 
+const printer: MachineChoice = {
+    option: "printer",
+    label: "Printer",
+    values: [
+        { label: "None", detail: "What is printed goes to a file as it is", value: "none" },
+        { label: "Epson MX-80", detail: "On the parallel port; its pages go into a PDF file", value: "mx80" }
+    ],
+    default: "none"
+};
+
 const kayproSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1258,7 +1268,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
-        choices: [model1Rom, model1Ram(48), model1Expansion(true), lowercase]
+        choices: [model1Rom, model1Ram(48), model1Expansion(true), printer, lowercase]
     },
     {
         id: "trs80-model1-level1",
@@ -1871,7 +1881,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [stTos, stRam, stMonitor, stSound]
+        choices: [stTos, stRam, stMonitor, printer, stSound]
     },
     {
         id: "megast",
@@ -1884,7 +1894,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [megaStTos, megaStRam, stMonitor, stSound]
+        choices: [megaStTos, megaStRam, stMonitor, printer, stSound]
     },
     {
         id: "stacy",
@@ -1897,7 +1907,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [stacyTos, stacyRam, stacyMonitor, stSound]
+        choices: [stacyTos, stacyRam, stacyMonitor, printer, stSound]
     },
     {
         id: "atariste",
@@ -1910,7 +1920,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [steTos, steRam, stMonitor, steSound]
+        choices: [steTos, steRam, stMonitor, printer, steSound]
     },
     {
         id: "megaste",
@@ -1923,7 +1933,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         executableFormats: ["prg", "app", "tos", "ttp"],
         cartridgeFormats: ["bin", "img", "rom"],
-        choices: [megaSteTos, megaSteRam, stMonitor, steSound]
+        choices: [megaSteTos, megaSteRam, stMonitor, printer, steSound]
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
@@ -2123,7 +2133,7 @@ export const machines: readonly Machine[] = [
         // CP/M boots from drive A and the launch types MBASIC at its prompt, so the disk must have both.
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: [kayproSound]
+        choices: [printer, kayproSound]
     },
     {
         id: "kaypro4",
@@ -2135,7 +2145,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["mbasic"],
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: [kayproSound]
+        choices: [printer, kayproSound]
     },
     // The Apple IIgs runs MAME's dumps of its ROMs and its keyboard microcontroller's firmware, from romDirectory (or
     // RETROCORE_IIGS_ROMS, or the cache's apple2gs-roms/extract), or the SDK's build of them. A disk goes in the disk port's
@@ -2576,10 +2586,10 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * A launch configuration with one choice set, leaving the option out when it is what it would be without it, and
  * keeping what still fits: a Model I given more than 16 KB gets its Expansion Interface, and one given more whose
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
- * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
- * follows the new ROM's unless the launch gives its own. A Macintosh's external or upper drive takes its disk
- * with it, and an Alto's Trident drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it
- * needs.
+ * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the printer, as
+ * its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
+ * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
+ * drives their packs. A TI-99/4A given the P-Code card gets the memory expansion it needs.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -2594,7 +2604,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         if (launch.rom !== "level2") changed.rom = launch.rom;
         if (launch.revision !== undefined) changed.revision = launch.revision;
         if (isLevel1(changed)) {
-            for (const option of ["disks", "diskController", "doubler"]) delete changed[option];
+            for (const option of ["disks", "diskController", "doubler", "printer"]) delete changed[option];
         }
     } else {
         changed[choice.option] = value;
@@ -2620,6 +2630,9 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         // More than 16 KB needs the Expansion Interface, and without it 16 KB is the most.
         if (choice.option === "expansionInterface" && value === false && ram !== undefined && ram > 16) changed.ramKilobytes = 16;
         else if (ram !== undefined && ram > 16) changed.expansionInterface = true;
+        // The printer is on the interface's port, so each brings or takes the other.
+        if (choice.option === "printer" && value !== "none" && changed.expansionInterface === false) delete changed.expansionInterface;
+        else if (choice.option === "expansionInterface" && value === false) delete changed.printer;
         dropImplied(changed, model1Expansion(true));
         dropImplied(changed, model1Ram(48));
     }

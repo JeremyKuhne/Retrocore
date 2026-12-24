@@ -13,6 +13,7 @@ namespace Retrocore.Machines.Devices;
 public sealed class PrintedSheet(PaperFormat format)
 {
     private readonly List<PrinterStrike> _strikes = [];
+    private readonly List<PrintedText> _text = [];
 
     /// <summary>
     ///  Gets what the sheet is.
@@ -25,13 +26,24 @@ public sealed class PrintedSheet(PaperFormat format)
     public IReadOnlyList<PrinterStrike> Strikes => _strikes;
 
     /// <summary>
+    ///  Gets the characters that the strikes print, for a printer that gives them.
+    /// </summary>
+    public IReadOnlyList<PrintedText> Text => _text;
+
+    /// <summary>
     ///  Marks the sheet.
     /// </summary>
     /// <param name="strike">The pins that strike it.</param>
     internal void Add(PrinterStrike strike) => _strikes.Add(strike);
 
     /// <summary>
-    ///  Draws the sheet, as <see cref="PdfPageWriter.WritePage"/> takes a page. What is off its edges isn't there.
+    ///  Says what strikes print.
+    /// </summary>
+    /// <param name="text">The character.</param>
+    internal void Add(PrintedText text) => _text.Add(text);
+
+    /// <summary>
+    ///  Draws the sheet, as <see cref="PdfPageWriter"/> takes a page's image. What is off its edges isn't there.
     /// </summary>
     /// <returns>
     ///  The rows from the top, each starting on a byte, a pixel a bit, the leftmost the highest, 1 for ink.

@@ -18,6 +18,7 @@ internal static partial class ExpansionCatalog
     private const string CartridgePort = "Cartridge port";
     private const string Bus = "S-100 bus";
     private const string AltoBoards = "Boards and drives";
+    private const string ParallelPort = "Parallel port";
 
     private static readonly ExpansionOption[] s_options =
     [
@@ -33,6 +34,9 @@ internal static partial class ExpansionCatalog
         new("imsai", "diskController", Bus, "FIF disk controller", "disk"),
         new("imsai", "vio", Bus, "VIO-C video board", "video"),
         new("trs80-model1", "expansionInterface", "Expansion connector", "Expansion Interface", "expansion"),
+        new("trs80-model1", "printer", ParallelPort, Name: null, "printer"),
+        new("kaypro2", "printer", ParallelPort, Name: null, "printer"),
+        new("atarist", "printer", ParallelPort, Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),
         new("bbc", "diskInterface", "Main board", "Disk interface", "disk"),

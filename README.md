@@ -175,8 +175,8 @@ Xerox Alto II and I are in both, and always run the SDK's microcode.
 - **Editor, debugger, and SDK:** [VS Code extension guide](extension/README.md) ·
   [SDK headers, memory maps, and environments](sdk/1/README.md) · [Native assembly](docs/NativeAssembly.md) ·
   [Doc comments (`;;`)](docs/DocComments.md) · [Breakpoints](docs/Breakpoints.md) · [Memory views](docs/Memory.md) ·
-  [Devices and media](docs/Devices.md) · [Cycles and bus arbitration](docs/MachineTiming.md) ·
-  [Disk images](docs/DiskImages.md) · [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
+  [Devices and media](docs/Devices.md) · [Printers](docs/Printers.md) ·
+  [Cycles and bus arbitration](docs/MachineTiming.md) · [Disk images](docs/DiskImages.md) · [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
   [Debug Adapter automation](docs/DebugAdapter.md)
 - **Source conversion and style:** [Converting sources](docs/ConvertingSources.md) ·
   [Assembly style guide](docs/AssemblyStyle.md) · [Pascal style guide](docs/PascalStyle.md) ·

@@ -92,7 +92,15 @@ internal sealed partial class Trs80DebugTarget
         byte[] characters = dumpedCharacters ?? Image(Trs80SdkModules.AssembleCharacterGenerator(
             Path.Join(sdk, kit ? "CharacterGeneratorKit.asm" : "CharacterGenerator.asm")));
 
+        if (!expansion && args.String("printer") is not (null or "none"))
+        {
+            throw new ArgumentException("A printer needs the Expansion Interface, whose port it is on.");
+        }
+
         Trs80Machine machine = new(configuration, new(system, characters));
+
+        // Its software ends lines with a carriage return alone.
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80DebugTarget target = new(machine, level1 ? null : Trs80SdkModules.RevisionOf(system))
         {
             FastCassette = args.Bool("fastCassette") ?? true,

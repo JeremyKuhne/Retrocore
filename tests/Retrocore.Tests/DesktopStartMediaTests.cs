@@ -153,6 +153,24 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, value: false)
             .Should().Be("TI-99/4A has the P-Code card, so it keeps its memory expansion.");
 
+        // A Model I's printer is on its Expansion Interface.
+        JsonObject model1 = MachineCatalog.Configuration(Machine("trs80-model1-level2"));
+        MachineChoice printer = Machine("trs80-model1-level2").Choices.Single(choice => choice.Option == "printer");
+        MachineChoice expansionInterface = Machine("trs80-model1-level2").Choices
+            .Single(choice => choice.Option == "expansionInterface");
+
+        MachineCatalog.Refusal("Model I", model1, printer, "mx80").Should().BeNull();
+        MachineCatalog.Refusal("Model I", model1, expansionInterface, value: false).Should().BeNull();
+        model1["printer"] = "mx80";
+        MachineCatalog.Refusal("Model I", model1, expansionInterface, value: false)
+            .Should().Be("Model I has a printer, so it keeps its Expansion Interface.");
+
+        model1["printer"] = "none";
+        model1["expansionInterface"] = false;
+        MachineCatalog.Refusal("Model I", model1, printer, "none").Should().BeNull();
+        MachineCatalog.Refusal("Model I", model1, printer, "mx80")
+            .Should().Be("Model I has no Expansion Interface, whose port a printer needs.");
+
         // The console's own 32K serves the card too.
         MachineCatalog.Refusal("TI-99/4A", pcode, expansion, "16-bit").Should().BeNull();
         JsonObject modified = MachineCatalog.WithSetting(pcode, expansion, "16-bit");

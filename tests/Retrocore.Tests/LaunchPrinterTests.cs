@@ -1,0 +1,183 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Retrocore.Hosting;
+using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Trs80;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The launches' printers: the <c>printer</c> option, and what the machines' own software prints on one.
+/// </summary>
+[TestClass]
+public partial class LaunchPrinterTests
+{
+    /// <summary>
+    ///  The option puts an MX-80 on the port, at its own speed or at once, and its row in the hardware list; without it
+    ///  the port writes what it is sent.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("trs80-model1")]
+    [DataRow("kaypro2")]
+    [DataRow("atarist")]
+    public void ConnectsTheOptionsPrinter(string machine)
+    {
+        (HardwareRow row, ParallelPort port) = Launch([]);
+        row.Value.Should().Be("none");
+        port.Printer.Should().BeNull();
+
+        (row, port) = Launch(new() { ["printer"] = "mx80" });
+        row.Value.Should().Be("Epson MX-80");
+        row.Devices.Should().Equal("printer");
+        Mx80Printer printer = port.Printer.Should().BeOfType<Mx80Printer>().Which;
+        printer.IsInstant.Should().BeFalse();
+        port.Device.Should().BeSameAs(printer.Device);
+
+        (_, port) = Launch(new() { ["printer"] = "mx80", ["printerSpeed"] = "full" });
+        port.Printer.Should().BeOfType<Mx80Printer>().Which.IsInstant.Should().BeTrue();
+
+        Refuses(new() { ["printer"] = "daisy" }, "printer must be none or mx80.");
+        Refuses(new() { ["printerSpeed"] = "fast" }, "printerSpeed must be real or full.");
+
+        void Refuses(JsonObject args, string message) =>
+            ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);
+
+        (HardwareRow Row, ParallelPort Port) Launch(JsonObject args)
+        {
+            args["machine"] = machine;
+            args["diskController"] = false;
+            switch (machine)
+            {
+                case "kaypro2":
+                    KayproDebugTarget kaypro = KayproDebugTarget.Launch(args);
+                    return (Row(kaypro), kaypro.Machine.Bus.PrinterPort);
+                case "atarist":
+                    StDebugTarget st = StDebugTarget.Launch(args);
+                    return (Row(st), st.Machine.Bus.Ports.PrinterPort);
+                default:
+                    Trs80DebugTarget trs80 = Trs80DebugTarget.Launch(args);
+                    return (Row(trs80), trs80.Machine.Bus.PrinterPort);
+            }
+        }
+
+        static HardwareRow Row(DebugTargetBase target) => target.Hardware().Single(row => row.Id == "printer");
+    }
+
+    /// <summary>
+    ///  A Model I has its printer port in the Expansion Interface, so without one it takes no printer.
+    /// </summary>
+    [TestMethod]
+    public void ModelIPrintsThroughItsExpansionInterface()
+    {
+        JsonObject args = new()
+        {
+            ["expansionInterface"] = false,
+            ["diskController"] = false,
+            ["ramKilobytes"] = 16,
+            ["printer"] = "mx80"
+        };
+
+        ((Action)(() => Trs80DebugTarget.Launch(args))).Should().Throw<ArgumentException>()
+            .WithMessage("A printer needs the Expansion Interface*");
+
+        args["printer"] = "none";
+        Trs80DebugTarget.Launch(args).Hardware().Should().NotContain(row => row.Id == "printer");
+    }
+
+    /// <summary>
+    ///  Level II prints with LPRINT and lists with LLIST. It ends its lines with a carriage return alone, and the
+    ///  printer feeds the paper for it.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoListsOnThePrinter()
+    {
+        Trs80DebugTarget target = Trs80DebugTarget.Launch(new()
+        {
+            ["diskController"] = false,
+            ["printer"] = "mx80",
+            ["printerSpeed"] = "full"
+        });
+
+        Trs80Machine machine = target.Machine;
+        machine.Run(Trs80Timing.ClockHertz);
+        Type("\r");
+        machine.Run(3 * Trs80Timing.ClockHertz);
+        Type("10 LPRINT \"MX\"\rLLIST\rRUN\rLPRINT CHR$(12)\r");
+        machine.Run(2 * Trs80Timing.ClockHertz);
+        string document = Encoding.Latin1.GetString(machine.Bus.Printer.Held);
+        IEnumerable<string> lines = Text().Matches(document).GroupBy(match => match.Groups["row"].Value).Select(
+            line => string.Concat(line.Select(
+                match => Encoding.Latin1.GetString(Convert.FromHexString(match.Groups["codes"].Value)))));
+
+        lines.Should().Equal("10 LPRINT \"MX\"", "MX");
+
+        void Type(string keys)
+        {
+            foreach (char key in keys) { machine.Bus.Keyboard.Type((byte)key); }
+            while (machine.Bus.Keyboard.IsTyping) { machine.Run(1000); }
+        }
+    }
+
+    /// <summary>
+    ///  TOS 1.04 prints its screen on an Epson, once its settings say that the printer is one, in lines of
+    ///  <c>ESC L</c>'s dots.
+    /// </summary>
+    [TestMethod]
+    public void TosPrintsItsScreen()
+    {
+        // TOS's own copy of the Install Printer settings, whose lowest three bits are 4 for an Epson, and the variable
+        // whose 0 asks the next vertical blank for the picture.
+        const int PrinterSettings = 0xEAC;
+        const int PrintCount = 0x4EE;
+
+        // How much of the picture is compared: the menu bar and the disks' icons. TOS takes a second for each 8 rows.
+        const int Rows = 64;
+        StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Monochrome);
+        ParallelPort port = machine.Bus.Ports.PrinterPort;
+        Mx80Printer printer = new(port.TicksPerSecond, "a test") { IsInstant = true };
+        port.Connect(printer);
+        machine.Drives[0].Insert(StBoard.Disk(StBoard.FormattedImage()), "Test", "ST");
+        ulong time = 6 * StMachine.ClocksPerSecond;
+        machine.RunTo(time);
+        Span<byte> ram = machine.Bus.MemoryController.Ram;
+        byte[] screen = ram.Slice((int)machine.Bus.MemoryController.VideoBase, Rows * 80).ToArray();
+        ram[PrinterSettings + 1] = 4;
+        ram.Slice(PrintCount, 2).Clear();
+        machine.RunTo(time + (12 * StMachine.ClocksPerSecond));
+
+        // The rest of the picture that it is in, and the paper to its end.
+        printer.Advance(port.TicksPerSecond);
+        byte[] end = [.. new byte[960], (byte)'\r', 0x1B, (byte)'@', (byte)'\f'];
+        foreach (byte value in end)
+        {
+            printer.Strobe(value);
+            printer.Advance(port.TicksPerSecond / 1000);
+            printer.Advance(port.TicksPerSecond / 1000);
+        }
+
+        printer.Advance(port.TicksPerSecond);
+        // A ninth of an inch for each 8 rows, and three dots for every two of the screen's: the second is there twice.
+        EpsonPage page = new(PdfPages.Read(printer.Device.Held)[0]);
+        for (int row = 0; row < Rows; row++)
+        {
+            string dots = page.Row(row / 8 * 24, row % 8).PadRight(960, '.');
+            string expected = string.Concat(Enumerable.Range(0, 960).Select(
+                dot => (screen[(row * 80) + (Column(dot) / 8)] & (0x80 >> (Column(dot) % 8))) != 0 ? '#' : '.'));
+
+            dots.Should().Be(expected, $"in row {row}");
+        }
+
+        static int Column(int dot) => (dot / 3 * 2) + Math.Min(dot % 3, 1);
+    }
+
+    [GeneratedRegex(@"(?<row>\S+) Tm <(?<codes>[0-9A-F]+)> Tj")]
+    private static partial Regex Text();
+}

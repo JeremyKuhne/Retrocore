@@ -3145,6 +3145,32 @@
                 "default": false,
                 "description": "Macintosh: connects an ImageWriter to the printer port. Its pages are held until Retro Devices' Record names a PDF file."
               },
+              "printer": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "mx80"
+                ],
+                "enumDescriptions": [
+                  "Nothing but a file, which takes what is printed as it is.",
+                  "Epson's MX-80 with Graftrax Plus. Its pages are held until Retro Devices' Record names a PDF file."
+                ],
+                "default": "none",
+                "description": "TRS-80 Model I with the Expansion Interface, Kaypro and Atari ST: the printer on the parallel port."
+              },
+              "printerSpeed": {
+                "type": "string",
+                "enum": [
+                  "real",
+                  "full"
+                ],
+                "enumDescriptions": [
+                  "The computer waits while the printer prints.",
+                  "The printer takes characters as fast as they come."
+                ],
+                "default": "real",
+                "description": "With printer: how fast it prints."
+              },
               "diabloModel": {
                 "type": "string",
                 "enum": [

@@ -73,13 +73,29 @@ public sealed class PrinterPaper
         long last = Math.DivRem(row + _strikeRows - 1, _format.Height).Quotient;
         for (long number = Math.Max(_tornOff, row / _format.Height); number <= last; number++)
         {
-            if (!_sheets.TryGetValue(number, out PrintedSheet? sheet))
-            {
-                sheet = new(_format);
-                _sheets.Add(number, sheet);
-            }
+            Sheet(number).Add(
+                new PrinterStrike(_format.LeftEdge + column, (int)(row - (number * _format.Height)), pins));
+        }
+    }
 
-            sheet.Add(new(_format.LeftEdge + column, (int)(row - (number * _format.Height)), pins));
+    /// <summary>
+    ///  Says what the head's strikes print where the paper is.
+    /// </summary>
+    /// <param name="column">
+    ///  The left edge of the character's space, in the format's columns from its <see cref="PaperFormat.LeftEdge"/>.
+    /// </param>
+    /// <param name="width">The width of the character's space, in columns.</param>
+    /// <param name="character">The character, in Unicode.</param>
+    /// <param name="styles">How it looks.</param>
+    public void Mark(int column, int width, char character, PrintedStyles styles)
+    {
+        // Over the edge between two sheets, it is text of the one that has its middle.
+        long row = Position * _rowsPerStep;
+        long number = (row + (_strikeRows / 2)) / _format.Height;
+        if (row >= 0 && number >= _tornOff)
+        {
+            int top = (int)(row - (number * _format.Height));
+            Sheet(number).Add(new PrintedText(_format.LeftEdge + column, top, width, character, styles));
         }
     }
 
@@ -93,5 +109,16 @@ public sealed class PrinterPaper
             // A sheet that nothing was printed on is blank.
             _takeSheet(_sheets.Remove(_tornOff++, out PrintedSheet? sheet) ? sheet : new(_format));
         }
+    }
+
+    private PrintedSheet Sheet(long number)
+    {
+        if (!_sheets.TryGetValue(number, out PrintedSheet? sheet))
+        {
+            sheet = new(_format);
+            _sheets.Add(number, sheet);
+        }
+
+        return sheet;
     }
 }

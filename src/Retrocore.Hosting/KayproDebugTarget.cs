@@ -309,8 +309,9 @@ internal sealed partial class KayproDebugTarget
             "chips",
             "Peripherals",
             "Z80 SIO and two Z80 PIOs",
-            "The keyboard is on the SIO's channel B. The serial port (channel A) and the printer send to a file named with Record, and hold what they get until there is one; the serial port takes what is typed in its terminal or sent from a file.",
-            [_machine.Bus.Printer.Id, _machine.Bus.Serial.Id]),
+            "The keyboard is on the SIO's channel B. The serial port (channel A) sends to a file named with Record, and holds what it gets until there is one; it takes what is typed in its terminal or sent from a file.",
+            [_machine.Bus.Serial.Id]),
+        LaunchPrinter.Row(_machine.Bus.PrinterPort),
         new(
             "sound",
             "Sound",

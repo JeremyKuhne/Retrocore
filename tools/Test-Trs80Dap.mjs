@@ -129,7 +129,7 @@ try {
     await screen(text => text.includes("READY"), "READY");
     assert.equal((await request("threads")).threads[0].name, "Model I Z80");
     let hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "cassette", "expansion", "disk", "lowercase"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "cassette", "expansion", "printer", "disk", "lowercase"]);
     assert.match(hardware.rom.value, /^Level II BASIC 1\.3(, from the SDK's sources)?$/);
     assert.equal(hardware.memory.value, "48 KB");
     assert.equal(hardware.expansion.value, "installed");

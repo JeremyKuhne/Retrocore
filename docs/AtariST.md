@@ -52,6 +52,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `commandLine` | The `executable`'s command line, up to 125 characters. The debugger sets it as the program starts, so the desktop app doesn't. |
 | `controllers` | Whether game controllers are joysticks; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
+| `printer`, `printerSpeed` | `mx80` puts an Epson MX-80 on the printer port, printing at its own speed (`real`, the default) or as fast as characters come (`full`). See [Printers](Printers.md). |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
 | `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
 
@@ -163,8 +164,8 @@ There are no cards in its VME slot and no 68881 in its socket, so both answer wi
 ## Disks and ports
 
 The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, which pack them, as well as DMK and IMD.
-A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, and the
-serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
+A changed disk saves to its image. The printer, serial and MIDI ports write what the machine sends to a file, unless a
+[printer](Printers.md) is connected, and the serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
 An `.stx` image, which the Pasti tools make of a copy-protected disk, has what the protection looks at: where each
 sector is on its track, ID fields with no data, bits that read at random, sectors that take longer or shorter to read,

@@ -507,8 +507,8 @@ internal sealed partial class Trs80DebugTarget
                 "expansion",
                 "Expansion Interface",
                 configuration.ExpansionInterface ? "installed" : "none",
-                "The launch's expansionInterface option: more memory, the real-time clock, the printer port and the disk controller.",
-                configuration.ExpansionInterface ? [_machine.Bus.Printer.Id] : null),
+                "The launch's expansionInterface option: more memory, the real-time clock, the printer port and the disk controller."),
+            .. configuration.ExpansionInterface ? [LaunchPrinter.Row(_machine.Bus.PrinterPort)] : (HardwareRow[])[],
             new(
                 "disk",
                 "Disk controller",

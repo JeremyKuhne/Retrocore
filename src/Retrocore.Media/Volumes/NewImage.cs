@@ -19,7 +19,7 @@ namespace Retrocore.Media.Volumes;
 
 /// <summary>
 ///  Makes images of formatted disks: empty, or with the system of another disk, so that they start their machine; and of
-///  disks for a machine to format.
+///  disks for a machine to format; and of blank tapes.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,13 +27,17 @@ namespace Retrocore.Media.Volumes;
 ///   sectors or tracks, and on ProDOS, SOS and Apple Pascal the files that they start.
 ///  </para>
 /// </remarks>
-public static class NewImage
+public static partial class NewImage
 {
     private const int FloppyKilobytes = DiskBlocks.DiskSize / 1024;
     private const byte CpmBlank = 0xE5;
 
     // The size of Atari's first hard disk, the SH204.
     private const int HardDiskKilobytes = 20 * 1024;
+
+    // What a cylinder of a TI-99/4A's hard disk holds, and a drive of 20 MB with 615 of them, as Myarc's manual lists it.
+    private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
+    private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
@@ -73,6 +77,7 @@ public static class NewImage
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
@@ -120,14 +125,14 @@ public static class NewImage
         extension = extension.ToLowerInvariant();
         if (!kind.Extensions.Contains(extension))
         {
-            throw new ArgumentException($"A new {kind.System} disk is {OneOf(kind.Extensions)}, not '{extension}'.", nameof(extension));
+            throw new ArgumentException($"A new {kind.Title} is {OneOf(kind.Extensions)}, not '{extension}'.", nameof(extension));
         }
 
         string label = Name(kind, name);
         if (kilobytes is { } size && (kind.Kilobytes is not { } sizes || size < sizes.Least || size > sizes.Most))
         {
             string holds = kind.Kilobytes is { } range ? $"holds {range.Least} to {range.Most}K" : "has one size";
-            throw new ArgumentException($"A new {kind.System} disk {holds}.", nameof(kilobytes));
+            throw new ArgumentException($"A new {kind.Title} {holds}.", nameof(kilobytes));
         }
 
         if (system is not null && !kind.Boots)
@@ -140,13 +145,14 @@ public static class NewImage
                     "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
-                    "ti99" or "ti99-double" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
+                    "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
+                    _ when kind.IsTape => "A tape has no system.",
                     _ when Unformatted.Contains(kind) => "An unformatted disk has no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
                 },
@@ -182,6 +188,7 @@ public static class NewImage
             "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
             "ti99" => Ti99Volumes.Create(label, sides: 1),
             "ti99-double" => Ti99Volumes.Create(label, sides: 2),
+            "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
@@ -199,6 +206,7 @@ public static class NewImage
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
+            _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
 
@@ -215,13 +223,13 @@ public static class NewImage
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(name);
-        if (kind.LongestName == 0) { return $"A new {kind.System} disk has no name."; }
+        if (kind.LongestName == 0) { return $"A new {kind.Title} has no name."; }
         if (IsMacintosh(kind)) { return MacFormatter.NameProblem(name); }
         bool inner = kind.Id is "prodos" or "pascal";
         bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
         return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
             ? null
-            : $"'{name}' does not name a new {kind.System} disk: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
+            : $"'{name}' does not name a new {kind.Title}: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
     }
 
     /// <summary>
@@ -427,6 +435,13 @@ public static class NewImage
         ".imd" => ImdFormat.Encode(disk).Bytes,
         _ => DmkFormat.Write(disk)
     };
+
+    // Whole cylinders that hold as much.
+    private static byte[] Ti99Hard(string name, int kilobytes)
+    {
+        int cylinders = (kilobytes + Ti99CylinderKilobytes - 1) / Ti99CylinderKilobytes;
+        return Ti99HardDisk.CreateBlank(cylinders, name);
+    }
 
     // Two sides of 80 tracks, each as long as a double-density one, with no sectors.
     private static byte[] UnformattedDmk()

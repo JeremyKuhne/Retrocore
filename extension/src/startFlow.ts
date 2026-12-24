@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type BasicModule, type Machine } from "./machines";
+import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -213,12 +213,6 @@ export function namedDialect(path: string): string | undefined {
  */
 function currentDialectName(name: string): string {
     return name === "petbasic" ? "cbmbasic" : name === "tixb" ? "tiextendedbasic" : name;
-}
-
-/** The cartridge a BASIC file's dialect is in, if the machine has that BASIC on one. */
-export function basicModule(machine: Machine, path: string): BasicModule | undefined {
-    const named = namedDialect(path);
-    return named === undefined ? undefined : machine.basicModules?.[named];
 }
 
 /**
@@ -504,7 +498,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
         const tape = machine.basicTape !== undefined ? text(machine.tapeOption ?? "cassette") : undefined;
         // So does the cartridge TI Extended BASIC is in.
-        const module = machine.basicModules !== undefined ? text("cartridge") : undefined;
+        const module = machine.basicDialects.includes("tiextendedbasic") ? text("cartridge") : undefined;
         return {
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},

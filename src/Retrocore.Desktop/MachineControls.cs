@@ -96,7 +96,7 @@ internal sealed class MachineControls : StackPanel
                 Orientation = Orientation.Horizontal,
                 Children = { Codicon.Create("zoom-in", Palette.StatusText), _zoomText }
             },
-            "Zoom (Ctrl+Mouse Wheel)");
+            "Interface Zoom (Ctrl+Mouse Wheel)");
 
         _zoom.Click += (_, _) =>
         {

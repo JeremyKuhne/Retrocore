@@ -2076,8 +2076,8 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   TI BASIC has, one too big being the biggest, as after its NUMBER TOO BIG; RND and EOF are refused in one, and a
   condition is a number, as IF's is.
 - **TI Extended BASIC** (version 110) runs from its cartridge. A launch whose `basic` names it, or with
-  `tiExtendedBasic`, has the SDK's build of the cartridge, unless its `cartridge` names a dump or its `roms` is
-  `dumps`; `basic` then runs a program in it, unless the file is TI BASIC's. A line has any number of statements between `::`, and the one right
+  `tiExtendedBasic`, has the SDK's build of the cartridge, unless its `cartridge` or `cartridgeGroms` names a dump; with `roms` as `dumps`,
+  the option is refused and a `basic` puts none in; `basic` then runs a program in it, unless the file is TI BASIC's. A line has any number of statements between `::`, and the one right
   after THEN or ELSE is part of the IF. In a subprogram the BASIC frame has the subprogram's variables, functions and
   loops, and its caller's frame has the caller's; setting a parameter that shares the caller's variable changes that.
   **Step Over** runs a CALL without stopping in its subprogram, and **Step Out** runs to the statement after the CALL.

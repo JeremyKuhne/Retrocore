@@ -34,13 +34,13 @@ others, and then read routine by routine. From here it is maintained by hand.
 
 The IDs are TIXB.
 
-- TIXB-1. The four GROMs are one source, since each calls the others. The 2K after each, where a GROM has no memory, is
+- TIXB-1. The four GROMs are one source, since each calls the others. The 2K between one and the next, where a GROM has no memory, is
   zeros in the assembly.
 - TIXB-2. The ROM is one image of 12K: the part both banks have, the first bank, and the second one, which
   `.logicalorg` puts at the first one's address. The debugger shows the source of the bank that is selected.
 - TIXB-3. A GROM's table of branches, by which the others call it, is a procedure such as `CommandBranches` or
-  `EditorBranches`. The labels of its branches start with `To`. A branch that nothing needs is an endless loop in the cartridge, and is
-  named `Unused` with a number.
+  `EditorBranches`. The labels of its branches start with `To`, but a branch that nothing needs, an
+  endless loop in the cartridge, is named `Unused` with a number.
 - TIXB-4. The routines of statements, functions and subprograms are named `Statement`, `Function` and `Call` with the
   word in BASIC, as in TI BASIC's source.
 - TIXB-5. A scratchpad byte that routines use for different things has a name in each routine, as in the console's
@@ -55,5 +55,5 @@ The IDs are TIXB.
 
 - Three of the GROMs and all three parts of the ROM end with a cyclic redundancy check of the bytes before it: CCITT's
   polynomial, `$1021`, from `$FFFF` on. The second GROM has none, and nothing in the cartridge reads any of them.
-- Code in the ROM that nothing reaches: the returns at `Unused3` and `Unused4`, and a test for an argument's comma in
-  `DoTask`.
+- Code in the ROM that nothing reaches: the returns at `Unused3` and `Unused4`, and a test for an argument's
+  opening parenthesis in `DoTask`.

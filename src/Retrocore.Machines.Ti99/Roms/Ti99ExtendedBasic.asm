@@ -12,7 +12,7 @@
 ;; statements, evaluates expressions, and makes the tokens of a typed line. GPL calls it with `XML`, and it asks GPL for
 ;; the rest at <ServeRom>, or at <ProgramServices>, by the place in that table.
 ;;
-;; With the memory expansion, a program is in it from its end at $FFFF down, and otherwise in VDP RAM from its end down:
+;; With the memory expansion, a program is in it from $FFE7 down, and otherwise in VDP RAM from its end down:
 ;; the lines' texts, each with its length before it and 0 at its end, and below them the line number table, four bytes a
 ;; line, the last line first: the number, and the text's address. The symbols, the files' blocks and the strings are in
 ;; VDP RAM in any case, and with the expansion memory the numbers of variables are below the program there. The value
@@ -108,14 +108,17 @@ DELETED_SPRITE = $C000
 ;; The row that ends the sprites.
 NO_MORE_SPRITES = $D0
 
-;; <RandomSeed> when a program starts.
+;; <RandomSeed> after NEW, and when Extended BASIC starts.
 RANDOM_START = $3567
 LAST_LINE_NUMBER = 32767
+
+;; In the severity on the value stack: a file has made the error.
+ERROR_OF_FILE = $80
 
 ;; In the first byte of a line's number: BREAK has been used for the line.
 BREAKPOINT = $80
 
-;; The bytes of a subprogram in <FirstSubprogram>'s list, before its parameters.
+;; The bytes of a subprogram in <FirstSubprogram>'s list, without its parameters' words.
 SUBPROGRAM_SIZE = 14
 
 ;; The data stack where an array's subscripts start.
@@ -507,7 +510,7 @@ GromHeader:
     BR WriteProgram
 .endproc
 
-;; "IN ERROR", for the part of an I/O error's message that shows when memory is full as well.
+;; Goes after MEMORY FULL when the value stack has no room for ON ERROR's entry.
 InErrorText:
     screentext "IN ERROR"
 
@@ -895,8 +898,8 @@ VdpRegisters:
     FromStart:
     DCEQ @LastLine,@FirstLine
     BS NoProgram
-    DST @LastLine,RAM(EditedLine)
-    DSUB 3,RAM(EditedLine)
+    DST @LastLine,RAM(RunLine)
+    DSUB 3,RAM(RunLine)
     BR Start
 
     AtLine:
@@ -915,7 +918,7 @@ VdpRegisters:
     XML DO_TASK
     .byte TASK_FIND_LINE
     BR NameTooLong::LineNotFound
-    DST @LinePointer,RAM(EditedLine)
+    DST @LinePointer,RAM(RunLine)
 
     Start:
     CLR @ProgramRuns
@@ -1205,7 +1208,7 @@ VdpRegisters:
 
 ;; Puts the line that was typed in the program, in place of the line with its number, or takes that out when nothing
 ;; follows the number.
-;; Out: condition = set
+;; Out: condition = set when the program has not changed, and reset after a change
 .proc StoreLine
     MoveTo = $00
     NewLength = $02
@@ -1257,12 +1260,12 @@ VdpRegisters:
     EntryGone:
     DADD 4,@FirstLine
     CZ @RamTop
-    BR InVdp
+    BR InRam
     DCH @MemoryTop,@FirstLine
     BS NoProgramLeft
     BR Changed
 
-    InVdp:
+    InRam:
     DCZ @FirstLine
     BS NoProgramLeft
     DCH @RamTop,@FirstLine
@@ -1297,7 +1300,7 @@ VdpRegisters:
     NewEntry:
     DST 4,@Arg
 
-    ; The entries of the lines before it move down by one.
+    ; The entries before it in the table, those of the later lines, move down by one.
     DADD @LinePointer,@Arg
     DSUB @FirstLine,@Arg
     DST @FirstLine,@MoveFrom
@@ -1981,7 +1984,7 @@ VdpRegisters:
     BR SkipEdge
     XML SCROLL_SCREEN
     DSUB SCREEN_COLUMNS,@ScreenPlace
-    DSUB TEMPORARY_STRING,@InputEnd
+    DSUB SCREEN_COLUMNS - 4,@InputEnd
     DSUB SCREEN_COLUMNS,@LastPlace
     DSUB SCREEN_COLUMNS,@CursorPlace
     B InsertPlace
@@ -2043,7 +2046,7 @@ VdpRegisters:
     DCHE InputRowEnd,@InputEnd
     BR Blink
     XML SCROLL_SCREEN
-    DSUB TEMPORARY_STRING,@InputEnd
+    DSUB SCREEN_COLUMNS - 4,@InputEnd
     CZ @Inserts
     BS ScrollUp
     DSUB 4,@InputEnd
@@ -2128,8 +2131,8 @@ VdpRegisters:
 ;; Shows an error and stops, or goes to the line of ON ERROR. The byte after the call is its number.
 .proc ShowError
     FailedFile = $04
-    ArgumentsBelow = $0E
-    DataEnd = $14
+    NumberStep = $0E
+    NextNumber = $14
     MessageEntry = $54
     ErrorNumber = $56
     ErrorSeverity = $57
@@ -2151,7 +2154,9 @@ VdpRegisters:
     NoFile:
     DEX RAM(OpenBlock),@FailedFile
     DCLR @BasicError
-    DSUB @ArgumentsBelow,@DataEnd
+
+    ; NUM offers the same number again after an error.
+    DSUB @NumberStep,@NextNumber
 
     ; A DEF that is scanned has its parameter before the symbols.
     DCEQ CrunchBuffer,@SymbolTable
@@ -2198,7 +2203,7 @@ VdpRegisters:
     DCEQ IoMessage,@MessageEntry
     BR PushError
     ST RAM(2(FailedFile)),@Fac+3
-    OR $80,@Fac+1
+    OR ERROR_OF_FILE,@Fac+1
 
     PushError:
     DST @LinePointer,@StringLength
@@ -2228,7 +2233,7 @@ VdpRegisters:
     XML RUN_STATEMENT
 .endproc
 
-;; Shows an error's message under an asterisk, with the usual characters.
+;; Shows an error's message after an asterisk, with the usual characters.
 .proc PrintErrorScreen
     CALL CommandBranches::ToLoadScreen
     XML SCROLL_SCREEN
@@ -2285,7 +2290,7 @@ VdpRegisters:
 .endproc
 
 ;; Shows a line of the program: its number, and its statements out of the tokens.
-;; In: LinePointer = the line's place in the line number table
+;; In: LinePointer = the line's entry in VDP RAM: in the line number table, or with expansion memory <CopyLine>'s copy
 .proc ListLine
     PutPlace = $08
     LastCharacter = $54
@@ -2576,7 +2581,6 @@ VdpRegisters:
 .endproc
 
 ;; Scans the whole program.
-;; Out: condition = set
 .proc ScanProgram
     TablePlace = $12
 
@@ -2916,9 +2920,9 @@ VdpRegisters:
     DST @SymbolsEnd,@FirstSubprogram
     DINC @FirstSubprogram
     MOVE SUBPROGRAM_SIZE,@Fac,RAM(@FirstSubprogram)
-    DST @FirstSubprogram,RAM(ParameterTable)
-    DADD 6,RAM(ParameterTable)
-    DST RAM(ParameterTable),RAM(ParameterEnd)
+    DST @FirstSubprogram,RAM(ParameterEnd)
+    DADD 6,RAM(ParameterEnd)
+    DST RAM(ParameterEnd),RAM(ParameterStart)
     XML GET_TOKEN
     CALL CheckStatementEnd
     BS Scanned
@@ -2931,14 +2935,14 @@ VdpRegisters:
     DST 2,@Fac
     XML MAKE_ROOM
     BS MemoryFull
-    DST RAM(ParameterTable),@Fac
+    DST RAM(ParameterEnd),@Fac
 
     ; A word for the parameter goes before the symbols, which move down for it.
     DSUB @SymbolTable,@Fac
     MOVE @Fac,RAM(@SymbolTable),RAM(-2(SymbolTable))
     DDECT @FirstSubprogram
-    DDECT RAM(ParameterEnd)
-    DST RAM(ParameterTable),@PlaceBefore
+    DDECT RAM(ParameterStart)
+    DST RAM(ParameterEnd),@PlaceBefore
     DST @SymbolTable,RAM(-2(PlaceBefore))
     DST @SymbolTable,@Fac
     DDECT @Fac
@@ -2959,10 +2963,10 @@ VdpRegisters:
     BR NextSymbol
 
     TablePlace:
-    DST RAM(ParameterEnd),@Fac
+    DST RAM(ParameterStart),@Fac
 
     NextPlace:
-    DCEQ RAM(ParameterTable),@Fac
+    DCEQ RAM(ParameterEnd),@Fac
     BS Moved
     DDECT RAM(@Fac)
     DINCT @Fac
@@ -2984,7 +2988,7 @@ VdpRegisters:
 
     Scanned:
     AND .lobyte(~SCAN_PARAMETER),@ScanFlags
-    DADD 6,RAM(ParameterTable)
+    DADD 6,RAM(ParameterEnd)
     BR ScanUse::Continue
 .endproc
 
@@ -3005,7 +3009,7 @@ VdpRegisters:
     BR NotInSubprogram
     CLOG SCAN_THEN,@ScanFlags
     BR SkipToken::SyntaxError
-    DST RAM(ParameterTable),@TableEnd
+    DST RAM(ParameterEnd),@TableEnd
     DST @SymbolTable,RAM(@TableEnd)
     OR SCAN_ENDED,@ScanFlags
 
@@ -3013,7 +3017,7 @@ VdpRegisters:
     BR ScanOption::Skip
 .endproc
 
-;; Gives the name after the next token a symbol.
+;; Gives the name after the current token a symbol.
 .proc EnterNextName
     CALL GetNeededToken
 .endproc
@@ -3066,7 +3070,7 @@ VdpRegisters:
 .endproc
 
 ;; Finds the symbol of the name in <Fac>, or makes one.
-;; In: $59 = the name's length, $6B = the length to keep in VDP RAM or 0
+;; In: $59 = the name's length, or 0 for a symbol without a name
 .proc EnterSymbol
     Count = $00
     CountLow = $01
@@ -3378,7 +3382,7 @@ VdpRegisters:
     BR CountsNext
     CLOG SCAN_SUBPROGRAM,@ScanFlags
     BR CountsNext
-    DST @SymbolTable,RAM(FunctionSymbol)
+    DST @SymbolTable,RAM(OuterSymbols)
 
     CountsNext:
     DADD SYMBOL_VALUE,@SymbolsEnd
@@ -3550,8 +3554,8 @@ VdpRegisters:
     .byte ERROR_VALUE
 .endproc
 
-;; Takes everything from the value stack that an error leaves there: ON ERROR's entries, the subprograms that run and
-;; their symbols.
+;; Takes from the value stack what an error leaves there: values, ON ERROR's entries, and the functions of DEF that were
+;; being evaluated, with their parameters' symbols. GOSUBs, loops and the subprograms that run stay.
 .proc UnwindStack
     EntryKind = $58
 
@@ -3571,11 +3575,11 @@ VdpRegisters:
     CASE @EntryKind
     BR OneEntry
     BR ThreeEntries
-    BR DropSubprogram
     BR DropFunction
+    BR DropError
     BR TwoEntries
 
-    DropFunction:
+    DropError:
     CALL StatementBranches::ToDropStackEntry
 
     OneEntry:
@@ -3589,7 +3593,7 @@ VdpRegisters:
     DSUB 16,@Fac+8
     BR Next
 
-    DropSubprogram:
+    DropFunction:
     DCLR @StringAddress
     CALL StatementBranches::ToDropFunction
     BR OneEntry
@@ -3878,13 +3882,13 @@ VdpRegisters:
     CLOG PAB_RELATIVE,RAM(FILE_FLAGS(FileBlock))
     BS NotRelative
     CLOG PAB_VARIABLE,RAM(FILE_FLAGS(FileBlock))
-    BS SequentialFile
+    BS RelativeFixed
 
     BadLength:
     CALL DropFileBlock
     BR FileError
 
-    SequentialFile:
+    RelativeFixed:
     BR OpenIt
 
     NotRelative:
@@ -3989,7 +3993,7 @@ VdpRegisters:
     BR OpenError::IoError2
 .endproc
 
-;; Closes the file after this one, and then all the others.
+;; Closes all the files, the last one of the list first. It starts with going on to the next file.
 .proc CloseNext
     FileBlock = $04
 
@@ -4258,8 +4262,9 @@ VdpRegisters:
 ;; Ends PRINT, with a new row or, after a separator, without one.
 .proc EndUsing
     Options = $04
+    FileBlock = $04
     Column = $06
-    StartColumn = $09
+    PutPlaceLow = $09
     OutputOffset = $17
 
     CZ @OutputOffset
@@ -4267,7 +4272,7 @@ VdpRegisters:
     CLOG SCREEN_SIZE,@Options
     BS KeepColumn
     CALL EndRecord
-    ST @StartColumn,@Column
+    ST @PutPlaceLow,@Column
     SUB $E1,@Column
     BR KeepColumn
 
@@ -4285,7 +4290,7 @@ VdpRegisters:
     CZ @OutputOffset
     BR OnScreen
     DEC @Column
-    ST @Column,RAM(FILE_USED(Options))
+    ST @Column,RAM(FILE_USED(FileBlock))
     XML CONTINUE_BASIC
 
     OnScreen:
@@ -4546,12 +4551,12 @@ VdpRegisters:
 
     CheckDigits:
     CLOG FORMAT_EXPONENT,@FormatBits
-    BS TenAndMore
+    BS NoExponent
     CGT 10,@Fac+9
     BS FileImageError
     BR Format
 
-    TenAndMore:
+    NoExponent:
     CGT 14,@Fac+9
     BS FileImageError
 
@@ -4611,7 +4616,7 @@ VdpRegisters:
 .endproc
 
 ;; Counts the # from a place in an image.
-;; Out: $53 = how many there are, and one more, $0E = the place after them
+;; Out: $53 = more by the character at the start and each # after it, $0E = the place after them
 .proc CountField
     FieldEnd = $0E
 
@@ -4865,6 +4870,7 @@ VdpRegisters:
     ItemToken = $01
     StackEntry = $02
     OutputColumns = $06
+    Symbol = $06
     TokenPlace = $0A
     StackBefore = $0E
     ItemCount = $11
@@ -4877,9 +4883,9 @@ VdpRegisters:
 
     NextCheck:
     DADD 8,@StackEntry
-    DST RAM(@StackEntry),@OutputColumns
+    DST RAM(@StackEntry),@Symbol
     CALL GetDataByte::GetItemByte
-    CLOG SYMBOL_STRING,RAM(@OutputColumns)
+    CLOG SYMBOL_STRING,RAM(@Symbol)
     BR CheckString
     CALL ReadNumberItem
     BR Bad
@@ -5163,7 +5169,7 @@ VdpRegisters:
     BR Blanks
     DST EDGE * $100 | EDGE,RAM(InputRowEnd)
 
-    ; A tone says that a line can be typed, once other tones are over.
+    ; A tone says that a line can be typed, unless a sound still plays.
     CZ @SoundTimer
     BR Read
     CALL AcceptTone
@@ -5183,7 +5189,7 @@ VdpRegisters:
     SizeOption = $05
     Width = $07
     PutPlace = $08
-    StartColumn = $09
+    PutPlaceLow = $09
     StackBefore = $0E
     LastPlace = $5E
     AnyKey = $63
@@ -5301,7 +5307,7 @@ VdpRegisters:
     NotAt:
     CLOG SCREEN_SIZE,@Options
     BS ReadIt
-    ST @StartColumn,@ScreenColumn
+    ST @PutPlaceLow,@ScreenColumn
     ADD @Width,@ScreenColumn
     SUB $DF,@ScreenColumn
     ST @ScreenColumn,RAM(AcceptColumn)
@@ -5510,8 +5516,9 @@ VdpRegisters:
     XML CONTINUE_BASIC
 .endproc
 
-;; Goes to the next DATA of the line.
-;; Out: condition = set when there is one
+;; Checks if the next token at <DataPointer> is DATA, and goes past it.
+;; Out: condition = clear when it is, and set when not
+;; Entry: FindStatement = the same for the token in $4A
 .proc FindDataStatement
     ItemToken = $01
 
@@ -5561,7 +5568,7 @@ VdpRegisters:
     CALL StartProgramFile
     XML GET_TOKEN
 
-    ; The free memory below the program takes the file.
+    ; All the memory after the block takes the file, over the old program.
     DST @FileBlock,@HeaderPlace
     DADD RAM(FILE_OFFSET(FileBlock)),@HeaderPlace
     DADD 10,@HeaderPlace
@@ -5784,9 +5791,10 @@ ProgramBlock:
     RTN
 .endproc
 
-;; SAVE, with PROTECTED so that the program can't be listed or changed, and MERGE as text lines for MERGE.
+;; SAVE, with PROTECTED so that the program can't be listed or changed, and with MERGE as records of the lines'
+;; tokens, for MERGE.
 .proc CommandSave
-    FreeSize = $00
+    NewStart = $00
     ProgramSize = $02
     FileBlock = $04
     SavedLastLine = $08
@@ -5854,13 +5862,13 @@ ProgramBlock:
     DST @RamTop,@ProgramSize
     DSUB @FirstLine,@ProgramSize
     DINC @ProgramSize
-    DST @MemoryTop,@FreeSize
-    DSUB @ProgramSize,@FreeSize
-    DINC @FreeSize
+    DST @MemoryTop,@NewStart
+    DSUB @ProgramSize,@NewStart
+    DINC @NewStart
     GT
     BR SaveRecords
     DST LowestProgram,@VdpStart
-    DCHE @VdpStart,@FreeSize
+    DCHE @VdpStart,@NewStart
     BR SaveRecords
     DSUB 10,@VdpStart
     CALL CopyToVdp
@@ -6051,7 +6059,7 @@ ProgramBlock:
     BR CommandSave::Done
 .endproc
 
-;; The block of MERGE's file: records of up to 163 bytes that people can read.
+;; The block of MERGE's file: records of up to 163 bytes, of the DISPLAY type.
 MergeBlock:
     .byte $00, $12, $08, $20, $A3, $00, $00, $00, $60
 
@@ -6120,7 +6128,7 @@ MergeBlock:
     CALL CommandBranches::ToReadNumberPair
     DCZ @StartNumber
 
-    ; Without a last line, a minus after the first one says that all the others are listed too.
+    ; Without a first line it is the program's first, and without both all the lines are listed.
     BR HasLast
     DST @LastLine,@EntryPlace
     DSUB 3,@EntryPlace
@@ -6136,6 +6144,7 @@ MergeBlock:
     DST @ReadWord,@EndNumber
 
     HasLast:
+    ; Without a last line, a minus after the first one says that all the others are listed too.
     DCZ @EndNumber
     BR CheckOrder
 
@@ -6382,8 +6391,8 @@ One:
 ;; Reads the file's number of EOF and REC, and finds the file.
 ;; Out: condition = set when it is open
 .proc ReadFileArgument
-    FileNumber = $17
-    SavedNumber = $62
+    OutputOffset = $17
+    SavedOffset = $62
 
     CEQ TOKEN_LEFT_PARENTHESIS,@CurrentToken
     BR BadOpen::SyntaxError
@@ -6391,13 +6400,14 @@ One:
     .byte $FF
     CALL TakeInteger
     BS FileBadValue
-    ST @FileNumber,@SavedNumber
+    ST @OutputOffset,@SavedOffset
     CALL FindFile
-    ST @SavedNumber,@FileNumber
+    ST @SavedOffset,@OutputOffset
     RTNC
 .endproc
 
-;; Clears the program and makes the block of a file for OLD, SAVE and MERGE, from the name in quotes.
+;; Closes the files, clears the variables, and makes the block of a file for OLD, SAVE and MERGE, from the name, in
+;; quotes or without.
 .proc StartProgramFile
     FileBlock = $04
     NameLengthWord = $0A
@@ -6523,7 +6533,7 @@ One:
 .endproc
 
 ;; Reads a number out of an item.
-;; In: $01 = the item's token, DataPointer = its length
+;; In: $01 = the item's token, DataPointer = the address of its length
 ;; Out: Fac = the number, condition = set when it was one
 .proc ReadNumberItem
     TextLength = $00
@@ -6574,7 +6584,7 @@ One:
 .endproc
 
 ;; Reads a string item.
-;; Out: StringSource = its characters, StringLength = its length, condition = set when it was one
+;; Out: StringSource = its characters, StringLength = its length, condition = set when it was none
 .proc ReadStringItem
     ItemToken = $01
 
@@ -6615,7 +6625,7 @@ One:
 .endproc
 
 ;; Reads # and a file's number.
-;; Out: Fac = the number, condition = set when it is 0
+;; Out: Fac = the number, condition = set when it is 0 or less
 .proc ReadFileNumber
     XML DO_TASK
     .byte TASK_SKIP, TOKEN_FILE
@@ -6624,7 +6634,7 @@ One:
 .endproc
 
 ;; Makes the value an integer.
-;; Out: Fac = the integer, condition = set when it is 0
+;; Out: Fac = the integer, condition = set when it is 0 or less
 .proc TakeInteger
     ConversionError = $54
 
@@ -6688,10 +6698,11 @@ One:
 
 ;; Takes a file's block and buffer from the symbols, and moves the symbols below it up.
 ;; In: $04 = the block
-;; Out: $04 = the next file's block
 .proc RemoveFile
     Before = $02
+    BytesLeft = $02
     FileBlock = $04
+    Symbol = $04
     FirstMoved = $06
     Distance = $08
     DistanceLow = $09
@@ -6737,17 +6748,17 @@ One:
     DST @FirstFile,@FileBlock
 
     MoveSymbols:
-    DST @BlockEnd,@Before
-    DSUB @SymbolsEnd,@Before
+    DST @BlockEnd,@BytesLeft
+    DSUB @SymbolsEnd,@BytesLeft
     DST @Distance,@FirstMoved
 
     NextByte:
-    DCZ @Before
+    DCZ @BytesLeft
     BS Moved
     ST RAM(@BlockEnd),RAM(@Distance)
     DDEC @BlockEnd
     DDEC @Distance
-    DDEC @Before
+    DDEC @BytesLeft
 
     MoreBytes:
     BR NextByte
@@ -6778,24 +6789,24 @@ One:
     DCGE @FirstMoved,@SymbolTable
     BS Done
     DADD @Distance,@SymbolTable
-    DST @SymbolTable,@FileBlock
+    DST @SymbolTable,@Symbol
 
     NextSymbol:
     CZ @RamTop
     BR MoveName
-    DCGE @FirstLine,RAM(FILE_OPERATION(FileBlock))
+    DCGE @FirstLine,RAM(SYMBOL_NAME(Symbol))
     BS NameRight
 
     MoveName:
-    DADD @Distance,RAM(FILE_OPERATION(FileBlock))
+    DADD @Distance,RAM(SYMBOL_NAME(Symbol))
 
     NameRight:
     ; A string has its symbol's address before its characters, which moves too.
-    CGE 0,RAM(@FileBlock)
+    CGE 0,RAM(@Symbol)
     BS NextLink
     ST SYMBOL_DIMENSIONS,@Fac
-    AND RAM(@FileBlock),@Fac
-    DST @FileBlock,@ValueType
+    AND RAM(@Symbol),@Fac
+    DST @Symbol,@ValueType
     DADD SYMBOL_VALUE,@ValueType
     DST 1,@StringLength
     CLR @StringAddress
@@ -6830,12 +6841,12 @@ One:
     BR NextString
 
     NextLink:
-    DCZ RAM(FILE_NUMBER(FileBlock))
+    DCZ RAM(SYMBOL_LINK(Symbol))
     BS Done
-    DCGE @FirstMoved,RAM(FILE_NUMBER(FileBlock))
+    DCGE @FirstMoved,RAM(SYMBOL_LINK(Symbol))
     BS Done
-    DADD @Distance,RAM(FILE_NUMBER(FileBlock))
-    DST RAM(FILE_NUMBER(FileBlock)),@FileBlock
+    DADD @Distance,RAM(SYMBOL_LINK(Symbol))
+    DST RAM(SYMBOL_LINK(Symbol)),@Symbol
 
     MoreSymbols:
     BR NextSymbol
@@ -7270,7 +7281,8 @@ One:
 .endproc
 
 ;; Gets ready to print on the screen's last row.
-;; Out: $17 = the screen's offset, $06 = the column, $07 = the width, $08 = the address of the row
+;; Out: $17 = the screen's offset, $06 = the column, $07 = the width, $08 = the address of
+;; the column's place on the row
 .proc StartScreen
     Options = $04
     Column = $06
@@ -7312,7 +7324,7 @@ One:
 .endproc
 
 ;; Has a file's device do the operation in its block.
-;; Out: condition = set after an error
+;; Out: condition = set when it worked, and clear after an error or without the device
 .proc TryFileOperation
     FileBlock = $04
     NamePlace = $56
@@ -7527,7 +7539,7 @@ ErrEntry:
     BS RunFrom::Typed
 
     ; The program starts with its first line, whose entry is the table's last, or with RUN's.
-    DST RAM(EditedLine),@LinePointer
+    DST RAM(RunLine),@LinePointer
     DINCT @LinePointer
     CALL StartRandom
 .endproc
@@ -7656,7 +7668,7 @@ ErrEntry:
     BR FunctionStr
     BR FunctionSeg
     BR ToStatementDelete
-    BR ToFileBranches
+    BR ToStatementDisplay
     BR FunctionLen
     BR FunctionChr
     BR FunctionRnd
@@ -7691,7 +7703,7 @@ ErrEntry:
     ToStatementAccept:
     B FileBranches::ToStatementAccept
 
-    ToFileBranches:
+    ToStatementDisplay:
     B FileBranches::ToStatementDisplay
 
     ToStatementDelete:
@@ -8297,8 +8309,8 @@ OneNumber:
 
 ;; POS: the place of a string in another one.
 .proc FunctionPos
-    SearchedAddress = $60
-    SearchedLength = $63
+    SoughtAddress = $60
+    SoughtLength = $63
     CharactersLeft = $64
 
     CALL ReadFirstArgument
@@ -8322,7 +8334,7 @@ OneNumber:
     BS NotFound
     CH @StringSize+1,@StringLength+1
     BR NotFound
-    CZ @SearchedLength
+    CZ @SoughtLength
     BS Found
 
     ; The search starts at the place of the third argument.
@@ -8330,11 +8342,11 @@ OneNumber:
     SUB @StringSize+1,@StringLength+1
 
     NextPlace:
-    CHE @SearchedLength,@StringLength+1
+    CHE @SoughtLength,@StringLength+1
     BR NotFound
     DST @StringAddress,@Fac
-    DST @SearchedAddress,@Arg
-    ST @SearchedLength,@CharactersLeft
+    DST @SoughtAddress,@Arg
+    ST @SoughtLength,@CharactersLeft
 
     Compare:
     CEQ RAM(@Fac),RAM(@Arg)
@@ -8616,7 +8628,7 @@ OneNumber:
 
     ; The parameter's own type of entry, for what needs the symbols from here.
     ST TYPE_PARAMETER,RAM(-6(ValueStack))
-    DST RAM(FunctionSymbol),RAM(2(SymbolTable))
+    DST RAM(OuterSymbols),RAM(2(SymbolTable))
 
     ; The parameter gets the argument.
     DST @SymbolTable,@Fac
@@ -8983,7 +8995,9 @@ SoundStart:
     RTN
 .endproc
 
-;; Takes one entry from the middle of the value stack.
+;; Takes one entry from the value stack. That is right only for the top entry: when there are others above it, they are
+;; moved 24 bytes down, over the two below it, as TI BASIC does for a loop's three entries, but the stack gets only
+;; eight bytes shorter.
 ;; In: $52 = the entry
 ;; Out: Fac = the entry
 .proc DropStackEntry
@@ -9019,7 +9033,8 @@ SoundStart:
 SoundClock:
     .byte $42, $0B, $12, $22, $00, $00, $00, $00
 
-;; The list for the sound: one that turns it off after the time, with the volumes that are put in it.
+;; The list for the sound: the noise's volume and the time are put in its first block, and the second one turns
+;; everything off.
 SoundEnd:
     .byte $01, $FF, $01, $04, $9F, $BF, $DF, $FF, $00
 
@@ -9031,7 +9046,7 @@ SoundEnd:
     VolumePlace = $0B
     NextCommand = $10
 
-    ; The list of the sound before has to be read to its end.
+    ; The interrupt has to have taken the first block of the list before.
     DCEQ SoundBytes,@SoundList
 
     CheckPlaying:
@@ -9209,7 +9224,7 @@ SoundEnd:
     .byte TASK_INTEGER, 32
     .dbyt 143
     DSLL @Fac,3
-    DADD SpriteTable,@Fac
+    DADD CharacterPatterns,@Fac
     DST @Fac,@PatternPlace
     XML PARSE_UP_TO
     .byte TOKEN_RIGHT_PARENTHESIS
@@ -9491,7 +9506,7 @@ SoundEnd:
     CALL PushNextVariable
 
     ; The kind: the file's number, or -1 when no file has made it.
-    CLOG $80,RAM(-7(ValueStack))
+    CLOG ERROR_OF_FILE,RAM(-7(ValueStack))
     BR FromFile
     MOVE 8,ROM(OneNumber),@Fac
     DNEG @Fac
@@ -9509,7 +9524,7 @@ SoundEnd:
 
     ; The severity.
     ST RAM(-7(ValueStack)),@Fac+1
-    AND .lobyte(~BREAKPOINT),@Fac+1
+    AND .lobyte(~ERROR_OF_FILE),@Fac+1
     XML TO_FLOAT
     XML ASSIGN_VALUE
     CALL PushNextVariable
@@ -9735,7 +9750,7 @@ CharsetEntry:
     DST DELETED_SPRITE,RAM(@SpritePlace)
 
     ; When it was the last one that moves, the next last one is looked for.
-    CEQ @MovingSprites,RAM(StatementPlace)
+    CEQ @MovingSprites,RAM(SpriteNumber)
     BR CheckMore
 
     FindLast:
@@ -9779,11 +9794,11 @@ CharsetEntry:
     ; The screen's top row is -1 for the video chip, and 1 for the program.
     ST @SpriteRow,@Fac+1
     CEQ $FE,@Fac+1
-    BR FirstRow
+    BR OtherRows
     DINCT @Fac
     BR Assign
 
-    FirstRow:
+    OtherRows:
     INCT @Fac+1
 
     Assign:
@@ -9931,9 +9946,9 @@ CharsetEntry:
 .proc ReadTwoPlaces
     RowDistance = $00
     FirstRow = $01
-    OtherColumn = $02
+    FirstColumnWord = $02
     FirstColumn = $03
-    OtherRow = $04
+    SecondRowWord = $04
     SecondRow = $05
     SecondColumn = $06
     SpritePlace = $08
@@ -9945,8 +9960,8 @@ CharsetEntry:
     CALL ReadNextSprite::ReadSprite
     DST RAM(@SpritePlace),@FirstRow
     INC @FirstRow
-    ST @OtherColumn,@FirstColumn
-    CLR @OtherColumn
+    ST @FirstColumnWord,@FirstColumn
+    CLR @FirstColumnWord
     CEQ TOKEN_FILE,@CurrentToken
     BR Place
     CALL ReadNextSprite::ReadSprite
@@ -9959,10 +9974,10 @@ CharsetEntry:
 
     HasBoth:
     INC @SecondRow
-    DSUB @OtherRow,@RowDistance
+    DSUB @SecondRowWord,@RowDistance
     DABS @RowDistance
     CLR @SecondRow
-    DSUB @OtherColumn,@SecondRow
+    DSUB @FirstColumnWord,@SecondRow
     DABS @SecondRow
     ST @SecondColumn,@SecondRow
     RTN
@@ -10005,7 +10020,7 @@ CharsetEntry:
     XML DO_TASK
     .byte TASK_INTEGER, 1
     .dbyt 28
-    ST @Fac+1,RAM(StatementPlace)
+    ST @Fac+1,RAM(SpriteNumber)
     DEC @Fac+1
     DSLL @Fac,2
     DADD SpriteTable,@Fac
@@ -10066,9 +10081,9 @@ CharsetEntry:
     DST @Fac,RAM(SpriteSpeeds-SpriteTable(SpritePlace))
 
     ; The sprites up to the last one that moves are moved by the console.
-    CH @MovingSprites,RAM(StatementPlace)
+    CH @MovingSprites,RAM(SpriteNumber)
     BR Return
-    ST RAM(StatementPlace),@MovingSprites
+    ST RAM(SpriteNumber),@MovingSprites
 
     Return:
     RTN
@@ -10279,7 +10294,7 @@ CharsetEntry:
 
     ; The synthesizer speaks a word of the vocabulary.
     CALL SetSpeechAddress
-    ST SPEECH_SPEAK,@ListPlace(SpeechWritePort)
+    ST SPEECH_SPEAK,@0(SpeechWritePort)
 
     ToNext:
     BR ToNextEntry
@@ -10301,10 +10316,10 @@ CharsetEntry:
     ST RAM(@DataPlace),@PartLength
     DINC @DataPlace
     ST 16,@RoomLeft
-    ST SPEECH_SPEAK_EXTERNAL,@ListPlace(SpeechWritePort)
+    ST SPEECH_SPEAK_EXTERNAL,@0(SpeechWritePort)
 
     NextByte:
-    ST RAM(@DataPlace),@ListPlace(SpeechWritePort)
+    ST RAM(@DataPlace),@0(SpeechWritePort)
     DINC @DataPlace
     DEC @DataLength
     BS ToNextEntry
@@ -10314,7 +10329,7 @@ CharsetEntry:
     BR NextByte
 
     WaitRoom:
-    ST @ListPlace(SpeechReadPort),@SpeechStatus
+    ST @0(SpeechReadPort),@SpeechStatus
     CLOG SPEECH_TALKS,@SpeechStatus
     BS ToNextEntry
     CLOG SPEECH_BUFFER_LOW,@SpeechStatus
@@ -10345,7 +10360,8 @@ CharsetEntry:
     SpeechReadPort = $58
     SpeechWritePort = $5A
     DataLength = $64
-    TurnedByte = $67
+    TurnedByte = $66
+    CarriedBit = $67
     SpeechByte = $68
 
     CEQ TOKEN_LEFT_PARENTHESIS,@CurrentToken
@@ -10412,19 +10428,19 @@ CharsetEntry:
     BR Assign
 
     ; The synthesizer gives the bits of a byte the other way around.
-    ST SPEECH_READ,@StringBytes(SpeechWritePort)
-    ST @StringBytes(SpeechReadPort),@SpeechByte
-    CLR @TurnedByte
+    ST SPEECH_READ,@0(SpeechWritePort)
+    ST @0(SpeechReadPort),@SpeechByte
+    CLR @CarriedBit
     ST 8,@BitCount
 
     TurnBit:
-    DSRC @TurnedByte,1
-    DSLL @StringSource,1
+    DSRC @CarriedBit,1
+    DSLL @TurnedByte,1
     DEC @BitCount
 
     MoreBits:
     BR TurnBit
-    ST @StringSource,RAM(3(NewString))
+    ST @TurnedByte,RAM(3(NewString))
     DINC @NewString
     DEC @StringBytes
 
@@ -10460,8 +10476,8 @@ CharsetEntry:
 
 ;; Takes the next word of a string, or several between two #.
 ;; In: $08 = the place, $0A = the string's end
-;; Out: StringSize = the first character, $10 = the last one, Fac = 1 in the second byte for one that starts
-;; below A, such as a number
+;; Out: StringSize = the first character's place, $10 = the last one's, Fac = 1 in the second byte for one that starts
+;; below A, such as a number; with nothing between two #, only $08 moves on, past the second one
 .proc TakePhrase
     TextPlace = $08
     TextEnd = $0A
@@ -10996,7 +11012,7 @@ CharpatEntry:
     CGT 10,@Tag
     BS LetterTag
 
-    ; The tags 0 to 9. What isn't known is an error.
+    ; The tags 0 to 9, and : after them, which ends the file. What isn't known is an error.
     CASE @Tag
     BR TagSize
     BR NextTag
@@ -11141,7 +11157,6 @@ CharpatEntry:
 .endproc
 
 ;; Adds characters of the record to its checksum. The byte after the call is their count.
-;; Out: Fac = the last character in the second byte
 .proc AddToChecksum
     Checksum = $02
     RecordPlace = $0E
@@ -11192,7 +11207,7 @@ CharpatEntry:
 .endproc
 
 ;; Reads a record of the file.
-;; Out: $0E = the record
+;; Out: $0E = the record's address
 .proc ReadObjectRecord
     RecordPlace = $0E
 
@@ -11232,7 +11247,7 @@ CharpatEntry:
     .byte ERROR_IO
 .endproc
 
-;; Closes the file of machine code before an error is shown, if it is open.
+;; Closes the file of machine code before an error is shown, unless none has been read yet.
 .proc CloseAfterError
     Checksum = $02
     NamePlace = $56
@@ -11382,7 +11397,7 @@ CharpatEntry:
 
     FindArray:
     CLOG SYMBOL_SHARED,RAM(@Fac)
-    BS InVdp
+    BS OwnArray
     MOVE 2,RAM(SYMBOL_VALUE(Fac)),@StringAddress
     CLOG SYMBOL_SHARED,RAM(-6(StringAddress))
     BS AsArgument
@@ -11391,7 +11406,7 @@ CharpatEntry:
     AsArgument:
     BR Pushed
 
-    InVdp:
+    OwnArray:
     DST @Fac,@StringAddress
     DADD SYMBOL_VALUE,@StringAddress
 
@@ -11406,11 +11421,11 @@ CharpatEntry:
     .byte TOKEN_RIGHT_PARENTHESIS
     DST @SavedSize,@StringSize
     CGT LAST_NUMBER,@ValueType
-    BR StringValue
+    BR NumberValue
     ST 1,*ArgumentCount
     BR Counted
 
-    StringValue:
+    NumberValue:
     CLR *ArgumentCount
 
     Counted:
@@ -11488,7 +11503,7 @@ CharpatEntry:
     DCGT 143,@Fac
     BS ArgumentError
     DSLL @Fac,3
-    DST SpriteTable,@PatternPlace
+    DST CharacterPatterns,@PatternPlace
     DADD @Fac,@PatternPlace
     DST 16,@StringSize
     XML GET_STRING_SPACE
@@ -12306,7 +12321,7 @@ ErrorTable:
     BR Shown
     XML SCROLL_SCREEN
     DSUB SCREEN_COLUMNS,@ScreenPlace
-    DSUB TEMPORARY_STRING,@PutPlace
+    DSUB SCREEN_COLUMNS - 4,@PutPlace
 
     Shown:
     DST @ScreenPlace,@LastPlace

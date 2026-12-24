@@ -1652,7 +1652,8 @@ internal static class MachineCatalog
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
-    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer.
+    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended
+    ///  BASIC brings that cartridge too, but only the program's file says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {

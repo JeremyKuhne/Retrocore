@@ -126,7 +126,7 @@ CharacterBuffer = Scratchpad + $7D
 ScreenRow = Scratchpad + $7E
 ScreenColumn = Scratchpad + $7F
 
-;; The expansion memory's last address, or 0 without one.
+;; The last address for a program in the expansion memory, or 0 without that.
 RamTop = Scratchpad + $84
 
 ;; The first free byte below the program and the numbers in the expansion memory.
@@ -172,14 +172,15 @@ SpriteTableEnd = $0370
 ;; Not 0 until DSK1.LOAD was tried.
 LoadsAtStart = $0371
 
-;; The last line of the program that was looked for by a command, in the line number table.
-EditedLine = $0372
+;; The line where RUN starts the program, in the line number table.
+RunLine = $0372
 
-;; Not 0 once a tone has said that a typed line is full.
+;; Not 0 once the last place of a typed line was reached: the next character there sounds a tone.
 LineIsFull = $0374
 
-;; The symbol of a function's parameter.
-FunctionSymbol = $0376
+;; The first symbol of the program, or of the subprogram that runs, without a function's parameter, which goes before
+;; it.
+OuterSymbols = $0376
 
 ;; The string of CHR$, of one character.
 OneCharacter = $0378
@@ -219,9 +220,9 @@ IoReturn = $0394
 BreakCall = $0396
 BreakFlags = $0398
 
-;; A subprogram's words for its parameters, while it is scanned: the first and the end.
-ParameterTable = $039A
-ParameterEnd = $039C
+;; A subprogram's words for its parameters, while it is scanned: the end and the first.
+ParameterEnd = $039A
+ParameterStart = $039C
 
 ;; The block of a file that a command has opened, which an error closes, or 0.
 OpenBlock = $039E
@@ -232,6 +233,9 @@ RandomLow = $03A5
 
 ;; Where the variables of INPUT are in the program.
 StatementPlace = $03AA
+
+;; The same place for CALL SPRITE and the others: the sprite's number, from 1.
+SpriteNumber = $03AA
 
 ;; What ACCEPT needs to ask again.
 AcceptStart = $03AC
@@ -345,15 +349,23 @@ STRING_WORD = $6500
 
 TYPE_GOSUB = $66
 TYPE_LOOP = $67
+;; A function of DEF that is being evaluated, with its parameter.
 TYPE_PARAMETER = $68
 TYPE_ERROR = $69
 TYPE_SUBPROGRAM = $6A
+;; The same entry before the parameter has its value.
 TYPE_FUNCTION = $70
 
 ;; For a string's address when it belongs to no variable.
 TEMPORARY_STRING = $001C
 
 ; Symbols.
+;; Where a symbol has the address of the next one.
+SYMBOL_LINK = 2
+
+;; Where a symbol has the address of its name.
+SYMBOL_NAME = 4
+
 ;; Where a symbol has its value, or its parameters.
 SYMBOL_VALUE = 6
 

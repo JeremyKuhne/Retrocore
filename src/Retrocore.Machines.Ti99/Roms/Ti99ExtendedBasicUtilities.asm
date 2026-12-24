@@ -8,10 +8,12 @@
 ;; manual of Editor/Assembler describes them (TIEA81 sections 17 and 24), and has their names, which are the `Also:`
 ;; entries here.
 ;;
-;; A CALL LINK leaves its arguments on the value stack in VDP RAM, eight bytes each. <CallCount> has how many they are,
-;; <CallValues> the address of the entry before them, and the scratchpad's first bytes their kinds: 0 for a number and 1
-;; for a string that are expressions, 2 and 3 for a variable with a number or a string, and 4 and 5 for an array. A
-;; variable's or an array's entry has the address of its symbol, and in the second half that of its value.
+;; A CALL LINK leaves its arguments on the value stack in VDP RAM, eight bytes each. <CallCount> has how many they
+;; are, <CallValues> the address of the entry before the program's name, which is before them, and the scratchpad's
+;; first bytes their kinds: 0 for a number and 1 for a string that are expressions, 2 and 3 for a variable with a
+;; number or a string, and 4 and 5 for an array. A variable's or an array's entry has the address of its symbol, and
+;; in the second half that of its value; a string variable's has the place of the string's address, and in the second
+;; half that address and the length.
 ;;
 ;; <Ti99ExtendedBasic.asm> includes this source.
 
@@ -24,7 +26,7 @@
 
 .logicalorg $2000
 
-; The scratchpad. The names are those of the GROMs' source with another ending where that has the offset of the same
+; The scratchpad. The names are those of the GROMs' source with another beginning where that has the offset of the same
 ; place.
 Pad = $8300
 CallValues = Pad + $10
@@ -60,8 +62,8 @@ GET_STRING_WORD = 2 * (GET_STRING_SPACE - COLLECT_STRINGS)
 PUSH_VALUE_WORD = 2 * (PUSH_VALUE - COLLECT_STRINGS)
 ASSIGN_VALUE_WORD = 2 * (ASSIGN_VALUE - COLLECT_STRINGS)
 
-;; The last place in that table. A larger number is an address.
-LAST_ROUTINE = $40
+;; The table's size. A larger number is an address.
+ROUTINES_SIZE = $40
 
 ; The video chip.
 VdpReadData = $8800
@@ -215,9 +217,8 @@ StringKind:
     jmp  Next
 .endproc
 
-;; Ends the program with an error in the GPL interpreter's workspace.
-;; In: R0 = the error's number in the high byte
-;; Entry: Stop = with the error in R0
+;; Ends the program with SUBPROGRAM NOT FOUND, in the GPL interpreter's workspace.
+;; Entry: Stop = with the error whose number is in R0's high byte
 .proc NotFound
     li   R0, ERROR_SUBPROGRAM * $100
 
@@ -299,7 +300,7 @@ StringKind:
 ;; Finds an array's number.
 ;; In: R0 = the element; R3 = 2 for the kind of an array; R5 = the address of the value
 ;; Out: R1 = the number's address in the expansion memory
-;; Uses: R3, R4, R6, R7, R8, R9, R10
+;; Uses: R0, R3, R4, R6, R7, R8, R9, R10
 .proc FindNumberElement
     mov  R11, R9
     dect R3
@@ -324,7 +325,7 @@ StringKind:
 ;; Checks an array's element against the array's sizes.
 ;; In: R0 = the element; R1 = the symbol's first byte, with how many subscripts it has; R5 = the address of the value
 ;; Out: R3 = the address in VDP RAM after the sizes; R4 = the first subscript, 0 or 1
-;; Uses: R1, R6, R7, R8
+;; Uses: R1, R6, R7, R8, R10
 .proc CheckElement
     mov  R11, R10
     sla  R1, 5
@@ -569,9 +570,10 @@ StringKind:
 .endproc
 
 ;; Makes a string of BASIC in VDP RAM, and gives it to the variable whose value is in <PadFac>.
-;; In: R0 = the address of the string's length and characters; PadFac = the variable's value
-;; Out: R0 = the same address; R6 = what the ROM's `AssignValue` leaves, the string's address
-;; Uses: R1, R2, R3, R4
+;; The seventh word of <UtilityWorkspace> has the address of the string's length and characters.
+;; In: PadFac = the variable's value
+;; Out: R0 = that address; R6 = what the ROM's `AssignValue` leaves, the string's address
+;; Uses: R1, R2, R3, R4, R7, R8, R9, R10, R12
 .proc PutNewString
     mov  R11, @UtilityWorkspace + 2
     mov  R5, @UtilityWorkspace + 4
@@ -763,7 +765,7 @@ StringKind:
     lwpi GplWorkspace
     mov  R11, @UtilityWorkspace + 22
     mov  R1, R2
-    ci   R1, LAST_ROUTINE
+    ci   R1, ROUTINES_SIZE
     jh   Go
     mov  @BasicRoutines(R1), R2
 

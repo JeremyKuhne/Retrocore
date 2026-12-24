@@ -129,7 +129,7 @@ RAM_TOP = $FFE7
 ;; The symbol of the subprogram that is called, until its own ones are used.
 CalledSymbol = $0374
 
-;; The exponent's sign in <PowerOf>, on the value stack's place.
+;; The sign of <PowerOf>'s result, behind the bytes of <SavedScratchpad>.
 PowerSign = $03DC
 
 ; The keyboard.
@@ -174,7 +174,8 @@ ConsoleRoundAt = $0F64
 ;; Adds 1 to a digit of <Fac>.
 ConsoleRoundToDigit = $0FB2
 
-;; Puts a result's sign and exponent in, and checks them.
+;; Gives the result for an exponent that is out of range: 0 when it is too small, and else the largest number, with an
+;; error.
 ConsoleCheckRange = $0FC2
 
 ;; Divides <Arg> by <Fac>.
@@ -195,10 +196,10 @@ ConsoleFindSymbol = $15E0
 ;; The same from a symbol on.
 ConsoleFindSymbolFrom = $15E6
 
-;; Reads a word of VDP RAM, whose address is in the word that the one after the call has the address of.
+;; Reads a byte of VDP RAM, whose address is in the word that the one after the call has the address of.
 ConsoleReadVdpIndirect = $187C
 
-;; Reads a word of VDP RAM.
+;; Reads a byte of VDP RAM.
 ConsoleReadVdp = $1880
 
 ;; Puts a string's owner before it.
@@ -207,7 +208,7 @@ ConsoleSetStringOwner = $18AA
 ;; Writes a word to VDP RAM.
 ConsoleWriteVdpWord = $18AE
 
-;; Loads R8, R9 and others from the scratchpad for a routine of BASIC.
+;; Loads R8, the token, and R9, the subroutine stack's address, from the scratchpad for a routine of BASIC.
 ConsoleLoadState = $1E7A
 
 ;; Keeps them there again.
@@ -247,11 +248,11 @@ KIND_SMALL = $01
 ;; The last character of <CharacterKinds> that is anything.
 LAST_KIND = 'z'
 
-; The answers of <Less>'s first comparison.
+; The numbers of < and > in <AnswerTable>.
 LESS = $02
 GREATER = $04
 
-;; How many bytes of the scratchpad <DoTask> keeps for GPL.
+;; How many bytes of the scratchpad <SaveScratchpad> keeps for the functions.
 SAVED_SIZE = 26
 
 ; What the ROM asks of the GROMs, in <BasicRequest>.
@@ -302,7 +303,7 @@ RESULT_SYNTAX_ERROR = $1A
 RESULT_MEMORY_FULL = $1C
 RESULT_AFTER_SUBPROGRAM = $1E
 
-;; <SubroutineStack> while <ScanProgram> counts the open loops.
+;; <SubroutineStack> while <ResolveCalls> looks for the subprograms, at the end of <ScanProgram>.
 SCAN_STACK = $A0
 
 ; The statements and functions that GPL has, by their places in <GplRoutines>, with the bit that says so.
@@ -339,7 +340,7 @@ GPL_RND = $8000 + 2 * 29
 
 ; The functions' constants, by their places in the list of <FunctionConstants>. A polynomial's go from the highest
 ; power's on.
-;; 127, over which e to a power is too large.
+;; 127, over which 10 to a power is too large.
 CONSTANT_LARGEST_POWER = $000
 
 CONSTANT_HALF = $008
@@ -494,8 +495,8 @@ RoutineTable2:
     b    *R11
 .endproc
 
-;; Reads a byte of the text at R6 in VDP RAM. This routine and the next two are what <Crunch> and the console's
-;; conversion of numbers get in R3 to read with.
+;; Reads a byte of the text at R6 in VDP RAM. This routine and <ReadSourceRam> are what the console's conversion
+;; of numbers gets in R3 from <NumberConstant> to read with. Nothing uses <ReadSourceGrom>.
 ;; Out: R6 = the next address; R8 = the byte
 .proc ReadSourceVdp
     movb @R6_LOW, *R15
@@ -695,7 +696,7 @@ Six:
     mov  R1, R4
     mov  R1, R2
 
-    ; <ReadName> leaves functions to GPL, so that one can't be here.
+    ; <Variable> has GPL evaluate a function before this. Where a variable is needed, as in LET, one is an error.
     sla  R1, 2
     joc  Function
     mov  R4, R4
@@ -711,7 +712,7 @@ Six:
     mov  R1, @StringAddress
 
     NotShared:
-    ; A string without subscripts is a string's even if it has them: what is taken then is the first one's size.
+    ; A string goes its own way, which comes back to <CheckArray> when subscripts follow.
     movb R4, R4
     jlt  String
 
@@ -2197,7 +2198,7 @@ AnswerTable:
     bl   @ConsoleSetStringOwner
 
     CheckRoom:
-    ; Two more entries have to fit under the strings. Else the strings are moved together.
+    ; One more entry has to fit under the strings. Else the strings are moved together.
     mov  @ValueStack, R1
 
     Sixteen:
@@ -3501,7 +3502,8 @@ SharedBit:
     jne  ToSyntaxError
 
     Argument:
-    ; A variable alone is shared with the subprogram. Everything else is an expression, whose value is copied.
+    ; A variable, a whole array or an element alone is shared with the subprogram. Everything else is an expression,
+    ; whose value is copied.
     mov  @ProgramPointer, @BasicError
     bl   @GetCharacter
     jlt  Expression
@@ -3690,7 +3692,8 @@ SharedBit:
 .endproc
 
 ;; Goes to the subprogram after its arguments, for <StatementCall>.
-;; Entry: CheckEnd = the token after ) is there; ArgumentError = stops; StopHere = with the error in R0
+;; Entry: CheckEnd = the token after ) is there; Checked = stops unless the status says equal; ArgumentError =
+;; stops
 .proc EnterSubprogram
     bl   @GetCharacter
 
@@ -3718,7 +3721,7 @@ SharedBit:
     mov  *R0+, *R1+
     mov  *R0+, *R1+
     mov  @SymbolTable, *R1+
-    li   R3, FunctionSymbol
+    li   R3, OuterSymbols
     bl   @ReadVdpWordIndirect::ReadVdpWord
     mov  R1, @StringLength
     bl   @PushValue
@@ -3744,7 +3747,7 @@ SharedBit:
     dec  R4
     jne  NextByte
     movb *R1, @SymbolTable
-    li   R4, FunctionSymbol
+    li   R4, OuterSymbols
     movb *R1, @SymbolTable + 1
     mov  @SymbolTable, R1
     bl   @WriteVdpWord
@@ -3768,8 +3771,8 @@ SharedBit:
 
 ;; Gets a subprogram's parameter ready for a new value.
 ;; In: R7 = its place in the subprogram's list
-;; Out: R4, R5 = the parameter's symbol; R6 = the symbol's first word, without <SYMBOL_SHARED>; R7 = the next place
-;; Uses: R1, R3, R12
+;; Out: R5 = the parameter's symbol; R6 = the symbol's first word, without <SYMBOL_SHARED>; R7 = the next place
+;; Uses: R1, R3, R4, R12
 .proc GetParameter
     mov  R11, R12
     mov  R7, R3
@@ -3847,7 +3850,7 @@ SharedBit:
     mov  *R0+, *R1+
     mov  *R0+, @SymbolTable
     mov  *R0+, R1
-    li   R4, FunctionSymbol
+    li   R4, OuterSymbols
     bl   @WriteVdpWord
     bl   @GetCharacter
     b    @CheckEnd
@@ -4014,7 +4017,7 @@ SharedBit:
     jne  MakeSymbol
 
     CopyName:
-    ; The name in the program can go away, so that the symbol needs its own copy.
+    ; The name is on the value stack or in a typed line, where it doesn't stay, so that the symbol needs its own copy.
     mov  R0, @Fac
     bl   @GetRoom
     .dbyt NoRoom
@@ -4057,7 +4060,7 @@ SharedBit:
 .endproc
 
 ;; Moves the screen up by a row, and clears the last one, `XML SCROLL_SCREEN`.
-;; Uses: R0, R1, R2, R4, R5, R6, R7, R8, R9, R10, R12
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R12
 ;; Also: SCROLL (TIEA81)
 .proc ScrollScreen
     li   R12, InputRow
@@ -4085,7 +4088,7 @@ SharedBit:
 
 ;; Copies bytes in VDP RAM, twelve at a time in the registers from R0 to R5.
 ;; In: R9 = to; R10 = from; R12 = how many
-;; Uses: R0, R1, R2, R3, R4, R5, R7, R8
+;; Uses: R0, R1, R2, R3, R4, R5, R7, R8, R9, R10, R12
 .proc CopyInVdp
     clr  R8
     movb @R10_LOW, *R15
@@ -4270,8 +4273,8 @@ SharedBit:
 ;;
 ;; The byte after the instruction says what to do: 0 starts the scan, 1 goes on after GPL did its part, and 2 scans a
 ;; typed line.
-;; Entry: CheckLine = looks for the next line; End = the program's end; AfterThen = goes on with a statement after THEN;
-;; Statement = with the next one; Next = with the next token; Exit = returns to GPL with R3
+;; Entry: CheckLine = looks for the next line; End = the program's end; Then = goes on with a statement after THEN or
+;; ELSE; Statement = with the next one; NextToken = with the next token; Exit = returns to GPL with R3
 .proc ScanProgram
     movb *R13, R0
     bl   @PushGromAddress
@@ -4652,7 +4655,7 @@ AllowedTable:
 
 ;; Takes a line's text out of the program, `XML DELETE_TEXT`.
 ;; In: LinePointer = the line's entry in the line number table
-;; Uses: R1, R2, R3, R4, R5, R7, R9
+;; Uses: R1, R2, R3, R4, R5, R7, R8, R9
 .proc DeleteText
     mov  R11, R8
     inct @LinePointer
@@ -4852,6 +4855,18 @@ ExponentCharacter:
 ZeroCharacter:
     .byte '0', 0
 
+; <NumberToString> has these in words of the scratchpad that <SaveScratchpad> has put aside.
+;; The FORMAT_ bits of the text, 0 for the shortest one.
+TextFormat = ValueStackLimit
+
+;; The places before the point and from the point on, as they were given.
+PlacesBefore = NewString
+PlacesAfter = StatementStart
+
+;; The digits before and after the point that these leave.
+DigitsBefore = ScreenPlace
+DigitsAfter = BasicError
+
 ;; Makes a text of a number: the shortest one, or for an image of USING.
 ;; In: Fac = the number; $8355 = the FORMAT_ bits, 0 for the shortest text; $8356 = the places before the point; $8357 =
 ;;   the places from the point on
@@ -4882,7 +4897,7 @@ ZeroCharacter:
 
     PutSign:
     movb R3, *R6+
-    mov  R0, @ValueStackLimit
+    mov  R0, @TextFormat
 
     ; The shortest text: 0 is an easy one.
     jne  Image
@@ -4939,7 +4954,7 @@ ZeroCharacter:
     seto R10
 
     Rounded:
-    ; From a tenth on the text is without an exponent, and also for smaller numbers when all the digits fit.
+    ; From .00001 on the text is without an exponent, and also for smaller numbers when all the digits fit.
     ci   R13, 9
     jgt  WithExponent
     ci   R13, -6
@@ -5001,8 +5016,8 @@ ZeroCharacter:
 
     Image:
     ; An image: the places for the digits, without that for the sign.
-    mov  R1, @NewString
-    mov  R2, @StatementStart
+    mov  R1, @PlacesBefore
+    mov  R2, @PlacesAfter
     czc  @ShowExponent, R0              ; $0008
     jne  DropPlace
     ci   R3, '-' * $100
@@ -5020,14 +5035,14 @@ ZeroCharacter:
     clr  R1
 
     PlacesKnown:
-    mov  R1, @ScreenPlace
+    mov  R1, @DigitsBefore
     jlt  Failed
     dec  R2
     jgt  PutPlaces
     clr  R2
 
     PutPlaces:
-    mov  R2, @BasicError
+    mov  R2, @DigitsAfter
 
     ; A field without any digit, or with too few of them, gets asterisks.
     mov  R1, R4
@@ -5036,7 +5051,7 @@ ZeroCharacter:
     bl   @GetExponent
     czc  @ShowExponent, R0              ; $0008
     jne  ImageExponent
-    c    R13, @ScreenPlace
+    c    R13, @DigitsBefore
     jlt  Fits
 
     Failed:
@@ -5051,7 +5066,7 @@ ZeroCharacter:
     s    R7, R13
     jlt  OnlyFraction
     seto R0
-    a    @ScreenPlace, R0
+    a    @DigitsBefore, R0
     s    R13, R0
     bl   @PutPoint::PutZeros
 
@@ -5059,13 +5074,13 @@ ZeroCharacter:
     li   R3, 3
     a    R13, R3
     mov  R3, R4
-    a    @BasicError, R3
+    a    @DigitsAfter, R3
     jmp  PutRest
 
     OnlyFraction:
-    mov  @BasicError, R3
+    mov  @DigitsAfter, R3
     jeq  Zero
-    mov  @ScreenPlace, R0
+    mov  @DigitsBefore, R0
     inc  R0
     bl   @PutPoint::PutZeros
     mov  R6, R12
@@ -5078,7 +5093,7 @@ ZeroCharacter:
 
     PutRest:
     bl   @PutDigits
-    mov  @StatementStart, R0
+    mov  @PlacesAfter, R0
     jne  ToImageEnd
     movb R0, *R12
 
@@ -5086,16 +5101,16 @@ ZeroCharacter:
     b    @EndImage
 
     Zero:
-    mov  @ScreenPlace, R0
+    mov  @DigitsBefore, R0
     inc  R0
     bl   @PutPoint::PutZeros
     mov  R6, R12
-    mov  @StatementStart, R0
+    mov  @PlacesAfter, R0
     jeq  CheckExponent
     bl   @PutPoint
 
     CheckExponent:
-    mov  @ValueStackLimit, R0
+    mov  @TextFormat, R0
     czc  @ShowExponent, R0              ; $0008
     jeq  ToImageEnd
     jmp  AddExponent
@@ -5113,15 +5128,15 @@ ZeroCharacter:
     ; As many digits before the point as the image has places.
     dec  R1
     bl   @RoundDigits
-    mov  @ScreenPlace, R3
+    mov  @DigitsBefore, R3
     s    R3, R13
     inc  R13
     s    R7, R3
     inct R3
     mov  R3, R4
-    a    @BasicError, R3
+    a    @DigitsAfter, R3
     bl   @PutDigits
-    mov  @StatementStart, R0
+    mov  @PlacesAfter, R0
     jne  AddExponent
     dec  R6
 
@@ -5283,7 +5298,7 @@ ZeroCharacter:
     ; An exponent of three digits is two asterisks when there is no room for it.
     ci   R13, 100
     jlt  Digits
-    mov  @ValueStackLimit, R0
+    mov  @TextFormat, R0
     jeq  Asterisks
     czc  @LongExponent, R0              ; $0010
     jne  Digits
@@ -5299,7 +5314,7 @@ ZeroCharacter:
 
     ; <PutInteger> has put five digits.
     ai   R6, -5
-    mov  @ValueStackLimit, R0
+    mov  @TextFormat, R0
     jeq  TwoDigits
     czc  @LongExponent, R0              ; $0010
     jeq  TwoDigits
@@ -5320,7 +5335,8 @@ ZeroCharacter:
 .endproc
 
 ;; Adds the five digits of an integer to the text.
-;; In: R13 = the integer
+;; In: R13 = the integer; R6 = the text's end
+;; Out: R6 = the new end
 ;; Uses: R0, R12, R13
 .proc PutInteger
     li   R0, PowersOfTen
@@ -5373,7 +5389,7 @@ ZeroCharacter:
     jeq  NeedZero
     cb   R0, @PointCharacter            ; $2E
     jne  PutSign
-    mov  @ValueStackLimit, R0
+    mov  @TextFormat, R0
     jne  PutSign
     movb @1(R6), R0
     jeq  NeedZero
@@ -5381,7 +5397,7 @@ ZeroCharacter:
     jne  PutSign
 
     NeedZero:
-    ; One 0 stays when there is no other digit before the end, the exponent or the point of the shortest text.
+    ; One 0 stays when the end or the exponent comes first, or in the shortest text a point without a digit after it.
     dec  R6
     movb @ZeroCharacter, *R6            ; $30
 
@@ -5391,7 +5407,7 @@ ZeroCharacter:
     b    *R11
 .endproc
 
-;; Takes the zeros at the end off the text, and the point too when nothing follows it.
+;; Takes the zeros at the end off the text, and an integer's point too.
 ;; In: R6 = the text's end; R10 = 0 when there is no fraction; R12 = the point's place
 ;; Entry: Start = here
 .proc DropZeros
@@ -5414,12 +5430,12 @@ ZeroCharacter:
 .proc EndImage
     bl   @EndShortest::MoveSign
     mov  R12, R6
-    s    @NewString, R6
+    s    @PlacesBefore, R6
 
     ; Before the text there can't be another digit, and the sign has to fit.
     cb   @-1(R6), @SpaceCharacter       ; $20
     jne  Failed
-    mov  @ValueStackLimit, R0
+    mov  @TextFormat, R0
     czc  @Two, R0
     jeq  FinishText
     cb   *R6, @SpaceCharacter           ; $20
@@ -5803,8 +5819,7 @@ SineLimit:
 .endproc
 
 ;; Changes <Fac>, x, to P(x x) for a polynomial.
-;; Entry: Square = with the constants' place in <Coefficients>; Start = for P(x); Return = returns to the address on the
-;; stack
+;; Entry: Square = with the constants' place in <Coefficients>; Start = for P(x)
 .proc EvaluateEven
     mov  *R11+, @Scratchpad + $12
 
@@ -6279,8 +6294,7 @@ SineLimit:
 ;; Out: CurrentToken = their length; BasicError = what is wrong, in the second byte, or 0; Fac = the line's number, or
 ;;   0; $8310 = one more for each comma between items
 ;; Uses: R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R12
-;; Entry: Items, PutNext, Next, KeepNumbers, OneMore, Text and others = the parts of it that the characters' routines go
-;; back to
+;; Entry: PutNext, Next, KeepNumbers, NoLineNumbers = the parts of it that the characters' routines go back to
 .proc Crunch
     mov  R11, R12
     movb *R13, R3
@@ -6549,7 +6563,7 @@ SineLimit:
     jmp  ToKeepNumbers
 
     BadCharacter:
-    ; The error's number is how many of these additions there are.
+    ; The error's number is the sum of the additions from here on.
     inc  @BasicError
 
     NotInProgram:
@@ -6767,7 +6781,7 @@ SineLimit:
 .endproc
 
 ;; The routine for characters of a name after CALL or SUB.
-;; Entry: Back = ends the text before this character; End = with it
+;; Entry: Back = ends the text before this character; End = the same at the line's end
 .proc CallName
     andi R0, (KIND_LETTER | KIND_DIGIT | KIND_SMALL) * $100
     jne  PutLetter
@@ -6892,7 +6906,7 @@ SineLimit:
 .endproc
 
 ;; Puts a byte with the tokens.
-;; In: R8 = the byte, in the low half
+;; In: R4 = the byte's address, R8's low byte
 ;; Entry: Return = returns
 .proc PutByte
     mov  @Scratchpad + $0A, R1
@@ -6910,7 +6924,7 @@ SineLimit:
 
 ;; Reads a line's number from the screen.
 ;; In: R8 = the first character
-;; Out: R0 = the number, or 0 without one; R8 = 0
+;; Out: R0 = the number, or 0 without one; R8 = 0 after a number, and unchanged without one
 ;; Uses: R1, R2, R3
 .proc ReadLineNumber
     mov  R11, R3

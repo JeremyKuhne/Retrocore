@@ -378,8 +378,7 @@ presses RETURN. Nothing is typed for a tape whose contents don't tell what it ne
 Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or an Atari `.wav`.
 
 **Choosing a machine for a file, 2026-12-23.** The list starts with the machines used lately, and has the others in a group
-for each family when there are many. A machine whose ROM files aren't found says **needs ROMs** in every list, and asks for
-their folder when it is picked, which local data remembers. Starting another machine while one runs asks first, once,
+for each family when there are many. Starting another machine while one runs asks first, once,
 unless the choice was to start the file in another machine.
 A `.zip` file opens as the image in it, asking which when it has several; the copy is kept in local data's `Unzipped`,
 with what is saved to it.
@@ -405,8 +404,8 @@ starting with one, whose ROM would wait for a disk.
 saved machine's name, and that screen no longer keeps another machine's picture. The same notice said again takes the
 last one's place, and one that says what went wrong closes after 30 seconds with the window in front, unless it asks
 something or the pointer is over it. **Settings** has the volume, which is kept between runs, whether controllers are
-read, the folders of saved machines, with the one new machines go in, and the folders of ROM files, in
-the order they are looked in.
+read, the folders of saved machines, with the one new machines go in, and the folders of original
+ROM files, which the TI-99/4 can use in place of the SDK's, in the order they are looked in.
 
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.

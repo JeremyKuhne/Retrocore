@@ -1,8 +1,9 @@
-# The TI-99/4A's console GROMs 1 and 2, TI BASIC: naming log
+# The TI-99/4A's and the TI-99/4's console GROMs 1 and 2, TI BASIC: naming log
 
 `src/Retrocore.Machines.Ti99/Roms/Ti99Basic.asm`: the second and third of the TI-99/4A's three console GROMs
 (`G$2000`-`G$37FF` and `G$4000`-`G$57FF`), in GPL. They assemble byte for byte to MAME's `ti99_4a` set's
-`994a_grom1.u501` and `994a_grom2.u502` (`Ti99RomSourceTests`).
+`994a_grom1.u501` and `994a_grom2.u502` (`Ti99RomSourceTests`), and with the symbol `TI99_4` 1 to the TI-99/4's,
+`994_grom1.u501` and `994_grom2.u502` of the `ti99_4` set.
 
 ## Sources and citations
 
@@ -35,8 +36,13 @@ The IDs are TIBAS.
   (TIMON-3). Only those with one use everywhere are at the top of the source.
 - TIBAS-6. The messages are written with the macro `messagetext`, which adds the length and the screen's offset of
   `$60`.
+- TIBAS-7. The TI-99/4's TI BASIC is the same program two years earlier, with `.if TI99_4` where it differs. What a user
+  sees of that: no small letters, no keys that repeat, no warning after an `OLD` that failed, and a value stack that
+  starts lower. Where the 99/4 has different instructions for the same work, the source has both.
+- TIBAS-8. The Equation Calculator runs on TI BASIC's routines, which look at `CalculatorRuns` where they do something
+  else for it.
 
 ## Open questions
 
-- What the bytes at `Unused2FAB`, `Unused37B0`, `Unused37FA`, `Unused4D86` and `Unused57EE` are, which aren't zeros.
-  Nothing in the console's ROM or GROMs reads them.
+- What the bytes at `Unused2FAB`, and in the TI-99/4A's at `Unused37B0`, `Unused37FA`, `Unused4D86` and `Unused57EE` and
+  in the TI-99/4's at `Unused55C5`, are, which aren't zeros. Nothing in the console's ROM or GROMs reads them.

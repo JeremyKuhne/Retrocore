@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card, and for the
-///  console's three GROMs, byte-identical to the chips.
+///  console's three GROMs, byte-identical to the chips. The console's assemble to the TI-99/4's too.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -75,45 +75,48 @@ internal static class Ti99SdkModules
     ///  Assembles the console ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Console.asm</c> source.</param>
+    /// <param name="model">The console. The 99/4QI has the 99/4A's.</param>
     /// <returns>The 8K assembly, each word's even byte first, byte-identical to the console's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleConsole(string path) => Assemble(path, 0, Ti99Bus.RomSize);
+    internal static AssemblyResult AssembleConsole(string path, Ti99Model model = Ti99Model.Ti994A) =>
+        Assemble(path, 0, Ti99Bus.RomSize, symbols: Symbols(model));
 
     /// <summary>
     ///  Assembles the first of the console's three GROMs, the monitor's.
     /// </summary>
     /// <param name="path">The <c>Ti99Monitor.asm</c> source.</param>
-    /// <param name="qi">True for the 99/4QI's.</param>
+    /// <param name="model">The console.</param>
     /// <returns>The 6K assembly, in GPL, byte-identical to the GROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleMonitor(string path, bool qi = false) =>
-        Assemble(path, 0, GromSize, GplIsa.Name, new Dictionary<string, long> { ["QI"] = qi ? 1 : 0 });
+    internal static AssemblyResult AssembleMonitor(string path, Ti99Model model = Ti99Model.Ti994A) =>
+        Assemble(path, 0, GromSize, GplIsa.Name, Symbols(model));
 
     /// <summary>
     ///  Assembles the second and third of the console's three GROMs, TI BASIC's.
     /// </summary>
     /// <param name="path">The <c>Ti99Basic.asm</c> source.</param>
+    /// <param name="model">The console. The 99/4QI has the 99/4A's.</param>
     /// <returns>
     ///  The assembly, in GPL, from <see cref="BasicStart"/>: a GROM's 6K, the 2K of zeros up to
     ///  <see cref="BasicSecondStart"/>, and the other's 6K, each byte-identical to its GROM.
     /// </returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleBasic(string path) =>
-        Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name);
+    internal static AssemblyResult AssembleBasic(string path, Ti99Model model = Ti99Model.Ti994A) =>
+        Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name, Symbols(model));
 
     /// <summary>
     ///  Builds the console's ROM and its three GROMs.
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
-    /// <param name="qi">True for the 99/4QI's, whose GROM 0 alone differs.</param>
+    /// <param name="model">The console. Of the 99/4QI's, only GROM 0 isn't the 99/4A's.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static Ti99Roms BuildConsole(string? directory = null, bool qi = false)
+    internal static Ti99Roms BuildConsole(string? directory = null, Ti99Model model = Ti99Model.Ti994A)
     {
         string folder = SourceDirectory(directory);
-        ReadOnlyMemory<byte> rom = AssembleConsole(Path.Join(folder, ConsoleSource)).Sections[0].Bytes;
-        ReadOnlyMemory<byte> monitor = AssembleMonitor(Path.Join(folder, MonitorSource), qi).Sections[0].Bytes;
-        ReadOnlyMemory<byte> basic = AssembleBasic(Path.Join(folder, BasicSource)).Sections[0].Bytes;
+        ReadOnlyMemory<byte> rom = AssembleConsole(Path.Join(folder, ConsoleSource), model).Sections[0].Bytes;
+        ReadOnlyMemory<byte> monitor = AssembleMonitor(Path.Join(folder, MonitorSource), model).Sections[0].Bytes;
+        ReadOnlyMemory<byte> basic = AssembleBasic(Path.Join(folder, BasicSource), model).Sections[0].Bytes;
         const int Second = BasicSecondStart - BasicStart;
         byte[] groms = [.. monitor.Span, .. basic.Span[..GromSize], .. basic.Span[Second..]];
         return new Ti99Roms(rom.Span, groms);
@@ -161,23 +164,44 @@ internal static class Ti99SdkModules
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="rom">The console's ROM.</param>
+    /// <param name="model">The console.</param>
     /// <returns>The ROM's assembly, or null when its source isn't there or isn't that ROM's.</returns>
-    internal static AssemblyResult? AddConsole(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
-        Add(debug, Path.Join(SourceDirectory(directory), ConsoleSource), AssembleConsole, Ti99MemoryArea.Rom, rom);
+    internal static AssemblyResult? AddConsole(
+        DebugInfo debug,
+        string? directory,
+        ReadOnlySpan<byte> rom,
+        Ti99Model model = Ti99Model.Ti994A) => Add(
+            debug,
+            Path.Join(SourceDirectory(directory), ConsoleSource),
+            path => AssembleConsole(path, model),
+            Ti99MemoryArea.Rom,
+            rom);
 
     /// <summary>
-    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it, for the
-    ///  99/4A or the 99/4QI, is the GROM the console has.
+    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it is the GROM the
+    ///  console has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="grom">The console's GROM 0.</param>
-    internal static void AddMonitor(DebugInfo debug, string? directory, ReadOnlySpan<byte> grom)
+    /// <param name="model">The console. A 99/4A may have the 99/4QI's GROM, and the other way round.</param>
+    internal static void AddMonitor(
+        DebugInfo debug,
+        string? directory,
+        ReadOnlySpan<byte> grom,
+        Ti99Model model = Ti99Model.Ti994A)
     {
         string source = Path.Join(SourceDirectory(directory), MonitorSource);
-        if (Add(debug, source, path => AssembleMonitor(path), Ti99GromArea.Grom, grom) is null)
+        ReadOnlySpan<Ti99Model> models = model == Ti99Model.Ti994
+            ? [Ti99Model.Ti994]
+            : [Ti99Model.Ti994A, Ti99Model.Ti994QI];
+
+        foreach (Ti99Model candidate in models)
         {
-            Add(debug, source, path => AssembleMonitor(path, qi: true), Ti99GromArea.Grom, grom);
+            if (Add(debug, source, path => AssembleMonitor(path, candidate), Ti99GromArea.Grom, grom) is not null)
+            {
+                return;
+            }
         }
     }
 
@@ -212,6 +236,13 @@ internal static class Ti99SdkModules
         debug.Add(new SourceMapModule(result, area));
         return result;
     }
+
+    private static Dictionary<string, long> Symbols(Ti99Model model) => model switch
+    {
+        Ti99Model.Ti994 => new() { ["TI99_4"] = 1 },
+        Ti99Model.Ti994QI => new() { ["QI"] = 1 },
+        _ => []
+    };
 
     private static AssemblyResult Assemble(
         string path,

@@ -38,17 +38,33 @@ public sealed class Ti99RomSourceTests
     // Of MAME's 994a_grom2.u502.
     private const string BasicSecondHash = "D3D499B1EC1A1ECF8DC48B5D95387F743ED952578404C72BB3529E909C19842A";
 
+    // Of MAME's 994_rom_hb.u610 and 994_rom_lb.u611, a byte of each in turn.
+    private const string OriginalConsoleHash = "A830F476FD7C32FB11A31AF967311C9A5B6E2BC4837AC27A27A0EEEF474DB3F4";
+
+    // Of MAME's 994_grom0.u500.
+    private const string OriginalMonitorHash = "690861168A72A105E64A58EF2CB2626991A95AC214F92023D4C632662299EA84";
+
+    // Of MAME's 994_grom1.u501.
+    private const string OriginalBasicHash = "8D6A8354E484F64EBB5174030A55243C07165FC88A0903A9FF7CB187FD9520FC";
+
+    // Of MAME's 994_grom2.u502.
+    private const string OriginalBasicSecondHash = "84FBF94DD443DAF98B3F190BBDE067DAC57ED9B2A667B509F33A6DEF41B0C029";
+
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
     /// <summary>
-    ///  The source assembles to the ROM's 8K.
+    ///  The source assembles to the ROM's 8K, the 99/4A's and the 99/4's.
     /// </summary>
+    /// <param name="model">The console.</param>
+    /// <param name="hash">The ROM's SHA-256.</param>
     [TestMethod]
-    public void ConsoleSourceMatchesTheRom()
+    [DataRow(nameof(Ti99Model.Ti994A), ConsoleHash)]
+    [DataRow(nameof(Ti99Model.Ti994), OriginalConsoleHash)]
+    public void ConsoleSourceMatchesTheRom(string model, string hash)
     {
-        ReadOnlySpan<byte> rom = Console().Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> rom = Console(Enum.Parse<Ti99Model>(model)).Sections[0].Bytes.Span;
         rom.Length.Should().Be(Ti99Bus.RomSize);
-        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(ConsoleHash);
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(hash);
     }
 
     /// <summary>
@@ -166,39 +182,45 @@ public sealed class Ti99RomSourceTests
     }
 
     /// <summary>
-    ///  The first GROM's source, in GPL, assembles to its 6K, the 99/4A's and the 99/4QI's, and the debugger shows it
-    ///  for either.
+    ///  The first GROM's source, in GPL, assembles to its 6K, the 99/4A's, the 99/4QI's and the 99/4's, and
+    ///  the debugger shows it for each.
     /// </summary>
-    /// <param name="qi">True for the 99/4QI's.</param>
+    /// <param name="model">The console.</param>
     /// <param name="hash">The GROM's SHA-256.</param>
     [TestMethod]
-    [DataRow(false, MonitorHash)]
-    [DataRow(true, QiMonitorHash)]
-    public void MonitorSourceMatchesTheGrom(bool qi, string hash)
+    [DataRow(nameof(Ti99Model.Ti994A), MonitorHash)]
+    [DataRow(nameof(Ti99Model.Ti994QI), QiMonitorHash)]
+    [DataRow(nameof(Ti99Model.Ti994), OriginalMonitorHash)]
+    public void MonitorSourceMatchesTheGrom(string model, string hash)
     {
         string source = Path.Join(Inputs, Ti99SdkModules.MonitorSource);
-        AssemblyResult monitor = Ti99SdkModules.AssembleMonitor(source, qi);
+        AssemblyResult monitor = Ti99SdkModules.AssembleMonitor(source, Enum.Parse<Ti99Model>(model));
         ReadOnlySpan<byte> grom = monitor.Sections[0].Bytes.Span;
         grom.Length.Should().Be(Ti99SdkModules.GromSize);
         Convert.ToHexString(SHA256.HashData(grom)).Should().Be(hash);
         DebugInfo debug = new();
-        Ti99SdkModules.AddMonitor(debug, Inputs, grom);
+        Ti99SdkModules.AddMonitor(debug, Inputs, grom, Enum.Parse<Ti99Model>(model));
         debug.Modules.Should().ContainSingle();
     }
 
     /// <summary>
-    ///  TI BASIC's source, in GPL, assembles to its two GROMs, with zeros between them.
+    ///  TI BASIC's source, in GPL, assembles to its two GROMs, the 99/4A's and the 99/4's, with zeros between them.
     /// </summary>
+    /// <param name="model">The console.</param>
+    /// <param name="firstHash">The first GROM's SHA-256.</param>
+    /// <param name="secondHash">The second's.</param>
     [TestMethod]
-    public void BasicSourceMatchesTheGroms()
+    [DataRow(nameof(Ti99Model.Ti994A), BasicHash, BasicSecondHash)]
+    [DataRow(nameof(Ti99Model.Ti994), OriginalBasicHash, OriginalBasicSecondHash)]
+    public void BasicSourceMatchesTheGroms(string model, string firstHash, string secondHash)
     {
-        AssemblyResult basic = Ti99SdkModules.AssembleBasic(Path.Join(Inputs, Ti99SdkModules.BasicSource));
+        AssemblyResult basic = Ti99SdkModules.AssembleBasic(Path.Join(Inputs, Ti99SdkModules.BasicSource), Enum.Parse<Ti99Model>(model));
         ReadOnlySpan<byte> groms = basic.Sections[0].Bytes.Span;
         const int Second = Ti99SdkModules.BasicSecondStart - Ti99SdkModules.BasicStart;
         groms.Length.Should().Be(Second + Ti99SdkModules.GromSize);
-        Convert.ToHexString(SHA256.HashData(groms[..Ti99SdkModules.GromSize])).Should().Be(BasicHash);
+        Convert.ToHexString(SHA256.HashData(groms[..Ti99SdkModules.GromSize])).Should().Be(firstHash);
         groms[Ti99SdkModules.GromSize..Second].ContainsAnyExcept((byte)0).Should().BeFalse();
-        Convert.ToHexString(SHA256.HashData(groms[Second..])).Should().Be(BasicSecondHash);
+        Convert.ToHexString(SHA256.HashData(groms[Second..])).Should().Be(secondHash);
     }
 
     private static DebugInfo Modules(byte[] rom, out Ti99DebugTarget target)
@@ -215,6 +237,6 @@ public sealed class Ti99RomSourceTests
     private static AssemblyResult Rs232() =>
         Ti99SdkModules.AssembleRs232(Path.Join(Inputs, Ti99SdkModules.Rs232Source));
 
-    private static AssemblyResult Console() =>
-        Ti99SdkModules.AssembleConsole(Path.Join(Inputs, Ti99SdkModules.ConsoleSource));
+    private static AssemblyResult Console(Ti99Model model = Ti99Model.Ti994A) =>
+        Ti99SdkModules.AssembleConsole(Path.Join(Inputs, Ti99SdkModules.ConsoleSource), model);
 }

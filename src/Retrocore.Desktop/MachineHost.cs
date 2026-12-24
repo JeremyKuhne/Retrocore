@@ -850,15 +850,15 @@ internal sealed class MachineHost : DisposableBase
     internal PanelLayout? FrontPanel => _target.Devices.Panel?.Layout;
 
     /// <summary>
-    ///  Gets the printer whose paper can be looked at, or null for a machine without one.
+    ///  Gets the printers whose paper can be looked at.
     /// </summary>
-    internal OutputDevice? PagePrinter
+    internal IReadOnlyList<OutputDevice> PagePrinters
     {
         get
         {
             using (Gate())
             {
-                return _target.Devices.Installed.OfType<OutputDevice>().FirstOrDefault(device => device.Job is PrinterJob);
+                return [.. _target.Devices.Installed.OfType<OutputDevice>().Where(device => device.Job is PrinterJob)];
             }
         }
     }

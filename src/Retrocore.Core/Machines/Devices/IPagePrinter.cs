@@ -26,6 +26,16 @@ public interface IPagePrinter
     long HeadPosition { get; }
 
     /// <summary>
+    ///  Gets or sets whether it prints as fast as characters come, and not at its own speed.
+    /// </summary>
+    bool IsInstant { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether Word documents have every line where it was printed.
+    /// </summary>
+    bool KeepsLines { get; set; }
+
+    /// <summary>
     ///  Prints characters at once.
     /// </summary>
     /// <param name="characters">The characters.</param>

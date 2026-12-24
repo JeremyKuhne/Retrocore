@@ -48,7 +48,7 @@ has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF file. The [Apple II's guide](Apple2.md) describes the card. |
-| `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "epson" }`, for slots 1 to 7. The [Apple II's guide](Apple2.md) describes the card. |
+| `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of the [dot matrix printers](Printers.md), `mx80`, `fx80`, `fx850`, `ml80`, `ml82a` or `ml83a`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
@@ -65,7 +65,7 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 
 **Add Card** on an empty slot in the Retro Devices view, or **Add an Expansion** in the desktop app's machine pane, puts in a 16- or
 13-sector Disk II controller, a Mockingboard, a ProFile card, a Super Serial Card, with an ImageWriter on it or not, a
-Grappler+, or a [3.5 controller with Apple's firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and
+Grappler+, with a dot matrix printer on it or not, or a [3.5 controller with Apple's firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and
 1440K disks too, and **Remove Card** takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in
 slot 4 and the 3.5-inch drives' in slot 5, and the Control Panel's Slots setting chooses which of the two the firmware
 uses. A card that goes in, as at each launch that has it, sets its slot to Your Card, and one that comes out sets it

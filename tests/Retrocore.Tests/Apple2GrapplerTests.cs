@@ -4,7 +4,9 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Devices;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -110,6 +112,76 @@ public sealed class Apple2GrapplerTests
         Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PRINT 1,2,3:PR#0:PRINT \"SCREEN\"\rRUN\r");
         Drain(machine, card);
         Text(card).Should().Be($"HELLO\r\n42\r\n1{Spaces(15)}2{Spaces(15)}3\r\n");
+    }
+
+    /// <summary>
+    ///  What BASIC prints comes out on a printer's page, upright and with its lines a sixth of an inch apart, at the
+    ///  printer's own speed too, and in the text file.
+    /// </summary>
+    /// <param name="id">What the launch calls the printer.</param>
+    /// <param name="speed">How fast it prints.</param>
+    [TestMethod]
+    [DataRow("mx80", "real")]
+    [DataRow("mx80", "full")]
+    [DataRow("fx80", "real")]
+    [DataRow("fx850", "full")]
+    public void PrintsTextOnAnEpson(string id, string speed)
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, id, speed);
+        Prompt(machine);
+        Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PR#0\rRUN\r");
+        Drain(machine, card);
+        Text(card).Should().Be("HELLO\r\n42\r\n");
+        Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
+        EpsonPage page = new(PdfPages.Read(TakePages(card, "PDF"))[0]);
+
+        // The H's sides are straight, which italics' aren't.
+        string[] letter = page.Character(steps: 0, column: 0);
+        letter[..7].Should().OnlyContain(row => row[0] == '#');
+        letter[3].Should().StartWith("#.#.#.#.#");
+        page.Character(steps: 36, column: 0)[..7].Should().Contain(row => row.Contains('#'));
+        page.Character(steps: 36, column: 2).Should().OnlyContain(row => !row.Contains('#'));
+    }
+
+    /// <summary>
+    ///  What BASIC prints comes out on a Microline's page too, whose graphics are characters with the eighth bit set.
+    /// </summary>
+    /// <param name="id">What the launch calls the printer.</param>
+    [TestMethod]
+    [DataRow("ml80")]
+    [DataRow("ml82a")]
+    [DataRow("ml83a")]
+    public void PrintsTextOnAnOkidata(string id)
+    {
+        Apple2Machine machine = Machine();
+        Apple2GrapplerCard card = Install(machine, id, speed: "real");
+        card.Printer.Should().Be(GrapplerPrinter.Okidata);
+        Prompt(machine);
+        Type(machine, "10 PR#1:PRINT \"HELLO\":PRINT 6*7:PR#0\rRUN\r");
+        Drain(machine, card);
+        Encoding.UTF8.GetString(TakePages(card, "TXT")).Trim().Should().Be("HELLO\n42");
+    }
+
+    /// <summary>
+    ///  The hi-res screen comes out dot for dot on a printer's page, its bands of seven rows without a gap.
+    /// </summary>
+    /// <param name="id">What the launch calls the printer.</param>
+    [TestMethod]
+    [DataRow("mx80")]
+    [DataRow("fx80")]
+    [DataRow("fx850")]
+    public void PrintsTheHiResScreenOnAnEpson(string id)
+    {
+        // The firmware goes to the picture by 16 spaces, each 6 of its columns wide.
+        const int Blank = 16 * 6;
+        (byte[] printed, Func<int, int, bool> dot) = PrintPicture("G", GrapplerPrinter.Epson, id);
+        EpsonPage page = new(PdfPages.Read(printed)[0]);
+        for (int y = 0; y < Height; y++)
+        {
+            string expected = string.Concat(Enumerable.Range(0, Width).Select(x => dot(x, y) ? '#' : '.'));
+            page.Row(steps: y / 7 * 21, pin: (y % 7) + 1, dots: 480).Should().Be((new string('.', Blank) + expected).TrimEnd('.'), $"of row {y}");
+        }
     }
 
     /// <summary>
@@ -574,6 +646,13 @@ public sealed class Apple2GrapplerTests
     private static Apple2GrapplerCard Install(Apple2Machine machine, GrapplerPrinter printer = GrapplerPrinter.Epson) =>
         machine.Bus.InstallGrappler(1, s_firmware.Value, printer);
 
+    // With one of the launch's printers on the card.
+    private static Apple2GrapplerCard Install(Apple2Machine machine, string id, string speed) => machine.Bus.InstallGrappler(
+        1,
+        s_firmware.Value,
+        GrapplerCards.Printer(new JsonObject { ["printer"] = id }),
+        connect: GrapplerCards.Connector(new JsonObject { ["printer"] = id, ["printerSpeed"] = speed }));
+
     // Prints from a program, which can start somewhere else to leave the second text page free.
     private static string Print(string statements, int start = 0)
     {
@@ -587,10 +666,14 @@ public sealed class Apple2GrapplerTests
     }
 
     // Prints a hi-res picture. The function has each dot of the screen: with both pages side by side, page 2's from 280.
-    private static (byte[] Printed, Func<int, int, bool> Dot) PrintPicture(string command, GrapplerPrinter printer)
+    // It can go to one of the launch's printers, whose PDF file is then what printed.
+    private static (byte[] Printed, Func<int, int, bool> Dot) PrintPicture(
+        string command,
+        GrapplerPrinter printer,
+        string? id = null)
     {
         Apple2Machine machine = Machine(plus: true);
-        Apple2GrapplerCard card = Install(machine, printer);
+        Apple2GrapplerCard card = id is null ? Install(machine, printer) : Install(machine, id, speed: "full");
         Prompt(machine);
         Fill(machine);
 
@@ -603,7 +686,7 @@ public sealed class Apple2GrapplerTests
         Type(machine, $"PR#1:PRINT CHR$(9);\"{command}\";CHR$(13);:PR#0\r");
         Drain(machine, card);
         int first = command.Contains('2', StringComparison.Ordinal) ? 0x4000 : 0x2000;
-        return (card.Port.Device.Held.ToArray(), Dot);
+        return (id is null ? card.Port.Device.Held.ToArray() : TakePages(card, "PDF"), Dot);
 
         bool Dot(int x, int y)
         {
@@ -737,6 +820,13 @@ public sealed class Apple2GrapplerTests
         }
 
         quiet.Should().Be(15, "the program ends");
+    }
+
+    // Takes the paper out of a card's printer, and gets everything it has printed.
+    private static byte[] TakePages(Apple2GrapplerCard card, string format)
+    {
+        (card.Port.Printer as IPagePrinter)?.TakePaper();
+        return card.Port.Device.TakeContents(format);
     }
 
     private static string Text(Apple2GrapplerCard card) => Encoding.Latin1.GetString(card.Port.Device.Held);

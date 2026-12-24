@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public partial class LaunchPrinterTests
 {
     /// <summary>
-    ///  The option puts an MX-80, FX-80 or FX-850 on the port, at its own speed or at once, and its row in the
+    ///  The option puts the printer that it names on the port, at its own speed or at once, and its row in the
     ///  hardware list; without it the port writes what it is sent.
     /// </summary>
     /// <param name="machine">The machine.</param>

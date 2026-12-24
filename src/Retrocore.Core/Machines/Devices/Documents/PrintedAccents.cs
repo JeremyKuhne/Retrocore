@@ -20,9 +20,9 @@ internal static class PrintedAccents
     /// <param name="letter">The letter.</param>
     /// <param name="sign">What is printed over it.</param>
     /// <returns>The letter with its accent, or null when they don't make one.</returns>
-    internal static char? Compose(char letter, char sign)
+    internal static Rune? Compose(Rune letter, Rune sign)
     {
-        char accent = sign switch
+        char accent = sign.Value switch
         {
             '`' => '\u0300',
             '\'' or '\u00B4' => '\u0301',
@@ -33,8 +33,8 @@ internal static class PrintedAccents
             _ => '\0'
         };
 
-        return accent != '\0' && char.IsLetter(letter) && $"{letter}{accent}".Normalize() is [char composed]
-            ? composed
+        return accent != '\0' && Rune.IsLetter(letter) && letter.IsBmp && $"{letter}{accent}".Normalize() is [char composed]
+            ? new Rune(composed)
             : null;
     }
 
@@ -44,10 +44,11 @@ internal static class PrintedAccents
     /// <param name="composed">The letter with its accent.</param>
     /// <param name="character">The character.</param>
     /// <returns>Whether it is one that made it.</returns>
-    internal static bool IsPartOf(char composed, char character)
+    internal static bool IsPartOf(Rune composed, Rune character)
     {
-        string parts = composed.ToString().Normalize(NormalizationForm.FormD);
-        return parts.Length == 2 && (character == parts[0] || Compose(parts[0], character) == composed);
+        return composed.IsBmp
+            && composed.ToString().Normalize(NormalizationForm.FormD) is [char first, _]
+            && (character.Value == first || Compose(new Rune(first), character) == composed);
     }
 
     /// <summary>
@@ -57,9 +58,9 @@ internal static class PrintedAccents
     /// <returns>Those and the letters with accents that aren't among them, by their Unicode.</returns>
     internal static PrinterGlyph[] Add(IReadOnlyList<PrinterGlyph> glyphs)
     {
-        SortedDictionary<char, PrinterGlyph> all = [];
+        SortedDictionary<Rune, PrinterGlyph> all = [];
         foreach (PrinterGlyph glyph in glyphs) { all.TryAdd(glyph.Character, glyph); }
-        foreach (char sign in Signs)
+        foreach (Rune sign in Signs.EnumerateRunes())
         {
             foreach (PrinterGlyph letter in glyphs)
             {

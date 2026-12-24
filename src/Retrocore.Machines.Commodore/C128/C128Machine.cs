@@ -7,6 +7,7 @@ using Retrocore.Cpu.M6502;
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Commodore.Printers;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 
@@ -151,7 +152,7 @@ internal sealed class C128Machine
         TakeAddress(address);
         Cbm1541 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+        UpdateDevices();
         return added;
     }
 
@@ -170,11 +171,11 @@ internal sealed class C128Machine
         TakeAddress(address);
         Cbm1571 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+        UpdateDevices();
         return added;
     }
 
-    // Checks that no drive has the number, and starts the drives' cycles afresh for the first.
+    // Checks that no drive has the number, and starts the cycles afresh for the first device on the bus.
     private void TakeAddress(int address)
     {
         if (_disks.Any(unit => unit.Address == address))
@@ -182,8 +183,8 @@ internal sealed class C128Machine
             throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
         }
 
-        // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept.
-        if (_disks.Length == 0)
+        // The first device starts its cycles afresh, so its first sample comes after every change the bus has kept.
+        if (!HasSerialDevice)
         {
             _driveTime = 0;
         }
@@ -203,16 +204,47 @@ internal sealed class C128Machine
 
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
-        Devices = [Bus.Cassette, .. _disks.Select(other => other.Drive)];
+        UpdateDevices();
 
-        // With no drive left the 128 runs alone, and reads the bus as it is.
-        if (_disks.Length == 0)
+        // With nothing left on it the 128 runs alone, and reads the bus as it is.
+        if (!HasSerialDevice)
         {
             Bus.Serial.ReadTime = long.MaxValue;
         }
 
         return true;
     }
+
+    /// <summary>
+    ///  Gets the printer on the serial bus, or null.
+    /// </summary>
+    public CommodorePrinterPort? Printer { get; private set; }
+
+    /// <summary>
+    ///  Connects a printer to the serial bus.
+    /// </summary>
+    /// <param name="printer">The printer.</param>
+    /// <param name="address">Its device number, 4 or 5.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void AddPrinter(CommodorePrinter printer, int address = 4)
+    {
+        if (Printer is not null) { throw new InvalidOperationException("A printer is already on the bus."); }
+        // The first device starts its cycles afresh, as in AddDisk.
+        if (!HasSerialDevice) { _driveTime = 0; }
+
+        Printer = new(printer, Bus.Serial, address);
+        UpdateDevices();
+    }
+
+    // Whether anything on the serial bus runs beside the computer.
+    private bool HasSerialDevice => _disks.Length != 0 || Printer is not null;
+
+    private void UpdateDevices() => Devices =
+    [
+        Bus.Cassette,
+        .. _disks.Select(unit => unit.Drive),
+        .. Printer is { } port ? (IDevice[])[port.Printer.Device] : []
+    ];
 
     /// <summary>
     ///  Gets the bus.
@@ -282,7 +314,7 @@ internal sealed class C128Machine
     public CommodoreDatasette Cassette => Bus.Cassette;
 
     /// <summary>
-    ///  Gets the devices: the Datasette, then each serial drive's disk drive.
+    ///  Gets the devices: the Datasette, then each serial drive's disk drive and the printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; }
 
@@ -313,7 +345,7 @@ internal sealed class C128Machine
     internal Action? Z80TStateStepped { get; set; }
 
     /// <summary>
-    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
+    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and what is on the serial
     ///  bus. The Z80 has the bus.
     /// </summary>
     public void Reset()
@@ -326,11 +358,13 @@ internal sealed class C128Machine
         _z80Half = false;
         Resets++;
 
-        // The reset line is on the serial bus too, and resets the drives.
+        // The reset line is on the serial bus too, and resets the drives and the printer.
         foreach (ISerialDrive unit in _disks)
         {
             unit.Reset();
         }
+
+        Printer?.Reset();
 
         // The lines as the devices now drive them, so a reset makes no edge on a line still held.
         _irqBefore = Bus.InterruptRequested;
@@ -441,10 +475,10 @@ internal sealed class C128Machine
 
         // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At
         // 2 MHz the 8502 reaches the slow serial lines through CIA 2, a 1 MHz chip, whose access lands at the cycle's
-        // end either way (stretched in the first half, or in the second), which is the time StepDisks gives the bus.
-        if (_disks.Length != 0)
+        // end either way (stretched in the first half, or in the second), which is the time StepSerialDevices gives the bus.
+        if (HasSerialDevice)
         {
-            StepDisks();
+            StepSerialDevices();
         }
 
         if (Mmu.Z80Enabled)
@@ -546,7 +580,7 @@ internal sealed class C128Machine
 
     // Runs the drives' cycles due by this one of the 128's, telling the bus when each drive's access lands and when its
     // port samples the lines, then sets the bus to the 128's own cycle, as C64Machine does.
-    private void StepDisks()
+    private void StepSerialDevices()
     {
         SerialBus serial = Bus.Serial;
         if (_time > 1L << 60)
@@ -569,6 +603,8 @@ internal sealed class C128Machine
             {
                 unit.StepCycle();
             }
+
+            Printer?.StepCycle();
         }
 
         serial.Time = _time;

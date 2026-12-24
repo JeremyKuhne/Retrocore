@@ -126,8 +126,8 @@ by line, in the files that a source gets too.
 - VS Code takes an `.asm` file for Retrocore's own assembly, so it can show errors that the Alto's assembler doesn't
   find. They don't matter to the launch. With Plain Text as the file's language there are none, but it takes breakpoints
   only with VS Code's setting `debug.allowBreakpointsEverywhere`.
-- In assembly every line that makes a word of code, after `.nrel`, can have a breakpoint, but only one on an instruction
-  stops. A file that `.getnolist` takes has no lines.
+- In assembly every line that makes a word of code, and not of the statics after `.srel` or `.zrel`, can have a
+  breakpoint, but only one on an instruction stops. A file that `.getnolist` takes has no lines.
 - A source whose listing, which the compiler or the assembler makes for this, is more than the pack has room for has no
   lines.
 

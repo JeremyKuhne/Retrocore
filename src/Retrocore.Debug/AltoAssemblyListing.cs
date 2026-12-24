@@ -51,8 +51,8 @@ internal static partial class AltoAssemblyListing
 
             if (!listed)
             {
-                // Code that isn't listed goes up to the next listed line. The listing doesn't say how many words the
-                // line before it has, so all but its first count as this: they are data, of a .TXT or a .BLK.
+                // Code that isn't listed goes up to the next listed line. The listing doesn't say how many words the line
+                // before it has, so all but that line's first, which are the data of a .TXT or a .BLK, count as this.
                 if (isCode) { places.TryAdd(next, new(next, Line: null, Begins: false)); }
                 continue;
             }
@@ -87,7 +87,7 @@ internal static partial class AltoAssemblyListing
         }
     }
 
-    // The place, the word, the line's number and the line, the first two blank for a line that makes none.
+    // The place, a value, the line's number and the line. The place is blank for a line that makes no word.
     [GeneratedRegex(@"^(?<place>[ 0-7]{6})[ 0-7]{8}(?<line> *[0-9]+)\t", RegexOptions.CultureInvariant)]
     private static partial Regex Row();
 

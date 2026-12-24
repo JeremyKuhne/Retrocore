@@ -41,12 +41,8 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
         if (apple && drive.Kind == DeviceKind.BlockStorage) { return Make(info, ["prodos"], asksSize: true); }
         if (apple && info.FloppySize == FloppySize.Inch35) { return Make(info, ["prodos"], Inch35Kilobytes); }
 
-        // No image a 13-sector controller's disk is saved as can be made, and a 2040's DOS 1 writes only its own disks.
-        if (card?.Contains("13-sector", StringComparison.Ordinal) == true
-            || info.Description.Contains("2040", StringComparison.Ordinal))
-        {
-            return [];
-        }
+        // No image a 13-sector controller's disk is saved as can be made.
+        if (card?.Contains("13-sector", StringComparison.Ordinal) == true) { return []; }
 
         string[] kinds = machine switch
         {
@@ -57,7 +53,10 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "atarist" => ["atarist", "atarist-360"],
             "bbc" => ["acorn"],
             "coco" => ["rsdos"],
-            "pet" or "vic20" or "c64" or "c128" => ["commodore"],
+            // A 2040's DOS 1 writes only its own disks.
+            "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
+            "vic20" or "c64" => ["commodore"],
+            "c128" => ["commodore-1571", "commodore"],
             "adam" => ["adam"],
             "altair" => ["cpm-altair"],
             "imsai" or "trs80-model2" => ["cpm-8inch"],

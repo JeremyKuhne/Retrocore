@@ -7,7 +7,7 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A Commodore 1541 or 4040 disk, whose files can be changed.
+///  A disk of a Commodore 1541, 1571, 4040 or 2040, whose files can be changed.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,12 +19,14 @@ namespace Retrocore.Media.Volumes;
 /// <param name="files">The files, which are in the order of <paramref name="entries"/>.</param>
 /// <param name="entries">The files as the directory has them.</param>
 /// <param name="sectors">The disk's sectors.</param>
+/// <param name="layout">How the sectors are numbered.</param>
 /// <param name="isBad">Whether a sector did not read, or is marked damaged.</param>
 /// <param name="image">Makes the image of the disk from its new sectors.</param>
 internal sealed class CommodoreFiles(
     FlatVolume files,
     IReadOnlyList<CbmDosFile> entries,
     byte[] sectors,
+    CommodoreLayout layout,
     Func<int, bool> isBad,
     Func<byte[], byte[]> image) : SectorFiles(files), IRecoverableVolume
 {
@@ -73,6 +75,7 @@ internal sealed class CommodoreFiles(
             throw new NotSupportedException($"'{path}' is not a kind of file that Retrocore writes.");
         }
 
+        if (options.Locked) { CheckLocks(); }
         byte[] name = there is null ? CbmDosDisk.EncodeName(path) : [];
         if (contents.IsEmpty)
         {
@@ -104,12 +107,13 @@ internal sealed class CommodoreFiles(
     /// <inheritdoc/>
     public override byte[] SetLocked(string path, bool locked)
     {
+        CheckLocks();
         CbmDosFile file = entries[Files.Require(path)];
         return Changed(disk => disk.SetLocked(file, locked));
     }
 
     /// <inheritdoc/>
-    protected override (int Count, int Size) Shape => (GcrLayout.Sectors, GcrLayout.SectorSize);
+    protected override (int Count, int Size) Shape => (layout.Sectors, GcrLayout.SectorSize);
 
     /// <inheritdoc/>
     protected override byte[] Sector(int index) => sectors.AsSpan(index * GcrLayout.SectorSize, GcrLayout.SectorSize).ToArray();
@@ -121,13 +125,20 @@ internal sealed class CommodoreFiles(
     public override SectorMap Map()
     {
         SectorMapBuilder map = new(Shape.Count);
-        CbmDosDisk disk = CbmDosDisk.FromD64(sectors);
-        int[] lengths = [.. Enumerable.Range(1, GcrLayout.Tracks).Select(track => GcrLayout.SectorsOn(track))];
-        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
+        int[] lengths = [.. Enumerable.Range(1, layout.Tracks).Select(layout.SectorsOn)];
+        for (int track = 1; track <= layout.Tracks; track++)
         {
             for (int sector = 0; sector < lengths[track - 1]; sector++)
             {
-                map.Mark(CbmDosDisk.IndexOf(track, sector), disk.SaysFree(track, sector) ? SectorKind.Free : SectorKind.Used);
+                // A disk that a 1541 formatted has nothing on its second side. A 1571 keeps that side's directory track.
+                map.Mark(
+                    layout.IndexOf(track, sector),
+                    track > disk.Tracks
+                        ? SectorKind.Outside
+                        : track == CbmDosDisk.DirectoryTrack + GcrLayout.Tracks
+                            ? SectorKind.Directory
+                            : disk.SaysFree(track, sector) ? SectorKind.Free : SectorKind.Used);
             }
         }
 
@@ -144,7 +155,7 @@ internal sealed class CommodoreFiles(
         // What is free on the directory's track is for more of the directory, and is not among the blocks free.
         for (int sector = 0; sector < lengths[CbmDosDisk.DirectoryTrack - 1]; sector++)
         {
-            int index = CbmDosDisk.IndexOf(CbmDosDisk.DirectoryTrack, sector);
+            int index = layout.IndexOf(CbmDosDisk.DirectoryTrack, sector);
             if (map.KindOf(index) == SectorKind.Free)
             {
                 map.MarkUnclaimed(index, SectorKind.Directory);
@@ -170,7 +181,7 @@ internal sealed class CommodoreFiles(
     /// <inheritdoc/>
     public override bool KnowsEveryFile(bool exactly)
     {
-        CbmDosDisk disk = CbmDosDisk.FromD64(sectors);
+        CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
         return entries.All(file => file.IsClosed && !file.HasMore && HasAll(disk, file, exactly));
     }
 
@@ -182,7 +193,7 @@ internal sealed class CommodoreFiles(
     public IReadOnlyList<DeletedFile> Deleted()
     {
         if (Problems.Count != 0) { return []; }
-        CbmDosDisk disk = CbmDosDisk.FromD64(sectors);
+        CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
         return DeletedFiles.Whole(Map(), disk.DeletedEntries().Select(file => (File(disk, file), Own(disk, file))));
     }
 
@@ -277,6 +288,12 @@ internal sealed class CommodoreFiles(
         }
     }
 
+    private void CheckLocks()
+    {
+        if (layout.Dos != CommodoreDos.Dos1) { return; }
+        throw new NotSupportedException("Commodore's DOS 1 has no locked files.");
+    }
+
     private CbmDosFile Unlocked(string path)
     {
         int index = Files.Require(path);
@@ -287,7 +304,7 @@ internal sealed class CommodoreFiles(
     private byte[] Changed(Action<CbmDosDisk> change)
     {
         CheckWhole();
-        CbmDosDisk disk = CbmDosDisk.FromD64(sectors);
+        CbmDosDisk disk = CbmDosDisk.From(sectors, layout);
         change(disk);
         return image(disk.ToD64());
     }

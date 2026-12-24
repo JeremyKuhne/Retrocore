@@ -60,6 +60,8 @@ public static class NewImage
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-1571", "Commodore 1571 (two sides)", [".d71", ".g71"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-2040", "Commodore 2040 (DOS 1)", [".d67", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
@@ -85,7 +87,7 @@ public static class NewImage
     public static IReadOnlyList<NewImageKind> Unformatted { get; } =
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
-        new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64"], Boots: false),
+        new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
     ];
@@ -127,7 +129,7 @@ public static class NewImage
                 kind.Id switch
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
-                    "commodore" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
+                    "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
@@ -159,7 +161,9 @@ public static class NewImage
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
-            "commodore" => Commodore(label, extension),
+            "commodore" => Commodore(label, extension, new(CommodoreDos.Dos2)),
+            "commodore-1571" => Commodore(label, extension, new(CommodoreDos.Dos2, Sides: 2)),
+            "commodore-2040" => Commodore(label, extension, new(CommodoreDos.Dos1)),
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
@@ -178,7 +182,7 @@ public static class NewImage
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
-            "blank-commodore" => G64Format.Write(CommodoreDisk.Blank()),
+            "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
@@ -330,11 +334,11 @@ public static class NewImage
     }
 
     // The DOS tells one disk from another by its ID alone, so each has one at random.
-    private static byte[] Commodore(string name, string extension)
+    private static byte[] Commodore(string name, string extension, CommodoreLayout layout)
     {
         const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-        CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)));
-        return extension == ".g64" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+        CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)), layout);
+        return extension is ".g64" or ".g71" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
     }
 
     private static byte[] Atari(int sectors, int size, string extension)

@@ -26,12 +26,11 @@ with a source, a binary program or an AppleSoft program too. A launch configurat
 }
 ```
 
-ROMs 01 and 03 need no dumps: the SDK has the source of all of both, of the keyboard microcontroller's firmware and of
-the character generator. `roms` `auto`, the default, takes the SDK's build when neither `romDirectory` nor
+No ROM needs dumps: the SDK has the source of all of ROMs 00, 01 and 03, of the keyboard microcontroller's firmware and
+of the character generator. `roms` `auto`, the default, takes the SDK's build when neither `romDirectory` nor
 `RETROCORE_IIGS_ROMS` is set and the cache has no dumps, `sdk` always takes it, and `dumps` never does. The dumps are
 MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's
-`apple2gs-roms/extract` folder; each chip may be in that folder or in its set's folder there. ROM 00, of which the SDK
-has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
+`apple2gs-roms/extract` folder; each chip may be in that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -47,8 +46,8 @@ has only AppleSoft, the Monitor and the 80-column firmware, needs its set:
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
-| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF file. The [Apple II's guide](Apple2.md) describes the card. |
-| `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `fx850` or `centronics779`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
+| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. The [Apple II's guide](Apple2.md) describes the card. |
+| `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `fx850`, `gemini10x`, `centronics779` or `dmp100`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
@@ -106,7 +105,7 @@ and sets its button with `pressed`.
   the source of the ROM names, such as `BlinkCount` at `$E1/0145` or, on ROM 01, `SettingBorder` at `$E1/02DC`, has that
   name, and an expression can use it.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
-  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts one on port 1
+  and `serial2` (the modem) ([Devices.md](Devices.md)). The launch's `printer` puts an ImageWriter or one of the others on port 1
   ([Printers.md](Printers.md)). A 3.5 controller's drives are named by its slot, as
   `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
   3.5-inch disk that the machine ejects is kept for you to save.
@@ -142,15 +141,14 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. For ROMs 01 and 03, their source is
-[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm), `$86BB`-`$C0FF` of ROM
-01's bank `$FF` and `$7600`-`$C0FF` of ROM 03's: the Control Panel with its messages, the dispatcher, the Monitor's
-commands with the disassembler and the mini-assembler, the text screen, the clock and its battery-powered memory, the
-interrupt handler, the startup screen, the mouse firmware and the printing of messages. ROM 01 also has the Toolbox's
-Scheduler there, and ROM 03 GS/OS's data mover and its calls for the speed and the slots. The debugger shows it in bank
-`$FF`. A few more functions are in the 80-column firmware, whose source is there for every ROM. Stepping into any other
-function of ROM 00 goes on in the disassembly. [Its log](conversions/Apple2gsFunctions.md) lists what the documents do
-not say, and Apple's bugs.
+functions. Their source is
+[`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm), `$86CC`-`$C0FF` of ROM
+00's bank `$FF`, `$86BB`-`$C0FF` of ROM 01's and `$7600`-`$C0FF` of ROM 03's: the Control Panel with its messages, the
+dispatcher, the Monitor's commands with the disassembler and the mini-assembler, the text screen, the clock and its
+battery-powered memory, the interrupt handler, the startup screen, the mouse firmware and the printing of messages. ROM
+01 also has the Toolbox's Scheduler there, and ROM 03 GS/OS's data mover and its calls for the speed and the slots. The
+debugger shows it in bank `$FF`. A few more functions are in the 80-column firmware, whose source is there for every
+ROM. [Its log](conversions/Apple2gsFunctions.md) lists what the documents do not say, and Apple's bugs.
 
 ROM 03 plays a sound with the names of its makers. That is
 [`Apple2gsSamples.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSamples.asm), `$1000`-`$3BFF` of bank
@@ -163,82 +161,82 @@ The source of the built-in slot 3's firmware, `$C300`-`$C3FF` and `$C800`-`$CFFF
 `ROM_VERSION`. The debugger shows it in both banks too, in bank `$00` while the slot switches show it.
 
 It is the enhanced IIe's firmware made shorter with the 65C816's instructions. It adds a cursor that a program picks by
-printing Control-^ and a character, and it takes keys from the Toolbox's Event Manager while that runs. ROM 00 and
-ROM 01 have the same bytes; ROM 03's differ only in the addresses of the firmware's memory in bank `$E1`.
+printing Control-^ and a character, and it takes keys from the Toolbox's Event Manager while that runs. ROM 00 and ROM
+01 have the same bytes; ROM 03's differ only in the addresses of the firmware's memory in bank `$E1`.
 
 ## The serial firmware
 
 The source of the serial ports' firmware is
 [`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm): the ROM pages of slots 1 and 2,
-`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call in bank `$FF`, `$4800`-`$55FF` in
-ROM 01 and `$0000`-`$0F12` in ROM 03. It has BASIC's output, input and terminal mode, the commands, Pascal's entries,
-the extended interface, and the buffers that the serial chip's interrupts fill and empty. [Its
-log](conversions/Apple2gsSerial.md) lists where it differs from the *Firmware Reference*.
+`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call in bank `$FF`, `$4B00`-`$58FF` in
+ROM 00, `$4800`-`$55FF` in ROM 01 and `$0000`-`$0F12` in ROM 03. It has BASIC's output, input and terminal mode, the
+commands, Pascal's entries, the extended interface, and the buffers that the serial chip's interrupts fill and empty.
+[Its log](conversions/Apple2gsSerial.md) lists where it differs from the *Firmware Reference*.
 
 ## The 3.5-inch disk firmware
 
 The driver of the 3.5-inch drives, which SmartPort calls, is
-[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$5600`-`$653F` of ROM 01's
-bank `$FF`, and `$3C00`-`$55FF` of ROM 03's. It has the commands, formatting, the hooks and marks that a program can
-change, and reading and writing the fields of a track. [Its log](conversions/Apple2gsDisk35.md) lists where it differs
-from the *Firmware Reference*.
+[`Apple2gsDisk35.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsDisk35.asm): `$6500`-`$73FF` of ROM 00's
+bank `$FF`, `$5600`-`$653F` of ROM 01's, and `$3C00`-`$55FF` of ROM 03's. It has the commands, formatting, the hooks and
+marks that a program can change, and reading and writing the fields of a track. [Its log](conversions/Apple2gsDisk35.md)
+lists where it differs from the *Firmware Reference*.
 
 ## The SmartPort firmware
 
 The code for the calls of SmartPort and ProDOS to slot 5 is
-[`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm): `$6540`-`$713F` of ROM
-01's bank `$FF`, and `$5600`-`$63FF` of ROM 03's. It gives the devices their units, passes a call to the RAM disk, a ROM
-disk, the 3.5-inch drives or the bus, sends and receives the bus's packets, and starts from a disk. [Its
-log](conversions/Apple2gsSmartPort.md) lists where it differs from the *Firmware Reference*.
+[`Apple2gsSmartPort.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSmartPort.asm): `$5900`-`$64FF` of ROM
+00's bank `$FF`, `$6540`-`$713F` of ROM 01's, and `$5600`-`$63FF` of ROM 03's. It gives the devices their units, passes
+a call to the RAM disk, a ROM disk, the 3.5-inch drives or the bus, sends and receives the bus's packets, and starts
+from a disk. [Its log](conversions/Apple2gsSmartPort.md) lists where it differs from the *Firmware Reference*.
 
 ## The self-test
 
 The test of the machine, which Open Apple, Option and Control-Reset start, is
-[`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm): `$7140`-`$7FFF` of ROM 01's
-bank `$FF`, and `$6400`-`$75FF` of ROM 03's. It has the twelve tests of Apple II technical note IIgs #95, and the
-burn-in that the factory ran them in. [Its log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
+[`Apple2gsSelfTest.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSelfTest.asm): `$7400`-`$7FFF` of ROM 00's
+bank `$FF`, `$7140`-`$7FFF` of ROM 01's, and `$6400`-`$75FF` of ROM 03's. It has the twelve tests of Apple II technical
+note IIgs #95, of which ROM 00 lacks the sound test, and the burn-in that the factory ran them in. [Its
+log](conversions/Apple2gsSelfTest.md) lists where it differs from the note.
 
 ## The Memory Manager
 
 Tool set 2, which gives out the machine's memory, is
-[`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm): `$0000`-`$1BFF` of ROM 01's
-bank `$FF`, and `$0000`-`$1AE6` of ROM 03's bank `$FC`. The RAM disk that SmartPort uses and the Memory Peeker, a desk
-accessory that shows the lists of handles, are there too. [Its log](conversions/Apple2gsMemory.md) lists what the calls
-do that the documents do not say.
+[`Apple2gsMemory.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMemory.asm): `$0000`-`$1BFF` of bank `$FF`
+of ROMs 00 and 01, and `$0000`-`$1AE6` of ROM 03's bank `$FC`. The RAM disk that SmartPort uses and the Memory Peeker, a
+desk accessory that shows the lists of handles, are there too. [Its log](conversions/Apple2gsMemory.md) lists what the
+calls do that the documents do not say.
 
 ## AppleTalk
 
 The protocols of the AppleTalk network, which a program calls through `$E11014` and which can start the machine from a
 server, are [`Apple2gsAppleTalk.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAppleTalk.asm):
-`$1C00`-`$3DFF` of ROM 01's bank `$FF`, and `$D8F0`-`$FFFF` of ROM 03's bank `$FD`. [Its
-log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do not say, and
-Apple's bugs. The calls run on the emulated machine, but it has no other nodes: its ports have no place for a LocalTalk
-box yet.
+`$1C00`-`$3DFF` of bank `$FF` of ROMs 00 and 01, and `$D8F0`-`$FFFF` of ROM 03's bank `$FD`. [Its
+log](conversions/Apple2gsAppleTalk.md) lists what the calls do that the documents do not say, and Apple's bugs. The
+calls run on the emulated machine, but it has no other nodes: its ports have no place for a LocalTalk box yet.
 
 ## The sound tools
 
 Tool set 8, which plays waves on the sound chip, is
-[`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm): `$3E00`-`$47FF` of ROM 01's bank
-`$FF`, and `$CB53`-`$D6B1` of ROM 03's bank `$FC`. [Its log](conversions/Apple2gsSound.md) lists the calls that do not
-do what Apple's documents say.
+[`Apple2gsSound.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSound.asm): `$3E00`-`$4AFF` of ROM 00's bank
+`$FF`, `$3E00`-`$47FF` of ROM 01's, and `$CB53`-`$D6B1` of ROM 03's bank `$FC`. [Its log](conversions/Apple2gsSound.md)
+lists the calls that do not do what Apple's documents say.
 
 ## The Apple Desktop Bus tools
 
 Tool set 9, for the keyboard, the mouse and other devices of the bus, is
-[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86BA` of ROM 01's bank
-`$FF`, and `$D6B2`-`$DBDE` of ROM 03's bank `$FC`. It has the interrupt handlers for the devices' answers too, and ROM
-01's part the reset that gives the microcontroller the Control Panel's settings. [Its log](conversions/Apple2gsAdb.md)
-lists what the calls do that the documents do not say.
+[`Apple2gsAdb.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsAdb.asm): `$8000`-`$86CB` of ROM 00's bank
+`$FF`, `$8000`-`$86BA` of ROM 01's, and `$D6B2`-`$DBDE` of ROM 03's bank `$FC`. It has the interrupt handlers for the
+devices' answers too, and in ROMs 00 and 01 the reset that gives the microcontroller the Control Panel's settings. [Its
+log](conversions/Apple2gsAdb.md) lists what the calls do that the documents do not say.
 
 ## The Toolbox in bank $FE
 
-The rest of the Toolbox is
-[`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm), all of bank `$FE` of ROMs 01 and 03: the Tool
-Locator, which every call goes through, QuickDraw II, the Desk Manager, the Event Manager, and the Miscellaneous,
-Integer Math and Text tool sets, and in ROM 01 SANE. The functions have the names of the *Toolbox Reference*, and the debugger shows
-them in a program's call. [Its log](conversions/Apple2gsToolbox.md) lists what the calls do that the documents do not
-say, Apple's bugs, and which of them ROM 03 corrected. ROM 03's QuickDraw II has faster ways to draw lines, rectangles
-and text, which it uses where the port allows.
+The rest of the Toolbox is [`Apple2gsToolbox.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsToolbox.asm),
+all of bank `$FE`: the Tool Locator, which every call goes through, QuickDraw II, the Desk Manager, the Event Manager,
+and the Miscellaneous, Integer Math and Text tool sets, and in ROMs 00 and 01 SANE. ROM 00 has the Scheduler there too.
+The functions have the names of the *Toolbox Reference*, and the debugger shows them in a program's call. [Its
+log](conversions/Apple2gsToolbox.md) lists what the calls do that the documents do not say, Apple's bugs, and which of
+them ROM 03 corrected. ROM 03's QuickDraw II has faster ways to draw lines, rectangles and text, which it uses where the
+port allows.
 
 ## ROM 03's tool sets
 
@@ -273,8 +271,8 @@ SmartPort and AppleTalk, and the start from a 5.25-inch disk. The debugger shows
 The keyboard and mouse are run by a microcontroller with a firmware of its own, whose source is
 [`Apple2gsMicrocontroller.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMicrocontroller.asm), for the chip
 of ROMs 00 and 01 and for ROM 03's. The assembler and the disassembler have its instructions as `.cpu M50740`
-([NativeAssembly.md](NativeAssembly.md#melps-740-operands)). It runs beside the 65C816 and is no thread of the debugger's.
-[Its log](conversions/Apple2gsMicrocontroller.md) lists the commands that no document has.
+([NativeAssembly.md](NativeAssembly.md#melps-740-operands)). It runs beside the 65C816 and is no thread of the
+debugger's. [Its log](conversions/Apple2gsMicrocontroller.md) lists the commands that no document has.
 
 ## Projects
 
@@ -300,9 +298,7 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- The source of ROM 00, but for AppleSoft, the Monitor and the 80-column firmware.
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and Apple's own printer on them: an ImageWriter
-  goes on a Super Serial Card instead, and the ImageWriter II isn't built.
+  port, copy-protected 3.5-inch disks as WOZ images, MIDI on the serial ports and an ImageWriter II on a Super Serial Card.

@@ -32,6 +32,36 @@ public sealed partial class LanguageAnalysisTests
     }
 
     /// <summary>
+    ///  An analysis is current from when its diagnostics are sent, while the static analyses still run, and stays so while
+    ///  it is analyzed again only for its documentation's checks. An edit ends that, even one that changes nothing.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [TestMethod]
+    public async Task AnAnalysisIsCurrentOnceItsDiagnosticsAreSent()
+    {
+        string path = Path.GetFullPath("current-when-sent.asm");
+        List<bool> current = [];
+        LanguageWorkspace? workspace = null;
+        RecordingLanguageClient client = new(() => current.Add(
+            workspace?.AnalysisOf(path) is { } analysis && workspace.IsCurrent(analysis, path)));
+
+        workspace = new(client);
+        workspace.Update(path, ".cpu W65C816\n    nop\n");
+        await workspace.SdkIndexing;
+        await workspace.IdleAsync(path, CancellationToken.None);
+        SourceAnalysis earlier = workspace.AnalysisOf(path) ?? throw new AssertFailedException("The file has no analysis.");
+        workspace.SetUnlinkedWords([], []);
+        (workspace.IsCurrent(earlier, path) || workspace.AnalysisOf(path) != earlier).Should().BeTrue("its text is the same");
+        await workspace.IdleAsync(path, CancellationToken.None);
+        current.Should().NotBeEmpty().And.AllSatisfy(isCurrent => isCurrent.Should().BeTrue());
+
+        earlier = workspace.AnalysisOf(path) ?? throw new AssertFailedException("The file has no analysis.");
+        workspace.Update(path, ".cpu W65C816\n    nop\n");
+        workspace.IsCurrent(earlier, path).Should().BeFalse("the edit has yet to be analyzed");
+        await workspace.IdleAsync(path, CancellationToken.None);
+    }
+
+    /// <summary>
     ///  Width links use all selected include dialects, even for an include that emitted no statements.
     /// </summary>
     /// <param name="shared">Whether both selected dialects support width assertions.</param>

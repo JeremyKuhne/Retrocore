@@ -368,8 +368,16 @@ RepeatSpeeds:
     sbc #FRAME_SIZE
     tcd
     dec a
+.if ROM_VERSION = 0
+    pea $E1E1
+    sep #%00100000
+    .a8
+    plb
+    plb
+.else
     jsr SetFirmwareDataBank
     sep #%00100000
+.endif
     .a8
     rts
 .endproc

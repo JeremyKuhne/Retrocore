@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  A character as the head of one of Epson's printers strikes it.
+///  A character as the head of one of Epson's printers, or Star's, strikes it.
 /// </summary>
 /// <param name="unicode">The character, in Unicode, an italic one's upright.</param>
 /// <param name="columns">Its columns of dots from the left, bit 0 the head's top pin.</param>
@@ -42,6 +42,12 @@ internal sealed class EpsonCharacter(char unicode, ushort[] columns, bool isItal
     ///  Gets the width of its space there, in half dots.
     /// </summary>
     public int Width { get; init; } = 12;
+
+    /// <summary>
+    ///  Gets how many of the pins from the top it has no dots for because it hangs below the line, on a printer whose
+    ///  small characters hang too.
+    /// </summary>
+    public int Drop { get; init; }
 
     /// <summary>
     ///  Gets whether it has no dots.

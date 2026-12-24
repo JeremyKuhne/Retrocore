@@ -101,7 +101,7 @@ ALTERNATE_LINE = 11
     ; Falls into ToggleTextPage2Task.
 .endproc
 
-;; Adds the heartbeat task that copies text page two, or removes it when it is there, as ROM 01's
+;; Adds the heartbeat task that copies text page two, or removes it when it is there, as ROM 00's and ROM 01's
 ;; <Apple2gsMonitor:ToggleTextPage2Copy> does. The interrupts stay on when it is removed.
 ;;
 ;; It runs in emulation mode or native mode, and leaves 8-bit registers.

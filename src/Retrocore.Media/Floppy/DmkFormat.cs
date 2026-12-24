@@ -266,9 +266,10 @@ public static class DmkFormat
     /// </summary>
     /// <param name="disk">The disk with changed sectors.</param>
     /// <param name="image">The original image.</param>
+    /// <param name="mends">Whether a sector with a bad checksum may become one with a good one, with new data.</param>
     /// <returns>The patched image.</returns>
     /// <exception cref="InvalidDataException">A sector is ambiguous, truncated or cannot be patched safely.</exception>
-    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image)
+    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image, bool mends = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
         if (!IsDmk(image)) { throw new InvalidDataException("The image is not DMK."); }
@@ -331,13 +332,15 @@ public static class DmkFormat
                         throw new InvalidDataException($"DMK track {cylinder}, side {side} changed sector identity.");
                     }
 
-                    if (was.CrcError != now.CrcError)
+                    bool mended = mends && was.CrcError && !now.CrcError;
+                    if (was.CrcError != now.CrcError && !mended)
                     {
                         throw new InvalidDataException($"DMK sector {cylinder}:{side}:{now.Sector} changes its CRC error flag.");
                     }
 
-                    if (was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark) { continue; }
-                    if (was.CrcError)
+                    bool isSame = was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark;
+                    if (isSame && !mended) { continue; }
+                    if (was.CrcError && !mended)
                     {
                         throw new InvalidDataException($"DMK sector {cylinder}:{side}:{now.Sector} has a CRC error and cannot be overwritten.");
                     }

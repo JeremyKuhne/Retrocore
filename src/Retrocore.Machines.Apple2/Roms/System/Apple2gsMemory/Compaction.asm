@@ -29,8 +29,10 @@
     lda MoveSource + 2
     adc MoveSize + 2
 
+.if ROM_VERSION != 0
     ; The instruction and the RTL after it, in memory: the opcode, the target's bank, the source's, the RTL.
     and #$00FF
+.endif
     ora #RTL_OPCODE << 8
     pha
     lda MoveSize
@@ -112,7 +114,9 @@
     MoveFromStart:
     ldy MoveTarget
     lda MoveSource + 2
+.if ROM_VERSION != 0
     and #$00FF
+.endif
     ora #RTL_OPCODE << 8
     pha
     lda MoveTarget + 2
@@ -261,7 +265,7 @@
 .endproc
 .else
 ;; Makes room, a step at a time: first compacts, and then purges, from level 3 down to 1 until there is enough, and
-;; compacts.
+;; compacts. In ROM 00 nothing is purged.
 ;; In: PurgePass = 0 the first time
 ;; In: BlockAttributes, BlockAddress, BlockSize = as for <FindRoom>
 ;; Out: carry = set when it is worth another look, clear when there is no more to do
@@ -300,10 +304,12 @@
 .endif
 
 ;; Moves the blocks below a marker up, each as far as the one above it lets it. A locked or a fixed one stays.
-;; In: BlockAttributes, BlockAddress = as for <ChooseRegion>
+;; In: BlockAttributes, BlockAddress = as for `ChooseRegion`, after ROM 00, which goes through all the banks
 ;; Keeps: D
 .proc CompactRegion
+.if ROM_VERSION != 0
     jsr ChooseRegion
+.endif
 
     ; A page zero of its own.
     phd
@@ -312,6 +318,11 @@
     sbc #PAGE_BYTES
     tcs
     tcd
+.if ROM_VERSION = 0
+
+    ; From bank $E1 down, through all the banks.
+    ldx #LastMarker - UsedList
+.endif
     jsr StartDownward
 
     ;; The next block down.
@@ -545,7 +556,7 @@
     sta CallError
     jml LeaveVector
 .endproc
-.else
+.elseif ROM_VERSION = 1
 ;; What <NoRoomVector> goes to: frees nothing.
 ;; Out: carry = clear
 .proc GiveUp
@@ -553,6 +564,22 @@
     rtl
 .endproc
 .endif
+
+.if ROM_VERSION = 0
+;; Purges nothing: ROM 00 does not purge blocks to make room.
+;; Out: carry = clear
+.proc PurgeRegion
+    clc
+    rtl
+.endproc
+
+;; What <NoRoomVector> goes to: frees nothing.
+;; Out: carry = clear
+.proc GiveUp
+    clc
+    rtl
+.endproc
+.else
 
 ;; Purges the blocks below a marker, from the top, until those have more bytes than the new block, with one more counted
 ;; for each. A block with purge level 3 goes with all the others of that level that its owner has.
@@ -803,6 +830,7 @@ PurgeLevels:
     sta BytesNeeded + 2
     rts
 .endproc
+.endif
 .i16
 
 .if ROM_VERSION = 3

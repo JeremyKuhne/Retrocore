@@ -24,6 +24,17 @@ function allows(schema: OptionSchema, value: unknown): boolean {
 /** The settings of a machine's printer port, as the launch defaults them. */
 const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"], ["printerDensity", 10]];
 
+test("a Macintosh's former option for its ImageWriter is its printer, and leaves with it", () => {
+    const former = { machine: "macplus", imageWriter: true, printerSpeed: "full" };
+    const choices = machineById("macplus")?.choices ?? [];
+    const printer = choices.find(choice => choice.option === "printer");
+    assert.ok(printer);
+    assert.equal(settingValue(printer, former), "imagewriter");
+    assert.ok(shownChoices(choices, former).some(choice => choice.option === "printerSpeed"));
+    assert.deepEqual(withSetting(former, printer, "imagewriter2"), { machine: "macplus", printer: "imagewriter2", printerSpeed: "full" });
+    assert.deepEqual(withSetting(former, printer, "none"), { machine: "macplus" });
+});
+
 test("each machine's configuration is launch options package.json declares, with values it allows", () => {
     for (const machine of machines) {
         for (const [option, value] of Object.entries(machine.configuration)) {
@@ -147,7 +158,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs \(but for ROM 00\), the Macintosh \(the Classic's without the startup disk in it\), the Atari ST and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -275,7 +286,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
             ...id === "macplus" || id.startsWith("macse") || id === "macclassic" ? [["ramKilobytes", 1024]] : [], ...id.startsWith("macse") ? [["upperDrive", false]] : [],
-            ["externalDrive", false], ["imageWriter", false], ["localTalk", "none"], ["sound", "speaker"]
+            ["externalDrive", false], ...printing.filter(([option]) => option !== "printerDensity"), ["localTalk", "none"], ["sound", "speaker"]
         ], "as the launch defaults them");
         const drive = mac?.choices.find(choice => choice.option === "externalDrive");
         assert.ok(drive);

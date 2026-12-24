@@ -37,7 +37,7 @@ public sealed partial class ImageWriter
         Tabs,
 
         /// <summary>
-        ///  A form's lines, up to <c>RS</c>.
+        ///  A form's lines, up to <c>RS</c>, on the first printer.
         /// </summary>
         Form,
 

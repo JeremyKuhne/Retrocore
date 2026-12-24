@@ -425,7 +425,11 @@
     ;; The value does not fit.
     NoValue:
 .endif
+.if ROM_VERSION != 0
+
+    ; ROM 00 does not signal that this is invalid.
     jsr MakeSpecial::Invalid
+.endif
 .if ROM_VERSION = 3
 
     ;; Has the NaN of a comp.
@@ -823,7 +827,11 @@
     lda #$8000
     sta ResultSignificand
     stz ResultLast
+.if ROM_VERSION != 0
+
+    ; ROM 00 does not signal that this is invalid.
     jsr MakeSpecial::Invalid
+.endif
     jmp MakeSpecial::Infinity
 
     ;; The ROM's own format has every exponent.

@@ -258,7 +258,11 @@ UserSoundVector = $E11DBD
 ToolStatus = $E11DC1
 
 ;; The bytes of the memory, from <ToolVolume>.
+.if ROM_VERSION = 0
+TOOL_MEMORY_SIZE = 18
+.else
 TOOL_MEMORY_SIZE = 32
+.endif
 
 ; The rest of the firmware.
 
@@ -274,7 +278,7 @@ FirmwareFlagD6 = $E100D6
 ;; The same byte: the sound tools take a value other than 0 for a machine without a sound chip.
 NoSoundChip = FirmwareFlagD6
 
-;; A jump to the handler of the interrupts of the last two oscillators.
+;; A jump to the handler of the interrupts of the last two oscillators. ROM 00 does not use it.
 UnclaimedVector = $E10148
 
 .if ROM_VERSION = 3
@@ -347,13 +351,20 @@ SOUND_ERROR_NO_HANDLER = $17
 SOUND_ERROR_STARTED = $18
 
 ;; The error of <ReportUnclaimedInterrupt>.
+.if ROM_VERSION = 0
+SOUND_ERROR_UNCLAIMED = $14
+.else
 SOUND_ERROR_UNCLAIMED = $FF
+.endif
 
 ; Numbers.
 
 .if ROM_VERSION = 3
 ;; The version of the tool set.
 SOUND_VERSION = $0300
+.elseif ROM_VERSION = 0
+;; The version of the tool set.
+SOUND_VERSION = $0100
 .else
 ;; The version of the tool set.
 SOUND_VERSION = $0200

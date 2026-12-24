@@ -313,8 +313,13 @@ MessageTable:
     .word PanelMessages::Turn, PanelMessages::AlternateMode, PanelMessages::On, PanelMessages::Off
     .word PanelMessages::Accept
 
+.if ROM_VERSION = 0
+    ; The credits: messages $FD and $FE.
+    .word FirmwareCredits, HardwareCredits
+.else
     ; The Monitor's accessory, the credits, and what the screen shows as the machine starts: messages $FD-$104.
     .word PanelMessages::Welcome, Credits, StartupMessages::MachineName, StartupMessages::AppleCopyright
     .word StartupMessages::Empty1, StartupMessages::Empty2, StartupMessages::AllRights
     .word StartupMessages::RomVersion
+.endif
 .endif

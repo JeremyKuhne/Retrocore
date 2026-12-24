@@ -11,6 +11,29 @@
     clc
     adc #QUICKDRAW_PAGE_1
     tcd
+.if ROM_VERSION = 0
+    PushRoom
+    pea 0
+    pea 1024
+    lda l:QuickDrawOwner,x
+    pha
+    pea ATTRIBUTE_LOCKED
+    pea 0
+    pea 0
+    ldx #TOOL_NEW_HANDLE
+    jsl ToolDispatcher
+    bcc HaveMemory
+    plx
+    plx
+    jmp Failed
+
+    ;; Has the memory.
+    HaveMemory:
+    pla
+    sta CursorHandle
+    pla
+    sta CursorHandle + 2
+.else
     lda l:QuickDrawOwner,x
     tax
     lda #1024
@@ -23,6 +46,7 @@
     HaveMemory:
     stx CursorHandle
     sty CursorHandle + 2
+.endif
     ldy #2
     lda [CursorHandle],y
     sta CursorData + 2
@@ -31,6 +55,7 @@
     jsr SetArrow
     bcs Failed
 
+.if ROM_VERSION != 0
     ; The program's handler of the scan line's interrupt.
     pha
     pha
@@ -41,6 +66,7 @@
     sta KeptCursorVector
     pla
     sta KeptCursorVector + 2
+.endif
     pea VECTOR_CURSOR
     pea FIRMWARE_BANK >> 16
     pea MoveCursorAtInterrupt
@@ -79,8 +105,15 @@
     stz CursorObscured
     lda #$FFFF
     sta CursorLevel
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: any bit counts as that of 640 pixels a line.
+    lda CursorScb
+    bne Wide
+.else
     bit CursorScb - 1
     bmi Wide
+.endif
     pea FIRMWARE_BANK >> 16
     pea ArrowCursor320
     bra SetIt
@@ -100,10 +133,7 @@
 ;; InitCursor: gives the cursor the arrow, and shows it.
 ;; Out: A = 0 or the error, carry = set for an error
 .proc InitCursor
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 0
 
     ; An interrupt would move the cursor.
     php
@@ -148,7 +178,8 @@
     rts
 .endproc
 
-;; Ends the scan line's interrupts, disposes of the cursor's memory, and gives the program its handler back.
+;; Ends the scan line's interrupts, disposes of the cursor's memory, and after ROM 00 gives the program its handler
+;; back.
 .proc StopCursor
     phd
     tdc
@@ -163,6 +194,7 @@
     pei (CursorHandle)
     ldx #TOOL_DISPOSE_HANDLE
     jsl ToolDispatcher
+.if ROM_VERSION != 0
     pea VECTOR_SCAN_LINE
     lda KeptCursorVector + 2
     pha
@@ -170,6 +202,7 @@
     pha
     ldx #TOOL_SET_VECTOR
     jsl ToolDispatcher
+.endif
     pld
     rts
 .endproc
@@ -299,17 +332,14 @@
     ;; The address of the cursor's record.
     NewCursor = $09
 
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 4
     php
     sei
     bit CursorLevel
     bmi MakeRoom
     bit CursorObscured
     bmi MakeRoom
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Gives the memory the size for this cursor.
     MakeRoom:
@@ -342,7 +372,7 @@
     bmi Failed
     bit CursorObscured
     bmi Failed
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Gives the error. The cursor stays as it was.
     Failed:
@@ -419,7 +449,7 @@
     bmi Done
     bit CursorObscured
     bmi Done
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Ends the call.
     Done:
@@ -460,10 +490,7 @@
     ;; The address.
     Result = $09
 
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 0
     lda CursorRecord
     sta Result,s
     lda CursorRecord + 2
@@ -471,15 +498,14 @@
     jmp ReturnBusy0::PullPage
 .endproc
 
-;; ShowCursor: raises the cursor's level by one, up to 0, and draws the cursor at 0. It ends <ObscureCursor> too.
+;; ShowCursor: raises the cursor's level by one, up to 0, and draws the cursor at 0. After ROM 00 it ends
+;; <ObscureCursor> too.
 ;; Out: A = 0, carry = clear
 .proc ShowCursor
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 0
     php
     sei
+.if ROM_VERSION != 0
     bit CursorObscured
     bpl RaiseLevel
 
@@ -488,6 +514,7 @@
     lda CursorLevel
     bmi RaiseLevel
     dec CursorLevel
+.endif
 
     ;; Raises the level.
     RaiseLevel:
@@ -495,7 +522,7 @@
     bmi Done
     lda CursorLevel
     bne AtZero
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; The level is 0 at most.
     AtZero:
@@ -510,17 +537,16 @@
 ;; HideCursor: lowers the cursor's level by one, and takes the cursor from the screen.
 ;; Out: A = 0, carry = clear
 .proc HideCursor
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 0
     php
     sei
     lda CursorLevel
     bmi LowerLevel
+.if ROM_VERSION != 0
     bit CursorObscured
     bmi LowerLevel
-    jsl TakeCursorAwayVector
+.endif
+    CallTakeCursorAway
 
     ;; Lowers the level.
     LowerLevel:
@@ -532,17 +558,14 @@
 ;; ObscureCursor: takes the cursor from the screen until it moves.
 ;; Out: A = 0, carry = clear
 .proc ObscureCursor
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 0
     php
     sei
     lda CursorLevel
     bmi SetFlag
     lda CursorObscured
     bmi SetFlag
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Sets the flag.
     SetFlag:
@@ -620,7 +643,7 @@
     clc
     adc #QUICKDRAW_PAGE_1
     tcd
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
     lda #$4000
     tsb ShieldState
 
@@ -651,8 +674,13 @@
     lda a:14,x
     cmp #Screen & $FFFF
     bne Done
+.if ROM_VERSION = 0
+    lda a:PortImage + 2,x
+    cmp #Screen >> 16
+.else
     lda a:PortImage + 1,x
     cmp #Screen >> 8
+.endif
     bne Done
     lda #$8000
     tsb ShieldState
@@ -702,7 +730,7 @@
     lda SharedRight
     cmp SharedLeft
     bmi Done
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
     lda #$4000
     tsb ShieldState
 
@@ -728,11 +756,11 @@
     lda #$2000
     and ShieldState
     beq Done
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Draws it.
     Draw:
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; The shield is off.
     Done:
@@ -750,16 +778,13 @@
     ;; The column.
     MovedColumn = $0B
 
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 4
     bit CursorLevel
     bmi SetPlace
     bit CursorObscured
     bmi SetPlace
     phx
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
     plx
 
     ;; Sets the place.
@@ -772,7 +797,7 @@
     bmi Done
     bit CursorObscured
     bmi Done
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Ends the call.
     Done:
@@ -785,10 +810,7 @@
     ;; 0 to move the cursor at once.
     UseInterrupts = $09
 
-    jsr StartCall
-    clc
-    adc #QUICKDRAW_PAGE_1
-    tcd
+    StartCursorCall 2
     php
     sei
     lda UseInterrupts + 1,s
@@ -875,7 +897,7 @@
     bmi SetPlace
     bit CursorObscured
     bmi SetPlace
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Sets the place.
     SetPlace:
@@ -888,7 +910,7 @@
     stz CursorObscured
     bit ShieldState
     bmi MoveLater
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Ends.
     GoDone:
@@ -960,7 +982,7 @@
     bmi SetPlace
     bit CursorObscured
     bmi SetPlace
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Sets the place.
     SetPlace:
@@ -973,7 +995,7 @@
     stz CursorObscured
     bit ShieldState
     bmi MoveLater
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Ends.
     GoDone:
@@ -1010,7 +1032,7 @@
     bmi SetPlace
     bit CursorObscured
     bmi SetPlace
-    jsl TakeCursorAwayVector
+    CallTakeCursorAway
 
     ;; Sets the place.
     SetPlace:
@@ -1024,7 +1046,7 @@
     stz CursorObscured
     bit ShieldState
     bmi MoveLater
-    jsl PutCursorVector
+    CallPutCursor
 
     ;; Ends.
     GoDone:
@@ -1065,7 +1087,7 @@
     rts
 .endproc
 
-;; Draws the cursor, and saves the pixels under it, through <PutCursorVector>.
+;; Draws the cursor, and saves the pixels under it, through `PutCursorVector`, but not in ROM 00.
 .proc PutCursor
     phb
 .if ROM_VERSION = 3
@@ -1105,7 +1127,14 @@
     asl a
     asl a
     bit CursorScb - 1
+.if ROM_VERSION = 0
+
+    ; A bug of Apple's: this is the wrong way about, so the width is half of the cursor's with 640 pixels a line, and
+    ; twice as much with 320.
+    bmi HaveWidth
+.else
     bpl HaveWidth
+.endif
     asl a
 
     ;; The pixels of a line of the cursor.
@@ -1133,7 +1162,12 @@
 
     ;; The right edge goes on to one.
     RoundUp:
+.if ROM_VERSION = 0
+    clc
+    adc #8
+.else
     adc #7
+.endif
 
     ;; The box's right edge.
     SetRight:
@@ -1284,7 +1318,7 @@
     rtl
 .endproc
 
-;; Puts the pixels under the cursor back, through <TakeCursorAwayVector>.
+;; Puts the pixels under the cursor back, through `TakeCursorAwayVector`, but not in ROM 00.
 .proc TakeCursorAway
     phb
 .if ROM_VERSION = 3

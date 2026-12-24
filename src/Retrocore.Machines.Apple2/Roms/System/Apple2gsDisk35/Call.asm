@@ -14,18 +14,24 @@
 ;; Out: DBR = $E1
 .proc CallDrives
     jsr Prepare
+.if ROM_VERSION != 0
     stz a:TaggedBlocks
+.endif
 
     ; The first call since the start or Init.
     lda #SMARTPORT_VALID
     cmp a:SmartPortValid
     beq RetryEject
     sta a:SmartPortValid
-.if ROM_VERSION != 3
+.if ROM_VERSION = 1
     lda #DRIVE_CLEAR_SWITCHED
     jsr SendCommand
 .endif
     jsr ResetFormat
+.if ROM_VERSION = 0
+    stz a:UnreadTimes
+    stz a:UnreadTimes + 1
+.endif
 .if ROM_VERSION != 3
     sec
     ror a:EjectPending
@@ -128,7 +134,8 @@
 .endproc
 
 .if ROM_VERSION != 3
-;; SmartPort's `Read`: a block with its 12 tag bytes before its 512.
+;; SmartPort's `Read`: a block with its 12 tag bytes before its 512. A bug of Apple's in ROM 00: the tags stay out, as
+;; <Command> has the plain command then.
 ;; In: Parameters = the block's number after the count of bytes
 ;; Its results are <ReadBlockCommand>'s.
 .proc ReadTagged
@@ -136,9 +143,11 @@
     lda #COMMAND_READ_BLOCK
     sta Command
 
+.if ROM_VERSION != 0
     ; With its tags.
     lda #$FF
     sta a:TaggedBlocks
+.endif
     jsr ReadBlockCommand
     bcs Return
 

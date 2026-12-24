@@ -284,8 +284,13 @@
     jsl ScanLineVector
     jmp ReturnOrCallUser
 
-    ;; Looks at the sound chip, whose registers are read through the sound registers, so those are kept.
+    ;; Looks at the sound chip, whose registers are read through the sound registers, so those are kept, but not in ROM
+    ;; 00.
     NotScanLine:
+.if ROM_VERSION = 0
+    lda FirmwareFlagD6
+    bne NotSound
+.else
     lda SoundControl
     and #%11110000
     pha
@@ -295,12 +300,17 @@
     lda SoundAddress
     pha
     sep #%00110000
+.endif
     .a8
     .i8
     lda #SOUND_CHIP_INTERRUPT
     sta SoundAddress
     lda SoundControl
+.if ROM_VERSION = 0
+    and #%11010000
+.else
     and #%10010000
+.endif
     ora SoundVolume
     sta SoundControl
 
@@ -310,6 +320,7 @@
     sta SoundInterruptSeen
     bmi NotSound
     jsl SoundVector
+.if ROM_VERSION != 0
     rep #%00110000
     .a16
     .i16
@@ -321,10 +332,12 @@
     pla
     ora SoundVolume
     sta SoundControl
+.endif
     jmp ReturnOrCallUser
 
-    ;; Puts the sound registers back, then looks at vertical blanking and the quarter-second timer.
+    ;; Puts the sound registers back after ROM 00, then looks at vertical blanking and the quarter-second timer.
     NotSound:
+.if ROM_VERSION != 0
     rep #%00110000
     .a16
     .i16
@@ -336,6 +349,7 @@
     pla
     ora SoundVolume
     sta SoundControl
+.endif
     lda MegaInterruptFlags
     and MegaInterruptEnable
     sta MegaInterruptsSeen

@@ -7,7 +7,9 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  How a launch sets a printer up.
 /// </summary>
-/// <param name="FeedsAfterReturn">Whether it feeds the paper after each carriage return.</param>
+/// <param name="FeedsAfterReturn">
+///  Whether it feeds the paper after each carriage return, if it has a switch for that.
+/// </param>
 /// <param name="IsInstant">Whether it prints as fast as characters come.</param>
 /// <param name="KeepsLines">Whether its Word documents have every line where it was printed.</param>
 /// <param name="Density">

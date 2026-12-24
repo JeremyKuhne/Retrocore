@@ -32,5 +32,15 @@ public enum SectorKind
     /// <summary>
     ///  Not one the file system has, though its place on the disk is.
     /// </summary>
-    Outside
+    Outside,
+
+    /// <summary>
+    ///  One byte throughout, or nothing that reads, on a disk whose file system is not read (<see cref="RawDisk"/>).
+    /// </summary>
+    Blank,
+
+    /// <summary>
+    ///  With something written in it, on a disk whose file system is not read (<see cref="RawDisk"/>).
+    /// </summary>
+    Written
 }

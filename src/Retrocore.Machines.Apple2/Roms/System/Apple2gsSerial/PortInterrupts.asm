@@ -358,11 +358,15 @@
     plx
     phx
     phy
+.if ROM_VERSION != 0
     lda l:ExpansionRomSlot
     pha
+.endif
     jsl FIRMWARE_BANK + CallRecharge
+.if ROM_VERSION != 0
     pla
     sta l:ExpansionRomSlot
+.endif
 
     ; The queue is as long as the routine says. Its place was in Y.
     txa

@@ -405,9 +405,15 @@ NetworkVectors:
     pha
     plb
     lda a:StateRegister
+.if ROM_VERSION = 0
+    sta SavedState
+    lda a:RamBank2
+    lda a:RamBank2
+.else
     bit a:RamBank2
     bit a:RamBank2
     sta SavedState
+.endif
     lda a:SpeedRegister
     sta SavedSpeed
     ora #SPEED_FAST

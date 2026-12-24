@@ -128,9 +128,9 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 01 or 03 from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 00, 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
-`RETROCORE_IIGS_ROMS` is set and the cache has no dumps; ROM 00 needs its set ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
+`RETROCORE_IIGS_ROMS` is set and the cache has no dumps ([its guide](../docs/AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](../docs/XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
 of memory and only the 1K ROM. `controlStore` picks the Alto II's, `2kRom` (the default), `1kRom`, which a few programs such as Othello need, or `3kRam`. It has two Diablo Model 31 drives, or one Model 44 (`diabloModel`, which follows the packs), and boots the pack in the
 first (Save writes a pack back to its image); New makes blank packs, for CopyDisk or Install to write. It steps its
@@ -2202,7 +2202,7 @@ marked ⚠ with the reason in its tooltip, and in the debug console as it goes i
 
 A printer or serial port is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
-the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`) or a Centronics 779 (`centronics779`) instead, as a PDF, a Word document
+the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), or on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), instead, as a PDF, a Word document
 or text by its extension ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
@@ -2266,12 +2266,12 @@ Any free Apple II or Apple IIgs slot also takes Apple's Super Serial Card, as th
 `superSerialCards` launch option does, for a printer in slot 1 and a modem or terminal in
 the others: **Record** names the file for what it sends, and **Send** types into it.
 **Super Serial Card and ImageWriter** has Apple's dot matrix printer on it: `PR#1` prints,
-and Record names a `.pdf` file for the pages. Its row opens to its mode, line feeds and
+and Record names a `.pdf`, `.docx` or `.txt` file for the pages. Its row opens to its mode, line feeds and
 interrupts, as checkboxes.
 A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, as the
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
-**FX-80** or **FX-850** or a **Centronics 779** on it, the file has the pages. Its row opens to its four switches, 2 to 4
+**FX-80** or **FX-850**, a **Star Gemini-10X**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

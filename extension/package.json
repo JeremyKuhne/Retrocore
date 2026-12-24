@@ -2482,7 +2482,7 @@
                   "The dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A (the 99/4QI and the 99/4 too), the Apple IIgs (but for ROM 00), the Macintosh (the Classic's without the startup disk in it), the Atari ST and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
+                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer and its clones, the Dragon, the Kaypro II and 4, the Altair 8800's PROMs, the ColecoVision's OS7 (NTSC or PAL), the BBC Micro, the Atari, the Lisa, the Coleco Adam, the TI-99/4A (the 99/4QI and the 99/4 too), the Apple IIgs, the Macintosh (the Classic's without the startup disk in it), the Atari ST and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
               },
               "romDirectory": {
                 "type": "string",
@@ -3143,7 +3143,7 @@
               "imageWriter": {
                 "type": "boolean",
                 "default": false,
-                "description": "Macintosh: connects an ImageWriter to the printer port. Its pages are held until Retro Devices' Record names a PDF file."
+                "description": "Macintosh: connects an ImageWriter to the printer port, as printer with imagewriter does."
               },
               "printer": {
                 "type": "string",
@@ -3152,17 +3152,25 @@
                   "mx80",
                   "fx80",
                   "fx850",
-                  "centronics779"
+                  "gemini10x",
+                  "centronics779",
+                  "dmp100",
+                  "imagewriter",
+                  "imagewriter2"
                 ],
                 "enumDescriptions": [
                   "Nothing but a file, which takes what is printed as it is.",
                   "Epson's MX-80 with Graftrax Plus. What it prints is held until Retro Devices' Record names a file: PDF, Word, text, or the characters as they were sent.",
                   "Epson's FX-80, which also has proportional letters, characters that programs define, and pictures of up to 240 dots to the inch.",
                   "Epson's FX-850, which also has near letter quality in Roman and Sans Serif, and line-drawing characters.",
-                  "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, as wide as printerDensity sets."
+                  "Star's Gemini-10X, whose commands are like the MX-80's but not the same, with elite and condensed characters, symbols, lines and blocks, and characters that programs define.",
+                  "Centronics' 779 of the 1970s, which Radio Shack sold as the first TRS-80 Line Printer: capitals only, as wide as printerDensity sets.",
+                  "Radio Shack's DMP-100, with the control codes of TRS-80 and Color Computer programs. It feeds the paper after every carriage return and every line feed.",
+                  "Apple's ImageWriter, on a Macintosh or an Apple IIgs only.",
+                  "Apple's ImageWriter II, on a Macintosh or an Apple IIgs only, which also has draft and near letter quality, MouseText, and a color ribbon."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and through a serial interface on a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer."
               },
               "printerSpeed": {
                 "type": "string",
@@ -3209,7 +3217,7 @@
                   "LocalTalk with the other Macintoshes running on this computer.",
                   "LocalTalk with the local network's Macintoshes that say the same, and others that have LocalTalk over UDP (LToUDP): multicast to 239.192.76.84, UDP port 1954."
                 ],
-                "description": "Macintosh: connects the printer port to a LocalTalk network and picks what it reaches. Not with imageWriter, which has the same port. none by default."
+                "description": "Macintosh: connects the printer port to a LocalTalk network and picks what it reaches. Not with a printer, which has the same port. none by default."
               },
               "diabloModel": {
                 "type": "string",
@@ -3394,7 +3402,7 @@
                     "imageWriter": {
                       "type": "boolean",
                       "default": false,
-                      "description": "Puts Apple's ImageWriter printer on the card, in printer mode unless mode is given. Its pages are held until Retro Devices' Record names a PDF file."
+                      "description": "Puts Apple's ImageWriter printer on the card, in printer mode unless mode is given. Its pages are held until Retro Devices' Record names a PDF, Word or text file."
                     }
                   }
                 },
@@ -3420,7 +3428,9 @@
                         "mx80",
                         "fx80",
                         "fx850",
+                        "gemini10x",
                         "centronics779",
+                        "dmp100",
                         "epson",
                         "cItoh",
                         "star",
@@ -3431,7 +3441,7 @@
                         "transparent"
                       ],
                       "default": "epson",
-                      "description": "A printer on the card, mx80, fx80, fx850 or centronics779, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
+                      "description": "A printer on the card, mx80, fx80, fx850, gemini10x, centronics779 or dmp100, whose pages Record saves; or, with nothing connected, the kind of printer that switches 2 to 4 choose, whose graphics commands the card sends. transparent passes everything on, for a letter quality printer."
                     },
                     "sevenBits": {
                       "type": "boolean",

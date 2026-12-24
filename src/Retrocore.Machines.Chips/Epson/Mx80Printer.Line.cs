@@ -128,20 +128,6 @@ public sealed partial class Mx80Printer
         }
     }
 
-    // Prints what is gathered before a change out of double strike or into another kind of it: the paper has then
-    // moved.
-    private void EndDoubleStrike()
-    {
-        foreach (LineItem item in _line)
-        {
-            if ((item.Styles & LineStyles.DoubleStrike) != 0)
-            {
-                PrintLine();
-                return;
-            }
-        }
-    }
-
     /// <inheritdoc/>
     private protected override void EndLine()
     {

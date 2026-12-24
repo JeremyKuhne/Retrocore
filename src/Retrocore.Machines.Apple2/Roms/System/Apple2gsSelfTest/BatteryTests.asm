@@ -235,7 +235,7 @@ PATTERN_COUNT = * - BatteryPatterns
 .endproc
 
 ;; Test 9: the ROM of the microcontroller that runs the keyboard and the mouse, which has one of two sums.
-;; Out: TestCode, TestDetail = the sum, or 1 with TestDetail2 = 1 when it does not answer
+;; Out: TestCode, TestDetail = the sum, or 1 with TestDetail2 = 1 when it does not answer. ROM 00 runs into a brk then
 .proc AdbTest
 .if ROM_VERSION = 3
     sep #%00110000
@@ -311,7 +311,16 @@ PATTERN_COUNT = * - BatteryPatterns
 
     ; The microcontroller's two versions.
     cmp #MICRO_ROM_SUM_2
+.if ROM_VERSION = 0
+    beq Good
+
+    ; The sum's bytes are the codes.
+    sta TestCode
+    sec
+    rtl
+.else
     bne Bad
+.endif
 
     ;; The sum is right.
     Good:
@@ -322,7 +331,15 @@ PATTERN_COUNT = * - BatteryPatterns
     NoAnswer:
     .a8
     .i8
+.if ROM_VERSION = 0
+
+    ; A is 8 bits wide here, so the operand's second byte is a brk.
+    .a16
     lda #1
+    .a8
+.else
+    lda #1
+.endif
     sta TestDetail2
 
     ;; Gives the code, or the sum.

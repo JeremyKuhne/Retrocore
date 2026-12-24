@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The serial firmware's entries ($4800-$4964), and BASIC's output and input with terminal mode.
 
-;; The entries for the slots' ROMs, slot 7's among them, and the last for the network's firmware alone, in native mode
-;; with 8-bit registers.
+;; The entries for the slots' ROMs, after ROM 00 slot 7's among them, and the last for the network's firmware alone, in
+;; native mode with 8-bit registers.
 ;;
 ;; At $FF4800 in ROM 01, and at $FF0000 in ROM 03. They return far. Each one's routine says what it takes.
 .proc SerialEntries
@@ -304,12 +304,14 @@
     beq StoreColumn
     lda LineColumn,x
 
-    ;; Sets BASIC's column, and the 80-column firmware's.
+    ;; Sets BASIC's column, and after ROM 00 the 80-column firmware's.
     StoreColumn:
     sta CursorColumn
+.if ROM_VERSION != 0
     bit Columns80State
     bpl Return
     sta EightyColumns::CursorColumn
+.endif
 
     ;; Returns far, with the character.
     Return:

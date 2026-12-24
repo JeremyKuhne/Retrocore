@@ -47,7 +47,11 @@ RomToolSets:
     .dword FIRMWARE_BANK + QuickDrawFunctions
     .dword FIRMWARE_BANK + DeskFunctions
     .dword FIRMWARE_BANK + EventFunctions
+.if ROM_VERSION = 0
+    .dword FIRMWARE_BANK + SchedulerFunctions
+.else
     .dword SchedulerFunctions
+.endif
     .dword SoundFunctions
     .dword AdbFunctions
     .dword FIRMWARE_BANK + SaneFunctions
@@ -94,7 +98,11 @@ LocatorFunctions:
     .dword StartUpTools - 1
     .dword ShutDownTools - 1
 .else
+.if ROM_VERSION = 0
+    .dword FIRMWARE_BANK + TLStartUp - 1
+.else
     .dword FIRMWARE_BANK + TLShutDown - 1
+.endif
     .dword FIRMWARE_BANK + TLShutDown - 1
     .dword FIRMWARE_BANK + TLVersion - 1
     .dword FIRMWARE_BANK + TLReset - 1

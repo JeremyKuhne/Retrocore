@@ -491,7 +491,7 @@ public sealed partial class FxPrinter
                 // A page's first line isn't doubled when this comes in it, as there is nothing above (ESC/P Reference
                 // Manual, ESC w).
                 Switch(ref _isTall);
-                if (digit <= 1) { _notTallFeed = IsAtTop ? Feeds : -1; }
+                if (digit <= 1) { _notTallFeed = PagePlace == 0 ? Feeds : -1; }
                 break;
             case 'x':
                 Switch(ref _isQuality);
@@ -544,7 +544,7 @@ public sealed partial class FxPrinter
         }
         else if ((_numbers[1] & 0x7F) is > 0 and <= LongestPageInches and int inches)
         {
-            SetPage(inches * EpsonPaper.StepsPerInch);
+            SetPage(inches * StepsPerInch);
         }
         else
         {
@@ -567,7 +567,7 @@ public sealed partial class FxPrinter
     // The FX-80 has them at every other line of 1/6 inch, for as long as a page can be (volume 1, chapter 9).
     private void SetDefaultVerticalTabs()
     {
-        for (int tab = 2 * DefaultLineSteps; tab < LongestPageInches * EpsonPaper.StepsPerInch; tab += 2 * DefaultLineSteps)
+        for (int tab = 2 * DefaultLineSteps; tab < LongestPageInches * StepsPerInch; tab += 2 * DefaultLineSteps)
         {
             _verticalTabs[0].Add(tab);
         }

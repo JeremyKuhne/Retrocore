@@ -42,7 +42,12 @@
 ;; The source assembles in bank $00, as the Monitor's does, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed.
 ;;
-;; `ROM_VERSION` picks the ROM: 1 (the default) or 3. The address ranges here and at the top of the files are ROM 01's.
+;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. The address ranges here and at the top of the files are ROM
+;; 01's.
+;;
+;; ROM 00 has this at $86CC-$C0FF of bank $FF, in the same order. Its Scheduler is in bank $FE, in
+;; Apple2gsToolbox/SchedulerRom00.asm.
+;;
 ;; ROM 03 has this at $7600-$C0FF of bank $FF, in the order of the includes below, with the Scheduler in bank $FC, and
 ;; these files of its own:
 ;;
@@ -53,15 +58,13 @@
 ;; - Apple2gsFunctions/Stepping.asm, $9D60-$A2D5: the S and T commands, which run a program step by step.
 ;; - `Apple2gsFunctions/MoveInfo.asm`, $B541-$B760: GS/OS's data mover.
 ;;
-;; ROM 00 has another version of this code, which this source does not build.
-;;
 ;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
 
 .ifndef ROM_VERSION
 ROM_VERSION = 1
 .endif
 ; Only the builds the digest tests check.
-.assert ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 1 or 3."
+.assert ROM_VERSION = 0 || ROM_VERSION = 1 || ROM_VERSION = 3, "ROM_VERSION is 0, 1 or 3."
 .cpu W65C816
 
 ; The functions run in native mode with 8-bit registers.
@@ -124,7 +127,11 @@ ROM_VERSION = 1
 .include "Apple2gsFunctions/InterruptEntries.asm"
 .include "Apple2gsFunctions/Messages.asm"
 .else
+.if ROM_VERSION = 0
+.org $86CC
+.else
 .org $86BB
+.endif
 
 .include "Apple2gsFunctions/PanelMessageTable.asm"
 .include "Apple2gsFunctions/PanelTables.asm"
@@ -156,13 +163,15 @@ ROM_VERSION = 1
 .include "Apple2gsFunctions/Devices.asm"
 .include "Apple2gsFunctions/Interrupts.asm"
 .include "Apple2gsFunctions/Startup.asm"
+.if ROM_VERSION = 1
 .include "Apple2gsFunctions/Scheduler.asm"
+.endif
 .include "Apple2gsFunctions/InterruptEntries.asm"
 .include "Apple2gsFunctions/Messages.asm"
 .endif
 
 ; The functions the Monitor calls near, at the addresses it has.
-.if ROM_VERSION != 3
+.if ROM_VERSION = 1
 .assert CallCharacterOut = $A959, "CallCharacterOut must stay at $A959."
 .assert CallScreenOut = $A95E, "CallScreenOut must stay at $A95E."
 .assert CallResetScreen = $A97B, "CallResetScreen must stay at $A97B."

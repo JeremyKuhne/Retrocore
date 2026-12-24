@@ -97,7 +97,7 @@
     sta PacketStatus
 .endif
 
-    ;; The error that the function left counts, and in ROM 01 <ERROR_IO> for a carry.
+    ;; The error that the function left counts, and in ROM 00 and ROM 01 <ERROR_IO> for a carry.
     Done:
     clc
     lda PacketStatus
@@ -157,7 +157,13 @@
     cmp l:FIRMWARE_BANK + RomDiskName,x
     bne None
     dex
+.if ROM_VERSION = 0
+
+    ; The name's first character is not compared.
+    bne NextLetter
+.else
     bpl NextLetter
+.endif
 .if ROM_VERSION = 3
     bra Call
 

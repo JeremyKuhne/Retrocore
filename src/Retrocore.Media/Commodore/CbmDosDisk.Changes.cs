@@ -8,7 +8,7 @@ namespace Retrocore.Media.Commodore;
 public sealed partial class CbmDosDisk
 {
     /// <summary>
-    ///  Gets a sector's place in the image.
+    ///  Gets a sector's place in a D64 image.
     /// </summary>
     /// <param name="track">The track, 1-35.</param>
     /// <param name="sector">The sector.</param>
@@ -37,12 +37,17 @@ public sealed partial class CbmDosDisk
     ///  Gets the sectors of the disk's header, which has its table of what is free, and of its directory.
     /// </summary>
     internal IReadOnlySet<int> DirectorySectors =>
-        new HashSet<int>([IndexOf(DirectoryTrack, 0), .. Entries().Select(entry => IndexOf(entry.Track, entry.Sector))]);
+        new HashSet<int>(
+        [
+            Index(DirectoryTrack, 0),
+            .. Tracks > GcrLayout.Tracks ? [Index(BackDirectoryTrack, 0)] : (int[])[],
+            .. Entries().Select(entry => Index(entry.Track, entry.Sector))
+        ]);
 
     /// <summary>
     ///  Gets whether the table of what is free says that a sector is.
     /// </summary>
-    /// <param name="track">The track, 1-35.</param>
+    /// <param name="track">The track, from 1 to <see cref="Tracks"/>.</param>
     /// <param name="sector">The sector.</param>
     /// <returns>Whether it does.</returns>
     internal bool SaysFree(int track, int sector) => IsFree(track, sector);
@@ -88,7 +93,8 @@ public sealed partial class CbmDosDisk
 
     /// <summary>
     ///  Deletes a file as the DOS's <c>S</c> command does: only its entry's type is cleared, and its sectors are free. One
-    ///  that was never closed is only cleared, as its sectors may be another's.
+    ///  that was never closed is only cleared, as its sectors may be another's. DOS 1 clears where the file starts too, which
+    ///  is kept here, so that it can come back.
     /// </summary>
     /// <param name="file">The file.</param>
     internal void Delete(CbmDosFile file)
@@ -127,9 +133,8 @@ public sealed partial class CbmDosDisk
     /// <param name="free">Whether it is free.</param>
     internal void Mark(int index, bool free)
     {
-        int track = 1;
-        while (track < GcrLayout.Tracks && GcrLayout.FirstSector(track + 1) <= index) { track++; }
-        SetFree(track, index - GcrLayout.FirstSector(track), free);
+        (int track, int sector) = _layout.At(index);
+        SetFree(track, sector, free);
     }
 
     /// <summary>
@@ -148,15 +153,15 @@ public sealed partial class CbmDosDisk
             if (entry[2] != 0 || entry[3] == 0 || entry[5] is 0 or Padding) { continue; }
             deleted.Add(new(
                 Text(entry.Slice(5, MaximumNameLength)),
-                entry[0x15] != 0 && entry[0x17] != 0 ? CbmDosFileType.Relative : CbmDosFileType.Deleted,
+                HasRelative && entry[0x15] != 0 && entry[0x17] != 0 ? CbmDosFileType.Relative : CbmDosFileType.Deleted,
                 IsClosed: false,
                 entry[3],
                 entry[4],
                 entry[0x1E] | (entry[0x1F] << 8))
             {
                 Place = (sector * EntriesPerSector) + index,
-                Side = (entry[0x15], entry[0x16]),
-                RecordLength = entry[0x17]
+                Side = HasRelative ? (entry[0x15], entry[0x16]) : default,
+                RecordLength = HasRelative ? entry[0x17] : (byte)0
             });
         }
 
@@ -179,7 +184,7 @@ public sealed partial class CbmDosDisk
     {
         while (IsSector(track, sector))
         {
-            int index = IndexOf(track, sector);
+            int index = Index(track, sector);
             if (sectors.Contains(index)) { return false; }
             sectors.Add(index);
             ReadOnlySpan<byte> block = Sector(track, sector);
@@ -204,7 +209,7 @@ public sealed partial class CbmDosDisk
     // The sectors that the directory and the files but one have.
     private bool[] Others(CbmDosFile? file)
     {
-        bool[] others = new bool[GcrLayout.Sectors];
+        bool[] others = new bool[_layout.Sectors];
         foreach (int index in DirectorySectors) { others[index] = true; }
         foreach (CbmDosFile other in Files)
         {

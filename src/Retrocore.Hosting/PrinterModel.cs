@@ -5,6 +5,7 @@
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
+using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
 
 namespace Retrocore.Hosting;
 
@@ -14,17 +15,24 @@ namespace Retrocore.Hosting;
 /// <param name="Id">What the <c>printer</c> option calls it.</param>
 /// <param name="Name">What its device is called.</param>
 /// <param name="Fonts">Its characters, by the numbers of its faces.</param>
-/// <param name="Connect">Creates it for a port, with the switches that a launch sets.</param>
+/// <param name="Connect">
+///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface.
+/// </param>
 /// <param name="Create">
 ///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
 ///  told.
+/// </param>
+/// <param name="ConnectSerial">
+///  Creates one that has a serial interface of its own, for a port whose time passes at so many ticks a second and that
+///  is driven by what the text says; null for one that <paramref name="Connect"/> creates.
 /// </param>
 internal sealed record PrinterModel(
     string Id,
     string Name,
     IReadOnlyList<PrinterFont> Fonts,
-    Func<ParallelPort, PrinterSwitches, IParallelPrinter> Connect,
-    Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create)
+    Func<ParallelPort, PrinterSwitches, IParallelPrinter>? Connect,
+    Func<PrinterSwitches, Action<PrintedSheet>, IPagePrinter> Create,
+    Func<long, string, PrinterSwitches, ISerialPrinter>? ConnectSerial = null)
 {
     /// <summary>
     ///  Gets the printers.
@@ -45,6 +53,17 @@ internal sealed record PrinterModel(
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
         Fx("fx850", "Epson FX-850", FxPrinterModel.Fx850),
         new(
+            "gemini10x",
+            "Star Gemini-10X",
+            GeminiPrinter.Fonts,
+            (port, switches) => new GeminiPrinter(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                FeedsAfterReturn = switches.FeedsAfterReturn,
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
+        new(
             "centronics779",
             "Centronics 779",
             Centronics779Printer.Fonts,
@@ -58,8 +77,31 @@ internal sealed record PrinterModel(
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines
             },
-            (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet))
+            (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
+        new(
+            "dmp100",
+            "Radio Shack DMP-100",
+            Dmp100Printer.Fonts,
+            (port, switches) => new Dmp100Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines
+            },
+            (_, takeSheet) => Dmp100Printer.Create(takeSheet))
+            { HasSerialPort = true },
+        Apple("imagewriter", ImageWriterModel.ImageWriter),
+        Apple("imagewriter2", ImageWriterModel.ImageWriter2)
     ];
+
+    /// <summary>
+    ///  Gets the printers that a parallel port takes.
+    /// </summary>
+    internal static IReadOnlyList<PrinterModel> Parallel { get; } = [.. All.Where(model => model.Connect is not null)];
+
+    /// <summary>
+    ///  Gets whether a printer with <see cref="Connect"/> has a serial port too, and needs no board for one.
+    /// </summary>
+    internal bool HasSerialPort { get; init; }
 
     /// <summary>
     ///  Finds a printer.
@@ -67,6 +109,13 @@ internal sealed record PrinterModel(
     /// <param name="id">Its <see cref="Id"/>.</param>
     /// <returns>The printer, or null when there is none.</returns>
     internal static PrinterModel? Find(string id) => All.FirstOrDefault(model => model.Id == id);
+
+    /// <summary>
+    ///  Finds a printer that a parallel port takes.
+    /// </summary>
+    /// <param name="id">Its <see cref="Id"/>.</param>
+    /// <returns>The printer, or null when there is none.</returns>
+    internal static PrinterModel? FindParallel(string id) => Parallel.FirstOrDefault(model => model.Id == id);
 
     /// <summary>
     ///  Finds which printer a connected one is.
@@ -102,4 +151,17 @@ internal sealed record PrinterModel(
             KeepsLines = switches.KeepsLines
         },
         (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
+
+    private static PrinterModel Apple(string id, ImageWriterModel model) => new(
+        id,
+        AppleImageWriter.Name(model),
+        AppleImageWriter.Fonts(model),
+        Connect: null,
+        (switches, takeSheet) => AppleImageWriter.Create(model, switches.FeedsAfterReturn, takeSheet),
+        (ticksPerSecond, controller, switches) => new AppleImageWriter(ticksPerSecond, model, controller: controller)
+        {
+            FeedsAfterReturn = switches.FeedsAfterReturn,
+            IsInstant = switches.IsInstant,
+            KeepsLines = switches.KeepsLines
+        });
 }

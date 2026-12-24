@@ -295,19 +295,21 @@ ArrowLetters:
 RESET_SHADOW = %00001000
 
 ;; Resets the text screen's state (function 9): the 80-column firmware off, annunciators 0 and 1 off and 2 and 3 on,
-;; and the shadow register.
+;; and the shadow register. ROM 00 leaves annunciators 0 and 1 and the shadow register as they are.
 .proc ResetTextState
     lda #MODE_INACTIVE
     sta EightyColumns::Mode
+.if ROM_VERSION != 0
     lda Annunciator0Off
     lda Annunciator1Off
+.endif
     lda Annunciator2On
     lda Annunciator3On
 .if ROM_VERSION = 3
     jsr ShadowTextPage2
     lda #RESET_SHADOW
     tsb ShadowRegister
-.else
+.elseif ROM_VERSION = 1
     lda #RESET_SHADOW
     sta ShadowRegister
 .endif

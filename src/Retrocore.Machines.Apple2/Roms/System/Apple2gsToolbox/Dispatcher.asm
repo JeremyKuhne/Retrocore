@@ -31,11 +31,17 @@ ToolboxEntries:
     sta SystemTools
     lda #FIRMWARE_BANK >> 16
     sta SystemTools + 2
+.if ROM_VERSION = 0
+    lda #EmptyWorkAreas
+    sta SystemWorkAreas
+    lda #FIRMWARE_BANK >> 16
+.endif
     sta SystemWorkAreas + 2
     lda #NoUserTools
     sta UserTools
     lda #FIRMWARE_BANK >> 16
     sta UserTools + 2
+.if ROM_VERSION != 0
     ldx #RETURN_VECTORS_SIZE - 2
 
     ;; Copies the code of <ToBusyStrip> and <ToStrip>.
@@ -45,6 +51,7 @@ ToolboxEntries:
     dex
     dex
     bpl CopyReturn
+.endif
 .if ROM_VERSION = 3
     lda FIRMWARE_BANK + PatchVector
     sta ToolPatchVector
@@ -54,9 +61,11 @@ ToolboxEntries:
 .endif
     ldx #TOOL_TL_BOOT_INIT
     jsl ToolDispatcher
+.if ROM_VERSION != 0
     bcs Return
     jsl RomToolsVector
     clc
+.endif
 
     ;; Returns with carry.
     Return:
@@ -76,6 +85,7 @@ DispatcherVectors:
     jml FIRMWARE_BANK + DispatchUserTool
     jml FIRMWARE_BANK + DispatchUserToolFromGlue
 
+.if ROM_VERSION != 0
 ;; What <ToBusyStrip> and <ToStrip> get at the start: the second has the jump alone.
 ReturnVectors:
     jsl DecrementBusyVector
@@ -89,6 +99,8 @@ PatchVector:
     jml ToolReturnWithError
 .endif
 
+.endif
+
 ;; Goes to a function of a user's tool set, from code that was called with a jsl itself: a second return address is on
 ;; the stack already.
 ;; In: X = the function's number in the high byte, the tool set's in the low byte
@@ -98,7 +110,14 @@ PatchVector:
     ; A byte for the bank of the function's address. The function gets only the caller's address.
     phb
 .else
+.if ROM_VERSION = 0
+    clc
+    xce
     rep #%00110000
+    bcs Refuse
+.else
+    rep #%00110000
+.endif
     tsc
     sec
     sbc #DISPATCH_FRAME - 3
@@ -107,6 +126,12 @@ PatchVector:
     tcd
 .endif
     bra DispatchUserTool::LoadTables
+.if ROM_VERSION = 0
+
+    ;; It was called in emulation mode.
+    Refuse:
+    jmp RefuseEmulation
+.endif
 .endproc
 
 ;; Goes to a function of a user's tool set.
@@ -121,7 +146,14 @@ PatchVector:
     pea (FIRMWARE_BANK + DispatchTool::Return - 1) >> 8
     pea ((DispatchTool::Return - 1) & $FF) << 8
 .else
+.if ROM_VERSION = 0
+    clc
+    xce
     rep #%00110000
+    bcs Refuse
+.else
+    rep #%00110000
+.endif
     tsc
     sec
     sbc #DISPATCH_FRAME
@@ -159,7 +191,15 @@ PatchVector:
     lda UserWorkAreas + 2
     sta DispatchTool::WorkArea + 2
 .endif
+.if ROM_VERSION = 0
+    jmp DispatchTool::FindFunction
+
+    ;; It was called in emulation mode.
+    Refuse:
+    jmp RefuseEmulation
+.else
     bra DispatchTool::FindFunction
+.endif
 .endproc
 
 ;; Goes to a function of a system tool set, from code that was called with a jsl itself: a second return address is on
@@ -171,7 +211,14 @@ PatchVector:
     ; A byte for the bank of the function's address. The function gets only the caller's address.
     phb
 .else
+.if ROM_VERSION = 0
+    clc
+    xce
     rep #%00110000
+    bcs Refuse
+.else
+    rep #%00110000
+.endif
     tsc
     sec
     sbc #DISPATCH_FRAME - 3
@@ -180,6 +227,12 @@ PatchVector:
     tcd
 .endif
     bra DispatchTool::LoadTables
+.if ROM_VERSION = 0
+
+    ;; It was called in emulation mode.
+    Refuse:
+    jmp RefuseEmulation
+.endif
 .endproc
 
 ;; Goes to a function of a system tool set. The function gets two return addresses on the stack,
@@ -205,7 +258,14 @@ PatchVector:
     ;; The address of <Return>, less one, for the rtl of the function. The entries for glue do not have it.
     ReturnAddress = $08
 
+.if ROM_VERSION = 0
+    clc
+    xce
     rep #%00110000
+    bcs Refuse
+.else
+    rep #%00110000
+.endif
     tsc
     sec
     sbc #DISPATCH_FRAME
@@ -292,6 +352,12 @@ PatchVector:
     pla
     ply
     rtl
+.if ROM_VERSION = 0
+
+    ;; It was called in emulation mode.
+    Refuse:
+    jmp RefuseEmulation
+.endif
 
     ;; There is no such tool set.
     NoToolSet:
@@ -317,3 +383,15 @@ PatchVector:
     Return:
     rtl
 .endproc
+.if ROM_VERSION = 0
+
+;; Returns from a call that a program made in emulation mode, with an error. The parameters stay on the stack.
+;; Out: A = $FFFF, carry = set, E = 1
+.proc RefuseEmulation
+    lda #$FFFF
+    sec
+    xce
+    sec
+    rtl
+.endproc
+.endif

@@ -14,8 +14,8 @@
     rtl
 .endproc
 
-;; Resets the devices (function $A3): the serial ports' clock, the firmware's memory, the settings and the ADB
-;; microcontroller.
+;; Resets the devices (function $A3, or $91 in ROM 00): the serial ports' clock, the firmware's memory, the settings and
+;; the ADB microcontroller.
 ;;
 ;; When <SoftEntryVector> is valid, the machine was running: the slots stay as they are but for slot 3, and the Tool
 ;; Locator is reset. Otherwise the machine is starting, and the slots follow the settings too.
@@ -69,7 +69,9 @@
     dex
     bpl KeepVector
     jsr ResetAdb
+.if ROM_VERSION != 0
     jsr ResetAdb
+.endif
     ldx #0
 
     ;; Pulls a byte of them.
@@ -159,12 +161,14 @@
     php
     sei
 
+.if ROM_VERSION != 0
     ; The slots' ROMs, and ROM in the language card's area.
     lda StateRegister
     pha
     and #<~STATE_INTERNAL_ROM
     ora #STATE_LANGUAGE_CARD_ROM
     sta StateRegister
+.endif
     php
     jsr ApplyMost
     plp
@@ -174,8 +178,10 @@
     ;; Sets the speed register, and the slots as <SlotRomSettings> has them.
     KeepSlots:
     jsr RestoreSlotsAndSpeed
+.if ROM_VERSION != 0
     pla
     sta StateRegister
+.endif
     plp
     clc
     rtl
@@ -308,7 +314,9 @@
     ; Bit 0 of the monochrome setting goes to bit 7 of its register, and to the bit of double hi-res.
     lda #VIDEO_DOUBLE_HI_RES_MONO
     trb VideoMode
+.if ROM_VERSION != 0
     clc
+.endif
     lda a:SettingMonochrome
     ror a
     ror a

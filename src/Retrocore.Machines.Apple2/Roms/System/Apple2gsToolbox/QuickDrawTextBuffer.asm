@@ -6,7 +6,11 @@
 .proc StartTextBuffer
     ldx TextBufferHandle + 2
     lda TextBufferHandle
+.if ROM_VERSION = 0
+    jsr LockHandle
+.else
     jsr ReadHandle
+.endif
     stx BufferData + 2
     sta BufferData
     lda TextBufferWords
@@ -19,8 +23,12 @@
     sta Work
 
     ; The buffer has room for characters that reach to the left.
+.if ROM_VERSION = 0
+    FindReach
+.else
     ldx #QUICKDRAW_PAGE_2
     lda <TextReach,x
+.endif
     clc
     adc #32
     and #$FFF0
@@ -169,6 +177,11 @@
 
     ;; Returns.
     Done:
+.if ROM_VERSION = 0
+    lda TextBufferHandle
+    ldx TextBufferHandle + 2
+    jsr UnlockHandle
+.endif
     rtl
 .endproc
 
@@ -203,7 +216,8 @@
     rtl
 .endproc
 
-;; Makes the text bold: turns on the pixel right of each pixel, through <EmboldenTextVector>.
+;; Makes the text bold: turns on the pixel right of each pixel, through <EmboldenTextVector>. A bug of Apple's in ROM
+;; 00: in a line of more than one word, the pixel right of the last one is lost when it is in the next word.
 .proc EmboldenText
     lda InkRight
     cmp InkLeft
@@ -212,10 +226,16 @@
 
     ;; The text becomes a pixel wider.
     HasInk:
+.if ROM_VERSION = 0
+    lda BoundsOnly
+    beq HasImage
+    brl MoveRight
+.else
     inc InkRight
     lda BoundsOnly
     beq HasImage
     rtl
+.endif
 
     ;; The first word, and the bytes to the last one.
     HasImage:
@@ -323,6 +343,18 @@
     xba
     ora (BufferLine)
     sta (BufferLine)
+.if ROM_VERSION = 0
+    bcc OneWordDone
+
+    ; The last pixel moved into the next word.
+    lda #$0080
+    ldy #2
+    ora (BufferLine),y
+    sta (BufferLine),y
+
+    ;; The next line.
+    OneWordDone:
+.endif
     dec LinesLeft
     beq Done
     lda BufferLine
@@ -342,6 +374,12 @@
     ;; Has all lines.
     Done:
     plb
+.if ROM_VERSION = 0
+
+    ;; The text became a pixel wider.
+    MoveRight:
+    inc InkRight
+.endif
     rtl
 .endproc
 
@@ -383,7 +421,11 @@
     bpl HasInk
     lda TextPlace
     cmp TextStart
+.if ROM_VERSION = 0
+    bpl NoInk
+.else
     bne NoInk
+.endif
     rtl
 
     ;; The text has no pixels, only spaces.
@@ -486,7 +528,9 @@
 
     ;; From the last word to the first.
     ManyWords:
+.if ROM_VERSION != 0
     sta RowSpan
+.endif
     tay
     lda (BufferLine),y
     xba
@@ -561,7 +605,9 @@
 
     ;; The line has one word.
     OneWord:
+.if ROM_VERSION != 0
     sta RowSpan
+.endif
     lda [LineBelow]
     and SecondLine
     ora [BaseLine]
@@ -583,6 +629,10 @@
 
     ;; Cuts the underline at its ends.
     CutEnds:
+.if ROM_VERSION = 0
+
+    ; This ROM leaves them, to the ends of their words.
+.else
     lda InkLeft
     and #15
     asl a
@@ -598,6 +648,7 @@
     ldy RowSpan
     and (BufferLine),y
     sta (BufferLine),y
+.endif
     plb
     rtl
 .endproc
@@ -946,7 +997,11 @@
     Clear:
     ldx TextBufferHandle + 2
     lda TextBufferHandle
+.if ROM_VERSION = 0
+    jsr LockHandle
+.else
     jsr ReadHandle
+.endif
     stx BufferData + 2
     sta BufferData
 .if ROM_VERSION = 3
@@ -961,6 +1016,11 @@
     lda TextBufferLines
     sta FontHeight
     jsl ClearTextBufferVector
+.if ROM_VERSION = 0
+    ldx TextBufferHandle + 2
+    lda TextBufferHandle
+    jsr UnlockHandle
+.endif
     clc
     lda #0
     rtl
@@ -996,7 +1056,11 @@
     sta <TextBufferForced,x
     ldx TextBufferHandle + 2
     lda TextBufferHandle
+.if ROM_VERSION = 0
+    jsr LockHandle
+.else
     jsr ReadHandle
+.endif
     stx BufferData + 2
     sta BufferData
 .if ROM_VERSION = 3
@@ -1011,6 +1075,11 @@
     lda TextBufferLines
     sta FontHeight
     jsl ClearTextBufferVector
+.if ROM_VERSION = 0
+    ldx TextBufferHandle + 2
+    lda TextBufferHandle
+    jsr UnlockHandle
+.endif
     clc
     lda #0
     rtl

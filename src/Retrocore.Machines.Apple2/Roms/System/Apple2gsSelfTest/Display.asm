@@ -153,6 +153,17 @@
     rts
 .endproc
 
+.if ROM_VERSION = 0
+;; Makes the data bank the ROM's.
+;; Keeps: A, X, Y
+.proc SetRomBank
+    pea FIRMWARE_BANK >> 16 << 8 | FIRMWARE_BANK >> 16
+    plb
+    plb
+    rts
+.endproc
+.endif
+
 ;; A fatal error of the system comes here while the self-test runs: it counts as the test's failure, with <TestDetail2>
 ;; = 1.
 .proc FailOnSystemDeath

@@ -35,6 +35,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media recover <image> <number> [name]` | Puts one of those back |
 | `media compare <image> <other image>` | Lists what differs between two images; see [Comparing two images](#comparing-two-images) |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
+| `media sectors <image>` | Lists the disk's sectors, and what is wrong with any; see [Sectors](#sectors) |
+| `media read <image> <sector> [output]` | Shows a sector in hex, or copies it to a file |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a hard disk's blocks, a SCSI one's with its
 partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in
@@ -78,6 +80,8 @@ Copied maze.bin, 300 bytes, to MAZE.
 
 | Command | Does |
 | --- | --- |
+| `media write <image> <sector> <file>` | Writes a file's bytes in a [sector](#sectors) |
+| `media format <image> [kind] [name]` | Makes an [empty disk](#formatting-a-disk) of an image |
 | `media put <image> <file> [name]` | Copies a file onto the image |
 | `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
@@ -85,7 +89,9 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 | `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST or Macintosh HFS volume |
 
-They change the files of these systems, and take `--volume` as `ls` does:
+[Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
+
+The others change the files of these systems, and take `--volume` as `ls` does:
 
 | System | Images |
 | --- | --- |
@@ -94,7 +100,8 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
-| Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
+| Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Adam EOS, on 160K disks and Data Packs | DSK, DDP |
@@ -148,7 +155,7 @@ to a new file.
   in the copies that `get` makes; and else it is `SEQ` when all of it is text, or `PRG`. A program's address is the
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
-  followed, so the map shows them in use by no file.
+  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files.
 - On an Acorn disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a period
   before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its extension
   first. There are no types. The address and the execution address, which is the same unless something says otherwise,
@@ -282,6 +289,32 @@ In the [media window](#the-media-window) **Map** shows the tape's files along it
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
 **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
+## Sectors
+
+```text
+> retrocore media sectors work.woz
+WOZ, 560 sectors, 143,360 bytes
+Tracks 0 to 34: sectors 0 to 15 of 256 bytes
+
+> retrocore media read work.woz 17/0 vtoc.bin
+Copied track 17, sector 0, 256 bytes, to vtoc.bin.
+
+> retrocore media write work.woz 17/0 vtoc.bin
+Wrote vtoc.bin, 256 bytes, to track 17, sector 0.
+```
+
+These work on every disk whose sectors read, whatever file system it has, or none. A sector is given as `track/sector`,
+as `track/side/sector` on a format that keeps the sides apart, or as one number on a disk of blocks. The numbers are
+the disk's own, so an Atari ST's sectors start at 1. `sectors` shows how each disk's are given, tracks that are alike on
+one line, and lists the sectors that did not read whole. A track with no sector that reads is left
+out. Where a track has two sectors of one number, the second is `17/0#2`.
+
+`write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
+Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
+and one that a D64's or D71's error codes mark damaged is good again.
+
+ATX, Teledisk, A2R and STX images, and WOZ images with 13 sectors a track, are only read.
+
 ## A new image
 
 ```text
@@ -309,6 +342,8 @@ format. `media new` alone lists the kinds:
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
+| `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
+| `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
@@ -342,6 +377,30 @@ format. `media new` alone lists the kinds:
   hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
   with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
+
+Four more kinds have no file system, for a machine to format as it would a disk from the box:
+
+| Kind | Disk | Images |
+| --- | --- | --- |
+| `blank-apple2` | An unformatted 5.25-inch disk for an Apple II | WOZ |
+| `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64, or G71 for two sides |
+| `blank-floppy` | An unformatted disk for the machines that take DMK, such as the TRS-80s | DMK |
+| `blank-blocks` | Blocks of zeros: a hard disk of 20,480K, or `--size` from 400K to 262,144K | HDA, HDV, IMG, PO, 2MG |
+
+### Formatting a disk
+
+```text
+> retrocore media format blank.woz dos33
+Formatted blank.woz. The image it was is kept as its backup.
+WOZ
+  Volume 1: DOS 3.3 "254", 496 of 560 sectors free
+```
+
+`media format <image> [kind] [name]` makes an empty disk of an image, whose format and size stay. Without a kind it is
+the system that the disk has, and without a name the volume keeps its own, when a new disk of the kind takes it. An
+unformatted disk needs the kind. The kinds are those of a new image whose format and size fit, and one that does not fit
+is refused with a list of those that do. `--system` copies a system as it does to a new image. A locked image is not
+formatted.
 
 ## Another format
 
@@ -411,6 +470,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
+- **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
+  one of it, as one change to undo until you save.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
@@ -524,6 +585,10 @@ change to undo, exactly as typed: nothing checks that the disk still makes sense
 without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
 mend.
 
+**Sectors** beside it shows the disk's own [sectors](#sectors) instead, on every disk, also one with no file system that
+reads or none at all: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
+not read whole has the red line. Enter edits one as in the map, on the formats that are written.
+
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
 
@@ -576,7 +641,8 @@ What deleting leaves differs, so this works on:
   name before it was deleted can come back with the end of the longer one after it.
 - **LDOS, TRSDOS 6, LS-DOS, TRSDOS 2 and NEWDOS/80**, but for a file in more than four pieces.
 - **Commodore disks.** The file's type is lost, so it comes back as `SEQ` when all of it is text and else as `PRG`,
-  with a doubt that says so. A relative file comes back as one, with its side sectors.
+  with a doubt that says so. A relative file comes back as one, with its side sectors. A 2040's own DOS 1 clears where
+  the file started too, so only one that Retrocore deleted comes back.
 - **Atari disks**, but for DOS 1's.
 - **Adam disks and Data Packs**, and **TI-99/4A disks.** A file comes back whole, with its type and lock.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
@@ -645,7 +711,8 @@ only first   NOTES  T, 600 bytes.
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R |
-| Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
+| Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
@@ -749,7 +816,7 @@ systems:
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
-| Commodore DOS 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
+| Commodore DOS 1 and 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |
@@ -799,7 +866,8 @@ listing does not have.
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
 `IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
-each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+each change gives a new image, and leaves the old one as it was. `RawDisk` is a disk's sectors without its files,
+`NewImage` makes images, and `ImageFormatter` formats them. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
 `MediaSearch`. For changes it has `ImageEdit`, an image with its steps to undo and its save; `VolumeEditor`, which makes
 several changes one step; and `VolumeImport`, which copies files in. The commands and the window share these. What comes

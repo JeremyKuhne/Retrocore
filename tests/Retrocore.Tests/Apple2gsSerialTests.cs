@@ -5,6 +5,7 @@
 using System.Text;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -57,5 +58,22 @@ public class Apple2gsSerialTests
         modem.Sender.Send("PRINT 22/7\r"u8);
         machine.RunUntil("3.14285714");
         Sent(modem).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Applesoft prints on an ImageWriter II at port 1, in a color and a quality that the program picks.
+    /// </summary>
+    [TestMethod]
+    public void ApplesoftPrintsOnAnImageWriter()
+    {
+        Apple2gsMachine machine = Applesoft(Apple2gsRomVersion.Rom01);
+        ImageWriter printer = new((long)Math.Round(Apple2gsClock.Rate.Hertz), ImageWriterModel.ImageWriter2);
+        machine.ConnectPrinter(printer);
+        machine.Type("10 PR#1:PRINT CHR$(27)\"M\"CHR$(27)\"K4ORANGE\":PR#0\rRUN\r");
+        machine.Run(seconds: 2);
+        PrintedText[] text = [.. printer.LoadedSheets[0]?.Text ?? []];
+        string.Concat(text.Select(mark => mark.Character)).Should().Be("ORANGE");
+        text.Should().AllSatisfy(mark => mark.Ink.Should().Be(PrinterInk.Yellow | PrinterInk.Magenta));
+        machine.Bus.MegaII.PrinterPort.Device.Held.IsEmpty.Should().BeTrue("the printer has what the port sent");
     }
 }

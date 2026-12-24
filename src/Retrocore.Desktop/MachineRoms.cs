@@ -8,12 +8,12 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari STE and Mega STE and
+///  The machines whose ROMs the SDK can't build, and whether a folder has them: the Atari Mega STE and
 ///  the TI-99/4 (docs/AtariST.md and docs/Ti99.md).
 /// </summary>
 internal static class MachineRoms
 {
-    private static readonly string[] s_unbuilt = ["atariste", "megaste", "ti99-4"];
+    private static readonly string[] s_unbuilt = ["megaste", "ti99-4"];
 
     /// <summary>
     ///  Gets whether a machine's ROMs are ones the SDK can't build.
@@ -51,10 +51,9 @@ internal static class MachineRoms
     ///  Gets the ROM files a machine needs, for a sentence that asks for their folder.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <returns>The files, such as <c>MAME's ste set, unzipped</c>.</returns>
+    /// <returns>The files, such as <c>MAME's megaste set, unzipped</c>.</returns>
     internal static string Needed(CatalogMachine machine) => machine.Id switch
     {
-        "atariste" => "MAME's ste set, unzipped",
         "megaste" => "MAME's megaste set, unzipped",
         _ => "MAME's ti99_4 set, unzipped",
     };

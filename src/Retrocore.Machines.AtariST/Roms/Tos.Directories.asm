@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S DIRECTORIES
+;; TOS: GEMDOS'S DIRECTORIES
 ;;
 ;; The records of directories (<Directory>), the way from a path to a directory, and the calls that work on directories.
 ;; Tos.asm describes the system as a whole.

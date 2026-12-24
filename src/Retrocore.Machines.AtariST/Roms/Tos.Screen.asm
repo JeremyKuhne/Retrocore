@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE TEXT SCREEN
+;; TOS: THE TEXT SCREEN
 ;;
 ;; The characters that the BIOS writes to the screen, with the VT52's control characters and escape sequences, and the
 ;; VDI's escape functions for the same. A4 has the address of <TextFlags> in all of it, and the variables around it are

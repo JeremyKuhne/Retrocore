@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S DATA
+;; TOS: THE DESKTOP'S DATA
 ;;
 ;; The short texts of the Desktop, the lists of its menu's lines, and the addresses for its choices by numbers. The
 ;; dialogs and most texts are in its resource, <DesktopResourceData>.

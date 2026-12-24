@@ -226,15 +226,15 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the keyboard's program, the boot ROM and TOS 1.04, whose sources also have TOS's system variables.
-    ///   For another TOS, it has only the names of those.
+    ///   The SDK has the keyboard's program, the boot ROM and TOS 1.04, 1.06 and 1.62, whose sources also have TOS's
+    ///   system variables. For another TOS, it has only the names of those.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         StSdkModules.AddKeyboard(debug, directory, Keyboard);
         if (_tos == BootRom && StSdkModules.AddBootRom(debug, directory, Peek)) { return; }
-        if (_tos == DefaultTos && StSdkModules.AddTos(debug, directory, Peek)) { return; }
+        if (StSdkModules.HasTos(_tos) && StSdkModules.AddTos(debug, directory, _tos, Peek)) { return; }
 
         string source = StSdkModules.SourcePath(directory, VariablesSource);
         if (!File.Exists(source)) { return; }

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: DRAWING WITHOUT THE BLITTER
+;; TOS: DRAWING WITHOUT THE BLITTER
 ;;
 ;; The processor's versions of what the blitter draws in Tos.Screen.asm, Tos.Lines.asm and Tos.Pixels.asm: the text
 ;; screen's characters, its scrolling and clearing, rows and rectangles with a pattern, vertical lines, and text a byte

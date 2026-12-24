@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: TREES OF OBJECTS
+;; TOS: TREES OF OBJECTS
 ;;
 ;; Trees of objects, <ScreenObject>: they are drawn, looked for and put in order here. The number of an object is its
 ;; place in its tree's memory, and object 0 is the root. An object's place is relative to that of the object that
@@ -244,7 +244,7 @@
     move.l #GemData + GemMemory::FIELD_TEMPLATE,-[a7]
     move.l #GemData + GemMemory::FIELD_TEXT,-[a7]
     move.w [FieldDetails + EditedText::ALIGN],-[a7]
-    CallGem FillTemplate
+    CallNear FillTemplate
     adda.l #$12,a7
 
     ; A letter of a box is drawn as a text in the middle, in the normal font.
@@ -330,7 +330,7 @@
     pea [a5]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem CallOwnDrawing
+    CallNear CallOwnDrawing
     adda.l #$10,a7
     move.w d0,[Frame::STATE,a6]
     bra TestIfLabel
@@ -432,7 +432,7 @@
     neg.w [Frame::BORDER,a6]
     TestShadow:
     btst #5,[Frame::STATE + 1,a6] ; <ObjectState::SHADOWED>
-    beq TestCheck
+    BranchOver beq, TestCheck
     tst.w [Frame::BORDER,a6]
     beq TestCheck
 
@@ -580,7 +580,7 @@
     pea [Frame::X,a6]
     move.w [Frame::PARENT,a6],-[a7]
     move.l d7,-[a7]
-    CallGem FindObjectPlace2
+    CallNear FindObjectPlace, FindObjectPlace2
     adda.l #$E,a7
     bra DrawThem
     AtRoot:
@@ -646,7 +646,7 @@
     pea [Frame::PARENT_AREA,a6]
     move.w [Frame::PARENT,a6],-[a7]
     move.l d7,-[a7]
-    CallGem GetObjectArea
+    CallNear GetObjectArea
     adda.w #14,a7
     StartLooking:
     clr.l [Frame::IS_DONE,a6]
@@ -655,7 +655,7 @@
     move.l a5,[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem GetObjectPlace
+    CallNear GetObjectPlace
     addq.l #6,a7
     move.w [Frame::PARENT_AREA,a6],d0
     add.w d0,[a5]
@@ -708,7 +708,7 @@
     move.w d6,[a7]
     move.w [Frame::FOUND,a6],-[a7]
     move.l d7,-[a7]
-    CallGem FindObjectBefore
+    CallNear FindObjectBefore
     addq.l #6,a7
     move.w d0,d6
     cmp.w #-1,d6
@@ -840,7 +840,7 @@
     move.w d6,[a7]
     move.w d5,-[a7]
     move.l d7,-[a7]
-    CallGem FindObjectBefore
+    CallNear FindObjectBefore
     addq.l #6,a7
     move.w d0,[Frame::BEFORE,a6]
     movea.l d7,a0
@@ -895,7 +895,7 @@
     TakeOut:
     move.w d6,[a7]
     move.l d7,-[a7]
-    CallGem RemoveObject2
+    CallNear RemoveObject, RemoveObject2
     addq.l #4,a7
     move.l d7,d4
     move.w d5,d0
@@ -1021,7 +1021,7 @@
     move.l a5,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem FindObjectPlace2
+    CallNear FindObjectPlace, FindObjectPlace2
     adda.l #$A,a7
     CallGem HideMouse
     tst.w [Frame::BORDER,a6]
@@ -1042,7 +1042,7 @@
     move.l a5,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem CallOwnDrawing
+    CallNear CallOwnDrawing
     adda.l #$10,a7
     clr.w [Frame::DRAWS,a6]
     bra TestIfDrawn
@@ -1082,7 +1082,7 @@
     move.l [a5],-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem DrawObject
+    CallNear DrawObject
     adda.w #10,a7
     ShowMouseAgain:
     CallGem ShowMouse
@@ -1137,7 +1137,7 @@
     move.l a5,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem FindObjectPlace2
+    CallNear FindObjectPlace, FindObjectPlace2
     adda.l #$A,a7
     movea.l d7,a0
     move.w d6,d1

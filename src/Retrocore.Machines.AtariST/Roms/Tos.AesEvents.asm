@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE AES'S PROCESSES WAIT FOR
+;; TOS: WHAT THE AES'S PROCESSES WAIT FOR
 ;;
 ;; What the AES's processes wait for. For each thing the process gets an <EventBlock>, with a bit of its own in
 ;; <ProcessRecord::USED_EVENTS>. The block is in the process's list and in that of the thing it waits for. When the
@@ -75,7 +75,7 @@
     move.l a5,[FinishedEvents]
     move.w #EventFlag::HAS_HAPPENED,[EventBlock::FLAGS,a5]
     move.l a5,[a7]
-    CallGem MarkEvent
+    CallNear MarkEvent
     ReturnGem SAVED_A5
 .endproc
 
@@ -306,7 +306,7 @@
     move.l [CurrentInput],[a7]
     addq.l #ProcessInput::KEY_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndKey:
     bra.w Return
@@ -353,7 +353,7 @@
     move.l [CurrentInput],[a7]
     addq.l #ProcessInput::MOVE_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndPlace:
     bra.w Return
@@ -390,7 +390,7 @@
     move.l [CurrentInput],[a7]
     addi.l #ProcessInput::BUTTON_EVENTS,[a7]
     move.l a5,-[a7]
-    CallGem AddEvent
+    CallNear AddEvent
     addq.l #4,a7
     EndButton:
     bra Return
@@ -551,7 +551,7 @@
     DropIt:
     move.l [a5],[a4]
     move.l a5,[a7]
-    CallGem DropEvent
+    CallNear DropEvent
     move.w [EventBlock::MASK,a5],d0
     not.w d0
     movea.l [CurrentProcess],a1

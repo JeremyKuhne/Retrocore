@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: GEMDOS'S FILES AND HANDLES
+;; TOS: GEMDOS'S FILES AND HANDLES
 ;;
 ;; The records of open files (<OpenFile>), the calls that make, open, read, write, rename and delete files, and the
 ;; handles. Tos.asm describes the system as a whole.

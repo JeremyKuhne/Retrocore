@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VISIBLE PARTS OF WINDOWS
+;; TOS: THE VISIBLE PARTS OF WINDOWS
 ;;
 ;; Which parts of the windows can be seen: each window has a list of rectangles, <VisiblePiece>, that together are what
 ;; no higher window covers. <ChangeWindow> has them made anew, from the lowest window up. A new window gets a single
@@ -39,7 +39,7 @@
     movem.l d7/a3-a5,-[a7]
     movea.l [Frame::COVERING,a6],a5
     movea.l [Frame::COVERED,a6],a4
-    CallGem TakePiece
+    CallNearest TakePiece
     movea.l d0,a3
     move.l a4,[a3]
     move.w [VisiblePiece::AREA,a4],[VisiblePiece::AREA,a3]
@@ -203,7 +203,7 @@
     move.l a4,[a7]
     move.l a5,-[a7]
     move.w d7,-[a7]
-    CallGem MakePiece
+    CallNear MakePiece
     addq.l #6,a7
     move.l d0,[a3]
     movea.l d0,a3
@@ -252,7 +252,7 @@
     move.l a3,[a7]
     move.l a4,-[a7]
     move.l [Frame::COVERING,a6],-[a7]
-    CallGem SplitPiece
+    CallNear SplitPiece
     addq.l #8,a7
     movea.l d0,a3
     move.l a3,d0
@@ -320,9 +320,9 @@
     move.w [Frame::WINDOW,a6],-[a7]
     clr.w -[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem VisitObjects2
+    CallGem VisitObjects, VisitObjects2
     adda.w #16,a7
-    CallGem TakePiece
+    CallNear TakePiece
     movea.l d0,a4
     clr.l [a4]
     pea [VisiblePiece::AREA,a4]

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: MACROS FOR THE RESOURCES
+;; TOS: MACROS FOR THE RESOURCES
 ;;
 ;; The records of a resource (<ResourceHeader>), for Tos.AesDialogTrees.asm and Tos.DesktopDialogTrees.asm. Tos.asm
 ;; describes the system as a whole.

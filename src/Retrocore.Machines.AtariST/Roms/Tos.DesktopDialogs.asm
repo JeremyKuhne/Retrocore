@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE DESKTOP'S DIALOGS
+;; TOS: THE DESKTOP'S DIALOGS
 ;;
 ;; What is known of files and disks, the installation of drives and programs, and the preferences. The dialogs are trees
 ;; of the Desktop's resource, <DesktopDialog>. Tos.asm describes the system as a whole.
@@ -75,7 +75,7 @@
     DoPutTwoDigits:
     move.l a5,[a7]
     move.w d5,-[a7]
-    CallGem PutTwoDigits
+    CallNear PutTwoDigits
     addq.l #2,a7
     pea [2,a5]
     move.w d7,d0
@@ -83,7 +83,7 @@
     lsr.w #5,d0
     move.w d0,-[a7]
     andi.w #$3F,[a7]
-    CallGem PutTwoDigits
+    CallNear PutTwoDigits
     addq.l #6,a7
     pea [4,a5]
     tst.w d6
@@ -98,7 +98,8 @@
     ReturnGem SAVED_D5 | SAVED_D6 | SAVED_D7 | SAVED_A5
 .endproc
 
-;; Writes a file's date as six digits: the month, the day, and the year without its century.
+;; Writes a file's date as six digits: the month, the day, and the year without its century. The British edition has the
+;; day before the month.
 .proc PutDate
     .enum Frame
         DATE = 8
@@ -109,16 +110,28 @@
     movem.l d7/a5,-[a7]
     movea.l [Frame::TEXT,a6],a5
     move.l a5,[a7]
+    .if VERSION_COUNTRY = COUNTRY_BRITAIN
+    move.w [Frame::DATE,a6],-[a7]
+    andi.w #$1F,[a7]
+    CallNear PutTwoDigits
+    addq.l #2,a7
+    pea [2,a5]
     move.w [Frame::DATE,a6],d0
     and.w #$1E0,d0
     lsr.w #5,d0
     move.w d0,-[a7]
-    CallGem PutTwoDigits
+    .else
+    move.w [Frame::DATE,a6],d0
+    and.w #$1E0,d0
+    lsr.w #5,d0
+    move.w d0,-[a7]
+    CallNear PutTwoDigits
     addq.l #2,a7
     pea [2,a5]
     move.w [Frame::DATE,a6],-[a7]
     andi.w #$1F,[a7]
-    CallGem PutTwoDigits
+    .endif
+    CallNear PutTwoDigits
     addq.l #6,a7
 
     ; The year is counted from 1980.
@@ -134,7 +147,7 @@
     divu #$64,d0
     swap d0
     move.w d0,-[a7]
-    CallGem PutTwoDigits
+    CallNear PutTwoDigits
     addq.l #6,a7
     ReturnGem SAVED_A5
 .endproc
@@ -283,7 +296,7 @@
     DoPutDate:
     pea [Frame::DATE_TEXT,a6]
     move.w [Frame::DATE,a6],-[a7]
-    CallGem PutDate
+    CallNear PutDate
     addq.l #6,a7
     lea [Frame::DATE_TEXT,a6],a3
     moveq #3,d6
@@ -308,7 +321,7 @@
     DoPutTime:
     pea [Frame::TIME_TEXT,a6]
     move.w [Frame::TIME,a6],-[a7]
-    CallGem PutTime
+    CallNear PutTime
     addq.l #6,a7
     lea [Frame::TIME_TEXT,a6],a3
     moveq #2,d6
@@ -368,7 +381,7 @@
     addq.l #8,a7
     move.l a6,[a7]
     addi.l #Frame::OLD_CLIP,[a7]
-    CallGem GetDrawingArea2
+    CallGem GetDrawingArea, GetDrawingArea2
     move.l a5,[a7]
     addi.l #DrawingRequest::CLIP,[a7]
     CallGem SetDrawingArea
@@ -392,11 +405,11 @@
     move.l [DesktopState],[a7]
     addi.l #DesktopData::TEXT,[a7]
     move.l [$1A,a5],-[a7]
-    CallGem WriteFileLine
+    CallNear WriteFileLine
     addq.l #4,a7
     move.w #1,[a7]
     move.l #1 << 16 | 1,-[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
     move.l [DesktopState],[a7]
     addi.l #DesktopData::TEXT,[a7]
@@ -407,12 +420,12 @@
     move.w [Frame::COUNT,a6],[a7]
     move.l [$A,a5],-[a7]
     move.w #3,-[a7]
-    CallGem DrawLettersAt2
+    CallGem DrawLettersAt, DrawLettersAt2
     addq.l #6,a7
     move.w #1,[a7]
     move.w #3,-[a7]
     clr.w -[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
     DoSetDrawingArea:
     move.l a6,[a7]
@@ -501,7 +514,7 @@
     link a6,#-4
     clr.w [a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem RunDialogBox
+    CallNear RunDialogBox
     addq.l #4,a7
     move.w [Frame::BUTTON,a6],d0
     muls #ScreenObject::SIZE,d0
@@ -558,14 +571,14 @@
     move.l [Frame::TREE,a6],-[a7]
     pea [Frame::FILES_TEXT,a6]
     pea [DesktopData::FILE_COUNT,a5]
-    CallGem PutIntoDialog
+    CallNearest PutIntoDialog
     adda.w #14,a7
     clr.w [a7]
     move.w [Frame::FOLDERS_OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
     pea [Frame::FOLDERS_TEXT,a6]
     pea [DesktopData::FOLDER_COUNT,a5]
-    CallGem PutIntoDialog
+    CallNearest PutIntoDialog
     adda.w #14,a7
     moveq #1,d0
     Return:
@@ -599,7 +612,7 @@
     move.l [Frame::TREE,a6],-[a7]
     CallGem SetDialogText
     addq.l #6,a7
-    bra Return
+    BranchOver bra, Return
 
     ; The text's length less its 0 is the width.
     DoFormatText:
@@ -661,7 +674,7 @@
     movea.l [Frame::SIZE,a6],a4
     pea [Frame::DATE_TEXT,a6]
     move.w [ListedFile::DATE,a5],-[a7]
-    CallGem PutDate
+    CallNear PutDate
     addq.l #6,a7
     pea [Frame::DATE_TEXT,a6]
     move.w [Frame::DATE_OBJECT,a6],-[a7]
@@ -670,7 +683,7 @@
     adda.w #10,a7
     pea [Frame::TIME_TEXT,a6]
     move.w [ListedFile::TIME,a5],-[a7]
-    CallGem PutTime
+    CallNear PutTime
     addq.l #6,a7
     pea [Frame::TIME_TEXT,a6]
     move.w [Frame::TIME_OBJECT,a6],-[a7]
@@ -682,7 +695,7 @@
     move.l [Frame::TREE,a6],-[a7]
     pea [Frame::SIZE_TEXT,a6]
     move.l a4,-[a7]
-    CallGem PutIntoDialog
+    CallNear PutIntoDialog
     adda.w #14,a7
     ReturnGem SAVED_A4 | SAVED_A5
 .endproc
@@ -781,7 +794,7 @@
     pea [DesktopData::SOURCE_PATH,a3]
     move.l #FileDialog::FILES << 16 | FileDialog::FOLDERS,-[a7]
     move.l d7,-[a7]
-    CallGem CountForDialog
+    CallNear CountForDialog
     adda.w #12,a7
     tst.w d0
     beq.w Return
@@ -801,19 +814,19 @@
     move.w #FileDialog::DATE,-[a7]
     move.l a5,-[a7]
     move.l d7,-[a7]
-    CallGem PutFileDetails
+    CallNear PutFileDetails
     adda.w #18,a7
     move.w #1,[a7]
     move.w #FileDialog::NAME,-[a7]
     move.l d7,-[a7]
     pea [Frame::FORM_NAME,a6]
     pea [ListedFile::NAME,a5]
-    CallGem PutIntoDialog
+    CallNear PutIntoDialog
     adda.w #14,a7
     clr.w d5
     clr.w [a7]
     move.l d7,-[a7]
-    CallGem RunDialogBox
+    CallNear RunDialogBox
     addq.l #4,a7
     cmp.w #FileDialog::OK,d0
     bne.w Answer
@@ -955,7 +968,7 @@
     pea [DesktopData::SOURCE_PATH,a5]
     move.l #DiskDialog::FILES << 16 | DiskDialog::FOLDERS,-[a7]
     move.l d7,-[a7]
-    CallGem CountForDialog
+    CallNear CountForDialog
     adda.w #12,a7
     tst.w d0
     beq.w Answer
@@ -967,7 +980,7 @@
     ext.w d0
     move.w d0,-[a7]
     addi.w #-$40,[a7]
-    CallGem MeasureDisk
+    CallNear MeasureDisk
     adda.w #10,a7
     clr.b [Frame::LABEL,a6]
     pea [Frame::LABEL,a6]
@@ -996,20 +1009,20 @@
     move.l d7,-[a7]
     pea [Frame::USED_TEXT,a6]
     pea [DesktopData::BYTE_COUNT,a5]
-    CallGem PutIntoDialog
+    CallNear PutIntoDialog
     adda.w #14,a7
     clr.w [a7]
     move.w #DiskDialog::FREE,-[a7]
     move.l d7,-[a7]
     pea [Frame::FREE_TEXT,a6]
     pea [Frame::FREE,a6]
-    CallGem PutIntoDialog
+    CallNear PutIntoDialog
     adda.w #14,a7
     clr.w [a7]
     CallGem ShowBusy
     move.w #DiskDialog::OK,[a7]
     move.l d7,-[a7]
-    CallGem RunDialogWithOneButton
+    CallNear RunDialogWithOneButton
     addq.l #4,a7
     Answer:
     moveq #1,d0
@@ -1023,7 +1036,8 @@
         LOCALS = -2
         UNUSED = -2
     .endenum
-    ; D4: the resolution. D5: the index. D6: the choice. D7: the tree.
+    ; D4: the resolution, or from TOS 1.62 on its object first. D5: the index, or from TOS 1.62 on the object. D6: the
+    ; choice. D7: the tree.
     link a6,#Frame::LOCALS
     movem.l d3-d7/a5,-[a7]
     movea.l [DesktopState],a5
@@ -1072,17 +1086,65 @@
     move.w d0,[a1]
 
     ; The resolutions: on a monochrome monitor only the high one can be chosen, and on another one only the two others.
+    .if TOS_VERSION >= $162
+    moveq #PreferencesDialog::LOW,d5
+    bra TestIndex
+    RepeatClearState:
+    movea.l d7,a0
+    move.w d5,d1
+    .else
     clr.w d5
     bra TestIndex
     RepeatClearState:
     movea.l d7,a0
     move.w d5,d1
     add.w #PreferencesDialog::LOW,d1
+    .endif
     muls #ScreenObject::SIZE,d1
     adda.l d1,a0
     adda.l #ScreenObject::STATE,a0
     clr.w [a0]
     addq.w #1,d5
+    .if TOS_VERSION >= $162
+    TestIndex:
+    cmp.w #PreferencesDialog::HIGH,d5
+    ble RepeatClearState
+    move.w [NextResolution],d0
+    bra ChooseResolution
+    IsLow:
+    moveq #PreferencesDialog::LOW,d4
+    bra RefuseHigh
+    IsMedium:
+    moveq #PreferencesDialog::MEDIUM,d4
+    RefuseHigh:
+    movea.l d7,a0
+    adda.l #PreferencesDialog::HIGH * ScreenObject::SIZE + ScreenObject::STATE,a0
+    move.w #8,[a0]
+    bra SetResolution
+    IsHigh:
+    moveq #PreferencesDialog::HIGH,d4
+    movea.l d7,a0
+    adda.l #PreferencesDialog::LOW * ScreenObject::SIZE + ScreenObject::STATE,a0
+    move.w #8,[a0]
+    movea.l d7,a0
+    adda.l #PreferencesDialog::MEDIUM * ScreenObject::SIZE + ScreenObject::STATE,a0
+    move.w #8,[a0]
+    bra SetResolution
+    ChooseResolution:
+    cmp.w #GemResolution::LOW,d0
+    beq IsLow
+    cmp.w #GemResolution::MEDIUM,d0
+    beq IsMedium
+    cmp.w #GemResolution::HIGH,d0
+    beq IsHigh
+    SetResolution:
+    movea.l d7,a0
+    move.w d4,d1
+    muls #ScreenObject::SIZE,d1
+    adda.l d1,a0
+    adda.l #ScreenObject::STATE,a0
+    move.w #1,[a0]
+    .else
     TestIndex:
     cmp.w #3,d5
     blt RepeatClearState
@@ -1112,9 +1174,10 @@
     adda.l d1,a0
     adda.l #ScreenObject::STATE,a0
     move.w #1,[a0]
+    .endif
     clr.w [a7]
     move.l d7,-[a7]
-    CallGem RunDialogBox
+    CallNear RunDialogBox
     addq.l #4,a7
     cmp.w #PreferencesDialog::OK,d0
     bne Answer
@@ -1148,12 +1211,18 @@
     move.w #3,[a7]
     move.w #PreferencesDialog::LOW,-[a7]
     move.l d7,-[a7]
-    CallGem FindSelected2
+    CallGem FindSelected, FindSelected2
     addq.l #6,a7
     move.w d0,d4
+    .if TOS_VERSION >= $162
+    addq.w #1,d4
+    move.w d4,[a7]
+    CallGem SetNextResolution
+    .else
     addq.w #2,d4
     move.w d4,[a7]
     CallGem SetNextResolution
+    .endif
     tst.w d0
     beq Answer
     moveq #1,d0
@@ -1601,7 +1670,7 @@
     move.w #3,[a7]
     move.w #ProgramDialog::GEM,-[a7]
     move.l d7,-[a7]
-    CallGem FindSelected2
+    CallGem FindSelected, FindSelected2
     addq.l #6,a7
     move.w d0,[Frame::CHOICE,a6]
 
@@ -1678,7 +1747,7 @@
     ; A new record instead of the general one, if something has changed.
     TestIsGeneral2:
     tst.w [Frame::IS_GENERAL,a6]
-    beq SetFlags
+    BranchOver beq, SetFlags
     move.w #1,[a7]
     CallGem TakeItemRecord
     movea.l d0,a4

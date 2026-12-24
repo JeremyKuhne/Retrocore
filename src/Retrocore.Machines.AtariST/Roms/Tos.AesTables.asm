@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S DATA
+;; TOS: THE AES'S DATA
 ;;
 ;; The short texts of the AES and the addresses for its choices by numbers. Behind them come those of the parts that
 ;; follow the AES's code: Tos.TypeFile.asm, Tos.FormatDisk.asm and Tos.GemSystem.asm.
@@ -164,7 +164,7 @@ GemRoutines:
     Long RunGemCall::Update ; 107
     Long RunGemCall::Calculate ; 108
     Long RunGemCall::Renew ; 109
-    Long RunGemCall::LoadResource ; 110
+    Long RunGemCall::LoadIt ; 110
     Long RunGemCall::FreeIt ; 111
     Long RunGemCall::FindPart ; 112
     Long RunGemCall::SetPart ; 113
@@ -179,7 +179,7 @@ GemRoutines:
     Long RunGemCall::GetText ; 122
     Long RunGemCall::PutText ; 123
     Long RunGemCall::FindFile ; 124
-    Long RunGemCall::FindVariable ; 125
+    Long RunGemCall::FindIt ; 125
     Long RunGemCall::Refuse ; 126
 
 ;; The time for a double click in milliseconds, for the speeds 0 to 4: words.
@@ -576,6 +576,7 @@ ViewerKeys:
     Long AskForMore::Stop
     Long AskForMore::TestUndo
 
+.if TOS_VERSION < $106
 ;; The end of a line.
 LineEnd:
     .byte RETURN, LINE_FEED, 0
@@ -583,6 +584,7 @@ LineEnd:
 ;; The end of a line.
 LineEnd2:
     .byte RETURN, LINE_FEED, 0
+.endif
 
 ;; The start of a line, for <DesktopText::MORE>.
 LineStart:

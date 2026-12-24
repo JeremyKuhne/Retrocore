@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
@@ -15,7 +16,7 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class StRoms
 {
-    private static readonly Lazy<byte[]> s_tos = new(() => StSdkModules.BuildTos(directory: null));
+    private static readonly ConcurrentDictionary<string, byte[]> s_tos = [];
     private static readonly Lazy<byte[]> s_keyboard = new(() => StSdkModules.BuildKeyboard(directory: null));
 
     /// <summary>
@@ -103,7 +104,7 @@ internal static class StRoms
     }
 
     /// <summary>
-    ///  Loads one of the ROMs: its dump, or without it the SDK's build of TOS 1.04 or the boot ROM, byte for byte the
+    ///  Loads one of the ROMs: its dump, or without it the SDK's build of TOS or the boot ROM, byte for byte the
     ///  same (<see cref="StTosSourceTests"/>, <see cref="StBootRomSourceTests"/>), or ends the test inconclusive.
     /// </summary>
     /// <param name="name">The file's name, with its set's folder.</param>
@@ -112,10 +113,15 @@ internal static class StRoms
         ? LoadDumpOrSkip(name)
         : name switch
         {
-            "st/tos104.bin" => (byte[])s_tos.Value.Clone(),
+            "st/tos104.bin" => Tos("1.04"),
+            "ste/tos106.bin" => Tos("1.06"),
+            "ste/tos162.bin" => Tos("1.62"),
             "st/tos099.bin" => StSdkModules.BuildBootRom(directory: null),
             _ => LoadDumpOrSkip(name)
         };
+
+    private static byte[] Tos(string version) =>
+        (byte[])s_tos.GetOrAdd(version, key => StSdkModules.BuildTos(directory: null, key)).Clone();
 
     /// <summary>
     ///  Loads one of the dumps, or ends the test inconclusive without it.

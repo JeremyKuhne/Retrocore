@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE PORTS
+;; TOS: THE PORTS
 ;;
 ;; The devices behind `Bconin`, `Bconout` and their like: the printer, the MIDI port, the keyboard and the serial port,
 ;; with the MFP's interrupts and timers. What comes in goes through queues (<SerialBuffer>). Tos.asm describes the
@@ -509,6 +509,7 @@
     rts
 .endproc
 
+.if TOS_VERSION < $106
 ;; Plays the bell's sound, unless <conterm> says no.
 .proc RingBell
     btst #BELL_BIT,[conterm,a5]
@@ -518,6 +519,7 @@
     Done:
     rts
 .endproc
+.endif
 
 ;; Starts the MFP with its timers, the serial port, the keyboard's and the MIDI port's lines, and all that belongs to
 ;; them.
@@ -1088,7 +1090,11 @@ Queues:
     Long Midi
 
 ;; The XBIOS call `Rsconf`: sets the serial port's speed, its flow control and the MFP's registers, but for negative
-;; arguments; for the flow control only -1 is one. A speed of -2 only asks for the speed.
+;; arguments; up to TOS 1.04, only -1 is one for the flow control. A speed of -2 only asks for the speed.
+;;
+;; For the flow control, both kinds at once make <XON> and <XOFF> alone. Up to TOS 1.04, RTS and CTS alone become none,
+;; a fault, so nothing can turn them on. From TOS 1.06 on they work, and negative values and those above 3
+;; change nothing.
 ;; Out: d0 = the MFP's registers before, from <MfpRegister::SERIAL_CONTROL> on, or the speed
 .proc SetSerialPort
     .enum Frame
@@ -1113,9 +1119,14 @@ Queues:
     lea [Mfp],a1
     movep.l [MfpRegister::SERIAL_CONTROL,a1],d7
 
-    ; The flow control: both kinds at once make XON and XOFF alone. RTS and CTS alone become none, a fault, so nothing
-    ; can turn them on.
+    ; The flow control.
     move.w [Frame::FLOW_CONTROL,a7],d0
+    .if TOS_VERSION >= $106
+    cmp.w #FLOW_XON | FLOW_RTS,d0
+    bhi FlowDone
+    bne HasFlow
+    moveq #FLOW_XON,d0
+    .else
     cmp.w #$FFFF,d0
     beq FlowDone
     move.b d0,[SerialPort::FLOW_CONTROL,a0]
@@ -1123,6 +1134,7 @@ Queues:
     and.b #~FLOW_RTS & $FF,d0
     beq HasFlow
     move.b #FLOW_XON,d0
+    .endif
     HasFlow:
     move.b d0,[SerialPort::FLOW_CONTROL,a0]
     FlowDone:

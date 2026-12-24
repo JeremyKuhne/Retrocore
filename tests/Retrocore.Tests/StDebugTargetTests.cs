@@ -325,7 +325,11 @@ public sealed class StDebugTargetTests
 
             Refuses("tos", "1.04", "The Atari STE's tos must be one of 1.06, 1.62, not 1.04.");
             Refuses("tos", "1.00", "TOS 1.00 is older than the Atari STE: tos must be 1.06 or 1.62.");
-            Refuses("tos", "1.06", "tos106.bin is missing; romDirectory needs MAME's ste set*");
+            StDebugTarget.Launch(Arguments("tos", "1.06"))
+                .Machine.Bus.Peek(0xE0_0003).Should().Be(0x06, "the SDK builds TOS 1.06");
+
+            File.Delete(Path.Join(folder, "ste", "tos162.bin"));
+            Refuses("roms", "dumps", "tos162.bin is missing; romDirectory needs MAME's ste set*");
 
             JsonObject Hold(int port) => target.Requests["retro/joystick"](
                 new() { ["port"] = port, ["up"] = true, ["fire"] = true });

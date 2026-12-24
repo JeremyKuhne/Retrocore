@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE PROGRAMS IN A CARTRIDGE
+;; TOS: THE PROGRAMS IN A CARTRIDGE
 ;;
 ;; The programs in a cartridge, <Application>. The Desktop shows them like the files of a disk, and the AES starts those
 ;; whose names end with `.ACC` as accessories.
@@ -76,8 +76,8 @@
     .endenum
     link a6,#-4
     move.l [Frame::MATCH,a6],[CartridgeMatch]
-    CallGem FindCartridgePrograms
-    CallGem FindNextCartridge
+    CallNear FindCartridgePrograms
+    CallNearest FindNextCartridge
     ReturnGem 0
 .endproc
 
@@ -87,7 +87,7 @@
 .proc FindNextCartridge
     link a6,#-4
     move.w #1,[a7]
-    CallGem NextCartridgeProgram
+    CallNear NextCartridgeProgram
     tst.l d0
     beq AtEnd
     moveq #1,d0
@@ -107,7 +107,7 @@
     ; D7: the count.
     link a6,#0
     movem.l d6-d7/a4-a5,-[a7]
-    CallGem FindCartridgePrograms
+    CallNear FindCartridgePrograms
     clr.w d7
     bra NextProgram
     TestName:
@@ -140,7 +140,7 @@
     bra Return
     NextProgram:
     clr.w [a7]
-    CallGem NextCartridgeProgram
+    CallNear NextCartridgeProgram
     movea.l d0,a4
     move.l a4,d0
     bne TestName
@@ -160,7 +160,7 @@
     .endenum
     link a6,#0
     movem.l d7/a4-a5,-[a7]
-    CallGem FindCartridgePrograms
+    CallNear FindCartridgePrograms
     bra NextProgram
     TestName:
     pea [Application::NAME,a4]
@@ -171,7 +171,7 @@
     bne RunIt
     NextProgram:
     clr.w [a7]
-    CallGem NextCartridgeProgram
+    CallNear NextCartridgeProgram
     movea.l d0,a4
     move.l a4,d0
     bne TestName
@@ -189,7 +189,7 @@
     CallGem RunProgramNow
     addq.l #6,a7
     move.l a5,[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     moveq #1,d0
     ReturnGem SAVED_A4 | SAVED_A5
 .endproc

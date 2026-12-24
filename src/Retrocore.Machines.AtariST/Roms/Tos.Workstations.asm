@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE VDI'S WORKSTATIONS
+;; TOS: THE VDI'S WORKSTATIONS
 ;;
 ;; What a new workstation starts with, and the opening and closing of those that share the screen with the first one.
 ;; Tos.asm describes the system as a whole.

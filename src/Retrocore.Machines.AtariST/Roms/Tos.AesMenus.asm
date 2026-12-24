@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: MENUS
+;; TOS: MENUS
 ;;
 ;; Menus. A menu's tree has the bar with the titles, <MenuTree>'s first part, and an object with the menus' boxes, of
 ;; which <OpenMenu> draws one. What is under it is kept in <MenuSave>.
@@ -20,7 +20,7 @@
     addq.l #2,[a7]
     move.w [Frame::OBJECT,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     addq.l #6,a7
     movea.l [Frame::PLACE,a6],a0
     move.w [Frame::LEAVES,a6],[a0]
@@ -110,7 +110,7 @@
     move.w #1,-[a7]
     move.w d7,-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem ChangeObjectState
+    CallNear ChangeObjectState
     adda.w #12,a7
     bra Return
     Skip:
@@ -136,7 +136,7 @@
     pea [Frame::AREA,a6]
     move.w [Frame::BOX,a6],-[a7]
     move.l [Frame::TREE,a6],-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     adda.w #10,a7
 
     ; The box's frame lies outside of it.
@@ -198,14 +198,14 @@
     move.w #1,-[a7]
     move.w d6,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
+    CallNear ChangeObjectState
     adda.w #12,a7
     tst.w d0
     beq Return
     move.w d5,[a7]
     move.l d7,-[a7]
     move.w #1,-[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     move.w #8,[a7]
     move.w d5,-[a7]
@@ -265,7 +265,7 @@
     ; that it is to enter one.
     move.w #1,[Frame::RESULT,a6]
     move.w [Frame::STAGE,a6],d0
-    bra ChooseStage
+    BranchOver bra, ChooseStage
 
     ; It waits for a title, or for the mouse to leave the bar.
     BetweenTitles:
@@ -276,7 +276,7 @@
     move.w #1,-[a7]
     pea [Frame::PLACE_2,a6]
     move.l d7,-[a7]
-    CallGem SetMousePlace
+    CallNear SetMousePlace
     adda.w #10,a7
     bra AwaitThem
     OnTitle:
@@ -292,7 +292,7 @@
     move.w d6,-[a7]
     pea [Frame::PLACE_2,a6]
     move.l d7,-[a7]
-    CallGem SetMousePlace
+    CallNear SetMousePlace
     adda.w #10,a7
     bra AwaitThem
     OnLine:
@@ -323,7 +323,7 @@
     move.w [Frame::OBJECT,a6],-[a7]
     pea [Frame::PLACE_1,a6]
     move.l d7,-[a7]
-    CallGem SetMousePlace
+    CallNear SetMousePlace
     adda.w #10,a7
     pea [Frame::ANSWERS,a6]
     clr.l -[a7]
@@ -411,33 +411,33 @@
     move.w d5,-[a7]
     move.w d3,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     clr.w [a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.w [Frame::OLD_TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     tst.w d0
     beq SelectTitle
     move.w d4,[a7]
     move.l d7,-[a7]
     clr.w -[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     SelectTitle:
     move.w #1,[a7]
     move.w [Frame::OLD_TITLE,a6],-[a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     tst.w d0
     beq SelectLine
     move.w [Frame::TITLE,a6],[a7]
     move.l d7,-[a7]
-    CallGem OpenMenu
+    CallNear OpenMenu
     addq.l #4,a7
     move.w d0,d6
     SelectLine:
@@ -445,7 +445,7 @@
     move.w d3,-[a7]
     move.w d5,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeSelected
+    CallNear ChangeSelected
     addq.l #8,a7
     TestIfOver:
     tst.w [Frame::IS_DONE,a6]
@@ -456,7 +456,7 @@
     move.w d6,[a7]
     move.l d7,-[a7]
     clr.w -[a7]
-    CallGem CopyUnderMenu
+    CallNear CopyUnderMenu
     addq.l #6,a7
     cmp.w #-1,d5
     beq DeselectTitle
@@ -467,7 +467,7 @@
     move.w #1,-[a7]
     move.w d5,-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
+    CallNear ChangeObjectState
     adda.w #12,a7
     tst.w d0
     beq DeselectTitle
@@ -484,7 +484,7 @@
     move.w #1,-[a7]
     move.w [Frame::TITLE,a6],-[a7]
     move.l d7,-[a7]
-    CallGem ChangeObjectState
+    CallNear ChangeObjectState
     adda.w #12,a7
     Return:
     clr.w [a7]
@@ -515,7 +515,7 @@
     move.l #MenuTitlesArea,[a7]
     move.w #2,-[a7]
     move.l d7,-[a7]
-    CallGem GetObjectArea2
+    CallGem GetObjectArea, GetObjectArea2
     addq.l #6,a7
     move.l #MenuArea,[a7]
     move.l #MenuTitlesArea,-[a7]
@@ -607,7 +607,7 @@
     move.w #1,[a7]
     move.w #1,-[a7]
     clr.w -[a7]
-    CallGem SetColors2
+    CallGem SetColors, SetColors2
     addq.l #4,a7
 
     ; A line across the screen ends the bar.
@@ -618,7 +618,7 @@
     move.w [BoxHeight],-[a7]
     subq.w #1,[a7]
     clr.w -[a7]
-    CallGem DrawStraightLine2
+    CallGem DrawStraightLine, DrawStraightLine2
     addq.l #6,a7
     bra WakeManager
     TakeAway:

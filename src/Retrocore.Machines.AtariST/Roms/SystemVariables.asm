@@ -228,3 +228,17 @@ longframe = $059E
 
 ;; The address of the cookie jar, the list of what the machine has, or zero when there is none: a long.
 p_cookies = $05A0
+
+;; The end of the TT's fast memory, from TOS 1.06 on, or zero when there is none: a long, right when <ramvalid> is
+;; $1357BD13.
+ramtop = $05A4
+
+;; $1357BD13 when <ramtop> is right: a long.
+ramvalid = $05A8
+
+;; The address of the routine that rings the bell, from TOS 1.06 on: a long. It may use D0 to D2 and A0 to A2.
+bell_hook = $05AC
+
+;; The address of the routine that makes the sound of a key, from TOS 1.06 on: a long. It gets the key's scan code in
+;; D0, and may use D0 to D2 and A0 to A2.
+kcl_hook = $05B0

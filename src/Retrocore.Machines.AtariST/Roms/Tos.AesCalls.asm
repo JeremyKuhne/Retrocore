@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE AES'S CALLS
+;; TOS: THE AES'S CALLS
 ;;
 ;; The AES's calls from programs, and the functions for programs (`appl_`) and events (`evnt_`). A call's arrays are
 ;; copied into the frame of <HandleGemCall>, and <RunGemCall> hands what they have to the function's routine.
@@ -566,7 +566,7 @@
     bls TestOwn
     cmpi.w #HIDE_POINTER,[a0]
     bne TestShow
-    CallGem HideMouse2
+    CallGem HideMouse, HideMouse2
     bra TakeItAgain
     TestShow:
     cmpi.w #SHOW_POINTER,[a0]
@@ -737,7 +737,7 @@
     bra.w Return
 
     ; 110, `rsrc_load`.
-    LoadResource:
+    LoadIt:
     movea.l [Frame::ADDRESSES,a6],a0
     move.l [a0],[a7]
     move.l d7,-[a7]
@@ -812,7 +812,7 @@
     move.l [a0],-[a7]
     CallGem GetDesktopText
     move.w d0,d6
-    bra Drop4
+    BranchOver bra, Drop4
 
     ; 123, `shel_put`.
     PutText:
@@ -834,7 +834,7 @@
     bra Drop4
 
     ; 125, `shel_envrn`.
-    FindVariable:
+    FindIt:
     movea.l [Frame::ADDRESSES,a6],a0
     move.l [4,a0],[a7]
     move.l [a0],-[a7]
@@ -936,7 +936,7 @@
     movea.l [Frame::ARGUMENTS,a6],a1
     move.l [0,a0,a1.l],-[a7]
     move.w [Frame::FUNCTION,a6],-[a7]
-    CallGem RunGemCall
+    CallNear RunGemCall
     adda.l #$12,a7
     move.w d0,[Frame::ANSWERS,a6]
     tst.w [Frame::ANSWER_COUNT,a6]
@@ -1071,7 +1071,7 @@
     addq.l #4,a7
     clr.l [a7]
     move.w #VDI_POINTER_ROUTINE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.l #PointerRoutine,[a7]
     CallGem GetSecondVdiAddress
@@ -1081,7 +1081,7 @@
     addq.l #4,a7
     clr.l [a7]
     move.w #VDI_MOVE_ROUTINE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     move.l #OldMoveRoutine,[a7]
     CallGem GetSecondVdiAddress
@@ -1101,7 +1101,7 @@
     cmp.w #1,d0
     beq PlayButton
     cmp.w #2,d0
-    beq PlayMove
+    BranchOver beq, PlayMove
     cmp.w #3,d0
     beq PlayKey
     MakeCall:
@@ -1123,7 +1123,7 @@
     CallGem SetFirstVdiAddress
     clr.l [a7]
     move.w #VDI_POINTER_ROUTINE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     clr.w [a7]
     move.l [OldMoveRoutine],-[a7]
@@ -1131,7 +1131,7 @@
     addq.l #4,a7
     clr.l [a7]
     move.w #VDI_MOVE_ROUTINE,-[a7]
-    CallGem CallVdi2
+    CallGem CallVdi, CallVdi2
     addq.l #2,a7
     clr.w [PlaysEvents]
     Return:
@@ -1280,7 +1280,7 @@
     link a6,#-4
     clr.l [a7]
     move.w #EventKind::KEY,-[a7]
-    CallGem AwaitOne
+    CallNearest AwaitOne
     addq.l #2,a7
     ReturnGem 0
 .endproc
@@ -1315,11 +1315,11 @@
     move.l d0,[Frame::WANTED,a6]
     move.l [Frame::WANTED,a6],[a7]
     move.w #EventKind::BUTTON,-[a7]
-    CallGem AwaitOne
+    CallNearest AwaitOne
     addq.l #2,a7
     move.w d0,[Frame::ANSWER,a6]
     move.l [Frame::ANSWERS,a6],[a7]
-    CallGem TellMouse
+    CallNear TellMouse
     move.w [Frame::ANSWER,a6],d0
     ReturnGem 0
 .endproc
@@ -1340,11 +1340,11 @@
     link a6,#Frame::LOCALS
     move.l [Frame::PLACE,a6],[a7]
     move.w #EventKind::PLACE,-[a7]
-    CallGem AwaitOne
+    CallNear AwaitOne
     addq.l #2,a7
     move.w d0,[Frame::ANSWER,a6]
     move.l [Frame::ANSWERS,a6],[a7]
-    CallGem TellMouse
+    CallNear TellMouse
     movea.l [Frame::ANSWERS,a6],a0
     move.w [GemButtons],[4,a0]
     move.w [Frame::ANSWER,a6],d0
@@ -1386,7 +1386,7 @@
     addq.l #8,a7
     move.l d0,[a7]
     move.w #EventKind::TIME,-[a7]
-    CallGem AwaitOne
+    CallNear AwaitOne
     addq.l #2,a7
     ReturnGem 0
 .endproc
@@ -1487,7 +1487,7 @@
     ; With two changes of the buttons or more since the last answer, the state before the last one counts first.
     TestButton:
     btst #1,d7
-    beq TestPlace1
+    BranchOver beq, TestPlace1
     move.l [CurrentProcess],d0
     cmp.l [MouseOwner],d0
     bne TestPlace1
@@ -1519,7 +1519,7 @@
     btst #2,d7
     beq TestPlace2
     move.l a5,[a7]
-    CallGem TestPlace
+    CallNear TestPlace
     tst.w d0
     beq TestPlace2
     or.w #4,d5
@@ -1527,7 +1527,7 @@
     btst #3,d7
     beq TestTime
     move.l [Frame::PLACE_2,a6],[a7]
-    CallGem TestPlace
+    CallNear TestPlace
     tst.w d0
     beq TestTime
     or.w #8,d5
@@ -1546,7 +1546,7 @@
     tst.w [ProcessRecord::QUEUE_BYTES,a0]
     ble StartKey
     move.l [Frame::MESSAGE,a6],[a7]
-    CallGem WaitForMessage
+    CallNear WaitForMessage
     or.w #$10,d5
 
     ; Nothing has happened yet, so the events are started.
@@ -1625,7 +1625,7 @@
     or.w d0,d6
     TellIt:
     move.l [Frame::ANSWERS,a6],[a7]
-    CallGem TellMouse
+    CallNear TellMouse
     btst #1,d7
     bne TakeKey
     movea.l [Frame::ANSWERS,a6],a0

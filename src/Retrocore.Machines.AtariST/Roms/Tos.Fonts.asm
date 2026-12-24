@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; TOS 1.04: THE FONTS
+;; TOS: THE FONTS
 ;;
 ;; The three fonts of the VDI, whose headers are <FontHeader>. Each picture has all characters side by side, so that a
 ;; line of it has a line of each. Here the rows have eight characters side by side, the first row at the top, and

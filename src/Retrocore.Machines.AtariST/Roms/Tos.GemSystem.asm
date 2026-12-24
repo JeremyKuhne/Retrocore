@@ -1,8 +1,9 @@
 ; retrocore: style=strict
-;; TOS 1.04: WHAT THE AES AND THE DESKTOP NEED OF THE SYSTEM
+;; TOS: WHAT THE AES AND THE DESKTOP NEED OF THE SYSTEM
 ;;
 ;; What the AES and the Desktop need of the rest of the system: calls of the BIOS and the XBIOS, the mouse pointer's
-;; shape, a way to make GEMDOS forget a disk, the resources, and the routine for the instructions $F000 to $FFFF.
+;; shape, a way to make GEMDOS forget a disk, the resources, and up to TOS 1.04 the routine for the instructions
+;; $F000 to $FFFF.
 
 ;; Calls the BIOS. The return address is kept in memory for that time, so the BIOS sees its own arguments on the stack.
 ;; In: a7 = the stack, with the return address, the call's number, a word, and its arguments
@@ -232,7 +233,7 @@
 .proc FreeResources
     link a6,#-4
     move.l [ResourceMemory],[a7]
-    CallGem CallMfree2
+    CallGem CallMfree, CallMfree2
     clr.l [AesResource]
     clr.l [DesktopResource]
     ReturnGem 0
@@ -263,7 +264,7 @@
     addq.l #2,a7
     tst.w d0
     beq WaitForKey
-    bra Return
+    BranchOver bra, Return
     CopyThem:
     move.w [RomResources::END,a5],[a7]
     move.l #RomResourceData,-[a7]
@@ -304,6 +305,7 @@
     ReturnGem 0
 .endproc
 
+.if TOS_VERSION < $106
 ;; The routine for the instructions $F000 to $FFFF, which Tos.GemCalls.asm describes. It runs from memory, where
 ;; <LineFVector> leads, because it changes one of its own instructions.
 ;; In: a7 = the stack, with the 68000's exception frame, and after an even word what the caller has put there
@@ -336,3 +338,4 @@
     unlk a6
     rts
 .endproc
+.endif

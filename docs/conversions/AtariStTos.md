@@ -1,9 +1,16 @@
-# TOS 1.04: conversion log
+# TOS 1.04, 1.06 and 1.62: conversion log
 
-`src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST, the Mega
-ST and the STacy from 1989, MAME's `tos104.bin` (`$FC0000`-`$FEFFFF`), 192 KB: the BIOS with
-the XBIOS, GEMDOS, the VDI, the AES, and the Desktop. It assembles byte for byte to the ROM, and a launch uses it when
-there is no dump.
+`src/Retrocore.Machines.AtariST/Roms/Tos.asm` and the `Tos.*.asm` it includes: the operating system of the ST family,
+the BIOS with the XBIOS, GEMDOS, the VDI, the AES, and the Desktop. The constant `TOS_VERSION` chooses the version. Each
+assembles byte for byte to its ROM, and a launch uses it when there is no dump.
+
+| `TOS_VERSION` | Version | Machines | MAME's dump |
+| --- | --- | --- | --- |
+| `$104`, the usual one | TOS 1.04, April 1989 | ST, Mega ST, STacy | `st/tos104.bin`, 192 KB at `$FC0000` |
+| `$106` | TOS 1.06, July 1989 | STE | `ste/tos106.bin`, 256 KB at `$E00000` |
+| `$162` | TOS 1.62, January 1990, the British edition | STE | `ste/tos162.bin`, 256 KB at `$E00000` |
+
+The addresses are TOS 1.04's.
 
 | Module | What it has | Addresses |
 | --- | --- | --- |
@@ -97,6 +104,8 @@ one share.
 - **GEMDOS90**: GEMDOS's calls, a program's base page and file, the disk's parameter block.
 - **IKBD85**: the commands sent to the keyboard, and its reports.
 - **SALAD87**: the line-A instructions with their variables, the font's header, and the pointer's form.
+- What Atari wrote of the STE's hardware and of TOS 1.06 and 1.62, its addendum for developers and its release notes
+  ([AtariST.md](../AtariST.md#the-documents)): the cookies, the clicks' and the bell's hooks, and the new registers.
 - **COMPENDIUM92**, a secondary source: the functions of the VDI and the AES, by the names that Digital Research's C
   library has for them, the fields and constants of the AES's objects, messages, events and windows, and two variables
   of the screen's text.
@@ -112,31 +121,46 @@ one share.
 2. **Reading and naming.** Each routine, local variable, record and constant, from the code.
 3. **Writing the source.** A script wrote it from the disassembly, the names and the comments, and compared its assembly
    with the ROM. It is maintained by hand from here.
-4. **Checking.** `StTosSourceTests` pins the digest, compares the build with the dump when `RETROCORE_ATARIST_ROMS`
-   names a folder that has it, and sees that the debugger shows the source.
-   The tests that run TOS 1.04 use the build when there is no dump. `AtariStDocumentationIsCleanInTheEditor` runs
-   the editor's lint on it.
+4. **The other versions.** Their instructions and TOS 1.04's were compared without their addresses, which found what
+   differs. Those parts were read and written by hand, under `.if TOS_VERSION`, until each version's assembly was its
+   ROM's.
+5. **Checking.** `StTosSourceTests` pins the digests, compares the builds with the dumps when `RETROCORE_ATARIST_ROMS`
+   names a folder that has them, and sees that the debugger shows the source.
+   The tests that run these versions use the builds when there is no dump. `AtariStDocumentationIsCleanInTheEditor` runs
+   the editor's lint on each version.
 
 ## Decisions
 
-- TOS-1. The ROM is TOS 1.04, which runs on the ST, the Mega ST and the STacy, and in its American edition. The British
-  one differs in how the Desktop writes a date (`PutDate`, the day first), in the header's country, in the characters of
+- TOS-1. TOS 1.04 and 1.06 are the American editions. The British
+  1.04 differs in how the Desktop writes a date (`PutDate`, the day first), in the header's country, in the characters of
   a few keys (`PlainKeys`, `ShiftedKeys` and `CapsLockKeys`), and in two bytes of a text that nothing reads.
 - TOS-2. The C's routines have an `.enum Frame` each, with their arguments and local variables as displacements from A6,
   or from A7 in a routine without LINK. `UNUSED` is room that the compiler reserved. The room for the last argument of
   the calls is part of it.
 - TOS-3. GEMDOS's own records, for disks, directories, open files and handles, have no names in a document, but the
   layouts (`Tos.Types.asm`) say what their fields hold.
-- TOS-4. The AES and the Desktop call their routines, and return from them, with line-F instructions, two bytes instead
-  of six for a call and eight for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a member of
-  `GemCall`, whose value is the routine's place in a table at `$FE788E`, `GemCalls`.
+- TOS-4. In TOS 1.04 the AES and the Desktop call their routines, and return from them, with line-F instructions, two
+  bytes instead of six for a call and ten for a return. The macros `CallGem` and `ReturnGem` make them. `CallGem` takes a
+  member of `GemCall`, whose value is the routine's place in a table at `$FE788E`, `GemCalls`. From TOS 1.06 on, the
+  macros make usual calls and returns, and there is no table.
 - TOS-5. The Desktop's dialogs are trees of objects in its resource, and the code has their addresses as displacements
   from the tree. They are written as the object's name times the size of a `ScreenObject` and the field.
 - TOS-6. Faults are documented where they are, not fixed.
 - TOS-7. The code takes the addresses in two of its own `move.l` instructions for variables (`NoAreaAddress` and
-  `ScreenAreaAddress`), and changes a third instruction while it runs (`GemCallTrap`). These instructions are written as data.
+  `ScreenAreaAddress`), and TOS 1.04 changes a third instruction while it runs (`GemCallTrap`). These instructions are written as
+  data.
 - TOS-8. The resources are written as they would be in a resource editor's list, a macro for each record, and all
   distances in them are computed. A few bytes behind them and the text for DESKTOP.INF are what the build left there,
   and are written as they are.
 - TOS-9. The fonts are written a character's row at a time, eight characters side by side, though the ROM has a whole
   font's first rows, then its second ones.
+- TOS-10. What a version has differently is where it is in the code, under `.if TOS_VERSION`, mostly with the later
+  version's first. A routine of which little is left the same is there twice, as `LoadProgram` is. A comment without a version is
+  true for all of them. The macros `BranchOver`, `CallNear` and `CallNearest` give the size that a branch or call has in
+  each version, as the later ones were assembled with other settings.
+- TOS-11. TOS 1.06 has its variables higher up, past the cookies: `LOW_MEMORY` and `HIGH_MEMORY` are the distances from
+  TOS 1.04's addresses.
+- TOS-12. The dumps called TOS 1.62 are all European: MAME's `ste/tos162.bin` is the British edition, as its header's
+  country, its dates and its keys show. `VERSION_COUNTRY` is for the parts that depend on that. MAME's
+  `ste_uk/tos162uk.bin` differs from it in two bits, each in an instruction that makes no sense with it, and the German,
+  French and Swedish editions have both instructions as `tos162.bin` does, so it is taken for a bad dump.

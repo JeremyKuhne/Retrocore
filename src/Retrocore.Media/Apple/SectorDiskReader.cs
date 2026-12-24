@@ -86,17 +86,19 @@ public static class SectorDiskReader
         List<string> notes = [];
         SortedSet<int> volumes = [];
         int trackSize = sectors * SectorSize;
-        int sectorsRead = 0;
+        int[] found = new int[tracks];
         byte[] image = new byte[tracks * trackSize];
         for (int track = 0; track < tracks; track++)
         {
             if (disk.Track(track * 4) is not { } bits)
             {
-                unreadable.Add($"Track {track} is not formatted.");
+                int first = track;
+                while (track + 1 < tracks && disk.Track((track + 1) * 4) is null) { track++; }
+                unreadable.Add(first == track ? $"Track {track} is not formatted." : $"Tracks {first} to {track} are not formatted.");
                 continue;
             }
 
-            sectorsRead += ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
+            found[track] = ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
         }
 
         losses.InsertRange(0, unreadable);
@@ -126,7 +128,12 @@ public static class SectorDiskReader
             losses.Add($"The disk's volume is {string.Join(", ", volumes)}; a sector image is read back as volume {StandardVolume}.");
         }
 
-        return new(image, tracks, losses, unreadable) { Notes = notes, SectorsRead = sectorsRead };
+        return new(image, tracks, losses, unreadable)
+        {
+            Notes = notes,
+            SectorsRead = found.Sum(places => BitOperations.PopCount((uint)places)),
+            Found = found
+        };
     }
 
     // The track's nibbles three times around, and the ones that start in the second time around: the first only
@@ -169,7 +176,7 @@ public static class SectorDiskReader
 
     // Reads a track's sectors into the image, 13 or 16 as it has room for. Every address field that starts in one revolution, once the reader is
     // in step, is read, so a sector found twice with other data, a sector with an ID no sector image holds, or a volume
-    // on any sector, is not missed. Gives how many sectors read, and notes each sector's volume, the sectors that did not read, and the duplicates.
+    // on any sector, is not missed. Gives which places in the image read, a bit for each, and notes each sector's volume, the sectors that did not read, and the duplicates.
     private static int ReadTrack(
         DiskTrack bits,
         int track,
@@ -237,8 +244,7 @@ public static class SectorDiskReader
                     continue;
                 }
 
-                int logical = sectors == 13 || physical == 15 ? physical : physical * (proDosOrder ? 8 : 7) % 15;
-                Span<byte> place = output.Slice(logical * 256, 256);
+                Span<byte> place = output.Slice(Place(physical) * 256, 256);
                 if ((found & (1 << physical)) == 0)
                 {
                     sector.CopyTo(place);
@@ -288,7 +294,16 @@ public static class SectorDiskReader
             }
         }
 
-        return BitOperations.PopCount((uint)found);
+        int places = 0;
+        for (int physical = 0; physical < sectors; physical++)
+        {
+            if ((found & (1 << physical)) != 0) { places |= 1 << Place(physical); }
+        }
+
+        return places;
+
+        // Where a sector is on its track in the image.
+        int Place(int physical) => sectors == 13 || physical == 15 ? physical : physical * (proDosOrder ? 8 : 7) % 15;
     }
 
     private static int FourAndFour(ReadOnlySpan<byte> nibbles, int index) => ((nibbles[index] << 1) | 1) & nibbles[index + 1];

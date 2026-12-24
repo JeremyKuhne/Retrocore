@@ -12,9 +12,14 @@ namespace Retrocore.Media.Volumes;
 public readonly record struct SectorUse(SectorKind Kind, IReadOnlyList<string> Files)
 {
     /// <summary>
-    ///  Gets what is wrong with the sector's use, or null.
+    ///  Gets what is wrong with the sector itself, such as a bad checksum, or null.
     /// </summary>
-    public string? Problem => (Files.Count, Kind) switch
+    public string? Damage { get; init; }
+
+    /// <summary>
+    ///  Gets what is wrong with the sector or its use, or null.
+    /// </summary>
+    public string? Problem => Damage ?? (Files.Count, Kind) switch
     {
         (0, _) or (1, SectorKind.Used) => null,
         ( > 1, _) => "More than one file has it.",

@@ -35,6 +35,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media recover <image> <number> [name]` | Puts one of those back |
 | `media compare <image> <other image>` | Lists what differs between two images; see [Comparing two images](#comparing-two-images) |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
+| `media sectors <image>` | Lists the disk's sectors, and what is wrong with any; see [Sectors](#sectors) |
+| `media read <image> <sector> [output]` | Shows a sector in hex, or copies it to a file |
 
 A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a hard disk's blocks, a SCSI one's with its
 partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in
@@ -78,6 +80,8 @@ Copied maze.bin, 300 bytes, to MAZE.
 
 | Command | Does |
 | --- | --- |
+| `media write <image> <sector> <file>` | Writes a file's bytes in a [sector](#sectors) |
+| `media format <image> [kind] [name]` | Makes an [empty disk](#formatting-a-disk) of an image |
 | `media put <image> <file> [name]` | Copies a file onto the image |
 | `media rm <image> <name>` | Deletes a file, or an empty directory |
 | `media mv <image> <name> <new name>` | Renames a file |
@@ -85,7 +89,9 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 | `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST or Macintosh HFS volume |
 
-They change the files of these systems, and take `--volume` as `ls` does:
+[Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
+
+The others change the files of these systems, and take `--volume` as `ls` does:
 
 | System | Images |
 | --- | --- |
@@ -282,6 +288,32 @@ In the [media window](#the-media-window) **Map** shows the tape's files along it
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
 **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
+## Sectors
+
+```text
+> retrocore media sectors work.woz
+WOZ, 560 sectors, 143,360 bytes
+Tracks 0 to 34: sectors 0 to 15 of 256 bytes
+
+> retrocore media read work.woz 17/0 vtoc.bin
+Copied track 17, sector 0, 256 bytes, to vtoc.bin.
+
+> retrocore media write work.woz 17/0 vtoc.bin
+Wrote vtoc.bin, 256 bytes, to track 17, sector 0.
+```
+
+These work on every disk whose sectors read, whatever file system it has, or none. A sector is given as `track/sector`,
+as `track/side/sector` on a format that keeps the sides apart, or as one number on a disk of blocks. The numbers are
+the disk's own, so an Atari ST's sectors start at 1. `sectors` shows how each disk's are given, tracks that are alike on
+one line, and lists the sectors that did not read whole. A track with no sector that reads is left
+out. Where a track has two sectors of one number, the second is `17/0#2`.
+
+`write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
+Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
+and one that a D64's, D71's or D67's error codes mark damaged is good again.
+
+ATX, Teledisk, A2R and STX images, WOZ images with 13 sectors a track, and G71 images are only read.
+
 ## A new image
 
 ```text
@@ -342,6 +374,30 @@ format. `media new` alone lists the kinds:
   hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
   with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
+
+Four more kinds have no file system, for a machine to format as it would a disk from the box:
+
+| Kind | Disk | Images |
+| --- | --- | --- |
+| `blank-apple2` | An unformatted 5.25-inch disk for an Apple II | WOZ |
+| `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64 |
+| `blank-floppy` | An unformatted disk for the machines that take DMK, such as the TRS-80s | DMK |
+| `blank-blocks` | Blocks of zeros: a hard disk of 20,480K, or `--size` from 400K to 262,144K | HDA, HDV, IMG, PO, 2MG |
+
+### Formatting a disk
+
+```text
+> retrocore media format blank.woz dos33
+Formatted blank.woz. The image it was is kept as its backup.
+WOZ
+  Volume 1: DOS 3.3 "254", 496 of 560 sectors free
+```
+
+`media format <image> [kind] [name]` makes an empty disk of an image, whose format and size stay. Without a kind it is
+the system that the disk has, and without a name the volume keeps its own, when a new disk of the kind takes it. An
+unformatted disk needs the kind. The kinds are those of a new image whose format and size fit, and one that does not fit
+is refused with a list of those that do. `--system` copies a system as it does to a new image. A locked image is not
+formatted.
 
 ## Another format
 
@@ -411,6 +467,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
+- **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
+  one of it, as one change to undo until you save.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
@@ -523,6 +581,10 @@ Enter or F4 in the map edits the sector in hex, whose length stays. It is stored
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
 without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
 mend.
+
+**Sectors** beside it shows the disk's own [sectors](#sectors) instead, on every disk, also one with no file system that
+reads or none at all: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
+not read whole has the red line. Enter edits one as in the map, on the formats that are written.
 
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
 reads.
@@ -799,7 +861,8 @@ listing does not have.
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
 `IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
-each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+each change gives a new image, and leaves the old one as it was. `RawDisk` is a disk's sectors without its files,
+`NewImage` makes images, and `ImageFormatter` formats them. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
 `MediaSearch`. For changes it has `ImageEdit`, an image with its steps to undo and its save; `VolumeEditor`, which makes
 several changes one step; and `VolumeImport`, which copies files in. The commands and the window share these. What comes

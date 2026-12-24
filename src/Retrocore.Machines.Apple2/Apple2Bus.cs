@@ -64,6 +64,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     // The Super Serial Card in each slot, by slot number.
     private readonly Apple2SuperSerialCard?[] _superSerials = new Apple2SuperSerialCard?[8];
 
+    // The Grappler+ in each slot, by slot number.
+    private readonly Apple2GrapplerCard?[] _grapplers = new Apple2GrapplerCard?[8];
+
     // The cards with a port to something outside the machine, which run every cycle and can interrupt.
     private IApple2SlotCard[] _portCards = [];
 
@@ -326,6 +329,59 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
+    ///  Gets the Grappler+ in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The card, or null when the slot has none.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such slot.</exception>
+    public Apple2GrapplerCard? GrapplerIn(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(slot, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 7);
+        return _grapplers[slot];
+    }
+
+    /// <summary>
+    ///  Puts a Grappler+ in a free slot. Its firmware answers at once at $Cn00, so <c>PR#</c> prints on it.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <param name="rom">The card's 4K ROM: Retrocore's own firmware, or a dump of Orange Micro's.</param>
+    /// <param name="printer">The kind of printer its switches choose.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 4K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2GrapplerCard InstallGrappler(int slot, ReadOnlySpan<byte> rom, GrapplerPrinter printer = GrapplerPrinter.Epson)
+    {
+        if (!IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a card.");
+        }
+
+        Apple2GrapplerCard card = new(slot, rom, printer);
+        _grapplers[slot] = card;
+        _slots.Set(slot, card);
+        PortCardsChanged();
+        return card;
+    }
+
+    /// <summary>
+    ///  Takes the Grappler+ out of a slot, dropping its interrupt.
+    /// </summary>
+    /// <param name="slot">The slot.</param>
+    /// <exception cref="InvalidOperationException">The slot has no Grappler+.</exception>
+    public void RemoveGrappler(int slot)
+    {
+        if (slot is < 1 or > 7 || _grapplers[slot] is null)
+        {
+            throw new InvalidOperationException($"Slot {slot} has no Grappler+.");
+        }
+
+        _grapplers[slot] = null;
+        Empty(slot);
+        PortCardsChanged();
+    }
+
+    /// <summary>
     ///  Gets whether a card with a port to something outside the machine pulls the interrupt request line.
     /// </summary>
     internal bool PortInterruptRequested
@@ -344,7 +400,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
     private void PortCardsChanged()
     {
-        _portCards = [.. _superSerials.OfType<IApple2SlotCard>()];
+        _portCards = [.. _superSerials.OfType<IApple2SlotCard>(), .. _grapplers.OfType<IApple2SlotCard>()];
         CardChanges++;
     }
 

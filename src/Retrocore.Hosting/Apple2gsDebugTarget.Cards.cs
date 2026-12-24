@@ -40,6 +40,9 @@ internal sealed partial class Apple2gsDebugTarget
     // The Super Serial Card's ROM, the same way.
     private byte[]? _superSerialRom;
 
+    // The SDK's firmware for the Grappler+, the same way.
+    private byte[]? _grapplerRom;
+
     // Builds another machine with this one's ROMs, or null when the target has none to build it from.
     private Func<Apple2gsMachine>? _another;
 
@@ -80,6 +83,16 @@ internal sealed partial class Apple2gsDebugTarget
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2SuperSerialCard serial:
                 SuperSerialCards.Set(serial, args);
                 return;
+            case GrapplerCards.Add when Slots.IsFree(slot):
+                GrapplerPrinter printer = GrapplerCards.Printer(args);
+                byte[] grapplerRom = GrapplerCards.Dump(args)
+                    ?? (_grapplerRom ??= SdkModules.GrapplerRom(SdkModules.AssembleGrappler()));
+
+                Slots.InstallGrappler(slot, grapplerRom, printer).SevenBits = args.Bool("sevenBits") ?? false;
+                break;
+            case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2GrapplerCard grappler:
+                GrapplerCards.Set(grappler, args);
+                return;
             case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
                 Slots.Remove(slot);
                 _diskSectors.Remove(slot);
@@ -114,6 +127,7 @@ internal sealed partial class Apple2gsDebugTarget
                 SuperDriveCard => "addSuperDrive",
                 SuperSerialCards.Saved => SuperSerialCards.Add,
                 SuperSerialCards.SavedWithImageWriter => SuperSerialCards.AddWithImageWriter,
+                GrapplerCards.Saved => GrapplerCards.Add,
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
                 EmptySlot or BlockControllerCard => "",
                 _ => null
@@ -145,6 +159,7 @@ internal sealed partial class Apple2gsDebugTarget
         Apple2ProFileCard => ProFileCard,
         Apple2SuperDriveCard => SuperDriveCard,
         Apple2SuperSerialCard card => SuperSerialCards.SavedName(card),
+        Apple2GrapplerCard => GrapplerCards.Saved,
         RetrocoreBlockController => BlockControllerCard,
         _ => $"{DiskIICard}{_diskSectors[slot]}"
     };
@@ -157,8 +172,8 @@ internal sealed partial class Apple2gsDebugTarget
         {
             null => HardwareRow.Empty(
                 slot,
-                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card, a 3.5 controller or a Super Serial "
-                    + $"Card here, in place of {BuiltIn(slot)}.",
+                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card "
+                    + $"or a Grappler+ here, in place of {BuiltIn(slot)}.",
                 free: true),
             RetrocoreBlockController storage => new(
                 id,
@@ -193,6 +208,7 @@ internal sealed partial class Apple2gsDebugTarget
                 [.. card.Drives.Select(drive => drive.Id)],
                 ["removeCard"]),
             Apple2SuperSerialCard card => SuperSerialCards.Row(card, SettingNote),
+            Apple2GrapplerCard card => GrapplerCards.Row(card, SettingNote),
             _ => new(
                 id,
                 label,
@@ -216,7 +232,7 @@ internal sealed partial class Apple2gsDebugTarget
         _ => "AppleTalk"
     };
 
-    // The launch's cards: the Mockingboard, the ProFiles with their images and the Super Serial Cards.
+    // The launch's cards: the Mockingboard, the ProFiles with their images, and the serial and printer cards.
     private void InstallLaunchCards(JsonObject args)
     {
         if (args.Bool("mockingboard") ?? false) { HardwareAction("slot4", "addMockingboard", []); }
@@ -230,6 +246,11 @@ internal sealed partial class Apple2gsDebugTarget
         foreach ((int slot, string action, JsonObject card) in SuperSerialCards.LaunchCards(args, "a free slot, 1 to 7"))
         {
             HardwareAction($"slot{slot}", action, card);
+        }
+
+        foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args))
+        {
+            HardwareAction($"slot{slot}", GrapplerCards.Add, card);
         }
     }
 

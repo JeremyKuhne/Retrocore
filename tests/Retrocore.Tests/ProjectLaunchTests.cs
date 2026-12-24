@@ -1203,14 +1203,17 @@ public sealed class ProjectLaunchTests
 
         JsonObject mockingboard = Launch("cpm");
         mockingboard["sound"] = "mockingboard";
-        client.Fails("launch", mockingboard).Should().EndWith("so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile or a Super Serial Card there.");
-        const string slotFour = "cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile or a Super Serial Card there.";
+        client.Fails("launch", mockingboard).Should().EndWith("so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile, a Super Serial Card or a Grappler+ there.");
+        const string slotFour = "cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile, a Super Serial Card or a Grappler+ there.";
         JsonObject proFile = Launch("cpm");
         proFile["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });
         client.Fails("launch", proFile).Should().EndWith(slotFour);
         JsonObject serial = Launch("cpm");
         serial["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 4 });
         client.Fails("launch", serial).Should().EndWith(slotFour);
+        JsonObject grappler = Launch("cpm");
+        grappler["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 4 });
+        client.Fails("launch", grappler).Should().EndWith(slotFour);
         JsonObject disk35 = Launch("cpm");
         disk35["disk35"] = 4;
         client.Fails("launch", disk35).Should().EndWith(slotFour);

@@ -77,6 +77,7 @@ internal static partial class ExpansionCatalog
         ["addProFile"] = "slot7",
         ["addSuperSerial"] = "slot2",
         ["addSuperSerialImageWriter"] = "slot1",
+        ["addGrappler"] = "slot1",
     };
 
     /// <summary>

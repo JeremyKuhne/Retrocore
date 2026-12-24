@@ -880,6 +880,9 @@ public class SdkDocumentationTests
         controller.Success.Should().BeTrue();
         sets.Add(Set(controller, "Disk35"));
         sets.Add(Set(SdkModules.AssembleSuperSerial(s_inputs), "SuperSerial"));
+        (AssemblyResult bank1, AssemblyResult bank2) = SdkModules.AssembleGrappler(s_inputs);
+        sets.Add(Set(bank1, "Grappler"));
+        sets.Add(Set(bank2, "Grappler"));
         return sets;
     }
 

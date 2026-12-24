@@ -22,6 +22,8 @@ public sealed partial class GeminiPrinter
     // The characters that the computer has defined, or copied; the others print nothing (chapter 8).
     private readonly EpsonCharacter?[] _defined = new EpsonCharacter?[LastDefined - FirstDefined + 1];
 
+    private static readonly EpsonCharacter s_blank = new(' ', [], isItalic: false);
+
     private bool _isInMacro;
     private bool _usesDefinitions;
 
@@ -81,7 +83,7 @@ public sealed partial class GeminiPrinter
     // The special characters from 160 on can't be defined.
     private EpsonCharacter? Defined(byte code, EpsonCharacter? own) =>
         code <= LastDefined && own is not null
-            ? _defined[code - FirstDefined] ?? new((char)code, [], isItalic: false)
+            ? _defined[code - FirstDefined] ?? s_blank
             : own;
 
     // Prints the defined characters or the printer's own, on all of the line (chapter 8).

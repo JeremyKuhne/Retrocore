@@ -91,7 +91,7 @@ program writes.
 16.129 MHz (that manual's assembly diagram of the IFM, Rev. 6). No manual of the LIF itself has been found, so it does
 what IMSAI's software shows. A byte written with bit 7 clear is a character to print, `$80` starts the interface, and
 `$82` stops the motor and feeds a page. Bit 2 read is set when the printer is ready. What it
-prints is held until **Record** in Retro Devices names a file. The launch's `printer` puts an Epson on it
+prints is held until **Record** in Retro Devices names a file. The launch's `printer` puts a printer on it
 ([Printers.md](Printers.md)): characters that come while it is busy wait on the board, as CP/M 1.31's BIOS never reads
 whether it is ready.
 

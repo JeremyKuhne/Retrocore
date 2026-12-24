@@ -22,6 +22,10 @@ public sealed partial class GeminiPrinter
     private bool _isPictureSlow;
     private int _country;
 
+    // How many lines ESC C gave the page, or 0, and how often the paper had been fed then.
+    private int _pageLines;
+    private int _pageFeeds;
+
     // Whether ESC = has the eighth bit of everything be 0.
     private bool _clearsEighthBit;
 
@@ -50,6 +54,7 @@ public sealed partial class GeminiPrinter
         _clearsEighthBit = false;
         _isOneWay = false;
         ResetPage();
+        _pageLines = 0;
         _tabs.Clear();
         for (int tab = 10; tab <= 130; tab += 10) { _tabs.Add(tab); }
         _verticalTabs.Clear();
@@ -78,6 +83,7 @@ public sealed partial class GeminiPrinter
                 _phase = InputPhase.Text;
                 int inches = value & 0x7F;
                 if (inches is > 0 and <= LongestPageInches) { SetPage(inches * StepsPerInch); }
+                _pageLines = 0;
                 break;
             case InputPhase.Tabs:
                 AddTab(value);
@@ -184,13 +190,13 @@ public sealed partial class GeminiPrinter
                 _clearsEighthBit = true;
                 break;
             case '0':
-                _lineSteps = 9 * StepsPerDot;
+                SetSpacing(9 * StepsPerDot);
                 break;
             case '1':
-                _lineSteps = 7 * StepsPerDot;
+                SetSpacing(7 * StepsPerDot);
                 break;
             case '2':
-                _lineSteps = DefaultLineSteps;
+                SetSpacing(DefaultLineSteps);
                 break;
             case '4':
                 _isItalic = true;
@@ -284,23 +290,23 @@ public sealed partial class GeminiPrinter
                 _isUnderlined = isOn;
                 break;
             case '3':
-                if (low != 0) { _lineSteps = low; }
+                if (low != 0) { SetSpacing(low); }
                 break;
             case '7':
                 if ((value & 0x0F) < 8) { _country = value & 0x0F; }
                 break;
             case 'A':
-                if (low != 0) { _lineSteps = low * StepsPerDot; }
+                if (low != 0) { SetSpacing(low * StepsPerDot); }
                 break;
             case 'B':
                 SetPitch(value & 0x0F);
                 break;
             case 'C':
                 if (low == 0) { _phase = InputPhase.PageInches; }
-                else { SetPage(low * _lineSteps); }
+                else { SetPageLines(low); }
                 break;
             case 'J':
-                PrintLine();
+                EndLine();
                 FeedPast(low);
                 break;
             case 'M':
@@ -315,7 +321,7 @@ public sealed partial class GeminiPrinter
                 if (right > _leftPlace) { _rightPlace = right; }
                 break;
             case 'R':
-                if (low is > 0 and <= MostHeaderLines) { _headerSteps = (low - 1) * _lineSteps; }
+                if (low is > 0 and <= MostHeaderLines) { _headerSteps = low == 1 ? 0 : low * _lineSteps; }
                 break;
             case 'S':
                 if (PrintsSmall)
@@ -340,9 +346,24 @@ public sealed partial class GeminiPrinter
                 for (int line = 0; line < low; line++) { FeedLine(); }
                 break;
             case 'b':
-                MoveTo(_place + (low * CharacterWidth));
+                for (int column = 0; column < low; column++) { AddCharacter((byte)' '); }
                 break;
         }
+    }
+
+    private void SetPageLines(int lines)
+    {
+        SetPage(lines * _lineSteps);
+        _pageLines = lines;
+        _pageFeeds = Feeds;
+    }
+
+    // The page's lines are as far apart as they are once the paper moves: chapter 9's example for ESC N gives the page
+    // 88 lines, and only then has 8 of them in an inch.
+    private void SetSpacing(int steps)
+    {
+        _lineSteps = steps;
+        if (_pageLines != 0 && Feeds == _pageFeeds) { SetPage(_pageLines * steps); }
     }
 
     private void StartPicture(int width, bool isSlow)
@@ -372,12 +393,13 @@ public sealed partial class GeminiPrinter
         if (tabs.Count < MaximumTabs) { tabs.Add(_code == 'D' ? value : (value - 1) * _lineSteps); }
     }
 
-    // After the last tab the paper goes on to the first one of the next page.
+    // After the last tab the paper goes on to the first one of the next page that isn't above its header.
     private void VerticalTab()
     {
-        if (!FeedTo(_verticalTabs) && _verticalTabs is [int first, ..] && first > PagePlace)
+        if (!TryFeedTo(_verticalTabs))
         {
-            FeedTo(_verticalTabs);
+            FeedPage();
+            if (!_verticalTabs.Contains(PagePlace)) { TryFeedTo(_verticalTabs); }
         }
     }
 }

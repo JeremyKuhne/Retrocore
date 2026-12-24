@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Chips;
 ///   Built from the <i>Gemini-10X/15X User's Manual</i> (Star Micronics, 1983): the function codes of chapter 9, the
 ///   definitions of chapter 8, the specifications of chapter 1, the characters of appendices I to K and the interface
 ///   of appendix N. The <i>Delta-10/15 User's Manual</i> (Star Micronics), of a printer with the same commands, settles
-///   some that the first leaves open: a line feed takes the head back to the left margin, where <c>ESC a</c> and <c>ESC
-///   J</c> don't; margins and tabs count columns from 1, and stay where they are when the pitch changes; and <c>ESC
-///   @</c> leaves the macro and the defined characters.
+///   some that the first leaves open: a line feed takes the head back to the left margin, and so does <c>ESC J</c>, but
+///   <c>ESC a</c> doesn't; <c>ESC b</c> is as many spaces; margins and tabs count columns from 1, and the margins stay
+///   where they are when the pitch changes; and <c>ESC @</c> leaves the macro and the defined characters.
 ///  </para>
 ///  <para>
 ///   <b>Switches</b> are as they come from the factory (chapter 4): pica, upright, the characters of the USA, 1/6 inch
@@ -28,14 +28,15 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   <b>Pitches</b> are 10, 12 and 17.14 characters to the inch. Emphasized is for pica alone; the other two print as
-///   if it was off. <c>ESC S</c> does nothing while characters are wide or emphasized, as figure 5-3 shows.
+///   if it was off. <c>ESC S</c> does nothing while characters are wide or emphasized, as figure 5-2 shows.
 ///  </para>
 ///  <para>
 ///   <b>Two passes.</b> The second one of double strike is 1/144 inch lower, half of what the pins are apart. Within a
 ///   line the paper stays there, and the next line feed is shorter by it: the lines of figure 5-2 are as far apart
 ///   after double strike as after the others. Small characters are the usual ones with their rows two by two, as on the
 ///   MX-80, a subscript three pins lower than a superscript, and one that hangs below the line two more. Measured in
-///   figures 5-2 and 5-3.
+///   figures 5-2 and 5-3. Chapter 6 has double strike half a dot to the right as well, which neither chapter 9 nor the
+///   figures do.
 ///  </para>
 ///  <para>
 ///   <b>Speeds.</b> The head prints 120 characters a second at 10 to the inch, and the paper moves 10 lines a second
@@ -43,11 +44,18 @@ namespace Retrocore.Machines.Chips;
 ///   many characters a second, and the others half as many.
 ///  </para>
 ///  <para>
-///   <b>Where neither manual says.</b> A page's length in lines, its header and its vertical tabs stay where they are
-///   when the space between lines changes. A command that turns something on or off goes by its number's lowest bit, so
-///   the digits do too. The codes after <c>ESC</c> are known with their eighth bit set. A code that the printer
-///   doesn't have is passed over, with the <c>ESC</c> before it. <c>ESC y</c> prints every dot that it is sent, as this
-///   printer's manual has it; the one of its successor, the SG-10, says that every second one of a row is left out.
+///   <b>Pages.</b> The lines of <c>ESC C</c> are as far apart as they are when the paper next moves, as chapter 9's
+///   example for <c>ESC N</c> needs. That example and chapter 5 have <c>ESC R</c> skip as many lines as its number,
+///   though chapter 9 calls it the first line's number, and 1 the usual one; the Delta's manual says both. So 1 skips
+///   none here, and 2 to 16 as many as they say.
+///  </para>
+///  <para>
+///   <b>Where neither manual says.</b> The header and the vertical tabs stay where they are when the space between
+///   lines changes, and so does the page's length once the paper has moved. A command that turns something on or off goes by its number's
+///   lowest bit, so the digits do too. The codes after <c>ESC</c> are known with their eighth bit set. A code that the
+///   printer doesn't have is passed over, with the <c>ESC</c> before it. <c>ESC y</c> prints every dot that it is sent,
+///   as this printer's manual has it; the one of its successor, the SG-10, says that every second one of a row is left
+///   out.
 ///  </para>
 ///  <para>
 ///   <b>Not modeled.</b> Paper doesn't run out, so <c>ESC 8</c> and <c>ESC 9</c> do nothing, and the bell is silent.
@@ -56,7 +64,7 @@ namespace Retrocore.Machines.Chips;
 public sealed partial class GeminiPrinter : EpsonPrinter
 {
     // The paper moves in steps of 1/144 inch, 5 rows of the grid. A dot is a circle 0.32 mm across, as wide as those of
-    // figure 6-5, which is as large as life.
+    // figure 6-5, which is as large as life; chapter 6's text says 1/72 inch, 0.35 mm.
     private static readonly PaperFormat s_paper = new()
     {
         WidthPoints = 612,

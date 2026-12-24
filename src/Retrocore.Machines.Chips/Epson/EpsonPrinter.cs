@@ -302,8 +302,17 @@ public abstract partial class EpsonPrinter : IParallelPrinter, IPagePrinter
     ///  isn't printed on there.
     /// </summary>
     /// <param name="places">How far down the page they are, in the paper's steps, in order.</param>
-    /// <returns>Whether one of them is on this page.</returns>
-    private protected bool FeedTo(List<int> places)
+    private protected void FeedTo(List<int> places)
+    {
+        if (!TryFeedTo(places)) { FeedPage(); }
+    }
+
+    /// <summary>
+    ///  Feeds the paper to the first of some places on the page that is below the line, if it is printed on there.
+    /// </summary>
+    /// <param name="places">How far down the page they are, in the paper's steps, in order.</param>
+    /// <returns>Whether there is one.</returns>
+    private protected bool TryFeedTo(List<int> places)
     {
         foreach (int place in places)
         {
@@ -314,7 +323,6 @@ public abstract partial class EpsonPrinter : IParallelPrinter, IPagePrinter
             }
         }
 
-        FeedPage();
         return false;
     }
 

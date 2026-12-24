@@ -181,6 +181,7 @@ a program should be set up for a Star:
 - 120 characters a second, and ten lines.
 
 Its characters were drawn again from the manual's charts, and from those of its successor, the SG-10, for the letters of
-other countries that the Gemini's manual names but doesn't chart. Those are upright in italics too. A Word document has
+other countries that the Gemini's manual names but doesn't chart. The countries' letters are upright in italics too. A Word document has
 its x, N and n with a bar above, and its T with a small x, but Unicode has no characters for them, so a text file has
-codes for private use there.
+codes for private use there. The text behind a PDF's dots has only Latin-1 and the lines: the other symbols are
+in the picture, but can't be searched.

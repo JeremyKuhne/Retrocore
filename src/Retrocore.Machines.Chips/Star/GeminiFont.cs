@@ -20,7 +20,12 @@ namespace Retrocore.Machines.Chips;
 ///   Appendix J says which characters each country has, but there are no charts of those that have no code of their
 ///   own, such as the <c>Ñ</c>. They are from the charts of the printer's successor, in the <i>SG-10/15 User's
 ///   Manual</i> (Star Micronics, 1984), and so is the <c>ù</c>: the manual calls the character 220 that, but its chart
-///   has a <c>ú</c>. No chart shows them in italics, so they are upright.
+///   has a <c>ú</c>. The printer has none of them in italics: the specifications count
+///   88, which is eleven for each of eight countries.
+///  </para>
+///  <para>
+///   Where appendix J prints a plain <c>a</c> for Sweden's <c>ä</c>, a phi for Denmark's <c>Ø</c> and <c>ø</c> and a
+///   beta for Germany's <c>ß</c>, the characters here are the letters, as in the SG-10's charts.
 ///  </para>
 /// </remarks>
 internal static partial class GeminiFont

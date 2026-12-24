@@ -94,28 +94,20 @@ public sealed partial class GeminiPrinter
         }
     }
 
-    // A tab at a column has as many columns before it, less one.
+    // A tab at a column has as many columns before it, less one. One past the right margin goes to
+    // it, and the character after that starts the next line.
     private void Tab()
     {
         foreach (int tab in _tabs)
         {
-            int place = (tab - 1) * ColumnWidth;
+            int place = Math.Min((tab - 1) * ColumnWidth, LineEnd);
             if (place > _place)
             {
-                MoveTo(place);
+                int width = place - _place;
+                _line.Add(new(_place, width, Character: null, _halfDot, Styles & ~LineStyles.Underlined, width));
+                _place = place;
                 return;
             }
-        }
-    }
-
-    // Moves right without printing; a character after the end of the line starts the next one.
-    private void MoveTo(int place)
-    {
-        int width = Math.Min(place, LineEnd) - _place;
-        if (width > 0)
-        {
-            _line.Add(new(_place, width, Character: null, _halfDot, Styles & ~LineStyles.Underlined, width));
-            _place += width;
         }
     }
 

@@ -303,7 +303,7 @@ to the `serial` device's file (Record).
 
 What PB0 reads is the cable's (`serialCable`). `printer`, the default, is a serial printer's busy line, ready
 (0) with no printer there: Color BASIC waits for it after each character (1.2 and later before each one too), so on a
-real machine with nothing there it waits for ever. The launch's `printer` puts an Epson there, whose busy line it then
+real machine with nothing there it waits for ever. The launch's `printer` puts a printer there, whose busy line it then
 is ([Printers.md](Printers.md)). `line` is another computer's or a modem's data, idle at a mark: characters given to the
 port's `Receive` (its `ISerialLine`) arrive as start, data and stop bits at `serialBaud`, for a 6809 loop that samples
 PB0 to read. On the CoCo 3, each fall of PB0 (a start bit) raises the GIME's serial interrupt (EI2, bit 2 of `$FF92` and

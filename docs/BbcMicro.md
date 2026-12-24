@@ -29,7 +29,7 @@ and the DFS by default) and BREAK, which resets the CPU and the user VIA only, s
 **Sound.** The SN76489's three tones and noise, in stereo at 48 kHz.
 
 **Printer.** The Model B's printer port, on the user VIA: port A has the character, CA2 strobes and CA1 is the
-acknowledge. What is printed goes to the `printer` device's file as it is, or the launch's `printer` puts an Epson there
+acknowledge. What is printed goes to the `printer` device's file as it is, or the launch's `printer` puts a printer there
 ([Printers.md](Printers.md)). The MOS leaves line feeds out (`*FX 6`), so the printer feeds the paper after each return.
 
 **Tape.** The serial ULA and the 6850 at 1200 and 300 baud, with the motor relay. `.uef` tapes play at the tone

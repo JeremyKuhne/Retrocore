@@ -85,7 +85,7 @@ public class GeminiPrinterTests
     }
 
     /// <summary>
-    ///  The countries' characters are those of appendix J, and the special ones those of appendix I.
+    ///  Each country has the characters that appendix J means, and the special ones those of appendix I.
     /// </summary>
     [TestMethod]
     public void KnowsItsCharacters()
@@ -190,7 +190,7 @@ public class GeminiPrinterTests
     }
 
     /// <summary>
-    ///  <c>ESC S</c> does nothing to wide or emphasized characters, not even strike them twice (figure 5-3). <c>ESC
+    ///  <c>ESC S</c> does nothing to wide or emphasized characters, not even strike them twice (figure 5-2). <c>ESC
     ///  T</c> leaves the double strike on, until <c>ESC H</c>.
     /// </summary>
     [TestMethod]
@@ -213,7 +213,7 @@ public class GeminiPrinterTests
     [TestMethod]
     public void Underlines()
     {
-        EpsonPage page = Print("\e-\u0001 A \n\e-1A\tB\n");
+        EpsonPage page = Print("\e-\u0001\eb\u0001A \n\e-1A\tB\n");
         page.Row(0, 8).Should().Be(string.Concat(Enumerable.Repeat("#.", 18)).TrimEnd('.'));
         page.Row(Line, 8).Should().StartWith("#.#.#.#.#.#" + new string('.', 97) + "#.").And.HaveLength(119);
     }
@@ -279,11 +279,12 @@ public class GeminiPrinterTests
         EpsonPage page = Print("!\b\eb\u0002!\nAB\u007F!\u007F\u007F!\n");
         page.Row(0, 0).Should().Be("....#.......................#");
         page.Row(Line, 0).Should().Be("....#");
+        Print($"{new string('!', 79)}\eb\u0003!\n").Row(Line, 0).Should().Be(new string('.', 28) + "#", "like blanks");
     }
 
     /// <summary>
     ///  The line spacings are in 1/72 and 1/144 inch, not in Epson's 1/216. <c>ESC J</c> and <c>ESC a</c> feed once,
-    ///  and leave the head where it is.
+    ///  and only <c>ESC a</c> leaves the head where it is.
     /// </summary>
     [TestMethod]
     public void FeedsByItsSpacings()
@@ -295,8 +296,8 @@ public class GeminiPrinterTests
             page.Row(place, 0).Should().Be("....#", $"at {place}");
         }
 
-        page.Row(178, 0).Should().Be("................#");
-        page.Row(178 + (3 * Line), 0).Should().Be("............................#");
+        page.Row(178, 0).Should().Be("....#");
+        page.Row(178 + (3 * Line), 0).Should().Be("................#");
         page.Row(178 + (4 * Line), 0).Should().Be("....#");
     }
 
@@ -314,24 +315,31 @@ public class GeminiPrinterTests
         page.Character(14 * Line, 0).Should().Equal(Print("1\n").Character(0, 0));
         page.Character(29 * Line, 0).Should().Equal(Print("2\n").Character(0, 0));
         page.Row((40 + 14) * Line, 0).Should().Be("....#");
+
+        // A page too short for any tab is only one page, and a header can be below the first tab, or on it.
+        Print("\eC\u0006\eN\u0001\v!\n").Row(6 * Line, 0).Should().Be("....#");
+        Print("\eC\u0014\eR\u0008\f\v\v\v!\n").Row((40 + 11) * Line, 0).Should().Be("....#");
+        Print("\eC\u0014\eR\u0005\f\v\v\v!\n").Row((40 + 5) * Line, 0).Should().Be("....#");
     }
 
     /// <summary>
     ///  The manual's page of 64 lines at 8 to the inch: the first an inch down, and 2 inches free at the end. <c>ESC
-    ///  O</c> ends both.
+    ///  O</c> ends both. The lines are 1/8 inch apart though that comes after the page's length, but not when it comes
+    ///  after the paper has moved.
     /// </summary>
     [TestMethod]
     public void HasHeadersAndSkips()
     {
-        string setup = "\e0\eC\u0058\eR\u0008\eN\u0010\f";
+        string setup = "\eC\u0058\e0\eR\u0008\eN\u0010\f";
         string lines = string.Concat(Enumerable.Repeat("!\n", 66));
         EpsonPage page = Page($"{setup}{lines}", 1);
-        page.Row(6 * 18, 0).Should().BeEmpty();
-        page.Row(7 * 18, 0).Should().Be("....#");
+        page.Row(7 * 18, 0).Should().BeEmpty();
+        page.Row(8 * 18, 0).Should().Be("....#");
         page.Row(71 * 18, 0).Should().Be("....#");
         page.Row(72 * 18, 0).Should().BeEmpty();
-        Page($"{setup}{lines}", 2).Row(7 * 18, 0).Should().Be("....#");
+        Page($"{setup}{lines}", 2).Row(8 * 18, 0).Should().Be("....#");
         Page($"{setup}\eO\f!\n", 2).Row(0, 0).Should().Be("....#");
+        Print("\eC\u000A!\n\e0!\n\f!\n").Row(10 * Line, 0).Should().Be("....#");
     }
 
     /// <summary>
@@ -362,6 +370,10 @@ public class GeminiPrinterTests
         const string DefineLower = $"\e*\u0001&\u0001{Paragraph}";
         EpsonPage page = Print($"{Define}A@\e$\u0001@\nA@\e$\0\n\e*\0{DefineLower}\e$\u0001A&\n");
         page.Character(0, 0).Should().OnlyContain(row => row == ".........");
+        GeminiPrinter printer = new(TicksPerSecond, "a test");
+        printer.Print(Encoding.Latin1.GetBytes($"{Define}\e$\u0001A@\r"));
+        PrintedText[] text = [.. printer.LoadedSheets.SelectMany(sheet => sheet?.Text ?? [])];
+        text.Select(entry => entry.Character).Should().Equal(' ', '@');
         page.Character(0, 1)[0].Should().Be(".#.#.#.#.");
         page.Character(0, 1)[1].Should().Be("#...#..#.");
         page.Character(0, 2).Should().Equal(page.Character(0, 1));
@@ -382,7 +394,8 @@ public class GeminiPrinterTests
         page.Row(0, 0).Should().Be("....#...........#");
         page.Row(Line, 0).Should().Be("....#");
         page.Row(2 * Line, 0).Should().Be("....#");
-        page.Row(3 * Line, 6).Should().NotBeEmpty().And.Match(row => row.Length <= 16 * 12);
+        EpsonPage first = Print("0123456789ABCDEF\n");
+        for (int pin = 0; pin < 7; pin++) { page.Row(3 * Line, pin).Should().Be(first.Row(0, pin)); }
     }
 
     /// <summary>
@@ -399,8 +412,8 @@ public class GeminiPrinterTests
     }
 
     /// <summary>
-    ///  A line of 80 characters takes two thirds of a second and a feed a tenth; pictures and small characters print
-    ///  one way, so the head goes back first; and emphasized characters take twice as long.
+    ///  A line of 80 characters takes two thirds of a second and a feed a tenth; pictures and <c>ESC U</c> print one
+    ///  way, so the head goes back first; and emphasized characters take twice as long.
     /// </summary>
     [TestMethod]
     public void TakesItsTime()

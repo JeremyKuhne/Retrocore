@@ -228,7 +228,8 @@ and the Desktop.
 
 ## What isn't emulated
 
-- **The STE's light gun**, on its controller ports, and those ports' joysticks from the host's keys.
+- **The STE's light gun**, on its controller ports. Those ports' paddles have their registers, but nothing on the host
+  moves them, and their joysticks aren't on the host's keys.
 - **The STE's bass and treble:** the LMC1992 keeps what a program sets, and the sound doesn't change. The filters
   after the sampled sound's converters aren't there either. National's data sheet for the chip hasn't been found.
 - **LocalTalk and the synchronous modes** of the Mega STE's Z8530, and the synchronous format of every model's 68901.
@@ -236,14 +237,21 @@ and the Desktop.
 - **Bits 3 to 7 of the STacy's `$FF827E`**, whose use its schematic doesn't show.
 - **The ST Book**, which [waits for its ROM](#the-st-book).
 - **The TT030 and the Falcon030**, which need a 68030.
-- **TOS on disk:** the boot ROM runs and asks for its disk, but no image of one has been tried.
+- **External sync**, bit 0 of `$FF820A`.
+
+TOS from a disk is untried: the boot ROM asks for its disk and starts a boot sector, but no image with TOS on it has
+been at hand. Nor has a dump of TOS 2.02, an early one of the Mega STE's, which MAME doesn't list. Whether to offer
+EmuTOS, fetched as the unmodified GPL program it is and never kept or built here, to those without dumps for the STE and
+Mega STE is not decided.
 
 ### The ST Book
 
-Atari's notebook of 1991 is an STE with an MC68HC000, 1 or 4 MB, a monochrome LCD of 640 by 400, an IDE disk and no
-floppy drive inside [34] [36]. No dump of its ROM has been found: MAME has no set for it, and archive.org's collections
-have none. The Mega STE's TOS 2.06 has a driver for the IDE disk, but it takes input 7 of the 68901 for the monochrome
-monitor's line, where the ST Book has its power alarms, so it would set up the wrong screen. What the documents settle:
+Atari's notebook of 1991 is compatible with the STE but for what follows. It has an MC68HC000, 1 or 4 MB, the blitter,
+the Mega ST's clock, an IDE disk, no floppy drive inside, and an LCD of 640 by 400, monochrome only, whose controller
+has a memory of its own, so that the video can stop to save power [34] [36]. It came with a TOS 2.06 of its own, and no
+dump of that has been found: MAME has no set for the machine, and archive.org's collections have none. The Mega STE's
+TOS 2.06 has a driver for the IDE disk, but it takes input 7 of the 68901 for the monochrome monitor's line, where the
+ST Book has its power alarms, so it would set up the wrong screen. What the documents settle:
 
 - Its ROM has 512 KB of addresses at `$E00000`, though the parts list has 256 KB. Its memory is always set to two banks
   of 2 MB, and 1 MB repeats in them.
@@ -269,29 +277,36 @@ where that decides it, and otherwise read as the classes' remarks say. No Atari 
 internal timing, so these are what to doubt first when a program that counts clocks looks wrong:
 
 - **The ST's timing** (`StGlue`, `StBus`): the clocks of the 50 Hz lines and of the border tricks are as the ST's
-  programmers know them; the 68901 and the sound chip make the 68000 wait one slot, and the ROM none; and E falls at
-  clock 0. No programs that measure these on a real machine have been run.
+  programmers know them; the 68901 and the sound chip make the 68000 wait one slot, and the ROM none; E falls at clock
+  0; and the blitter takes the bus after one more cycle of the 68000's, with no time for the exchange. Programs that
+  measure these, with results from real machines, are still to be run here.
 - **The STE:** writes to the video base's high bytes clear its low one; a scrolled line's extra words are read before
   its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as one to `$FF8265`
   does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's; and one 8.011 MHz clock
   for all, where the STE's 68000 has 8.021 or 8.054 MHz.
 - **The Mega STE:** the cache takes memory and the ROM, and is emptied when another master has the bus, since its PALs'
-  equations aren't known and TOS never empties it; its register's other bits read as 1s; a drive sees a disk's density
-  by its tracks' length; and the switches read as a machine with a high-density drive.
+  equations aren't known and TOS never empties it; its register's other bits read as 1s; the Z8530 makes the 68000 wait
+  as the 68901 does; a drive sees a disk's density by its tracks' length; and the switches read as a machine with a
+  high-density drive.
 - **`.stx` disks:** a protected track is taken as double density whatever its sectors' lengths, and a write to a sector
   changes its data in the track's image, where that has it whole, but not the CRC there. That a Mega STE has formatted a
   track at high density isn't kept, unless the track's sectors are in order.
 
-TOS decided some of it. A bank of memory set too large repeats as the sizing code expects, on the STE after the bank's
-own size and not as on the ST; the STE's Microwire data register ends at 0, where the addendum has it end as it began;
-the blitter's Y increment with NFSR, and a source X increment whose sign counts even for one word, are as TOS 1.04 uses
-them. A game showed that the WD1772 takes its sector register while a command runs, which its data sheet only says not
-to do, and the chip's two fast step rates follow Atari's BIOS documents, which disagree with Western Digital's sheet.
+Atari's programs and other documents decided some of it. On the STE a bank of memory set too large repeats after the
+bank's own size, as TOS 1.06 needs, and not as the specification has it for the ST; the STE's Microwire data register
+ends at 0, where the addendum has it end as it began; the blitter's Y increment with NFSR, and a source X increment
+whose sign counts even for one word, are as TOS 1.04 uses them. A game showed that the WD1772 takes its sector register
+while a command runs, which its data sheet only says not to do, and the chip's two fast step rates follow Atari's BIOS
+documents, which disagree with Western Digital's sheet.
 
-**MAME 0.289** runs `st`, `megast`, `ste` and `megaste`, all marked preliminary, to compare with. It has the ST's
-desktop byte for byte in low resolution, and the keyboard's real firmware. Its STE waits for the Microwire register for
-ever, and it has no 16 MHz mode, cache, VME slot or hard disk port. Hatari and EmuTOS are under the GPL: neither's
-source was read, and they may only be run, never copied from.
+**To compare with,** MAME 0.289 runs `st`, `megast`, `ste` and `megaste`, all marked preliminary, with the keyboard's
+real firmware. In low resolution the ST's desktop here has the same screen memory as MAME's, byte for byte, with TOS
+1.00, 1.02 and 1.04. MAME's STE has placeholder screen timing, doesn't repeat a bank after its own size and waits for
+the Microwire register for ever, and it has no 16 MHz mode, cache, VME slot or hard disk port. Hatari 2.4.1, as Ubuntu
+packages it, should be the better one for the video's timing, the blitter, the STE's sound and the Mega STE, but no
+comparison with it is recorded, nor one of raster and border programs with either. Atari's diagnostic cartridge [27]
+[30] would test the machine too, if a dump is found. Hatari and EmuTOS are under the GPL: neither's source was read, and
+they may only be run, never copied from.
 
 ## The documents
 

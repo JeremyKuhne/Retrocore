@@ -11,7 +11,8 @@ namespace Retrocore.Machines.Apple2;
 ///  <para>
 ///   A card answers at its ports, the 16 addresses from <c>$C080</c> plus 16 times the slot; at its page,
 ///   <c>$Cn00</c>; and, while it holds it, in the expansion space of <c>$C800</c>-<c>$CFFF</c>. An access to its page
-///   gives a card that space, and one to <c>$CFFF</c> takes it from every card.
+///   gives a card that space, and one to <c>$CFFF</c> takes it from every card. Some give it up sooner: see
+///   <see cref="ReleasesExpansionSpaceAt"/>.
 ///  </para>
 /// </remarks>
 internal interface IApple2SlotCard
@@ -39,6 +40,13 @@ internal interface IApple2SlotCard
         get => false;
         set { }
     }
+
+    /// <summary>
+    ///  Gets whether an access that the card sees to the expansion space has it give the space up.
+    /// </summary>
+    /// <param name="address">The address, <c>$C800</c>-<c>$CFFF</c>.</param>
+    /// <returns>Whether it does: at <c>$CFFF</c>, but for a card that decodes less of the address.</returns>
+    bool ReleasesExpansionSpaceAt(ushort address) => address == 0xCFFF;
 
     /// <summary>
     ///  Reads a port, with what the read does.

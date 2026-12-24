@@ -85,6 +85,8 @@ internal static partial class ExpansionCatalog
         ["addDisk35"] = "slot5",
         ["addSuperDrive"] = "slot5",
         ["addProFile"] = "slot7",
+        ["addSuperSerial"] = "slot2",
+        ["addSuperSerialImageWriter"] = "slot1",
     };
 
     /// <summary>

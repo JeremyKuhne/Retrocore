@@ -94,5 +94,10 @@ public enum Apple2MemoryArea
     /// <summary>
     ///  The 3.5 controller's own RAM at $C800-$CFFF, while the card that runs Apple's firmware has that space.
     /// </summary>
-    CardRam
+    CardRam,
+
+    /// <summary>
+    ///  A card's ROM at $C800-$CFFF, while that card has the space, such as a Super Serial Card's.
+    /// </summary>
+    CardRom
 }

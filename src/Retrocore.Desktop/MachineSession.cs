@@ -1418,7 +1418,7 @@ internal sealed class MachineSession : DisposableBase
 
     /// <summary>
     ///  Gets what of a saved machine differs from the machine its configuration gives by itself: the cards, their
-    ///  switches and the media someone changed, as the extension's <c>changesFrom</c> finds them.
+    ///  switches and the media someone changed.
     /// </summary>
     /// <param name="saved">The saved machine.</param>
     /// <param name="plain">The machine as its configuration gives it.</param>
@@ -1433,7 +1433,20 @@ internal sealed class MachineSession : DisposableBase
             JsonObject kept = [];
             foreach ((string key, JsonNode? value) in ours)
             {
-                if (!JsonNode.DeepEquals(value, theirs[key])) { kept[key] = value?.DeepClone(); }
+                if (JsonNode.DeepEquals(value, theirs[key])) { continue; }
+                kept[key] = value?.DeepClone();
+
+                // A row's switches can change each other, so they are kept together, but for those of a Grappler+'s
+                // printer that nobody changed: the launch's options give them.
+                if (section != "settings" || kept[key] is not JsonObject row || theirs[key] is not JsonObject given)
+                {
+                    continue;
+                }
+
+                foreach (string setting in GrapplerCards.LaunchSettings)
+                {
+                    if (JsonNode.DeepEquals(row[setting], given[setting])) { row.Remove(setting); }
+                }
             }
 
             changes[section] = kept;

@@ -7,6 +7,7 @@ using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips.ProFile;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
@@ -291,8 +292,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             target.HardwareAction($"slot{slot}", action, card);
         }
 
-        foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args))
+        foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args, takesPrinter: true))
         {
+            if (!machine.Bus.IsSlotFree(slot))
+            {
+                throw new ArgumentException(
+                    $"grapplerCards: slot {slot} is not free for a Grappler+. The launch's printer option brings one in slot 1 when "
+                        + "there are none.");
+            }
+
             target.HardwareAction($"slot{slot}", GrapplerCards.Add, card);
         }
 
@@ -1988,13 +1996,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 break;
             case GrapplerCards.Add when slot > 0 && _machine.Bus.IsSlotFree(slot):
                 GrapplerPrinter printer = GrapplerCards.Printer(args);
+                Action<ParallelPort>? connect = GrapplerCards.Connector(args);
                 if (GrapplerCards.Dump(args) is not { } rom)
                 {
                     _grapplerFirmware ??= SdkModules.AssembleGrappler(SdkRoms);
                     rom = SdkModules.GrapplerRom(_grapplerFirmware.Value);
                 }
 
-                _machine.Bus.InstallGrappler(slot, rom, printer).SevenBits = args.Bool("sevenBits") ?? false;
+                _machine.Bus.InstallGrappler(slot, rom, printer, connect).SevenBits = args.Bool("sevenBits") ?? false;
                 break;
             case "removeCard" when slot > 0 && _machine.Bus.GrapplerIn(slot) is not null:
                 _machine.Bus.RemoveGrappler(slot);
@@ -2119,8 +2128,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                     case SuperSerialCards.SavedWithImageWriter:
                         HardwareAction(id, SuperSerialCards.AddWithImageWriter, []);
                         break;
-                    case GrapplerCards.Saved:
-                        HardwareAction(id, GrapplerCards.Add, []);
+                    case not null when GrapplerCards.Restored(card) is { } grappler:
+                        HardwareAction(id, GrapplerCards.Add, grappler);
                         break;
                     case "languageCard":
                         HardwareAction(id, "addLanguageCard", []);
@@ -2189,8 +2198,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // A slot's card, as Cards saves it: languageCard or firmwareCard (slot 0 of the II and II Plus), mockingboard,
-    // softCard, mouse, disk35 or superDrive, proFile, superSerial or superSerialImageWriter, grappler, diskII16 or
-    // diskII13 for a Disk II built from the SDK's ROMs, diskII for one with the launch's ROM dumps, blockController, or empty.
+    // softCard, mouse, disk35 or superDrive, proFile, superSerial or superSerialImageWriter, grappler or, with a printer on it, such as
+    // grapplerMx80, diskII16 or diskII13 for a Disk II built from the SDK's ROMs, diskII for one with the launch's ROM dumps, blockController, or empty.
     private string CardIn(int slot)
     {
         if (slot == 0)
@@ -2206,7 +2215,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (slot == _machine.Bus.Disk35ControllerSlot) { return Disk35Card; }
         if (_machine.Bus.ProFileIn(slot) is not null) { return "proFile"; }
         if (_machine.Bus.SuperSerialIn(slot) is { } serial) { return SuperSerialCards.SavedName(serial); }
-        if (_machine.Bus.GrapplerIn(slot) is not null) { return GrapplerCards.Saved; }
+        if (_machine.Bus.GrapplerIn(slot) is { } grappler) { return GrapplerCards.SavedName(grappler); }
         if (_machine.Bus.DiskIIIn(slot) is not null)
         {
             return _diskSectors.TryGetValue(slot, out int sectors) ? $"diskII{sectors}" : "diskII";

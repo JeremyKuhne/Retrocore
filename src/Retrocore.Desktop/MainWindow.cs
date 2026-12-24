@@ -647,39 +647,52 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
-    ///  Opens the window of the paper in the machine's printer, or brings it to the front.
+    ///  Opens the window of the paper in a printer, or brings it to the front with that printer's paper.
     /// </summary>
+    /// <param name="id">The printer's device, or null for the one it shows or else the machine's first.</param>
     /// <returns>The window, or null for a machine without a printer that has pages.</returns>
-    internal PaperWindow? ShowPaper()
+    internal PaperWindow? ShowPaper(string? id = null)
     {
         if (_paper is { } open)
         {
             if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            if (id is not null && id != open.Printer.Id && Paper(id) is { } other)
+            {
+                open.Show(_session.Host, other.Watch, other.Printer);
+            }
+
             open.Activate();
             return open;
         }
 
-        if (Paper() is not { } paper) { return null; }
-        PaperWindow window = _paper = new(_session.Host, paper.Watch, paper.Name);
+        if (Paper(id) is not { } paper) { return null; }
+        PaperWindow window = _paper = new(_session.Host, paper.Watch, paper.Printer);
         window.Closed += (_, _) => _paper = null;
         window.Show();
         return window;
     }
 
-    // Starts to look at the paper in the machine's printer, if it has one that has pages.
-    private (PaperWatch Watch, string Name)? Paper()
+    // Starts to look at the paper in a printer, or in the machine's first when it isn't there, if one has pages.
+    private (PaperWatch Watch, OutputDevice Printer)? Paper(string? id)
     {
-        if (_session.Host.PagePrinter is not { Job: PrinterJob job } printer) { return null; }
+        IReadOnlyList<OutputDevice> printers = _session.Host.PagePrinters;
+        OutputDevice? printer = printers.FirstOrDefault(candidate => candidate.Id == id) ?? printers.FirstOrDefault();
+        if (printer is not { Job: PrinterJob job }) { return null; }
         PaperWatch? watch = null;
         _session.Host.WhilePaused(() => watch = job.Watch());
-        return watch is null ? null : (watch, printer.Info.Name);
+        return watch is null ? null : (watch, printer);
     }
 
-    // The paper's window shows the session's machine's, or closes when that has none.
+    // Once its printer is gone, with its machine or with its card, the paper's window shows the one in its place, or else
+    // the machine's first, or closes when that has none.
     private void FollowPaper()
     {
-        if (_paper is not { } window || window.Host == _session.Host) { return; }
-        if (Paper() is { } paper) { window.Show(_session.Host, paper.Watch, paper.Name); }
+        if (_paper is not { } window || _session.Host.PagePrinters.Contains(window.Printer))
+        {
+            return;
+        }
+
+        if (Paper(window.Printer.Id) is { } paper) { window.Show(_session.Host, paper.Watch, paper.Printer); }
         else { window.Close(); }
     }
 

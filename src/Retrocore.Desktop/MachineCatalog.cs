@@ -1522,8 +1522,12 @@ internal static class MachineCatalog
         {
             if (Equals(value, objB: "none"))
             {
-                changed.Remove(s_printerSpeed.Option);
-                changed.Remove(s_printerLayout.Option);
+                // A Grappler+'s own printer keeps them.
+                if (!HasCardPrinter(changed))
+                {
+                    changed.Remove(s_printerSpeed.Option);
+                    changed.Remove(s_printerLayout.Option);
+                }
             }
             else
             {
@@ -1635,11 +1639,17 @@ internal static class MachineCatalog
         configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
 
     /// <summary>
-    ///  Gets whether a launch configuration connects a printer.
+    ///  Gets whether a launch configuration connects a printer, to the machine or to a Grappler+.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it does.</returns>
-    internal static bool HasPrinter(JsonObject configuration) => Text(configuration["printer"]) is not (null or "none");
+    internal static bool HasPrinter(JsonObject configuration) =>
+        Text(configuration["printer"]) is not (null or "none") || HasCardPrinter(configuration);
+
+    // Whether one of the launch's Grappler+ cards names a printer of its own, and not only a kind of printer.
+    private static bool HasCardPrinter(JsonObject configuration) =>
+        configuration["grapplerCards"] is JsonArray cards
+            && cards.OfType<JsonObject>().Any(card => Text(card["printer"]) is { } id && PrinterModel.Find(id) is not null);
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

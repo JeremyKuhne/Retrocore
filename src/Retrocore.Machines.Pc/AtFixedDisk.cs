@@ -16,7 +16,8 @@ namespace Retrocore.Machines.Pc;
 /// <remarks>
 ///  <para>
 ///   The BIOS knows drives by a type of its table, which gives their cylinders and heads; every one has 17 sectors a
-///   track. An image is of the type whose size it has, or the largest type that it has the sectors for.
+///   track. An image is of the type whose size it has, or the largest type that it has the sectors for, or type 1
+///   if it is smaller than all.
 ///  </para>
 ///  <para>
 ///   Connecting a drive writes its type to the battery's memory, as IBM's Setup would, and the BIOS uses it from the
@@ -40,7 +41,7 @@ public sealed class AtFixedDisk : HardDiskSlot
         (733, 5), (900, 15), (820, 3), (855, 5), (855, 7), (306, 8), (733, 7)
     ];
 
-    // The blanks' megabytes of a million bytes, and their types.
+    // The blanks' megabytes, about a million bytes each, and their types.
     private static readonly (int Megabytes, int Type)[] s_blanks = [(10, 1), (20, 2), (30, 8), (44, 14), (117, 9)];
 
     private readonly Action _connected;

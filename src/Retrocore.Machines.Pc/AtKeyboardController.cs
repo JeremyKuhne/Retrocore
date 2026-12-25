@@ -118,7 +118,7 @@ public sealed class AtKeyboardController
 
     /// <summary>
     ///  Gets or sets what the input port's bits 4 to 6 read: memory of 512 KB on the board, no manufacturing jumper,
-    ///  and the monochrome adapter as the first display.
+    ///  and the color/graphics adapter as the first display.
     /// </summary>
     public byte Jumpers { get; set; } = 0x30;
 
@@ -141,6 +141,21 @@ public sealed class AtKeyboardController
 
     // The keyboard's clock line is low, so that it doesn't send, while it is off and while a byte waits to be read.
     private bool IsKeyboardHeld => (_commandByte & KeyboardDisable) != 0 || (_status & OutputFull) != 0;
+
+    /// <summary>
+    ///  Takes the board's RESET. The keyboard, which has a processor of its own, goes on.
+    /// </summary>
+    public void Reset()
+    {
+        _status = 0;
+        _commandByte = KeyboardDisable;
+        _outputPort = 0xFF;
+        _dataOf = 0;
+        _reading = _sending = _pulse = 0;
+        _pulsed = 0;
+        _receiving = _byteClocks;
+        _isBreak = _isRetry = false;
+    }
 
     /// <summary>
     ///  Runs one clock.
@@ -239,8 +254,9 @@ public sealed class AtKeyboardController
                 _dataOf = command;
                 break;
             case 0xAA:
-                // The BIOS counts on the self-test to let address line 20 through again: its own tests need the line,
-                // and it doesn't ask for it after a restart that found it held.
+                // The self-test lets address line 20 through again. The manual doesn't say so, but after a program
+                // shuts the processor down with the line held, the BIOS tests the controller, never asks for the line,
+                // and stops unless it has it.
                 _outputPort = 0xFF;
                 Put(SelfTestPassed);
                 break;
@@ -284,7 +300,9 @@ public sealed class AtKeyboardController
     {
         if (Keyboard.Receive(_toKeyboard))
         {
-            _isBreak = _isRetry = false;
+            // A key's release may be half sent, and still comes unless the command emptied the keyboard's buffer.
+            _isBreak &= Keyboard.HasKeys;
+            _isRetry = false;
             _receiving = _byteClocks;
             return;
         }
@@ -314,9 +332,13 @@ public sealed class AtKeyboardController
                 return;
             }
 
-            if (value < Translation.Length) { value = Translation[value]; }
-            if (_isBreak) { value |= 0x80; }
-            _isBreak = false;
+            // An answer isn't in the table, and may come between a release's two codes.
+            if (value < Translation.Length)
+            {
+                value = Translation[value];
+                if (_isBreak) { value |= 0x80; }
+                _isBreak = false;
+            }
         }
 
         Put(value);

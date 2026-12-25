@@ -32,6 +32,9 @@ public sealed partial class Upd765FloppyDrives
         // Whether the disk has 48 tracks to an inch, in a drive of 96.
         private bool _isFullPitch;
 
+        // The cylinder of the last format since the disk was put in, or -1.
+        private int _formatted;
+
         /// <summary>
         ///  Gets or sets the disk in the drive, or null.
         /// </summary>
@@ -41,6 +44,7 @@ public sealed partial class Upd765FloppyDrives
             set
             {
                 _disk = value;
+                _formatted = -1;
                 _isFullPitch = kind.IsHalfPitch
                     && value is { Cylinders: > 0 and <= FullPitchCylinders }
                     && RateOf(value.Track(cylinder: 0, side: 0)) != HighDensity;
@@ -124,20 +128,26 @@ public sealed partial class Upd765FloppyDrives
         {
             if (head >= kind.Sides || Disk is not { } disk) { return; }
             if (kind.IsHalfPitch) { Pitch(disk, sectors); }
+            _formatted = Cylinder;
             disk.Format(_isFullPitch ? Cylinder / 2 : Cylinder, head, sectors);
         }
 
         // A format makes the disk's pitch: the second cylinder that it goes to is two steps from the first for 48 tracks
-        // to an inch, and one for 96, which is also high density's.
+        // to an inch, and one for 96, which is also high density's. An image has one pitch, so what a disk of 96 held
+        // between the new tracks and after them goes.
         private void Pitch(FloppyDisk disk, IReadOnlyList<FloppySector> sectors)
         {
             if (RateOf(sectors) == HighDensity || (Cylinder & 1) != 0)
             {
                 _isFullPitch = false;
             }
-            else if (Cylinder == 2 && disk.Track(cylinder: 1, side: 0).Count == 0)
+            else if (!_isFullPitch && Cylinder == 2 && _formatted == 0)
             {
                 _isFullPitch = true;
+                for (int cylinder = 1; cylinder < disk.Cylinders; cylinder++)
+                {
+                    for (int side = 0; side < disk.Sides; side++) { disk.Format(cylinder, side, []); }
+                }
             }
         }
 

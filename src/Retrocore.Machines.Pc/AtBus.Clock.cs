@@ -94,7 +94,8 @@ public sealed partial class AtBus
     }
 
     /// <summary>
-    ///  Takes the power supply's RESET, which reaches all but the memory and the battery's clock.
+    ///  Takes the power supply's RESET. The memory, the page registers, the interrupt controllers and the timer keep
+    ///  what they hold, as those chips have no reset, and the battery's clock only loses its interrupts.
     /// </summary>
     internal void Reset()
     {
@@ -105,6 +106,7 @@ public sealed partial class AtBus
         Dma.Reset();
         SecondDma.Reset();
         Clock.Reset();
+        Keyboard.Reset();
         WritePortB(value: 0);
         IsNmiEnabled = false;
         Diskettes.Reset();

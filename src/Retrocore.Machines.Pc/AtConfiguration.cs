@@ -70,7 +70,7 @@ internal static class AtConfiguration
         return drives[drive] == AtDriveKind.HighCapacity ? 2 : 1;
     }
 
-    // Bit 0 for diskettes, 4 and 5 the display, none for one with a BIOS of its own, and 6 for a second drive.
+    // Bit 0 for diskettes, 4 and 5 the display, 0 for one with a BIOS of its own, and 6 for a second drive.
     private static byte Equipment(AtOptions options)
     {
         int display = options.Adapter == PcAdapter.Ega ? 0 : 0x20;

@@ -106,7 +106,7 @@ public sealed class AtMachine
     }
 
     /// <summary>
-    ///  Resets the processor and what the board's reset line reaches; memory and the battery's clock keep what they
+    ///  Resets the processor and what the board's reset line reaches; memory and the battery's time keep what they
     ///  hold.
     /// </summary>
     public void Reset()

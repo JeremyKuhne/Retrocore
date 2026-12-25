@@ -85,7 +85,7 @@ public class AtMachineTests
     [TestMethod]
     [DataRow(128, 0, 1)]
     [DataRow(640, 100, 1)]
-    [DataRow(640, 15872, 1)]
+    [DataRow(640, 15360, 1)]
     [DataRow(640, -512, 1)]
     [DataRow(640, 0, 0)]
     [DataRow(640, 0, 3)]
@@ -204,16 +204,17 @@ public class AtMachineTests
     }
 
     /// <summary>
-    ///  The wait states: one for a word of the board's memory, four for a byte on the 8-bit channel or of a port, and
-    ///  ten for a word there.
+    ///  The wait states: one for the board's memory, four for a byte of a port or where nothing answers, as on the
+    ///  8-bit channel, and ten for a word there.
     /// </summary>
     /// <param name="code">The instruction, of real mode at address 0, with SI at the address and DX the port.</param>
     /// <param name="address">The address that SI has with DS.</param>
     /// <param name="clocks">The clocks of the bus cycle.</param>
     [TestMethod]
-    [DataRow("8A04", 0x40000, 3)]
-    [DataRow("8B04", 0x40000, 3)]
-    [DataRow("8A04", 0xC0000, 3)]
+    [DataRow("8A04", 0x30000, 3)]
+    [DataRow("8B04", 0x30000, 3)]
+    [DataRow("8A04", 0xC0000, 6)]
+    [DataRow("8B04", 0xC0000, 12)]
     [DataRow("EC", 0x0061, 6)]
     [DataRow("ED", 0x0278, 12)]
     [DataRow("ED", 0x01F0, 3)]
@@ -241,6 +242,60 @@ public class AtMachineTests
         }
 
         length.Should().Be(clocks);
+    }
+
+    /// <summary>
+    ///  The machine's reset gets it out of a RESET that a program holds with the keyboard controller, and lets address
+    ///  line 20 through.
+    /// </summary>
+    [TestMethod]
+    public void ResetReachesKeyboardController()
+    {
+        AtMachine machine = new(EmptyRoms, Options);
+        Write(machine, 0x64, 0xD1);
+        machine.Run(6000);
+        Write(machine, 0x60, 0x00);
+        machine.Run(6000);
+        (machine.Bus.Keyboard.IsResetting, machine.Bus.Keyboard.IsA20Enabled).Should().Be((true, false));
+        machine.Reset();
+        (machine.Bus.Keyboard.IsResetting, machine.Bus.Keyboard.IsA20Enabled).Should().Be((false, true));
+        machine.Run(1000);
+        machine.Processor.IsWaiting.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Reading the battery clock's register C takes interrupt 8 away at once, so that the clock's next tick can bring
+    ///  another.
+    /// </summary>
+    [TestMethod]
+    public void ClockInterruptEndsWithItsRead()
+    {
+        AtMachine machine = new(EmptyRoms, Options);
+        Write(machine, 0x70, 0x0B);
+        Write(machine, 0x71, 0x42);
+        Write(machine, 0x70, 0x0C);
+        Read(machine, 0x71);
+        while (!machine.Bus.Clock.Interrupt) { machine.StepCycle(); }
+        Write(machine, 0xA0, 0x0A);
+        (Read(machine, 0xA0) & 1).Should().Be(1);
+        Read(machine, 0x71);
+        (Read(machine, 0xA0) & 1).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Text waits while the keyboard tests itself after the power comes on.
+    /// </summary>
+    [TestMethod]
+    public void TypingWaitsForTheKeyboard()
+    {
+        AtMachine machine = new(EmptyRoms, Options);
+        ((IKeyboard)machine).Type('A').Should().BeTrue();
+        machine.Run(6_000_000);
+        machine.Bus.Typing.Pending.Should().Be(1);
+        Write(machine, 0x64, 0xAE);
+        machine.Run(3_000_000);
+        machine.Bus.Typing.Pending.Should().Be(0);
+        machine.Bus.Keyboard.Keyboard.Pending.Should().BePositive();
     }
 
     /// <summary>

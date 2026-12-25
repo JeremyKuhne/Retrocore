@@ -244,7 +244,8 @@ public class AtDiskTests
 
     /// <summary>
     ///  The fixed disk register turns the interrupt off and resets the controller, whose test leaves 1 in the error
-    ///  register with no interrupt; the diagnose command ends with one. Heads from 8 need the register's bit 3.
+    ///  register with no interrupt; the diagnose command ends with one. Heads from 8 need the register's bit 3, without
+    ///  which head 9 is head 1.
     /// </summary>
     [TestMethod]
     public void FixedDiskRegister()
@@ -274,7 +275,8 @@ public class AtDiskTests
         adapter.Drives[0].Mount(adapter.Drives[0].CreateBlank("117MB", size: null), "large", "img");
         MemoryBlockDevice large = adapter.Drives[0].Disk ?? throw new InvalidOperationException();
         large.WriteBlock(9 * 17, [.. Enumerable.Repeat((byte)0x5A, 512)]);
-        foreach ((byte control, ushort expected) in new (byte, ushort)[] { (0x00, 0), (0x08, 0x5A5A) })
+        large.WriteBlock(1 * 17, [.. Enumerable.Repeat((byte)0x11, 512)]);
+        foreach ((byte control, ushort expected) in new (byte, ushort)[] { (0x00, 0x1111), (0x08, 0x5A5A) })
         {
             adapter.WriteControl(control);
             SetTaskFile(adapter, count: 1, sector: 1, cylinder: 0, head: 9);
@@ -324,7 +326,39 @@ public class AtDiskTests
     }
 
     /// <summary>
-    ///  Port <c>3F7h</c> says that the door has been open until the heads move, and always for an empty drive.
+    ///  Formatting at every other step makes a disk of 40 tracks, also of one that had 80, and at every step one of 80.
+    /// </summary>
+    [TestMethod]
+    public void FormatMakesThePitch()
+    {
+        AtDisketteAdapter adapter = new(AtDriveKind.HighCapacity);
+        adapter.WritePort(2, 0x1C);
+        FloppyDisk disk = new();
+        adapter.Slots[0].Insert(disk, "disk", "img");
+        IUpd765Drive drive = ((IUpd765Board)adapter.Drives).Drive(0) ?? throw new InvalidOperationException();
+        foreach ((int step, int sectors) in new[] { (1, 15), (2, 9), (1, 15) })
+        {
+            while (!drive.IsTrackZero) { drive.Step(inward: false); }
+            for (byte cylinder = 0; cylinder < 80 / step; cylinder++)
+            {
+                for (byte head = 0; head < 2; head++)
+                {
+                    drive.Format(head, [.. Enumerable.Range(1, sectors).Select(sector =>
+                        new FloppySector(cylinder, head, (byte)sector, new byte[512], doubleDensity: true))]);
+                }
+
+                for (int count = 0; count < step; count++) { drive.Step(inward: true); }
+            }
+
+            disk.Cylinders.Should().Be(80 / step);
+            disk.Tracks().Should().OnlyContain(track =>
+                track.Sectors.Count == sectors && track.Sectors[0].Track == track.Cylinder);
+        }
+    }
+
+    /// <summary>
+    ///  Port <c>3F7h</c> says that the door has been open until the heads move, and always for an empty drive, while
+    ///  the drive's motor runs. The 360 KB drive has no such line.
     /// </summary>
     [TestMethod]
     public void DiskChange()
@@ -342,6 +376,10 @@ public class AtDiskTests
         adapter.Slots[0].Eject();
         adapter.ReadPort(7).Should().Be(0xFF);
         adapter.WritePort(2, 0x0C);
+        adapter.ReadPort(7).Should().Be(0x7F);
+
+        adapter = new(AtDriveKind.DoubleSided);
+        adapter.WritePort(2, 0x1C);
         adapter.ReadPort(7).Should().Be(0x7F);
     }
 

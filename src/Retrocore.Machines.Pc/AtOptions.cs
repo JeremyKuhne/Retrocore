@@ -20,7 +20,7 @@ public sealed record AtOptions
     public int RamKilobytes { get; init; } = 640;
 
     /// <summary>
-    ///  Gets the RAM from the first megabyte up in kilobytes: up to 15,360, in steps of 512.
+    ///  Gets the RAM from the first megabyte up in kilobytes: up to 14,848, in steps of 512.
     /// </summary>
     public int ExtendedKilobytes { get; init; }
 

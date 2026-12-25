@@ -19,9 +19,9 @@ namespace Retrocore.Machines.Pc;
 ///   the processor's address line 20 low, which gives programs the 8088's wraparound at a megabyte.
 ///  </para>
 ///  <para>
-///   A bus cycle of a word of RAM or ROM has one wait state, one of a byte on the 8-bit part of the board or its
-///   channel four, and the two that a word takes there ten between them. A DMA cycle is five clocks of the 8237s, which
-///   run at half the processor's rate, and a refresh five of the processor's.
+///   A bus cycle of RAM or ROM has one wait state, one of a byte on the 8-bit part of the board or its channel, or
+///   where nothing answers, four, and the two that a word takes there ten between them. A DMA cycle is five clocks of
+///   the 8237s, which run at half the processor's rate, and a refresh five of the processor's.
 ///  </para>
 ///  <para>
 ///   The display adapters and the diskette adapter are the PC's, whose clock is 4.77 MHz, so they run on that clock
@@ -69,12 +69,12 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 "An AT has 256, 512 or 640 KB of RAM below the display adapter.");
         }
 
-        if (options.ExtendedKilobytes is < 0 or > 15_360 || options.ExtendedKilobytes % 512 != 0)
+        if (options.ExtendedKilobytes is < 0 or > 14_848 || options.ExtendedKilobytes % 512 != 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
                 options.ExtendedKilobytes,
-                "An AT has up to 15,360 KB of RAM above the first megabyte, in steps of 512.");
+                "An AT has up to 14,848 KB of RAM above the first megabyte, in steps of 512.");
         }
 
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ClockHertz, PcTiming.ClockHertz, nameof(options));
@@ -82,8 +82,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         _clockHertz = options.ClockHertz;
         _ram = new byte[options.RamKilobytes * 1024];
 
-        // The top 128K of the 16 megabytes is the ROM's.
-        _extended = new byte[Math.Min(options.ExtendedKilobytes * 1024, 0xFE_0000 - (int)ExtendedStart)];
+        // The top 128K of the 16 megabytes is the ROM's, and the BIOS looks for no memory there.
+        _extended = new byte[options.ExtendedKilobytes * 1024];
         _rom = roms.System.ToArray();
         _cards = cards.ToArray();
         Diskettes = new([.. options.Drives]);
@@ -93,7 +93,9 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
             Jumpers = JumpersOf(options)
         };
 
-        Typing = new(options.ClockHertz, () => Keyboard.Keyboard.Pending, Keyboard.Keyboard.SetKey, Peek);
+        // The typist waits for a keyboard that tests itself, or that a program has turned off.
+        AtKeyboard keyboard = Keyboard.Keyboard;
+        Typing = new(options.ClockHertz, () => keyboard.TakesKeys ? keyboard.Pending : 1, keyboard.SetKey, Peek);
         Interrupts.Attach(2, SecondInterrupts);
         AtConfiguration.Write(Clock, options);
         Clock.SetTime(options.StartTime ?? DateTime.Now);
@@ -286,7 +288,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
     private int WaitsOf(uint address, I80286BusAccess access)
     {
-        bool isWide = !access.IsPort && CardAt(address) is null;
+        bool isWide = !access.IsPort && (IsRam(address) || IsRom(address));
         return isWide ? WordWaits : access.IsWord ? SplitWaits : ByteWaits;
     }
 
@@ -357,7 +359,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
             case 0x6:
                 return (port & 1) != 0 ? PortB : Keyboard.Read(isStatus: (port & 4) != 0);
             case 0x7:
-                return (port & 1) != 0 ? Clock.Read(_clockAddress) : (byte)0xFF;
+                return (port & 1) != 0 ? ReadClock() : (byte)0xFF;
             case 0x8 or 0x9:
                 return _pages[port & 0x0F];
             case 0xA or 0xB:
@@ -367,6 +369,14 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
             default:
                 return 0xFF;
         }
+    }
+
+    // A read may end the interrupt, and the next may come before the clock's next tick would show that.
+    private byte ReadClock()
+    {
+        byte value = Clock.Read(_clockAddress);
+        SecondInterrupts.SetRequest(0, Clock.Interrupt);
+        return value;
     }
 
     private void WritePort(int port, byte value)
@@ -414,6 +424,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 break;
             case 0x7 when (port & 1) != 0:
                 Clock.Write(_clockAddress, value);
+                SecondInterrupts.SetRequest(0, Clock.Interrupt);
                 break;
             case 0x7:
                 _clockAddress = value & (Mc146818.Size - 1);

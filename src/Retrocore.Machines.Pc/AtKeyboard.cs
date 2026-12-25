@@ -11,8 +11,9 @@ namespace Retrocore.Machines.Pc;
 /// <remarks>
 ///  <para>
 ///   From IBM's <i>Personal Computer AT Technical Reference</i> (1502494, March 1984), section 4. Its times are those,
-///   the middle one where the manual gives two. A code takes a millisecond here, as the manual gives no rate for the
-///   keyboard's clock.
+///   the middle one where the manual gives a tolerance; it begins its test half a second after the power, of the
+///   manual's 300 ms to 9 seconds. A code takes a millisecond here, as the manual gives no rate for the keyboard's
+///   clock.
 ///  </para>
 /// </remarks>
 public sealed class AtKeyboard
@@ -88,6 +89,19 @@ public sealed class AtKeyboard
     public int Pending => _codes.Count + _answers.Count;
 
     /// <summary>
+    ///  Gets whether a key that is pressed now would be sent.
+    /// </summary>
+    public bool TakesKeys => _testing == 0 && !_testsNext && IsScanning;
+
+    /// <summary>
+    ///  Gets whether a key's code waits to be sent.
+    /// </summary>
+    internal bool HasKeys => _codes.Count != 0;
+
+    // A command that waits for its parameter stops the scanning.
+    private bool IsScanning => _isScanning && _parameterOf == 0;
+
+    /// <summary>
     ///  Gets whether a key is down.
     /// </summary>
     /// <param name="key">The key.</param>
@@ -115,7 +129,7 @@ public sealed class AtKeyboard
             _repeat = null;
         }
 
-        if (!_isScanning || _testing != 0) { return; }
+        if (!IsScanning || _testing != 0) { return; }
         if (!down) { Add(BreakPrefix); }
         Add(code);
     }
@@ -147,7 +161,7 @@ public sealed class AtKeyboard
         _repeating = _period;
 
         // Only the first code of a key that is held goes in the buffer.
-        if (_isScanning && !isInhibited && _codes.Count == 0) { Add(s_codes[(int)key]); }
+        if (IsScanning && !isInhibited && _codes.Count == 0) { Add(s_codes[(int)key]); }
     }
 
     /// <summary>
@@ -190,7 +204,7 @@ public sealed class AtKeyboard
         _parameterOf = 0;
         _testsNext = false;
 
-        // A command in a parameter's place ends the first one.
+        // A command in a parameter's place ends the first one. After the rate's, only Enable starts the scanning again.
         if (command != 0 && value < SetIndicators)
         {
             if (command == SetIndicators)
@@ -206,6 +220,7 @@ public sealed class AtKeyboard
             return true;
         }
 
+        if (command == SetRepeat) { _isScanning = false; }
         switch (value)
         {
             case SetIndicators or SetRepeat:

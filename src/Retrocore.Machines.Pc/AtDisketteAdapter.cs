@@ -16,12 +16,17 @@ namespace Retrocore.Machines.Pc;
 ///   From the adapter's section of IBM's <i>Technical Reference: Options and Adapters</i>, volume 2 (August 31, 1984).
 ///   It runs on the 4.77 MHz clock of <see cref="PcTiming"/>.
 ///  </para>
+///  <para>
+///   Known limits: bits 0 to 6 of port <c>3F7h</c>, which show the fixed disk's select lines to diagnostics for 50 µs,
+///   read as ones.
+///  </para>
 /// </remarks>
 public sealed class AtDisketteAdapter
 {
     private static readonly int[] s_rates = [500_000, 300_000, 250_000, 250_000];
 
     private readonly FloppyDrive[] _slots;
+    private readonly AtDriveKind[] _kinds;
 
     /// <summary>
     ///  Creates the adapter.
@@ -38,6 +43,7 @@ public sealed class AtDisketteAdapter
                 : new(LastCylinder: 41);
         }
 
+        _kinds = drives.ToArray();
         Drives = new(PcTiming.ClockHertz, kinds);
         _slots = new FloppyDrive[kinds.Length];
         for (int drive = 0; drive < kinds.Length; drive++)
@@ -95,8 +101,11 @@ public sealed class AtDisketteAdapter
 
     private bool IsGated => (Output & 0x08) != 0;
 
-    // The selected drive's line, which it drives only with its motor on, as that is what selects it.
-    private bool IsDiskChanged => Drives.SelectedDrive is >= 0 and int drive && Drives.IsDiskChanged(drive);
+    // The selected drive's line, which it drives only with its motor on, as that is what selects it. The 360 KB drive
+    // has none: its pin 34 is reserved.
+    private bool IsDiskChanged => Drives.SelectedDrive is >= 0 and int drive
+        && _kinds[drive] == AtDriveKind.HighCapacity
+        && Drives.IsDiskChanged(drive);
 
     /// <summary>
     ///  Reads one of the ports <c>3F0h</c> to <c>3F7h</c>.

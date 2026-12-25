@@ -136,6 +136,52 @@ public class AtKeyboardTests
     }
 
     /// <summary>
+    ///  A command that waits for its parameter stops the scanning. Another command in the parameter's place starts it
+    ///  again after the lights', and after the rate's only Enable does.
+    /// </summary>
+    [TestMethod]
+    public void ParametersStopScanning()
+    {
+        AtKeyboardController controller = Create(translate: true);
+        Send(controller, 0xED);
+        controller.Keyboard.SetKey(PcKey.A, down: true);
+        Count(controller, 20).Should().Be(0);
+        Ask(controller, 0xEE).Should().Be(0xEE);
+        controller.Keyboard.SetKey(PcKey.B, down: true);
+        Await(controller, 5).Should().Be((byte)PcKey.B);
+
+        Send(controller, 0xF3);
+        Ask(controller, 0xEE).Should().Be(0xEE);
+        controller.Keyboard.SetKey(PcKey.C, down: true);
+        Count(controller, 20).Should().Be(0);
+        Send(controller, 0xF4);
+        controller.Keyboard.SetKey(PcKey.D, down: true);
+        Await(controller, 5).Should().Be((byte)PcKey.D);
+    }
+
+    /// <summary>
+    ///  A command between a release's two codes leaves it a release, unless it empties the keyboard's buffer.
+    /// </summary>
+    [TestMethod]
+    public void CommandsLeaveReleasesWhole()
+    {
+        AtKeyboardController controller = Create(translate: true);
+        foreach (bool clears in new[] { false, true })
+        {
+            controller.Keyboard.SetKey(PcKey.A, down: true);
+            Await(controller, 5).Should().Be(0x1E);
+            controller.Keyboard.SetKey(PcKey.A, down: false);
+            while (controller.Keyboard.Pending == 2) { controller.Clock(); }
+            Ask(controller, clears ? (byte)0xF4 : (byte)0xEE).Should().Be(clears ? (byte)0xFA : (byte)0xEE);
+            controller.Keyboard.SetKey(PcKey.B, down: true);
+            if (!clears) { Await(controller, 5).Should().Be(0x9E); }
+            Await(controller, 5).Should().Be((byte)PcKey.B);
+            controller.Keyboard.SetKey(PcKey.B, down: false);
+            Await(controller, 5).Should().Be((byte)PcKey.B | 0x80);
+        }
+    }
+
+    /// <summary>
     ///  The keyboard holds sixteen codes while the machine doesn't read, and then one that says it had no room.
     /// </summary>
     [TestMethod]

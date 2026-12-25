@@ -333,6 +333,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         _state.ClockCount++;
         I80286Signals rising = _state.Signals & ~_state.SampledSignals;
         _state.SampledSignals = _state.Signals;
+        _ended = false;
         if ((_state.SampledSignals & I80286Signals.Reset) != 0)
         {
             ResetState();
@@ -348,7 +349,6 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
 
         // Prefetching stops a clock after decoding does, and starts again a clock after it.
         _state.FetchStopped = _state.DecodeStopped;
-        _ended = false;
         AdvanceBus();
         RunExecution();
         RunDecoder();

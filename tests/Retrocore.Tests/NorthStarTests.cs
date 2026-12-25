@@ -195,9 +195,7 @@ public sealed class NorthStarTests
         byte[] data = [.. Enumerable.Range(0, 256).Select(value => (byte)(255 - value))];
         ulong toFirst = WriteSector(card, data, NorthStarDisk.Check(data));
         toFirst.Should().Be(20 * 16, "a bit after the window, then the rest of the card's own byte of zeros");
-        disk.IsDirty.Should().BeFalse("the card has not reached the next sector");
-        ToSector(card, 6);
-        disk.IsDirty.Should().BeTrue();
+        disk.IsDirty.Should().BeTrue("each byte is on the disk as it is written");
         disk.ToImage()[(5 * 256)..(6 * 256)].Should().Equal(data);
         ToSector(card, 5);
         ReadSector(card)[..256].Should().Equal(data);
@@ -273,6 +271,7 @@ public sealed class NorthStarTests
         for (int zero = 0; zero < 15; zero++) { WriteByte(card, 0); }
         WriteByte(card, NorthStarDisk.Sync);
         for (int count = 0; count < 100; count++) { WriteByte(card, 0x55); }
+        card.Drives[0].Media?.Changed.Should().BeTrue("the host asks about a changed disk before it comes out");
         card.Drives[0].Eject().Should().BeSameAs(disk);
         disk.ToImage()[(7 * 256)..(8 * 256)].Count(value => value == 0x55).Should().Be(100);
     }
@@ -396,6 +395,13 @@ public sealed class NorthStarTests
             IDevice second = target.InstalledDevices.Single(device => device.Id == "northStar2");
             second.Media.Should().NotBeNull();
             target.Hardware().Should().Contain(row => row.Name == "North Star MDS-A");
+
+            // Reading a full drive is I/O, and the PROM's wait for a disk in an empty one is not.
+            NorthStarController card = Fitted(target.Machine);
+            SelectDrive(card, 2);
+            target.ActiveDisk.Should().BeSameAs(second);
+            card.Read(0xEB01);
+            target.ActiveDisk.Should().BeNull();
 
             // A change saves back to the image.
             NorthStarDisk medium = Medium((NorthStarDrive)second);

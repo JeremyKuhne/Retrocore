@@ -40,7 +40,8 @@ namespace Retrocore.Machines.S100;
 ///  <para>
 ///   <b>Not modeled:</b> a motor's start, which here is at full speed at once, though software waits a second; the
 ///   phase between two drives' disks, which here turn together; and the interrupt a sector hole can cause, whose jumper
-///   is the owner's to fit.
+///   is the owner's to fit. A command acts as its read ends, so the front panel's EXAMINE of a command's address, which
+///   the card would take as one, does nothing.
 ///  </para>
 /// </remarks>
 public sealed class NorthStarController : IS100Card
@@ -129,7 +130,6 @@ public sealed class NorthStarController : IS100Card
     private bool _window;
     private bool _writeRequest;
     private bool _writing;
-    private bool _written;
     private bool _writeProceed;
     private bool _hunt;
     private bool _body;
@@ -258,7 +258,7 @@ public sealed class NorthStarController : IS100Card
     }
 
     /// <summary>
-    ///  Lets go of a disk that comes out of its drive, keeping what was written on it.
+    ///  Lets go of a disk that comes out of its drive, which keeps what was written on it.
     /// </summary>
     /// <param name="drive">The drive.</param>
     internal void Removed(NorthStarDrive drive)
@@ -343,19 +343,19 @@ public sealed class NorthStarController : IS100Card
     // The head leaves the sector: what is written stays, and what follows goes nowhere.
     private void LoseSector()
     {
-        Record();
         _sector = -1;
         _readable = false;
     }
 
-    private void Record()
+    // Each byte goes on the disk as it is written, so that one taken out in a write is known to have changed.
+    private void Record(int index, byte value)
     {
-        if (_written && _sector >= 0 && _selected is { Disk: { IsWriteProtected: false } disk } drive)
+        if (_recording[index] == value) { return; }
+        if (_sector >= 0 && _selected is { Disk: { IsWriteProtected: false } disk } drive)
         {
+            _recording[index] = value;
             disk.WriteRecording(drive.Track, _sector, _recording);
         }
-
-        _written = false;
     }
 
     private void Advance()
@@ -395,7 +395,6 @@ public sealed class NorthStarController : IS100Card
 
     private void StartSector(bool hole)
     {
-        Record();
         _sinceSector = 0;
         _sectorFlag = _window = true;
         _writeRequest = _writing = _hunt = _body = false;
@@ -430,8 +429,7 @@ public sealed class NorthStarController : IS100Card
         int index = (count - DataBits) / 8;
         if (_writing && _writeProceed && count >= DataBits && index < _recording.Length)
         {
-            _recording[index] = (byte)_address;
-            _written = true;
+            Record(index, (byte)_address);
         }
 
         _shift = (byte)((_shift << 1) | ReadBit(count - DataBits - 1));

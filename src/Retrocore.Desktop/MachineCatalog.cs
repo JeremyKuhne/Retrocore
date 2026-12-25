@@ -1724,8 +1724,8 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, an Altair's
-    ///  North Star disk North Star's, a
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which
+    ///  for an Altair's North Star disk is North Star's, a
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns

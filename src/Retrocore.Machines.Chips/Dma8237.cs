@@ -63,6 +63,7 @@ public sealed class Dma8237
     // The DREQ pins' levels, and the registers with a bit for each channel.
     private int _requestPins;
     private int _softwareRequests;
+    private int _blockModes;
     private int _masks = 0x0F;
     private int _terminalCounts;
 
@@ -84,6 +85,11 @@ public sealed class Dma8237
     ///  Gets the state that the last clock ran.
     /// </summary>
     public Dma8237State State { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the next clock would leave the idle state and all outputs unchanged.
+    /// </summary>
+    public bool IsIdle => State == Dma8237State.SI && _next == Dma8237State.SI && !_isRequestSampled && Requests == 0;
 
     /// <summary>
     ///  Gets whether the chip asks for the bus (HRQ).
@@ -258,6 +264,7 @@ public sealed class Dma8237
                 break;
             case 0x0B:
                 _mode[channel] = value;
+                _blockModes = WithBit(_blockModes, channel, ModeOf(channel) == BlockMode);
                 break;
             case 0x0C:
                 _highByte = false;
@@ -279,6 +286,7 @@ public sealed class Dma8237
     /// </summary>
     public void Clock()
     {
+        if (IsIdle) { return; }
         State = _next;
         EndOfProcess = false;
         _isEnding |= ExternalEndOfProcess && AddressEnable;
@@ -360,20 +368,7 @@ public sealed class Dma8237
     private int ActivePins => (_command & RequestActiveLow) == 0 ? _requestPins : ~_requestPins & 0x0F;
 
     // The channels to serve: a pin's request that isn't masked, or the program's to a channel in block mode.
-    private int Requests
-    {
-        get
-        {
-            if ((_command & Disabled) != 0) { return 0; }
-            int requests = ActivePins & ~_masks;
-            for (int channel = 0; channel < ChannelCount; channel++)
-            {
-                if (ModeOf(channel) == BlockMode) { requests |= _softwareRequests & (1 << channel); }
-            }
-
-            return requests;
-        }
-    }
+    private int Requests => (_command & Disabled) != 0 ? 0 : (ActivePins & ~_masks) | (_softwareRequests & _blockModes);
 
     private int ModeOf(int channel) => _mode[channel] >> 6;
 

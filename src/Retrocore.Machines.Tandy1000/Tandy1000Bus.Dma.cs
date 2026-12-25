@@ -66,6 +66,7 @@ public sealed partial class Tandy1000Bus
     {
         dma.SetRequest(RefreshChannel, _refreshRequest);
         dma.SetRequest(FloppyChannel, _floppyRequestDots == FloppyRequestDelay);
+        if (dma.IsIdle) { return; }
         dma.Clock();
         switch (dma.State)
         {

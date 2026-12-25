@@ -44,6 +44,7 @@ internal sealed partial class Apple2gsDebugTarget
     // The dot of a movement that is half a step of the mouse, 1 to the right or -1 to the left.
     private int _mouseDot;
     private ControllerMonitor? _controllers;
+    private KoalaPad? _pad;
 
     /// <summary>
     ///  Creates the target.
@@ -63,6 +64,7 @@ internal sealed partial class Apple2gsDebugTarget
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["apple2gs/key"] = PressKey,
             ["apple2gs/mouse"] = Mouse,
+            [KoalaPad.RequestName] = args => KoalaPad.Request(_pad, args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -297,7 +299,8 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
     {
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["koalaPad"] = _pad is not null
     };
 
     /// <inheritdoc/>
@@ -416,9 +419,15 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     /// <inheritdoc/>
-    public void ReadControllers() => _controllers ??= new(states => _machine.Bus.MegaII.GamePort.Apply(states));
+    public void ReadControllers()
+    {
+        // The game port's two connectors share its lines, so nothing else drives it with the pad there.
+        if (_pad is null) { _controllers ??= new(states => _machine.Bus.MegaII.GamePort.Apply(states)); }
+    }
 
-    private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers);
+    private void ConnectPad() => _pad = Apple2DebugTarget.Pad(_machine.Bus.MegaII.GamePort);
+
+    private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers, _pad);
 
     // The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
     private static void Insert(Apple2gsDisk35Drive drive, string path)

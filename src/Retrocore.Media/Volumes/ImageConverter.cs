@@ -24,12 +24,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class ImageConverter
 {
+    /// <summary>
+    ///  The name that DiskCopy gives a disk that is not a Macintosh's.
+    /// </summary>
+    internal const string NotMacintosh = "-not a Macintosh disk-";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int BlockSize = 512;
     private const string CommentNote = "The image's comment is not kept.";
     private const string NameNote = "The VDK's name for the disk is not kept.";
     private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
-    private const string NotMacintosh = "-not a Macintosh disk-";
     private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
     private const int Disk400K = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
 
@@ -488,16 +492,26 @@ public static class ImageConverter
     {
         List<string> leftOut = [];
         (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format, leftOut);
-        if ((diskII is not null ? DiskII(diskII) : disk35 is not null ? Recorded(disk35) : null) is { } apple)
+        IReadOnlyList<ConversionTarget>? recorded = diskII is not null
+            ? DiskII(diskII)
+            : disk35 is not null
+                ? Recorded(disk35)
+                : CommodoreFlux.Read(image, format, leftOut) is { } commodore ? Commodore(commodore) : null;
+
+        AtariDisk? sectors = recorded is null ? AtariFlux.Read(image, format, leftOut: leftOut) : null;
+        if (sectors is not null) { recorded = Atari(sectors); }
+        if (recorded is not null)
         {
             string[] lost =
             [
-                "The recording itself: only one turn of each track is kept, as the bits that read from it.",
+                sectors is null
+                    ? "The recording itself: only one turn of each track is kept, as the bits that read from it."
+                    : "The recording itself: only the sectors that read from it are kept.",
                 .. FluxImage.Notes(image, format),
                 .. leftOut
             ];
 
-            return [.. apple.Select(target => new ConversionTarget(target.Format, target.Extension, () => Turn(target.Write())))];
+            return [.. recorded.Select(target => new ConversionTarget(target.Format, target.Extension, () => Turn(target.Write())))];
 
             EncodedImage Turn(EncodedImage encoded) => new(encoded.Bytes, [.. lost, .. encoded.Losses])
             {
@@ -616,6 +630,11 @@ public static class ImageConverter
     private static IReadOnlyList<ConversionTarget> Commodore(byte[] image)
     {
         (CommodoreDisk disk, CommodoreDiskCodec? codec, _) = CommodoreDiskCodec.LoadAny(image);
+        return Commodore(disk, codec);
+    }
+
+    private static IReadOnlyList<ConversionTarget> Commodore(CommodoreDisk disk, CommodoreDiskCodec? codec = null)
+    {
         MediumSnapshot snapshot = disk.Snapshot();
 
         // A D67 is DOS 1's layout, of 20 sectors on tracks 18 to 24, where a D64's DOS 2 has 19; the disk was one's.
@@ -648,16 +667,28 @@ public static class ImageConverter
         }
     }
 
-    private static IReadOnlyList<ConversionTarget> Atari(byte[] image)
+    private static List<ConversionTarget> Atari(byte[] image)
     {
-        MediumSnapshot snapshot = AtariDisk.Load(image).Snapshot();
-
         // An ATR's 16-byte header counts its data in 16s.
         string? rest = AtariDisk.IsAtr(image)
             ? RestNote(image, 16 + (((image[6] << 16) | BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(2))) * 16))
             : null;
 
-        return [new("ATR", "atr", () => Encode("ATR")), new("XFD", "xfd", () => Encode("XFD"))];
+        return Atari(AtariDisk.Load(image), rest);
+    }
+
+    // An ATX has the tracks of a disk that has them.
+    private static List<ConversionTarget> Atari(AtariDisk disk, string? rest = null)
+    {
+        MediumSnapshot snapshot = disk.Snapshot();
+        string[] lost = disk.Tracks is { } tracks ? [.. AtxFormat.Losses(tracks)] : [];
+        List<ConversionTarget> targets = [new("ATR", "atr", () => Encode("ATR")), new("XFD", "xfd", () => Encode("XFD"))];
+        if (disk.Tracks is not null)
+        {
+            targets.Insert(0, new("ATX", "atx", () => With(new(snapshot.Image.ToArray(), lost), rest, LockNote("ATX", snapshot.WriteProtected))));
+        }
+
+        return targets;
 
         EncodedImage Encode(string name)
         {

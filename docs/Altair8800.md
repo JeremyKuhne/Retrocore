@@ -50,33 +50,40 @@ lost, as on a real recorder. A tape that records takes each byte the program sen
 **88-DCDD.** MITS's floppy controller
 ([`AltairDiskController`](../src/Retrocore.Machines.Altair/AltairDiskController.cs)) drives up to 16 Pertec FD-400
 8-inch drives ([`AltairDiskDrive`](../src/Retrocore.Machines.Altair/AltairDiskDrive.cs)) of hard-sectored disks: 77
-tracks of 32 sectors of 137 bytes. Its timing is the one Mike Douglas's FDC+ board reproduces, in CPU cycles
-([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)),
-from that board's firmware (1.8, `altair-8in.s`). The Disk IO Timing paper agrees on the byte timing that MITS's read
-loops rely on:
+tracks of 32 sectors of 137 bytes. It follows the I/O information (pp. 133-136) and the schematics of its two boards in
+MITS's *Altair Floppy Disk Documentation*. Its one-shots' times
+([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)) are the last MITS gave, in its notes *8"
+Altair Floppy Disk Controller Timing*, with the 1977 timing modification that puts a sector's data later. The Disk IO
+Timing paper agrees on the byte timing that MITS's read loops rely on:
 
-- **The disk turns all the time**, a sector every 5.2 ms. Sector True is asserted for 32 µs after each sector's pulse.
-- **Reading.** A sector's bytes come one every 32 µs from 452 µs into it, each setting NRDA and holding the data port
+- **The disk turns all the time**, a sector every 5.2 ms. Sector True is asserted for 30 µs after each sector's pulse.
+- **Reading.** A sector's bytes come one every 32 µs from 449 µs into it, each setting NRDA and holding the data port
   until the next replaces it, which MITS's loops that read two bytes a pass rely on. Reading the port clears NRDA,
-  as does the sector's end, and the port keeps the last byte until another comes; an image holds nothing of the
-  gap after a sector's 137. A head loaded, or stepped to another track, reads from the next byte; a byte waiting
-  when the head steps, unloads or loads again still waits, until it is read or its sector ends.
+  as does the next sector's start, and the port keeps the last byte until another comes. An image holds nothing of the
+  disk after a sector's 137 bytes, which read as the zeros MITS's software leaves the controller writing there. A head
+  loaded, or stepped to another track, reads from the next byte; a byte waiting when the head steps, unloads or loads
+  again still waits, until it is read or the next sector starts.
   The controller assembles bytes from the sector's first one bit, so a sector that does not start with bit 7 set
   reads shifted, its bytes that many 4 µs bit times later, and a blank sector gives no bytes at all.
-- **Writing.** A write enable in a sector's first 212 µs writes it, one after the sector's end (5.008 ms) writes the
-  next, and one in between is forgotten. ENWD asks for each byte from 388 µs, a byte time apart, and the controller
-  takes the data port's value at each, new or not; the first 137 become the sector. Head movement stays held off
-  until the drive's trim erase ends, 452 µs into the next sector. A write-protected disk keeps its sectors, as the
-  drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
+- **Writing.** A write lasts from its write enable to the next sector's start, wherever in the sector it is enabled. It
+  writes zeros until the 8080 sends a byte, and from then the data port's value each byte time, new or not. ENWD asks
+  for a byte every 32 µs, at times that run from the write enable, but not in a sector's first 389 µs, and the byte is
+  taken 28 µs later. The first 137 become the sector; a write enabled past the start of the data leaves the bytes
+  before it. The drive's trim erase goes on for 475 µs into the next sector, holding off head movement, and an unloaded
+  head stays down until it ends, though the status shows it unloaded at once. A write-protected disk keeps its sectors,
+  as the drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
 - **The head.** A step holds off further steps for 10.5 ms, when track 0 follows it, allows one for 1 ms, then holds
-  them off while the head settles, until 43.5 ms. A head loaded, or stepped, is settled 50 ms later, and the sector
-  position shows only from the first sector to begin with it settled.
+  them off while the head settles, until 43.5 ms. A head loaded, or stepped, is settled 50 ms later.
+- **The sector position** shows while the head is loaded and settled, but after a drive is selected only from the first
+  sector 0 to begin so, up to a revolution (167 ms) later: the board waits for the index hole to set its sector counter.
 - **Selecting** a drive with no disk leaves the controller disabled, its status and position reading `$FF`.
-  Selecting a drive unloads its head and disables the controller's interrupts. Status bit 5 shows the 8080's INTE,
-  as the controller reads it from the bus.
-
-The controller's sector interrupts are not modeled, as none of the software here uses them, nor is the
-FDC+'s wait for the index hole after a drive is selected: the sector position shows once the head has settled.
+  Selecting another drive without deselecting first also leaves it disabled, by the schematics: the first drive's
+  letting go clears the enable. MITS's BASIC and DOS and the CP/M BIOSes all deselect first. Selecting the same drive
+  again changes nothing. Status bit 5 shows the 8080's INTE, as the controller reads it from the bus. RESET and CLR
+  leave the controller as it is, since only the bus's power-on clear resets it.
+- **Interrupts.** With its interrupts enabled (control bit 4; bit 5 disables them) the controller requests one at each
+  sector's start, whether or not the head is loaded, until the 8080 acknowledges an interrupt. A jumper takes the
+  request to the bus's INT line or to the vectored line VI7; here it is on INT.
 
 **Disk images** ([`AltairDisk`](../src/Retrocore.Media/Altair/AltairDisk.cs)) are SIMH's `.dsk` files: the
 sectors in order, track by track, 337,568 bytes. Many archive images have 96 more bytes, which are kept, so an image
@@ -98,8 +105,8 @@ that assemble byte-identically to the PROMs.
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver
 with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO and 88-ACR, as their control
-bits enable. The Altair has no vectored interrupt board here, so the acknowledge
-reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
+bits enable. So does the 88-DCDD's, at each sector's start. The Altair has no vectored interrupt board here, so the
+acknowledge reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
 
 **Terminal.** An 80-by-24 glass teletype with the Lear Siegler ADM-3A's controls, the most common terminal on
 Altairs: ^H left, ^J down, ^K up, ^L right, ^M to the first column, ^Z clear and home, ^^ home, and ESC `=` row
@@ -117,7 +124,7 @@ the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a 
 at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
 debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is not modeled, so its switch and light do
 nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
-stopped, and CLR resets the interface boards alone.
+stopped, and CLR resets the interface boards alone, but for the 88-DCDD.
 
 The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
 that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the
@@ -328,11 +335,11 @@ Screen**.
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
     the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
-  drives, the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how
-  long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's
-  handshakes and a late write enable, and write protection. They check the images' sizes and trailer, the drives'
-  mounts, and that DBL's and MBL's sources assemble to the PROMs' digests. With the PROM dumps and disk images in the
-  external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
+  drives, the status bits, the head's load and settle, the wait for the index, stepping's timing and track 0, each
+  byte's arrival and how long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit,
+  writing at ENWD's handshakes, a write enabled mid-sector, the trim erase, sector interrupts, RESET, and write
+  protection. They check the images' sizes and trailer, the drives' mounts, and that DBL's and MBL's sources assemble
+  to the PROMs' digests. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
   when it is set), the sources match the dumps byte for byte,
   and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
   which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with

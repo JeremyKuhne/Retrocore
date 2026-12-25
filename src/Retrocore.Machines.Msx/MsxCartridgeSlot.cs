@@ -1,0 +1,220 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Devices;
+
+namespace Retrocore.Machines.Msx;
+
+/// <summary>
+///  The MSX's ROM-only cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's cartridge.
+/// </summary>
+internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
+{
+    private const string StandardBoard = "standard";
+
+    private readonly Lock _lock = new();
+    private CartridgeSlot<MsxCartridge> _state = State(initial: null);
+    private volatile MsxCartridge? _current;
+
+    /// <inheritdoc/>
+    public string Id => CartridgeSlotIds.Cartridge;
+
+    /// <inheritdoc/>
+    public DeviceKind Kind => DeviceKind.Cartridge;
+
+    /// <inheritdoc/>
+    public DeviceInfo Info
+    {
+        get
+        {
+            lock (_lock) { return _state.Info; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public MediaState? Media
+    {
+        get
+        {
+            lock (_lock) { return _state.Media; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public DeviceActivity Activity => DeviceActivity.Idle;
+
+    /// <inheritdoc/>
+    public CartridgeSlotCapabilities Capabilities
+    {
+        get
+        {
+            lock (_lock) { return _state.Capabilities; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public int MountGeneration
+    {
+        get
+        {
+            lock (_lock) { return _state.MountGeneration; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool ResetRequired
+    {
+        get
+        {
+            lock (_lock) { return _state.ResetRequired; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public string? Board
+    {
+        get
+        {
+            lock (_lock) { return _state.Board; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public string? Source
+    {
+        get
+        {
+            lock (_lock) { return _state.Source; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public string? SourceHash
+    {
+        get
+        {
+            lock (_lock) { return _state.SourceHash; }
+        }
+    }
+
+    /// <inheritdoc/>
+    public MsxCartridge? Cartridge
+    {
+        get
+        {
+            lock (_lock) { return _state.Cartridge; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the cartridge for the bus's hot read path without taking the slot's lock.
+    /// </summary>
+    internal MsxCartridge? Current => _current;
+
+    /// <inheritdoc/>
+    public CartridgeMount<MsxCartridge>? Mount
+    {
+        get
+        {
+            lock (_lock) { return _state.Mount; }
+        }
+    }
+
+    /// <summary>
+    ///  Sets a launch's cartridge.
+    /// </summary>
+    /// <param name="mount">The cartridge and its source.</param>
+    internal void MountAtLaunch(CartridgeMount<MsxCartridge> mount)
+    {
+        lock (_lock)
+        {
+            if (mount.Board is null)
+            {
+                mount = new(mount.Cartridge, mount.Label, mount.Format, StandardBoard, mount.Source, mount.SourceHash);
+            }
+
+            _state = State(mount);
+            _current = mount.Cartridge;
+        }
+    }
+
+    /// <summary>
+    ///  Sets a debugger-loaded overlay, distinct from an image that can be reinserted.
+    /// </summary>
+    /// <param name="cartridge">The program's cartridge.</param>
+    internal void MountOverlay(MsxCartridge cartridge)
+    {
+        lock (_lock)
+        {
+            _state.Insert(cartridge, "loaded program", "ROM", StandardBoard, "overlay");
+            _current = cartridge;
+        }
+    }
+
+    /// <summary>
+    ///  Sets a cartridge through the bus's low-level property, without source metadata.
+    /// </summary>
+    /// <param name="cartridge">The cartridge, or null.</param>
+    internal void SetDirect(MsxCartridge? cartridge)
+    {
+        lock (_lock)
+        {
+            if (ReferenceEquals(_state.Cartridge, cartridge)) { return; }
+            if (cartridge is null) { _state.Eject(); }
+            else { _state.Insert(cartridge, "Cartridge", "ROM", StandardBoard); }
+            _current = cartridge;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Insert(
+        MsxCartridge cartridge,
+        string label,
+        string format,
+        string? board = null,
+        string? source = null,
+        string? sourceHash = null)
+    {
+        lock (_lock)
+        {
+            _state.Insert(cartridge, label, format, board ?? StandardBoard, source, sourceHash);
+            _current = cartridge;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool Eject()
+    {
+        lock (_lock)
+        {
+            bool ejected = _state.Eject();
+            if (ejected) { _current = null; }
+            return ejected;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void AcknowledgeReset()
+    {
+        lock (_lock) { _state.AcknowledgeReset(); }
+    }
+
+    /// <inheritdoc/>
+    public void AcknowledgeReset(int mountGeneration)
+    {
+        lock (_lock) { _state.AcknowledgeReset(mountGeneration); }
+    }
+
+    private static CartridgeSlot<MsxCartridge> State(CartridgeMount<MsxCartridge>? initial) => new(
+        CartridgeSlotIds.Cartridge,
+        new DeviceInfo
+        {
+            Name = "Cartridge",
+            Description = "ROM cartridge in slot 2.",
+            Controller = "Slot 2",
+            Formats = ["rom", "bin"]
+        },
+        CartridgeSlotCapabilities.Insert | CartridgeSlotCapabilities.Eject | CartridgeSlotCapabilities.ResetRequired,
+        initial);
+}

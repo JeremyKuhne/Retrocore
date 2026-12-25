@@ -1,0 +1,70 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Msx;
+
+/// <summary>
+///  The MSX's sound: the AY-3-8910 at half the Z80's clock, and the 8255's software sound bit, which the BIOS clicks for
+///  a key; mono, at 48 kHz.
+/// </summary>
+/// <remarks>
+///  <para>
+///   On the SVI-728 the sound chip reaches the mixer through 4.7K and the sound bit through 56K (STM-728-006), so the
+///   bit is taken as a twelfth of the chip's full output, as if both swung as far. A cartridge's own sound, which joins
+///   through another 56K, is not here yet. Each sample is the output averaged over the sample's time.
+///  </para>
+/// </remarks>
+public sealed class MsxAudio
+{
+    // 4.7K / 56K.
+    private const float ClickLevel = 4.7f / 56;
+
+    private readonly PcmIntegrator _pcm;
+    private bool _half;
+
+    /// <summary>
+    ///  Creates the sound output.
+    /// </summary>
+    /// <param name="sampleRate">The sample rate in hertz.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is above the Z80's clock.</exception>
+    public MsxAudio(int sampleRate = 48000) =>
+        _pcm = new(sampleRate, ClockRate.FromHertz(MsxTiming.ClockHertz));
+
+    /// <summary>
+    ///  Gets the sound chip.
+    /// </summary>
+    public Ay38910 Chip { get; } = new();
+
+    /// <summary>
+    ///  Gets the sample rate in hertz.
+    /// </summary>
+    public int SampleRate => _pcm.SampleRate;
+
+    /// <summary>
+    ///  Gets or sets where samples go; null turns sound off.
+    /// </summary>
+    public IAudioSink? Sink
+    {
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
+    }
+
+    /// <summary>
+    ///  Sends buffered samples to the sink.
+    /// </summary>
+    public void Flush() => _pcm.Flush();
+
+    /// <summary>
+    ///  Runs one Z80 clock.
+    /// </summary>
+    /// <param name="soundBit">The 8255's software sound bit.</param>
+    internal void Tick(bool soundBit)
+    {
+        _half = !_half;
+        if (_half) { Chip.Tick(); }
+        _pcm.Tick(_pcm.Listening ? Chip.Output + (soundBit ? ClickLevel : 0) : 0);
+    }
+}

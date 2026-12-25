@@ -212,6 +212,11 @@ const DOMAIN_MAP = {
         dap: [],
         samples: []
     },
+    "Retrocore.Machines.Msx": {
+        prefixes: ["Msx"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
         dap: ["tools/Test-Osi400Dap.mjs"],

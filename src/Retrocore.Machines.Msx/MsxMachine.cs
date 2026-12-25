@@ -1,0 +1,292 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+
+namespace Retrocore.Machines.Msx;
+
+/// <summary>
+///  An MSX, the Spectravideo SVI-728 (1984): a 3.58 MHz Z80A with 64K of RAM and 32K of BIOS and MSX BASIC, a TMS9918A
+///  video display processor with 16K of its own memory, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
+///  and a printer port.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each <see cref="StepCycle"/> is one T-state. The video display processor's interrupt, one a frame, is the Z80's INT.
+///   As the standard asks, one wait state is added to every opcode fetch. The board makes it with a pair of flip-flops
+///   (IC33, STM-728-002) that hold <c>WAIT</c> for one clock after <c>M1</c> falls: the acknowledge of an interrupt also
+///   lowers <c>M1</c>, but samples <c>WAIT</c> two clocks later, after its two built-in wait states, and gets none.
+///  </para>
+///  <para>
+///   The SVI-728 has a TMS9118 or, for PAL, a TMS9129, which are a TMS9918A and a TMS9929A with another memory
+///   interface.
+///  </para>
+/// </remarks>
+public sealed class MsxMachine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IAudioSource, IMemoryInspection
+{
+    /// <summary>
+    ///  The first <see cref="IKeyMatrix"/> code: a key's code is this plus its <see cref="MsxKey"/>.
+    /// </summary>
+    public const int FirstMatrixKey = 0x100;
+
+    private static readonly string[] s_memoryAreas = Enum.GetNames<MsxMemoryArea>();
+
+    private bool _fetchWaited;
+
+    /// <summary>
+    ///  Creates the machine with its ROM, an empty slot and RAM cleared.
+    /// </summary>
+    /// <param name="roms">The BIOS and BASIC.</param>
+    /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL machine.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="video"/> is another model.</exception>
+    public MsxMachine(MsxRoms roms, Tms9918Model video = Tms9918Model.Tms9918A)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (video is not (Tms9918Model.Tms9918A or Tms9918Model.Tms9929A))
+        {
+            throw new ArgumentException("An SVI-728 has a TMS9918A or a TMS9929A.", nameof(video));
+        }
+
+        Bus = new(roms, video);
+        Processor = new(Bus);
+
+        // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last
+        // T-state is seen at its end.
+        Bus.Video.Run(MsxTiming.VideoClocksPerCycle);
+    }
+
+    /// <summary>
+    ///  Gets the memory and I/O.
+    /// </summary>
+    public MsxBus Bus { get; }
+
+    /// <summary>
+    ///  Gets the Z80.
+    /// </summary>
+    public Z80Processor<MsxBus> Processor { get; }
+
+    /// <summary>
+    ///  Gets the cartridge slot, the cassette recorder and the printer.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices => [Bus.CartridgeSlot, Bus.CassetteDrive, Bus.PrinterPort.Device];
+
+    /// <summary>
+    ///  Runs one T-state.
+    /// </summary>
+    public void StepCycle()
+    {
+        UpdateSignals();
+        bool wait = BoardWaits();
+        if (wait) { Processor.Signals |= Z80Signals.Wait; }
+        Processor.StepCycle();
+        if (wait) { Processor.Signals &= ~Z80Signals.Wait; }
+        Bus.Tick();
+    }
+
+    private void UpdateSignals()
+    {
+        Z80Signals current = Processor.Signals;
+        Z80Signals signals = Bus.InterruptRequest
+            ? current | Z80Signals.InterruptRequest
+            : current & ~Z80Signals.InterruptRequest;
+
+        if (signals != current) { Processor.Signals = signals; }
+    }
+
+    // Whether WAIT holds the next T-state: once in each opcode fetch.
+    private bool BoardWaits()
+    {
+        if (Processor.AccessSamplingWait != Z80MemoryAccess.OpcodeFetch)
+        {
+            _fetchWaited = false;
+            return false;
+        }
+
+        _fetchWaited = !_fetchWaited;
+        return _fetchWaited;
+    }
+
+    /// <summary>
+    ///  Gets the last T-state.
+    /// </summary>
+    public ProcessorCycle LastCycle => Processor.LastCycle;
+
+    /// <summary>
+    ///  Resets the Z80 and everything on the board, as the reset button does; the RAM and the video display processor's
+    ///  memory keep what they hold.
+    /// </summary>
+    public void Reset()
+    {
+        Processor.Reset();
+        Bus.Reset();
+        _fetchWaited = false;
+    }
+
+    /// <summary>
+    ///  Runs T-states.
+    /// </summary>
+    /// <param name="cycles">The T-states.</param>
+    public void Run(ulong cycles)
+    {
+        for (ulong index = 0; index < cycles; index++) { StepCycle(); }
+    }
+
+    /// <summary>
+    ///  Runs to the end of the instruction or interrupt response, or until the halted Z80 waits for an interrupt.
+    /// </summary>
+    /// <param name="maximumCycles">The most T-states to run.</param>
+    /// <returns>What happened.</returns>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = 128)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = Processor.CycleCount;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
+        for (int index = 0; index < maximumCycles; index++)
+        {
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
+            {
+                UpdateSignals();
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
+                {
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
+                }
+
+                Bus.Tick();
+            }
+            else
+            {
+                StepCycle();
+            }
+
+            if (Processor.IsInstructionBoundary)
+            {
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
+                    Cycles = Processor.CycleCount - start
+                };
+            }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
+        }
+
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
+    }
+
+    int IKeyboard.MaximumCode => 0x7F;
+
+    bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
+
+    int? IKeyboard.Pending => Bus.Typing.Pending;
+
+    /// <inheritdoc/>
+    bool IKeyMatrix.Press(int key) => Hold(key, down: true);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key) => Hold(key, down: false);
+
+    private bool Hold(int key, bool down)
+    {
+        MsxKey matrix = (MsxKey)(key - FirstMatrixKey);
+        if (key < FirstMatrixKey || key > FirstMatrixKey + 0xFF || !Enum.IsDefined(matrix)) { return false; }
+        Bus.Keyboard.SetKey(matrix, down);
+        return true;
+    }
+
+    string IMachine.Id => "msx";
+
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    IVideoSource IMachine.Video => Bus.Video;
+
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
+
+    int IMachine.MemoryArea(uint address) => (int)Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => Kind((MsxMemoryArea)area);
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Bus.Typing.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(MsxTiming.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => MsxTiming.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.AreaAt((ushort)address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is MsxMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(uint address) => Bus.AreaAt((ushort)address) == MsxMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address))
+        {
+            throw new ArgumentException($"${address:X4} is not RAM.", nameof(address));
+        }
+
+        Bus.Write((ushort)address, value);
+    }
+
+    private static MemoryKind Kind(MsxMemoryArea area) => area switch
+    {
+        MsxMemoryArea.Ram => MemoryKind.Ram,
+        MsxMemoryArea.Empty => MemoryKind.None,
+        _ => MemoryKind.Rom
+    };
+}

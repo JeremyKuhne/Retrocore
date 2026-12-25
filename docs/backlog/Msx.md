@@ -1,0 +1,71 @@
+# Backlog: the MSX computers
+
+Status: **started, 2026-12-25.** Jeremy asked for the MSX. The machine itself runs, in
+[`Retrocore.Machines.Msx`](../../src/Retrocore.Machines.Msx); it cannot be launched yet. The
+[decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
+
+MSX is a standard, not a machine: from 1983 many makers sold computers with the same Z80, video, sound, I/O ports and
+Microsoft BASIC, so that one cartridge or tape ran on all of them. What differs between makers is the size and place
+of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988) and turbo R (1990) each add to it.
+
+## Decisions
+
+1. **The original MSX first**, the MSX2 later.
+2. **The Spectravideo SVI-728 is the first model** (1985, 64 KB). Its [service manual](#documents) has the schematics
+   of the whole computer, so the machine is built from what its maker drew. Its slots are the simplest there are:
+   ROM, RAM, cartridge and expansion bus, one to a slot, with none expanded. It is a plain MSX, so other makers'
+   software runs on it.
+3. **NTSC is the default**, with PAL as the `video` option. The SVI-728 was sold with both, a TMS9118 or a TMS9129,
+   and the ROM in hand is the one that calls itself international and 60 Hz (its bytes at `$2B` and `$2C` are `$11`).
+4. **One machine id, `msx`**, with the computer as its `model`: `svi728` to begin with.
+
+## The hardware
+
+From the service manual's schematics, STM-728-001 to 009.
+
+| Part | What it does | In Retrocore |
+| --- | --- | --- |
+| CPU | A Z80A at 3.579545 MHz, a third of the video crystal. The board adds one wait state to each opcode fetch; an interrupt acknowledge samples WAIT later and gets none | `Retrocore.Cpu.Z80`, `MsxMachine` |
+| Slots | Port A of the 8255 chooses one of four slots for each 16 KB page. A reset shows slot 0 in all four until the 8255 is written | `MsxBus` |
+| Slot 0 | 32 KB of ROM. The board does not decode A15, so the ROM repeats at `$8000` | `MsxRoms` |
+| Slot 1 | 64 KB of RAM | `MsxBus` |
+| Slot 2 | The cartridge slot | `MsxCartridgeSlot` |
+| Slot 3 | The expansion bus, empty | Reads `$FF` |
+| Video | A TMS9118 or TMS9129 (a TMS9918A or TMS9929A with other memory chips) at ports `$98` and `$99`, with its interrupt on INT | `Tms9918` |
+| Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay8910`, `MsxAudio` |
+| Keyboard | Ten rows of eight keys, a row chosen by the 8255's port C and read at port B | `MsxKeyboard` |
+| Joysticks | Two, through the sound chip's ports | `MsxJoystick` |
+| Cassette | 1200 or 2400 baud tones that the ROM makes and times itself; the motor is the 8255's PC4 | `MsxCassette` |
+| Printer | A parallel port at `$90` and `$91` | `ParallelPort` |
+
+A tape's 0 is one cycle of 1200 Hz and its 1 two cycles of 2400 Hz (twice that at 2400 baud); a byte has a start bit,
+eight bits from the lowest, and two stop bits. A block starts with a long or a short header of 1s.
+
+## Checked against MAME
+
+`MsxOracleTests` runs MAME's `svi728` next to this machine. They take the same instructions at the same T-states for
+the first 1.6 seconds, about 740,000 instructions, and draw the same pictures at 7.9 seconds, without a cartridge and
+with six games. The comparison of instructions stops at 1.6 seconds because MAME times its picture with a rounded
+clock, which drifts by about one video clock a second and later moves an interrupt by an instruction.
+
+## Phases
+
+1. **The machine.** Done: see above.
+2. **Launch and debug.** `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
+   a printer, joysticks from game controllers, typing, and `bare` projects; `docs/Msx.md`.
+3. **Cartridges over 64 KB**, whose banks switch: Konami's two boards, ASCII's 8 KB and 16 KB ones, battery RAM, and
+   the Konami SCC's sound.
+4. **Disks.** A drive on the expansion bus, Disk BASIC and MSX-DOS. The service manual covers the SVI-707 drive, but
+   no dump of its ROM was found, so this starts with another maker's interface whose ROM is in hand.
+5. **MSX-BASIC debugging**, and then the ROM as source.
+6. **More models**: expanded slots, other makers' memory layouts, and the MSX2 with its V9938.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs/msx`; its `README.txt` says where each came from. The first is the one
+the machine follows.
+
+- *Spectravideo SVI-728 Service and Technical Manual*, with the SVI-707 disk drive's
+- The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
+
+The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridge and cassette lists in `RetroCore/assets/msx-media`.

@@ -7,7 +7,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Spectrum;
 
 /// <summary>
-///  The Spectrum's sound: the loudspeaker on the ULA's one tape and sound pin, and a 128's sound chip; mono, at 48 kHz.
+///  The Spectrum's sound: the loudspeaker and tape bits of the ULA's port, and from the 128 on a sound chip;
+///  mono, at 48 kHz.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,7 +20,8 @@ namespace Retrocore.Machines.Spectrum;
 ///   A 128 has an AY-3-8912, an AY-3-8910 with one port. The ULA's pin reaches its television sound through 68K and
 ///   the chip through 39K (<i>Servicing Manual for Spectrum 128</i>, 5.3.4 and table 5.2), taken here as if both
 ///   swung as far. The ULA gives the chip its clock (5.6); half the Z80's is what makes the notes of BASIC's PLAY
-///   right.
+///   right. The +2A and +3 have a pin for each of the tape and the loudspeaker, but are taken to mix all three as a
+///   128 does.
 ///  </para>
 /// </remarks>
 public sealed class SpectrumAudio

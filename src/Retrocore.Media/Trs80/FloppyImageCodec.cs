@@ -7,19 +7,20 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC or IMSAI floppy disk as
-///  an image: JV1, JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a
-///  TI sector dump (TI99, a <c>.dsk</c> file), an Atari ST's or an MSX's sectors (ST), an IBM PC's (PC, an <c>.img</c> or
-///  <c>.ima</c> file), an Atari ST's packed tracks (MSA) or protected disk (STX), or an 8-inch single-density disk's
-///  sectors (3740, a <c>.dsk</c> file).
+///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC, IMSAI or ZX Spectrum
+///  +3 floppy disk as an image: JV1, JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a
+///  <c>.dsk</c> file), a TI sector dump (TI99, a <c>.dsk</c> file), an Atari ST's or an MSX's sectors (ST), an IBM PC's
+///  (PC, an <c>.img</c> or <c>.ima</c> file), an Atari ST's packed tracks (MSA) or protected disk (STX), or an 8-inch
+///  single-density disk's sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk's snapshot is a DMK image, which holds all of it, or a protected Atari ST disk's an STX one, so a new image
-///   of that format is the snapshot itself. The other formats read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
-///   that image says beyond its sectors: a JVC image's header, and so its geometry, and a DMK, IMD or VDK image's
-///   layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), or an HFE image itself, so the disk saves back to the same tracks,
-///   gaps, ID offsets, modes and compression.
+///   A disk's snapshot is a DMK image, which holds all of it, or a copy-protected disk's an STX one, so a new image of
+///   that format holds what the snapshot does. The other formats read the snapshot back and list what their format
+///   cannot hold. A codec for an image that was read keeps what that image says beyond its sectors: a JVC image's
+///   header, and so its geometry, and a DMK, IMD or VDK image's layout (<see cref="DmkFormat.Layout"/>,
+///   <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), or an HFE image itself, so the disk saves back to the
+///   same tracks, gaps, ID offsets, modes and compression.
 ///  </para>
 /// </remarks>
 public sealed class FloppyImageCodec : IImageCodec

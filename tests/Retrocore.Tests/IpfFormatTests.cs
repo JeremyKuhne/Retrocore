@@ -168,6 +168,45 @@ public class IpfFormatTests
     }
 
     /// <summary>
+    ///  A track that a µPD765 formats on a protected disk, in single density or with sectors that no STX holds, stays in
+    ///  the disk's snapshot.
+    /// </summary>
+    /// <param name="doubleDensity">Whether it formats in double density.</param>
+    /// <param name="length">The sectors' length.</param>
+    [TestMethod]
+    [DataRow(false, 256)]
+    [DataRow(true, 2048)]
+    public void AReformattedTrackStaysInTheSnapshot(bool doubleDensity, int length)
+    {
+        FloppyDisk disk = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [Sector(0, 0, 1)])));
+        byte[] data = [.. Enumerable.Range(0, length).Select(index => (byte)(index * 3))];
+        disk.Format(
+            1,
+            0,
+            [
+                new(9, 8, 7, data, doubleDensity, dataAddressMark: 0xF8) { SizeCode = 5, CrcError = true },
+                new(1, 0, 2, new byte[length], doubleDensity)
+            ]);
+
+        MediumSnapshot snapshot = disk.Snapshot();
+        StxFormat.IsStx(snapshot.Image.Span).Should().BeTrue();
+        FloppyDisk kept = FloppyDisk.FromSnapshot(snapshot) ?? throw new InvalidOperationException("It isn't a floppy disk's.");
+        kept.Track(0, 0).Should().ContainSingle();
+        kept.Track(1, 0).Select(Fields).Should().Equal(disk.Track(1, 0).Select(Fields));
+        kept.Track(1, 0)[0].Data.ToArray().Should().Equal(data);
+
+        static (byte, byte, byte, byte, byte, bool, bool, int) Fields(FloppySector sector) => (
+            sector.Track,
+            sector.Side,
+            sector.Sector,
+            sector.SizeCode,
+            sector.DataAddressMark,
+            sector.DoubleDensity,
+            sector.CrcError,
+            sector.Data.Length);
+    }
+
+    /// <summary>
     ///  A Copylock ST track's sixth sector takes 5% longer than the others.
     /// </summary>
     [TestMethod]

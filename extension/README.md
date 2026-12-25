@@ -304,7 +304,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s program switch and sound, the ZX Spectrum's joystick interface and sound, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.

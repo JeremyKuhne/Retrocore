@@ -192,7 +192,8 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
-    ///   A program goes in RAM after the screen; one for the ROM's place belongs in a cartridge.
+    ///   A program goes in RAM after the screen; one for the ROM's place belongs in a cartridge, which a +2A
+    ///   or +3 doesn't take.
     ///  </para>
     /// </remarks>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
@@ -202,8 +203,8 @@ internal sealed partial class SpectrumDebugTarget
         if (address < RamStart || end > MemoryEnd)
         {
             throw new ArgumentException(
-                $"A program goes in RAM, ${RamStart:X4}-${MemoryEnd - 1:X4}; it is at ${address:X4}-${end - 1:X4}. "
-                    + "Launch a cartridge's image with the cartridge option.");
+                $"A program goes in RAM, ${RamStart:X4}-${MemoryEnd - 1:X4}; it is at ${address:X4}-${end - 1:X4}."
+                    + (_machine.Bus.TakesCartridges ? " Launch a cartridge's image with the cartridge option." : ""));
         }
 
         for (int index = 0; index < bytes.Length; index++)

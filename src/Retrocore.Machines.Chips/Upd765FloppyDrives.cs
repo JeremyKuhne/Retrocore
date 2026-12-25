@@ -14,8 +14,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The board selects the drive and runs the motors from a register of its own, and leaves the controller's unit
 ///   select outputs unconnected, unless <see cref="UnitSelectMask"/> says which are; READY is tied active, unless
-///   <see cref="IsReadyWired"/>. So every unit the controller names is the drive the board has selected, and with no disk turning a command waits for an index
-///   pulse until the board resets the controller.
+///   <see cref="IsReadyWired"/>. So without those two, every unit the controller names is the drive the board has
+///   selected, and with no disk turning a command waits for an index pulse until the board resets the controller.
 ///  </para>
 ///  <para>
 ///   A sector passes the head at the place its image gives, or else at its place among the track's sectors, spread

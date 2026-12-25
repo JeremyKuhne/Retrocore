@@ -246,7 +246,8 @@ public sealed class FloppyDisk : IImageLock
     ///   <see cref="DmkFormat.ReadSnapshot"/>, which takes its size codes as they are. A disk with something only an
     ///   Atari ST's STX image holds has that as its snapshot (<see cref="StxFormat.SnapshotKind"/>), which has a track
     ///   that a Mega STE formatted since in high density as one only if its sectors are in order, and has a data mark other
-    ///   than <c>$FB</c> as <c>$F8</c>. After it come the sectors' <see cref="FloppySector.LongData"/>, which no STX has.
+    ///   than <c>$FB</c> as <c>$F8</c>. After it comes what no STX has: the sectors'
+    ///   <see cref="FloppySector.LongData"/>, and sectors of single density or more than 1024 bytes.
     ///  </para>
     /// </remarks>
     public MediumSnapshot Snapshot() => StxFormat.IsNeeded(this)

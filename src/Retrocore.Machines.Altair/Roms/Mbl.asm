@@ -3,7 +3,8 @@
 ;;
 ;; MITS's MBL loads a MITS paper tape or cassette from any of the terminal boards, without the bootstrap that an
 ;; operator would otherwise key in. The operator sets the sense switches A11 to A8 to the device the tape is on, which
-;; <TapeDevices> lists, and for BASIC 4.0 and later A15 to A12 to the terminal's, then starts at $FE00.
+;; <TapeDevices> lists, then starts at $FE00. MBL doesn't read A15 to A12, but BASIC 4.0 and later does, for the board
+;; the terminal is on.
 ;;
 ;; A tape is a leader of bytes that each give the length of the checksum loader after it, the checksum loader, then load
 ;; records, each $3C, a byte count, a load address, that many bytes and a checksum of the address and the bytes, and an
@@ -75,14 +76,15 @@ Pio4DataA1 = $25
 ;; Port 1's section B's control register.
 Pio4ControlB1 = $26
 
-;; Port 1's section B's data, which the high-speed paper tape reader's commands go to.
+;; Port 1's section B's data. It probably takes commands to the high-speed paper tape reader, whose bytes come in the
+;; port's section A.
 Pio4DataB1 = $27
 
 ;; Resets an MC6850.
 ACIA_RESET = %00000011
 
 ;; Sets up an MC6850 for 8 bits, no parity and two stop bits, with its clock divided by 16.
-ACIA_8_BITS = %00010001
+ACIA_8_BITS_CLOCK_16 = %00010001
 
 ;; Sets up a section of an MC6820 to pulse its strobe line, C2, as its data is read (A) or written (B).
 PIA_STROBE = %00101100
@@ -189,11 +191,11 @@ READER_BYTES = 14
     out Pio4ControlB0
     out Pio4ControlB1
 
-    ; The 88-2SIO, whose reset is also the first byte for the high-speed reader's commands.
+    ; The 88-2SIO. Its reset also goes to the high-speed reader's port.
     mvi a,ACIA_RESET
     out Pio4DataB1
     out Sio2Control
-    mvi a,ACIA_8_BITS
+    mvi a,ACIA_8_BITS_CLOCK_16
     out Sio2Control
 
     lxi h,$FFFF
@@ -264,8 +266,8 @@ READER_BYTES = 14
     push b
     xchg
 
-    ; A command to the high-speed paper tape reader. The disassembly doesn't know what it does; as nothing else is sent
-    ; before the tape is read, it probably starts the reader.
+    ; What this does isn't known, to the disassembly either. As the last byte sent before the tape is read, and to the
+    ; port the high-speed paper tape reader is on, it may start the reader.
     mvi a,$04
     out Pio4DataB1
 

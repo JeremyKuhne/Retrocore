@@ -18,7 +18,7 @@
 ;;
 ;; The old names are those of Martin Eberhard's 2012 disassembly (DBL41), of an EPROM labeled "DBL 4.1" from a MITS
 ;; turnkey board. Its names for ports and bits that the loader doesn't use are left out: SIO2S0, SIO2R0, SIO2C1, SIO2S1,
-;; SIO2T1, SIO2R1, SIOCTRL, SIOSTAT, SIORXD, PIOCTRL, PIOSTAT, PIORXD, PIO4CA0, PIO4DA0, SECTRU, HDUNLD, INTEN, INTDE,
+;; SIO2T1, SIO2R1, SIOCTRL, SIOSTAT, SIORXD, PIOCTRL, PIOSTAT, PIORXD, PIO4CA0, PIO4DA0, HDUNLD, INTEN, INTDE,
 ;; HCS and WRITEN. So is OFFSET, which it takes from each address in the loader to give the one in RAM:
 ;; `.logicalorg` does that here.
 ;;
@@ -65,17 +65,18 @@ Sio2Data = $11
 
 ;; The 88-4PIO's first port's control register for its section B, an MC6820 PIA's.
 ;; Also: PIO4CB0 (DBL41)
-Pio4ControlB = $22
+Pio4ControlB0 = $22
 
-;; The 88-4PIO's first port's section B: its data, or which of its bits are outputs while bit 2 of <Pio4ControlB> is 0.
+;; The 88-4PIO's first port's section B: its data, or which of its bits are outputs while bit 2 of <Pio4ControlB0> is 0.
 ;; Also: PIO4DB0 (DBL41)
-Pio4DataB = $23
+Pio4DataB0 = $23
 
 ;; Resets an MC6850.
 ;; Also: SIO2RST (DBL41)
 ACIA_RESET = %00000011
 
-;; Sets up an MC6850 for 8 bits, no parity and two stop bits. <ACIA_ONE_STOP_BIT> added to it makes that one.
+;; Sets up an MC6850 for 8 bits, no parity and two stop bits, with its clock not divided. <ACIA_ONE_STOP_BIT> added to
+;; it makes that one stop bit.
 ACIA_8_BITS = %00010000
 
 ;; The bit of an MC6850's control register that, with <ACIA_8_BITS>, chooses one stop bit.
@@ -94,7 +95,7 @@ DiskStatus = $08
 ;; Also: DSLCT (DBL41)
 DiskSelect = $08
 
-;; The sector under the head, when read: bit 0 is 0 as a sector starts, and bits 1 to 5 are its number.
+;; The sector under the head, when read: <SECTOR_STARTS>, and its number in bits 1 to 5.
 ;; Also: DSECTR (DBL41)
 DiskSector = $09
 
@@ -105,6 +106,12 @@ DiskControl = $09
 ;; The bytes read from the disk.
 ;; Also: DDATA (DBL41)
 DiskData = $0A
+
+; DiskSector's bit.
+
+;; A sector starts, 0 when true.
+;; Also: SECTRU (DBL41)
+SECTOR_STARTS = $01
 
 ; DiskStatus's bits. The top one is 0 when a byte has come, which the code tests as the sign.
 
@@ -209,11 +216,11 @@ LoaderImage:
     ; The 88-4PIO's section B as outputs, for an error code. The disassembly says as inputs, but the MC6820's direction
     ; bits are 1 for an output.
     xra a
-    out Pio4ControlB
+    out Pio4ControlB0
     cma
-    out Pio4DataB
+    out Pio4DataB0
     mvi a,PIA_STROBE
-    out Pio4ControlB
+    out Pio4ControlB0
 
     ; The 88-2SIO's first port, with the stop bits that A12 says.
     mvi a,ACIA_RESET
@@ -283,7 +290,8 @@ LoaderImage:
     ;; Also: WSECT (DBL41)
     WaitForSector:
     in DiskSector
-    rar                             ; bit 0 to carry, and the number to bits 0 to 4
+    .assert SECTOR_STARTS = 1, "RAR moves the bit to carry."
+    rar                             ; SECTOR_STARTS to carry, and the number to bits 0 to 4
     jc WaitForSector
     ani SECTORS - 1
     cmp b
@@ -398,8 +406,9 @@ LoaderImage:
     ; Falls into MemoryError, after its first instruction.
 .endproc
 
-;; Gives up on memory that did not keep a byte: stores 'M' at <LoadAddress> and the address after it, lights the INTE
-;; lamp, deselects the drive and sends the code to every terminal board, forever.
+;; Gives up on memory that did not keep a byte, with 'M' for the code: stores the code at <LoadAddress> and the address
+;; after it, lights the INTE lamp, deselects the drive and sends the code to every terminal board, forever.
+;; <SectorError> enters it after its first instruction, with its own code in A.
 ;; In: HL = the address
 ;; Also: MEMERR (DBL41)
 .proc MemoryError
@@ -418,7 +427,7 @@ LoaderImage:
     out SioData
     out Sio2Data
     out PioData
-    out Pio4DataB
+    out Pio4DataB0
     jmp SendForever
 .endproc
 

@@ -355,11 +355,11 @@ public sealed class AltairDiskTests
         }
     }
 
-    // The names of DBL's disassembly (DBL41) with its values, but for the 21 that Dbl.asm's comment says it leaves out.
+    // The names of DBL's disassembly (DBL41) with its values, but for the 20 that Dbl.asm's comment says it leaves out.
     private const string DblListing = """
         DMAADR=0000 RUNLOC=2C00 RETRIES=0010 SENSE=00FF SIO2C0=0010 SIO2T0=0011 SIO2RST=0003 SIOTXD=0001 PIOTXD=0005
-        PIO4CB0=0022 PIO4DB0=0023 DSTAT=0008 MOVEOK=0002 ENABLD=0008 TRACK0=0040 DSECTR=0009 DDATA=000A DSLCT=0008
-        DISABL=0080 DCTRL=0009 STEPIN=0001 STEPOT=0002 HDLOAD=0004 MLUP=FF08 RCODE=FF13 WAITEN=FF2F SEEK00=FF40
+        PIO4CB0=0022 PIO4DB0=0023 DSTAT=0008 MOVEOK=0002 ENABLD=0008 TRACK0=0040 DSECTR=0009 SECTRU=0001 DDATA=000A
+        DSLCT=0008 DISABL=0080 DCTRL=0009 STEPIN=0001 STEPOT=0002 HDLOAD=0004 MLUP=FF08 RCODE=FF13 WAITEN=FF2F SEEK00=FF40
         CHK00=FF4B NXTRAC=FF55 NXTSEC=FF57 RDSECT=FF59 WSECT=FF63 DWAIT=FF6F SECDON=FF85 MOVLUP=FF8C RDDONE=FFA3
         WAITHD=FFC0 DONE=FFCE BADSEC=FFD5 SECERR=FFDB MEMERR=FFDE ERHANG=FFED CMP16=FFF8 BUFFER=FFFE STSP=0084
         STACK=008C
@@ -378,7 +378,7 @@ public sealed class AltairDiskTests
     [TestMethod]
     public void ListingNamesKeepTheirValues()
     {
-        Check(AltairProm.Dbl, AltairSdkModules.DblSource, DblListing, 46);
+        Check(AltairProm.Dbl, AltairSdkModules.DblSource, DblListing, 47);
         Check(AltairProm.Mbl, AltairSdkModules.MblSource, MblListing, 13);
 
         static void Check(AltairProm prom, string source, string listing, int count)

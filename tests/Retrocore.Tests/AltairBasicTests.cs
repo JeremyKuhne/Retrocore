@@ -158,7 +158,7 @@ public sealed class AltairBasicTests
     ///  MITS's own tapes load through the 88-ACR with MITS's bootstrap keyed in at the front panel, and BASIC comes up
     ///  as from its image: the 3.2 loaders take the 88-ACR with A15 up, and the 4.x loaders take device 3, the 88-ACR,
     ///  in A11-A8. 8K BASIC 3.2 and Extended BASIC 4.1, which SIMH's images lack, come only from tapes; 4.1 asks
-    ///  whether there is a line printer, and C answers that there is none but the console.
+    ///  whether there is a line printer, and C answers that it is a C700, which this machine has not.
     /// </summary>
     /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
     /// <param name="loadAddress">The bootstrap's load address.</param>

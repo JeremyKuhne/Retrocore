@@ -77,7 +77,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple IIgs | Serial ports | `serial1`, `serial2` | What the printer port and the modem port send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**. See [AppleIIgs.md](AppleIIgs.md). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
-| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK and IMD, saved to their images, and [flux captures](DiskImages.md#flux-captures), which are only read ([AtariST.md](AtariST.md)). |
+| Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK and IMD, saved to their images, and `.ipf` images of protected disks and [flux captures](DiskImages.md#flux-captures), which are only read ([AtariST.md](AtariST.md)). |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file, but for a printer port with the launch's `printer`; the serial port and MIDI IN take what the host **sends**. |
 | Atari Mega STE | Two more serial ports | `modem2`, `serial2` | What the Z8530's channels send, as the `serial` port's; each takes what the host **sends**. |
@@ -422,8 +422,8 @@ written where it was, and any other track, or one that no longer reads back as t
 grown to a longer track length, is laid out afresh (all of them, for a single-density-only image given a double-density
 sector); IMD holds a track of one density and sector size, writes `$F9` and `$FA` as deleted, and a disk read from IMD
 keeps its comment, each track's mode and maps, which sectors were compressed and the sectors with no data, so an
-unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`) or a flux capture (`.a2r`, `.scp` or KryoFlux's
-`.raw`), which are read only, saves only as another format; JV1 holds single-density tracks of sectors 0-9 on one side,
+unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`), an IPF or a flux capture (`.a2r`, `.scp` or
+KryoFlux's `.raw`), which are read only, saves only as another format; JV1 holds single-density tracks of sectors 0-9 on one side,
 with `$FA` on track 17 and `$FB` elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a
 double-density mark other than `$FB` and `$F8`; JVC keeps the header it was read with, or none unless its sides then
 need one, and holds tracks of that geometry in double density with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the

@@ -256,6 +256,7 @@ public static class MediaRecognizer
             return Floppy(image, StxFormat.Plain(stx).Disk, StxFormat.Name);
         }
 
+        if (IpfFormat.IsIpf(image)) { return Ipf(image); }
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image) || G64Format.IsG71(image))
         {
@@ -295,6 +296,19 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // An IPF's disk, by the sectors that a program would find, or why it does not read.
+    private static List<MediaReading> Ipf(byte[] image)
+    {
+        try
+        {
+            return Floppy(image, StxFormat.Plain(IpfFormat.Read(image)).Disk, IpfFormat.Name);
+        }
+        catch (InvalidDataException exception)
+        {
+            return Or(IpfFormat.Name, [], [exception.Message]);
+        }
     }
 
     // The readings of a 3.5-inch disk's tracks, by the sectors that read from them.

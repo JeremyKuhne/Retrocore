@@ -44,9 +44,9 @@ public sealed class DesktopBlankDiskTests
     /// <param name="kinds">The disks its drives take, all together.</param>
     [TestMethod]
     [DataRow("apple2-iie", null, "slot6 addDiskII 16", "cpm-softcard dos33 pascal prodos")]
-    [DataRow("apple2-iie", null, "slot5 addDisk35", "prodos")]
+    [DataRow("apple2-iie", null, "slot5 addDisk35", "pascal-35 prodos")]
     [DataRow("apple2-iie", null, "slot7 addProFile", "prodos")]
-    [DataRow("apple2gs", null, null, "dos33 pascal prodos")]
+    [DataRow("apple2gs", null, null, "dos33 pascal pascal-35 prodos")]
     [DataRow("apple3", null, null, "pascal prodos")]
     [DataRow("trs80-model1-level2", "expansionInterface true", null, "")]
     [DataRow("trs80-model3", "diskController true", null, "ldos ldos-360 ldos-720")]
@@ -58,7 +58,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("pet4032", null, null, "commodore")]
     [DataRow("pet2001-basic2", null, "ieee8 add2040", "commodore-2040")]
     [DataRow("c64", null, "serial8 add1541", "commodore")]
-    [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571")]
+    [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571 cpm-c128 cpm-c128-ds")]
     [DataRow("bbcb", null, null, "acorn")]
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
@@ -66,8 +66,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
     [DataRow("kaypro2", null, null, "cpm-kaypro2")]
     [DataRow("kaypro4", null, null, "cpm-kaypro4")]
-    [DataRow("adam", null, null, "adam")]
-    [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double")]
+    [DataRow("adam", null, null, "adam cpm-adam")]
+    [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double ti99-pascal ti99-pascal-ds")]
     public void EachDiskOfferedGoesIn(string id, string? setting, string? card, string kinds)
     {
         using MachineSession session = Session(id, setting, card);
@@ -147,7 +147,12 @@ public sealed class DesktopBlankDiskTests
     {
         using MachineSession session = Session("apple2gs", setting: null, card: null);
         DeviceState drive = session.Host.DeviceStates().First(device => device.Info.FloppySize == FloppySize.Inch35);
-        For(session, drive).Should().ContainSingle().Which.Formats.Should().Contain("woz").And.Contain("po").And.NotContain("dsk");
+        IReadOnlyList<BlankDisk> disks = For(session, drive);
+        disks.Select(disk => disk.Kind.Id).Should().Equal("prodos", "pascal-35");
+        foreach (BlankDisk disk in disks)
+        {
+            disk.Formats.Should().Contain("woz").And.Contain("po").And.NotContain("dsk");
+        }
     }
 
     private static IReadOnlyList<BlankDisk> For(MachineSession session, DeviceState drive) => BlankDisk.For(

@@ -98,8 +98,13 @@ internal static class EosVolumes
         return length == PackLength ? blocks : Blocks(blocks, toImage: true);
     }
 
-    // A disk's blocks from its image, or the other way.
-    private static byte[] Blocks(byte[] from, bool toImage)
+    /// <summary>
+    ///  Gets a disk's blocks from its image, or the other way.
+    /// </summary>
+    /// <param name="from">The image, or the blocks.</param>
+    /// <param name="toImage">Whether to make the image.</param>
+    /// <returns>The other.</returns>
+    internal static byte[] Blocks(byte[] from, bool toImage)
     {
         byte[] to = new byte[from.Length];
         for (int half = 0; half < from.Length / AdamDiskFormat.SectorSize; half++)

@@ -342,7 +342,7 @@ public class RecordedDisk35Tests
     {
         byte[] woz = New("blank-35", ".woz");
         RecordedDisk35.Load(woz).Track(0, 0).Should().BeNull();
-        ImageFormatter.Kinds(woz, ".woz").Select(kind => kind.Id).Should().Equal("prodos");
+        ImageFormatter.Kinds(woz, ".woz").Select(kind => kind.Id).Should().Equal("prodos", "pascal-35");
         byte[] formatted = ImageFormatter.Format(woz, ".woz", NewImage.Kinds.Single(kind => kind.Id == "prodos"), "EMPTY");
         MediaRecognizer.Read(formatted, ".woz")[0].Volumes[0].Space?.Total.Should().Be(1600);
 

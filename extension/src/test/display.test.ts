@@ -946,8 +946,8 @@ test("the Atari's numeric keypad is a joystick, from port 1, and with a light pe
     assert.equal(panelPen({ code: 3 }), undefined);
 });
 
-test("with a KoalaPad the pointer is its stylus and the mouse buttons its two, on any machine", () => {
-    const { posted, screen, window, frames } = loadPanel();
+test("with a KoalaPad the pointer is its stylus and the mouse buttons its two, whatever the machine", () => {
+    const { posted, screen, byId, window, frames } = loadPanel();
     const frame = (machine: string, koalaPad: boolean): void => window.dispatch("message", { data: {
         machine, model: "", rows: [""], cycles: 1, running: true, koalaPad, mouse: 4,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
@@ -991,6 +991,14 @@ test("with a KoalaPad the pointer is its stylus and the mouse buttons its two, o
     flush();
     assert.equal(prevented, 1);
     assert.deepEqual(posted.filter(message => typeof message === "object" && message !== null && "koalaPad" in message), [], "without one, nothing");
+
+    // The pad has port 1, so the keypad's joystick is port 2's or none.
+    frame("c64", true);
+    const joystick = byId.get("joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: off");
 
     // The extension passes on only a place on the pad, that the stylus is lifted, and the buttons.
     assert.deepEqual(panelKoalaPad({ koalaPad: { x: 0, y: 1, left: true, right: false, other: 1 } }), { x: 0, y: 1, left: true, right: false });

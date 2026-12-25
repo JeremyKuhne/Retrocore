@@ -660,14 +660,23 @@ internal sealed class MachineHost : DisposableBase
     internal bool HasKeyJoystick => JoystickPorts != 0;
 
     /// <summary>
-    ///  Gets how many ports the keys can be a joystick in: a VIC-20 has one, and a BBC Micro Model A none.
+    ///  Gets how many ports the keys can be a joystick in.
     /// </summary>
-    internal int JoystickPorts => KeyMapName switch
+    internal int JoystickPorts => KeyJoystickPorts.Count;
+
+    /// <summary>
+    ///  Gets the ports the keys can be a joystick in, the one most games read first: the 64's and 128's second, which
+    ///  the keyboard does not share lines with, and the others' first. A VIC-20 has one, a BBC Micro Model A none, and
+    ///  a KoalaPad takes the first of any.
+    /// </summary>
+    internal IReadOnlyList<int> KeyJoystickPorts => KeyMapName switch
     {
-        "c64" or "c128" or "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => 2,
-        "vic20" => 1,
-        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => 2,
-        _ => 0
+        "vic20" => HasKoalaPad ? [] : [1],
+        "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
+        "c64" or "c128" => [2, 1],
+        "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => [1, 2],
+        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
+        _ => []
     };
 
     /// <summary>

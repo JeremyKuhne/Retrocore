@@ -35,7 +35,7 @@ internal sealed partial class Apple2DebugTarget : IControllerTarget
 
     /// <summary>
     ///  Connects a KoalaPad to an Apple II's game port: paddles 0 and 1, and push buttons 0, the left, and 1, the right
-    ///  (KoalaPad Touch Tablet Owner's Manual, version two; The KoalaPad Book, chapter 7).
+    ///  (KoalaPad Touch Tablet Owner's Manual, version two; The KoalaPad Book, chapter 6).
     /// </summary>
     /// <param name="port">The game port.</param>
     /// <returns>The pad.</returns>
@@ -63,7 +63,7 @@ internal sealed partial class Apple2DebugTarget : IControllerTarget
     /// <returns>The row.</returns>
     internal static HardwareRow GamePortRow(ControllerMonitor? controllers, KoalaPad? pad)
     {
-        if (pad is not null) { return new("gamePort", "Game port", "KoalaPad", KoalaPad.Description); }
+        if (pad is not null) { return new("gamePort", "Game port", KoalaPad.Name, KoalaPad.Description); }
         string value = "Controllers off";
         if (controllers?.Error is { } error)
         {

@@ -1147,7 +1147,8 @@ for(const {button,first} of joystickButtons)button.addEventListener('click',()=>
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
-    joystickPort=old===0?first:old===first?3-first:0;
+    // A KoalaPad has port 1 to itself.
+    joystickPort=koalaPad()?old===2?0:2:old===0?first:old===first?3-first:0;
     for(const {id,button:each} of joystickButtons){
         each.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
         each.setAttribute('aria-pressed',String(joystickPort!==0));

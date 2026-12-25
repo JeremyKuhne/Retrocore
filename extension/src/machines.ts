@@ -91,10 +91,10 @@ const controllerType = (label: string, joysticks: string, pad: string, detail: s
 const gamePort = controllerType("Game port", "Game controllers", "KoalaPad",
     "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own");
 
-const controlPort = controllerType("Controllers", "Game controllers, or the numeric keypad", "KoalaPad",
-    "In port 1: the pointer over the picture is the pad's stylus, and the left and right mouse buttons its own");
+const controlPort = (joysticks: string, port: string): MachineChoice => controllerType("Controllers", joysticks, "KoalaPad",
+    `In ${port}: the pointer over the picture is the pad's stylus, and the left and right mouse buttons its own`);
 
-const touchPad = controllerType("Controllers", "Game controllers, or the numeric keypad", "TRS-80 Touch Pad",
+const touchPad = controllerType("Controllers", "A joystick in each port", "TRS-80 Touch Pad",
     "Koala's KoalaPad, as the right joystick: the pointer over the picture is its stylus, and the mouse buttons press the joystick's");
 
 const sound: MachineChoice = {
@@ -1837,7 +1837,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
-        choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort, vic20Sound]
+        choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort("A joystick", "the control port"), vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
@@ -1852,7 +1852,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, ...serialBusPrinting, controlPort, c64Sound]
+        choices: [c64Video, c64Sid, ...serialBusPrinting, controlPort("Game controllers, or the numeric keypad", "port 1"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -1866,7 +1866,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, controlPort, c128Sound]
+        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, controlPort("A joystick in each port", "port 1"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

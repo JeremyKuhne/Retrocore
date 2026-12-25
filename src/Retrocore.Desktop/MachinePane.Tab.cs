@@ -152,13 +152,24 @@ internal sealed partial class MachinePane
             }
         }
 
-        foreach (HardwareRow row in hardware.Where(row => row.Id is "joysticks" or "gamePort"))
+        foreach (HardwareRow row in hardware.Where(row => row.Id is "joysticks" or "gamePort" or "koalaPad"))
         {
             nodes.Add(new TreeNode
             {
                 Id = $"hardware/{row.Id}",
-                Label = row.Value.Contains("pen", StringComparison.OrdinalIgnoreCase) ? "Light pen" : "Game controllers",
-                Description = row.Id == "gamePort" ? "game port" : "joystick ports",
+                Label = row.Value switch
+                {
+                    _ when row.Id == "koalaPad" => row.Value,
+                    _ when row.Value.StartsWith(KoalaPad.Name, StringComparison.Ordinal) => KoalaPad.Name,
+                    _ when row.Value.Contains("pen", StringComparison.OrdinalIgnoreCase) => "Light pen",
+                    _ => "Game controllers"
+                },
+                Description = row.Id switch
+                {
+                    "gamePort" => "game port",
+                    "koalaPad" => row.Name.ToLowerInvariant(),
+                    _ => "joystick ports"
+                },
                 Icon = "game",
                 Tooltip = HardwareTooltip(row),
             });

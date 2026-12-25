@@ -269,7 +269,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
-SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
+SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
@@ -1727,7 +1727,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
-  over the picture;
+  over the picture; the first game controller is then port 2's, whatever `joystickPort` says;
 - `screen`: `color` (the default), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,

@@ -28,12 +28,13 @@ namespace Retrocore.Hosting;
 internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
 {
     private const string ControllersOff = "controllers off";
+    private const string OffControllers = "controllers, read while it runs";
 
     // The port the light pen or the KoalaPad is in; game controllers' joysticks take the ones after it.
     private const int PenPort = 0;
 
-    // The KoalaPad's readings (Instant Programmer's Guide, page 3): up to 228, no lower than about 4 where it is touched,
-    // and typically less than 4 but not 0 where it isn't.
+    // The KoalaPad's readings (Instant Programmer's Guide, page 3): up to 228, typically about 4 or less at its
+    // edges, and typically less than 4 but not 0 where it isn't.
     private const byte PadLifted = 3;
     private const byte PadLeast = 4;
     private const byte PadMost = 228;
@@ -222,13 +223,14 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the controllers row of a machine that is off, which still says what the ports hold.
+    ///  Gets the controllers row of a machine that is off, which still says what the ports hold: the Atari's, or the
+    ///  64's with a KoalaPad.
     /// </summary>
     /// <param name="text">The row's value, as <see cref="Text"/> gives it with the game controllers off.</param>
-    /// <returns>The value, or <see langword="null"/> for a row that is not the Atari's.</returns>
+    /// <returns>The value, or <see langword="null"/> for a row that says only what the controllers do.</returns>
     internal static string? OffText(string text) => text.EndsWith(": " + ControllersOff, StringComparison.Ordinal)
-        ? text[..^ControllersOff.Length] + "controllers, read while it runs"
-        : null;
+        ? text[..^ControllersOff.Length] + OffControllers
+        : text.StartsWith(KoalaPad.InPort1, StringComparison.Ordinal) ? KoalaPad.InPort1 + OffControllers : null;
 
     /// <summary>
     ///  Gets the Machine view's controllers row: the game controllers, or why none can be read, and what the ports hold.

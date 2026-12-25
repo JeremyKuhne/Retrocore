@@ -103,8 +103,9 @@ internal sealed class ScreenView : Control
             // Another machine, or the same one built again; only the same one's last picture stays until its first frame.
             _host = _session.Host;
 
-            // A machine with fewer ports, as the VIC-20 with one, can't have the stick where the last one had it.
-            if (_joystickPort > _host.JoystickPorts) { _joystickPort = 0; }
+            // A machine with fewer ports, as the VIC-20 with one, or with a KoalaPad in the port, can't have the stick
+            // where the last one had it.
+            if (!_host.KeyJoystickPorts.Contains(_joystickPort)) { _joystickPort = 0; }
             _frameSeen = 0;
             Array.Clear(_held);
             _heldKeys.Clear();

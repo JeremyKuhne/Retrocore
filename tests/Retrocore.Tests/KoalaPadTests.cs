@@ -99,7 +99,7 @@ public sealed class KoalaPadTests
 
     /// <summary>
     ///  The guide's facts for the Atari, through the OS: up to 228 on each axis, under 4 but not 0 with the pad not
-    ///  touched, and <c>STICK(0)</c> 11 for the left button, 7 for the right and 3 for both.
+    ///  touched, and <c>STICK(0)</c> 11, 7 and 3 for a button or both, the left <c>PTRIG(0)</c>'s.
     /// </summary>
     [TestMethod]
     public void AtariReadsThePadAsPaddles()
@@ -183,7 +183,7 @@ public sealed class KoalaPadTests
     }
 
     /// <summary>
-    ///  Retrocore Desktop offers the pad on each machine that had one, and its pointer moves the stylus.
+    ///  Retrocore Desktop offers the pad on each machine that had one, and gives the port to it.
     /// </summary>
     [TestMethod]
     public void TheDesktopOffersThePad()
@@ -206,12 +206,46 @@ public sealed class KoalaPadTests
         host.HasKoalaPad.Should().BeTrue();
         host.HasMouseButton(2).Should().BeTrue();
         host.HasMouseButton(1).Should().BeFalse();
+        host.HasKeyJoystick.Should().BeFalse("the pad has the only port");
         FieldInfo? field = typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic);
         Vic20DebugTarget target = (field?.GetValue(host) as Vic20DebugTarget) ?? throw new AssertFailedException("No VIC-20 target.");
         host.TouchPad((0, 1), left: true);
         target.Machine.Bus.Peek(36873).Should().Be(255);
         host.TouchPad(place: null, left: false);
         target.Machine.Bus.Peek(36873).Should().Be(6);
+    }
+
+    /// <summary>
+    ///  Where the pad leaves a port, the Desktop's keys are that one's joystick.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [DataRow("c64")]
+    [DataRow("c128")]
+    [DataRow("atari800xl")]
+    [DataRow("coco2")]
+    public void TheKeysAreTheOtherPortsJoystick(string id)
+    {
+        CatalogMachine machine = MachineCatalog.Machines.First(machine => machine.Id == id);
+        JsonObject configuration = MachineCatalog.Configuration(machine);
+        configuration["controllerType"] = "koalaPad";
+        using MachineHost host = new(configuration, saved: null);
+        host.KeyJoystickPorts.Should().Equal(2);
+    }
+
+    /// <summary>
+    ///  A machine that is off still says that the pad is in the port.
+    /// </summary>
+    [TestMethod]
+    public void AnOffMachineShowsThePad()
+    {
+        using Apple2DebugTarget apple2 = Apple2DebugTarget.Launch(Pad());
+        Off(apple2, "gamePort").Should().Be("KoalaPad");
+        using C64DebugTarget c64 = C64DebugTarget.Launch(Pad());
+        Off(c64, "joysticks").Should().Be("KoalaPad in port 1; controllers, read while it runs");
+
+        static string Off(IDebugTarget target, string id) =>
+            OffMachine.Off(target.Devices.Hardware(), []).Single(row => row.Id == id).Value;
     }
 
     private static void CheckGamePort(IDebugTarget target, Apple2GamePort port)

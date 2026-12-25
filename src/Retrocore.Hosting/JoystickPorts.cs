@@ -84,7 +84,10 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
             JsonObject state = [];
             for (int index = 0; index < count; index++)
             {
-                CommodoreJoystick held = _controllers[index].With(_keys[index]).Switches;
+                CommodoreJoystick held = index + 1 == TakenPort
+                    ? CommodoreJoystick.None
+                    : _controllers[index].With(_keys[index]).Switches;
+
                 state[$"port{index + 1}"] = held == CommodoreJoystick.None ? "centred" : held.ToString().ToLowerInvariant();
             }
 

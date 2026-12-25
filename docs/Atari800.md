@@ -241,7 +241,7 @@ the left one, whose trigger is A, X or the left shoulder button, and its right s
 Y or the right shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its
 left button the pen's; game controllers are joysticks from port 2 on. With `koalaPad`, the pointer is the stylus on a
 [KoalaPad](KoalaPad.md) in port 1, and game controllers again start from port 2. The key bar's **Joystick** makes the numeric
-keypad a joystick, in port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
+keypad a joystick, in port 1 (but for a KoalaPad there) and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
 Enter fire; in the Desktop the arrow keys push it and Ctrl fires too. The debug host's requests for these are `retro/joystick` (a `port` from 1 to 4, or to 2 on an XL or XE, and `up`, `down`, `left`,
 `right` and `fire`) and `atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and
 `pressed`).

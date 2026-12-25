@@ -16,7 +16,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The pad answers as a pair of paddles, with its origin at the upper left. With nothing touching it both read a
 ///   value below any place on it, by which programs know the stylus is lifted: under about 10 on the Apple II, and
-///   about 6 on the 64, the VIC-20 and the Atari (KoalaPad Touch Tablet Owner's Manual, version two, section 2).
+///   about 6 on the 64, the VIC-20 and the Atari (KoalaPad Touch Tablet Owner's Manual, version two, section 2). For
+///   the Atari the KoalaWare Instant Programmer's Guide says less than 4, which its target gives.
 ///   Koala sold a pad tuned for each computer, so each machine gives its own range.
 ///  </para>
 /// </remarks>
@@ -30,6 +31,16 @@ internal sealed class KoalaPad(
     byte least = KoalaPad.Least,
     byte most = byte.MaxValue)
 {
+    /// <summary>
+    ///  Its name, as the Machine view gives it.
+    /// </summary>
+    internal const string Name = "KoalaPad";
+
+    /// <summary>
+    ///  What the 64's joysticks row begins with when the pad is in port 1.
+    /// </summary>
+    internal const string InPort1 = "KoalaPad in port 1; ";
+
     /// <summary>
     ///  The request that moves the stylus and presses the buttons.
     /// </summary>
@@ -113,7 +124,7 @@ internal sealed class KoalaPad(
     /// <param name="port">The port's name.</param>
     /// <param name="name">The pad's name there.</param>
     /// <returns>The row, or none without the pad.</returns>
-    internal static IEnumerable<HardwareRow> Row(KoalaPad? pad, string port, string name = "KoalaPad") => pad is null
+    internal static IEnumerable<HardwareRow> Row(KoalaPad? pad, string port, string name = Name) => pad is null
         ? []
         : [new("koalaPad", port, name, Description)];
 

@@ -152,7 +152,7 @@ internal sealed partial class C64DebugTarget : IControllerTarget
             { } monitor => string.Join("; ", monitor.Names)
         };
 
-        string pad = Pad is null ? "" : "KoalaPad in port 1; ";
+        string pad = Pad is null ? "" : KoalaPad.InPort1;
         return $"{pad}{controllers}; port 1 {Switches(_machine.Bus.Joystick1)}, port 2 {Switches(_machine.Bus.Joystick2)}";
     }
 

@@ -62,6 +62,7 @@ public static partial class NewImage
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
+        new("cpm-altair-minidisk", "CP/M (Altair Minidisk)", [".dsk"]),
         new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd", ".hfe"]),
         new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd", ".hfe"]),
@@ -202,7 +203,8 @@ public static partial class NewImage
             "prodos" => ProDos(label, kilobytes ?? FloppyKilobytes, extension),
             "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
             "cpm-softcard" => Apple(Blank(CpmSectorOrder.SoftCardBytes), proDosOrder: false, extension),
-            "cpm-altair" => Altair(),
+            "cpm-altair" => Altair(AltairDiskLayout.EightInch),
+            "cpm-altair-minidisk" => Altair(AltairDiskLayout.Minidisk),
             "cpm-8inch" => EightInch(extension),
             "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
             "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
@@ -413,9 +415,9 @@ public static partial class NewImage
         return blank;
     }
 
-    private static byte[] Altair()
+    private static byte[] Altair(AltairDiskLayout layout)
     {
-        byte[] image = new byte[AltairDisk.ImageBytes];
+        byte[] image = new byte[layout.ImageBytes];
         CpmSectorOrder.Altair(image, Blank(CpmSectorOrder.Altair(image).Length));
         return image;
     }

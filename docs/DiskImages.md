@@ -114,7 +114,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Adam EOS, on 160K and 320K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, HFE, JV3; the sectors of a hard disk of Myarc's controller |
 | Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
-| Altair (8-inch) CP/M | Raw sectors |
+| Altair CP/M, 8-inch and Minidisk | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD, HFE |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD, HFE |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE |
@@ -435,7 +435,7 @@ format. `media new` alone lists the kinds:
 | `prodos` | ProDOS or SOS, 140K to 32,767K | PO, DSK, DO, 2MG, WOZ, HDV | 15 characters | Yes |
 | `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
 | `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
-| `cpm-altair` | Altair (8-inch) CP/M | DSK | | Yes |
+| `cpm-altair`, `cpm-altair-minidisk` | Altair CP/M, 8-inch and Minidisk | DSK | | Yes |
 | `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD, HFE | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD, HFE | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE | | Yes |
@@ -983,7 +983,7 @@ only first   NOTES  T, 600 bytes.
 | TI-99/4A | DSK, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
-| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
+| CP/M of the Altair's 8-inch disk and Minidisk, the standard (IBM 3740) 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's, 8-inch disk's and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K and 800K disks, which are only read |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |

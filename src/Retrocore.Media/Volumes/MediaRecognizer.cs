@@ -653,10 +653,11 @@ public static class MediaRecognizer
     {
         IMediaVolume? volume = null;
         string format = "";
-        if (AltairDisk.IsImage(image.Length))
+        if (AltairDiskLayout.Find(image.Length) is { } altair)
         {
-            format = "Altair 8-inch";
-            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair, records =>
+            format = $"Altair {altair.Name}";
+            (string machine, CpmGeometry geometry) = CpmVolumes.Altair(altair);
+            volume = CpmVolumes.Read(machine, CpmSectorOrder.Altair(image), geometry, records =>
             {
                 byte[] changed = [.. image];
                 CpmSectorOrder.Altair(changed, records);

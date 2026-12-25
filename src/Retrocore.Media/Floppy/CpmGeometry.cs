@@ -84,6 +84,19 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
         DirectoryBlocks: 2);
 
     /// <summary>
+    ///  Gets the Altair's Minidisk's, as CP/M 2.2b's BIOS gives it: four reserved tracks of 16 128-byte records, 62 1K
+    ///  blocks, and 32 entries in block 0. Its sectors are in the order
+    ///  <see cref="CpmSectorOrder.Altair(ReadOnlySpan{byte})"/> reads.
+    /// </summary>
+    public static CpmGeometry AltairMinidisk { get; } = new(
+        ReservedTracks: 4,
+        TrackBytes: 16 * 128,
+        BlockSize: 1024,
+        Blocks: 62,
+        DirectoryEntries: 32,
+        DirectoryBlocks: 1);
+
+    /// <summary>
     ///  Gets the 8-inch single-density disk's in IBM's 3740 format, CP/M's standard one, as the CP/M 1.3 and 2.2 disks for
     ///  the IMSAI's FIF have it: two reserved tracks of 26 128-byte records, 243 1K blocks, and 64 entries in blocks 0 and
     ///  1. Its sectors are in the order <see cref="CpmSectorOrder.Ibm3740(ReadOnlySpan{byte})"/> reads.

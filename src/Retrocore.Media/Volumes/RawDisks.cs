@@ -114,8 +114,9 @@ internal static class RawDisks
                 return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
             case Ti99HardVolume.FileSystemName:
                 return Blocks(format, image, changed => changed, Ti99HardDisk.SectorSize, "sector");
-            case "Altair 8-inch":
-                return Flat(format, image, Tracks(AltairDisk.Tracks, AltairDisk.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
+            case "Altair 8-inch" or "Altair Minidisk":
+                AltairDiskLayout altair = AltairDiskLayout.Find(image.Length) ?? throw Size($"{format} disk");
+                return Flat(format, image, Tracks(altair.Tracks, altair.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
             case MediaRecognizer.Ibm3740Sectors:
                 return Floppy(format, image, () => Ibm3740Format.Read(image), disk => Ibm3740Format.Encode(disk).Bytes);
             case "Kaypro sectors":
@@ -165,7 +166,7 @@ internal static class RawDisks
         if (length == Drive8050Layout.Drive8050.Size) { return "D80"; }
         if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
-        if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
+        if (AltairDiskLayout.Find(length) is { } altair) { return $"Altair {altair.Name}"; }
         if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
         if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }

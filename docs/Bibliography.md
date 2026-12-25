@@ -126,6 +126,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | VIOD77 | IMSAI VDP-80 manual, section III: the VIO-D, with the VIO Rev. 1's schematic of June 1977 and the character set in appendix 1 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/10-Imsai%20S100%20Boards/Imsai%20VIO-D%20Video/> |
 | ADOS86 | ADOS: An Enhanced, EPROM-able Disk Basic | about 1986 | SpectroSystems | <https://colorcomputerarchive.com/repo/Documents/Manuals/Operating%20Systems/ADOS%20(SpectroSystems).pdf> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
+| DBL41 | Altair Disk Boot Loader, version 4.1 (`DBL.PRN`), disassembled by Martin Eberhard from an EPROM on a MITS turnkey board | 2012 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MBLGH | MBL, Multi Boot Loader for the Altair 8800 (`MBL.PRN`), disassembled by Geoff Harrison from a dump that Grant Stockly provided | | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
 
 ## How the Apple Pascal documents were checked
 

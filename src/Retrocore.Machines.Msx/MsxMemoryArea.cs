@@ -1,0 +1,32 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Msx;
+
+/// <summary>
+///  What an address reaches on an MSX, through the slot selected for its page.
+/// </summary>
+public enum MsxMemoryArea
+{
+    /// <summary>
+    ///  The BIOS and MSX BASIC, 32K at <c>$0000</c>-<c>$7FFF</c> in the SVI-728's slot 0, and again at
+    ///  <c>$8000</c>-<c>$FFFF</c>.
+    /// </summary>
+    Rom,
+
+    /// <summary>
+    ///  The computer's RAM, 64K in the SVI-728's slot 1.
+    /// </summary>
+    Ram,
+
+    /// <summary>
+    ///  The cartridge, in the SVI-728's slot 2.
+    /// </summary>
+    Cartridge,
+
+    /// <summary>
+    ///  Nothing: an address the cartridge doesn't answer, or the expansion bus, slot 3.
+    /// </summary>
+    Empty
+}

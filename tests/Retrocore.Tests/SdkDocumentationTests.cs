@@ -506,6 +506,8 @@ public class SdkDocumentationTests
             "Ti99Hfdc.asm",
             "Ti99Monitor.asm",
             "Ti99Myarc.asm",
+            "Ti99PcodeInterpreter.asm",
+            "Ti99PcodeSystem.asm",
             "Ti99Rs232.asm",
             "Ti99Speech.asm"
         ];

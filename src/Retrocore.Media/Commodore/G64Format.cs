@@ -169,7 +169,7 @@ public static class G64Format
     /// <exception cref="InvalidDataException">
     ///  A sector that is to change is not on its track, or what is written there does not read, or takes another's place.
     /// </exception>
-    internal static byte[] WithSectors(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, CommodoreLayout layout)
+    internal static byte[] WithSectors(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, GcrDiskLayout layout)
     {
         byte[] changed = image.ToArray();
         byte[] read = new byte[21 * GcrLayout.SectorSize];

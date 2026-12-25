@@ -71,6 +71,9 @@ public static partial class NewImage
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-1571", "Commodore 1571 (two sides)", [".d71", ".g71"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-2040", "Commodore 2040 (DOS 1)", [".d67", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-1581", "Commodore 1581 (3.5-inch)", [".d81", ".dmk", ".imd"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8050", "Commodore 8050", [".d80"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8250", "Commodore 8250 or SFD-1001", [".d82"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
@@ -146,7 +149,7 @@ public static partial class NewImage
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
                     "dragondos" or "dragondos-360" or "dragondos-720" => "DragonDOS is in the Dragon's controller's ROM, so its disks need no system.",
-                    "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
+                    _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
@@ -183,9 +186,12 @@ public static partial class NewImage
             "dragondos" => Dragon(tracks: 40, sides: 1, extension),
             "dragondos-360" => Dragon(tracks: 40, sides: 2, extension),
             "dragondos-720" => Dragon(tracks: 80, sides: 2, extension),
-            "commodore" => Commodore(label, extension, new(CommodoreDos.Dos2)),
-            "commodore-1571" => Commodore(label, extension, new(CommodoreDos.Dos2, Sides: 2)),
-            "commodore-2040" => Commodore(label, extension, new(CommodoreDos.Dos1)),
+            "commodore" => Commodore(label, extension, GcrDiskLayout.Dos2),
+            "commodore-1571" => Commodore(label, extension, GcrDiskLayout.Drive1571),
+            "commodore-2040" => Commodore(label, extension, GcrDiskLayout.Dos1),
+            "commodore-1581" => Commodore(label, extension, Drive1581Layout.Disk),
+            "commodore-8050" => Commodore(label, extension, Drive8050Layout.Drive8050),
+            "commodore-8250" => Commodore(label, extension, Drive8050Layout.Drive8250),
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
@@ -381,7 +387,12 @@ public static partial class NewImage
     {
         const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)), layout);
-        return extension is ".g64" or ".g71" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+        return extension switch
+        {
+            ".g64" or ".g71" => G64Format.Write(disk.ToDisk()),
+            ".dmk" or ".imd" => Trs80(D81Format.Read(disk.ToD64()), extension),
+            _ => disk.ToD64()
+        };
     }
 
     private static byte[] Atari(int sectors, int size, string extension)

@@ -20,7 +20,7 @@ namespace Retrocore.Media.Volumes;
 ///  size it is without any.
 /// </param>
 /// <param name="Systems">The file systems on it now.</param>
-/// <param name="Names">Its volumes' names.</param>
+/// <param name="Names">Its name, in each way that it reads. A partition's is not the disk's.</param>
 internal sealed record FormatTarget(
     string Extension,
     string Container,
@@ -58,7 +58,7 @@ internal sealed record FormatTarget(
             s_containers.Contains(format) ? format : "",
             disk.Sectors.Count == 0 && !RecordedDisk35.IsImage(image) ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
-            [.. volumes.Select(volume => volume.Name)]);
+            [.. readings.Where(reading => reading.Volumes.Count != 0).Select(reading => reading.Volumes[0].Name)]);
     }
 
     /// <summary>

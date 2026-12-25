@@ -312,23 +312,29 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  With hard edges each pixel shows the one dot its middle is on, as Sharp and Fit draw theirs.
+    ///  With hard edges each pixel shows the one dot its middle is on, as Sharp and Fit draw theirs, also where the middle
+    ///  is just where two dots meet.
     /// </summary>
-    /// <param name="width">The pixels three dots are drawn over, half as many or more.</param>
+    /// <param name="width">The pixels 40 dots are drawn over, half as many or more.</param>
     [TestMethod]
-    [DataRow(8)]
-    [DataRow(3)]
-    [DataRow(2)]
+    [DataRow(107)]
+    [DataRow(100)]
+    [DataRow(60)]
+    [DataRow(50)]
+    [DataRow(40)]
+    [DataRow(33)]
+    [DataRow(20)]
     public void HardEdgesMixNothing(int width)
     {
-        uint[] source = [Black | 0x10_2030u, Black | 0xF0_E0D0u, Black | 0x40_8040u];
-        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(3, 1, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        const int dots = 40;
+        uint[] source = [.. Enumerable.Range(0, dots).Select(dot => Black | ((uint)(dot * 101 % 256) << 8))];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(dots, 1, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
         using SKSurface surface = SKSurface.Create(new SKImageInfo(width, 3, SKColorType.Rgba8888, SKAlphaType.Opaque));
         PictureDrawing.Draw(surface.Canvas, image, new PixelSize(width, 3), opacity: 1, lines: 0, hard: true).Should().BeTrue();
         using SKPixmap pixels = surface.PeekPixels();
         for (int x = 0; x < width; x++)
         {
-            byte expected = (byte)(source[(int)((x + 0.5) * 3 / width)] >> 8);
+            byte expected = (byte)(source[((2 * x) + 1) * dots / (2 * width)] >> 8);
             ((int)pixels.GetPixelColor(x, 1).Green).Should().BeInRange(expected - 1, expected + 1);
         }
     }

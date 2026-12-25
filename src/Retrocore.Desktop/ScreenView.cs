@@ -325,7 +325,7 @@ internal sealed class ScreenView : Control
         {
             // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines are too.
             double device = Device;
-            Point corner = new(Math.Floor(destination.X * device) / device, Math.Floor(destination.Y * device) / device);
+            Point corner = new(WholePixel(destination.X, device), WholePixel(destination.Y, device));
             context.Custom(Shade(bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size, lines));
             return;
         }
@@ -333,6 +333,9 @@ internal sealed class ScreenView : Control
         WriteableBitmap picture = Scaling == PictureScaling.Authentic ? Scaled(bitmap) : bitmap;
         context.DrawImage(picture, new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height), destination);
     }
+
+    // A place on a whole pixel, which can come out a hair under it from logical pixels where the display is scaled.
+    private static double WholePixel(double at, double device) => Math.Floor((at * device) + 0.001) / device;
 
     private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines)
     {

@@ -35,6 +35,7 @@ internal static class PictureShaders
         uniform shader frame;
         uniform float2 dotsPerPixel;
         uniform float edge;
+        uniform float tie;
 
         half3 light(half3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, half3(2.4)), step(0.04045, v)); }
         half3 value(half3 l) { return mix(l * 12.92, 1.055 * pow(l, half3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }
@@ -44,8 +45,10 @@ internal static class PictureShaders
 
     // The light of a row of the frame under a pixel, mixed across.
     private static string AcrossEnlarged => """
+        // The middle of a pixel can be just where two dots meet, which a hard edge must not mix: the tie gives it to the
+        // next.
         float2 nextDot(float2 from, float2 first) {
-            return 1 - clamp(((first + 1 - from) / dotsPerPixel - 0.5) * edge + 0.5, 0, 1);
+            return 1 - clamp(((first + 1 - from) / dotsPerPixel - 0.5 - tie) * edge + 0.5, 0, 1);
         }
 
         half3 across(float x, float row) {

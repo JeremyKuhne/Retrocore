@@ -88,8 +88,8 @@ internal static class PictureShape
     };
 
     /// <summary>
-    ///  Gets whether a machine's picture is drawn by a beam, as every one's is but the Model 100's and the STacy's own
-    ///  panels, which are liquid crystals.
+    ///  Gets whether a machine's picture is drawn by a beam, as every one's is but the Model 100's and, on its own
+    ///  panel, the STacy's, which are liquid crystals.
     /// </summary>
     /// <param name="machine">The machine's key map name.</param>
     /// <param name="model">The name of the machine's model.</param>

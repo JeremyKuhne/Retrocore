@@ -9,8 +9,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The SVI-728's memory and I/O: four slots of 64K of which each 16K page of the Z80's space shows one, the video
-///  display processor, the sound chip, the 8255 and the printer port.
+///  An MSX's memory and I/O: four slots of 64K of which each 16K page of the Z80's space shows one, the video display
+///  processor, the sound chip, the 8255 and the printer port. This part has the SVI-728's.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -62,38 +62,29 @@ namespace Retrocore.Machines.Msx;
 ///   drive their pins 8, which is the common side of a joystick's switches, so they read closed only while it is 0.
 ///  </para>
 /// </remarks>
-public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
+public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     /// <summary>
-    ///  The RAM's size.
+    ///  The size of the SVI-728's RAM, and of the Z80's space.
     /// </summary>
     public const int RamSize = 0x10000;
 
-    /// <summary>
-    ///  The slot the ROM is in.
-    /// </summary>
-    public const int RomSlot = 0;
-
-    /// <summary>
-    ///  The slot the RAM is in.
-    /// </summary>
-    public const int RamSlot = 1;
-
-    /// <summary>
-    ///  The cartridge's slot.
-    /// </summary>
-    public const int CartridgeSlotNumber = 2;
-
-    /// <summary>
-    ///  The expansion bus's slot.
-    /// </summary>
-    public const int ExpansionSlot = 3;
+    // The slots of the SVI-728.
+    private const int RomSlot = 0;
+    private const int RamSlot = 1;
+    private const int CartridgeSlotNumber = 2;
+    private const int ExpansionSlot = 3;
 
     private const byte OpenBus = 0xFF;
 
     private readonly byte[] _bios;
-    private readonly byte[] _ram = new byte[RamSize];
-    private readonly MsxCartridgeSlot _cartridgeSlot = new();
+    private readonly byte[] _subRom;
+    private readonly byte[] _ram;
+
+    // The video display processor: one of the two.
+    private readonly Tms9918? _tms9918;
+    private readonly V9938? _v9938;
+    private readonly MsxCartridgeSlot _cartridgeSlot;
     private readonly MsxJoystick[] _joysticks = new MsxJoystick[2];
 
     // Whether the 8255 has been written since the reset (IC37), which lets its port A select the slots.
@@ -106,22 +97,55 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Creates the bus.
     /// </summary>
-    /// <param name="roms">The ROM.</param>
-    /// <param name="video">The video display processor's model.</param>
-    /// <param name="diskInterface">The disk interface on the expansion bus, or null for none.</param>
-    internal MsxBus(MsxRoms roms, Tms9918Model video, MsxDiskInterface? diskInterface)
+    /// <param name="model">The MSX.</param>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is.</param>
+    /// <param name="diskInterface">The disk interface, or null for none.</param>
+    internal MsxBus(MsxModel model, MsxRoms roms, bool pal, MsxDiskInterface? diskInterface)
     {
+        Model = model;
         DiskInterface = diskInterface;
+        Keyboard = new(model);
+        _cartridgeSlot = new(model == MsxModel.Nms8250 ? NmsCartridgeSlot : CartridgeSlotNumber);
         _bios = roms.Bios.ToArray();
-        Video = new(video, MsxTiming.VideoClocksPerCycle);
-        Typing = new(Keyboard, Video.CyclesPerFrame);
+        _subRom = roms.SubRom.ToArray();
+        if (model == MsxModel.Nms8250)
+        {
+            _ram = new byte[NmsRamSize];
+            _v9938 = new(palMonitor: true, MsxTiming.V9938ClocksPerCycle);
+            Clock = new();
+            Video = _v9938;
+        }
+        else
+        {
+            _ram = new byte[RamSize];
+            _tms9918 = new(pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, MsxTiming.VideoClocksPerCycle);
+            Video = _tms9918;
+        }
+
+        Typing = new(Keyboard, Video);
         CassetteDrive = new(this);
     }
 
     /// <summary>
-    ///  Gets the video display processor.
+    ///  Gets the MSX.
     /// </summary>
-    public Tms9918 Video { get; }
+    public MsxModel Model { get; }
+
+    /// <summary>
+    ///  Gets the video display processor: <see cref="Tms9918"/> or <see cref="V9938"/>.
+    /// </summary>
+    public IVideoSource Video { get; }
+
+    /// <summary>
+    ///  Gets the SVI-728's video display processor, or null for another model.
+    /// </summary>
+    public Tms9918? Tms9918 => _tms9918;
+
+    /// <summary>
+    ///  Gets the NMS 8250's video display processor, or null for another model.
+    /// </summary>
+    public V9938? V9938 => _v9938;
 
     /// <summary>
     ///  Gets the 8255.
@@ -136,7 +160,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the keyboard.
     /// </summary>
-    public MsxKeyboard Keyboard { get; } = new();
+    public MsxKeyboard Keyboard { get; }
 
     /// <summary>
     ///  Gets the characters being typed on the keyboard.
@@ -159,7 +183,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ParallelPort PrinterPort { get; } = new(MsxTiming.ClockHertz, "ports $90 and $91");
 
     /// <summary>
-    ///  Gets or sets the cartridge in slot 2, or null for none.
+    ///  Gets or sets the cartridge, in the SVI-728's slot 2 or the NMS 8250's slot 1, or null for none.
     /// </summary>
     public MsxCartridge? Cartridge
     {
@@ -173,7 +197,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge> CartridgeSlot => _cartridgeSlot;
 
     /// <summary>
-    ///  Gets the disk interface on the expansion bus, or null for none.
+    ///  Gets the disk interface, on the SVI-728's expansion bus or in the NMS 8250's slot 3-3, or null for none.
     /// </summary>
     public MsxDiskInterface? DiskInterface { get; }
 
@@ -183,7 +207,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ReadOnlySpan<byte> Bios => _bios;
 
     /// <summary>
-    ///  Gets the RAM.
+    ///  Gets the RAM, by its own addresses (<see cref="RamIndex"/>).
     /// </summary>
     public Span<byte> Ram => _ram;
 
@@ -200,7 +224,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets whether the Z80's INT is held: by the video display processor.
     /// </summary>
-    public bool InterruptRequest => Video.InterruptRequest;
+    public bool InterruptRequest => _tms9918?.InterruptRequest ?? _v9938?.InterruptRequest ?? false;
 
     /// <summary>
     ///  Sets the cartridge a launch chose.
@@ -240,17 +264,23 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public MsxMemoryArea AreaAt(ushort address) => SlotAt(address) switch
+    public MsxMemoryArea AreaAt(ushort address) => Model == MsxModel.Nms8250
+        ? NmsAreaAt(address)
+        : SviAreaAt(address);
+
+    private MsxMemoryArea SviAreaAt(ushort address) => SlotAt(address) switch
     {
         RomSlot => MsxMemoryArea.Rom,
         RamSlot => MsxMemoryArea.Ram,
         CartridgeSlotNumber when Cartridge is { } cartridge && cartridge.Answers(address) => MsxMemoryArea.Cartridge,
-        ExpansionSlot when DiskInterface is not null && MsxDiskInterface.Answers(address) => MsxMemoryArea.DiskInterface,
+        ExpansionSlot when DiskInterface is { } disks && disks.Answers(address) => MsxMemoryArea.DiskInterface,
         _ => MsxMemoryArea.Empty
     };
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => SlotAt(address) switch
+    public byte Read(ushort address) => Model == MsxModel.Nms8250 ? NmsRead(address) : SviRead(address);
+
+    private byte SviRead(ushort address) => SlotAt(address) switch
     {
         RomSlot => _bios[address & (MsxRoms.BiosSize - 1)],
         RamSlot => _ram[address],
@@ -264,11 +294,17 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <param name="address">The address.</param>
     /// <returns>The byte.</returns>
     public byte Peek(ushort address) =>
-        SlotAt(address) == ExpansionSlot ? DiskInterface?.Peek(address) ?? OpenBus : Read(address);
+        AreaAt(address) == MsxMemoryArea.DiskInterface ? DiskInterface?.Peek(address) ?? OpenBus : Read(address);
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
+        if (Model == MsxModel.Nms8250)
+        {
+            NmsWrite(address, value);
+            return;
+        }
+
         switch (SlotAt(address))
         {
             case RamSlot:
@@ -287,18 +323,17 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public byte In(ushort port)
     {
         int low = port & 0xFF;
+        if (Model == MsxModel.Nms8250) { return NmsIn(low); }
         switch (low >> 3)
         {
             case 0x90 >> 3:
-                return PrinterPort.Lines.HasFlag(PrinterLines.Busy) ? OpenBus : (byte)(OpenBus & ~2);
+                return ReadPrinter();
             case 0x98 >> 3:
-                return (low & 1) == 0 ? Video.ReadData() : Video.ReadStatus();
+                return ((low & 1) == 0 ? _tms9918?.ReadData() : _tms9918?.ReadStatus()) ?? OpenBus;
             case 0xA0 >> 3 when (low & 2) != 0:
-                Audio.Chip.PortAInput = ReadJoystick();
-                return Audio.Chip.Read();
+                return ReadSound();
             case 0xA8 >> 3:
-                Ppi.PortBInput = Keyboard.Read(Ppi.PortC & 0x0F);
-                return Ppi.Read(low);
+                return ReadPpi(low);
             default:
                 return OpenBus;
         }
@@ -308,21 +343,25 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public void Out(ushort port, byte value)
     {
         int low = port & 0xFF;
+        if (Model == MsxModel.Nms8250)
+        {
+            NmsOut(low, value);
+            return;
+        }
+
         switch (low >> 3)
         {
             case 0x90 >> 3 when (low & 1) == 0:
-                bool strobe = (value & 1) != 0;
-                if (_strobe && !strobe) { PrinterPort.Strobe(_printerData); }
-                _strobe = strobe;
+                WriteStrobe(value);
                 break;
             case 0x90 >> 3:
                 _printerData = value;
                 break;
             case 0x98 >> 3 when (low & 1) == 0:
-                Video.WriteData(value);
+                _tms9918?.WriteData(value);
                 break;
             case 0x98 >> 3:
-                Video.WriteControl(value);
+                _tms9918?.WriteControl(value);
                 break;
             case 0xA0 >> 3 when (low & 3) == 0:
                 Audio.Chip.LatchAddress(value);
@@ -331,10 +370,38 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 Audio.Chip.Write(value);
                 break;
             case 0xA8 >> 3:
-                Ppi.Write(low, value);
-                _slotsEnabled = true;
+                WritePpi(low, value);
                 break;
         }
+    }
+
+    // The port's BUSY.
+    private byte ReadPrinter() =>
+        PrinterPort.Lines.HasFlag(PrinterLines.Busy) ? OpenBus : (byte)(OpenBus & ~2);
+
+    private void WriteStrobe(byte value)
+    {
+        bool strobe = (value & 1) != 0;
+        if (_strobe && !strobe) { PrinterPort.Strobe(_printerData); }
+        _strobe = strobe;
+    }
+
+    private byte ReadSound()
+    {
+        Audio.Chip.PortAInput = ReadJoystick();
+        return Audio.Chip.Read();
+    }
+
+    private byte ReadPpi(int register)
+    {
+        Ppi.PortBInput = Keyboard.Read(Ppi.PortC & 0x0F);
+        return Ppi.Read(register);
+    }
+
+    private void WritePpi(int register, byte value)
+    {
+        Ppi.Write(register, value);
+        _slotsEnabled = true;
     }
 
     /// <summary>
@@ -342,22 +409,35 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     internal void Tick()
     {
-        Video.Run(MsxTiming.VideoClocksPerCycle);
+        RunVideo();
         int portC = Ppi.PortC;
         Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc);
         PrinterPort.Advance(1);
         DiskInterface?.Chip.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
         if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
+        if (Clock is not null) { TickClock(Clock); }
+    }
+
+    /// <summary>
+    ///  Runs the video display processor for one of the Z80's clocks.
+    /// </summary>
+    internal void RunVideo()
+    {
+        _tms9918?.Run(MsxTiming.VideoClocksPerCycle);
+        _v9938?.Run(MsxTiming.V9938ClocksPerCycle);
     }
 
     /// <summary>
     ///  Resets what the board's reset line reaches, the cartridge's banks among it; the RAM and the video display
-    ///  processor's memory keep what they hold.
+    ///  processor's memory keep what they hold. The NMS 8250's line doesn't reach the V9938, whose own reset pin is
+    ///  open (its service manual, PDF page 14), nor the mapper's registers.
     /// </summary>
     internal void Reset()
     {
-        Video.Reset();
+        _tms9918?.Reset();
+        _subslots = 0;
+        _clockEnabled = false;
         Ppi.Reset();
         Audio.Chip.Reset();
         _slotsEnabled = false;

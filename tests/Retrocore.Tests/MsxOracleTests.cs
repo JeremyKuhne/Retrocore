@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
+using Retrocore.Machines;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Floppy;
 
@@ -104,7 +104,7 @@ public class MsxOracleTests
     }
 
     // The dots that differ from MAME's picture, which has the CAPS LOCK light beside the screen, on the left.
-    private static int Differences(Tms9918 video, PngImage expected)
+    private static int Differences(IVideoSource video, PngImage expected)
     {
         int left = expected.Width - video.Width;
         byte[] pixels = new byte[video.Width * video.Height * 4];

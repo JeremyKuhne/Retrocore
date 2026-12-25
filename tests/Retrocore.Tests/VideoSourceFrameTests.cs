@@ -22,6 +22,7 @@ using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Pc;
+using Retrocore.Machines.Spectrum;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80;
@@ -75,6 +76,8 @@ public class VideoSourceFrameTests
         [typeof(Apple2gsVideo)] = () =>
             new Apple2gsMachine(Apple2gsRomVersion.Rom01, new byte[0x2_0000]).Bus.Video,
         [typeof(Trs80Model100Lcd)] = () => new Trs80Model100Lcd(),
+        [typeof(SpectrumUla)] = () =>
+            new SpectrumMachine(SpectrumModel.Spectrum16K, new SpectrumRoms(new byte[0x4000])).Bus.Ula,
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),
     };
 

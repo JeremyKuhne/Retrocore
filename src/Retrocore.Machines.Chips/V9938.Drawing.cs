@@ -183,7 +183,7 @@ public sealed partial class V9938
 
     // Whether the bitmap modes show the even page of the pair register 2 names the odd one of: for part of the time with
     // register 13, and in every first field with register 9's bit 2.
-    private bool ShowsEvenPage => _alternate || ((_registers[9] & 0x04) != 0 && !_secondField);
+    private bool ShowsEvenPage => _alternate || ((_registers[9] & 0x04) != 0 && !_drawsSecondField);
 
     // The address of a bitmap's line: 128 bytes a line and four pages of 32 KB, or 256 and two of 64 KB, whose page bit
     // is register 2's bit 5 too.

@@ -87,7 +87,7 @@ public sealed partial class V9938
 
             int color = attributes & 15;
             bool visible = color != 0 || IsColor0Solid;
-            bool collides = (attributes & (CancelPriority | IgnoreCollisions)) == 0 && (visible || !mode2);
+            bool collides = visible && (attributes & (CancelPriority | IgnoreCollisions)) == 0;
             int address = patterns + (name << 3) + spriteLine;
             int pattern = ReadMemory(address) << 8;
             if (size == 16) { pattern |= ReadMemory(address + 16); }
@@ -97,16 +97,18 @@ public sealed partial class V9938
                 if ((pattern & (0x8000 >> (dot >> magnify))) == 0 || column is < 0 or > 255) { continue; }
                 if (visible) { group[column] |= (byte)(0x80 | color); }
                 if (!collides) { continue; }
-                if (solid[column] && updateStatus) { Collide(column, line); }
+                if (solid[column] && updateStatus) { Collide(column, line, mode2); }
                 solid[column] = true;
             }
         }
 
         Merge(covered, group);
+
+        // Without a sprite too many the number is the last one looked at.
         if (updateStatus && !_tooManySprites)
         {
             _spriteNumber = Math.Min(number, SpriteCount - 1);
-            _tooManySprites = onLine > limit && !_frameFlag;
+            _tooManySprites = onLine > limit;
         }
 
         for (int column = 0; column < 256; column++)
@@ -134,12 +136,12 @@ public sealed partial class V9938
         group.Clear();
     }
 
-    // Two sprites touch: status registers 3-6 have where, unless they serve the mouse or the light pen.
-    private void Collide(int column, int line)
+    // Two sprites touch: in mode 2 status registers 3-6 have where, unless they serve the mouse or the light pen.
+    private void Collide(int column, int line, bool mode2)
     {
         if (_collision) { return; }
         _collision = true;
-        if ((_registers[8] & 0xC0) != 0) { return; }
+        if (!mode2 || (_registers[8] & 0xC0) != 0) { return; }
         _collisionX = column + CollisionOffsetX;
         _collisionY = line + CollisionOffsetY;
     }

@@ -1093,9 +1093,10 @@ in this repository.
 34. MAME — v9938.cpp, the V9938 video display processor (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Chips/V9938.cs and its other parts take from MAME 0.289's src/devices/video/v9938.cpp what
-   Yamaha's data book and ASCII's handbook leave open: the time the chip's commands take, GRAPHIC 7's levels of blue,
-   the halves of the memory that GRAPHIC 6 and 7 take turns with, the line flag without its interrupt, the frame flag
-   that doesn't come when the picture's height changes in time, and commands going on from the last line to the first.
+   Yamaha's data book and ASCII's handbook leave open: the time the chip's commands take, how LINE steps, commands'
+   coordinates past the bitmap's edges, GRAPHIC 7's levels of blue, the halves of the memory that GRAPHIC 6 and 7 take
+   turns with, the line flag without its interrupt, the frame flag that doesn't come when the picture's height changes
+   in time, and the sprite number without a sprite too many.
 
    BSD-3-Clause License
 

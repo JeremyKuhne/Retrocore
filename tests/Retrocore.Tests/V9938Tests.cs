@@ -455,6 +455,13 @@ public class V9938Tests
         vdp.Run(vdp.ClocksPerFrame * 2);
         vdp.ScannedColor(Border, TopBorder * 2).Should().Be((7, 1, 1));
         vdp.ScannedColor(Border, (TopBorder * 2) + 1).Should().Be((7, 7, 7));
+
+        // The frame of current memory has both too.
+        byte[] pixels = new byte[vdp.Width * vdp.Height * 4];
+        vdp.Render(pixels, scanned: false);
+        int blue = (((TopBorder * 2 * vdp.Width) + Border) * 4) + 2;
+        pixels[blue].Should().Be(36);
+        pixels[blue + (vdp.Width * 4)].Should().Be(255);
     }
 
     /// <summary>
@@ -495,10 +502,15 @@ public class V9938Tests
         vdp.ScannedColor(Border + 160, (TopBorder + 50) * 2).Should().NotBe((7, 7, 7));
         vdp.ReadStatus().Should().Be(0x80 | 0x40 | 4);
 
-        // The early clock puts a sprite 32 dots to the left.
+        // The early clock puts a sprite 32 dots to the left. The flag comes also when the last frame's is still set.
         SetSprite(vdp, 0x800, 1, 49, 32, 0, 0x8F);
         vdp.Run(vdp.ClocksPerFrame);
-        (vdp.ReadStatus() & 0x20).Should().Be(0x20);
+        vdp.ReadStatus().Should().Be(0xE4);
+
+        // A transparent one doesn't touch any.
+        SetSprite(vdp, 0x800, 1, 49, 32, 0, 0x80);
+        vdp.Run(vdp.ClocksPerFrame);
+        vdp.ReadStatus().Should().Be(0xC4);
     }
 
     /// <summary>
@@ -530,8 +542,35 @@ public class V9938Tests
     }
 
     /// <summary>
-    ///  The data book's example of three sprites in seven colors: a sprite with CC set shares the priority of the one
-    ///  before it, their colors combine, and they don't collide.
+    ///  Three sprites in seven colors, as in the data book's example: those with CC set share the priority of the one
+    ///  before them without it, their colors combine, and they don't collide.
+    /// </summary>
+    [TestMethod]
+    public void ThreeSpritesMakeSevenColors()
+    {
+        V9938 vdp = CreateWithSprites(V9938Mode.Graphic4);
+        for (int sprite = 0; sprite < 3; sprite++)
+        {
+            // Each dot of the eight has another combination of the three.
+            vdp.Memory[0x7800 + (sprite * 8)] = (byte)(sprite switch { 0 => 0x0F, 1 => 0x33, _ => 0x55 });
+            SetSprite(vdp, 0x7600, sprite, 49, 100, sprite, 0);
+            vdp.Memory[0x7400 + (sprite * 16)] = (byte)(sprite == 0 ? 8 : 0x40 | (8 >> sprite));
+        }
+
+        SetSprite(vdp, 0x7600, 3, 216, 0, 0, 0);
+        vdp.Run(vdp.ClocksPerFrame);
+        for (int dot = 1; dot < 8; dot++)
+        {
+            vdp.ScannedColor(Border + ((100 + dot) * 2), (TopBorder + 50) * 2).Should()
+                .Be(vdp.GetPaletteColor(dot * 2), $"at dot {dot}");
+        }
+
+        (vdp.ReadStatus() & 0x20).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A sprite with CC set combines its color with the one before it and doesn't collide with it; without, the first is
+    ///  in front and they collide, unless IC is set.
     /// </summary>
     [TestMethod]
     public void SpritesWithoutPriorityCombineColors()
@@ -684,6 +723,14 @@ public class V9938Tests
         Read(vdp, 256).Should().Be(0x77);
         Read(vdp, 1023 * 256).Should().Be(0);
         Number(vdp, 42).Should().Be(3);
+
+        // An X past the edge counts from the left of its line.
+        SetNumbers(vdp, 36, 256 + 9, 40, 1, 1);
+        WriteRegister(vdp, 45, 0);
+        WriteRegister(vdp, 46, 0xC0);
+        FinishCommand(vdp);
+        Read(vdp, (40 * 256) + 9).Should().Be(0x77);
+        Read(vdp, (41 * 256) + 9).Should().Be(0);
     }
 
     /// <summary>
@@ -697,7 +744,9 @@ public class V9938Tests
         SetNumbers(vdp, 34, 10);
         SetNumbers(vdp, 36, 200, 50);
         SetNumbers(vdp, 42, 2);
-        WriteRegister(vdp, 45, 0);
+
+        // The source's memory bit isn't this command's.
+        WriteRegister(vdp, 45, 0x10);
         WriteRegister(vdp, 46, 0xE0);
         FinishCommand(vdp);
         vdp.Memory[(50 * 128) + 99].Should().Be(0);

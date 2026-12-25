@@ -283,7 +283,8 @@ public sealed partial class V9938
         StartCommandLine();
     }
 
-    // Steps SY or DY, and gives whether it went above line 0, which ends a command. From the last line it goes on at 0.
+    // Steps SY or DY, and gives whether it went above line 0, which ends a command that works
+    // through a rectangle. From the last line it goes on at 0.
     private bool AdvanceLine(int register)
     {
         int line = GetNumber(register, 0x3FF) + StepY;
@@ -308,7 +309,8 @@ public sealed partial class V9938
         if ((uint)_sourceX >= (uint)BitmapWidth) { StopCommand(); }
     }
 
-    // Draws one dot of a line, whose long side is register 40's dots and short side register 42's.
+    // Draws one dot of a line, whose long side is register 40's dots and short side register 42's. The books don't say
+    // when it steps along the short side; the count and where it starts, half the long side, are MAME's.
     private void StepLine(int destinationY)
     {
         WriteDot(_destinationX, destinationY, _registers[44]);
@@ -325,15 +327,19 @@ public sealed partial class V9938
             }
         }
 
-        // DY ends a line past the last dot when the long side is down the screen, and on it when it is across.
+        // Above line 0 the line goes on at the last. DY ends a line past the last dot when the long side is down the screen, and on it when it is across.
         if (alongY ? stepShort : !ended) { _destinationX += StepX; }
-        if (alongY || stepShort) { ended |= AdvanceLine(38); }
+        if (alongY || stepShort) { AdvanceLine(38); }
         if (ended || (uint)_destinationX >= (uint)BitmapWidth) { StopCommand(); }
     }
 
     // The address of a byte in the bitmap: 128 bytes to a line, or 256 in GRAPHIC 6 and 7.
-    private int BitmapAddress(int column, int y) =>
-        ((y << (Mode is V9938Mode.Graphic6 or V9938Mode.Graphic7 ? 8 : 7)) + column) & AllBits;
+    // An X past the right edge, up to 511, counts from the left of the same line again.
+    private int BitmapAddress(int column, int y)
+    {
+        int shift = Mode is V9938Mode.Graphic6 or V9938Mode.Graphic7 ? 8 : 7;
+        return ((y << shift) | (column & ((1 << shift) - 1))) & AllBits;
+    }
 
     private int ReadDot(int x, int y, bool expansion)
     {
@@ -350,8 +356,12 @@ public sealed partial class V9938
         _ => (~x & 3) * 2
     };
 
-    private byte ReadByte(int column, int y) =>
-        IsSourceExpansion ? (byte)0xFF : ReadMemory(BitmapAddress(column, y));
+    // YMMM works within one memory, the destination's.
+    private byte ReadByte(int column, int y)
+    {
+        bool expansion = _command == ByteMoveDown ? IsDestinationExpansion : IsSourceExpansion;
+        return expansion ? (byte)0xFF : ReadMemory(BitmapAddress(column, y));
+    }
 
     private void WriteByte(int column, int y, byte value)
     {

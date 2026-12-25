@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A line is 1,368 of the chip's 21.47727 MHz clocks, six to each of the MSX's Z80 clocks, and a frame 262 lines, or
 ///   313 with register 9's bit 1 set. The line starts here with its sync. The chip draws a whole line at once, as the
-///   beam reaches the line's first shown dot, with the registers, colors and memory as they are then.
+///   beam reaches the picture's first dot, with the registers, colors and memory as they are then.
 ///  </para>
 ///  <para>
 ///   The frame it gives is what a monitor shows, the picture with its borders, 284 dots by 243 lines (294 on a PAL
@@ -39,10 +39,10 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Written from Yamaha's V9938 MSX-VIDEO Technical Data Book (August 1985) and ASCII's MSX2 Technical Handbook,
 ///   chapter 4. What they leave open follows MAME 0.289's <c>v9938.cpp</c> (BSD-3-Clause, copyright holders Aaron
-///   Giles and Nathan Woods), whose license THIRD-PARTY-NOTICES carries: the time the commands take, GRAPHIC 7's levels
-///   of blue, the halves of the memory that GRAPHIC 6 and 7 take turns with, the line flag without its interrupt, the
-///   frame flag that doesn't come when the picture's height changes in time, and commands going on from the last line
-///   to the first.
+///   Giles and Nathan Woods), whose license THIRD-PARTY-NOTICES carries: the time the commands take, how LINE steps,
+///   commands' coordinates past the bitmap's edges, GRAPHIC 7's levels of blue, the halves of the memory that GRAPHIC 6
+///   and 7 take turns with, the line flag without its interrupt, the frame flag that doesn't come when the picture's
+///   height changes in time, and the sprite number without a sprite too many.
 ///  </para>
 /// </remarks>
 public sealed partial class V9938 : IVideoSource
@@ -127,6 +127,9 @@ public sealed partial class V9938 : IVideoSource
     private bool _pictureEnded;
     private bool _secondField;
 
+    // Whether the row being drawn is the second field's, which may show another page.
+    private bool _drawsSecondField;
+
     private bool _alternate;
     private int _alternateFrames;
 
@@ -177,7 +180,8 @@ public sealed partial class V9938 : IVideoSource
     public Span<byte> Memory => _memory;
 
     /// <summary>
-    ///  Gets the registers, 0-63, as last written. The commands change 34, 35, 38, 39, 42, 43 and 44.
+    ///  Gets the registers, 0-63, as last written, or as the chip has changed them since: the ports step 14, 16 and 17
+    ///  on, and the commands change 34, 35, 38, 39 and 42-44 and clear the command in 46 when they end.
     /// </summary>
     public ReadOnlySpan<byte> Registers => _registers;
 
@@ -519,27 +523,36 @@ public sealed partial class V9938 : IVideoSource
             return;
         }
 
-        Span<ushort> row = _spareRow;
-        int top = PictureTop - FirstShownLine;
-        for (int line = 0; line < _frameLines; line++)
+        bool interlaced = (_registers[9] & 0x08) != 0;
+        for (int index = 0; index < Height; index++)
         {
-            row.Clear();
-            if (line + FirstShownLine is >= TopBlankLines && line + FirstShownLine < LinesPerFrame - BottomBlankLines)
+            // Without interlace a line's two rows are the same.
+            if (interlaced || (index & 1) == 0)
             {
-                int pictureLine = line - top;
-                bool inPicture = pictureLine >= 0 && pictureLine < PictureHeight;
-                DrawRow(pictureLine, inPicture, row, updateStatus: false);
+                _drawsSecondField = interlaced ? (index & 1) != 0 : _secondField;
+                DrawCurrentRow(FirstShownLine + (index / 2));
             }
 
-            for (int field = 0; field < 2; field++)
+            Span<uint> destination = output.Slice(index * FrameWidth, FrameWidth);
+            for (int pixel = 0; pixel < FrameWidth; pixel++)
             {
-                Span<uint> destination = output.Slice(((line * 2) + field) * FrameWidth, FrameWidth);
-                for (int index = 0; index < FrameWidth; index++)
-                {
-                    destination[index] = s_rgbaColors[row[index]];
-                }
+                destination[pixel] = s_rgbaColors[_spareRow[pixel]];
             }
         }
+    }
+
+    // Draws a line of the frame, as the registers and the memory are now, into the spare row.
+    private void DrawCurrentRow(int line)
+    {
+        if (line < TopBlankLines || line >= LinesPerFrame - BottomBlankLines)
+        {
+            Array.Clear(_spareRow);
+            return;
+        }
+
+        int pictureLine = line - PictureTop;
+        bool inPicture = pictureLine >= 0 && pictureLine < PictureHeight;
+        DrawRow(pictureLine, inPicture, _spareRow, updateStatus: false);
     }
 
     /// <summary>
@@ -652,6 +665,7 @@ public sealed partial class V9938 : IVideoSource
     // Draws the line the beam is on into the frame.
     private void DrawLine()
     {
+        _drawsSecondField = _secondField;
         int line = _line - FirstShownLine;
         if (line < 0 || line >= _frameLines)
         {

@@ -7,10 +7,11 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX or IMSAI floppy disk as an image:
-///  JV1, JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
-///  (TI99, a <c>.dsk</c> file), an Atari ST's or an MSX's sectors (ST), an Atari ST's packed tracks
-///  (MSA) or protected disk (STX), or an 8-inch single-density disk's sectors (3740, a <c>.dsk</c> file).
+///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC or IMSAI floppy disk as
+///  an image: JV1, JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a
+///  TI sector dump (TI99, a <c>.dsk</c> file), an Atari ST's or an MSX's sectors (ST), an IBM PC's (PC, an <c>.img</c> or
+///  <c>.ima</c> file), an Atari ST's packed tracks (MSA) or protected disk (STX), or an 8-inch single-density disk's
+///  sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -61,7 +62,8 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <param name="extension">The extension, with or without its dot, such as <c>.jv3</c>.</param>
     /// <param name="saveFormats">
     ///  The formats the drive saves; <c>dsk</c> is JVC on a drive that saves <c>jvc</c>, as the Color Computer's do,
-    ///  a raw Kaypro image on one that saves <c>img</c>, JV1 on one that saves <c>jv1</c>, as the TRS-80s' do, and a
+    ///  a raw Kaypro image on one that saves <c>img</c> (<c>img</c> itself is an IBM PC's disk on one that saves
+    ///  <c>ima</c>), JV1 on one that saves <c>jv1</c>, as the TRS-80s' do, and a
     ///  raw Adam image otherwise.
     /// </param>
     /// <param name="dskFormat">
@@ -86,8 +88,12 @@ public sealed class FloppyImageCodec : IImageCodec
             format = jvc ? "JVC" : kaypro ? "IMG" : jv1 ? "JV1" : AdamDiskFormat.Name;
         }
 
+        // An IBM PC's drives save .ima files too, which a Kaypro's don't.
+        bool isPc = saveFormats.Contains("ima", StringComparer.OrdinalIgnoreCase);
+        if (format == "IMA" || (format == "IMG" && isPc)) { format = PcDiskFormat.Name; }
+
         bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name or HfeFormat.Name;
-        written |= format is StDiskFormat.Name or MsaFormat.Name or StxFormat.Name;
+        written |= format is StDiskFormat.Name or PcDiskFormat.Name or MsaFormat.Name or StxFormat.Name;
         return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name or Ibm3740Format.Name ? new(format, jvcHeader: null) : null;
     }
 
@@ -102,7 +108,7 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <exception cref="InvalidDataException">A DMK, IMD or VDK image is not in its format.</exception>
     public static FloppyImageCodec? ForImage(string format, ReadOnlySpan<byte> image) => format switch
     {
-        "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or MsaFormat.Name =>
+        "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or PcDiskFormat.Name or MsaFormat.Name =>
             new(format, jvcHeader: null),
 
         Ibm3740Format.Name or StxFormat.Name => new(format, jvcHeader: null),
@@ -170,6 +176,7 @@ public sealed class FloppyImageCodec : IImageCodec
             AdamDiskFormat.Name => AdamDiskFormat.Encode(disk),
             Ti99DiskFormat.Name => Ti99DiskFormat.Encode(disk),
             StDiskFormat.Name => StDiskFormat.Encode(disk),
+            PcDiskFormat.Name => PcDiskFormat.Encode(disk),
             MsaFormat.Name => MsaFormat.Encode(disk),
             Ibm3740Format.Name => Ibm3740Format.Encode(disk),
             _ when _jvcHeader is not null => JvcFormat.Encode(disk, _jvcHeader),

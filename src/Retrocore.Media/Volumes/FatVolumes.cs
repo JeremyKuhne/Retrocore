@@ -9,7 +9,8 @@ using Retrocore.Media.Partitions;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  The volumes with file allocation tables that an image holds: an Atari ST's floppy disk or hard disk, or an MSX's floppy disk.
+///  The volumes with file allocation tables that an image holds: an Atari ST's, MSX's or IBM PC's floppy disk, or an Atari
+///  ST's hard disk.
 /// </summary>
 internal static class FatVolumes
 {
@@ -22,15 +23,22 @@ internal static class FatVolumes
     ///  Reads an image of sectors, with no header.
     /// </summary>
     /// <param name="image">The image.</param>
+    /// <param name="kind">Its extension, in capitals and without its dot, or an empty string.</param>
     /// <returns>The reading, or null when it holds no such volume.</returns>
-    internal static MediaReading? Sectors(byte[] image)
+    internal static MediaReading? Sectors(byte[] image, string kind)
     {
-        StGeometry? found = StGeometry.Find(image);
+        // The two machines' disks can have the same sectors.
+        bool isPc = kind != StDiskFormat.Name && (PcDiskFormat.IsPcExtension(kind) || PcDiskFormat.IsPc(image));
+        StGeometry? found = isPc ? PcDiskFormat.Find(image) : null;
+
+        // An Atari ST's disk with more tracks than its boot sector says has a length that no PC's has.
+        isPc = found is not null;
+        found ??= StGeometry.Find(image);
         if (found is { } geometry)
         {
             if (Floppy(geometry.Read(image), Make) is { } floppy)
             {
-                return new(StDiskFormat.Name, [floppy], []);
+                return new(isPc ? PcDiskFormat.Name : StDiskFormat.Name, [floppy], []);
             }
 
             byte[] Make(Action<FloppyDisk> change)
@@ -74,16 +82,22 @@ internal static class FatVolumes
         // The boot sector says how many sectors the volume has on a track, and on how many sides. The disk can have more:
         // another sector on one track, or a side that an earlier volume left.
         FloppySector? boot = disk.Track(0, 0).FirstOrDefault(sector => sector.Sector == 1);
-        if (boot is null || StGeometry.OfVolume(boot.Data) is not { } geometry || geometry.Sides > disk.Sides)
+        if (boot is null) { return null; }
+        if (StGeometry.OfVolume(boot.Data) is { } said && said.Sides <= disk.Sides && Read(said) is { } volume)
         {
-            return null;
+            return volume;
         }
 
-        byte[] sectors = geometry.Write(disk, new());
-        return FatVolume.Read(sectors, FatMedium.Floppy, Replace, missing: geometry.Missing(disk));
+        // MS-DOS 1's doesn't say, but a whole disk of its sizes has a table that does.
+        StGeometry whole = StGeometry.Of(disk);
+        return whole.Cylinders == 40 && whole.Holds(new(40, Sides: 1, StGeometry.FewestSectors)) ? Read(whole) : null;
 
-        byte[] Replace(byte[] changed) => make is null
-            ? throw new InvalidDataException("The image's format is only read. Convert it to another to change it.")
-            : make(target => geometry.Change(target, changed));
+        IMediaVolume? Read(StGeometry geometry) => FatVolume.Read(
+            geometry.Write(disk, new()),
+            FatMedium.Floppy,
+            changed => make is null
+                ? throw new InvalidDataException("The image's format is only read. Convert it to another to change it.")
+                : make(target => geometry.Change(target, changed)),
+            missing: geometry.Missing(disk));
     }
 }

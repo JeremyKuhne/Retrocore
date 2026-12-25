@@ -192,10 +192,19 @@ takes the same switches as 4K BASIC 3.2.
 
 ### Debugging BASIC programs
 
-4K and 8K BASIC, 3.2 and 4.0, have the [BASIC thread](../extension/README.md#the-basic-thread) of the other machines'
-BASICs while one is in memory, however it got there: breakpoints and steps by statement, GOSUB's frames, variables,
-arrays and FOR loops, and the program as text in the editor. A `basic` launch puts a program in and runs it, with
-`program` naming BASIC's memory image, which loads and starts at `$0000`:
+MITS's BASICs have the [BASIC thread](../extension/README.md#the-basic-thread) of the other machines' while one is in
+memory, however it got there: breakpoints and steps by statement, GOSUB's frames, variables, arrays and FOR loops, and
+the program as text in the editor. These are the releases known:
+
+| BASIC | Releases | A program's file |
+| --- | --- | --- |
+| 4K BASIC | 3.2, 4.0 | `.altair4k.bas` |
+| 8K BASIC | 3.2, 4.0 | `.altair8k.bas` |
+| Extended BASIC | 4.0, 4.1 | `.altairextended.bas` |
+| Disk Extended BASIC | 4.0, 4.1, 5.0, 300-5-C, 300-5-F | `.altairdisk.bas` |
+
+A `basic` launch puts a program in and runs it, with `program` naming BASIC's memory image, which loads and starts at
+`$0000`:
 
 ```json
 {
@@ -208,20 +217,34 @@ arrays and FOR loops, and the program as text in the editor. A `basic` launch pu
 }
 ```
 
-The launch turns caps lock on and answers BASIC's questions itself, taking all of RAM and keeping every function. A 3.2
-BASIC needs `"switches": 2048` for the 88-2SIO, and `"ramKilobytes"` under 64 (below). A file is
-`.altair4k.bas` or `.altair8k.bas`, or a `.bas` whose first line is `REM retrocore altair4k` or `REM retrocore
-altair8k`; both releases of each have the same words. Start Machine asks for the image after the program.
+For Disk BASIC, give its disk first in `disks` in place of `program`, and the launch boots it:
 
-- **Errors** stop as BASIC errors, with the meaning the reference manual gives their two letters, such as `US: Undefined
-  statement`. No Altair BASIC here has an error handler.
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "A Disk BASIC program",
+    "machine": "altair",
+    "basic": "${workspaceFolder}/squares.altairdisk.bas",
+    "disks": ["${workspaceFolder}/disk-basic-5.0.dsk"]
+}
+```
+
+The launch turns caps lock on and answers BASIC's questions itself, taking all of RAM, keeping every function, and in
+Disk BASIC giving Return for the drives and files. A 3.2 BASIC needs `"switches": 2048` for the 88-2SIO, and
+`"ramKilobytes"` under 64 (below). A plain `.bas` can name its BASIC in its first line, as `REM retrocore altair8k`.
+Start Machine asks for the image or the disk after the program.
+
+- **Errors** stop as BASIC errors, with the meaning the reference manual gives them, such as `US: Undefined statement`
+  in 4K and 8K BASIC. An error `ON ERROR GOTO` takes, in Extended and Disk BASIC, counts as handled.
 - **4K BASIC** has numbers alone: names are a letter, or a letter and a digit; arrays have one dimension; only `IF`
   compares; and there is no `CONT`. It crunches the text of a `DATA` statement as it does any other.
 - **An empty line at INPUT** stops the program in 8K BASIC 3.2, as Ctrl-C does, and **BASIC program end** stops there.
+- **Extended and Disk BASIC** find a reserved word anywhere, in `SCORE` too, where the MBASIC that grew from them wants
+  words set apart. An integer is a number rounded down: `A%=2.5` is 2, and `A%=-2.5` is -3.
 
 A release is known by the few bytes of it that start each statement, and the debugger's places in it are those of MITS's
-image, so patches that move nothing do no harm. Any other release, Extended BASIC and Disk BASIC run with no BASIC
-thread.
+image, so patches that move nothing do no harm. Any other release runs with no BASIC thread.
 
 ### From MITS's tapes
 
@@ -431,10 +454,11 @@ Screen**.
   - **From MITS's tapes**, in the folder's `tapes` folder: 4K BASIC 3.2 and 4.0, 8K BASIC 3.2 and 4.0 and Extended
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
     the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with.
-- [`AltairBasicDebuggingTests`](../tests/Retrocore.Tests/AltairBasicDebuggingTests.cs) run 4K and 8K BASIC 3.2 and 4.0
-  from the same images and MITS's 8K BASIC 3.2 tape. Lines typed to each are stored and listed as the dialect stores and
-  lists them, `PRINT` shows what the debugger works out, variables go both ways, and launched programs stop at
-  breakpoints, steps, errors and `STOP`, move to another statement, and are replaced while they wait at `INPUT`.
+- [`AltairBasicDebuggingTests`](../tests/Retrocore.Tests/AltairBasicDebuggingTests.cs) run the BASICs from
+  the same images, MITS's 8K BASIC 3.2 and Extended BASIC 4.1 tapes, and five releases' Disk BASIC disks. Lines typed to
+  each are stored and listed as the dialect stores and lists them, `PRINT` shows what the debugger works out, variables
+  go both ways, and launched programs stop at breakpoints, steps, errors and `STOP`, move to another statement, and are
+  replaced while they wait at `INPUT`.
 - [`AltairPrinterTests`](../tests/Retrocore.Tests/AltairPrinterTests.cs) check the 88-C700's status, acknowledge latch and
   interrupt with a slow printer, and with the disks' images print from Disk BASIC 5.0 and CP/M 2.2b.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting

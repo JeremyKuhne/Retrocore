@@ -23,7 +23,7 @@ namespace Retrocore.Tests;
 ///  </para>
 /// </remarks>
 [TestClass]
-public sealed class AltairBasicDebuggingTests
+public sealed partial class AltairBasicDebuggingTests
 {
     private const int BasicThread = 2;
     private const string FourK32 = "4kbas32.bin";
@@ -372,9 +372,9 @@ public sealed class AltairBasicDebuggingTests
     [TestMethod]
     public void EveryWordHasHelp()
     {
-        foreach (BasicDialect dialect in (BasicDialect[])[BasicDialect.Altair4K, BasicDialect.Altair8K])
+        foreach (BasicDialect dialect in (BasicDialect[])[BasicDialect.Altair4K, BasicDialect.Altair8K, BasicDialect.AltairExtended, BasicDialect.AltairDisk])
         {
-            dialect.Keywords.Where(word => BasicKeywordHelp.Describe(dialect, word) is null).Should().BeEmpty(dialect.Name);
+            dialect.Keywords.Concat(dialect.Functions).Where(word => word.Length > 0).Where(word => BasicKeywordHelp.Describe(dialect, word) is null).Should().BeEmpty(dialect.Name);
         }
 
         BasicKeywordHelp.Describe(BasicDialect.Altair4K, "INPUT")?.Syntax.Should().Be("INPUT v [, v ...]");
@@ -410,14 +410,14 @@ public sealed class AltairBasicDebuggingTests
     private static byte[] Bytes(string image)
     {
         byte[] file = AltairBasicTests.Image(image);
-        return image == EightK32 ? Unpack(file) : file;
+        return image.EndsWith(".TAP", StringComparison.Ordinal) ? Unpack(file) : file;
     }
 
     // The memory a MITS tape loads: past the leader and the checksum loader, records of $3C, a length, an address, the
     // bytes and their checksum with the address's, up to $78 and the start address.
     private static byte[] Unpack(byte[] tape)
     {
-        byte[] memory = new byte[0x2000];
+        byte[] memory = new byte[0x4000];
         int end = 0;
         int at = 0;
         while (tape[at] != 0x3C || !Record(tape, at)) { at++; }
@@ -450,16 +450,20 @@ public sealed class AltairBasicDebuggingTests
 
     private JsonObject Options(string image)
     {
-        File.WriteAllBytes(_image, Bytes(image));
-        return new()
+        bool disk = image.EndsWith(".dsk", StringComparison.Ordinal);
+        File.WriteAllBytes(_image, disk ? DiskImage(image) : Bytes(image));
+        JsonObject options = new()
         {
             ["machine"] = DebugMachines.Altair,
             ["basic"] = _program,
-            ["program"] = _image,
-            ["ramKilobytes"] = 32,
+            ["ramKilobytes"] = disk ? 64 : 32,
             ["switches"] = (int)Switches(image),
             ["speed"] = "max"
         };
+
+        // Disk BASIC boots from its disk; the others are the image in memory.
+        options[disk ? "disks" : "program"] = disk ? new JsonArray(_image) : _image;
+        return options;
     }
 
     private DapTestClient Launch(string image, string text, bool stopOnEntry = true)

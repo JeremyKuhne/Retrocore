@@ -159,7 +159,7 @@ internal sealed class BasicLineScanner
             // MBASIC crunches numbers into constants, a type byte and its value, read whole. CRUNCH makes a line
             // number constant only after the words that take lines (LINRES: GOTO, RESTORE, ERL and the others), as
             // RENUM finds them, so each is a reference.
-            if (Mbasic && MbasicDialect.ConstantLength(value) is >= 0 and var payload)
+            if (_dialect is MbasicDialect && MbasicDialect.ConstantLength(value) is >= 0 and var payload)
             {
                 int end = Math.Min(index + payload, _bytes.Length - 1);
                 if (MbasicDialect.IsLineConstant(value) && end == index + 2)
@@ -405,7 +405,7 @@ internal sealed class BasicLineScanner
             }
 
             // MBASIC's constants hold binary values, which may look like a colon or REM.
-            if (Mbasic && MbasicDialect.ConstantLength(value) is > 0 and var payload)
+            if (_dialect is MbasicDialect && MbasicDialect.ConstantLength(value) is > 0 and var payload)
             {
                 index += payload;
                 continue;
@@ -850,7 +850,7 @@ internal sealed class BasicLineScanner
     // Business BASIC & for a long integer.
     private bool IsSuffix(byte value) => value == '$'
         || (value == '%' && _dialect is not AltairBasicDialect)
-        || ((_dialect == BasicDialect.Level2 || _dialect == BasicDialect.Mbasic || _dialect == BasicDialect.Model100) && value is (byte)'!' or (byte)'#')
+        || ((_dialect == BasicDialect.Level2 || _dialect is MbasicDialect || _dialect == BasicDialect.Model100) && value is (byte)'!' or (byte)'#')
         || (Business && value == '&');
 
     private bool Business => _dialect == BasicDialect.BusinessBasic;

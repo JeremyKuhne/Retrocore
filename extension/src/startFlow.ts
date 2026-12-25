@@ -32,7 +32,7 @@ export interface Setup {
     kind: RunKind;
     /** The file run, for every kind but the bare machine. */
     path?: string;
-    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM. */
+    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM, as the Altair's Disk BASIC. */
     basicDisk?: string;
     /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
     basicTape?: string;
@@ -188,6 +188,8 @@ function dialectName(dialect: string, machine: Machine): string {
         case "tiextendedbasic": return "TI Extended BASIC";
         case "altair4k": return "Altair 4K BASIC";
         case "altair8k": return "Altair 8K BASIC";
+        case "altairextended": return "Altair Extended BASIC";
+        case "altairdisk": return "Altair Disk Extended BASIC";
         default: return dialect;
     }
 }
@@ -496,7 +498,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (text("dos") === undefined) return { machineId: machine.id, kind: "source", path: source, options };
         return { machineId: machine.id, kind: "dosSource", path: source, options, ...text("dos") === "3.2" ? { dos: "3.2" as const } : {} };
     }
-    // On the Altair, a program with a BASIC file is the BASIC the file runs in.
+    // On the Altair, a program with a BASIC file is the BASIC the file runs in, and without one the first disk has it.
     const program = text("program");
     const image = machine.basicImage !== undefined && text("basic") !== undefined;
     if (program !== undefined && !image) return { machineId: machine.id, kind: "program", path: program, options };
@@ -510,7 +512,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},
             ...module !== undefined ? { basicModule: module } : {},
-            ...image && program !== undefined ? { basicImage: program } : {}
+            ...image && program !== undefined ? { basicImage: program } : {},
+            ...image && program === undefined && firstDisk !== undefined ? { basicDisk: firstDisk } : {}
         };
     }
     const executable = text("executable");

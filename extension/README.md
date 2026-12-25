@@ -236,7 +236,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypros, with the disk that BASIC boots
-     from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image);
+     from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image or a
+     Disk BASIC disk);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
@@ -1377,9 +1378,10 @@ recording is a changed tape, which **Save** writes and an eject asks about when 
 
 Altair BASIC runs from an image you supply: launch it as a `program` with
 `"loadAddress": 0`, `"entryAddress": 0` and `"upperCase": true`, and set the sense
-switches for the terminal's board. A `basic` launch debugs a program in 4K or 8K BASIC, 3.2 or 4.0
-(`.altair4k.bas` or `.altair8k.bas`), with `program` naming the image. [The Altair guide](../docs/Altair8800.md) has the
-settings for each version, and covers the hardware.
+switches for the terminal's board. A `basic` launch debugs a program in 4K, 8K or Extended BASIC
+(`.altair4k.bas`, `.altair8k.bas` or `.altairextended.bas`), with `program` naming the image, or in Disk BASIC
+(`.altairdisk.bas`), with its disk first in `disks`. [The Altair guide](../docs/Altair8800.md) has the settings for each
+version, and covers the hardware.
 
 A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
 CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
@@ -1989,7 +1991,7 @@ text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Lev
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
-BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K or 8K BASIC on the Altair once it is loaded, and TI BASIC or,
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
 with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
 Command Palette:
 
@@ -2027,7 +2029,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, Altair 4K or 8K BASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2097,6 +2099,8 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   so `T O` is TO. Numbers have six digits and names two characters; 4K BASIC has no strings, functions of its own or
   logical operators. Neither has an error handler. [The Altair guide](../docs/Altair8800.md#debugging-basic-programs) has
   the launch and the versions.
+- **Altair Extended and Disk BASIC** also find a reserved word anywhere, and have MBASIC's types of numbers, but round
+  one down where an integer is needed. An error `ON ERROR` takes counts as handled.
 - **TI BASIC** also takes only whole words, and a name may have `@`, `[`, `]`, `\` and `_`. A line has one statement,
   1 to 32767 are its numbers, and commands such as RUN and LIST are refused in a program. RUN makes its variables,
   arrays and DEF functions from the program's text, so the Debug Console can set a variable but not make one. Its errors
@@ -2115,9 +2119,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), Altair 4K and 8K BASIC (from the image in `program`), TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended

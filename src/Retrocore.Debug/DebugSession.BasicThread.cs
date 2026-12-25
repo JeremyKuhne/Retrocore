@@ -610,9 +610,13 @@ internal sealed partial class DebugSession
 
             string note = Interpreter.InRom(Target.Processor.ProgramCounter) ? "" : $" (in machine code at ${Target.Processor.ProgramCounter:X4})";
             frames.Add(BasicFrame(view, file, frames.Count, line, address, note));
+
+            // A pointer is to the character before one in the calling statement, but for MBASIC's and the BASICs' it grew
+            // from, which is past the line number, at the end of the statement.
+            int into = Basic is MbasicDialect ? 0 : 1;
             foreach ((int caller, int pointer, string kind) in BasicCallEntries())
             {
-                frames.Add(BasicFrame(view, file, frames.Count, caller, pointer + 1, $" ({kind})"));
+                frames.Add(BasicFrame(view, file, frames.Count, caller, pointer + into, $" ({kind})"));
             }
         }
 

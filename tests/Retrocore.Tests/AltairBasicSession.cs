@@ -36,15 +36,21 @@ internal sealed class AltairBasicSession
     }
 
     private AltairBasicSession(AltairConsole console, ushort switches)
+        : this(
+            new AltairMachine(new AltairConfiguration
+            {
+                RamKilobytes = 32,
+                Console = console,
+                Switches = switches,
+                UpperCase = true
+            }),
+            console)
     {
-        Machine = new(new AltairConfiguration
-        {
-            RamKilobytes = 32,
-            Console = console,
-            Switches = switches,
-            UpperCase = true
-        });
+    }
 
+    private AltairBasicSession(AltairMachine machine, AltairConsole console)
+    {
+        Machine = machine;
         ISerialLine line = console == AltairConsole.Sio
             ? Machine.Bus.Sio ?? throw new InvalidOperationException("The 88-SIO is missing.")
             : Machine.Bus.SerialA;
@@ -128,6 +134,15 @@ internal sealed class AltairBasicSession
         session.Machine.Run((ulong)(((long)tape.Length * character) + AltairTiming.ClockHertz));
         return session;
     }
+
+    /// <summary>
+    ///  Boots a disk in drive 0 of a 64 KB Altair with its terminal on the 88-2SIO.
+    /// </summary>
+    /// <param name="disk">The disk's image.</param>
+    /// <param name="label">Its label.</param>
+    /// <returns>The session, with Disk BASIC asking its first question.</returns>
+    internal static AltairBasicSession FromDisk(byte[] disk, string label) =>
+        new(AltairDiskTests.Booted(disk, label), AltairConsole.Serial2Sio);
 
     /// <summary>
     ///  Gets the machine.

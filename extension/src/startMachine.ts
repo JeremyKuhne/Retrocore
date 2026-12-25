@@ -169,12 +169,14 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
         title,
         canSelectMany: false,
         defaultUri: folder()?.uri,
-        filters: { [title]: machine.basicDisk !== undefined ? machine.diskFormats : machine.basicTape !== undefined ? machine.tapeFormats : ["bin"] }
+        filters: { [title]: machine.basicDisk !== undefined ? machine.diskFormats : machine.basicTape !== undefined ? machine.tapeFormats : machine.basicImageFormats ?? ["bin"] }
     });
 
     const medium = media?.[0]?.fsPath;
     if (medium === undefined) return undefined;
-    return machine.basicDisk !== undefined
+    // The Altair's can be a disk with Disk BASIC instead of an image.
+    const bootable = machine.basicImage !== undefined && machine.diskFormats.includes(path.extname(medium).slice(1).toLowerCase());
+    return machine.basicDisk !== undefined || bootable
         ? { kind: picked.choice.kind, path: file, basicDisk: medium }
         : machine.basicTape !== undefined
             ? { kind: picked.choice.kind, path: file, basicTape: medium }

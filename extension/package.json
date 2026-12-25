@@ -361,6 +361,36 @@
         }
       },
       {
+        "id": "retrocore-altairextended",
+        "aliases": [
+          "Altair Extended BASIC",
+          "altairextended"
+        ],
+        "extensions": [
+          ".altairextended.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
+        "id": "retrocore-altairdisk",
+        "aliases": [
+          "Altair Disk Extended BASIC",
+          "altairdisk"
+        ],
+        "extensions": [
+          ".altairdisk.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-tiextendedbasic",
         "aliases": [
           "TI Extended BASIC",
@@ -522,6 +552,16 @@
         "path": "./syntaxes/altair8k.tmLanguage.json"
       },
       {
+        "language": "retrocore-altairextended",
+        "scopeName": "source.retrocore-altairextended",
+        "path": "./syntaxes/altairextended.tmLanguage.json"
+      },
+      {
+        "language": "retrocore-altairdisk",
+        "scopeName": "source.retrocore-altairdisk",
+        "path": "./syntaxes/altairdisk.tmLanguage.json"
+      },
+      {
         "language": "retrocore-tiextendedbasic",
         "scopeName": "source.retrocore-tiextendedbasic",
         "path": "./syntaxes/tiextendedbasic.tmLanguage.json"
@@ -607,7 +647,9 @@
             "tibasic",
             "tiextendedbasic",
             "altair4k",
-            "altair8k"
+            "altair8k",
+            "altairextended",
+            "altairdisk"
           ],
           "default": "",
           "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
@@ -690,6 +732,12 @@
       },
       {
         "language": "retrocore-altair8k"
+      },
+      {
+        "language": "retrocore-altairextended"
+      },
+      {
+        "language": "retrocore-altairdisk"
       },
       {
         "language": "retrocore-tiextendedbasic"
@@ -1644,7 +1692,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|altair4k|altair8k|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|altair4k|altair8k|altairextended|altairdisk|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -4274,7 +4322,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), .altair4k.bas or .altair8k.bas (the Altair, with BASIC's memory image in program), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program, but for the Altair's program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), .altair4k.bas, .altair8k.bas or .altairextended.bas (the Altair, with BASIC's memory image in program), .altairdisk.bas (the Altair, with a Disk BASIC disk first in disks), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program, but for the Altair's program."
               },
               "run": {
                 "type": "boolean",

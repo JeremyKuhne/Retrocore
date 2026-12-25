@@ -13,6 +13,9 @@ internal sealed partial class AltairDebugTarget
     // FOR's token, variable, step's sign, step, limit, line and text pointer.
     private const int ForEntrySize = 16;
 
+    // Extended BASIC's, with a byte more: whether the loop is an integer's.
+    private const int ExtendedForEntrySize = 17;
+
     // How far up from the stack pointer NEWSTT's address is looked for: the room an expression's evaluation takes.
     private const int StackSearch = 512;
 
@@ -27,6 +30,23 @@ internal sealed partial class AltairDebugTarget
         "OS: Out of string space", "LS: Long string", "ST: String temporaries", "CN: Continue error",
         "UF: Undefined function", "MO: Missing operand"
     ];
+
+    // Extended and Disk BASIC's messages by error code: 1-23, then the disk's from 50, as their tables have them.
+    private static readonly Dictionary<int, string> s_extendedErrors = new()
+    {
+        [1] = "NEXT without FOR", [2] = "Syntax error", [3] = "RETURN without GOSUB", [4] = "Out of data",
+        [5] = "Illegal function call", [6] = "Overflow", [7] = "Out of memory", [8] = "Undefined line number",
+        [9] = "Subscript out of range", [10] = "Redimensioned array", [11] = "Division by zero", [12] = "Illegal direct",
+        [13] = "Type mismatch", [14] = "Out of string space", [15] = "String too long",
+        [16] = "String formula too complex", [17] = "Can't continue", [18] = "Undefined user function",
+        [19] = "No RESUME", [20] = "RESUME without error", [22] = "Missing operand", [23] = "Line buffer overflow",
+        [50] = "FIELD overflow", [51] = "Internal error", [52] = "Bad file number", [53] = "File not found",
+        [54] = "Bad file mode", [55] = "File already open", [56] = "Disk not mounted", [57] = "Disk I/O error",
+        [58] = "File already exists", [59] = "Set to non-disk string", [60] = "Disk already mounted", [61] = "Disk full",
+        [62] = "Input past end", [63] = "Bad record number", [64] = "Bad file name", [65] = "Mode-mismatch",
+        [66] = "Direct statement in file", [67] = "Too many files", [68] = "Out of random blocks",
+        [69] = "File link error", [70] = "Bad random sector"
+    };
 
     private AltairBasicRelease? _release;
 
@@ -58,10 +78,10 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Long enough to answer each of BASIC's first questions at a key a second.
+    ///   Long enough to load Disk BASIC and answer each of BASIC's first questions at a key a second.
     ///  </para>
     /// </remarks>
-    public override double BasicBootSeconds => 30;
+    public override double BasicBootSeconds => 60;
 
     /// <inheritdoc/>
     public override int BasicTextPointer => _machine.Processor.Registers.HL;
@@ -92,26 +112,35 @@ internal sealed partial class AltairDebugTarget
     public override int BasicLiveStack => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public override int BasicForSize => ForEntrySize;
+    public override int BasicForSize => Release?.Dialect is AltairExtendedDialect ? ExtendedForEntrySize : ForEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   BASIC asks how much memory to use and how wide the terminal is, where Return takes the default, and then which
-    ///   functions to keep, "WANT SIN?" or, in 4K BASIC 4.0, "SIN?", where a Y, and then Return, keeps them all.
+    ///   functions to keep, "WANT SIN?" or, in 4K BASIC 4.0, "SIN?", where a Y, and then Return, keeps them all. From 4.1
+    ///   on Extended and Disk BASIC ask which "LINEPRINTER?" there is, and ask again until one is given: C, the 88-C700.
+    ///   Disk BASIC asks how many drives and files there are, where Return takes the default too.
     ///  </para>
     /// </remarks>
     public override char BasicPromptKey(BasicDialect? dialect)
     {
         string question = _machine.Terminal.Line(_machine.Terminal.CursorRow).TrimEnd();
         bool functions = question == "SIN?" || (question.StartsWith("WANT ", StringComparison.Ordinal) && question.EndsWith('?'));
-        return functions ? 'Y' : '\r';
+        return functions ? 'Y' : question == "LINEPRINTER?" ? 'C' : '\r';
     }
 
     /// <inheritdoc/>
     public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.E;
+        if (Release?.Dialect is AltairExtendedDialect extended)
+        {
+            // ON ERROR GOTO takes an error unless one is being handled.
+            string text = code <= extended.LastError ? s_extendedErrors.GetValueOrDefault(code, "Unprintable error") : "Unprintable error";
+            return (code, text, Word(extended.ErrorLine) != 0 && BasicPeek((ushort)extended.ErrorFlag) == 0);
+        }
+
         string message = code % 2 == 0 && code / 2 < s_errors.Length ? s_errors[code / 2] : "Error";
         return (code, message, false);
     }
@@ -133,7 +162,7 @@ internal sealed partial class AltairDebugTarget
     /// <remarks>
     ///  <para>
     ///   As BASIC's stack reset does: the stack starts at STKTOP with a zero at its base, which ends the search for a
-    ///   FOR entry, and 8K BASIC frees its string temporaries, allows subscripts and forgets where CONT would go on.
+    ///   FOR entry, and all but 4K BASIC frees its string temporaries, allows subscripts and forgets where CONT would go on.
     ///   Direct mode is marked.
     ///  </para>
     /// </remarks>
@@ -145,7 +174,8 @@ internal sealed partial class AltairDebugTarget
         SetWord(stack, 0);
         if (release.Temporaries is { } temporaries) { SetWord(temporaries, temporaries + 2); }
         if (release.SubscriptFlag is { } subscripts) { BasicPoke(subscripts, 0); }
-        if (release.Dialect.EightK) { SetWord(pointers.ContinueText, 0); }
+        if (release.SavedStack is { } saved) { SetWord(saved, stack + 2); }
+        if (pointers.ContinueText != 0) { SetWord(pointers.ContinueText, 0); }
         SetWord(pointers.CurrentLine, 0xFFFF);
         _machine.Processor.Registers = _machine.Processor.Registers with { SP = (ushort)stack, PC = rom.Prompt };
         Stepper.Calls.Reset();

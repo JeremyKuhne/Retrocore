@@ -33,7 +33,9 @@ before(async () => {
         "source.retrocore-tibasic": "tibasic.tmLanguage.json",
         "source.retrocore-tiextendedbasic": "tiextendedbasic.tmLanguage.json",
         "source.retrocore-altair4k": "altair4k.tmLanguage.json",
-        "source.retrocore-altair8k": "altair8k.tmLanguage.json"
+        "source.retrocore-altair8k": "altair8k.tmLanguage.json",
+        "source.retrocore-altairextended": "altairextended.tmLanguage.json",
+        "source.retrocore-altairdisk": "altairdisk.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -462,7 +464,7 @@ test("TI Extended BASIC has statements between ::, ! remarks and subprograms", (
 
 test("Altair BASIC's versions color the words and names each has", () => {
     const line = "10 FOR I=1 TO 3:PRINT A1:NEXT I";
-    for (const dialect of ["altair4k", "altair8k"]) {
+    for (const dialect of ["altair4k", "altair8k", "altairextended", "altairdisk"]) {
         assert.ok(has(scopes(dialect, line, "FOR"), "keyword.control"), dialect);
         assert.ok(has(scopes(dialect, line, "PRINT"), "keyword.other"), dialect);
         assert.ok(has(scopes(dialect, line, "A1"), "variable.other"), dialect);
@@ -471,4 +473,10 @@ test("Altair BASIC's versions color the words and names each has", () => {
     assert.ok(has(scopes("altair8k", "20 A$=CHR$(7)", "CHR$"), "support.function"));
     assert.ok(!has(scopes("altair4k", "20 A$=CHR$(7)", "CHR$"), "support.function"), "4K BASIC has no strings");
     assert.ok(has(scopes("altair8k", "20 OUT 1,2", "OUT"), "keyword.other"));
+    assert.ok(has(scopes("altairextended", "20 B#=STRING$(3,65)", "STRING$"), "support.function"), "not ST and RING$");
+    assert.ok(has(scopes("altairextended", "20 B%=C MOD 2", "MOD"), "keyword.operator"));
+    assert.ok(has(scopes("altairdisk", "20 MOUNT 0", "MOUNT"), "keyword.other"));
+    assert.ok(has(scopes("altairdisk", "20 A=DSKF(0)", "DSKF"), "support.function"));
+    assert.ok(!has(scopes("altairextended", "20 MOUNT 0", "MOUNT"), "keyword.other"), "Extended BASIC has no files");
+    assert.ok(has(scopes("altairdisk", "20 A=1 'NOTE", "'NOTE"), "comment"));
 });

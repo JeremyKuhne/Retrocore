@@ -1350,16 +1350,17 @@ internal sealed partial class DebugSession
         string? program = args.String("program");
         string? basicFile = args.String("basic");
 
-        // The Altair's BASIC is itself a program in RAM, so there a BASIC file runs in the program given with it.
+        // The Altair's BASIC is itself a program in RAM, so there a BASIC file runs in the program given with it, or in
+        // the Disk BASIC its first disk boots.
         bool basicImage = machine == DebugMachines.Altair && basicFile is not null;
         if (new[] { sourceFile, basicImage ? null : program, basicFile }.Count(given => given is not null) > 1)
         {
             throw new ArgumentException("Give one of source, program and basic.");
         }
 
-        if (basicImage && program is null)
+        if (basicImage && program is null && args["disks"] is null)
         {
-            throw new ArgumentException("basic on the Altair needs program too: the memory image of the BASIC to run it in.");
+            throw new ArgumentException("basic on the Altair needs program too, the memory image of the BASIC to run it in, or disks, with a Disk BASIC disk first.");
         }
 
         // A target whose environment boots its image loads nothing as the machine is built: the machine boots the image

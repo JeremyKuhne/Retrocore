@@ -533,7 +533,7 @@ internal sealed partial class DebugSession
     }
 
     // The BASIC's floating point formats: AppleSoft's and Color BASIC's five bytes and Business BASIC's four,
-    // exponent first; Level II's single and double, and Altair BASIC's four bytes, exponent last. None for an integer
+    // exponent first; Level II's and MBASIC's single and double, and Altair BASIC's four bytes, exponent last. None for an integer
     // BASIC, nor for Level I, whose four bytes keep the sign over the exponent, nor for the Model 100, whose numbers are
     // BCD, which these readers do not decode.
     private IEnumerable<(string Label, int Length, bool ExponentFirst, int Digits)> FloatFormats()
@@ -549,7 +549,7 @@ internal sealed partial class DebugSession
         }
 
         if (basic is AltairBasicDialect) { return [("Number, 4 bytes", 4, false, 6)]; }
-        if (ReferenceEquals(basic, BasicDialect.Level2))
+        if (ReferenceEquals(basic, BasicDialect.Level2) || basic is MbasicDialect)
         {
             return [("Single, 4 bytes", 4, false, 6), ("Double, 8 bytes", 8, false, 16)];
         }

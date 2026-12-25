@@ -18,7 +18,8 @@ test("a machine file's entry is the setup it was made from, and back", () => {
         { machineId: "apple3", kind: "basic", path: "C:\\work\\hello.bas", basicDisk: "C:\\work\\business.dsk", options: {} },
         { machineId: "adam", kind: "basic", path: "C:\\work\\hello.smartbasic.bas", basicTape: "C:\\work\\smartbas.ddp", options: {} },
         { machineId: "ti99-4a", kind: "basic", path: "C:\\work\\hello.tixb.bas", basicModule: "C:\\work\\xb.rpk", options: {} },
-        { machineId: "altair", kind: "basic", path: "C:\\work\\hello.altair8k.bas", basicImage: "C:\\work\\8kbas.bin", options: {} }
+        { machineId: "altair", kind: "basic", path: "C:\\work\\hello.altair8k.bas", basicImage: "C:\\work\\8kbas.bin", options: {} },
+        { machineId: "altair", kind: "basic", path: "C:\\work\\hello.altairdisk.bas", basicDisk: "C:\\work\\basic.dsk", options: {} }
     ];
     for (const setup of setups) {
         const entry = { path: "C:\\Machines\\Work\\Work.machine.retrocore", name: "Work", ...setupFields(setup), run: setupFields(setup).run ?? undefined };

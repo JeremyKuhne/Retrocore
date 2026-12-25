@@ -256,12 +256,16 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
 
 test("the Altair's BASIC setup round trips with BASIC's memory image", () => {
     const altair = machine("altair");
-    assert.match(runChoices(altair).find(choice => choice.kind === "basic")?.detail ?? "", /Altair 4K BASIC or Altair 8K BASIC/);
+    assert.match(runChoices(altair).find(choice => choice.kind === "basic")?.detail ?? "", /Altair 4K BASIC or Altair 8K BASIC or Altair Extended BASIC or Altair Disk Extended BASIC/);
     const setup: Setup = { machineId: "altair", kind: "basic", path: "a.altair4k.bas", basicImage: "4kbas40.bin", options: {} };
     const configuration = setupConfiguration(setup);
     assert.equal(configuration.basic, "a.altair4k.bas");
     assert.equal(configuration.program, "4kbas40.bin");
     assert.deepEqual(setupFromConfiguration(configuration), setup);
+    const disk: Setup = { machineId: "altair", kind: "basic", path: "a.altairdisk.bas", basicDisk: "basic.dsk", options: {} };
+    assert.deepEqual(setupConfiguration(disk).disks, ["basic.dsk"], "Disk BASIC boots from its disk");
+    assert.equal(setupConfiguration(disk).program, undefined);
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(disk)), { ...disk, options: { diskController: true } }, "its disk brings the controller");
     const program: Setup = { machineId: "altair", kind: "program", path: "8kbas.bin", options: {} };
     assert.deepEqual(setupFromConfiguration(setupConfiguration(program)), program, "the image alone is a program");
     assert.equal(setupFromConfiguration({ machine: "apple2", basic: "a.bas", program: "a.bin" })?.kind, "program", "elsewhere a program is itself");

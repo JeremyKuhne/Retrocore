@@ -8,6 +8,7 @@ using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
 
@@ -57,6 +58,10 @@ namespace Retrocore.Debug;
 ///   disk an empty file system (<see cref="ImageFormatter"/>), as another change.
 ///  </para>
 ///  <para>
+///   <c>partitions image</c> lists a hard disk's partitions, and <c>partition</c>, whose usage lists its commands, edits
+///   them (<see cref="MediaPartitionCommands"/>).
+///  </para>
+///  <para>
 ///   <c>--text</c> makes <c>get</c>'s copies of text and BASIC programs ones to read here, and has <c>put</c> convert such
 ///   a file to the image's system (<see cref="TextConversion"/>).
 ///  </para>
@@ -65,6 +70,8 @@ internal static class MediaCommand
 {
     // The losses a format's line in the list of formats has; a conversion says them all.
     private const int MostLosses = 8;
+
+    private const string TableRepair = "write the partition table anew";
 
     private const string OverwriteHint = "Use --overwrite to replace it.";
 
@@ -93,6 +100,8 @@ internal static class MediaCommand
                retrocore media sectors <image> [--volume <number>]
                retrocore media read <image> <sector> [output] [--volume <number>] [--overwrite]
                retrocore media write <image> <sector> <file> [--volume <number>]
+               retrocore media partitions <image> [--json]
+               retrocore media partition
                retrocore media convert <image> [new image] [--format <format>] [--lossy] [--volume <number>] [--overwrite]
         """;
 
@@ -104,6 +113,21 @@ internal static class MediaCommand
     /// <param name="error">Where problems go.</param>
     /// <returns>The process exit code: 0, 1 when something failed, or 2 for arguments it does not take.</returns>
     internal static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            return args is ["partitions" or "partition", ..]
+                ? MediaPartitionCommands.Run(args, output, error)
+                : RunFiles(args, output, error);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
+        {
+            error.WriteLine(Message(exception));
+            return 1;
+        }
+    }
+
+    private static int RunFiles(string[] args, TextWriter output, TextWriter error)
     {
         List<string> names = [];
         bool json = false;
@@ -201,103 +225,95 @@ internal static class MediaCommand
             return 2;
         }
 
-        try
+        switch (names)
         {
-            switch (names)
-            {
-                case ["view", string image, string name] when !all && !overwrite && !json:
-                    return View(Open(image, number), name, hex, text, code, output, error);
-                case ["find", { Length: > 0 } sought, _, ..] when !all && !overwrite && number is null:
-                    return Search(sought, names[2..], contents, json, output);
-                case ["map", string image] when !all && !overwrite && !json:
-                    return Map(Open(image, number), name: null, output);
-                case ["map", string image, string name] when !all && !overwrite && !json:
-                    return Map(Open(image, number), name, output);
-                case ["check", string image] when !all && !overwrite && !json:
-                    return Check(Open(image, number), output);
-                case ["repair", string image, string fault] when !all && !overwrite && !json:
-                    return Repair(image, fault, number, output, error);
-                case ["deleted", string image] when !all && !overwrite && !json:
-                    return Deleted(Open(image, number), output);
-                case ["recover", string image, string file] when !all && !overwrite && !json:
-                    return Recover(image, file, name: null, number, output, error);
-                case ["recover", string image, string file, string name] when !all && !overwrite && !json:
-                    return Recover(image, file, name, number, output, error);
-                case ["compare", string image, string other] when !all && !overwrite && !json:
-                    return Compare(image, other, number, output);
-                case ["info", string image] when !all && !overwrite && number is null:
-                    return Info(image, json, output);
-                case ["ls", string image] when !all && !overwrite:
-                    return List(Open(image, number), "", json, output, error);
-                case ["ls", string image, string directory] when !all && !overwrite:
-                    return List(Open(image, number), directory, json, output, error);
-                case ["get", string image, string folder] when all && !json:
-                    return GetAll(Open(image, number), folder, text, overwrite, output, error);
-                case ["get", string image, string name] when !all && !json:
-                    return Get(Open(image, number), name, ".", text, overwrite, output, error);
-                case ["get", string image, string name, string target] when !all && !json:
-                    return Get(Open(image, number), name, target, text, overwrite, output, error);
-                case ["put", string image, string file] when !all && !json:
-                    return Put(image, number, file, name: null, new(type, address), text, overwrite, output, error);
-                case ["put", string image, string file, string name] when !all && !json:
-                    return Put(image, number, file, name, new(type, address), text, overwrite, output, error);
-                case ["rm", string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, error, volume => volume.Delete(name = Find(volume, name).Path));
-                    output.WriteLine($"Deleted {Printable(name)}.");
-                    return 0;
-                case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
-                    Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
-                    output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
-                    return 0;
-                case ["order", string image, string name, string place] when !all && !overwrite && !json:
-                    Change(image, number, error, volume => Order(volume, name = Find(volume, name).Path, place));
-                    output.WriteLine($"{Printable(name)} is now file {place}.");
-                    return 0;
-                case ["mkdir", string image, string directory] when !all && !overwrite && !json:
-                    Change(image, number, error, volume => volume is IDirectoryVolume tree
-                        ? tree.MakeDirectory(directory)
-                        : throw new NotSupportedException($"A {volume.FileSystem} volume has no directories."));
+            case ["view", string image, string name] when !all && !overwrite && !json:
+                return View(Open(image, number), name, hex, text, code, output, error);
+            case ["find", { Length: > 0 } sought, _, ..] when !all && !overwrite && number is null:
+                return Search(sought, names[2..], contents, json, output);
+            case ["map", string image] when !all && !overwrite && !json:
+                return Map(Open(image, number), name: null, output);
+            case ["map", string image, string name] when !all && !overwrite && !json:
+                return Map(Open(image, number), name, output);
+            case ["check", string image] when !all && !overwrite && !json:
+                return Check(Open(image, number), output);
+            case ["repair", string image, string fault] when !all && !overwrite && !json:
+                return Repair(image, fault, number, output, error);
+            case ["deleted", string image] when !all && !overwrite && !json:
+                return Deleted(Open(image, number), output);
+            case ["recover", string image, string file] when !all && !overwrite && !json:
+                return Recover(image, file, name: null, number, output, error);
+            case ["recover", string image, string file, string name] when !all && !overwrite && !json:
+                return Recover(image, file, name, number, output, error);
+            case ["compare", string image, string other] when !all && !overwrite && !json:
+                return Compare(image, other, number, output);
+            case ["info", string image] when !all && !overwrite && number is null:
+                return Info(image, json, output);
+            case ["ls", string image] when !all && !overwrite:
+                return List(Open(image, number), "", json, output, error);
+            case ["ls", string image, string directory] when !all && !overwrite:
+                return List(Open(image, number), directory, json, output, error);
+            case ["get", string image, string folder] when all && !json:
+                return GetAll(Open(image, number), folder, text, overwrite, output, error);
+            case ["get", string image, string name] when !all && !json:
+                return Get(Open(image, number), name, ".", text, overwrite, output, error);
+            case ["get", string image, string name, string target] when !all && !json:
+                return Get(Open(image, number), name, target, text, overwrite, output, error);
+            case ["put", string image, string file] when !all && !json:
+                return Put(image, number, file, name: null, new(type, address), text, overwrite, output, error);
+            case ["put", string image, string file, string name] when !all && !json:
+                return Put(image, number, file, name, new(type, address), text, overwrite, output, error);
+            case ["rm", string image, string name] when !all && !overwrite && !json:
+                Change(image, number, error, volume => volume.Delete(name = Find(volume, name).Path));
+                output.WriteLine($"Deleted {Printable(name)}.");
+                return 0;
+            case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
+                Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
+                output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
+                return 0;
+            case ["order", string image, string name, string place] when !all && !overwrite && !json:
+                Change(image, number, error, volume => Order(volume, name = Find(volume, name).Path, place));
+                output.WriteLine($"{Printable(name)} is now file {place}.");
+                return 0;
+            case ["mkdir", string image, string directory] when !all && !overwrite && !json:
+                Change(image, number, error, volume => volume is IDirectoryVolume tree
+                    ? tree.MakeDirectory(directory)
+                    : throw new NotSupportedException($"A {volume.FileSystem} volume has no directories."));
 
-                    output.WriteLine($"Made the directory {Printable(directory)}.");
-                    return 0;
-                case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
-                    output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
-                    return 0;
-                case ["new"] when !all && !overwrite && !json && number is null:
-                    ListKinds(output);
-                    return 0;
-                case ["new", string image, string kind] when !all && !json && number is null:
-                    return New(image, kind, name: null, size, system, overwrite, output);
-                case ["new", string image, string kind, string name] when !all && !json && number is null:
-                    return New(image, kind, name, size, system, overwrite, output);
-                case ["format", string image] when !all && !overwrite && !json && number is null:
-                    return MediaSectorCommands.Format(image, id: null, name: null, system, output, error);
-                case ["format", string image, string kind] when !all && !overwrite && !json && number is null:
-                    return MediaSectorCommands.Format(image, kind, name: null, system, output, error);
-                case ["format", string image, string kind, string name] when !all && !overwrite && !json && number is null:
-                    return MediaSectorCommands.Format(image, kind, name, system, output, error);
-                case ["sectors", string image] when !all && !overwrite && !json:
-                    return MediaSectorCommands.List(image, number, output, error);
-                case ["read", string image, string sector] when !all && !overwrite && !json:
-                    return MediaSectorCommands.Read(image, number, sector, target: null, overwrite, output, error);
-                case ["read", string image, string sector, string target] when !all && !json:
-                    return MediaSectorCommands.Read(image, number, sector, target, overwrite, output, error);
-                case ["write", string image, string sector, string file] when !all && !overwrite && !json:
-                    return MediaSectorCommands.Write(image, number, sector, file, output, error);
-                case ["convert", string image] when !all && !overwrite && !json:
-                    return ListFormats(image, number, output, error);
-                case ["convert", string image, string converted] when !all && !json:
-                    return Convert(image, converted, format, number, lossy, overwrite, output, error);
-                default:
-                    error.WriteLine(Usage);
-                    return 2;
-            }
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
-        {
-            error.WriteLine(Message(exception));
-            return 1;
+                output.WriteLine($"Made the directory {Printable(directory)}.");
+                return 0;
+            case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
+                Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
+                output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
+                return 0;
+            case ["new"] when !all && !overwrite && !json && number is null:
+                ListKinds(output);
+                return 0;
+            case ["new", string image, string kind] when !all && !json && number is null:
+                return New(image, kind, name: null, size, system, overwrite, output);
+            case ["new", string image, string kind, string name] when !all && !json && number is null:
+                return New(image, kind, name, size, system, overwrite, output);
+            case ["format", string image] when !all && !overwrite && !json && number is null:
+                return MediaSectorCommands.Format(image, id: null, name: null, system, output, error);
+            case ["format", string image, string kind] when !all && !overwrite && !json && number is null:
+                return MediaSectorCommands.Format(image, kind, name: null, system, output, error);
+            case ["format", string image, string kind, string name] when !all && !overwrite && !json && number is null:
+                return MediaSectorCommands.Format(image, kind, name, system, output, error);
+            case ["sectors", string image] when !all && !overwrite && !json:
+                return MediaSectorCommands.List(image, number, output, error);
+            case ["read", string image, string sector] when !all && !overwrite && !json:
+                return MediaSectorCommands.Read(image, number, sector, target: null, overwrite, output, error);
+            case ["read", string image, string sector, string target] when !all && !json:
+                return MediaSectorCommands.Read(image, number, sector, target, overwrite, output, error);
+            case ["write", string image, string sector, string file] when !all && !overwrite && !json:
+                return MediaSectorCommands.Write(image, number, sector, file, output, error);
+            case ["convert", string image] when !all && !overwrite && !json:
+                return ListFormats(image, number, output, error);
+            case ["convert", string image, string converted] when !all && !json:
+                return Convert(image, converted, format, number, lossy, overwrite, output, error);
+            default:
+                error.WriteLine(Usage);
+                return 2;
         }
     }
 
@@ -858,7 +874,12 @@ internal static class MediaCommand
     {
         (IMediaVolume volume, MediaReading reading) = source;
         output.WriteLine(Describe(volume));
-        IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(volume);
+
+        // The disk's partition table has faults too, which are numbered after the volume's.
+        List<VolumeFault> faults = [.. VolumeCheck.Check(volume)];
+        int own = faults.Count;
+        faults.AddRange((reading.Partitions?.Damage ?? []).Select(text => new VolumeFault(text)));
+        faults.AddRange((reading.Partitions?.Faults ?? []).Select(text => new VolumeFault(text)));
         for (int index = 0; index < faults.Count; index++)
         {
             output.WriteLine($"{index + 1}. {Printable(faults[index].Text)}");
@@ -866,9 +887,13 @@ internal static class MediaCommand
             {
                 output.WriteLine($"   Repair {index + 1}: {Printable(repair.Name)}");
             }
+            else if (index >= own && reading.Partitions is { EditProblem: null })
+            {
+                output.WriteLine($"   Repair {index + 1}: {TableRepair}");
+            }
         }
 
-        foreach (string note in reading.Notes) { output.WriteLine(note); }
+        foreach (string note in reading.Notes.Except(reading.Partitions?.Damage ?? [])) { output.WriteLine(note); }
         if (faults.Count == 0)
         {
             output.WriteLine(volume is ISectorVolume
@@ -910,12 +935,21 @@ internal static class MediaCommand
     private static int Repair(string image, string fault, int? number, TextWriter output, TextWriter error)
     {
         string name = "";
+        PartitionedDisk? disk = Open(image, number).Reading.Partitions;
         Change(image, number, error, volume =>
         {
             IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(volume);
-            if (!int.TryParse(fault, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > faults.Count)
+            int all = faults.Count + (disk is null ? 0 : disk.Damage.Count + disk.Faults.Count);
+            if (!int.TryParse(fault, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > all)
             {
-                throw new ArgumentException($"'{fault}' is none of the {faults.Count} faults that check lists.");
+                throw new ArgumentException($"'{fault}' is none of the {all} faults that check lists.");
+            }
+
+            // The partition table's are after the volume's.
+            if (which > faults.Count && disk is not null)
+            {
+                name = TableRepair;
+                return disk.Repair();
             }
 
             VolumeRepair repair = faults[which - 1].Repair ?? throw new NotSupportedException($"Retrocore has no repair for this. {faults[which - 1].Text}");
@@ -1126,15 +1160,24 @@ internal static class MediaCommand
         return found == 0 ? 1 : 0;
     }
 
-    private static string Describe(IMediaVolume volume)
+    /// <summary>
+    ///  Describes a volume in a line.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <returns>Its file system, name and room.</returns>
+    internal static string Describe(IMediaVolume volume)
     {
         string name = volume.Name.Length == 0 ? "" : $" \"{Printable(volume.Name)}\"";
         string space = volume.Space is { } room ? $", {room.Free} of {room.Total} {room.Unit} free" : "";
         return $"{volume.FileSystem}{name}{space}";
     }
 
-    // A name with nothing in it that would move the terminal's cursor: a control character shows as a period.
-    private static string Printable(string name) => string.Concat(name.Select(character => char.IsControl(character) ? '.' : character));
+    /// <summary>
+    ///  Makes a name one with nothing in it that would move the terminal's cursor.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name, a period for each control character.</returns>
+    internal static string Printable(string name) => string.Concat(name.Select(character => char.IsControl(character) ? '.' : character));
 
     /// <summary>
     ///  Gives a volume as JSON, for the command and the editor.

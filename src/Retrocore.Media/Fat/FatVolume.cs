@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -36,7 +37,7 @@ namespace Retrocore.Media.Fat;
 ///   is not changed.
 ///  </para>
 /// </remarks>
-internal sealed class FatVolume : IDirectoryVolume, ISectorVolume
+internal sealed class FatVolume : IDirectoryVolume, ISectorVolume, IResizableVolume
 {
     private const byte Deleted = 0xE5;
     private const int DiskSector = 512;
@@ -58,6 +59,7 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume
 
     private readonly byte[] _image;
     private readonly FatShape _shape;
+    private readonly FatMedium _medium;
     private readonly FatTable _table;
     private readonly Func<byte[], byte[]> _container;
     private readonly TimeProvider _clock;
@@ -71,12 +73,14 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume
     private FatVolume(
         byte[] image,
         FatShape shape,
+        FatMedium medium,
         Func<byte[], byte[]> container,
         TimeProvider clock,
         IReadOnlySet<int> missing)
     {
         _image = image;
         _shape = shape;
+        _medium = medium;
         _table = new(image, shape);
         _container = container;
         _clock = clock;
@@ -109,7 +113,7 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume
         if (FatShape.Read(image, medium) is not { } shape) { return null; }
         long sectors = shape.Length / DiskSector;
         HashSet<int> within = [.. (missing ?? []).Where(sector => sector < sectors)];
-        return new(image.ToArray(), shape, container ?? (changed => changed), clock ?? TimeProvider.System, within);
+        return new(image.ToArray(), shape, medium, container ?? (changed => changed), clock ?? TimeProvider.System, within);
     }
 
     /// <inheritdoc/>
@@ -385,10 +389,72 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume
 
     private Span<byte> EntryAt(int offset) => _image.AsSpan(offset, FatShape.EntrySize);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only a hard disk's partition with a table of 16-bit entries can be resized. One with sectors of more than 512
+    ///   bytes stays a big one, of 16 MB or more.
+    ///  </para>
+    /// </remarks>
+    public long LeastLength
+    {
+        get
+        {
+            _ = Copy();
+            if (!CanResize) { return _shape.Length; }
+            int last = _table.All().Where(cluster => !_table.IsFree(cluster)).DefaultIfEmpty(FatShape.FirstCluster).Max();
+            long least = _shape.Place(last) + (long)_shape.ClusterSize;
+            const long Big = (long)AhdiPartitionTable.BigPartition * DiskSector;
+            return _shape.SectorSize == DiskSector ? least : Math.Max(least, Math.Min(Big, _shape.Length));
+        }
+    }
+
+    /// <inheritdoc/>
+    public long MostLength => CanResize
+        ? Math.Max(_shape.Length, (long)FatFormatter.MostSectors * _shape.SectorSize)
+        : _shape.Length;
+
+    private bool CanResize => _medium == FatMedium.Partition && _shape.IsWide;
+
+    /// <inheritdoc/>
+    public byte[] Resize(long length)
+    {
+        if (length % DiskSector != 0 || length < LeastLength || length > Math.Min(MostLength, Array.MaxLength))
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), $"The volume cannot have {length:N0} bytes.");
+        }
+
+        // The tables stay as they are where they have room, or else what follows them moves by what they need.
+        FatShape shape = _shape with { Sectors = (int)(length / _shape.SectorSize) };
+        if (shape.TableSectors * shape.SectorSize < (shape.Clusters + FatShape.FirstCluster) * 2)
+        {
+            shape = shape with { TableSectors = FatFormatter.WideTable((int)length, shape.SectorSize) };
+        }
+
+        byte[] image = new byte[length];
+        _image.AsSpan(0, _shape.Reserved * _shape.SectorSize).CopyTo(image);
+        Span<byte> boot = image.AsSpan(0, DiskSector);
+        bool isRun = AhdiPartitionTable.IsRun(boot);
+        Put(boot, 0x13, shape.Sectors);
+        Put(boot, 0x16, shape.TableSectors);
+        AhdiPartitionTable.Seal(boot, isRun);
+
+        // What is past the last cluster's entry is nobody's, so it can be anything.
+        int clusters = Math.Min(shape.Clusters, _shape.Clusters);
+        for (int table = 0; table < shape.Tables; table++)
+        {
+            _image.AsSpan((_shape.Reserved + (table * _shape.TableSectors)) * _shape.SectorSize, (clusters + FatShape.FirstCluster) * 2)
+                .CopyTo(image.AsSpan((shape.Reserved + (table * shape.TableSectors)) * shape.SectorSize));
+        }
+
+        _image.AsSpan(_shape.Root, _shape.Place(FatShape.FirstCluster + clusters) - _shape.Root).CopyTo(image.AsSpan(shape.Root));
+        return image;
+    }
+
     // The volume to make a change in, unless this one is damaged.
     private FatVolume Copy() => Problems is [string problem, ..]
         ? throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}")
-        : new((byte[])_image.Clone(), _shape, _container, _clock, _missing);
+        : new((byte[])_image.Clone(), _shape, _medium, _container, _clock, _missing);
 
     private string PathOf(string path)
     {

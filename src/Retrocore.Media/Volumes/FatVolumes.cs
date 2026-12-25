@@ -4,6 +4,7 @@
 
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Partitions;
 
 namespace Retrocore.Media.Volumes;
 
@@ -41,15 +42,8 @@ internal static class FatVolumes
         }
 
         // A small hard disk can have a floppy's length.
-        List<string> notes = [];
-        if (AhdiPartitions.Read(image, notes) is not { } partitions)
-        {
-            return found is null && FatVolume.Read(image, FatMedium.Other) is { } whole
-                ? new("Sectors", [whole], [])
-                : null;
-        }
-
-        return new(HardDisk, Partitions(image, partitions, notes, changed => changed), notes);
+        if (PartitionedDisk.ReadAtari(image, container: null) is { } disk) { return Reading(disk, HardDisk); }
+        return found is null && FatVolume.Read(image, FatMedium.Other) is { } whole ? new("Sectors", [whole], []) : null;
     }
 
     /// <summary>
@@ -59,43 +53,15 @@ internal static class FatVolumes
     /// <param name="format">The image's format.</param>
     /// <param name="container">Makes the image with its sectors changed.</param>
     /// <returns>The reading, or null when it holds no such volume.</returns>
-    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container)
-    {
-        List<string> notes = [];
-        return AhdiPartitions.Read(sectors, notes) is { } partitions
-            ? new(format, Partitions(sectors, partitions, notes, container), notes)
+    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container) =>
+        PartitionedDisk.ReadAtari(sectors, container) is { } disk
+            ? Reading(disk, format)
             : FatVolume.Read(sectors, FatMedium.Other, container) is { } whole ? new(format, [whole], []) : null;
-    }
 
-    private static List<IMediaVolume> Partitions(
-        byte[] image,
-        IReadOnlyList<(int Start, int Length)> partitions,
-        List<string> notes,
-        Func<byte[], byte[]> container)
+    private static MediaReading Reading(PartitionedDisk disk, string format) => new(format, disk.Volumes, disk.Notes)
     {
-        List<IMediaVolume> volumes = [];
-        foreach ((int start, int length) in partitions)
-        {
-            FatVolume? volume = FatVolume.Read(image.AsSpan(start, length), FatMedium.Partition, Replace);
-            if (volume is null)
-            {
-                notes.Add($"The partition at sector {start / StGeometry.SectorSize} has no volume that reads.");
-            }
-            else
-            {
-                volumes.Add(volume);
-            }
-
-            byte[] Replace(byte[] changed)
-            {
-                byte[] disk = [.. image];
-                changed.CopyTo(disk, start);
-                return container(disk);
-            }
-        }
-
-        return volumes;
-    }
+        Partitions = disk
+    };
 
     /// <summary>
     ///  Reads a floppy disk.

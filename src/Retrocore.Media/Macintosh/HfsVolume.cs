@@ -23,8 +23,12 @@ namespace Retrocore.Media.Macintosh;
 ///   can have one. The map of the blocks in use has a bit for each. A tree that has no more room grows by the bytes that
 ///   the information has for it, or only by what it needs when there is less free.
 ///  </para>
+///  <para>
+///   All of the volume's records number its blocks from the first allocation block, so a volume whose map of blocks needs
+///   more room can have all of them moved as one piece.
+///  </para>
 /// </remarks>
-internal sealed class HfsVolume : MacVolume, IDirectoryVolume
+internal sealed class HfsVolume : MacVolume, IDirectoryVolume, IResizableVolume
 {
     private const int InformationStart = 2 * BlockSize;
     private const ushort Signature = 0x4244;
@@ -212,6 +216,73 @@ internal sealed class HfsVolume : MacVolume, IDirectoryVolume
         work._catalog.Add(CatalogKey(number, []), thread);
         work.Count(directory, isDirectory: true, 1);
         return Finish(work);
+    }
+
+    // The volume's last two blocks have a copy of its information and nothing.
+    private const int AfterBlocks = 2 * BlockSize;
+
+    /// <inheritdoc/>
+    public long LeastLength
+    {
+        get
+        {
+            _ = Copy();
+            int last = _count - 1;
+            while (last > 0 && !IsUsed(last)) { last--; }
+            return _first + ((last + 1) * (long)_size) + AfterBlocks;
+        }
+    }
+
+    /// <inheritdoc/>
+    public long MostLength =>
+        Math.Max(_first, MapStart + (MacFormatter.MapBlocks(MacFormatter.MostBlocks) * BlockSize))
+            + (MacFormatter.MostBlocks * (long)_size)
+            + AfterBlocks;
+
+    /// <inheritdoc/>
+    public byte[] Resize(long length)
+    {
+        if (length % BlockSize != 0 || length < LeastLength || length > Math.Min(MostLength, Array.MaxLength))
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), $"The volume cannot have {length:N0} bytes.");
+        }
+
+        // The map stays before the first block, where it has room, or else the blocks move by what it needs.
+        long first = _first;
+        int count = Count();
+        long mapEnd = MapStart + ((long)MacFormatter.MapBlocks(count) * BlockSize);
+        if (mapEnd > first)
+        {
+            first = mapEnd;
+            count = Count();
+        }
+
+        byte[] image = new byte[length];
+        int kept = Math.Min(count, _count);
+        Image.AsSpan(0, MapStart).CopyTo(image);
+        Image.AsSpan(MapStart, (_count + 7) / 8).CopyTo(image.AsSpan(MapStart));
+        Blocks(0, kept).CopyTo(image.AsSpan((int)first));
+        for (int block = kept; block < ((_count + 7) & ~7); block++)
+        {
+            image[MapStart + (block / 8)] &= (byte)~(0x80 >> (block % 8));
+        }
+
+        Span<byte> information = image.AsSpan(InformationStart, BlockSize);
+        int free = BinaryPrimitives.ReadUInt16BigEndian(information[34..]);
+        BinaryPrimitives.WriteUInt16BigEndian(information[18..], (ushort)count);
+        BinaryPrimitives.WriteUInt16BigEndian(information[28..], (ushort)(first / BlockSize));
+        BinaryPrimitives.WriteUInt16BigEndian(information[34..], (ushort)(free + count - _count));
+
+        // Where the File Manager looks for free blocks next.
+        if (BinaryPrimitives.ReadUInt16BigEndian(information[16..]) >= count)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(information[16..], 0);
+        }
+
+        information.CopyTo(image.AsSpan(image.Length - AfterBlocks));
+        return image;
+
+        int Count() => (int)Math.Min((length - first - AfterBlocks) / _size, MacFormatter.MostBlocks);
     }
 
     /// <inheritdoc/>

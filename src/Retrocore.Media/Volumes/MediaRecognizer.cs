@@ -9,6 +9,7 @@ using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -372,7 +373,12 @@ public static class MediaRecognizer
         if (Ti99HardVolume.Read(image) is { } hard) { return [new(Ti99HardVolume.FileSystemName, [hard], [])]; }
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
-        return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+        MediaReading? raw = MacDisk(image, "Macintosh blocks", container: null);
+        if (raw is null || (raw.Volumes.Count == 0 && raw.Partitions is null)) { return null; }
+
+        // An Apple II's hard disk has the Macintosh's partition map too.
+        bool isProDos = raw.Volumes.Count != 0 && raw.Volumes.All(volume => volume is ProDosVolume);
+        return [isProDos ? raw with { Format = "ProDOS blocks" } : raw];
     }
 
     // An IPF's disk, by the sectors that a program would find, or why it does not read.
@@ -520,16 +526,26 @@ public static class MediaRecognizer
         LisaFiles.Read(ProFileImage.Load(image), format, changed => ProFileImage.Replace(image, changed)) ?? new(format, [], []);
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
+    // The container is null when the blocks are the image.
     private static MediaReading? MacDisk(
         byte[] blocks,
         string format,
-        Func<byte[], byte[]> container,
+        Func<byte[], byte[]>? container,
         ReadOnlyMemory<byte> tags = default)
     {
         List<string> notes = [];
-        return Macintosh.MacDisk.Read(blocks, notes, container, tags) is { } volumes && volumes.Count + notes.Count != 0
-            ? new(format, volumes, notes)
-            : null;
+        if (Macintosh.MacDisk.Read(blocks, notes, container ?? (changed => changed), tags) is { } volume)
+        {
+            return volume.Count + notes.Count != 0 ? new(format, volume, notes) : null;
+        }
+
+        // What only starts as a disk with a map does is read as what it is.
+        PartitionedDisk? disk = PartitionedDisk.ReadApple(blocks, container);
+        if (disk is null || (disk.Volumes.Count == 0 && ProDosVolume.IsVolume(blocks))) { return null; }
+        return new(format, disk.Volumes, disk.Notes)
+        {
+            Partitions = disk
+        };
     }
 
     private static List<MediaReading> Or(string format, List<MediaReading> readings, IReadOnlyList<string>? notes = null) =>

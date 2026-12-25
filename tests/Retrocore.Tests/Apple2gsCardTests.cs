@@ -21,7 +21,7 @@ public sealed class Apple2gsCardTests
     private const string Added = "addCard";
     private const string Removed = "removeCard";
 
-    private static readonly string[] s_actions = ["addDiskII", "addGrappler", "addMockingboard", "addProFile", "addSuperDrive", "addSuperSerial", "addSuperSerialImageWriter"];
+    private static readonly string[] s_actions = ["addDiskII", "addGrappler", "addMockingboard", "addProFile", "addScsi", "addSuperDrive", "addSuperSerial", "addSuperSerialImageWriter"];
 
     // The offset of slot 0's setting in the battery RAM.
     private const int SlotSettings = 0x20;
@@ -258,7 +258,8 @@ public sealed class Apple2gsCardTests
             place.Media?.Label.Should().Be(disk);
             target.HardwareAction("slot7", Removed, []);
             JsonObject saved = new() { ["7"] = "scsi" };
-            target.RestoreCards(saved).Should().ContainSingle().Which.Should().Contain("341-0437-A");
+            target.RestoreCards(saved).Should().BeEmpty("the SDK has the card's firmware");
+            target.Cards()?.ToJsonString().Should().Contain("\"7\":\"scsi\"");
         }
 
         args["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });

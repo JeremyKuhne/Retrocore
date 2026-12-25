@@ -3453,8 +3453,7 @@
                 "items": {
                   "type": "object",
                   "required": [
-                    "slot",
-                    "rom"
+                    "slot"
                   ],
                   "properties": {
                     "slot": {
@@ -3465,7 +3464,7 @@
                     },
                     "rom": {
                       "type": "string",
-                      "description": "A 16 KB dump of the card's ROM, revision C (341-0437-A)."
+                      "description": "A 16 KB dump of the card's ROM to run in place of the SDK's source of revision C (341-0437-A), which builds to the same bytes."
                     },
                     "disks": {
                       "type": "array",
@@ -3480,7 +3479,7 @@
                     }
                   }
                 },
-                "description": "Apple II and Apple IIgs: Apple II SCSI Cards with their hard disks, ProDOS volumes or disks with Apple's partition map. None by default."
+                "description": "Apple II and Apple IIgs: Apple II SCSI Cards with their hard disks, ProDOS volumes or disks with Apple's partition map. None by default; the Retro Devices view's Add Card puts one in while debugging."
               },
               "grapplerCards": {
                 "type": "array",

@@ -59,12 +59,14 @@ public sealed class ScsiLaunchTests
         target.RestoreCards(new() { ["5"] = "scsi", ["7"] = "empty" }).Should().BeEmpty();
         target.InstalledDevices.Select(device => device.Id).Should().Contain("slot5scsi6").And.NotContain("slot7scsi6");
         target.HardwareAction("slot5", "removeCard", []);
-        target.RestoreCards(new() { ["5"] = "scsi" }).Should().ContainSingle().Which.Should().Contain("341-0437-A");
+        target.InstalledDevices.Select(device => device.Id).Should().NotContain("slot5scsi6");
 
-        // A saved one that the launch no longer names leaves the slot's card in place.
+        // A saved one comes back in place of the slot's card, with the SDK's firmware and empty places.
         target.HardwareAction("slot5", "addProFile", []);
-        target.RestoreCards(new() { ["5"] = "scsi" }).Should().ContainSingle();
-        target.Cards()?["5"]?.GetValue<string>().Should().Be("proFile");
+        target.RestoreCards(new() { ["5"] = "scsi" }).Should().BeEmpty();
+        target.Cards()?["5"]?.GetValue<string>().Should().Be("scsi");
+        Row(5).Devices.Should().Equal("slot5scsi6", "slot5scsi5");
+        Device("slot5scsi5").Media.Should().BeNull();
 
         string Write(string name, byte[] bytes)
         {
@@ -78,6 +80,64 @@ public sealed class ScsiLaunchTests
     }
 
     /// <summary>
+    ///  Without a dump the card runs the SDK's source, and breakpoints there stop in the card's page and in the banks: here
+    ///  as the startup scan runs the page, which calls the bank that looks for disks.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void TheFirmwareHasItsSource()
+    {
+        using DapTestClient client = new();
+        JsonObject arguments = Arguments(new JsonObject { ["slot"] = 7 });
+        arguments["model"] = "iie-enhanced";
+        arguments["stopOnEntry"] = true;
+        arguments["speed"] = "max";
+        client.Request("initialize", []);
+        client.Request("launch", arguments);
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        (string File, int Line) page = BreakAt("ScsiProDos.asm", ".proc StartUp", "cld");
+        (string File, int Line) bank = BreakAt("ScsiVolumes.asm", ".proc FindDisks", "sta CommandTimeout");
+        client.Request("continue", new() { ["threadId"] = 1 });
+        Stop().Should().Be(page);
+        client.Request("continue", new() { ["threadId"] = 1 });
+        Stop().Should().Be(bank);
+
+        (string? File, int? Line) Stop()
+        {
+            client.Event("stopped");
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            JsonObject frame = (trace.Array("stackFrames") ?? []).OfType<JsonObject>().First();
+
+            return (Path.GetFileName(frame.Object("source").String("path")), frame.Int("line"));
+        }
+
+        // Sets a breakpoint at the first line with some code after another.
+        (string File, int Line) BreakAt(string file, string after, string code)
+        {
+            string path = Path.Join(Inputs, "Scsi", file);
+            string[] lines = File.ReadAllLines(path);
+            int start = Array.FindIndex(lines, text => text.StartsWith(after, StringComparison.Ordinal));
+            int line = Array.FindIndex(lines, start, text => text.Trim() == code) + 1;
+            line.Should().BeGreaterThan(1);
+            JsonObject set = client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject
+                {
+                    ["path"] = path
+                },
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["line"] = line
+                })
+            });
+
+            (set.Array("breakpoints") ?? []).OfType<JsonObject>().Should().ContainSingle(point => (bool?)point["verified"] == true);
+            return (file, line);
+        }
+    }
+
+    /// <summary>
     ///  The launch says what is wrong with an option.
     /// </summary>
     [TestMethod]
@@ -88,7 +148,6 @@ public sealed class ScsiLaunchTests
         string small = Path.Join(_folder.FullName, "small.bin");
         File.WriteAllBytes(small, new byte[100]);
         Refused(new JsonObject { ["rom"] = rom }).Should().Contain("slot");
-        Refused(new JsonObject { ["slot"] = 7 }).Should().Contain("341-0437-A");
         Refused(new JsonObject { ["slot"] = 7, ["rom"] = small }).Should().Contain("16 KB");
         Refused(new JsonObject { ["slot"] = 7, ["rom"] = small + "x" }).Should().Contain("not found");
         Refused(new JsonObject { ["slot"] = 7, ["rom"] = rom, ["disks"] = "a.hda" }).Should().Contain("array");

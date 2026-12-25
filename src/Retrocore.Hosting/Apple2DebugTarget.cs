@@ -1249,8 +1249,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   The 3.5 controller's firmware, the Super Serial Card's and the Grappler+'s have their source from when the card
-    ///   that runs it first goes in.
+    ///   The 3.5 controller's firmware, the Super Serial Card's, the Grappler+'s and the SCSI card's have their source from
+    ///   when the card that runs it first goes in.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)
@@ -1274,6 +1274,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             SdkModules.AddGrappler(debug, grappler);
         }
 
+        if (!_hasScsiModules && _scsiFirmware is { } scsi)
+        {
+            _hasScsiModules = added = true;
+            SdkModules.AddScsi(debug, scsi);
+        }
+
         return added;
     }
 
@@ -1284,6 +1290,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     // The same for the SDK's firmware for the Grappler+.
     private (Assembler.AssemblyResult Bank1, Assembler.AssemblyResult Bank2)? _grapplerFirmware;
     private bool _hasGrapplerModules;
+
+    // The same for the SCSI card's firmware, bank by bank.
+    private IReadOnlyList<Assembler.AssemblyResult>? _scsiFirmware;
+    private bool _hasScsiModules;
 
     // The firmware of the 3.5 controller that runs Apple's, once one has been put in, and whether the session has its
     // source.
@@ -1802,9 +1812,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         string addCard = slot == 4
             ? "Add Card puts the Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 controller, a "
-                + "Super Serial Card, a Grappler+ or the Z80 SoftCard here."
+                + "Super Serial Card, a Grappler+, a SCSI card or the Z80 SoftCard here."
             : "Add Card puts a Disk II controller, the mouse card, a ProFile card, the 3.5 controller, a Super Serial Card, "
-                + "a Grappler+ or the Z80 SoftCard here.";
+                + "a Grappler+, a SCSI card or the Z80 SoftCard here.";
 
         if (_machine.Bus.SoftCard is { } softCard && softCard.Slot == slot)
         {
@@ -2034,7 +2044,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 GrapplerCards.Set(grappler, args);
                 break;
             case ScsiCards.Add when slot > 0 && _machine.Bus.IsSlotFree(slot):
-                _machine.Bus.InstallScsi(slot, ScsiCards.Rom(args), ScsiCards.Places(args));
+                if (ScsiCards.Dump(args) is not { } scsiRom)
+                {
+                    _scsiFirmware ??= SdkModules.AssembleScsi(SdkRoms);
+                    scsiRom = SdkModules.ScsiRom(_scsiFirmware);
+                }
+
+                _machine.Bus.InstallScsi(slot, scsiRom, ScsiCards.Places(args));
                 break;
             case "removeCard" when slot > 0 && _machine.Bus.ScsiIn(slot) is not null:
                 _machine.Bus.RemoveScsi(slot);
@@ -2113,12 +2129,6 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             // The launch says which kind of 3.5 controller there is.
             bool isSame = card == current || (IsDisk35(card) && IsDisk35(current));
             if (isSame || launchOwned) { continue; }
-            if (card == ScsiCards.Saved)
-            {
-                problems.Add(ScsiCards.NotRestored(slot));
-                continue;
-            }
-
             string id = $"slot{slot}";
             try
             {
@@ -2164,6 +2174,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                         break;
                     case not null when GrapplerCards.Restored(card) is { } grappler:
                         HardwareAction(id, GrapplerCards.Add, grappler);
+                        break;
+                    case ScsiCards.Saved:
+                        HardwareAction(id, ScsiCards.Add, []);
                         break;
                     case "languageCard":
                         HardwareAction(id, "addLanguageCard", []);

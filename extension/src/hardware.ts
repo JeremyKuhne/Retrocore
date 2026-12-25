@@ -66,6 +66,11 @@ export const cards: Card[] = [
         args: { action: "addProFile" }, machines: ["apple2", "apple2gs", "apple3"]
     },
     {
+        label: "Apple II SCSI Card",
+        detail: "Apple's card for SCSI hard disks; insert .hda, .img, .hdv, .po or .chd images",
+        args: { action: "addScsi" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "3.5 disk controller", detail: "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks",
         args: { action: "addDisk35" }
     },

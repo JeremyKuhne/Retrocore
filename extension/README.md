@@ -2298,9 +2298,8 @@ A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, 
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
 **FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
-Apple's **Apple II SCSI Card** goes in any of them through the `scsiCards` launch option, with
-a dump of its ROM (341-0437-A) as `rom` and up to seven hard disks as `disks`, raw images
-of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
+Apple's **Apple II SCSI Card** goes in any of them too, through **Add Card** or the `scsiCards` launch option, with
+up to seven hard disks as `disks`, raw images of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
 IIe or a IIgs, and by `PR#7` on the others.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

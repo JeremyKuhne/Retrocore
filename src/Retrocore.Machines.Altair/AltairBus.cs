@@ -9,7 +9,8 @@ namespace Retrocore.Machines.Altair;
 
 /// <summary>
 ///  The Altair's S-100 bus: RAM from address 0, the 88-2SIO serial board's two MC6850 ACIAs, the 88-SIO serial
-///  board when the terminal is on it, the 88-ACR cassette interface, and the front panel's sense switches.
+///  board when the terminal is on it, the 88-ACR cassette interface, the 88-C700 printer interface when fitted, and the
+///  front panel's sense switches.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,8 +18,8 @@ namespace Retrocore.Machines.Altair;
 ///   $FF00 and MBL at $FE00, when fitted, answer their addresses in place of RAM, and writes there are lost. The
 ///   88-2SIO's first ACIA is at ports $10 (control and status) and $11 (data), with the terminal on its line unless it
 ///   is on the 88-SIO, at ports $00 and $01; the second ACIA, at $12 and $13, has nothing connected. The 88-ACR is an
-///   88-SIO at ports $06 and $07, at 300 baud, with a cassette recorder. <c>IN $FF</c> reads the sense switches, the
-///   front panel's high 8 switches.
+///   88-SIO at ports $06 and $07, at 300 baud, with a cassette recorder. The 88-C700 is at ports $02 and $03.
+///   <c>IN $FF</c> reads the sense switches, the front panel's high 8 switches.
 ///  </para>
 /// </remarks>
 public sealed class AltairBus : IS100Bus
@@ -32,6 +33,11 @@ public sealed class AltairBus : IS100Bus
     ///  The 88-SIO's status port, as its address jumpers come.
     /// </summary>
     public const byte SioPort = 0x00;
+
+    /// <summary>
+    ///  The 88-C700's status port, which MITS's software requires.
+    /// </summary>
+    public const byte PrinterPort = 0x02;
 
     /// <summary>
     ///  The 88-ACR's status port, as its address jumpers come.
@@ -98,6 +104,7 @@ public sealed class AltairBus : IS100Bus
             Cassette = new(Acr);
         }
 
+        if (configuration.LinePrinter) { Printer = new(); }
         FrontPanel.Switches = configuration.Switches;
     }
 
@@ -127,6 +134,11 @@ public sealed class AltairBus : IS100Bus
     public AltairCassette? Cassette { get; }
 
     /// <summary>
+    ///  Gets the 88-C700 printer interface, or null without one.
+    /// </summary>
+    public AltairPrinterCard? Printer { get; }
+
+    /// <summary>
     ///  Gets the 88-DCDD floppy controller, or null without one.
     /// </summary>
     public AltairDiskController? Disk { get; }
@@ -147,9 +159,15 @@ public sealed class AltairBus : IS100Bus
     public S100FrontPanel FrontPanel { get; } = new(running: true);
 
     /// <summary>
-    ///  Gets whether a serial board requests an interrupt on the bus's INT line.
+    ///  Gets whether a board requests an interrupt on the bus's INT line.
     /// </summary>
-    public bool Interrupt => SerialA.Interrupt || SerialB.Interrupt || Sio?.Interrupt == true || Acr?.Interrupt == true;
+    public bool Interrupt =>
+        SerialA.Interrupt
+            || SerialB.Interrupt
+            || Sio?.Interrupt == true
+            || Acr?.Interrupt == true
+            || Printer?.Interrupt == true
+            || Disk?.Interrupt == true;
 
     /// <inheritdoc/>
     public byte Read(ushort address) => FrontPanel.DrivesData ? FrontPanel.DataOut : Peek(address);
@@ -200,6 +218,7 @@ public sealed class AltairBus : IS100Bus
         if (Disk is { } disk && AltairDiskController.Answers(number)) { return disk.Read(number); }
         return number switch
         {
+            PrinterPort or PrinterPort + 1 => Printer?.Read(number & 1) ?? 0xFF,
             SerialPort or SerialPort + 1 => SerialA.Read(number & 1),
             SerialPort + 2 or SerialPort + 3 => SerialB.Read(number & 1),
             SenseSwitchPort => FrontPanel.HighSwitches,
@@ -225,6 +244,10 @@ public sealed class AltairBus : IS100Bus
 
         switch (number)
         {
+            case PrinterPort:
+            case PrinterPort + 1:
+                Printer?.Write(number & 1, value);
+                break;
             case SerialPort:
             case SerialPort + 1:
                 SerialA.Write(number & 1, value);
@@ -243,6 +266,7 @@ public sealed class AltairBus : IS100Bus
         if (Disk is { } disk && AltairDiskController.Answers(port)) { return disk.Peek(port); }
         return port switch
         {
+            PrinterPort or PrinterPort + 1 => Printer?.Read(port & 1) ?? 0xFF,
             SerialPort or SerialPort + 1 => SerialA.Peek(port & 1),
             SerialPort + 2 or SerialPort + 3 => SerialB.Peek(port & 1),
             SenseSwitchPort => FrontPanel.HighSwitches,
@@ -259,13 +283,14 @@ public sealed class AltairBus : IS100Bus
         SerialB.Tick();
         Sio?.Tick();
         Acr?.Tick();
+        Printer?.Tick();
         Terminal.Tick();
         Cassette?.Tick();
         Disk?.Tick();
     }
 
     /// <summary>
-    ///  RESET: resets the boards and the front panel.
+    ///  RESET: resets the boards other than the 88-DCDD, and the front panel.
     /// </summary>
     internal void Reset()
     {
@@ -276,14 +301,17 @@ public sealed class AltairBus : IS100Bus
     /// <summary>
     ///  EXTERNAL CLEAR, the bus's line for the interface boards alone.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Neither it nor RESET is wired to the 88-SIO, the 88-ACR, the 88-C700 or the 88-DCDD, which only the bus's power-on
+    ///   clear resets, so the 88-DCDD's drive stays selected through both.
+    ///  </para>
+    /// </remarks>
     internal void ExternalClear()
     {
         SerialA.Reset();
         SerialB.Reset();
-        Sio?.Reset();
-        Acr?.Reset();
         Terminal.Reset();
-        Disk?.Reset();
     }
 
     // The 88-SIO or 88-ACR that answers a port, if either does.

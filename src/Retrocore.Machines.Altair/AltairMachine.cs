@@ -39,10 +39,6 @@ public sealed class AltairMachine
         Bus = new(configuration, Roms);
         Processor = new(Bus, I8080Variant.I8080);
         Bus.InterruptEnable = () => Processor.InterruptEnable;
-        List<IDevice> devices = [];
-        if (Bus.Disk is { } disk) { devices.AddRange(disk.Drives); }
-        if (Bus.Cassette is { } cassette) { devices.Add(cassette); }
-        Devices = devices;
     }
 
     /// <summary>
@@ -81,14 +77,19 @@ public sealed class AltairMachine
     public S100PanelLights Lights => FrontPanel.Lights(Processor);
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        .. Bus.Disk?.Drives ?? [],
+        .. Bus.Cassette is { } cassette ? (IDevice[])[cassette] : [],
+        .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
+    ];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
     ///  RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
-    ///  contents, and a stopped CPU stays stopped.
+    ///  contents, the 88-DCDD its selected drive, and a stopped CPU stays stopped.
     /// </summary>
     public void Reset()
     {
@@ -97,7 +98,7 @@ public sealed class AltairMachine
     }
 
     /// <summary>
-    ///  CLR, as the front panel's switch: the interface boards reset, and the CPU does not.
+    ///  CLR, as the front panel's switch: the interface boards that take it reset, and the CPU does not.
     /// </summary>
     public void ExternalClear() => Bus.ExternalClear();
 
@@ -110,6 +111,12 @@ public sealed class AltairMachine
 
     private void CompleteCycle()
     {
+        // The 88-DCDD's request is cleared by the acknowledge; the serial boards' last until their registers are read.
+        if (Bus.Disk is { Interrupt: true } disk && Processor.LastCycle.Operation == BusOperation.InterruptAcknowledge)
+        {
+            disk.AcknowledgeInterrupt();
+        }
+
         Bus.Tick();
         UpdateSignals();
         if (Bus.FrontPanel.IsActive) { Bus.FrontPanel.Tick(Processor); }

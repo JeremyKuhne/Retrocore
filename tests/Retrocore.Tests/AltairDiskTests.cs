@@ -17,7 +17,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Altair's 88-DCDD floppy controller and FD-400 drives: the status, sector position and data ports at the cycles
-///  the FDC+ firmware gives, stepping and head loading, reading and writing sectors; the disk images; the DBL and MBL
+///  MITS's timing and schematics give, stepping and head loading, reading and writing sectors; the disk images; the DBL and MBL
 ///  PROMs from their SDK sources; and CP/M 2.2, Disk BASIC and Altair DOS booting through DBL.
 /// </summary>
 /// <remarks>
@@ -265,11 +265,11 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  A loaded head settles after 50 ms, and the sector position then shows from the next sector's start: Sector
-    ///  True for its first 32 µs, then the sector number alone.
+    ///  A loaded head settles after 50 ms, and the sector position then waits for the index: it shows from the first
+    ///  sector 0 to begin with the head settled, Sector True for its first 30 µs, then the sector number alone.
     /// </summary>
     [TestMethod]
-    public void HeadLoadsAndTheSectorPositionFollowsTheDisk()
+    public void TheSectorPositionWaitsForTheIndexAfterASelect()
     {
         AltairMachine machine = Machine();
         machine.Bus.Out(Status, 0);
@@ -280,13 +280,124 @@ public sealed class AltairDiskTests
         RunTo(machine, loaded + AltairDiskTiming.HeadLoadCycles);
         (machine.Bus.In(Status) & 0x04).Should().Be(0, "the head has settled");
 
-        ulong next = NextSector(machine.Processor.CycleCount);
-        machine.Bus.In(Sector).Should().Be(0xFF, "the position shows only from a sector that began with the head settled");
-        RunTo(machine, next);
-        int sector = (int)(next / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
-        machine.Bus.In(Sector).Should().Be((byte)(0xC0 | (sector << 1)), "Sector True is low");
-        RunTo(machine, next + AltairDiskTiming.SectorTrueCycles);
-        machine.Bus.In(Sector).Should().Be((byte)(0xC1 | (sector << 1)));
+        ulong index = NextRevolution(machine.Processor.CycleCount);
+        RunTo(machine, index - 1);
+        machine.Bus.In(Sector).Should().Be(0xFF, "sector 0 has not begun with the head settled");
+        RunTo(machine, index);
+        machine.Bus.In(Sector).Should().Be(0xC0, "Sector True is low, in sector 0");
+        RunTo(machine, index + AltairDiskTiming.SectorTrueCycles);
+        machine.Bus.In(Sector).Should().Be(0xC1);
+        RunTo(machine, index + (5 * AltairDiskTiming.SectorCycles));
+        machine.Bus.In(Sector).Should().Be(0xC0 | (5 << 1));
+    }
+
+    /// <summary>
+    ///  With the index verified, the position follows the head's status alone: it goes while a step or a load settles
+    ///  and comes back mid-sector. Selecting the same drive again changes nothing. Selecting another in its place
+    ///  only disables the controller, and one selected after that waits for the index again.
+    /// </summary>
+    [TestMethod]
+    public void TheSectorPositionFollowsTheHeadOnceTheIndexIsVerified()
+    {
+        AltairMachine machine = LoadedOnTrack0();
+        Drives(machine)[1].Insert(Disk(), "other.dsk", AltairDiskCodec.Name);
+        machine.Bus.Out(Status, 0);
+        machine.Bus.In(Sector).Should().NotBe(0xFF, "the drive was selected already");
+
+        ulong stepped = NextSector(machine.Processor.CycleCount) + 3_000;
+        RunTo(machine, stepped);
+        machine.Bus.Out(Control, 0x01);
+        machine.Bus.In(Sector).Should().Be(0xFF);
+        RunTo(machine, stepped + AltairDiskTiming.HeadLoadCycles - 1);
+        machine.Bus.In(Sector).Should().Be(0xFF);
+        RunTo(machine, stepped + AltairDiskTiming.HeadLoadCycles);
+        machine.Bus.In(Sector).Should().Be(Position(machine), "the head has settled, in mid-sector");
+
+        machine.Bus.Out(Control, 0x08);
+        machine.Bus.In(Sector).Should().Be(0xFF, "the head is unloaded");
+        machine.Bus.Out(Control, 0x04);
+        RunTo(machine, machine.Processor.CycleCount + AltairDiskTiming.HeadLoadCycles);
+        machine.Bus.In(Sector).Should().Be(Position(machine));
+
+        machine.Bus.Out(Status, 1);
+        Drives(machine)[0].HeadLoaded.Should().BeFalse("selecting another drive unloads the head");
+        machine.Bus.In(Status).Should().Be(0xFF, "the first drive's letting go disables the controller");
+        machine.Bus.Out(Status, 1);
+        machine.Bus.In(Status).Should().NotBe(0xFF, "with none selected, the drive is");
+        machine.Bus.Out(Control, 0x04);
+        ulong settled = machine.Processor.CycleCount + AltairDiskTiming.HeadLoadCycles;
+        RunTo(machine, NextRevolution(settled) - 1);
+        machine.Bus.In(Sector).Should().Be(0xFF, "the index has not been verified since the select");
+        RunTo(machine, NextRevolution(settled));
+        machine.Bus.In(Sector).Should().Be(0xC0);
+    }
+
+    /// <summary>
+    ///  With its interrupts enabled the controller requests one as each sector starts, whether or not the head is
+    ///  loaded, until the 8080 acknowledges an interrupt; disabling them, or deselecting the drive, clears a request.
+    /// </summary>
+    [TestMethod]
+    public void SectorsInterruptWhenEnabled()
+    {
+        AltairMachine machine = Machine();
+        AltairDiskController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
+
+        // LXI SP,$2000, then EI / HLT / JMP $0003.
+        byte[] program = [0x31, 0x00, 0x20, 0xFB, 0x76, 0xC3, 0x03, 0x00];
+
+        // LXI H,$1000 / INR M / RET
+        byte[] handler = [0x21, 0x00, 0x10, 0x34, 0xC9];
+        Put(0, program);
+        Put(0x38, handler);
+
+        machine.Bus.Out(Status, 0);
+        ulong start = NextSector(machine.Processor.CycleCount);
+        RunTo(machine, start + 100);
+        disk.Interrupt.Should().BeFalse("they are not enabled");
+        machine.Bus.Out(Control, 0x10);
+        RunTo(machine, start + AltairDiskTiming.SectorCycles - 1);
+        disk.Interrupt.Should().BeFalse("enabling them requests nothing for a sector that has begun");
+        RunTo(machine, start + AltairDiskTiming.SectorCycles);
+        disk.Interrupt.Should().BeTrue();
+        RunTo(machine, start + AltairDiskTiming.SectorCycles + 200);
+        disk.Interrupt.Should().BeFalse("the acknowledge cleared it");
+        machine.Bus.Peek(0x1000).Should().Be(1);
+        RunTo(machine, start + (4 * AltairDiskTiming.SectorCycles) + 200);
+        machine.Bus.Peek(0x1000).Should().Be(4, "one a sector");
+
+        I8080Registers registers = machine.Processor.Registers;
+        registers.InterruptEnable = false;
+        machine.Processor.Registers = registers;
+        RunTo(machine, start + (5 * AltairDiskTiming.SectorCycles));
+        disk.Interrupt.Should().BeTrue();
+        machine.Bus.Out(Control, 0x20);
+        disk.Interrupt.Should().BeFalse("disabling them clears the request");
+        machine.Bus.Out(Control, 0x10);
+        RunTo(machine, start + (6 * AltairDiskTiming.SectorCycles));
+        disk.Interrupt.Should().BeTrue();
+        machine.Bus.Out(Status, 0x80);
+        disk.Interrupt.Should().BeFalse("deselecting clears it too");
+        RunTo(machine, start + (7 * AltairDiskTiming.SectorCycles));
+        disk.Interrupt.Should().BeFalse();
+
+        void Put(ushort address, byte[] bytes)
+        {
+            foreach (byte value in bytes) { machine.Bus.Write(address++, value); }
+        }
+    }
+
+    /// <summary>
+    ///  RESET and CLR leave the controller alone, as only the bus's power-on clear resets it.
+    /// </summary>
+    [TestMethod]
+    public void ResetLeavesTheDriveSelected()
+    {
+        AltairMachine machine = LoadedOnTrack0();
+        machine.Reset();
+        machine.ExternalClear();
+        machine.Bus.Disk?.Selected.Should().BeSameAs(Drives(machine)[0]);
+        Drives(machine)[0].HeadLoaded.Should().BeTrue();
+        machine.Bus.In(Sector).Should().NotBe(0xFF);
     }
 
     /// <summary>
@@ -322,10 +433,41 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  A sector's bytes come one a byte time from 452 µs into it, each asserting NRDA, which reading the data port
+    ///  A step late in an earlier step's settling does not end that step's hold-off, so the step's own window opens
+    ///  only once both allow it, and a head loaded in a step's first hold-off settles with the step.
+    /// </summary>
+    [TestMethod]
+    public void AStepKeepsAnEarlierStepsHoldOff()
+    {
+        AltairMachine machine = Machine();
+        machine.Bus.Out(Status, 0);
+        ulong first = machine.Processor.CycleCount;
+        machine.Bus.Out(Control, 0x01);
+        RunTo(machine, first + AltairDiskTiming.StepCycles - 1);
+        machine.Bus.Out(Control, 0x04);
+        RunTo(machine, first + AltairDiskTiming.HeadLoadCycles - 1);
+        (machine.Bus.In(Status) & 0x04).Should().Be(0x04);
+        RunTo(machine, first + AltairDiskTiming.HeadLoadCycles);
+        (machine.Bus.In(Status) & 0x04).Should().Be(0, "the load did not start the settling again");
+
+        ulong second = machine.Processor.CycleCount;
+        machine.Bus.Out(Control, 0x01);
+        ulong third = second + 30_000;
+        RunTo(machine, third);
+        machine.Bus.Out(Control, 0x01);
+        RunTo(machine, third + AltairDiskTiming.StepCycles);
+        (machine.Bus.In(Status) & 0x02).Should().Be(0x02, "the second step is still settling");
+        RunTo(machine, second + AltairDiskTiming.StepCycles + AltairDiskTiming.StepWindowCycles + AltairDiskTiming.SettleStepCycles);
+        (machine.Bus.In(Status) & 0x02).Should().Be(0x02, "and then the third is");
+        RunTo(machine, third + AltairDiskTiming.StepCycles + AltairDiskTiming.StepWindowCycles + AltairDiskTiming.SettleStepCycles);
+        (machine.Bus.In(Status) & 0x02).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A sector's bytes come one a byte time from 449 µs into it, each asserting NRDA, which reading the data port
     ///  clears, and each holding the port until the next replaces it, as MITS's two-bytes-a-pass loop, which reads
-    ///  the second without waiting for NRDA, relies on; a read a byte time late misses one. After the last, the port
-    ///  keeps it.
+    ///  the second without waiting for NRDA, relies on; a read a byte time late misses one. Zeros follow the 137 until
+    ///  the next sector starts, which clears NRDA.
     /// </summary>
     [TestMethod]
     public void BytesComeOneAByteTime()
@@ -353,12 +495,19 @@ public sealed class AltairDiskTests
         RunTo(machine, fourth + AltairDiskTiming.ByteCycles);
         machine.Bus.In(Data).Should().Be(expected[4], "the fifth has replaced it");
 
-        // The last byte, then nothing more until the next sector.
-        RunTo(machine, start + AltairDiskTiming.FirstByteCycles + (136 * AltairDiskTiming.ByteCycles));
+        // The last byte, then zeros until the next sector starts.
+        ulong last = start + AltairDiskTiming.FirstByteCycles + (136 * AltairDiskTiming.ByteCycles);
+        RunTo(machine, last);
         machine.Bus.In(Data).Should().Be(expected[136]);
-        RunTo(machine, start + AltairDiskTiming.EndOfSectorCycles);
-        (machine.Bus.In(Status) & 0x80).Should().Be(0x80, "the sector has ended");
-        machine.Bus.In(Data).Should().Be(expected[136], "the port keeps the last byte");
+        (machine.Bus.In(Status) & 0x80).Should().Be(0x80);
+        RunTo(machine, last + AltairDiskTiming.ByteCycles);
+        (machine.Bus.In(Status) & 0x80).Should().Be(0, "a zero has come from after the sector's bytes");
+        machine.Bus.In(Data).Should().Be(0);
+        RunTo(machine, start + AltairDiskTiming.SectorCycles - 1);
+        (machine.Bus.In(Status) & 0x80).Should().Be(0, "a zero waits");
+        RunTo(machine, start + AltairDiskTiming.SectorCycles);
+        (machine.Bus.In(Status) & 0x80).Should().Be(0x80, "the next sector has started");
+        machine.Bus.In(Data).Should().Be(0, "the port keeps the last byte");
     }
 
     /// <summary>
@@ -407,7 +556,7 @@ public sealed class AltairDiskTests
 
     /// <summary>
     ///  The data register holds the last byte to arrive whether or not anything reads it: before a sector's first byte
-    ///  it still has the last of the sector before, and a peek at the port changes nothing.
+    ///  it still has the zero that ended the sector before, and a peek at the port changes nothing.
     /// </summary>
     [TestMethod]
     public void TheDataRegisterFollowsTheDiskAlone()
@@ -420,12 +569,15 @@ public sealed class AltairDiskTests
         RunTo(machine, start + AltairDiskTiming.FirstByteCycles + (60 * AltairDiskTiming.ByteCycles));
         machine.Bus.PeekPort((byte)Data).Should().Be(SectorBytes(0, sector)[60], "a peek sees the byte arriving");
         RunTo(machine, start + AltairDiskTiming.SectorCycles + 100);
-        machine.Bus.PeekPort((byte)Data).Should().Be(SectorBytes(0, sector)[136], "the last of the sector before");
-        machine.Bus.In(Data).Should().Be(SectorBytes(0, sector)[136], "the peeks changed nothing");
+        machine.Bus.PeekPort((byte)Data).Should().Be(0, "the zeros after the sector before");
+        machine.Bus.In(Data).Should().Be(0, "the peeks changed nothing");
 
+        ulong next = start + AltairDiskTiming.SectorCycles;
+        byte tenth = SectorBytes(0, (sector + 1) % AltairDisk.SectorsPerTrack)[10];
+        RunTo(machine, next + AltairDiskTiming.FirstByteCycles + (10 * AltairDiskTiming.ByteCycles));
         machine.Bus.Out(Control, 0x08);
-        RunTo(machine, start + (2 * AltairDiskTiming.SectorCycles) + AltairDiskTiming.FirstByteCycles);
-        machine.Bus.In(Data).Should().Be(SectorBytes(0, sector)[136], "an unloaded head keeps the byte it had");
+        RunTo(machine, next + AltairDiskTiming.SectorCycles + AltairDiskTiming.FirstByteCycles);
+        machine.Bus.In(Data).Should().Be(tenth, "an unloaded head keeps the byte it had");
     }
 
     /// <summary>
@@ -439,9 +591,9 @@ public sealed class AltairDiskTests
         ulong start = NextSector(machine.Processor.CycleCount);
         int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
         int before = (sector + AltairDisk.SectorsPerTrack - 1) % AltairDisk.SectorsPerTrack;
-        byte held = SectorBytes(0, before)[136];
+        const byte Held = 0;
         RunTo(machine, start + 100);
-        machine.Bus.PeekPort((byte)Data).Should().Be(held);
+        machine.Bus.PeekPort((byte)Data).Should().Be(Held);
 
         AltairDisk other = Disk();
         byte[] marked = new byte[AltairDisk.SectorBytes];
@@ -454,10 +606,10 @@ public sealed class AltairDiskTests
         Drives(machine)[0].Insert(other, "other.dsk", AltairDiskCodec.Name);
         machine.Bus.Out(Status, 0);
         machine.Bus.Out(Control, 0x04);
-        machine.Bus.PeekPort((byte)Data).Should().Be(held, "nothing has been assembled from the new disk");
+        machine.Bus.PeekPort((byte)Data).Should().Be(Held, "nothing has been assembled from the new disk");
         (machine.Bus.In(Status) & 0x80).Should().Be(0x80);
         machine.Bus.Out(Control, 0x01);
-        machine.Bus.PeekPort((byte)Data).Should().Be(held, "nor from the track it stepped to");
+        machine.Bus.PeekPort((byte)Data).Should().Be(Held, "nor from the track it stepped to");
         machine.Bus.Out(Control, 0x02);
         RunTo(machine, start + AltairDiskTiming.FirstByteCycles);
         (machine.Bus.In(Status) & 0x80).Should().Be(0, "a byte has come");
@@ -546,14 +698,14 @@ public sealed class AltairDiskTests
         machine.Bus.In(Data).Should().Be(SectorBytes(0, sector)[5]);
         (machine.Bus.In(Status) & 0x80).Should().Be(0x80, "reading it clears NRDA");
 
-        // Unread, it waits until its sector ends.
+        // Unread, it waits until the next sector starts.
         ulong next = start + AltairDiskTiming.SectorCycles;
         RunTo(machine, next + AltairDiskTiming.FirstByteCycles + (5 * AltairDiskTiming.ByteCycles) + 10);
         machine.Bus.Out(Control, 0x08);
-        RunTo(machine, next + AltairDiskTiming.EndOfSectorCycles - 1);
+        RunTo(machine, next + AltairDiskTiming.SectorCycles - 1);
         (machine.Bus.In(Status) & 0x80).Should().Be(0, "it waits to the sector's end");
-        RunTo(machine, next + AltairDiskTiming.EndOfSectorCycles);
-        (machine.Bus.In(Status) & 0x80).Should().Be(0x80, "the sector's end clears NRDA");
+        RunTo(machine, next + AltairDiskTiming.SectorCycles);
+        (machine.Bus.In(Status) & 0x80).Should().Be(0x80, "the next sector's start clears NRDA");
     }
 
     /// <summary>
@@ -585,9 +737,9 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  A write enable in a sector's first 212 µs writes it: ENWD asks for each byte a byte time apart from 388 µs, and
-    ///  the 137 bytes taken become the sector, the disk changed, and head movement waits for the trim erase to end in
-    ///  the next sector. One given later in the sector is forgotten, and one after the sector's end writes the next.
+    ///  A write runs to the next sector's start: ENWD asks for each byte a byte time apart, at times that run from
+    ///  the write enable, but not in the sector's first 389 µs; the 137 bytes taken become the sector, and the disk is
+    ///  changed. Head movement waits for the trim erase, 475 µs into the next sector.
     /// </summary>
     [TestMethod]
     public void WritingTakesAByteEachHandshake()
@@ -599,66 +751,118 @@ public sealed class AltairDiskTests
         int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
         RunTo(machine, start + 100);
         machine.Bus.Out(Control, 0x80);
-        (machine.Bus.In(Status) & 0x01).Should().Be(0x01, "ENWD waits for the write clear time");
         (machine.Bus.In(Status) & 0x02).Should().Be(0x02, "no step while writing");
 
         byte[] written = new byte[AltairDisk.SectorBytes];
         for (int index = 0; index < written.Length; index++) { written[index] = (byte)(0x80 ^ (index * 3)); }
+
+        // From an enable 100 cycles in, byte times end 235 cycles in and every 64 after, so 811 is the first past 778.
+        ulong first = start + 811;
+        RunTo(machine, first - 1);
+        (machine.Bus.In(Status) & 0x01).Should().Be(0x01, "ENWD waits for the write clear time");
         for (int index = 0; index < written.Length; index++)
         {
-            ulong handshake = start + AltairDiskTiming.WriteClearCycles + ((ulong)index * AltairDiskTiming.ByteCycles);
+            // The byte is taken 56 cycles after ENWD asks for it, so one sent just before that is in time.
+            ulong handshake = first + ((ulong)index * AltairDiskTiming.ByteCycles);
             RunTo(machine, handshake);
             (machine.Bus.In(Status) & 0x01).Should().Be(0, "ENWD asks for byte {0}", index);
+            if (index % 2 == 0) { RunTo(machine, handshake + 55); }
             machine.Bus.Out(Data, written[index]);
             (machine.Bus.In(Status) & 0x01).Should().Be(0x01, "writing the port clears ENWD");
         }
 
-        RunTo(machine, start + AltairDiskTiming.EndOfSectorCycles + AltairDiskTiming.ByteCycles);
+        RunTo(machine, first + (137 * AltairDiskTiming.ByteCycles));
+        machine.Bus.Out(Data, 0);
+        ulong end = start + AltairDiskTiming.SectorCycles;
+        RunTo(machine, end - 1);
+        (machine.Bus.In(Status) & 0x01).Should().Be(0, "ENWD goes on asking to the sector's end");
+        machine.Bus.Disk?.Writing.Should().BeTrue();
+        RunTo(machine, end);
+        machine.Bus.Disk?.Writing.Should().BeFalse("the next sector's start ends the write");
+        (machine.Bus.In(Status) & 0x01).Should().Be(0x01);
         byte[] read = new byte[AltairDisk.SectorBytes];
         disk.ReadSector(0, sector, read);
         read.Should().Equal(written);
         disk.IsDirty.Should().BeTrue();
         disk.Version.Should().BeGreaterThan(version);
+        RunTo(machine, end + AltairDiskTiming.TrimEraseCycles - 1);
         (machine.Bus.In(Status) & 0x02).Should().Be(0x02, "the trim erase holds off a step");
-        ulong trimmed = start + AltairDiskTiming.SectorCycles + AltairDiskTiming.TrimEraseCycles;
-        RunTo(machine, trimmed - 1);
-        (machine.Bus.In(Status) & 0x02).Should().Be(0x02, "until 452 µs into the next sector");
-        RunTo(machine, trimmed);
+        RunTo(machine, end + AltairDiskTiming.TrimEraseCycles);
         (machine.Bus.In(Status) & 0x02).Should().Be(0);
-
-        // Later than 212 µs into a sector, a write enable is forgotten when the sector ends.
-        ulong late = NextSector(machine.Processor.CycleCount) + 600;
-        int lateSector = (int)(late / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
-        RunTo(machine, late);
-        machine.Bus.Out(Control, 0x80);
-        machine.Bus.Out(Data, 0x81);
-        RunTo(machine, late + (2 * AltairDiskTiming.SectorCycles));
-        for (int next = 0; next < 3; next++)
-        {
-            int unwritten = (lateSector + next) % AltairDisk.SectorsPerTrack;
-            disk.ReadSector(0, unwritten, read);
-            read.Should().Equal(SectorBytes(0, unwritten), "sector {0} is untouched", unwritten);
-        }
-
-        // After the sector's end, a write enable writes the next sector.
-        ulong after = NextSector(machine.Processor.CycleCount) + AltairDiskTiming.EndOfSectorCycles + 50;
-        int afterSector = (int)((after / AltairDiskTiming.SectorCycles) + 1) % AltairDisk.SectorsPerTrack;
-        RunTo(machine, after);
-        machine.Bus.Out(Control, 0x80);
-        machine.Bus.Out(Data, 0x81);
-        RunTo(machine, after + AltairDiskTiming.SectorCycles + AltairDiskTiming.ByteCycles);
-        disk.ReadSector(0, afterSector, read);
-        read.Should().AllBeEquivalentTo((byte)0x81, "the next sector took the port's byte at every handshake");
     }
 
     /// <summary>
-    ///  Unloading the head during a write shows in the status at once, and the write still ends with its sector.
+    ///  The write circuit takes nothing until the 8080 sends a byte, so a write enabled with none sent blanks its
+    ///  sector; and once one is sent it is taken again at every byte time.
     /// </summary>
     [TestMethod]
-    public void UnloadingDuringAWriteShowsAtOnce()
+    public void AWriteWithNoByteSentBlanksItsSector()
     {
         AltairMachine machine = LoadedOnTrack0();
         AltairDisk disk = Drives(machine)[0].Disk ?? throw new InvalidOperationException("The disk is missing.");
+        machine.Bus.Out(Data, 0x81);
+        ulong start = NextSector(machine.Processor.CycleCount);
+        int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
+        RunTo(machine, start + 50);
+        machine.Bus.Out(Control, 0x80);
+        RunTo(machine, start + AltairDiskTiming.SectorCycles + 50);
+        machine.Bus.Out(Control, 0x80);
+        RunTo(machine, start + AltairDiskTiming.SectorCycles + 900);
+        machine.Bus.Out(Data, 0x91);
+        RunTo(machine, start + (2 * AltairDiskTiming.SectorCycles));
+
+        byte[] read = new byte[AltairDisk.SectorBytes];
+        disk.ReadSector(0, sector, read);
+        read.Should().AllBeEquivalentTo((byte)0, "the byte sent before the write enable is not taken");
+        disk.ReadSector(0, (sector + 1) % AltairDisk.SectorsPerTrack, read);
+        read.Should().AllBeEquivalentTo((byte)0x91);
+    }
+
+    /// <summary>
+    ///  A write enabled in the middle of a sector writes from there to its end, over the bytes that pass; one enabled
+    ///  under 200 µs before the sector's end has no trim erase.
+    /// </summary>
+    [TestMethod]
+    public void AWriteEnabledMidSectorKeepsTheBytesBeforeIt()
+    {
+        AltairMachine machine = LoadedOnTrack0();
+        AltairDisk disk = Drives(machine)[0].Disk ?? throw new InvalidOperationException("The disk is missing.");
+        ulong start = NextSector(machine.Processor.CycleCount);
+        int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
+
+        // Enabled as byte 40 begins, the write takes its first byte 127 cycles later, just before byte 42 begins.
+        RunTo(machine, start + AltairDiskTiming.DataCycles + (40 * AltairDiskTiming.ByteCycles));
+        machine.Bus.Out(Control, 0x80);
+        machine.Bus.Out(Data, 0x55);
+        RunTo(machine, start + AltairDiskTiming.SectorCycles);
+        byte[] expected = SectorBytes(0, sector);
+        expected.AsSpan(40).Fill(0x55);
+        expected.AsSpan(40, 2).Clear();
+        byte[] read = new byte[AltairDisk.SectorBytes];
+        disk.ReadSector(0, sector, read);
+        read.Should().Equal(expected);
+
+        ulong end = start + (2 * AltairDiskTiming.SectorCycles);
+        RunTo(machine, end - AltairDiskTiming.TrimEraseStartCycles + 1);
+        machine.Bus.Out(Control, 0x80);
+        (machine.Bus.In(Status) & 0x02).Should().Be(0x02);
+        RunTo(machine, end);
+        (machine.Bus.In(Status) & 0x02).Should().Be(0, "the trim erase had not started");
+        disk.ReadSector(0, (sector + 1) % AltairDisk.SectorsPerTrack, read);
+        read.Should().Equal(SectorBytes(0, (sector + 1) % AltairDisk.SectorsPerTrack), "its bytes had all passed");
+    }
+
+    /// <summary>
+    ///  Unloading the head during a write shows in the status at once, while the write goes on to its sector's end and
+    ///  the head stays down until the trim erase after it ends; deselecting the drive ends both at once, keeping the
+    ///  sector's bytes the write had not reached.
+    /// </summary>
+    [TestMethod]
+    public void AnUnloadWaitsForTheWriteAndItsTrimErase()
+    {
+        AltairMachine machine = LoadedOnTrack0();
+        AltairDiskDrive drive = Drives(machine)[0];
+        AltairDisk disk = drive.Disk ?? throw new InvalidOperationException("The disk is missing.");
         ulong start = NextSector(machine.Processor.CycleCount);
         int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
         RunTo(machine, start + 100);
@@ -666,13 +870,30 @@ public sealed class AltairDiskTests
         machine.Bus.Out(Data, 0x42);
         RunTo(machine, start + 1_000);
         machine.Bus.Out(Control, 0x08);
-        (machine.Bus.In(Status) & 0x04).Should().Be(0x04, "the head is not loaded");
+        (machine.Bus.In(Status) & 0x04).Should().Be(0x04, "the head's status is false");
         machine.Bus.In(Sector).Should().Be(0xFF);
-        Drives(machine)[0].HeadLoaded.Should().BeFalse();
-        RunTo(machine, start + AltairDiskTiming.EndOfSectorCycles + AltairDiskTiming.ByteCycles);
+        drive.HeadLoaded.Should().BeTrue("the write keeps the head down");
+        ulong end = start + AltairDiskTiming.SectorCycles;
+        RunTo(machine, end + AltairDiskTiming.TrimEraseCycles - 1);
+        drive.HeadLoaded.Should().BeTrue("and so does its trim erase");
+        RunTo(machine, end + AltairDiskTiming.TrimEraseCycles);
+        drive.HeadLoaded.Should().BeFalse();
         byte[] read = new byte[AltairDisk.SectorBytes];
         disk.ReadSector(0, sector, read);
         read.Should().AllBeEquivalentTo((byte)0x42, "the write went on to the sector's end");
+
+        ulong cut = NextSector(machine.Processor.CycleCount);
+        int cutSector = (int)(cut / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
+        RunTo(machine, cut + 100);
+        machine.Bus.Out(Control, 0x84);
+        machine.Bus.Out(Data, 0x24);
+        RunTo(machine, cut + AltairDiskTiming.DataCycles + (20 * AltairDiskTiming.ByteCycles));
+        machine.Bus.Out(Status, 0x80);
+        drive.HeadLoaded.Should().BeFalse("deselecting drops the head at once");
+        byte[] expected = SectorBytes(0, cutSector);
+        expected.AsSpan(0, 20).Fill(0x24);
+        disk.ReadSector(0, cutSector, read);
+        read.Should().Equal(expected);
     }
 
     /// <summary>
@@ -799,13 +1020,13 @@ public sealed class AltairDiskTests
     private static IReadOnlyList<AltairDiskDrive> Drives(AltairMachine machine) =>
         (machine.Bus.Disk ?? throw new InvalidOperationException("The 88-DCDD is missing.")).Drives;
 
-    // Drive 0 selected, on track 0, its head loaded and settled.
+    // Drive 0 selected, on track 0, its head loaded and settled, and the index verified.
     private static AltairMachine LoadedOnTrack0(AltairDisk? disk = null)
     {
         AltairMachine machine = Machine(disk);
         machine.Bus.Out(Status, 0);
         machine.Bus.Out(Control, 0x04);
-        RunTo(machine, machine.Processor.CycleCount + AltairDiskTiming.HeadLoadCycles);
+        RunTo(machine, NextRevolution(machine.Processor.CycleCount + AltairDiskTiming.HeadLoadCycles));
         return machine;
     }
 
@@ -840,6 +1061,13 @@ public sealed class AltairDiskTests
     private static ulong NextSector(ulong cycle) =>
         ((cycle / AltairDiskTiming.SectorCycles) + 1) * AltairDiskTiming.SectorCycles;
 
+    private static ulong NextRevolution(ulong cycle) =>
+        ((cycle / AltairDiskTiming.RevolutionCycles) + 1) * AltairDiskTiming.RevolutionCycles;
+
+    // What the sector position reads now, past Sector True.
+    private static byte Position(AltairMachine machine) =>
+        (byte)(0xC1 | ((int)(machine.Processor.CycleCount / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack) << 1));
+
     private static void RunTo(AltairMachine machine, ulong cycle)
     {
         ulong now = machine.Processor.CycleCount;
@@ -861,12 +1089,14 @@ public sealed class AltairDiskTests
     /// </summary>
     /// <param name="bytes">The disk's image.</param>
     /// <param name="image">Its label.</param>
+    /// <param name="linePrinter">Whether the machine has the 88-C700 printer interface.</param>
     /// <returns>The machine, four seconds on.</returns>
-    internal static AltairMachine Booted(byte[] bytes, string image)
+    internal static AltairMachine Booted(byte[] bytes, string image, bool linePrinter = false)
     {
         AssemblyResult dbl = AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource));
         AltairRoms roms = new() { Dbl = dbl.Sections[0].Bytes.ToArray() };
-        AltairMachine machine = new(new AltairConfiguration { DiskDrives = 4, UpperCase = true }, roms);
+        AltairConfiguration configuration = new() { DiskDrives = 4, LinePrinter = linePrinter, UpperCase = true };
+        AltairMachine machine = new(configuration, roms);
         Drives(machine)[0].Insert(AltairDisk.Load(bytes), image, AltairDiskCodec.Name);
         I8080Registers registers = machine.Processor.Registers;
         registers.PC = AltairBus.DblAddress;

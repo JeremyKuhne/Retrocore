@@ -130,7 +130,7 @@ public sealed class DebugTargetServicesTests
         JsonObject state = target.DisplayState(running: true);
         string[] machineKeys = ["machine", "model", "cycles"];
         string[] displayKeys = ["columns", "rows", "scanline", "columnClock", "video", "screen", "screens"];
-        string[] deviceKeys = ["disk", "mockingboard", "mouse", "fastDisk"];
+        string[] deviceKeys = ["disk", "mockingboard", "mouse", "koalaPad", "fastDisk"];
         string[] keys = [.. machineKeys, .. displayKeys, .. deviceKeys, "sound", "displays", "running"];
         state.Select(pair => pair.Key).Should().Equal(keys);
         ((IDebugTarget)target).MainDisplay.State().Select(pair => pair.Key).Should().Equal(displayKeys);

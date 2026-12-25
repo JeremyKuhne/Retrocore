@@ -53,8 +53,10 @@ public class ProFileMediaTests
 
         // One that is not whole groups is rounded up to them.
         NewImage.Create(kind, ".dc42", kilobytes: 5001).Should().HaveCount(Header + (5008 * 2 * 532));
-        ImageFormatter.Kinds(raw, ".image").Should().BeEmpty("no other system's disk has the tags");
-        ImageFormatter.Kinds(copy, ".dc42").Should().BeEmpty();
+
+        // Only the Lisa's own disk has the tags.
+        ImageFormatter.Kinds(raw, ".image").Should().ContainSingle().Which.Id.Should().Be("lisa-hd");
+        ImageFormatter.Kinds(copy, ".dc42").Should().ContainSingle().Which.Id.Should().Be("lisa-hd");
     }
 
     /// <summary>

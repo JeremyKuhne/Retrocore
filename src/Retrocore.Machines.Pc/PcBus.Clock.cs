@@ -231,17 +231,24 @@ public sealed partial class PcBus
     private void ClockTimer()
     {
         _timerPhase = 0;
-        for (int counter = 0; counter < Pit8253.CounterCount; counter++) { Timer.Clock(counter); }
-        if (_timerWrite >= 0) { WriteTimer(); }
-        Interrupts.SetRequest(0, Timer.Output(0));
+        bool sample = Timer.Clock();
+        if (_timerWrite >= 0)
+        {
+            WriteTimer();
+            sample = true;
+        }
 
-        // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
-        bool refresh = Timer.Output(1);
-        if (refresh && !_refreshOutput) { _refreshRequest = true; }
-        _refreshOutput = refresh;
-        Dma.SetRequest(0, _refreshRequest);
+        if (sample)
+        {
+            Interrupts.SetRequest(0, Timer.Output(0));
 
-        Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);
+            // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
+            bool refresh = Timer.Output(1);
+            if (refresh && !_refreshOutput) { _refreshRequest = true; }
+            _refreshOutput = refresh;
+            Dma.SetRequest(0, _refreshRequest);
+            Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);
+        }
 
         Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);

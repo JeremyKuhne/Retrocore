@@ -240,7 +240,6 @@ KeyBufferOut = $F3FA
 Baud1200 = $F3FC
 
 ;; The same for 2400 baud.
-;; Also: CS240 (MSXTDB)
 Baud2400 = $F401
 
 ;; The lengths of a 0's low and high halves at the speed in use.
@@ -302,7 +301,6 @@ ValCharacter = $F41B
 CurrentLine = $F41C
 
 ;; A colon before <CrunchBuffer>, for a direct statement's start.
-;; Also: KBFMIN (MSXTDB)
 CrunchBufferColon = $F41E
 
 ;; The line typed, with its words as tokens.
@@ -806,7 +804,7 @@ PlaySavedStack = $FB36
 PlayVoice = $FB38
 
 ;; A voice's volume during a rest.
-;; Also: SAVVOL (MSXTDB)
+;; Also: SAVVOL (MSX2TH)
 PlaySavedVolume = $FB39
 
 ;; The characters left in a macro string.
@@ -955,7 +953,7 @@ IntervalLength = $FCA0
 IntervalCount = $FCA2
 
 ;; The shortest time of a 0's half cycle read from tape.
-;; Also: LOWLIM (MSXTDB)
+;; Also: LOWLIM (MSX2TH)
 CassetteThreshold = $FCA4
 
 ;; The time in which a bit's half cycles are counted.
@@ -1130,7 +1128,7 @@ HookKeyDown = $FDCC
 HookKeyEasy = $FDD1
 
 ;; Called by the non-maskable interrupt.
-;; Also: H_NMI (MSXTDB)
+;; Also: H_NMI (MSX2TH)
 HookNmi = $FDD6
 
 ;; Called before a program line is typed.

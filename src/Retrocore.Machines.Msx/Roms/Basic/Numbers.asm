@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; Numbers as text: reading them, and writing them in every format.
+
 ;; Reads the number at HL into the <Accumulator>, choosing the type from the number.
 ;;
 ;; It starts as an integer while it fits, becomes single precision past 32767, at a point or at an E exponent, and

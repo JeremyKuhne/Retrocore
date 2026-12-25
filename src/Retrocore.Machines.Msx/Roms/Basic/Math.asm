@@ -1,5 +1,8 @@
 ; retrocore: style=strict
 
+; The math package: arithmetic and comparison in decimal, RND, SQR, LOG, EXP and the other functions, and copying
+; numbers.
+
 ;; Subtracts the double-precision <Argument> from the double-precision <Accumulator>.
 ;;
 ;; <Argument>'s sign is flipped and the sum taken by <AddDouble>; <Argument> is changed.
@@ -1491,7 +1494,6 @@ AtnCoefficients:
     RET Z                               ; an exponent of 0 is zero
     .byte $FE                           ; CP n: skips the next byte
 
-    ;; Also: FCOMPS (GWBAS)
     Opposite:
     CPL
 
@@ -1850,7 +1852,6 @@ AtnCoefficients:
 ;; are equal.
 ;;
 ;; In: BC/DE = the number, HL = <Accumulator>
-;; Also: FCOMP2 (GWBAS)
 .proc CompareMagnitudes
     LD A,C
     CP [HL]

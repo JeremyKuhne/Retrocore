@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; Running a program: the loop of its statements, reading its text, and the statements from FOR to READ.
+
 ;; Runs the next statement: first checks CTRL+STOP and STOP and runs the routine of an event that waits, then takes the
 ;; statement after a colon, or the next line.
 ;;

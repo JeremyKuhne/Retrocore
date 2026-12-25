@@ -213,7 +213,6 @@ FunctionKeyTexts:
 ;; Gets a byte from a queue.
 ;; In: A = the queue
 ;; Out: A = the byte; zero = set if the queue is empty
-;; Also: GETQ (MSXTDB)
 .proc GetFromQueue
     CALL GetQueue
     LD [HL],0                           ; a byte put back is taken only once
@@ -259,7 +258,6 @@ FunctionKeyTexts:
 ;; Empties a queue and gives it its place.
 ;; In: A = the queue; B = its size minus 1, a power of 2 minus 1; DE = its place
 ;; Keeps: DE
-;; Also: INITQ (MSXTDB)
 .proc InitializeQueue
     PUSH BC
     CALL FindQueue

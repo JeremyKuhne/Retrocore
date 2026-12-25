@@ -65,6 +65,11 @@ internal sealed partial class MsxDebugTarget
     /// </summary>
     internal bool FastCassette { get; set; } = true;
 
+    /// <summary>
+    ///  Gets whether the ROM is the SDK's build rather than a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public void ReadControllers() => _joysticks.ReadControllers();
 
@@ -186,14 +191,8 @@ internal sealed partial class MsxDebugTarget
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    /// <remarks>
-    ///  <para>
-    ///   The SDK has no source for the MSX's ROM.
-    ///  </para>
-    /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
+    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+        MsxSdkModules.Add(debug, directory, _machine.Bus.Bios);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
@@ -227,8 +226,10 @@ internal sealed partial class MsxDebugTarget
         new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 1.0 (32K)",
-            "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0."),
+            "BIOS and MSX BASIC 1.0 (32K)" + (SdkRoms ? ", from the SDK's source" : ""),
+            SdkRoms
+                ? "Built from the SDK's Msx.asm. Slot 0."
+                : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0."),
         new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000."),
         new(
             "cartridge",

@@ -4,14 +4,21 @@ MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8
 alike, so that a cartridge or tape runs on all of them. Retrocore's is the Spectravideo SVI-728 (1984), a plain MSX with
 64 KB, built from the schematics in its *Service and Technical Manual*.
 [`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs it, with two [disk drives](#disks) if you like. [The
-backlog](backlog/Msx.md) has what comes next: the ROM as source and more models.
+backlog](backlog/Msx.md) has what comes next: more models.
 
 ## The ROM
 
-The SVI-728 needs its 32 KB ROM, the BIOS and MSX BASIC 1.0: MAME's `svi728` set, whose file is `728bios.rom`. The
-launch looks in `romDirectory`, else `RETROCORE_MSX_ROMS`, else the cache's `msx-roms/extract`, there or in its `svi728`
-folder. The SDK has no source for it, so without the file the launch is refused. The disk drives need a second ROM,
-MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same places or an `fscf351` folder there.
+The SVI-728's 32 KB ROM is the BIOS and MSX BASIC 1.0. The SDK has its source,
+[`Msx.asm`](../src/Retrocore.Machines.Msx/Roms/Msx.asm) and what it includes, which assembles to the same bytes and is
+what the machine runs when there is no dump. The debugger shows that source, so you can step into a BIOS call or
+break in a BASIC statement's routine; [its log](conversions/Msx.md) says where the names come from.
+
+With the `roms` option `auto` (the default), a dump is used if there is one: MAME's `svi728` set, whose file is
+`728bios.rom`, in `romDirectory`, else `RETROCORE_MSX_ROMS`, else the cache's `msx-roms/extract`, there or in its
+`svi728` folder. `sdk` takes the source's build whatever dumps there are, and `dumps` refuses the launch without one.
+
+The disk drives need a second ROM, which has no source: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same
+places or an `fscf351` folder there.
 
 ## Launching
 
@@ -20,6 +27,7 @@ MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same places or an `fs
 | Option | What it does |
 | --- | --- |
 | `model` | `svi728`, the default and only one |
+| `roms` | `auto` (the default), `sdk` or `dumps`: [where the ROM comes from](#the-rom) |
 | `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz |
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
@@ -180,6 +188,9 @@ display's keys can be either.
 - **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
 
 ## How it is checked
+
+`MsxRomSourceTests` compare the source's build with the ROM: its hash, and with the dump at hand every byte. The tests that
+run the ROM take the build when there is no dump.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a

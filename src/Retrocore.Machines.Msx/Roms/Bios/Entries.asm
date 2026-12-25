@@ -1,6 +1,5 @@
 ; retrocore: style=strict
 
-; retrocore: style=strict
 ;; The MSX BIOS: the restarts and the jump table that every MSX has at the same addresses, so that a program for one
 ;; runs on all of them.
 ;;
@@ -416,102 +415,102 @@ SetMotor:
     JP ::SetMotor
 
 ;; Gets the room in a queue: <::QueueRoom>.
-;; Also: LFTQ (MSX2TH)
+;; Also: LFTQ (MSXTDB)
 QueueRoom:
     JP ::QueueRoom
 
 ;; Puts a byte in a queue: <::PutInQueue>.
-;; Also: PUTQ (MSX2TH)
+;; Also: PUTQ (MSXTDB)
 PutInQueue:
     JP ::PutInQueue
 
 ;; Moves the current pixel right: <::MoveRight>.
-;; Also: RIGHTC (MSX2TH)
+;; Also: RIGHTC (MSXTDB)
 MoveRight:
     JP ::MoveRight
 
 ;; Moves the current pixel left: <::MoveLeft>.
-;; Also: LEFTC (MSX2TH)
+;; Also: LEFTC (MSXTDB)
 MoveLeft:
     JP ::MoveLeft
 
 ;; Moves the current pixel up: <::MoveUp>.
-;; Also: UPC (MSX2TH)
+;; Also: UPC (MSXTDB)
 MoveUp:
     JP ::MoveUp
 
 ;; Moves the current pixel up unless it is at the top: <::MoveUpInside>.
-;; Also: TUPC (MSX2TH)
+;; Also: TUPC (MSXTDB)
 MoveUpInside:
     JP ::MoveUpInside
 
 ;; Moves the current pixel down: <::MoveDown>.
-;; Also: DOWNC (MSX2TH)
+;; Also: DOWNC (MSXTDB)
 MoveDown:
     JP ::MoveDown
 
 ;; Moves the current pixel down unless it is at the bottom: <::MoveDownInside>.
-;; Also: TDOWNC (MSX2TH)
+;; Also: TDOWNC (MSXTDB)
 MoveDownInside:
     JP ::MoveDownInside
 
 ;; Brings a point onto the screen: <::ClipPoint>.
-;; Also: SCALXY (MSX2TH)
+;; Also: SCALXY (MSXTDB)
 ClipPoint:
     JP ::ClipPoint
 
 ;; Makes a point the current pixel: <::SelectPixel>.
-;; Also: MAPXYC (MSX2TH)
+;; Also: MAPXYC (MSXTDB)
 SetPixelAt:
     JP ::SelectPixel
 
 ;; Gets the current pixel's address and mask: <::GetPixelPlace>.
-;; Also: FETCHC (MSX2TH)
+;; Also: FETCHC (MSXTDB)
 GetPixelPlace:
     JP ::GetPixelPlace
 
 ;; Sets the current pixel's address and mask: <::SetPixelPlace>.
-;; Also: STOREC (MSX2TH)
+;; Also: STOREC (MSXTDB)
 SetPixelPlace:
     JP ::SetPixelPlace
 
 ;; Sets the color to draw in: <::SetDrawColor>.
-;; Also: SETATR (MSX2TH)
+;; Also: SETATR (MSXTDB)
 SetDrawColor:
     JP ::SetDrawColor
 
 ;; Gets the current pixel's color: <::ReadPixel>.
-;; Also: READC (MSX2TH)
+;; Also: READC (MSXTDB)
 ReadPixel:
     JP ::ReadPixel
 
 ;; Draws the current pixel: <::SetPixel>.
-;; Also: SETC (MSX2TH)
+;; Also: SETC (MSXTDB)
 SetPixel:
     JP ::SetPixel
 
 ;; Draws a row of pixels: <::SetPixels>.
-;; Also: NSETCX (MSX2TH)
+;; Also: NSETCX (MSXTDB)
 SetPixels:
     JP ::SetPixels
 
 ;; Gets the screen's aspect ratio: <::GetAspect>.
-;; Also: GTASPC (MSX2TH)
+;; Also: GTASPC (MSXTDB)
 GetAspect:
     JP ::GetAspect
 
 ;; Sets the border's color for `PAINT`: <::StartPaint>.
-;; Also: PNTINI (MSX2TH)
+;; Also: PNTINI (MSXTDB)
 StartPaint:
     JP ::StartPaint
 
 ;; Paints to the right up to the border: <::PaintRight>.
-;; Also: SCANR (MSX2TH)
+;; Also: SCANR (MSXTDB)
 PaintRight:
     JP ::PaintRight
 
 ;; Paints to the left up to the border: <::PaintLeft>.
-;; Also: SCANL (MSX2TH)
+;; Also: SCANL (MSXTDB)
 PaintLeft:
     JP ::PaintLeft
 
@@ -566,12 +565,12 @@ PrintFormatted:
     JP ::PrintFormatted
 
 ;; Finds a voice's control block, past its counter: <::VoiceBuffer>.
-;; Also: GETVCP (MSX2TH)
+;; Also: GETVCP (MSXTDB)
 VoiceBuffer:
     JP ::VoiceBuffer
 
 ;; Finds a place in the control block of the voice `PLAY` works on: <::VoiceField>.
-;; Also: GETVC2 (MSX2TH)
+;; Also: GETVC2 (MSXTDB)
 VoiceField:
     JP ::VoiceField
 

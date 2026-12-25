@@ -181,8 +181,8 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs and the Atari ST do
-    ///  when the launch asks for them, and the MSX always.
+    ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari ST and
+    ///  the MSX do when the launch asks for them, and the MSX's disk drives always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

@@ -153,7 +153,7 @@ server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Sta
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
 The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
-`msx-roms/extract`, which it needs, as the SDK has no source for it. `video` `pal` gives it the TMS9929A at 50 Hz. It
+`msx-roms/extract`, or without it on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)).
@@ -227,8 +227,7 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, and the Spectravideo SVI-728
-(MSX). Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-MSX needs its ROM's dump (see above). **Debug: Select and Start Debugging** lists them too.
+(MSX). Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

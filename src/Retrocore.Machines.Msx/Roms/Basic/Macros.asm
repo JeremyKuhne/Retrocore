@@ -141,7 +141,7 @@
 .endproc
 
 ;; Goes back a character in the macro.
-;; Keeps: AF, BC, DE, HL
+;; Keeps: A, BC, DE, HL
 .proc UnreadMacroCharacter
     PUSH HL
     LD HL,MacroLength

@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; Writing a line out for LIST, and DELETE, RENUM, PEEK, POKE and the errors of types.
+
 ;; Expands the crunched line at HL into <LineBuffer>, spelling out its reserved words and constants.
 ;;
 ;; At most 255 characters are stored; a longer line is cut short, and gets no ending zero here. <KeepText> says where

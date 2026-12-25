@@ -33,13 +33,16 @@ internal sealed partial class MsxDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's dump, <c>728bios.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_MSX_ROMS</c> or the cache's
-    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. The disk interface's is
-    ///   <c>fs_cf351.rom</c>, there or in its <c>fscf351</c> folder. The SDK has no source for either.
+    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. When no folder is named and the cache's
+    ///   has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of the same ROM,
+    ///   from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is <c>fs_cf351.rom</c>,
+    ///   where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no source for it.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, at power-on and not yet run.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or the dump is missing.</exception>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump it calls for is missing.</exception>
+    /// <exception cref="InvalidDataException">The SDK's source has errors.</exception>
     internal static MsxDebugTarget Launch(JsonObject args)
     {
         if ((args.String("model") ?? SetName) is not SetName and string model)
@@ -54,11 +57,16 @@ internal sealed partial class MsxDebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
-        MsxRoms roms = Roms(args);
+        (MsxRoms roms, string? directory) = Roms(args);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
         MsxDiskInterface? diskInterface = DiskInterface(args, disks);
         MsxMachine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, diskInterface);
-        MsxDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
+        MsxDebugTarget target = new(machine)
+        {
+            FastCassette = args.Bool("fastCassette") ?? true,
+            SdkRoms = directory is null
+        };
+
         target.InsertLaunchCartridge(args);
         target.InsertLaunchDisks(disks);
 
@@ -88,19 +96,12 @@ internal sealed partial class MsxDebugTarget
         }
     }
 
-    private static MsxRoms Roms(JsonObject args)
-    {
-        (MsxRoms roms, _) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadBios,
-            static () => throw new MissingRomsException(
-                $"The MSX needs its ROM, MAME's {SetName} set, as the SDK has no build of it: set romDirectory or "
-                    + $"{RomVariable} to a folder with {BiosName}, or with a folder {SetName} that has it."));
-
-        return roms;
-    }
+    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args) => LaunchRoms.Choose(
+        args,
+        RomVariable,
+        RomFolder,
+        LoadBios,
+        () => MsxSdkModules.Build(args.FullPath("sdkRoms")));
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS and BASIC set up their work area.

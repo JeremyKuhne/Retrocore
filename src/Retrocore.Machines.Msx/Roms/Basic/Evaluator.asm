@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; Evaluating expressions, the operators, user functions, and LIST's and LLIST's loop.
+
 ;; Checks for an opening parenthesis and goes on into <EvaluateExpression>, with its results.
 ;;
 ;; In: HL = the text

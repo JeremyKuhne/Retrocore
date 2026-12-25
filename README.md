@@ -177,7 +177,7 @@ and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The 
 STE are in both too, on dumps or the SDK's build of TOS, from 1.00 to 2.06.
 So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A, 99/4QI
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's microcode.
-The MSX is in both too, and needs its ROM's dump, and its disk interface's for drives.
+The MSX is in both too, and needs its disk interface's ROM for drives.
 
 ## Documentation
 

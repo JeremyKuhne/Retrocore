@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; Converting numbers from one type to another, and arithmetic on integers.
+
 ;; Converts the accumulator to an integer in HL, rounding to the nearest (the CINT function).
 ;;
 ;; One half is added, and the sum's magnitude truncated; a negative sum gives the complement of that, so halves

@@ -136,7 +136,7 @@ public class MsxRomTests
     // A machine at BASIC's prompt.
     private static MsxMachine Basic(Tms9918Model video = Tms9918Model.Tms9918A)
     {
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip(), video);
+        MsxMachine machine = new(MsxMameTraces.LoadRoms(), video);
         machine.Run(6UL * MsxTiming.ClockHertz);
         return machine;
     }

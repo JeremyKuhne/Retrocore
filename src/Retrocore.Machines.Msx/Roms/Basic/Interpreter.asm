@@ -1,5 +1,7 @@
 ; retrocore: style=strict
 
+; The core of BASIC: errors, the prompt, storing lines, and making a line into tokens.
+
 ;; Looks up the stack for a FOR's entry.
 ;;
 ;; An entry is, from its lowest address, the token of FOR, the loop variable's address, the step's sign and the loop's
@@ -179,7 +181,6 @@
 .endproc
 
 ;; Reports a RESUME outside an error's handler.
-;; Also: RWERR (GWBAS)
 .proc ResumeWithoutError
     LD E,ERROR_RESUME_WITHOUT_ERROR
     .byte $01                           ; LD BC,nn: skips the next two bytes

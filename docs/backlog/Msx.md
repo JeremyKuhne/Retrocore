@@ -60,7 +60,7 @@ by an instruction.
 4. **Disks.** Done: the SVI-707's interface with National's FS-CF351 ROM, Disk BASIC and MSX-DOS; `docs/Msx.md`. An
    SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
 5. **MSX BASIC debugging.** Done: `docs/Msx.md`. The words have no hover help yet.
-6. **The ROM as source.**
+6. **The ROM as source.** Done: `Msx.asm`, with [its log](../conversions/Msx.md).
 7. **More models**: expanded slots, other makers' memory layouts, and the MSX2 with its V9938.
 
 ## Documents

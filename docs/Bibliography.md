@@ -322,3 +322,13 @@ where the check found that the document gives that name for that thing:
   `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
   descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
   `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.
+
+## How the MSX documents were checked
+
+- **MSXTDB:** the listing of the work area and the hooks and the BIOS's entries, in the archive's text, which was read
+  from a scan: letters and digits it mistook (`RGOSAV` for `RG0SAV`) were settled by MSX2TH and the ROM. The addresses of
+  the names cited for the work area were compared with the listing's by a script, and agree.
+- **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
+  the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the turbo R's and MSX2's entries too, which this
+  ROM lacks and which aren't cited.

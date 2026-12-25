@@ -16,8 +16,8 @@ namespace Retrocore.Desktop;
 ///   Scan lines are the same picture, dot edges and all, darkened between its lines and nowhere spread, so text is as
 ///   crisp as without them. A line is brightened by what the dark takes, so the picture is as bright as without, but for
 ///   bright colors, which have less room above them, and white, which has none. It is less dark between bright lines, as
-///   a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so
-///   how dark it gets is chosen by eye.
+///   a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so how dark it
+///   gets is chosen by eye.
 ///  </para>
 /// </remarks>
 internal static class PictureShaders

@@ -13,8 +13,9 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   Sampled at 12 3/11 MHz, a 525-line picture's samples are as wide as its lines are apart, and at 14.75 MHz a
 ///   625-line picture's are (Techwell TW9912 data sheet, "Output Resolution" and table 2, whose square formats those
-///   are; SMPTE RP 187-1995, table 2, gives nearly the same: 160/177 for 13.5 MHz's samples). These machines send the same lines in every field, so each of theirs is two of the
-///   picture's tall, and a dot is half the square rate over the dot clock as wide as it is tall.
+///   are; SMPTE RP 187-1995, table 2, gives nearly the same: 160/177 for 13.5 MHz's samples). These machines send the
+///   same lines in every field, so each of theirs is two of the picture's tall, and a dot is half the square rate over
+///   the dot clock as wide as it is tall.
 ///  </para>
 /// </remarks>
 internal static class PictureShape

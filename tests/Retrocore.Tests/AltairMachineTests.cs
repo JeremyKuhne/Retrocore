@@ -412,7 +412,7 @@ public class AltairMachineTests
             new AltairConfiguration { Console = AltairConsole.Sio });
 
         AltairSio sio = machine.Bus.Sio ?? throw new InvalidOperationException("The 88-SIO is missing.");
-        sio.Status.Should().Be(AltairSio.InputNotReady, "nothing is received and the transmitter is ready");
+        sio.Status.Should().Be(AltairSio.Unused | AltairSio.InputNotReady, "nothing is received and the transmitter is ready");
         foreach (char key in "Echo.") { machine.Terminal.Type((byte)key); }
         RunToHalt(machine);
         machine.Terminal.Line(0).TrimEnd().Should().Be("88-SIO");
@@ -421,8 +421,8 @@ public class AltairMachineTests
     }
 
     /// <summary>
-    ///  The 88-SIO's input interrupt runs RST 7 for a key; a second character before the first is read sets the
-    ///  overflow bit, and RESET disables the interrupts.
+    ///  The 88-SIO's input interrupt runs RST 7 for a key; a second character before the first is read
+    ///  replaces it and sets the overflow bit, which stays until another arrives. RESET and CLR don't reach the board.
     /// </summary>
     [TestMethod]
     public void SioInterruptsAndOverflows()
@@ -453,12 +453,65 @@ public class AltairMachineTests
 
         sio.Receive((byte)'X');
         sio.Receive((byte)'Y');
-        sio.Status.Should().Be(AltairSio.Overflow, "X waits, Y was lost, and the transmitter is ready");
-        sio.Read(1).Should().Be((byte)'X');
-        sio.Status.Should().Be(AltairSio.InputNotReady);
+        sio.Status.Should().Be(AltairSio.Unused | AltairSio.Overflow, "Y waits, X was lost, and the transmitter is ready");
+        sio.Read(1).Should().Be((byte)'Y');
+        sio.Status.Should().Be(AltairSio.Unused | AltairSio.InputNotReady | AltairSio.Overflow);
+        sio.Receive((byte)'Z');
+        sio.Status.Should().Be(AltairSio.Unused, "Z came after Y was read");
         sio.Control.Should().Be(1);
         machine.Reset();
+        machine.ExternalClear();
+        sio.Control.Should().Be(1);
+        sio.Status.Should().Be(AltairSio.Unused);
+    }
+
+    /// <summary>
+    ///  The 88-SIO's output interrupt requests from the moment it is enabled until a character fills the transmitter, and
+    ///  again as each goes into the shift register: a handler prints a text with it, and then disables it.
+    /// </summary>
+    [TestMethod]
+    public void SioOutputInterruptPrints()
+    {
+        AltairMachine machine = Build("""
+            .cpu I8080
+                    .org 0
+                    lxi sp,$1000
+                    lxi h,Text
+                    mvi a,2             ; output interrupt enabled
+                    out 0
+                    ei
+            Wait:   hlt
+                    jmp Wait
+                    .org $38
+                    mov a,m
+                    ora a
+                    jz Done
+                    out 1
+                    inx h
+                    inr b               ; counts the characters
+                    ei
+                    ret
+            Done:   out 0               ; both interrupts disabled
+                    mvi c,1
+                    ei
+                    ret
+            Text:   .byte "INTERRUPTS", 0
+            """,
+            new AltairConfiguration { Console = AltairConsole.Sio });
+
+        AltairSio sio = machine.Bus.Sio ?? throw new InvalidOperationException("The 88-SIO is missing.");
+        int character = AltairTiming.CyclesPerCharacter(machine.Configuration.BaudRate);
+        machine.Run((ulong)character / 2);
+        machine.Processor.Registers.B.Should().Be(2, "one character is on the line and one waits");
+        machine.Bus.Interrupt.Should().BeFalse("the transmitter is full");
+        sio.Status.Should().Be(AltairSio.Unused | AltairSio.InputNotReady | AltairSio.OutputNotReady);
+        machine.Run((ulong)character);
+        machine.Processor.Registers.B.Should().Be(3, "the second went into the shift register");
+        machine.Run((ulong)character * 10);
+        machine.Terminal.Line(0).TrimEnd().Should().Be("INTERRUPTS");
+        machine.Processor.Registers.C.Should().Be(1, "the handler ran once more after the text, and disabled the interrupt");
         sio.Control.Should().Be(0);
+        machine.Bus.Interrupt.Should().BeFalse();
     }
 
     /// <summary>

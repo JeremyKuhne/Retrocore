@@ -2,7 +2,8 @@
 
 Retrocore's Altair 8800 is [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs): a state-exact 8080,
 RAM, the 88-2SIO serial board or the original 88-SIO with a terminal, the 88-ACR cassette interface, the 88-DCDD
-floppy controller with 8-inch drives, MITS's boot PROMs, and the front panel's switches. It runs Altair BASIC, Disk
+floppy controller with 8-inch drives, the 88-C700 printer interface, MITS's boot PROMs, and the front panel's
+switches. It runs Altair BASIC, Disk
 BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to debug on it.
 [The backlog](backlog/Altair8800.md) has what comes next, CP/M's sources first.
 
@@ -13,6 +14,7 @@ BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it
 | RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the S-100 bus's pull-ups leave them, and lose writes. |
 | 88-2SIO | Ports `$10`-`$11` and `$12`-`$13` | Two MC6850 ACIAs. The terminal is on the first unless it is on the 88-SIO; the second has nothing connected. |
 | 88-SIO | Ports `$00`-`$01` | When the terminal is on it (`Console`). |
+| 88-C700 | Ports `$02`-`$03` | The interface of MITS's C700 printer, for any parallel [printer](Printers.md) (`LinePrinter`, off by default). |
 | 88-ACR | Ports `$06`-`$07` | An 88-SIO at 300 baud with a cassette recorder (`CassetteInterface`, on by default). |
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
 | DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
@@ -35,11 +37,37 @@ leaves after a character time at the baud rate (`BaudRate`, 9600 by default: 2,0
 carrier and are clear to send, and characters never have framing or parity errors.
 
 **88-SIO.** MITS's first serial board ([`AltairSio`](../src/Retrocore.Machines.Altair/AltairSio.cs)), a UART with
-status and control at the even port and data at the odd one. Its ready bits are low when ready: status bit 0 is low
-while a received character waits, and bit 7 is low while the transmitter can take one. Bit 4 is set when a
-character arrived before the last was read and was lost; the other bits read 0. It needs no setting up, since its
-format and baud rate are jumpers. Control bit 0 enables its input interrupt and bit 1 its output interrupt, and
-RESET clears both.
+status and control at the even port and data at the odd one, from its 1975 documentation, the errata and the revision 1
+schematic. Its ready bits are low when ready:
+
+| Status bit | Meaning |
+| --- | --- |
+| 7 | Low while the transmitter can take a character. |
+| 6, 5, 1 | Not used, and read 1: the schematic gives the TTL buffers behind them nothing to read. |
+| 4 | Overrun: the last character that arrived replaced one that had not been read. It stays until the next arrives. |
+| 3, 2 | Framing and parity errors, which never happen here. |
+| 0 | Low while a received character waits. |
+
+It needs no setting up, since its format and baud rate are jumpers. Control bit 0 enables its input interrupt and bit 1
+its output interrupt. Neither RESET nor CLR is wired to the board, so they leave both as they are.
+
+**88-C700.** The interface board of MITS's Altair C700 printer
+([`AltairPrinterCard`](../src/Retrocore.Machines.Altair/AltairPrinterCard.cs)), a Centronics port, from the *Altair C700
+Printer User's Guide* (1977) and its schematic. Characters go out at port `$03`. Port `$02` is status when read:
+
+| Status bit | Meaning when 1 |
+| --- | --- |
+| 7 | The board requests an interrupt. |
+| 6 | Interrupts are enabled. |
+| 5 | Never here: an optional line of the printer, `LN CT` on the schematic, which nothing drives. |
+| 4, 3, 2 | The printer has a fault, is not selected, is out of paper. |
+| 1 | The printer is not busy. The guide's table has this the other way around, but its schematic and CP/M agree on it. |
+| 0 | The printer acknowledged the last character. The next one clears it. |
+
+Written, bit 1 enables an interrupt at each acknowledge, which the next character clears; the board's switch for one at
+the end of busy instead is not modeled. Bit 0 low would reset the printer, which does nothing here. RESET and CLR aren't
+wired to this board either. MITS's other printer boards, the 88-LPC for the Okidata printer and the one for the Qume,
+are not emulated.
 
 **88-ACR.** The cassette interface is an 88-SIO at 300 baud with a modem
 ([`AltairCassette`](../src/Retrocore.Machines.Altair/AltairCassette.cs)); a tape is the bytes the modem carried, a
@@ -104,9 +132,9 @@ the device that sense switches A11-A8 name, skipping its leader and checksum loa
 that assemble byte-identically to the PROMs.
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver
-with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO and 88-ACR, as their control
-bits enable. So does the 88-DCDD's, at each sector's start. The Altair has no vectored interrupt board here, so the
-acknowledge reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
+with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their
+control bits enable. So does the 88-DCDD's, at each sector's start. The Altair has no vectored interrupt board here, so
+the acknowledge reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
 
 **Terminal.** An 80-by-24 glass teletype with the Lear Siegler ADM-3A's controls, the most common terminal on
 Altairs: ^H left, ^J down, ^K up, ^L right, ^M to the first column, ^Z clear and home, ^^ home, and ESC `=` row
@@ -124,7 +152,7 @@ the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a 
 at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
 debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is not modeled, so its switch and light do
 nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
-stopped, and CLR resets the interface boards alone, but for the 88-DCDD.
+stopped, and CLR resets the interface boards alone. Of those here only the 88-2SIO takes either line.
 
 The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
 that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the
@@ -254,7 +282,7 @@ the 4.x loaders take device 3, the 88-ACR, in A11-A8. With the terminal's switch
 
 A tape plays at 30 bytes a second, so 4K BASIC takes two and a half minutes and Extended BASIC nine; with
 `fastCassette`, on by default, the machine runs as fast as it can meanwhile. Extended BASIC 4.1 also asks
-`LINEPRINTER?`, where `C` answers that there is none but the console. The example gives 4K BASIC 3.2 32 KB, since
+`LINEPRINTER?`, where `C` is the C700 ([Printing](#printing)) and does no harm without one. The example gives 4K BASIC 3.2 32 KB, since
 its memory test runs past the top of 64 KB (below). The tapes come from altairclone.com's "MITS
 Tapes" CP/M disk; the `.TAP` files on it are the tapes' bytes.
 
@@ -311,6 +339,34 @@ whatever dumps there are, or `dumps` to refuse the launch without them. The PROM
 PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
 starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
 
+## Printing
+
+`"printer"` in a launch, or **Printer** among the machine's choices, fits the 88-C700 with one of the
+[printers](Printers.md) on its cable:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Disk BASIC with a printer",
+    "machine": "altair",
+    "disks": ["${workspaceFolder}/disk-basic-5.0.dsk"],
+    "upperCase": true,
+    "printer": "mx80"
+}
+```
+
+- **BASIC.** Extended BASIC 4.1 and Disk BASIC 5.0 ask `LINEPRINTER?` as they start. Answer `C`, for the C700, and
+  `LPRINT` and `LLIST` print. BASIC ends a line with a carriage return alone, since the C700 fed the paper by itself, so
+  the printer feeds it here too. A C700 had 132 columns; the Okidata Microline 83A (`ml83a`) has the paper for them.
+- **CP/M.** Mike Douglas's CP/M 2.2b starts with its list device on the terminal: `STAT LST:=LPT:` puts it on the
+  printer. Burcon's always prints there. Then Ctrl-P prints what the terminal shows, and `PIP LST:=FILE.TXT` a file. CP/M
+  sends a line feed after each carriage return, so set `"printerLineFeeds": "computer"`, or its lines are twice as far
+  apart.
+
+`"linePrinter": true` fits the board alone: what a program prints then goes to the file that **Record** names, as the
+characters came.
+
 ## Debugging
 
 `"machine": "altair"` debugs an Altair with source debugging, the 8080 call stack (`CALL`, the conditional calls,
@@ -319,6 +375,7 @@ The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
 on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
+`linePrinter` and `printer` with its settings ([Printing](#printing)),
 `command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), and `roms` and
 `romDirectory` (where the PROMs come from).
 
@@ -356,8 +413,8 @@ Screen**.
 ## How it is checked
 
 - [`AltairMachineTests`](../tests/Retrocore.Tests/AltairMachineTests.cs) run 8080 programs: printing, echoing,
-  receive interrupts, the ACIA's master reset and overrun, the 88-SIO's status, input interrupt and overflow (its
-  output interrupt is not tested), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
+  receive interrupts, the ACIA's master reset and overrun, the 88-SIO's status, overrun and both interrupts (a program
+  prints by the output one), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
   the front panel and the terminal's controls.
 - [`AltairBasicTests`](../tests/Retrocore.Tests/AltairBasicTests.cs) need SIMH's images in the external test
   data's `altair-basic` folder (or `RETROCORE_ALTAIR_BASIC`), and are inconclusive without them.
@@ -372,6 +429,8 @@ Screen**.
   from the same images and MITS's 8K BASIC 3.2 tape. Lines typed to each are stored and listed as the dialect stores and
   lists them, `PRINT` shows what the debugger works out, variables go both ways, and launched programs stop at
   breakpoints, steps, errors and `STOP`, move to another statement, and are replaced while they wait at `INPUT`.
+- [`AltairPrinterTests`](../tests/Retrocore.Tests/AltairPrinterTests.cs) check the 88-C700's status, acknowledge latch and
+  interrupt with a slow printer, and with the disks' images print from Disk BASIC 5.0 and CP/M 2.2b.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
   drives, the status bits, the head's load and settle, the wait for the index, stepping's timing and track 0, each
   byte's arrival and how long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit,

@@ -47,6 +47,10 @@ internal static class RawDisks
                 return TwoMg(image);
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
+            case MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy:
+                // The Lisa moves a block's tags and data as one, the tags first.
+                byte[] blocks = ProFileImage.ToRawImage(ProFileImage.Load(image));
+                return Blocks(format, blocks, changed => ProFileImage.Replace(image, ProFileImage.LoadRaw(changed)), ProFileImage.RawBlockSize);
             case "D64":
                 return D64Format.IsD64(image) ? Commodore(format, image, new(CommodoreDos.Dos2)) : throw Size(format);
             case "D71":

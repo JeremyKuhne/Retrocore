@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 /// <param name="Extension">Its extension, with its dot, in small letters.</param>
 /// <param name="Container">
-///  The format's name, when it has something around the disk's sectors, or an empty string for sectors alone.
+///  The format's name, when it has something around the disk's sectors or tags in them, or an empty string for sectors alone.
 /// </param>
 /// <param name="Disk">Its sectors, or null when it has none, as an unformatted disk does not.</param>
 /// <param name="Systems">The file systems on it now.</param>
@@ -23,11 +23,11 @@ internal sealed record FormatTarget(
     IReadOnlyList<string> Systems,
     IReadOnlyList<string> Names)
 {
-    // The formats with something around the sectors.
+    // The formats with something around the sectors, or tags in them.
     private static readonly string[] s_containers =
     [
         "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX",
-        NibImage.Name
+        NibImage.Name, MediaRecognizer.ProFile, MediaRecognizer.ProFileDiskCopy
     ];
 
     /// <summary>

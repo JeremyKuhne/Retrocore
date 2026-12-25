@@ -39,6 +39,9 @@ public static partial class NewImage
     private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
+    // Apple's 5 MB drive for the Lisa and Apple III.
+    private const int ProFileKilobytes = ProFileImage.FiveMegabyteBlocks / 2;
+
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
@@ -103,7 +106,8 @@ public static partial class NewImage
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
-        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false),
+        new("blank-profile", "Empty ProFile (Lisa)", [".image", ".dc42"], Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -211,6 +215,7 @@ public static partial class NewImage
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
+            "blank-profile" => EmptyProFile(kilobytes ?? ProFileKilobytes, extension),
             _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
@@ -462,6 +467,14 @@ public static partial class NewImage
     {
         byte[] blocks = new byte[kilobytes * 1024];
         return extension == ".2mg" ? TwoMg(blocks) : blocks;
+    }
+
+    private static byte[] EmptyProFile(int kilobytes, string extension)
+    {
+        // DiskCopy images have whole groups of 16 blocks, as Apple's drives do.
+        uint blocks = (uint)((kilobytes + 7) / 8 * 16);
+        TaggedBlockDevice device = new(blocks, ProFileImage.TagSize);
+        return extension == ".dc42" ? ProFileImage.ToDiskCopyImage(device, ProFileImageCodec.DefaultName) : ProFileImage.ToRawImage(device);
     }
 
     private static string OneOf(IReadOnlyList<string> names) =>

@@ -19,8 +19,10 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
 ///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
-///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
-///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
+///   directory in both sector orders. An Acorn image needs it: <c>.dsd</c> says that it has two sides, which nothing in
+///   it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size. A Lisa's
+///   ProFile, whose files are not read here, is known by <see cref="ProFileImage.IsRaw"/>, which can need its
+///   <c>.image</c>.
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
@@ -30,6 +32,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class MediaRecognizer
 {
+    /// <summary>
+    ///  The format of a Lisa's hard disk, a ProFile, of raw blocks: each one's 20 tag bytes and then its data.
+    /// </summary>
+    internal const string ProFile = "ProFile";
+
+    /// <summary>
+    ///  The format of a ProFile in a DiskCopy 4.2 image, as LisaEm writes it.
+    /// </summary>
+    internal const string ProFileDiskCopy = "ProFile in DiskCopy 4.2";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
@@ -137,6 +149,9 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
 
+        // A Lisa's hard disk has no file system that is read here.
+        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
+
         if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
 
         // CP/M's directory says nothing of itself, so a disk is CP/M's only when it reads as nothing else.
@@ -199,6 +214,8 @@ public static class MediaRecognizer
             if (MacDisk(data, "2MG", Replace) is { } blocks) { return [blocks]; }
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
+
+        if (ProFileImage.IsDiskCopy(image)) { return [new(ProFileDiskCopy, [], [])]; }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {

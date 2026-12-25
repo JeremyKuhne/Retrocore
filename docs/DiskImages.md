@@ -347,6 +347,10 @@ the disk's own, so an Atari ST's sectors start at 1. `sectors` shows how each di
 one line, and lists the sectors that did not read whole. A track with no sector that reads is left
 out. Where a track has two sectors of one number, the second is `17/0#2`.
 
+A Lisa's ProFile, in raw blocks or in a DiskCopy image with 20 bytes of tags a block, as LisaEm writes it, has sectors of
+532 bytes in either: a block's tags, and then its data. Raw blocks are known by the extension `.image`, by a first block that
+a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the extension is not `.hda`, `.hdv`, `.img` or `.po`.
+
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's or D71's error codes mark damaged is good again.
@@ -430,7 +434,7 @@ A blank tape has no files. It has no name of its own, and `--system` is refused:
 | `tape-c64` | Commodore 64, and C128 | TAP, T64 |
 | `tape-vic20`, `tape-pet` | Commodore VIC-20, or PET | TAP |
 
-Four more kinds have no file system, for a machine to format as it would a disk from the box:
+Five more kinds have no file system, for a machine to format as it would a disk from the box:
 
 | Kind | Disk | Images |
 | --- | --- | --- |
@@ -438,6 +442,7 @@ Four more kinds have no file system, for a machine to format as it would a disk 
 | `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64, or G71 for two sides |
 | `blank-floppy` | An unformatted disk for the machines that take DMK, such as the TRS-80s | DMK |
 | `blank-blocks` | Blocks of zeros: a hard disk of 20,480K, or `--size` from 400K to 262,144K | HDA, HDV, IMG, PO, 2MG |
+| `blank-profile` | Empty blocks with their tags: a Lisa's 5 MB ProFile, or `--size` from 4,864K to 65,536K, 9,728K being Apple's 10 MB one | IMAGE, DC42 |
 
 ### Formatting a disk
 
@@ -477,6 +482,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2; from [NIB](#apple-nib-images) |
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
+| Lisa, ProFile hard disk | IMAGE, the raw blocks with their tags; DC42, as LisaEm has them |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk, A2R and SCP |
 | Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
@@ -824,7 +830,7 @@ directories, the extension does. Such a disk is changed only as `.adl`, in case 
 does Retrocore's BBC Micro have a drive for ADFS disks yet.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
-for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
+for a Lisa's ProFile (see [Sectors](#sectors)) and Acorn images: `.dsd` says that an Acorn one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
 Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole

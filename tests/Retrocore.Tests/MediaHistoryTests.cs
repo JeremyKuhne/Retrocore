@@ -66,6 +66,43 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Independent chunks can flush together, but readers cannot see the version until both are in place.
+    /// </summary>
+    [TestMethod]
+    public void AParallelCheckpointPublishesOnlyAfterItsChunks()
+    {
+        using CountdownEvent staged = new(2);
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkWriteParallelism = 2,
+            ChunkStaged = _ =>
+            {
+                staged.Signal();
+                release.Wait();
+            },
+        };
+
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize - 3, seed: 72);
+        Task<HistoryVersion?> checkpoint = Task.Run(() => store.Add(medium, "Test", Snapshot(bytes), "checkpoint"));
+        try
+        {
+            staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            new MediaHistory(store.Root).Versions(medium).Should().BeEmpty();
+        }
+        finally
+        {
+            release.Set();
+            checkpoint.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+
+        MediaHistory reopened = new(store.Root);
+        HistoryVersion published = reopened.Versions(medium).Should().ContainSingle().Which;
+        reopened.Read(published).Image.ToArray().Should().Equal(bytes);
+    }
+
+    /// <summary>
     ///  A returns after B as a genuinely new captured version; content dedup may compare only with B, not an older A.
     /// </summary>
     [TestMethod]
@@ -492,7 +529,7 @@ public sealed class MediaHistoryTests
         {
             ChunkStaged = _ =>
             {
-                if (Interlocked.Decrement(ref failures) >= 0)
+                if (Interlocked.Exchange(ref failures, 0) == 1)
                 {
                     throw new InvalidDataException("transient history write");
                 }
@@ -537,23 +574,30 @@ public sealed class MediaHistoryTests
         (Apple2Disk35Drive drive, _) = Drive("history-pending.po");
         using ManualResetEventSlim staged = new();
         using ManualResetEventSlim release = new();
-        using ManualResetEventSlim retryStaged = new();
-        using ManualResetEventSlim retryRelease = new();
         int attempts = 0;
+        int blocked = 0;
         bool armed = false;
         MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
         {
             ChunkStaged = _ =>
             {
                 if (!Volatile.Read(ref armed)) { return; }
-                if (Interlocked.Increment(ref attempts) != 1) { return; }
+                if (Interlocked.Exchange(ref blocked, 1) != 0) { return; }
                 staged.Set();
                 release.Wait();
                 throw new InvalidDataException("pending history write");
             }
         };
 
-        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            WriteStaged = () =>
+            {
+                if (Volatile.Read(ref armed)) { Interlocked.Increment(ref attempts); }
+            },
+            RetryStaged = () => Interlocked.Increment(ref attempts),
+        };
+
         keeper.Look([drive]);
         keeper.Flush();
         Volatile.Write(ref armed, value: true);
@@ -577,7 +621,7 @@ public sealed class MediaHistoryTests
         keeper.Flush();
 
         keeper.Failure.Should().BeNull("a failed in-flight version is eligible for the next checkpoint");
-        attempts.Should().BeGreaterThan(1, "the next checkpoint retries the version");
+        attempts.Should().Be(2, "the next checkpoint retries the version once");
     }
 
     /// <summary>
@@ -2224,7 +2268,11 @@ public sealed class MediaHistoryTests
             }
         }
 
-        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkWriteParallelism = 1,
+            ChunkStaged = ChunkStaged,
+        };
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
         keeper.Look([first, second]);
         keeper.Flush();
@@ -2455,6 +2503,7 @@ public sealed class MediaHistoryTests
         bool armed = false;
         MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
         {
+            ChunkWriteParallelism = 1,
             ChunkStaged = _ =>
             {
                 if (Volatile.Read(ref armed) && Interlocked.Increment(ref attempts) <= 2)

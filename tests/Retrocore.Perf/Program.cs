@@ -4,4 +4,11 @@
 
 using BenchmarkDotNet.Running;
 
-BenchmarkSwitcher.FromAssembly(typeof(Retrocore.Perf.SdkIndexBenchmarks).Assembly).Run(args);
+if (args is ["--media-history", .. string[] historyArgs])
+{
+    Retrocore.Perf.MediaHistoryTiming.Run(historyArgs);
+}
+else
+{
+    BenchmarkSwitcher.FromAssembly(typeof(Retrocore.Perf.SdkIndexBenchmarks).Assembly).Run(args);
+}

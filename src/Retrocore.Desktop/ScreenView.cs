@@ -109,8 +109,9 @@ internal sealed class ScreenView : Control
             // Another machine, or the same one built again; only the same one's last picture stays until its first frame.
             _host = _session.Host;
 
-            // A machine with fewer ports, as the VIC-20 with one, can't have the stick where the last one had it.
-            if (_joystickPort > _host.JoystickPorts) { _joystickPort = 0; }
+            // A machine with fewer ports, as the VIC-20 with one, or with a KoalaPad in the port, can't have the stick
+            // where the last one had it.
+            if (!_host.KeyJoystickPorts.Contains(_joystickPort)) { _joystickPort = 0; }
             _frameSeen = 0;
             Array.Clear(_held);
             _heldKeys.Clear();
@@ -614,7 +615,7 @@ internal sealed class ScreenView : Control
         };
 
         // The left button over the picture is the mouse card's, or the Lisa's, Macintosh's or Alto's mouse's; the
-        // middle and right are the Alto's too, and the right the Atari ST's. Avalonia captures the pointer while one is
+        // middle and right are the Alto's too, and the right the Atari ST's and the KoalaPad's. Avalonia captures the pointer while one is
         // down, so its release comes here wherever the pointer is.
         if (button < 0 || (button > 0 && !_host.HasMouseButton(button)) || !OverPicture(e)) { return; }
 
@@ -659,7 +660,8 @@ internal sealed class ScreenView : Control
         // A quick move's last place over the picture can be well short of the edge it left by.
         if (!_mouseDown && _lastPointer is not null && _host.HasSteppingMouse) { PlaceMouse(e); }
         if (!_mouseDown) { ForgetSteps(); }
-        if (_host.HasLightPen) { _host.PointPen(place: null); }
+        if (_host.HasKoalaPad) { _host.TouchPad(place: null); }
+        else if (_host.HasLightPen) { _host.PointPen(place: null); }
         HidePointer(hide: false);
     }
 
@@ -668,6 +670,13 @@ internal sealed class ScreenView : Control
     // over the space around it or in a drag that leaves the window, the mouse stays at the picture's nearest edge.
     private bool PlaceMouse(PointerEventArgs e, bool? pressed = null, int button = 0)
     {
+        // The pad was asked for, so it has the pointer rather than an Apple IIgs's mouse or a mouse card's.
+        if (_host.HasKoalaPad)
+        {
+            HidePointer(hide: false);
+            return _host.Running && _bitmap is not null && TouchPad(e, pressed, button);
+        }
+
         if (_host.Running && _bitmap is not null && _host.HasSteppingMouse)
         {
             return StepMouse(e, _bitmap, pressed, button);
@@ -697,14 +706,27 @@ internal sealed class ScreenView : Control
     // the pen is lifted.
     private bool PointPen(PointerEventArgs e, bool? pressed)
     {
+        _host.PointPen(PlaceIn(e), pressed);
+        return true;
+    }
+
+    // The KoalaPad: the picture stands for the pad and the pointer for its stylus, which touches it wherever the pointer
+    // is over the picture and is lifted off it. Its buttons are apart from the stylus, as on the pad: the pointer's left
+    // and right.
+    private bool TouchPad(PointerEventArgs e, bool? pressed, int button)
+    {
+        _host.TouchPad(PlaceIn(e), button == 0 ? pressed : null, button == 2 ? pressed : null);
+        return true;
+    }
+
+    // How far across and down the picture the pointer is, each 0 to 1, or null off it.
+    private (double Across, double Down)? PlaceIn(PointerEventArgs e)
+    {
         Rect picture = PictureBounds;
         Point at = e.GetPosition(this);
-        (double, double)? place = picture.Contains(at)
+        return picture.Contains(at)
             ? ((at.X - picture.X) / Math.Max(1, picture.Width), (at.Y - picture.Y) / Math.Max(1, picture.Height))
             : null;
-
-        _host.PointPen(place, pressed);
-        return true;
     }
 
     // The mice of the Lisa, the Macintosh, the Alto, the Apple IIgs and the Atari ST move by steps, not to a place: the
@@ -772,7 +794,11 @@ internal sealed class ScreenView : Control
         {
             _mouseDown = false;
             ForgetSteps();
-            if (_host.HasSteppingMouse)
+            if (_host.HasKoalaPad)
+            {
+                _host.TouchPad(place: null, left: false, right: false);
+            }
+            else if (_host.HasSteppingMouse)
             {
                 for (int button = 0; button < 3; button++)
                 {

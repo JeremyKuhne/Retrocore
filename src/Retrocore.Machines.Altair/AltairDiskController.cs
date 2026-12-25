@@ -17,25 +17,40 @@ namespace Retrocore.Machines.Altair;
 ///   NRDA (new read data available); bits 3 and 4 read 0 while a drive is selected. Port $09 commands the drive when
 ///   written (bit 0 step in, 1 step out, 2 load the head, 3 unload it, 4 and 5 enable and disable interrupts, 6 lower
 ///   the head current, 7 start a write) and reads the sector position: bits 1-5 the sector under the head, bit 0 low
-///   for Sector True, bits 6 and 7 set, or $FF until the head is loaded and settled. Port $0A reads a sector's bytes
-///   and takes those to write. With no drive selected the status and position read $FF.
+///   for Sector True, bits 6 and 7 set, or $FF until the head is settled and the index verified. Port $0A reads a
+///   sector's bytes and takes those to write. With no drive selected the status and position read $FF.
 ///  </para>
 ///  <para>
 ///   The disk turns all the time, a sector every <see cref="AltairDiskTiming.SectorCycles"/>, so the controller works
 ///   out where the disk is from the cycle count. A sector's 137 bytes come one each
 ///   <see cref="AltairDiskTiming.ByteCycles"/>, each holding the data port until the next replaces it, which MITS's
 ///   two-bytes-a-pass read loops rely on; NRDA is asserted as each arrives and cleared by reading the port or by the
-///   sector's end, and the port keeps the last byte until another comes. An image holds a sector's 137 bytes and
-///   nothing of the gap after them, so nothing more comes until the next sector. A write takes the data port's value
-///   each byte time from a handshake that ENWD asserts, and keeps it as the sector's next byte, whether or not the 8080
-///   has sent a new one; the first 137 are the sector. After a write, head movement stays held off until the drive's
-///   trim erase ends, <see cref="AltairDiskTiming.TrimEraseCycles"/> into the next sector.
+///   next sector's start. An image holds a sector's 137 bytes alone; the zeros MITS's software leaves the controller
+///   writing after them follow until the sector ends.
 ///  </para>
 ///  <para>
-///   The controller's sector interrupts are not modeled: its interrupt enable is kept, but nothing is requested, as
-///   none of the software here uses them. Nor is the wait for the index hole after a drive is selected: the sector
-///   position shows once the head has settled. Writes to a write-protected disk are lost, as the drive's write gate
-///   would refuse them.
+///   A write runs from its write enable to the next sector's start. It writes zeros until the 8080 sends a byte, and
+///   from then takes the data port's value each byte time, whether or not the 8080 has sent a new one. ENWD asks for a
+///   byte each byte time once the write clear time has passed. The drive's trim erase goes on for
+///   <see cref="AltairDiskTiming.TrimEraseCycles"/> more, holding off head movement and keeping the head loaded.
+///  </para>
+///  <para>
+///   The sector position shows while the head is loaded and settled, but after a drive is selected only from the first
+///   sector 0 to begin so: the board's index verification flip-flop, which deselecting clears, holds it off until the
+///   index hole has set the sector counter. With its interrupts enabled the controller requests one at every sector's
+///   start, which the 8080's next interrupt acknowledge clears. Its request is taken as jumpered to the bus's INT line;
+///   the board's other choice is the vectored interrupt line VI7. The bus's power-on clear alone resets the
+///   controller, so RESET and CLR leave it as it is.
+///  </para>
+///  <para>
+///   Selecting another drive without deselecting first only disables the controller. The new address makes the old
+///   drive let go of the bus's drive power line, and that clears the board's enable flip-flop, which the select has
+///   no time left to set again. MITS's software deselects first.
+///  </para>
+///  <para>
+///   All this is from the schematics of the controller's boards 1 and 2 in MITS's <i>Altair Floppy Disk
+///   Documentation</i> and the I/O information there (pp. 133-136). Writes to a write-protected disk are lost, as the
+///   drive's write gate would refuse them.
 ///  </para>
 /// </remarks>
 public sealed class AltairDiskController
@@ -57,6 +72,10 @@ public sealed class AltairDiskController
     private const byte TrackZero = 0x40;
     private const byte NewReadData = 0x80;
 
+    // Cycles after a step: the end of the window for another, and of the settling after it.
+    private const int StepWindowEnd = AltairDiskTiming.StepCycles + AltairDiskTiming.StepWindowCycles;
+    private const int StepSettled = StepWindowEnd + AltairDiskTiming.SettleStepCycles;
+
     private readonly AltairDiskDrive[] _drives;
     private readonly Func<bool> _interruptEnable;
     private readonly byte[] _sector = new byte[AltairDisk.SectorBytes];
@@ -65,39 +84,52 @@ public sealed class AltairDiskController
     private ulong _busyUntil;
     private AltairDiskDrive? _selected;
 
-    // The sector whose bytes _sector holds, and the track it was read from.
+    // The next cycle with something for Tick to do: a sector's start or the end of a trim erase.
+    private ulong _nextSector = AltairDiskTiming.SectorCycles;
+    private ulong _nextEvent = AltairDiskTiming.SectorCycles;
+
+    // The sector whose bytes _sector holds, the track it was read from, and how many cycles after the first byte's time
+    // its bytes come, as the controller assembles them from its first one bit, or -1 for a sector with none, which never
+    // gives a byte.
     private long _readSector = -1;
     private int _readTrack = -1;
-
-    // The byte the data register keeps while the head is not reading, and the last byte of the sectors before the
-    // current one, for the sector and track it was found for.
-    private byte _held;
-    private byte _previous;
-    private long _previousArrival = long.MinValue;
+    private int _readDelay;
 
     // When the head last began reading the track it is on: loaded, stepped, or done writing.
     private ulong _readSince;
 
-    // When the byte _held was assembled, or long.MinValue for one that can't assert NRDA; and when the last byte the
-    // 8080 read was. NRDA is a byte assembled after the last one read, in this sector, before the sector's end.
+    // The byte the data register had when last held: at the sector's start, and when the head stops reading or moves.
+    // When it was assembled, or long.MinValue for one that can't assert NRDA; and when the last byte the 8080 read was.
+    private byte _held;
     private long _heldArrival = long.MinValue;
     private long _taken = long.MinValue;
-    private long _previousSector = -1;
-    private int _previousTrack = -1;
 
-    // How many cycles after the first byte's time the sector's bytes come, as the controller assembles them from the
-    // sector's first one bit, or -1 for a sector with none, which never gives a byte.
-    private int _readDelay;
+    // The head load flip-flop, which the status shows once the head has settled, and whether the drive's head is down,
+    // as it also is through a write and its trim erase.
+    private bool _headLoad;
+    private ulong _settledAt;
 
-    // A write: the sector it writes (or -1), whether one is waiting for the next sector, the byte to write, the
-    // handshakes done, and whether ENWD is asserted.
-    private long _writeSector = -1;
-    private bool _writePending;
+    // The last step, and until when an earlier step's settling still holds off head movement.
+    private bool _stepped;
+    private ulong _stepAt;
+    private ulong _settlingUntil;
+
+    // Whether sector 0 has begun with the head settled since the drive was selected.
+    private bool _indexVerified;
+
+    // A write: when it began, when the write circuit next takes the port's byte and next asks for one, whether the 8080
+    // has sent one yet, and whether ENWD is asserted. _written holds its bytes from _writeOrigin, where the first is
+    // under the head.
+    private ulong _writeAt;
+    private ulong _nextLoad;
+    private ulong _nextRequest;
+    private ulong? _writeOrigin;
     private byte _writeData;
-    private int _writeSlots;
+    private bool _writeSent;
     private bool _writeReady;
 
-    // When the trim erase after a write ends, and head movement is allowed again.
+    // The drive's trim erase after a write, and when it ends.
+    private bool _trimErase;
     private ulong _trimEndsAt;
 
     /// <summary>
@@ -125,20 +157,30 @@ public sealed class AltairDiskController
     public AltairDiskDrive? Selected => _selected;
 
     /// <summary>
-    ///  Gets whether the controller's interrupts are enabled; they request nothing, as they are not modeled. Selecting
-    ///  or deselecting a drive disables them.
+    ///  Gets whether the controller's sector interrupts are enabled. Letting go of the selected drive, by any
+    ///  select but its own, disables them.
     /// </summary>
     public bool InterruptEnabled { get; private set; }
 
     /// <summary>
+    ///  Gets whether the controller requests an interrupt, for a sector that has started.
+    /// </summary>
+    public bool Interrupt { get; private set; }
+
+    /// <summary>
     ///  Gets whether the selected drive is writing a sector.
     /// </summary>
-    public bool Writing => _writeSector >= 0;
+    public bool Writing { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the selected drive's head is on the disk: loaded, or kept there by a write or its trim erase.
+    /// </summary>
+    internal bool HeadDown { get; private set; }
 
     /// <summary>
     ///  Gets whether the selected disk is doing I/O or was accessed during the last revolution.
     /// </summary>
-    public bool IsBusy => _selected?.Media is not null && (_cycle < _busyUntil || Writing || _writePending);
+    public bool IsBusy => _selected?.Media is not null && (_cycle < _busyUntil || Writing);
 
     /// <summary>
     ///  Gets the sector under the heads, 0-31.
@@ -203,6 +245,7 @@ public sealed class AltairDiskController
             default:
                 AdvanceWrite();
                 _writeData = value;
+                _writeSent = Writing;
                 _writeReady = false;
                 break;
         }
@@ -213,23 +256,21 @@ public sealed class AltairDiskController
     private void MarkDiskAccess() => _busyUntil = _cycle + (ulong)(AltairDiskTiming.SectorCycles * AltairDisk.SectorsPerTrack);
 
     /// <summary>
-    ///  Advances one CPU cycle: the disk turns, and a write ends with its sector.
+    ///  Advances one CPU cycle: the disk turns.
     /// </summary>
     internal void Tick()
     {
-        _cycle++;
-        if (_writeSector >= 0 && Offset(_writeSector) >= AltairDiskTiming.EndOfSectorCycles) { FinishWrite(); }
-        else if (_writePending && _cycle % AltairDiskTiming.SectorCycles == 0) { StartWrite(); }
+        if (++_cycle >= _nextEvent) { Advance(); }
     }
 
     /// <summary>
-    ///  RESET: the controller is cleared and its drive deselected, as the 8080's reset line clears it.
+    ///  The 8080 acknowledges an interrupt, whichever board's, which clears the controller's request.
     /// </summary>
-    internal void Reset() => Deselect();
+    internal void AcknowledgeInterrupt() => Interrupt = false;
 
     /// <summary>
     ///  Takes a disk out of a drive the controller is using: the drive is no longer ready, so the controller lets go
-    ///  of it. A write in progress keeps the bytes it has written over the start of its sector.
+    ///  of it. A write in progress keeps the bytes it has written.
     /// </summary>
     /// <param name="drive">The drive.</param>
     internal void Removed(AltairDiskDrive drive)
@@ -237,12 +278,54 @@ public sealed class AltairDiskController
         if (_selected == drive) { Deselect(); }
     }
 
-    // Cycles since the start of an absolute sector (a count of sectors since power-on).
-    private long Offset(long sector) => (long)_cycle - (sector * AltairDiskTiming.SectorCycles);
-
     private long CurrentSector => (long)(_cycle / AltairDiskTiming.SectorCycles);
 
     private int CurrentOffset => (int)(_cycle % AltairDiskTiming.SectorCycles);
+
+    // What the disk's turning brings: a trim erase's end, and a sector's start.
+    private void Advance()
+    {
+        if (_trimErase && _cycle >= _trimEndsAt)
+        {
+            // A write begun meanwhile carries the trim erase on, to its own end.
+            _trimErase = Writing;
+            _trimEndsAt = ulong.MaxValue;
+            UpdateHead();
+        }
+
+        if (_cycle >= _nextSector)
+        {
+            if (_selected is not null) { StartSector(); }
+            _nextSector += AltairDiskTiming.SectorCycles;
+        }
+
+        _nextEvent = _trimErase ? Math.Min(_nextSector, _trimEndsAt) : _nextSector;
+    }
+
+    // A sector's pulse from the selected drive ends a write, clears NRDA, requests an interrupt when they are enabled,
+    // and at sector 0, with the head settled, verifies the index. The board also needs the pulses of sector 31 and the
+    // index since the drive was selected, which a head takes long enough to load and settle always to have had.
+    private void StartSector()
+    {
+        if (Writing) { FinishWrite(); }
+        _held = Assembled(CurrentSector - 1, AltairDiskTiming.SectorCycles - 1, out _);
+        _heldArrival = long.MinValue;
+        Interrupt |= InterruptEnabled;
+        _indexVerified |= Sector == 0 && Settled;
+    }
+
+    private bool Settled => _headLoad && _cycle >= _settledAt;
+
+    private bool MayStep
+    {
+        get
+        {
+            if (Writing || _trimErase || _cycle < _settlingUntil) { return false; }
+            if (!_stepped) { return true; }
+            ulong since = _cycle - _stepAt;
+            return since is >= AltairDiskTiming.StepCycles and < StepWindowEnd or >= StepSettled;
+        }
+    }
 
     private byte Status()
     {
@@ -250,95 +333,60 @@ public sealed class AltairDiskController
         AdvanceWrite();
         byte status = 0xFF & ~0x18;
         if (_writeReady) { status &= unchecked((byte)~EnterNewWriteData); }
-        if (!Writing && _cycle >= _trimEndsAt && drive.MayStep(_cycle)) { status &= unchecked((byte)~MoveHead); }
-        if (drive.Settled(_cycle)) { status &= unchecked((byte)~HeadStatus); }
+        if (MayStep) { status &= unchecked((byte)~MoveHead); }
+        if (Settled) { status &= unchecked((byte)~HeadStatus); }
         if (_interruptEnable()) { status &= unchecked((byte)~InterruptsEnabled); }
         if (drive.AtTrackZero(_cycle)) { status &= unchecked((byte)~TrackZero); }
         _ = Data(out long arrival);
-        if (!Writing && Waiting(arrival)) { status &= unchecked((byte)~NewReadData); }
+        if (arrival > _taken) { status &= unchecked((byte)~NewReadData); }
 
         return status;
     }
 
-    // The sector position register shows the sector only once the head was settled when the sector began.
     private byte SectorPosition()
     {
-        if (_selected is not { } drive) { return 0xFF; }
-        ulong start = (ulong)CurrentSector * AltairDiskTiming.SectorCycles;
-        if (!drive.Settled(start)) { return 0xFF; }
+        if (!_indexVerified || !Settled) { return 0xFF; }
         int sectorTrue = CurrentOffset < AltairDiskTiming.SectorTrueCycles ? 0 : 1;
         return (byte)(0xC0 | (Sector << 1) | sectorTrue);
     }
 
-    // Whether a byte assembled at a cycle asserts NRDA: it came after the last byte read, in this sector, and the
-    // sector has not ended, which deasserts NRDA.
-    private bool Waiting(long arrival)
-    {
-        long sectorStart = CurrentSector * AltairDiskTiming.SectorCycles;
-        bool ended = CurrentOffset >= AltairDiskTiming.EndOfSectorCycles;
-        return arrival > _taken && arrival >= sectorStart && !ended;
-    }
+    // The byte in the data register, and when it was assembled (arrival), or long.MinValue when it is no news. That
+    // depends only on where the disk is and what the head did, not on what has looked at the port.
+    private byte Data(out long arrival) => Assembled(CurrentSector, CurrentOffset, out arrival);
 
-    // The byte in the data register, and when it was assembled (arrival), or long.MinValue. The register holds the
-    // last byte assembled since the head began reading this track (_readSince): this sector's, or before its first,
-    // the last of the sector before; with none since then, the byte it held (_held). That depends only on where the
-    // disk is and what the head did, not on what has looked at the port.
-    private byte Data(out long arrival)
+    // The register at an offset into a sector: the last byte assembled in the sector since the head began reading this
+    // track (_readSince), or with none, the byte it held.
+    private byte Assembled(long sector, int offset, out long arrival)
     {
         arrival = _heldArrival;
-        if (_selected is not { } drive || Writing || !drive.HeadLoaded || drive.Disk is not { } disk)
-        {
-            return _held;
-        }
+        if (Writing || !HeadDown || offset < AltairDiskTiming.FirstByteCycles) { return _held; }
+        if (_selected is not { } drive || drive.Disk is not { } disk) { return _held; }
 
-        long sector = CurrentSector;
-        int offset = CurrentOffset;
-        if (offset >= AltairDiskTiming.FirstByteCycles)
-        {
-            Load(sector, drive, disk);
-            // An image holds no bytes past a sector's 137, so the last stays the one shown until the sector ends.
-            if (LastArrived(_readDelay, offset) is int last && Arrival(sector, _readDelay, last) >= (long)_readSince)
-            {
-                arrival = Arrival(sector, _readDelay, last);
-                return _sector[last];
-            }
-        }
+        Load(sector, drive, disk);
+        int since = offset - AltairDiskTiming.FirstByteCycles - _readDelay;
+        if (_readDelay < 0 || since < 0) { return _held; }
+        int last = since / AltairDiskTiming.ByteCycles;
+        long assembled = (sector * AltairDiskTiming.SectorCycles) + offset - (since % AltairDiskTiming.ByteCycles);
+        if (assembled < (long)_readSince) { return _held; }
+        arrival = assembled;
 
-        byte previous = PreviousLast(sector, drive, disk, out long before);
-        if (before >= (long)_readSince)
-        {
-            arrival = before;
-            return previous;
-        }
-
-        return _held;
+        // Zeros follow the sector's 137 bytes.
+        return last < AltairDisk.SectorBytes ? _sector[last] : (byte)0;
     }
 
-    // When a sector's byte is assembled, in cycles since power-on.
-    private static long Arrival(long sector, int delay, int index)
-    {
-        long start = sector * AltairDiskTiming.SectorCycles;
-        return start + AltairDiskTiming.FirstByteCycles + delay + ((long)index * AltairDiskTiming.ByteCycles);
-    }
-
-    // A head loaded begins reading: the register keeps its byte until the next is assembled, and a byte waiting to be
-    // read keeps its NRDA until it is read or its sector ends.
-    private void BeginReading()
-    {
-        Hold();
-        _readSince = _cycle;
-    }
-
-    // Holds the register's byte, and when it was assembled, as the head unloads: a byte waiting stays waiting, with
-    // NRDA, until it is read or its sector ends. (A step holds the byte from before it moved the head itself.)
+    // Holds the register's byte, and when it was assembled, before the head stops reading or moves: a byte waiting stays
+    // waiting, with NRDA, until it is read or the next sector starts.
     private void Hold() => _held = Data(out _heldArrival);
 
-    // Holds the register's byte as the controller stops reading altogether, a drive deselected or a write begun;
-    // nothing is left waiting.
-    private void Latch()
+    // Loads or unloads the drive's head, as the head load flip-flop, a write or its trim erase asks. A head loaded reads
+    // from the next byte to be assembled.
+    private void UpdateHead()
     {
+        bool down = _selected is not null && (_headLoad || Writing || _trimErase);
+        if (down == HeadDown) { return; }
         Hold();
-        _heldArrival = long.MinValue;
+        _readSince = _cycle;
+        HeadDown = down;
     }
 
     // Reads this sector's bytes as the controller assembles them, once for each sector and track.
@@ -350,49 +398,6 @@ public sealed class AltairDiskController
         _readDelay = bit < 0 ? -1 : bit * AltairDiskTiming.BitCycles;
         _readSector = sector;
         _readTrack = drive.Track;
-    }
-
-    // The index of the last byte of a sector to have arrived at an offset into it, or null before the first.
-    private static int? LastArrived(int delay, int offset)
-    {
-        int end = Math.Min(offset, AltairDiskTiming.EndOfSectorCycles - 1);
-        if (delay < 0 || end < AltairDiskTiming.FirstByteCycles + delay) { return null; }
-        int arrived = (end - AltairDiskTiming.FirstByteCycles - delay) / AltairDiskTiming.ByteCycles;
-        return Math.Min(arrived, AltairDisk.SectorBytes - 1);
-    }
-
-    // The last byte the sectors before this one on the track gave, the nearest with a one bit to read from, and when
-    // it was assembled (arrival); on a track with none, 0 and long.MinValue, so the register keeps its byte.
-    private byte PreviousLast(long sector, AltairDiskDrive drive, AltairDisk disk, out long arrival)
-    {
-        if (sector == _previousSector && drive.Track == _previousTrack)
-        {
-            arrival = _previousArrival;
-            return _previous;
-        }
-
-        Span<byte> bytes = stackalloc byte[AltairDisk.SectorBytes];
-        _previous = 0;
-        _previousArrival = long.MinValue;
-        for (int back = 1; back <= AltairDisk.SectorsPerTrack; back++)
-        {
-            const int Sectors = AltairDisk.SectorsPerTrack;
-            int earlier = (int)(((sector - back) % Sectors) + Sectors) % Sectors;
-            disk.ReadSector(drive.Track, earlier, bytes);
-            int bit = Align(bytes);
-            int delay = bit < 0 ? -1 : bit * AltairDiskTiming.BitCycles;
-            if (LastArrived(delay, AltairDiskTiming.EndOfSectorCycles) is int last)
-            {
-                _previous = bytes[last];
-                _previousArrival = Arrival(sector - back, delay, last);
-                break;
-            }
-        }
-
-        _previousSector = sector;
-        _previousTrack = drive.Track;
-        arrival = _previousArrival;
-        return _previous;
     }
 
     // The controller assembles bytes from the first one bit it sees, so a sector whose first byte lacks bit 7 reads
@@ -433,69 +438,63 @@ public sealed class AltairDiskController
         int number = value & 0x0F;
         AltairDiskDrive? drive = number < _drives.Length ? _drives[number] : null;
         if (drive == _selected && drive is not null) { return; }
+        bool selected = _selected is not null;
         Deselect();
-        if (drive?.Disk is null) { return; }
+
+        // A drive selected in another's place finds the controller disabled by the other's letting go.
+        if (selected || drive?.Disk is null) { return; }
         _selected = drive;
-        drive.Selected(_cycle);
     }
 
     private void Deselect()
     {
-        Latch();
         if (Writing) { FinishWrite(); }
-        _writePending = false;
-        _writeReady = false;
-        _trimEndsAt = 0;
+        _headLoad = false;
+        _trimErase = false;
+        _indexVerified = false;
         InterruptEnabled = false;
-        _selected?.Unload();
+        Interrupt = false;
+        Hold();
         _selected = null;
+        UpdateHead();
         _readSector = -1;
-        _previousSector = -1;
     }
 
     private void Command(byte value)
     {
         if (_selected is not { } drive) { return; }
-        if ((value & 0x0F) != 0)
+        if ((value & 0x03) != 0)
         {
-            // An unload holds the byte the head had, and leaves it waiting, before any step in the same command.
-            if ((value & 0x0C) == 0x08) { Hold(); }
-
-            if ((value & 0x03) != 0)
+            // The head reads the new track from its next byte. A step that cannot move it, out at track 0 or in at track
+            // 76, leaves what it reads alone, though the step and settle times still start.
+            byte held = Data(out long arrival);
+            if (drive.Step(_cycle, inward: (value & 0x02) == 0))
             {
-                // The head reads the new track from its next byte. A step that cannot move it, out at track 0 or in at
-                // track 76, leaves what it reads alone, though the drive's step and settle times still start.
-                byte held = Data(out long arrival);
-                if (drive.Step(_cycle, inward: (value & 0x02) == 0))
-                {
-                    _held = held;
-                    _heldArrival = arrival;
-                    _readSince = _cycle;
-                }
+                _held = held;
+                _heldArrival = arrival;
+                _readSince = _cycle;
             }
 
-            if ((value & 0x04) != 0)
-            {
-                if (!drive.HeadLoaded) { BeginReading(); }
-                drive.Load(_cycle);
-            }
-            else if ((value & 0x08) != 0)
-            {
-                // During a write the status shows the head unloaded at once; the write still ends with its sector.
-                drive.Unload();
-            }
-        }
-        else if ((value & 0x80) != 0 && !Writing)
-        {
-            // A write enable in the read-clear time writes this sector, and one after the end of the sector writes the
-            // next; one in between is forgotten when the sector ends.
-            if (CurrentOffset < AltairDiskTiming.ReadClearCycles) { StartWrite(); }
-            else if (CurrentOffset >= AltairDiskTiming.EndOfSectorCycles) { _writePending = true; }
+            StartStep();
         }
 
+        if ((value & 0x04) != 0)
+        {
+            _headLoad = true;
+            StartSettling();
+        }
+        else if ((value & 0x08) != 0)
+        {
+            // The status shows the head unloaded at once, though a write and its trim erase keep it down until they end.
+            _headLoad = false;
+        }
+
+        if ((value & 0x80) != 0 && !Writing) { StartWrite(); }
+        UpdateHead();
         if ((value & 0x20) != 0)
         {
             InterruptEnabled = false;
+            Interrupt = false;
         }
         else if ((value & 0x10) != 0)
         {
@@ -503,55 +502,99 @@ public sealed class AltairDiskController
         }
     }
 
+    // Whether the last step's first hold-off is running.
+    private bool Stepping => _stepped && _cycle - _stepAt < AltairDiskTiming.StepCycles;
+
+    private void StartStep()
+    {
+        StartSettling();
+        if (_stepped && _cycle - _stepAt >= StepWindowEnd) { _settlingUntil = _stepAt + StepSettled; }
+        _stepped = true;
+        _stepAt = _cycle;
+    }
+
+    // A step or a head load starts the settle time, but one during a step's first hold-off does not start it again, as
+    // the same line triggers it.
+    private void StartSettling()
+    {
+        if (!Stepping) { _settledAt = _cycle + AltairDiskTiming.HeadLoadCycles; }
+    }
+
     private void StartWrite()
     {
-        Latch();
-        _writePending = false;
-        if (_selected is null) { return; }
-        _writeSector = CurrentSector;
-        _writeSlots = 0;
+        Hold();
+        Writing = true;
+        _writeAt = _cycle;
+        _nextLoad = _cycle + AltairDiskTiming.FirstWriteLoadCycles;
+        _nextRequest = _nextLoad + AltairDiskTiming.WriteRequestCycles;
+        _writeOrigin = null;
+        _writeSent = false;
         _writeReady = false;
         Array.Clear(_written);
     }
 
-    // Takes the data port's byte at each handshake that has come: the first handshake asks for the first byte, which
-    // the next takes; each byte taken is the sector's next.
+    // Does what the write circuit has done by now: each byte time it takes the port's byte, once the 8080 has sent one,
+    // and a bit time later asks for the next, once the write clear time has passed.
     private void AdvanceWrite()
     {
-        if (_writeSector < 0) { return; }
-        long offset = Math.Min(Offset(_writeSector), AltairDiskTiming.EndOfSectorCycles - 1);
+        if (!Writing) { return; }
+        ulong sector = _nextSector - AltairDiskTiming.SectorCycles;
         while (true)
         {
-            long slot = AltairDiskTiming.WriteClearCycles + ((long)_writeSlots * AltairDiskTiming.ByteCycles);
-            if (slot > offset) { break; }
-            if (_writeSlots > 0 && _writeSlots <= AltairDisk.SectorBytes) { _written[_writeSlots - 1] = _writeData; }
-            _writeSlots++;
-            _writeReady = true;
+            if (_nextLoad <= _cycle && _nextLoad < _nextSector && _nextLoad < _nextRequest)
+            {
+                if (_writeSent) { TakeByte(sector); }
+                _nextLoad += AltairDiskTiming.ByteCycles;
+            }
+            else if (_nextRequest <= _cycle && _nextRequest < _nextSector && _nextRequest < _nextLoad)
+            {
+                _writeReady |= _nextRequest - sector >= AltairDiskTiming.WriteClearCycles;
+                _nextRequest += AltairDiskTiming.ByteCycles;
+            }
+            else
+            {
+                break;
+            }
         }
     }
 
+    // A write from before the sector's data makes its first byte the sector's first, wherever it falls, as a read finds
+    // it by its first one bit. A write enabled in the middle of the data puts its bytes where they fall in it.
+    private void TakeByte(ulong sector)
+    {
+        ulong data = sector + AltairDiskTiming.DataCycles;
+        _writeOrigin ??= _writeAt < data ? _nextLoad : data;
+        long index = ((long)(_nextLoad - _writeOrigin.Value) + (AltairDiskTiming.ByteCycles / 2)) / AltairDiskTiming.ByteCycles;
+        if (index < AltairDisk.SectorBytes) { _written[index] = _writeData; }
+    }
+
+    // Ends a write, at its sector's end or cut short, and puts what it wrote in the disk's sector, whose bytes that
+    // passed the head before the write began, or after it was cut short, stay.
     private void FinishWrite()
     {
         AdvanceWrite();
-        AltairDiskDrive? drive = _selected;
-        int sector = (int)(_writeSector % AltairDisk.SectorsPerTrack);
-        _trimEndsAt = (ulong)(_writeSector + 1) * AltairDiskTiming.SectorCycles + AltairDiskTiming.TrimEraseCycles;
-        _readSince = _cycle;
-        _writeSector = -1;
+        Writing = false;
         _writeReady = false;
+        _readSince = _cycle;
         _readSector = -1;
-        _previousSector = -1;
-        if (drive?.Disk is { IsWriteProtected: false } disk && _writeSlots > AltairDisk.SectorBytes)
+        if (_trimErase || _cycle - _writeAt >= AltairDiskTiming.TrimEraseStartCycles)
         {
-            disk.WriteSector(drive.Track, sector, _written);
+            _trimErase = true;
+            _trimEndsAt = _cycle + AltairDiskTiming.TrimEraseCycles;
         }
-        else if (drive?.Disk is { IsWriteProtected: false } partial && _writeSlots > 1)
+
+        UpdateHead();
+        if (_selected is not { } drive || drive.Disk is not { } disk || disk.IsWriteProtected) { return; }
+        long absolute = (long)(_writeAt / AltairDiskTiming.SectorCycles);
+        int sector = (int)(absolute % AltairDisk.SectorsPerTrack);
+        Span<byte> bytes = stackalloc byte[AltairDisk.SectorBytes];
+        disk.ReadSector(drive.Track, sector, bytes);
+        ulong passes = ((ulong)absolute * AltairDiskTiming.SectorCycles) + AltairDiskTiming.DataCycles;
+        for (int index = 0; index < bytes.Length; index++, passes += AltairDiskTiming.ByteCycles)
         {
-            // A write cut short keeps the bytes it took over the start of the sector.
-            Span<byte> merged = stackalloc byte[AltairDisk.SectorBytes];
-            partial.ReadSector(drive.Track, sector, merged);
-            _written.AsSpan(0, _writeSlots - 1).CopyTo(merged);
-            partial.WriteSector(drive.Track, sector, merged);
+            if (passes + AltairDiskTiming.ByteCycles > _writeAt && passes < _cycle) { bytes[index] = _written[index]; }
         }
+
+        disk.WriteSector(drive.Track, sector, bytes);
     }
 }

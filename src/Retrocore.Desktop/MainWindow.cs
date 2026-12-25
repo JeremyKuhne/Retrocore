@@ -505,15 +505,12 @@ internal sealed class MainWindow : Window
 
         // Most programs for a Color Computer, a Dragon or a BBC Micro read the arrows as keys.
         if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon") { return 0; }
-        _screen.JoystickPort = FirstPort(host);
+        _screen.JoystickPort = host.KeyJoystickPorts[0];
         _joystickFor = _session.Id;
         _keysFor = null;
         Refresh();
         return _screen.JoystickPort;
     }
-
-    // The port most games read: the 64's and 128's second, which the keyboard does not share lines with, and the others' first.
-    private static int FirstPort(MachineHost host) => host.KeyMapName is "c64" or "c128" ? 2 : 1;
 
     /// <summary>
     ///  Gets the drives in the activity bar, for the tour.
@@ -1527,7 +1524,7 @@ internal sealed class MainWindow : Window
                 break;
         }
 
-        if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(FirstPort(host))); }
+        if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(host.KeyJoystickPorts)); }
 
         Press(
             machine switch
@@ -1546,18 +1543,18 @@ internal sealed class MainWindow : Window
     }
 
     // The joystick on the keys: off, the port most games read, then the other.
-    private FlatButton JoystickItem(int first)
+    private FlatButton JoystickItem(IReadOnlyList<int> ports)
     {
         TextBlock joystick = new() { Text = JoystickLabel() };
-        bool one = _session.Host.JoystickPorts == 1;
-        string tip = $"Cycle keyboard joystick: off, {PortName(first)}{(one ? "" : $", {PortName(3 - first)}")}. "
+        string tip = $"Cycle keyboard joystick: off, {string.Join(", ", ports.Select(PortName))}. "
             + "The arrow keys or numpad move; Ctrl or numpad 0, 5, or Enter fires. "
             + "Game controllers work without this.";
 
         return StatusItem(joystick, tip, () =>
         {
-            int port = _screen.JoystickPort;
-            _screen.JoystickPort = port == 0 ? first : port == first && !one ? 3 - first : 0;
+            // Off is port 0, at -1 in the list, so the first follows it, and off follows the last.
+            int next = ports.ToList().IndexOf(_screen.JoystickPort) + 1;
+            _screen.JoystickPort = next < ports.Count ? ports[next] : 0;
             joystick.Text = JoystickLabel();
         });
     }
@@ -1609,7 +1606,11 @@ internal sealed class MainWindow : Window
                 parts.Add($"{busy.Info.Name}: {busy.Activity.ToString().ToLowerInvariant()}");
             }
 
-            if (host.MouseSlot is > 0 and var slot)
+            if (host.HasKoalaPad)
+            {
+                parts.Add("KoalaPad");
+            }
+            else if (host.MouseSlot is > 0 and var slot)
             {
                 parts.Add($"mouse (slot {slot})");
             }

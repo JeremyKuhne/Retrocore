@@ -179,7 +179,9 @@ public sealed partial class Upd765
         double? before = _position;
         if (Turn() && ++_indexPulses == 2)
         {
-            Fail(_markSeen ? NoData : _operation == Operation.ReadId ? (byte)(NoData | MissingAddressMark) : MissingAddressMark);
+            // The data sheet has Read ID set No Data too "if no data is found", which is taken to be for IDs that can't be
+            // read: the Spectrum +3's ROM formats a blank disk, as its manual says, only when this is all it is told.
+            Fail(_markSeen ? NoData : MissingAddressMark);
             return;
         }
 

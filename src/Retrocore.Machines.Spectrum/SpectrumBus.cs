@@ -60,6 +60,11 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     internal const byte BasicBank = SecondRom | Locked;
 
+    /// <summary>
+    ///  What a +2A's or +3's second bank register has for 48K BASIC, whose ROM is the last of the four.
+    /// </summary>
+    internal const byte BasicSecondBank = HighRoms;
+
     // The bank register's bits.
     private const byte PageBits = 0x07;
     private const byte SecondScreen = 0x08;
@@ -158,7 +163,16 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Cassette = new(timing, () => !Is128 || (BankRegister & Locked) != 0);
         CassetteDrive = new(this);
         if (_hasGateArray) { PrinterPort = new(timing.ClockHertz, "port $0FFD"); }
-        if (model == SpectrumModel.Plus3) { Disks = CreateDrives(timing.ClockHertz); }
+        if (model == SpectrumModel.Plus3)
+        {
+            Disks = CreateDrives(timing.ClockHertz);
+            Drives =
+            [
+                new(Disks, 0, DriveInfo("A", "3-inch floppy drive")),
+                new(Disks, 1, DriveInfo("B", "Second 3-inch floppy drive"))
+            ];
+        }
+
         Map();
     }
 
@@ -169,6 +183,22 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         UnitSelectMask = 1,
         IsReadyWired = true,
         IsTwoSideProtection = true
+    };
+
+    private static DeviceInfo DriveInfo(string letter, string description) => new()
+    {
+        Name = $"Drive {letter}",
+        ShortName = letter,
+        Description = description,
+        Controller = "µPD765A",
+        Formats = ["ipf", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        SaveFormats = ["imd", "dmk", "hfe"],
+        Operations = MediaOperations.Insert
+            | MediaOperations.Eject
+            | MediaOperations.WriteProtect
+            | MediaOperations.Save,
+        Tracks = 40,
+        Sides = 1
     };
 
     /// <summary>
@@ -185,6 +215,11 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the disk controller and drives, or null but on a +3.
     /// </summary>
     public Upd765FloppyDrives? Disks { get; }
+
+    /// <summary>
+    ///  Gets a +3's drives A and B, or none.
+    /// </summary>
+    public IReadOnlyList<FloppyDrive> Drives { get; } = [];
 
     /// <summary>
     ///  Gets the printer port, or null but on a +2A or +3.

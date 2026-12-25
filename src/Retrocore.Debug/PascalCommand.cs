@@ -114,8 +114,8 @@ internal static partial class PascalCommand
 
         return PascalVolume.IsPascalVolume(image, proDos)
             ? new PascalDisk(PascalVolume.Read(image, proDos))
-            : PSystemVolume.IsVolume(image)
-                ? new PascalDisk(PSystemVolume.Read(image))
+            : PascalVolume.IsVolume(image)
+                ? new PascalDisk(PascalVolume.Read(image))
                 : new PascalDisk(SosVolume.Read(image, proDos));
     }
 

@@ -14,15 +14,15 @@ internal sealed class PascalDisk
 {
     private readonly PascalVolume? _pascal;
     private readonly SosVolume? _sos;
-    private readonly PSystemVolume? _pSystem;
 
     /// <summary>
-    ///  Constructs one over an Apple II Pascal volume.
+    ///  Constructs one over an Apple II Pascal volume or another p-System's.
     /// </summary>
     /// <param name="volume">The volume.</param>
     internal PascalDisk(PascalVolume volume)
     {
         _pascal = volume;
+        IsPSystem = volume.IsMostFirst;
         Name = $"{volume.Name}:";
         Files = [.. volume.Files.Select(file => new PascalDiskFile(file.Name, file.Kind.ToString(), file.Length, file.Modified))];
     }
@@ -39,25 +39,14 @@ internal sealed class PascalDisk
     }
 
     /// <summary>
-    ///  Constructs one over a p-System volume.
-    /// </summary>
-    /// <param name="volume">The volume.</param>
-    internal PascalDisk(PSystemVolume volume)
-    {
-        _pSystem = volume;
-        Name = $"{volume.Name}:";
-        Files = [.. volume.Files.Select(file => new PascalDiskFile(file.Name, file.Kind.ToString(), file.Length, file.Modified))];
-    }
-
-    /// <summary>
     ///  Gets the volume's name as Pascal writes it: <c>APPLE1:</c> or <c>/PASCAL1</c>.
     /// </summary>
     internal string Name { get; }
 
     /// <summary>
-    ///  Gets whether it is a p-System volume that is not an Apple disk.
+    ///  Gets whether it is a p-System volume of a TI-99/4A, whose words have their most significant byte first.
     /// </summary>
-    internal bool IsPSystem => _pSystem is not null;
+    internal bool IsPSystem { get; }
 
     /// <summary>
     ///  Gets the files.
@@ -84,7 +73,6 @@ internal sealed class PascalDisk
         PascalDiskFile file = Find(name);
         return _pascal?.ReadFile(file.Name)
             ?? _sos?.ReadFile(file.Name)
-            ?? _pSystem?.ReadFile(_pSystem.Files.First(entry => entry.Name == file.Name))
             ?? [];
     }
 

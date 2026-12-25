@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Retrocore.Media;
 
 /// <summary>
-///  An Apple Pascal volume: the UCSD file system the Apple II's Pascal uses, from a 140K disk image in
-///  either sector order.
+///  A volume of the UCSD p-System's file system: Apple Pascal's, from a 140K disk image in either sector order, or
+///  any p-System's, from an image of any size whose blocks are in order.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,27 +18,34 @@ namespace Retrocore.Media;
 ///   the one before the next, and its entry says how much of the last block it uses. The Apple III's Pascal keeps its
 ///   files on SOS volumes instead (<see cref="SosVolume"/>).
 ///  </para>
+///  <para>
+///   The words are in the order of the processor that wrote them: the TMS 9900 of a TI-99/4A has the most significant
+///   byte first. A volume can have a duplicate of its directory in blocks 6-9, which each change to the directory is
+///   made in too, and its header then says that block 10 is the first after the directory (TI's <i>UCSD p-System
+///   Filer</i> manual, 1981, section 6.2; TIFILER81).
+///  </para>
 /// </remarks>
 public sealed class PascalVolume
 {
     private const int DirectoryBlock = 2;
     private const int DirectoryBlocks = 4;
+
+    // The first block after the directory, and after its duplicate where it has one.
+    private const int DirectoryEnd = DirectoryBlock + DirectoryBlocks;
+    private const int DuplicateEnd = DirectoryEnd + DirectoryBlocks;
     private const int EntrySize = 26;
     private const int MaximumFiles = (DirectoryBlocks * DiskBlocks.BlockSize / EntrySize) - 1;
 
     private readonly byte[] _image;
     private readonly bool _proDosOrder;
 
-    private PascalVolume(byte[] image, bool proDosOrder)
+    private PascalVolume(byte[] image, bool proDosOrder, bool mostFirst)
     {
         _image = image;
         _proDosOrder = proDosOrder;
+        IsMostFirst = mostFirst;
         byte[] directory = Directory();
-        if (!IsHeader(directory))
-        {
-            throw new InvalidDataException("The image has no Apple Pascal directory at block 2.");
-        }
-
+        FirstFileBlock = Word(directory, 2);
         Name = Encoding.ASCII.GetString(directory, 7, directory[6]);
         Blocks = Word(directory, 14);
         int count = Math.Min(Word(directory, 16), MaximumFiles);
@@ -50,7 +58,7 @@ public sealed class PascalVolume
                 Encoding.ASCII.GetString(directory, offset + 7, length),
                 Word(directory, offset),
                 Word(directory, offset + 2),
-                (PascalFileKind)(directory[offset + 4] & 0xF),
+                (PascalFileKind)(Word(directory, offset + 4) & 0xF),
                 Word(directory, offset + 22),
                 Date(Word(directory, offset + 24))));
         }
@@ -68,6 +76,16 @@ public sealed class PascalVolume
     ///  Gets the volume's size in blocks.
     /// </summary>
     public int Blocks { get; }
+
+    /// <summary>
+    ///  Gets whether the directory's words have their most significant byte first, as a TI-99/4A's do.
+    /// </summary>
+    public bool IsMostFirst { get; }
+
+    /// <summary>
+    ///  Gets the first block that a file can have: 6, or 10 on a volume with a duplicate of its directory.
+    /// </summary>
+    internal int FirstFileBlock { get; }
 
     /// <summary>
     ///  Gets the files, in directory order.
@@ -93,8 +111,31 @@ public sealed class PascalVolume
         ArgumentNullException.ThrowIfNull(image);
         return image.Length != DiskBlocks.DiskSize
             ? throw new InvalidDataException($"A 140K disk image is {DiskBlocks.DiskSize} bytes; this one is {image.Length}.")
-            : new PascalVolume(image, proDosOrder);
+            : Order(DiskBlocks.Read(image, proDosOrder, DirectoryBlock)) is false
+                ? new(image, proDosOrder, mostFirst: false)
+                : throw new InvalidDataException("The image has no Apple Pascal directory at block 2.");
     }
+
+    /// <summary>
+    ///  Reads a volume from an image whose blocks are in order, as a sector dump of a TI-99/4A disk has them.
+    /// </summary>
+    /// <param name="image">The image, of any size.</param>
+    /// <returns>The volume.</returns>
+    /// <exception cref="InvalidDataException">The image holds no volume.</exception>
+    public static PascalVolume Read(byte[] image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return OrderOf(image) is { } mostFirst
+            ? new(image, proDosOrder: true, mostFirst)
+            : throw new InvalidDataException("The image has no p-System directory at block 2.");
+    }
+
+    /// <summary>
+    ///  Says whether an image whose blocks are in order holds a volume.
+    /// </summary>
+    /// <param name="image">The image, of any size.</param>
+    /// <returns>True when block 2 starts a volume's directory.</returns>
+    public static bool IsVolume(ReadOnlySpan<byte> image) => OrderOf(image) is not null;
 
     /// <summary>
     ///  Says whether a 140K image holds a Pascal volume.
@@ -105,7 +146,7 @@ public sealed class PascalVolume
     public static bool IsPascalVolume(byte[] image, bool proDosOrder)
     {
         ArgumentNullException.ThrowIfNull(image);
-        return image.Length == DiskBlocks.DiskSize && IsHeader(DiskBlocks.Read(image, proDosOrder, DirectoryBlock));
+        return image.Length == DiskBlocks.DiskSize && Order(DiskBlocks.Read(image, proDosOrder, DirectoryBlock)) is false;
     }
 
     /// <summary>
@@ -131,7 +172,7 @@ public sealed class PascalVolume
     public byte[] ReadFile(PascalFileEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.NextBlock > DiskBlocks.DiskSize / DiskBlocks.BlockSize || entry.FirstBlock > entry.NextBlock)
+        if (entry.NextBlock > BlocksPresent || entry.FirstBlock > entry.NextBlock || entry.BytesInLastBlock > DiskBlocks.BlockSize)
         {
             throw new InvalidDataException($"{entry.Name}'s blocks are outside the volume.");
         }
@@ -197,7 +238,7 @@ public sealed class PascalVolume
         if (files.Count >= MaximumFiles) { throw new IOException($"The directory of {Name}: is full."); }
 
         int blocks = Math.Max(1, (data.Length + DiskBlocks.BlockSize - 1) / DiskBlocks.BlockSize);
-        int start = DirectoryBlock + DirectoryBlocks;
+        int start = FirstFileBlock;
         int position = 0;
         while (position < files.Count && files[position].FirstBlock - start < blocks)
         {
@@ -283,20 +324,37 @@ public sealed class PascalVolume
     /// <exception cref="ArgumentException">The name is not 1-7 characters.</exception>
     public static byte[] Format(string name, bool proDosOrder)
     {
+        byte[] image = new byte[DiskBlocks.DiskSize];
+        Format(image, name, proDosOrder, mostFirst: false);
+        return image;
+    }
+
+    /// <summary>
+    ///  Puts an empty volume, with no duplicate of its directory, on an image. Its other blocks stay as they are.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="name">The volume's name, 1-7 characters.</param>
+    /// <param name="proDosOrder">Whether its blocks are in order, as on every image that is not of 140K.</param>
+    /// <param name="mostFirst">Whether its words have their most significant byte first.</param>
+    /// <exception cref="ArgumentException">The name is not 1-7 characters.</exception>
+    internal static void Format(byte[] image, string name, bool proDosOrder, bool mostFirst)
+    {
         ArgumentNullException.ThrowIfNull(name);
         if (name.Length is 0 or > 7)
         {
             throw new ArgumentException("A volume's name is 1-7 characters.", nameof(name));
         }
 
-        byte[] image = new byte[DiskBlocks.DiskSize];
         byte[] header = new byte[DiskBlocks.BlockSize];
-        SetWord(header, 2, DirectoryBlock + DirectoryBlocks);
+        SetWord(header, 2, DirectoryEnd, mostFirst);
         header[6] = (byte)name.Length;
         Encoding.ASCII.GetBytes(name.ToUpperInvariant()).CopyTo(header, 7);
-        SetWord(header, 14, DiskBlocks.DiskSize / DiskBlocks.BlockSize);
+        SetWord(header, 14, image.Length / DiskBlocks.BlockSize, mostFirst);
         DiskBlocks.Write(image, proDosOrder, DirectoryBlock, header);
-        return image;
+        for (int block = DirectoryBlock + 1; block < DirectoryEnd; block++)
+        {
+            DiskBlocks.Write(image, proDosOrder, block, new byte[DiskBlocks.BlockSize]);
+        }
     }
 
     private int IndexOf(string name)
@@ -340,7 +398,12 @@ public sealed class PascalVolume
 
         for (int block = 0; block < DirectoryBlocks; block++)
         {
-            DiskBlocks.Write(_image, _proDosOrder, DirectoryBlock + block, directory.AsSpan(block * DiskBlocks.BlockSize, DiskBlocks.BlockSize));
+            Span<byte> content = directory.AsSpan(block * DiskBlocks.BlockSize, DiskBlocks.BlockSize);
+            DiskBlocks.Write(_image, _proDosOrder, DirectoryBlock + block, content);
+            if (FirstFileBlock == DuplicateEnd)
+            {
+                DiskBlocks.Write(_image, _proDosOrder, DirectoryEnd + block, content);
+            }
         }
     }
 
@@ -354,24 +417,46 @@ public sealed class PascalVolume
     /// <summary>
     ///  Reads a block.
     /// </summary>
-    /// <param name="block">The block number, 0-279.</param>
+    /// <param name="block">The block number, 0-279 on a 140K disk.</param>
     /// <returns>Its 512 bytes.</returns>
     public byte[] Block(int block) => DiskBlocks.Read(_image, _proDosOrder, block);
 
-    // A volume header starts at block 0, ends its directory at block 6, and has a name of 1-7 characters.
-    private static bool IsHeader(ReadOnlySpan<byte> directory) =>
-        Word(directory, 0) == 0 && Word(directory, 2) == DirectoryBlock + DirectoryBlocks && directory[6] is >= 1 and <= 7;
+    // The blocks that the image has, whatever the volume says.
+    private int BlocksPresent => _image.Length / DiskBlocks.BlockSize;
+
+    private static bool? OrderOf(ReadOnlySpan<byte> image) =>
+        image.Length < DirectoryEnd * DiskBlocks.BlockSize || image.Length % DiskBlocks.BlockSize != 0
+            ? null
+            : Order(image[(DirectoryBlock * DiskBlocks.BlockSize)..]);
+
+    // Whether a directory's words have their most significant byte first, or null when it isn't a directory: its header
+    // starts at block 0, ends at block 6 or, with a duplicate, 10, and has a name of 1-7 characters.
+    private static bool? Order(ReadOnlySpan<byte> directory)
+    {
+        int length = directory[6];
+        if (length is 0 or > 7 || directory.Slice(7, length).ContainsAnyExceptInRange((byte)' ', (byte)'~'))
+        {
+            return null;
+        }
+
+        return (directory[0], directory[1], directory[2], directory[3]) switch
+        {
+            (0, 0, 0, DirectoryEnd or DuplicateEnd) => true,
+            (0, 0, DirectoryEnd or DuplicateEnd, 0) => false,
+            _ => null
+        };
+    }
 
     // What is wrong with the header's counts, or with the runs of blocks, which are in order and apart.
     private string? ProblemOf(int count)
     {
         if (count > MaximumFiles) { return $"The directory counts {count} files, but holds {MaximumFiles}."; }
-        if (Blocks > DiskBlocks.DiskSize / DiskBlocks.BlockSize)
+        if (Blocks > BlocksPresent)
         {
             return $"The volume says it has {Blocks} blocks, more than its disk.";
         }
 
-        int next = DirectoryBlock + DirectoryBlocks;
+        int next = FirstFileBlock;
         foreach (PascalFileEntry file in Files)
         {
             if (file.FirstBlock < next || file.NextBlock < file.FirstBlock || file.NextBlock > Blocks)
@@ -400,11 +485,19 @@ public sealed class PascalVolume
         return month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month) ? new DateOnly(year, month, day) : null;
     }
 
-    private static int Word(ReadOnlySpan<byte> data, int offset) => data[offset] | (data[offset + 1] << 8);
+    private int Word(ReadOnlySpan<byte> data, int offset) => PSystemSegment.Word(data[offset..], IsMostFirst);
 
-    private static void SetWord(byte[] data, int offset, int value)
+    private void SetWord(byte[] data, int offset, int value) => SetWord(data, offset, value, IsMostFirst);
+
+    private static void SetWord(byte[] data, int offset, int value, bool mostFirst)
     {
-        data[offset] = (byte)value;
-        data[offset + 1] = (byte)(value >> 8);
+        if (mostFirst)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), (ushort)value);
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), (ushort)value);
+        }
     }
 }

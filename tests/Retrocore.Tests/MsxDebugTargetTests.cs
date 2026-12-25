@@ -49,11 +49,11 @@ public sealed class MsxDebugTargetTests
                 target.DefaultLoadAddress.Should().Be(0xC000);
                 IReadOnlyList<HardwareRow> hardware = target.Hardware();
                 hardware.Select(row => row.Id).Should().Equal(
-                    "model", "rom", "memory", "cartridge", "cassette", "printer", "video", "sound", "joysticks");
+                    "model", "rom", "memory", "cartridge", "cartridgeRam", "cassette", "printer", "video", "sound", "joysticks");
 
                 hardware[0].Name.Should().Be("SVI-728");
                 hardware[3].Value.Should().Be("game.rom ($4000)");
-                hardware[4].Value.Should().Be("game.cas");
+                hardware[5].Value.Should().Be("game.cas");
                 target.Accelerated.Should().BeFalse("the motor is off");
                 JsonObject state = target.DisplayState(running: false);
                 ((string?)state["machine"]).Should().Be("msx");
@@ -220,6 +220,141 @@ public sealed class MsxDebugTargetTests
             File.Delete(tape);
         }
     }
+
+    /// <summary>
+    ///  A launch names a cartridge's board, and keeps its RAM in a file, which only that cartridge uses.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeBoardAndRam()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string game = Path.Join(folder, "game.rom");
+            File.WriteAllBytes(game, new byte[0x20000]);
+            string other = Path.Join(folder, "other.rom");
+            File.WriteAllBytes(other, [1, .. new byte[0x1FFFF]]);
+            string ram = Path.Join(folder, "game.ram");
+            (string, string)[] options =
+                [("cartridge", game), ("cartridgeBoard", "ascii8-ram"), ("cartridgeRam", ram)];
+
+            using (MsxDebugTarget target = Launch(folder, options))
+            {
+                ICartridgeSlot<MsxCartridge> slot = target.Machine.Bus.CartridgeSlot;
+                slot.Board.Should().Be("ascii8-ram");
+                Hardware(target, "cartridge").Should().Be("game.rom (ascii8-ram, banks 0 0 0 0)");
+                Hardware(target, "cartridgeRam").Should().Be(ram);
+                target.Machine.Bus.Cartridge?.Ram.Fill(0x55);
+                target.DeviceAction(slot, "insert", new() { ["path"] = other });
+                File.ReadAllBytes(ram).Should().HaveCount(0x2000).And.OnlyContain(value => value == 0x55);
+                slot.Board.Should().Be("ascii16", "its program writes nowhere");
+                target.SaveRecordings();
+                target.DeviceAction(slot, "insert", new() { ["path"] = game });
+                slot.Board.Should().Be("ascii8-ram");
+                target.Machine.Bus.Cartridge?.Ram[0].Should().Be(0x55);
+                target.DeviceAction(slot, "eject", []);
+                byte[] saved = File.ReadAllBytes(ram);
+                File.WriteAllBytes(ram, [1]);
+                Action unreadable = () => target.DeviceAction(slot, "insert", new() { ["path"] = game });
+                unreadable.Should().Throw<ArgumentException>().WithMessage("*has 1 bytes*");
+                target.SaveRecordings();
+                File.ReadAllBytes(ram).Should().Equal(1);
+                slot.Cartridge.Should().BeNull();
+                File.WriteAllBytes(ram, saved);
+                target.DeviceAction(slot, "insert", new() { ["path"] = game });
+                target.Machine.Bus.Cartridge?.Ram[0].Should().Be(0x55);
+                target.Machine.Bus.Cartridge?.Ram.Fill(0x66);
+                target.CheckpointRecordings();
+            }
+
+            using (MsxDebugTarget target = Launch(folder, options))
+            {
+                target.Machine.Bus.Cartridge?.Ram[0x1FFF].Should().Be(0x66);
+            }
+
+            Action wrong = () => Launch(folder, ("cartridge", game), ("cartridgeBoard", "other"));
+            wrong.Should().Throw<ArgumentException>().WithMessage("cartridgeBoard is auto or one of*r-type, not other.");
+            Action none = () => Launch(folder, ("cartridge", game), ("cartridgeRam", ram));
+            none.Should().Throw<ArgumentException>().WithMessage("*board, ascii16, has none*");
+            Action empty = () => Launch(folder, ("cartridgeRam", ram));
+            empty.Should().Throw<ArgumentException>().WithMessage("*no cartridge.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A restored session whose slot has another cartridge, or none, keeps the launch's board and RAM file for the
+    ///  launch's own, for when it comes back.
+    /// </summary>
+    [TestMethod]
+    public void RestoredCartridgeKeepsItsBoardAndRam()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string game = Path.Join(folder, "game.rom");
+            string other = Path.Join(folder, "other.rom");
+            File.WriteAllBytes(game, new byte[0x20000]);
+            File.WriteAllBytes(other, [2]);
+            string ram = Path.Join(folder, "game.ram");
+            File.WriteAllBytes(ram, [.. Enumerable.Repeat((byte)0x55, 0x2000)]);
+            JsonObject launch = new()
+            {
+                ["machine"] = "msx",
+                ["cartridge"] = game,
+                ["cartridgeBoard"] = "ascii8-ram",
+                ["cartridgeRam"] = ram,
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false
+            };
+
+            LaunchMedia.WithSaved(launch, Saved(game)).ContainsKey(LaunchMedia.LaunchCartridge).Should().BeFalse();
+            foreach (string? saved in (string?[])[other, null])
+            {
+                JsonObject restored = LaunchMedia.WithSaved(launch, Saved(saved));
+                ((string?)restored["cartridge"]).Should().Be(saved);
+                using MsxDebugTarget target = MsxDebugTarget.Launch(restored);
+                ICartridgeSlot<MsxCartridge> slot = target.Machine.Bus.CartridgeSlot;
+                slot.Board.Should().Be(saved is null ? null : "standard");
+                target.SaveRecordings();
+                target.DeviceAction(slot, "insert", new() { ["path"] = game });
+                slot.Board.Should().Be("ascii8-ram");
+                target.Machine.Bus.Cartridge?.Ram[0].Should().Be(0x55);
+                using MsxDebugTarget again = MsxDebugTarget.Launch(LaunchMedia.WithSaved(restored, Saved(game)));
+                again.Machine.Bus.CartridgeSlot.Board.Should().Be("ascii8-ram");
+                again.Machine.Bus.Cartridge?.Ram[0].Should().Be(0x55);
+            }
+
+            File.Delete(game);
+            List<string> problems = [];
+            JsonObject without = MachineCatalog.WithoutGoneMedia(LaunchMedia.WithSaved(launch, Saved(game)), problems);
+            problems.Should().ContainSingle();
+            using MsxDebugTarget empty = MsxDebugTarget.Launch(without);
+            empty.Machine.Bus.Cartridge.Should().BeNull();
+            launch.Remove("cartridge");
+            launch.Remove("cartridgeRam");
+            LaunchMedia.WithSaved(launch, Saved(other)).ContainsKey("cartridgeBoard").Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static JsonObject Saved(string? path) => new()
+        {
+            ["media"] = new JsonObject
+            {
+                ["cartridge"] = path is null ? null : new JsonObject { ["path"] = path }
+            }
+        };
+    }
+
+    private static string Hardware(MsxDebugTarget target, string id) =>
+        target.Hardware().Single(row => row.Id == id).Value;
 
     /// <summary>
     ///  Makes a folder with a ROM that only loops, where MAME's is looked for.

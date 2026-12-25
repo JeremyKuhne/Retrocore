@@ -99,12 +99,13 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Dragon 64, Tano Dragon 64, Dragon 200, Dragon 200-E | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
 
 Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dragon's cartridge ports, the
-ColecoVision's and the MSX's slots and the Atari ST's port take a change of ROM while the machine runs, which mostly asks for a reset
-([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the 8-bit Atari's
-slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported cartridge hardware
-it is refused, and cartridges with volatile RAM or other runtime state remain launch-only. That state, except a
-TI-99/4A cartridge's battery-backed RAM (`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either.
-CoCo disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
+ColecoVision's and the MSX's slots and the Atari ST's port take a change of ROM while the machine runs, which mostly
+asks for a reset ([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the
+8-bit Atari's slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported
+cartridge hardware it is refused, and cartridges with volatile RAM or other runtime state remain launch-only, except the
+MSX's, whose banks start again when they go in. That state, except a TI-99/4A or MSX cartridge's battery-backed RAM
+(`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either. CoCo disk-controller and
+RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 

@@ -111,7 +111,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail = "Plugs it into the cartridge port, where TOS looks for one as it starts";
                 break;
             case "msx":
-                detail = "Plugs it into the cartridge slot, where the BIOS starts it; up to 64 KB, without bank switching";
+                detail = "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects";
                 break;
             case "ti99-4a":
                 detail = "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB";

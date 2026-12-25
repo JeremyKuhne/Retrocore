@@ -1289,7 +1289,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
-                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; up to 64 KB, without bank switching",
+                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
@@ -1527,7 +1527,8 @@ internal static class MachineCatalog
     ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
     ///  cartridge and executable, as Start Machine or a launch puts them there, given as full paths. A gone disk
     ///  leaves its drive empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a
-    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out.
+    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out,
+    ///  and with a gone cartridge the options for its board and RAM.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which files are gone.</param>
@@ -1552,6 +1553,15 @@ internal static class MachineCatalog
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
+        }
+
+        // A TI-99/4A's or MSX's options for the launch's own cartridge are for nothing without it.
+        if (configuration["cartridge"] is not null
+            && without["cartridge"] is null
+            && without[LaunchMedia.LaunchCartridge] is null)
+        {
+            without.Remove("cartridgeBoard");
+            without.Remove("cartridgeRam");
         }
 
         // A disk still named, as an Atari's first beside its executable, is the build's to refuse.

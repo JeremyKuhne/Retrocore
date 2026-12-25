@@ -4,7 +4,7 @@ MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8
 alike, so that a cartridge or tape runs on all of them. Retrocore's is the Spectravideo SVI-728 (1984), a plain MSX with
 64 KB, built from the schematics in its *Service and Technical Manual*.
 [`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs it. [The backlog](backlog/Msx.md) has what comes next:
-bank-switched cartridges, disks, BASIC debugging and more models.
+disks, BASIC debugging and more models.
 
 ## The ROM
 
@@ -20,7 +20,9 @@ folder. The SDK has no source for it, so without the file the launch is refused.
 | --- | --- |
 | `model` | `svi728`, the default and only one |
 | `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz |
-| `cartridge` | A `.rom` or `.bin` image of up to 64 KB, without bank switching |
+| `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
+| `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
+| `cartridgeRam` | A file that keeps the cartridge's RAM between sessions, as its battery does |
 | `cassette` | A `.cas` tape or a `.wav` recording |
 | `fastCassette` | Runs as fast as it can while the tape's motor is on; `false` plays it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
@@ -36,9 +38,37 @@ memory map and its own work area above about `$F380`, so a program there can cal
 
 The BIOS looks for `AB` at `$4000` and `$8000` and starts the program whose address follows. An image doesn't say where
 it goes, so its header decides: `$8000` for one of up to 16 KB that starts there, `$0000` for one with a header 16 KB in
-and none at its start, or of more than 48 KB, and `$4000` for the rest. Cartridges of more than 64 KB, and smaller ones
-that switch banks, don't run yet. A cartridge can go in or out while the machine runs; it starts at the next reset
-([CartridgeSlots.md](CartridgeSlots.md)).
+and none at its start, or of more than 48 KB, and `$4000` for the rest. A cartridge can go in or out while the machine
+runs; it starts at the next reset ([CartridgeSlots.md](CartridgeSlots.md)).
+
+An image of more than 64 KB is on a board that shows a part of it at `$4000`-`$BFFF` and switches the parts, the banks,
+when the program writes to certain ROM addresses:
+
+| `cartridgeBoard` | Bank | Written to switch | Also has |
+| --- | --- | --- | --- |
+| `standard` | None: up to 64 KB | | |
+| `konami` | 8 KB | `$6000`, `$8000` and `$A000`, each through the next 8 KB; bank 0 stays at `$4000` | |
+| `konami-scc` | 8 KB | `$5000`, `$7000`, `$9000` and `$B000`, each through the next 2 KB | The SCC sound chip, which bank `$3F` at `$9000` shows at `$9800` |
+| `ascii8` | 8 KB | `$6000`, `$6800`, `$7000` and `$7800`, each through the next 2 KB | |
+| `ascii8-ram` | 8 KB | The same | 8 KB of RAM, the bank after the ROM's last |
+| `ascii16` | 16 KB | `$6000` and `$7000`, each through the next 2 KB | |
+| `ascii16-ram` | 16 KB | The same | 2 KB of RAM, bank `$10` |
+| `game-master-2` | 8 KB | `$6000`, `$8000` and `$A000`, each through the next 4 KB; bank 0 stays at `$4000` | 8 KB of RAM |
+| `r-type` | 16 KB | `$7000`-`$7FFF`; the last bank stays at `$4000` | |
+
+The image doesn't name its board. `auto` counts the program's writes to the addresses that each board's games
+usually write, and looks for the values that select RAM. If a game stops at a blank or broken screen, name another
+board. A smaller image is taken as `standard`, so one of 64 KB or less that switches banks needs its board named.
+Boards that only one or two games used, such as Cross Blaim's and the Konami Synthesizer's, aren't here.
+
+The RAM holds saved games. Name a file with `cartridgeRam` to keep it: the file is read as the cartridge goes in, if it
+exists, and written as the session ends, at the recovery journal's checkpoints and as the cartridge comes out. It is the
+launch's cartridge's alone. Another one put in while the machine runs has RAM only until it comes out or the machine
+stops.
+
+The banks' addresses are the ones that the games of each board write. The SCC's test register and the effects of
+changing its registers in the middle of a sample aren't modeled, and nothing says how loud a cartridge is beside the
+machine's own sound, so a channel of the SCC is as loud as one of the AY-3-8910's.
 
 ## Tapes
 
@@ -78,11 +108,11 @@ display's keys can be either.
   RAM, 2 the cartridge and 3 the expansion bus, which is empty. The debugger shows the memory the Z80 sees.
 - **Ports:** the printer at `$90`-`$91`, the video at `$98`-`$99`, the AY-3-8910 at `$A0`-`$A2` and the 8255 at
   `$A8`-`$AB`.
-- **Sound:** the AY-3-8910, and the 8255's bit that clicks for a key.
+- **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
 
 ## How it is checked
 
-`MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first
-1.6 seconds, and dot for dot on BASIC's screen and six cartridges' at 7.9 seconds. MAME's picture runs on a rounded
-clock, which later moves an interrupt by an instruction. `MsxRomTests` type, save and load programs in BASIC, and
-`MsxDebugTargetTests` load tapes as the Desktop does.
+`MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
+seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a
+rounded clock, which later moves an interrupt by an instruction. `MsxRomTests` type, save and load programs in BASIC,
+and `MsxDebugTargetTests` load tapes as the Desktop does.

@@ -15,7 +15,8 @@ namespace Retrocore.Hosting;
 ///  Debugs an MSX, the Spectravideo SVI-728: its Z80, the memory its slots show, its screen, cartridge, cassette,
 ///  joysticks and printer.
 /// </summary>
-internal sealed partial class MsxDebugTarget : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IControllerTarget
+internal sealed partial class MsxDebugTarget
+    : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IRecordingTarget, IControllerTarget
 {
     // Where a program may load: the RAM that BASIC selects, above its ROM.
     private const int RamStart = 0x8000;
@@ -233,8 +234,15 @@ internal sealed partial class MsxDebugTarget : MachineDebugTarget<Z80Stepper<Msx
             "cartridge",
             "Cartridge",
             CartridgeText(),
-            "A ROM cartridge of up to 64K, without bank switching, in slot 2; the BIOS starts it at the next reset.",
+            "A ROM cartridge in slot 2, which the BIOS starts at the next reset; its board, as its program tells it or the "
+                + "launch's cartridgeBoard names it, and the bank in each 8K from $4000.",
             [CartridgeSlotIds.Cartridge]),
+        new(
+            "cartridgeRam",
+            "Cartridge RAM file",
+            CartridgeRamPath ?? "none",
+            "The launch's cartridgeRam option: the file that keeps the cartridge's RAM between sessions, as its battery "
+                + "does; saved as the session ends, at checkpoints, and as the cartridge comes out."),
         new(
             "cassette",
             "Cassette",
@@ -247,7 +255,7 @@ internal sealed partial class MsxDebugTarget : MachineDebugTarget<Z80Stepper<Msx
             "sound",
             "Sound",
             SoundMode == "off" ? "off" : "AY-3-8910",
-            "Three tones and noise, and the key click; the launch's sound option: speaker or off."),
+            "Three tones and noise, the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
         new(
             "joysticks",
             "Joysticks",
@@ -333,9 +341,11 @@ internal sealed partial class MsxDebugTarget : MachineDebugTarget<Z80Stepper<Msx
     private string CartridgeText()
     {
         ICartridgeSlot<MsxCartridge> slot = _machine.Bus.CartridgeSlot;
-        return slot.Cartridge is { } cartridge
-            ? $"{Path.GetFileName(slot.Mount?.Label) ?? "ROM cartridge"} (${cartridge.Start:X4})"
-            : "none";
+        if (slot.Cartridge is not { } cartridge) { return "none"; }
+        string name = Path.GetFileName(slot.Mount?.Label) ?? "ROM cartridge";
+        if (cartridge.Board == MsxCartridgeBoard.Standard) { return $"{name} (${cartridge.Start:X4})"; }
+        string banks = string.Join(' ', cartridge.Banks.ToArray());
+        return $"{name} ({MsxCartridgeBoards.NameOf(cartridge.Board)}, banks {banks})";
     }
 
     private void SetJoystick(int port, JoystickPosition stick) => _machine.Bus.SetJoystick(port - 1, Switches(stick));

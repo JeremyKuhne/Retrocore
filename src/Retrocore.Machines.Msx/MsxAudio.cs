@@ -7,20 +7,28 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's sound: the AY-3-8910 at half the Z80's clock, and the 8255's software sound bit, which the BIOS clicks
-///  for a key; mono, at 48 kHz.
+///  The MSX's sound: the AY-3-8910 at half the Z80's clock, the 8255's software sound bit, which the BIOS clicks for a
+///  key, and a cartridge's sound chip; mono, at 48 kHz.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   On the SVI-728 the sound chip reaches the mixer through 4.7K and the sound bit through 56K (STM-728-004), so the
-///   bit is taken as a twelfth of the chip's full output, as if both swung as far. A cartridge's own sound, which joins
-///   through another 56K, is not here yet. Each sample is the output averaged over the sample's time.
+///   bit is taken as a twelfth of the chip's full output, as if both swung as far. Each sample is the output averaged
+///   over the sample's time.
+///  </para>
+///  <para>
+///   A cartridge's sound joins through 56K. How far a cartridge swings isn't in the manual, so a channel of the SCC
+///   at its loudest is taken to be as loud as one of the AY-3-8910's.
 ///  </para>
 /// </remarks>
 public sealed class MsxAudio
 {
     // 4.7K / 56K.
     private const float ClickLevel = 4.7f / 56;
+
+    // A channel of the SCC swings two fifths of the chip's output, which this makes the third that one of the
+    // AY-3-8910's three does.
+    private const float CartridgeLevel = 5f / 6;
 
     private readonly PcmIntegrator _pcm;
     private bool _half;
@@ -61,10 +69,14 @@ public sealed class MsxAudio
     ///  Runs one Z80 clock.
     /// </summary>
     /// <param name="soundBit">The 8255's software sound bit.</param>
-    internal void Tick(bool soundBit)
+    /// <param name="cartridge">The cartridge's sound chip, or null for none.</param>
+    internal void Tick(bool soundBit, K051649? cartridge)
     {
         _half = !_half;
         if (_half) { Chip.Tick(); }
-        _pcm.Tick(_pcm.Listening ? Chip.Output + (soundBit ? ClickLevel : 0) : 0);
+        cartridge?.Tick();
+        _pcm.Tick(_pcm.Listening
+            ? Chip.Output + (soundBit ? ClickLevel : 0) + ((cartridge?.Output ?? 0) * CartridgeLevel)
+            : 0);
     }
 }

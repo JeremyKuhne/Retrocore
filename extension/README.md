@@ -157,7 +157,8 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
-`nms8250` set from the same places; `time` sets its clock and `batteryRam` names a file for the clock's memory.
+`nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
+first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA or the EGA, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, and a program or an 8086 source file,

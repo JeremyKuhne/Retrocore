@@ -12,9 +12,9 @@ public sealed partial class Upd765
     private const byte DeletedMark = 0xF8;
     private const int CrcBytes = 2;
 
-    // The part of a turn before the first sector, for a disk whose image doesn't say: the 146 bytes that the double-density
-    // format puts there, of 6250.
-    private const double FirstSector = 146.0 / 6250;
+    // The part of a turn before the first ID field, for a disk whose image doesn't say: the 162 bytes that the
+    // double-density format puts there, of 6250.
+    private const double FirstSector = 162.0 / 6250;
 
     // The byte on its way between the disk and the program: whether the controller asks for it to be moved, and whether
     // one the program gave waits to be used.
@@ -120,7 +120,9 @@ public sealed partial class Upd765
                     break;
                 }
 
+                // The search begins at the hole itself.
                 Search();
+                _position = 0;
                 break;
             case Phase.Searching:
                 Look();
@@ -177,7 +179,7 @@ public sealed partial class Upd765
         double? before = _position;
         if (Turn() && ++_indexPulses == 2)
         {
-            Fail(_markSeen ? NoData : MissingAddressMark);
+            Fail(_markSeen ? NoData : _operation == Operation.ReadId ? (byte)(NoData | MissingAddressMark) : MissingAddressMark);
             return;
         }
 
@@ -362,10 +364,16 @@ public sealed partial class Upd765
         WaitForNext();
     }
 
-    // Leaves on the disk what a write that ends too soon has written.
+    // Leaves on the disk what a write or a format that ends too soon has written.
     private void StopWriting()
     {
-        if (_phase == Phase.Writing && _passed > 0 && _sector is { } sector)
+        if (_phase == Phase.Formatting)
+        {
+            CommitFormat();
+            return;
+        }
+
+        if (IsWrite && _phase is Phase.Writing or Phase.Ending && _passed > 0 && _sector is { } sector)
         {
             _board.Drive(Unit)?.Write(Head, sector, _buffer, WrittenMark, crcError: true);
         }
@@ -536,7 +544,9 @@ public sealed partial class Upd765
     private void Finish()
     {
         _request = _supplied = false;
-        _unloadsAt = Time + Milliseconds(_unloadTime);
+
+        // A command refused at its start has not loaded the head.
+        if (_phase != Phase.Command) { _unloadsAt = Time + Milliseconds(_unloadTime); }
         Give(_status0, _status1, _status2, _cylinderNumber, _headNumber, _sectorNumber, _sizeNumber);
         _requestDue = Time;
         _resultInterrupt = true;

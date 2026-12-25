@@ -122,7 +122,7 @@ internal sealed class Pit8253Counter(bool is8254)
                     // The first byte of mode 0's count stops the one before it.
                     if (_mode == 0)
                     {
-                        _counting = _isNew = false;
+                        _counting = false;
                         if (is8254) { Output = false; }
                     }
 
@@ -182,7 +182,7 @@ internal sealed class Pit8253Counter(bool is8254)
         Gate = level;
 
         // Modes 2 and 3 put the output high at once while the gate is low.
-        if (!level && _mode is 2 or 3 && _control != 0) { Output = true; }
+        if (!level && _mode is 2 or 3) { Output = true; }
     }
 
     /// <summary>
@@ -216,6 +216,7 @@ internal sealed class Pit8253Counter(bool is8254)
     // Mode 0: the output rises when the count runs out.
     private void ClockEventCount()
     {
+        if (_lowByte >= 0) { return; }
         if (_isNew)
         {
             Load();

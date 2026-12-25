@@ -223,6 +223,21 @@ public class Upd765Tests
     }
 
     /// <summary>
+    ///  A seek whose end was not read stops interrupting when another seek of the unit starts.
+    /// </summary>
+    [TestMethod]
+    public void NewSeekReplacesAnUnreadOne()
+    {
+        Upd765FloppyDrives drives = Drives();
+        Run(drives, 0x0F, 0x00, 2);
+        Send(drives, 0x0F, 0x00, 4);
+        drives.Controller.Interrupt.Should().BeFalse();
+        drives.Controller.Advance(Clock / 10);
+        drives.Controller.Interrupt.Should().BeTrue();
+        SenseInterrupt(drives).Should().Equal(0x20, 4);
+    }
+
+    /// <summary>
     ///  A recalibrate gives up after 77 steps when no drive answers.
     /// </summary>
     [TestMethod]
@@ -299,9 +314,9 @@ public class Upd765Tests
         Run(drives, 0x46, 0x00, 0, 0, 10, 2, 12, 0x2A, 0xFF)[..3].Should().Equal(0x40, 0x04, 0x00);
         Run(drives, 0x46, 0x00, 5, 0, 1, 2, 9, 0x2A, 0xFF)[..3].Should().Equal(0x40, 0x04, 0x10);
         Run(drives, 0x06, 0x00, 0, 0, 1, 2, 9, 0x2A, 0xFF)[..3].Should().Equal(0x40, 0x01, 0x00);
-        Run(drives, 0x0A, 0x00)[..3].Should().Equal(0x40, 0x01, 0x00);
+        Run(drives, 0x0A, 0x00)[..3].Should().Equal(0x40, 0x05, 0x00);
         drives.Controller.DataRate = 500_000;
-        Run(drives, 0x4A, 0x00)[..3].Should().Equal(0x40, 0x01, 0x00);
+        Run(drives, 0x4A, 0x00)[..3].Should().Equal(0x40, 0x05, 0x00);
         drives.Controller.DataRate = 250_000;
         FloppyDisk marked = new();
         marked.Add(0, 0, Sector(255, 0, 1));
@@ -382,6 +397,43 @@ public class Upd765Tests
         sector.CrcError.Should().BeTrue();
         sector.Data[50].Should().Be(0xAA);
         sector.Data[200].Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A reset between a write's last byte and its CRC leaves the data without one, and a reset partway through a format
+    ///  leaves the sectors it had written.
+    /// </summary>
+    [TestMethod]
+    public void ResetKeepsWhatWasWritten()
+    {
+        Upd765FloppyDrives drives = Drives();
+        Upd765 chip = drives.Controller;
+        Send(drives, 0x45, 0x00, 0, 0, 1, 2, 9, 0x2A, 0xFF);
+        for (int moved = 0; moved < 512; chip.Advance(Service))
+        {
+            if (!chip.DataRequest) { continue; }
+            chip.AcknowledgeWrite(0xAA);
+            moved++;
+        }
+
+        // The last byte passes in 32 µs, and its CRC in 64 more.
+        chip.Advance(Clock / 25_000);
+        chip.ResetLine = true;
+        chip.ResetLine = false;
+        FloppySector sector = Track(drives, 0)[0];
+        sector.Data[511].Should().Be(0xAA);
+        sector.CrcError.Should().BeTrue();
+
+        Send(drives, 0x4D, 0x00, 2, 9, 0x50, 0xF6);
+        for (int moved = 0; moved < 10; chip.Advance(Service))
+        {
+            if (!chip.DataRequest) { continue; }
+            chip.AcknowledgeWrite(0x02);
+            moved++;
+        }
+
+        chip.ResetLine = true;
+        Track(drives, 0).Count.Should().Be(2);
     }
 
     /// <summary>

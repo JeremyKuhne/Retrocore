@@ -66,7 +66,7 @@ public sealed partial class Upd765
             if (_operation != Operation.SenseInterrupt)
             {
                 Array.Clear(_changes);
-                _attention &= _seeks.Any(seek => seek.IsEnded);
+                DropAttention();
             }
         }
 
@@ -87,7 +87,7 @@ public sealed partial class Upd765
             case Operation.Specify:
                 _stepTime = 16 - (_command[1] >> 4);
                 _unloadTime = (_command[1] & 0x0F) * 16;
-                _loadTime = (_command[2] >> 1) * 2;
+                _loadTime = Math.Max(1, _command[2] >> 1) * 2;
                 _nonDma = (_command[2] & 1) != 0;
                 AwaitCommand();
                 break;
@@ -100,11 +100,13 @@ public sealed partial class Upd765
             case Operation.Recalibrate:
                 _seeks[Unit].Start(Time, target: 0, head: 0, recalibrate: true);
                 Head = 0;
+                DropAttention();
                 AwaitCommand();
                 Schedule();
                 break;
             case Operation.Seek:
                 _seeks[Unit].Start(Time, _command[2], Head, recalibrate: false);
+                DropAttention();
                 AwaitCommand();
                 Schedule();
                 break;
@@ -113,6 +115,9 @@ public sealed partial class Upd765
                 break;
         }
     }
+
+    // Ends the interrupt for seeks and READY changes unless a seek's end is still to be read.
+    private void DropAttention() => _attention &= _seeks.Any(seek => seek.IsEnded);
 
     private byte DriveStatus()
     {

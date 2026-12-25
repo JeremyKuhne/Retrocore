@@ -258,4 +258,25 @@ public class Pit8253Tests
         older.Write(3, 0xE4);
         older.Read(1).Should().Be(7);
     }
+
+    /// <summary>
+    ///  The 8254's status shows a count that has not loaded, also while the next one is half written.
+    /// </summary>
+    [TestMethod]
+    public void HalfWrittenCountHasNotLoaded()
+    {
+        Pit8253 timer = new(is8254: true);
+        timer.Write(3, 0x30);
+        timer.Write(0, 5);
+        timer.Write(0, 0);
+        timer.Write(0, 6);
+        timer.Clock(0);
+        timer.Write(3, 0xE2);
+        timer.Read(0).Should().Be(0x70);
+        timer.Write(0, 0);
+        timer.Clock(0);
+        timer.Write(3, 0xE2);
+        timer.Read(0).Should().Be(0x30);
+        timer.Read(0).Should().Be(6);
+    }
 }

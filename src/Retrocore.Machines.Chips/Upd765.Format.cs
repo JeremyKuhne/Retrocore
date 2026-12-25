@@ -58,7 +58,7 @@ public sealed partial class Upd765
         {
             if (_idCount < _id.Length)
             {
-                CommitFormat();
+                StopWriting();
                 Fail(OverRun);
                 return;
             }

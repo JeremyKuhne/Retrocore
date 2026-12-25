@@ -52,6 +52,18 @@ namespace Retrocore.Machines.Chips;
 ///     IBM's BIOS, which reads one and goes on to a seek, needs.
 ///    </description>
 ///   </item>
+///   <item>
+///    <description>
+///     The sheets say a command that follows a seek's interrupt without a Sense Interrupt Status is taken as invalid. Here
+///     it runs, and the seek's end stays to be read.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     The head load time is Intel's, 2 ms for each count; NEC's sheet has 2 ms more. A count of 0, which Intel leaves out,
+///     is the shortest.
+///    </description>
+///   </item>
 ///  </list>
 /// </remarks>
 public sealed partial class Upd765
@@ -331,8 +343,9 @@ public sealed partial class Upd765
     }
 
     /// <summary>
-    ///  Pulses the terminal count input (TC): the command under way moves no more data, and ends once it is through with
-    ///  the sector.
+    ///  Pulses the terminal count input (TC): the command under way moves no more data. A read or write ends once it is
+    ///  through with the sector, a scan with the byte and a format with the track; one still looking for its sector ends
+    ///  at once.
     /// </summary>
     public void TerminalCount()
     {
@@ -397,6 +410,7 @@ public sealed partial class Upd765
         _phaseDue = long.MaxValue;
         _requestDue = Time;
         _isLoaded = false;
+        Unit = Head = 0;
         foreach (Seek seek in _seeks) { seek.Clear(); }
         Array.Clear(_wasReady);
         Array.Clear(_changes);

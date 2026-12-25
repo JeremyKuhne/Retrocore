@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Msx;
+using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
@@ -184,6 +185,8 @@ internal static class StartFile
                 return Commodore(extension, image);
             case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):
                 return "spectrum";
+            case "sna" or "z80" when SpectrumSnapshot.IsOf128(image):
+                return "spectrum128";
             case "tzx" or "sna" or "z80":
                 return "spectrum";
             case "tap" when TapeVolume(image) is { } tape:

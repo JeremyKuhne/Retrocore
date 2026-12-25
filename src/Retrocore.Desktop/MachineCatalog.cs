@@ -347,8 +347,20 @@ internal static class MachineCatalog
         new("None", "none"),
     ], "kempston");
 
+    // The +2's joystick ports are Sinclair's interface, built in.
+    private static readonly MachineChoice s_plus2Joystick = new("joystickInterface", "Joystick",
+    [
+        new("Built in", "sinclair", "Two, as the keys 6 to 0 and 1 to 5"),
+        new("Kempston", "kempston", "One, on an interface that most games take"),
+        new("Cursor", "cursor", "One, as the cursor keys and 0"),
+        new("None", "none"),
+    ], "sinclair");
+
     private static readonly MachineChoice s_spectrumSound = new("sound", "Sound",
         [new("On", "speaker", "The loudspeaker, as the ULA drives it"), new("Off", "off")], "speaker");
+
+    private static readonly MachineChoice s_spectrum128Sound = new("sound", "Sound",
+        [new("On", "speaker", "The loudspeaker and the AY-3-8912's three tones and noise"), new("Off", "off")], "speaker");
 
     // The IBM PC's memory, display adapter, diskette drives and sound.
     private static readonly MachineChoice s_pcRam = new("ramKilobytes", "Memory",
@@ -1177,6 +1189,12 @@ internal static class MachineCatalog
         new("spectrum16", "ZX Spectrum 16K",
             "The smaller model, with 16 KB",
             Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_spectrumSound]),
+        new("spectrum128", "ZX Spectrum 128",
+            "Z80 at 3.55 MHz, 128 BASIC and 48 BASIC, 128 KB and the AY-3-8912's sound",
+            Options(("machine", "spectrum"), ("model", "128k")), [s_spectrumJoystick, s_spectrum128Sound]),
+        new("spectrumplus2", "ZX Spectrum +2",
+            "Amstrad's grey one: the 128 with two joystick ports",
+            Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, s_spectrum128Sound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
@@ -1311,6 +1329,8 @@ internal static class MachineCatalog
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
+        ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
+        ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["ibmpc"] = new(s_pcDisks, [], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),

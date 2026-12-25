@@ -19,17 +19,29 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", ModelName, "Z80A at 3.5 MHz", "Sinclair's ZX Spectrum (1982), a PAL machine."),
+        new(
+            "model",
+            ModelName,
+            _machine.Bus.Is128 ? "Z80A at 3.55 MHz" : "Z80A at 3.5 MHz",
+            _machine.Model switch
+            {
+                SpectrumModel.Spectrum128 => "Sinclair's ZX Spectrum 128 (1986), a PAL machine.",
+                SpectrumModel.Plus2 => "Amstrad's grey ZX Spectrum +2 (1986), a PAL machine.",
+                _ => "Sinclair's ZX Spectrum (1982), a PAL machine."
+            }),
         new(
             "rom",
             "ROM",
-            "Sinclair BASIC (16K)",
+            _machine.Bus.Is128 ? "128 BASIC and 48 BASIC (32K)" : "Sinclair BASIC (16K)",
             "MAME's dump from romDirectory, RETROCORE_SPECTRUM_ROMS or the cache's spectrum-roms/extract folder."),
         new(
             "memory",
             "Memory",
-            Is16K ? "16 KB of RAM" : "48 KB of RAM",
-            "From $4000, where the screen is. The Z80 waits for the ULA in the first 16 KB."),
+            _machine.Bus.Is128 ? BanksText() : Is16K ? "16 KB of RAM" : "48 KB of RAM",
+            _machine.Bus.Is128
+                ? "Eight pages of 16 KB: 5 at $4000, 2 at $8000 and the one that port $7FFD chooses at $C000. The Z80 waits "
+                    + "for the ULA in the odd ones."
+                : "From $4000, where the screen is. The Z80 waits for the ULA in the first 16 KB."),
         new(
             "cartridge",
             "Cartridge",
@@ -52,7 +64,7 @@ internal sealed partial class SpectrumDebugTarget
         new(
             "sound",
             "Sound",
-            SoundMode == "off" ? "off" : "Loudspeaker",
+            SoundMode == "off" ? "off" : _machine.Bus.Is128 ? "Loudspeaker and AY-3-8912" : "Loudspeaker",
             "The launch's sound option: speaker or off."),
         new(
             "joysticks",
@@ -61,6 +73,14 @@ internal sealed partial class SpectrumDebugTarget
             "The launch's joystickInterface option: kempston, sinclair, which has two, cursor or none. The first game "
                 + "controller is joystick 1 and a second, on sinclair, joystick 2, unless the controllers option is false.")
     ];
+
+    private string BanksText()
+    {
+        SpectrumBus bus = _machine.Bus;
+        int register = bus.BankRegister;
+        return $"128 KB of RAM; page {register & 7} at $C000, ROM {(register >> 4) & 1}, the screen in page {bus.ShownPage}"
+            + ((register & 0x20) != 0 ? ", locked" : "");
+    }
 
     private string JoysticksText() => _machine.Bus.JoystickInterface switch
     {

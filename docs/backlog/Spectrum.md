@@ -1,6 +1,6 @@
 # Backlog: the ZX Spectrum computers
 
-Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K and 48K machines run, in
+Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K, 48K, 128 and +2 run, in
 [`Retrocore.Machines.Spectrum`](../../src/Retrocore.Machines.Spectrum), and [their guide](../Spectrum.md) says how to use them. The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
@@ -47,6 +47,20 @@ traces alone, by an agent that had seen neither the code nor the first results. 
 
 The border's colour changes in steps of eight dots, and flashing squares change every 16 frames, measured once.
 
+## The 128 and +2
+
+From the *Spectrum 128 Service Manual*, by its section numbers, and the *comp.sys.sinclair* FAQ's 128K reference.
+
+- The clock is 3,546,894 Hz, a line has 228 T-states and a frame 311 lines. The RAM's waits start at T-state 14361, in
+  the 48K's pattern. The interrupt's 36 T-states are in neither document: MAME's traces show them.
+- A write to a port with A1 and A15 at 0, such as `$7FFD`, sets the bank register: the page at `$C000`, the screen's
+  page (5 or 7), the ROM, and the lock that keeps it all until a reset. The manual's logic clocks it on a read too, so
+  a read writes what is on the bus (4.12.12). The FAQ says that a read does nothing special.
+- The odd pages are the ULA's, by the FAQ and by MAME. The manual says pages 4 to 7. A port's address counts as shared
+  when an odd page is at `$C000`.
+- The AY-3-8912 answers ports with A15 at 1 and A1 at 0: `$FFFD` chooses and reads a register, `$BFFD` writes it. The
+  loudspeaker's pin and the chip are mixed through 68K and 39K resistors (table 5.2).
+
 ## Checked against MAME
 
 `SpectrumOracleTests` runs MAME's `spectrum` next to this machine. They take the same instructions at the same
@@ -55,6 +69,13 @@ instruction of the Z80 in and on the shared RAM, with the refresh address in it 
 same after the ROM starts, and with a border and attributes that change all through the frame. MAME times an
 instruction with a prefix that does nothing otherwise than the same one without it, so the program leaves those out.
 
+The 128 and the +2 match `spec128` and `specpls2` in the same way, but for three things in which this machine follows the
+documents. The tests allow for the first two, and leave the border out of the changing picture's comparison.
+
+- MAME's picture starts 2 T-states later after the interrupt.
+- MAME ends a write to the bank register up to 6 T-states sooner while the picture is drawn.
+- MAME's border changes about a T-state away from this machine's.
+
 ## Tapes, snapshots and joysticks
 
 - `SpectrumTape` is a `.tzx` tape's blocks, or a `.tap`'s as the same standard blocks. `SpectrumTapeSignal` plays them
@@ -62,9 +83,9 @@ instruction with a prefix that does nothing otherwise than the same one without 
 - The Spectrum can't start a recorder. `SpectrumCassette` starts itself when a program with interrupts off reads port
   `$FE` 64 times in a tight loop, and stops 1.2 seconds after the last such read, or at a block that says to.
 - `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
-- Of 27 programs tried from MAME's `spectrum_cass` list, 25 load and reach their menu or first screen. *Castlevania*
-  needs a 128, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
-- `SpectrumSnapshot` reads 48K `.sna` files, and versions 1 to 3 of `.z80` files of a 16K or 48K machine.
+- Of 27 programs tried from MAME's `spectrum_cass` list, 25 load on the 48K and reach their menu or first screen.
+  *Castlevania* loads on the 128, which it needs, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
+- `SpectrumSnapshot` reads `.sna` files, and versions 1 to 3 of `.z80` files, of a 16K, 48K, 128 or +2.
 - A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
 
 ## Phases
@@ -72,7 +93,7 @@ instruction with a prefix that does nothing otherwise than the same one without 
 1. **The 16K and 48K.** Done: see above.
 2. **Tapes and snapshots.** Done: see [the guide](../Spectrum.md#tapes).
 3. **Launch and debug** in VS Code and the Desktop. Done.
-4. **The 128 and +2**: RAM and ROM banks at port `$7FFD`, the AY-3-8912, and their timing.
+4. **The 128 and +2**: RAM and ROM banks at port `$7FFD`, the AY-3-8912, and their timing. Done.
 5. **The +2A and +3**: port `$1FFD`, the four ROMs, the printer port, and the +3's disk drive with the uPD765 (`Upd765`).
 6. **The ROM as source**, and Spectrum BASIC's language and debugging.
 

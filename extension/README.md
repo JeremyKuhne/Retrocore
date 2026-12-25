@@ -159,7 +159,7 @@ a program or source file, at `$C000` unless it says otherwise, and a `basic` fil
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
-The ZX Spectrum, 48K or with `model` `16k` the 16K, needs MAME's `spectrum` set, from `romDirectory`,
+The ZX Spectrum, 48K or by `model` `16k`, `128k` or `plus2`, needs MAME's `spectrum`, `spec128` or `specpls2` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
@@ -246,7 +246,7 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-(MSX), the Philips NMS 8250 (MSX2), the ZX Spectrum 48K and 16K, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+(MSX), the Philips NMS 8250 (MSX2), the ZX Spectrum 48K, 16K, 128 and +2, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
 NMS 8250, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in

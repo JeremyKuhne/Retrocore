@@ -85,6 +85,12 @@ public class SpectrumOracleTests
     /// <summary>
     ///  A border and attributes that change while the picture goes out change at the same dots as MAME's.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's border on the 128 changes about a T-state away from where the FAQ has it, which
+    ///   <see cref="Spectrum128Tests"/> checks, so only the picture is compared there.
+    ///  </para>
+    /// </remarks>
     /// <param name="model">The model.</param>
     [TestMethod]
     [DataRow(SpectrumModel.Spectrum48K)]
@@ -97,11 +103,11 @@ public class SpectrumOracleTests
         if (model == SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
         string system = SpectrumMameTraces.MameSystem(model);
         PngImage picture = SpectrumMameTraces.Screen(1, system, ("picture.sna", snapshot));
-        ShouldShow(SpectrumMameTraces.MameStart(roms, snapshot), picture, frames: 40);
+        ShouldShow(SpectrumMameTraces.MameStart(roms, snapshot), picture, frames: 40, border: model == SpectrumModel.Spectrum48K);
     }
 
-    // Runs the frames given, then up to 40 more until the picture is the one expected.
-    private static void ShouldShow(SpectrumMachine machine, PngImage expected, int frames)
+    // Runs the frames given, then up to 40 more until the picture, with its border or without, is the one expected.
+    private static void ShouldShow(SpectrumMachine machine, PngImage expected, int frames, bool border = true)
     {
         SpectrumUla ula = machine.Bus.Ula;
         (expected.Width, expected.Height).Should().Be((ula.Width, ula.Height));
@@ -116,7 +122,8 @@ public class SpectrumOracleTests
                 (pixels[i * 4] << 16) | (pixels[(i * 4) + 1] << 8) | pixels[(i * 4) + 2])];
 
             List<int> different = [.. Enumerable.Range(0, ours.Length).Where(i =>
-                ours[i] != expected[i % ula.Width, i / ula.Width])];
+                (border || InPicture(i % ula.Width, i / ula.Width))
+                    && ours[i] != expected[i % ula.Width, i / ula.Width])];
 
             if (different.Count < fewest)
             {
@@ -129,5 +136,11 @@ public class SpectrumOracleTests
         }
 
         fewest.Should().Be(0, $"every dot is MAME's, not {where}");
+
+        bool InPicture(int x, int y) =>
+            x >= SpectrumUla.SideBorder
+                && x < ula.Width - SpectrumUla.SideBorder
+                && y >= SpectrumUla.TopBorder
+                && y < ula.Height - SpectrumUla.BottomBorder;
     }
 }

@@ -16,22 +16,29 @@ internal sealed partial class SpectrumDebugTarget
     private const string RomVariable = "RETROCORE_SPECTRUM_ROMS";
     private const string RomFolder = "spectrum-roms/extract";
 
-    // The ROM's dump by MAME's name, and the set it is in.
-    private const string RomName = "spectrum.rom";
-    private const string SetName = "spectrum";
+    // A 128's bank register's port, and what it has as a program runs in BASIC: page 0 and the second ROM.
+    private const ushort BankPort = 0x7FFD;
+    private const byte BasicBank = 0x10;
+
+    // Where a 128's editor keeps the bank register, and BASIC's stack pointer while it uses its own.
+    private const ushort SavedBank = 0x5B5C;
+    private const ushort SavedStack = 0x5B81;
 
     /// <summary>
-    ///  Builds a Spectrum from a launch's arguments: <c>model</c> <c>48k</c> (the default) or <c>16k</c>, its ROM, a
-    ///  <c>cartridge</c> image in the ZX Interface 2, a <c>cassette</c>, <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with
+    ///  Builds a Spectrum from a launch's arguments: <c>model</c> <c>48k</c> (the default), <c>16k</c>, <c>128k</c> or
+    ///  <c>plus2</c>, its ROM, a <c>cartridge</c> image in the ZX Interface 2, a <c>cassette</c>, <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with
     ///  <c>fastCassette</c> false to play it at its own speed, an <c>executable</c>, a snapshot, <c>.sna</c> or
-    ///  <c>.z80</c>, to start from, <c>joystickInterface</c> <c>kempston</c> (the default), <c>sinclair</c>, <c>cursor</c> or <c>none</c>,
+    ///  <c>.z80</c>, to start from, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on a
+    ///  <c>plus2</c>, which has its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>,
     ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
     ///  out.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's dump, <c>spectrum.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_SPECTRUM_ROMS</c> or the
-    ///   cache's <c>spectrum-roms/extract</c> folder, or in the <c>spectrum</c> folder of it.
+    ///   cache's <c>spectrum-roms/extract</c> folder, or in the <c>spectrum</c> folder of it. A 128's are
+    ///   <c>zx128_0.rom</c> and <c>zx128_1.rom</c>, or in the folder <c>spec128</c>, and a +2's <c>zxp2_0.rom</c> and
+    ///   <c>zxp2_1.rom</c>, or in <c>specpls2</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -41,14 +48,20 @@ internal sealed partial class SpectrumDebugTarget
     internal static SpectrumDebugTarget Launch(JsonObject args)
     {
         SpectrumModel model = ModelOf(args);
-        SpectrumJoystickInterface joystickInterface = InterfaceOf(args);
+        SpectrumJoystickInterface joystickInterface = InterfaceOf(args, model);
         SpectrumMachine machine = new(model, Roms(args));
         machine.Bus.JoystickInterface = joystickInterface;
         SpectrumDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         if (args.FullPath("executable") is { } snapshot)
         {
-            machine.Load(SpectrumSnapshot.Read(File.ReadAllBytes(snapshot)));
+            SpectrumSnapshot state = SpectrumSnapshot.Read(File.ReadAllBytes(snapshot));
+            if (state.BankRegister is not null && !machine.Bus.Is128)
+            {
+                throw new ArgumentException("The snapshot is of a Spectrum 128: launch it with model 128k or plus2.");
+            }
+
+            machine.Load(state);
             target._snapshot = snapshot;
         }
 
@@ -90,6 +103,23 @@ internal sealed partial class SpectrumDebugTarget
     {
         _machine.Run((ulong)(seconds * _machine.Bus.Ula.Timing.ClockHertz));
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
+    }
+
+    /// <summary>
+    ///  Leaves a 128's menu for a program, which finds what BASIC's <c>USR</c> gives it: 48K BASIC's ROM, page 0 at
+    ///  <c>$C000</c> and BASIC's stack. The menu's editor has its own ROM, page and small stack in their place.
+    /// </summary>
+    internal void LeaveMenu()
+    {
+        SpectrumBus bus = _machine.Bus;
+        if (!bus.Is128 || bus.AreaAt(0) != SpectrumMemoryArea.Rom) { return; }
+
+        // Without the ROM's work there is nothing to leave.
+        int stack = bus.Read(SavedStack) | (bus.Read(SavedStack + 1) << 8);
+        if (stack < RamStart) { return; }
+        bus.Out(BankPort, BasicBank);
+        bus.Write(SavedBank, BasicBank);
+        _machine.Processor.Registers = _machine.Processor.Registers with { SP = (ushort)stack };
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
@@ -171,11 +201,14 @@ internal sealed partial class SpectrumDebugTarget
     {
         null or "" or "48k" => SpectrumModel.Spectrum48K,
         "16k" => SpectrumModel.Spectrum16K,
-        string other => throw new ArgumentException($"model must be 48k or 16k, not {other}.")
+        "128k" => SpectrumModel.Spectrum128,
+        "plus2" => SpectrumModel.Plus2,
+        string other => throw new ArgumentException($"model must be 48k, 16k, 128k or plus2, not {other}.")
     };
 
-    private static SpectrumJoystickInterface InterfaceOf(JsonObject args) => args.String("joystickInterface") switch
+    private static SpectrumJoystickInterface InterfaceOf(JsonObject args, SpectrumModel model) => args.String("joystickInterface") switch
     {
+        null when model == SpectrumModel.Plus2 => SpectrumJoystickInterface.Sinclair,
         null or "kempston" => SpectrumJoystickInterface.Kempston,
         "sinclair" => SpectrumJoystickInterface.Sinclair,
         "cursor" => SpectrumJoystickInterface.Cursor,
@@ -184,23 +217,39 @@ internal sealed partial class SpectrumDebugTarget
             $"joystickInterface must be kempston, sinclair, cursor or none, not {other}.")
     };
 
-    private static SpectrumRoms Roms(JsonObject args) => LaunchRoms.Choose(
-        args,
-        RomVariable,
-        RomFolder,
-        LoadRom,
-        () => throw new MissingRomsException(
-            $"The ZX Spectrum needs its ROM, MAME's {SetName} set, as the SDK has no build of it: set romDirectory or "
-                + $"{RomVariable} to a folder with {RomName}, or with a folder {SetName} that has it.")).Roms;
-
-    // The dump in a folder, or in its set's folder there.
-    private static SpectrumRoms LoadRom(string directory)
+    // A model's ROMs' dumps by MAME's names, and the set they are in.
+    private static (string Set, string[] Files) RomFiles(SpectrumModel model) => model switch
     {
-        string alone = Path.Join(directory, RomName);
-        string folder = Path.Join(directory, SetName);
+        SpectrumModel.Spectrum128 => ("spec128", ["zx128_0.rom", "zx128_1.rom"]),
+        SpectrumModel.Plus2 => ("specpls2", ["zxp2_0.rom", "zxp2_1.rom"]),
+        _ => ("spectrum", ["spectrum.rom"])
+    };
+
+    private static SpectrumRoms Roms(JsonObject args)
+    {
+        (string set, string[] files) = RomFiles(ModelOf(args));
+        string named = string.Join(" and ", files);
+        return LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LoadRoms(directory, set, files),
+            () => throw new MissingRomsException(
+                $"The ZX Spectrum needs its ROM, MAME's {set} set, as the SDK has no build of it: set romDirectory or "
+                    + $"{RomVariable} to a folder with {named}, or with a folder {set} that has it.")).Roms;
+    }
+
+    // The dumps in a folder, or in their set's folder there.
+    private static SpectrumRoms LoadRoms(string directory, string set, string[] files)
+    {
+        string folder = Path.Join(directory, set);
+        string from = File.Exists(Path.Join(directory, files[0])) || !Directory.Exists(folder) ? directory : folder;
         return LaunchRoms.Load(
-            () => new SpectrumRoms(File.ReadAllBytes(
-                File.Exists(alone) || !Directory.Exists(folder) ? alone : Path.Join(folder, RomName))),
-            $"MAME's {SetName} set unzipped, in its folder or alone");
+            () =>
+            {
+                byte[][] roms = [.. files.Select(file => File.ReadAllBytes(Path.Join(from, file)))];
+                return roms.Length == 1 ? new SpectrumRoms(roms[0]) : new SpectrumRoms(roms[0], roms[1]);
+            },
+            $"MAME's {set} set unzipped, in its folder or alone");
     }
 }

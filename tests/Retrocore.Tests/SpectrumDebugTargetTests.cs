@@ -62,7 +62,7 @@ public sealed class SpectrumDebugTargetTests
             }
 
             Action model = () => Launch(folder, ("model", "ql"));
-            model.Should().Throw<ArgumentException>().WithMessage("model must be 48k or 16k, not ql.");
+            model.Should().Throw<ArgumentException>().WithMessage("model must be 48k, 16k, 128k or plus2, not ql.");
             Action joystick = () => Launch(folder, ("joystickInterface", "atari"));
             joystick.Should().Throw<ArgumentException>().WithMessage("joystickInterface must be * not atari.");
 
@@ -128,6 +128,80 @@ public sealed class SpectrumDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  A 128 and a +2 have their own ROMs, memory and sound, the +2 its joystick ports, and both run a 48K machine's
+    ///  snapshot too. A 128's asks for one of them.
+    /// </summary>
+    [TestMethod]
+    public void The128AndPlus2Launch()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "128k")))
+            {
+                target.Hardware()[0].Name.Should().Be("ZX Spectrum 128");
+                Hardware(target, "memory").Should().Be("128 KB of RAM; page 0 at $C000, ROM 0, the screen in page 5");
+                Hardware(target, "sound").Should().Be("Loudspeaker and AY-3-8912");
+                Hardware(target, "joysticks").Should().StartWith("Kempston");
+                target.Machine.Bus.Out(0x7FFD, 0x3B);
+                Hardware(target, "memory").Should().EndWith("page 3 at $C000, ROM 1, the screen in page 7, locked");
+            }
+
+            string snapshot = Path.Join(folder, "game.sna");
+            byte[] file = SpectrumInstructionProgram.CreateSnapshot(0x3F);
+            File.WriteAllBytes(snapshot, file);
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "plus2"), ("executable", snapshot)))
+            {
+                target.Hardware()[0].Name.Should().Be("ZX Spectrum +2");
+                Hardware(target, "joysticks").Should().StartWith("Sinclair");
+                Hardware(target, "memory").Should().EndWith("ROM 1, the screen in page 5, locked");
+            }
+
+            File.WriteAllBytes(snapshot, SpectrumInstructionProgram.To128(file, bank: 0x10));
+            StartFile.Best(snapshot)?.Machine.Id.Should().Be("spectrum128");
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "128k"), ("executable", snapshot)))
+            {
+                target.Machine.Bus.BankRegister.Should().Be(0x10);
+            }
+
+            Action small = () => Launch(folder, ("executable", snapshot));
+            small.Should().Throw<ArgumentException>().WithMessage("*launch it with model 128k or plus2.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program loads on a 128 as BASIC's USR would find it, not with the menu's ROM, page and stack in place, and
+    ///  the frame's interrupt goes on.
+    /// </summary>
+    [TestMethod]
+    public void AProgramLeavesThe128sMenu()
+    {
+        using SpectrumDebugTarget target = new(
+            new(SpectrumModel.Spectrum128, SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Spectrum128)));
+
+        target.LeaveMenu();
+        target.Machine.Bus.BankRegister.Should().Be(0, "the ROM hasn't run");
+        target.Boot(3);
+        (target.ReadTextSurface("visibleText")?.Rows[8]).Should().Contain("Tape Loader");
+        target.LeaveMenu();
+        SpectrumMachine machine = target.Machine;
+        machine.Bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom1);
+        machine.Bus.AreaAt(0xC000).Should().Be(SpectrumMemoryArea.Ram);
+        machine.Processor.Registers.SP.Should().Be(0xFF58);
+
+        // LD A,2; CALL $1601, which opens the screen; LD A,"A"; RST $10; JR $.
+        target.Load(0x8000, [0x3E, 0x02, 0xCD, 0x01, 0x16, 0x3E, 0x41, 0xD7, 0x18, 0xFE]);
+        target.ProgramCounter = 0x8000;
+        machine.Run(1_000_000);
+        target.ProgramCounter.Should().BeInRange(0x8008, 0x800A, "the program ends in JR $");
+        (target.ReadTextSurface("visibleText")?.Rows).Should().Contain(row => row.Trim() == "A", "it prints after the menu");
     }
 
     /// <summary>
@@ -262,25 +336,35 @@ public sealed class SpectrumDebugTargetTests
     }
 
     /// <summary>
-    ///  The Desktop types <c>LOAD ""</c> once the ROM's copyright line shows, and BASIC loads the tape, whose program
-    ///  starts itself; the machine runs as fast as it can while the tape moves.
+    ///  The Desktop types <c>LOAD ""</c> once the ROM's copyright line shows, or on a 128 chooses the menu's Tape Loader,
+    ///  and BASIC loads the tape, whose program starts itself; the machine runs as fast as it can while the tape moves.
     /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="machine">Its name in the list, or null for the one that the tape's file goes to.</param>
+    /// <param name="end">The screen's last line.</param>
     [TestMethod]
-    public void TheDesktopTypesATapesCommand()
+    [DataRow(SpectrumModel.Spectrum48K, null, "0 OK, 10:1")]
+    [DataRow(SpectrumModel.Spectrum128, "spectrum128", "0 OK, 10:1")]
+    [DataRow(SpectrumModel.Plus2, "spectrumplus2", "0 OK, 10:1")]
+    public void TheDesktopTypesATapesCommand(SpectrumModel model, string? machine, string end)
     {
-        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip();
+        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
         string tape = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.tap");
         File.WriteAllBytes(tape, BasicTape());
         try
         {
-            using SpectrumDebugTarget target = new(new(SpectrumModel.Spectrum48K, roms));
+            using SpectrumDebugTarget target = new(new(model, roms));
             target.DeviceAction(target.Machine.Bus.CassetteDrive, "insert", new() { ["path"] = tape });
             StartFileChoice choice = StartFile.Best(tape) ?? throw new AssertFailedException("No machine.");
             choice.Machine.Id.Should().Be("spectrum");
-            LoadTyping typing = new(LoadScript.For(choice.Machine, choice.Kind, tape) ?? throw new AssertFailedException("No script."));
+            CatalogMachine started = machine is null
+                ? choice.Machine
+                : MachineCatalog.Machines.Single(listed => listed.Id == machine);
+
+            LoadTyping typing = new(LoadScript.For(started, choice.Kind, tape) ?? throw new AssertFailedException("No script."));
             string screen = "";
             bool accelerated = false;
-            for (int tenth = 0; tenth < 300 && !(typing.Done && screen.Contains("\nHELLO", StringComparison.Ordinal)); tenth++)
+            for (int tenth = 0; tenth < 300 && !(typing.Done && screen.EndsWith(end, StringComparison.Ordinal)); tenth++)
             {
                 target.Boot(0.1);
                 accelerated |= target.Accelerated;
@@ -292,7 +376,7 @@ public sealed class SpectrumDebugTargetTests
             }
 
             typing.Done.Should().BeTrue(screen);
-            screen.Should().Contain("\nHELLO").And.EndWith("0 OK, 10:1");
+            screen.Should().Contain("\nHELLO").And.EndWith(end);
             accelerated.Should().BeTrue();
         }
         finally
@@ -321,7 +405,7 @@ public sealed class SpectrumDebugTargetTests
     }
 
     /// <summary>
-    ///  Makes a folder with a ROM that loops, in its set's folder.
+    ///  Makes a folder with each model's ROMs, which loop, in their sets' folders.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
     internal static string RomFolder()
@@ -329,6 +413,13 @@ public sealed class SpectrumDebugTargetTests
         string folder = Directory.CreateTempSubdirectory("retrocore-spectrum-").FullName;
         string set = Directory.CreateDirectory(Path.Join(folder, "spectrum")).FullName;
         File.WriteAllBytes(Path.Join(set, RomName), Rom());
+        foreach ((string other, string prefix) in (ReadOnlySpan<(string, string)>)[("spec128", "zx128"), ("specpls2", "zxp2")])
+        {
+            string pair = Directory.CreateDirectory(Path.Join(folder, other)).FullName;
+            File.WriteAllBytes(Path.Join(pair, $"{prefix}_0.rom"), Rom());
+            File.WriteAllBytes(Path.Join(pair, $"{prefix}_1.rom"), Rom());
+        }
+
         return folder;
     }
 

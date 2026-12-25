@@ -101,6 +101,23 @@ public sealed class SpectrumSnapshot
         _ => ReadZ80(file)
     };
 
+    /// <summary>
+    ///  Gets whether a file is a snapshot of a 128.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it is; not when it can't be read.</returns>
+    public static bool IsOf128(ReadOnlySpan<byte> file)
+    {
+        try
+        {
+            return Read(file).BankRegister is not null;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static SpectrumSnapshot ReadSna(ReadOnlySpan<byte> file)
     {
         ReadOnlySpan<byte> ram = file.Slice(SnaHeader, RamSize);

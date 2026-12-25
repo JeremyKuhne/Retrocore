@@ -809,7 +809,7 @@ public class I80286ProtectedModeTests
     [DataRow((int)M.UserData, 0x73, StackFault)]
     public void OuterSegmentsMustBePresent(int selector, int access, int vector)
     {
-        // MOV AX,0 / MOV DS,AX / MOV ES,AX, then RETF to $1B:$0300 with the stack at $23:$0800
+        // PUSH $23 / PUSH $0800 / PUSH $1B / PUSH $0300 / RETF
         M machine = new();
         machine.SetDescriptor((ushort)selector, M.UserCodeBase, 0xFFFF, (byte)access);
         machine.Run(
@@ -1025,7 +1025,7 @@ public class I80286ProtectedModeTests
             other.LocalDescriptorTable.Base.Should().Be(M.LocalBase);
             bus.GetWord(M.SecondTaskBase).Should().Be(M.FirstTask);
             bus.GetWord(M.FirstTaskBase + 14).Should().Be(M.Start + 5);
-            machine.Cpu.Run(5);
+            machine.Cpu.StepCycle();
         }
     }
 

@@ -13,8 +13,9 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   The board selects the drive and runs the motors from a register of its own, and leaves the controller's unit
-///   select outputs unconnected; READY is tied active. So every unit the controller names is the drive the board has
-///   selected, and with no disk turning a command waits for an index pulse until the board resets the controller.
+///   select outputs unconnected; READY is tied active, unless <see cref="IsReadyWired"/>. So every unit the
+///   controller names is the drive the board has selected, and with no disk turning a command waits for an index
+///   pulse until the board resets the controller.
 ///  </para>
 ///  <para>
 ///   A sector passes the head at the place its image gives, or else at its place among the track's sectors, spread
@@ -112,8 +113,15 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     /// <inheritdoc/>
     public DeviceActivity Activity(int drive) => drive == _selected ? Controller.Activity : DeviceActivity.Idle;
 
+    /// <summary>
+    ///  Gets or sets whether the controller's READY is the selected drive's own line, which is active while a disk turns
+    ///  in it, and not tied active.
+    /// </summary>
+    public bool IsReadyWired { get; set; }
+
     /// <inheritdoc/>
-    bool IUpd765Board.IsReady(int unit) => true;
+    bool IUpd765Board.IsReady(int unit) =>
+        !IsReadyWired || (_selected >= 0 && _drives[_selected].Position is not null);
 
     /// <inheritdoc/>
     IUpd765Drive? IUpd765Board.Drive(int unit) => _selected >= 0 ? _drives[_selected] : null;

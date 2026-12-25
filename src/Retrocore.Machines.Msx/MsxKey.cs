@@ -6,13 +6,15 @@ namespace Retrocore.Machines.Msx;
 
 /// <summary>
 ///  A key of the MSX's keyboard, by its place in the SVI-728's matrix: the row that the 8255's port C selects times 16,
-///  plus the column, the bit of port B it pulls low. The keypad's keys are elsewhere on the NMS 8250.
+///  plus the column, the bit of port B it pulls low. The keypad's keys are elsewhere on the other
+///  models.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the keyboard's schematic (STM-728-009) in the <i>SVI-728 Service &amp; Technical Manual</i>. The keypad's
 ///   digits, comma, point and ENTER are wired in parallel with the main keyboard's. The other rows are the standard's,
-///   the same on every international MSX.
+///   the same on every international MSX. The FS-A1WX's Japanese keyboard has other characters on some keys, listed
+///   with <see cref="MsxTyping.Key"/>.
 ///  </para>
 /// </remarks>
 public enum MsxKey : byte
@@ -455,5 +457,15 @@ public enum MsxKey : byte
     /// <summary>
     ///  "." on the keypad.
     /// </summary>
-    KeypadPeriod = 0xBB
+    KeypadPeriod = 0xBB,
+
+    /// <summary>
+    ///  実行, "execute", which only the FS-A1WX has.
+    /// </summary>
+    Execute = 0xBC,
+
+    /// <summary>
+    ///  取消, "cancel", which only the FS-A1WX has.
+    /// </summary>
+    Cancel = 0xBD
 }

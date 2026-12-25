@@ -64,7 +64,7 @@ public sealed partial class MsxBus
     private int _clockPhase;
 
     /// <summary>
-    ///  Gets the NMS 8250's clock, or null for another model.
+    ///  Gets the clock, or null on the SVI-728.
     /// </summary>
     public Rp5c01? Clock { get; }
 
@@ -79,7 +79,12 @@ public sealed partial class MsxBus
     /// <param name="address">The address.</param>
     /// <returns>The slot, 0 to 3, or null where <see cref="SlotAt"/>'s isn't expanded.</returns>
     public int? SubslotAt(ushort address) =>
-        Model == MsxModel.Nms8250 && SlotAt(address) == ExpandedSlot ? Subslot(address) : null;
+        SlotAt(address) switch
+        {
+            0 when Model == MsxModel.FsA1wx => WxSubslot(0, address),
+            ExpandedSlot when Model != MsxModel.Svi728 => Subslot(address),
+            _ => null
+        };
 
     /// <summary>
     ///  Gets the RAM's own address for one of the Z80's, wherever RAM is selected for it.
@@ -87,7 +92,7 @@ public sealed partial class MsxBus
     /// <param name="address">The Z80's address.</param>
     /// <returns>The place in <see cref="Ram"/>.</returns>
     public int RamIndex(ushort address) =>
-        Model == MsxModel.Nms8250 ? (_segments[address >> 14] << 14) | (address & 0x3FFF) : address;
+        Model == MsxModel.Svi728 ? address : ((_segments[address >> 14] << 14) | (address & 0x3FFF)) & (_ram.Length - 1);
 
     private int Subslot(ushort address) => (_subslots >> ((address >> 14) * 2)) & 3;
 

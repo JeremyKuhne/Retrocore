@@ -505,10 +505,24 @@ public sealed class MegaII
     /// <summary>
     ///  Brings the serial controller and what is sent to its ports to the present.
     /// </summary>
-    internal void RunSerial()
+    /// <param name="now">The period at the end of the processor clock.</param>
+    internal void RunSerial(ulong now)
     {
-        int elapsed = (int)Math.Min(_clock.Now - Scc.Now, int.MaxValue);
-        Scc.RunTo(_clock.Now);
+        if (Printer is null
+            && PrinterPort.Sender.IsIdle
+            && ModemPort.Sender.IsIdle
+            && Scc.TryAdvanceWithoutEvent(now))
+        {
+            return;
+        }
+
+        RunActiveSerial(now);
+    }
+
+    private void RunActiveSerial(ulong now)
+    {
+        int elapsed = (int)Math.Min(now - Scc.Now, int.MaxValue);
+        Scc.RunTo(now);
         PrinterPort.Sender.Advance(elapsed);
         ModemPort.Sender.Advance(elapsed);
         Printer?.Advance(elapsed);

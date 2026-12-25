@@ -30,6 +30,7 @@ public sealed partial class Apple2gsMachine
     private bool _heldInReset;
     private ulong _seconds;
     private ulong _nextSecond;
+    private ulong _nextDevice;
 
     /// <summary>
     ///  Creates the machine at power-up, its processor about to take its reset.
@@ -88,6 +89,7 @@ public sealed partial class Apple2gsMachine
     {
         Bus.Reset();
         _adb.Reset();
+        _nextDevice = 0;
         Processor.ResetAsserted = true;
         for (int clock = 0; clock < ResetClocks; clock++) { StepCycle(); }
         Processor.ResetAsserted = _heldInReset;
@@ -122,8 +124,14 @@ public sealed partial class Apple2gsMachine
 
     private void RunDevices()
     {
-        MegaII megaII = Bus.MegaII;
         ulong now = Bus.Clock.Now;
+        if (now >= _nextDevice) { RunDueDevices(now); }
+        else { Bus.MegaII.RunSerial(now); }
+    }
+
+    private void RunDueDevices(ulong now)
+    {
+        MegaII megaII = Bus.MegaII;
         if (now >= _nextSecond)
         {
             _seconds++;
@@ -131,8 +139,9 @@ public sealed partial class Apple2gsMachine
             megaII.Vgc.Second();
         }
 
-        megaII.RunSerial();
+        megaII.RunSerial(now);
         _adb.Run(now);
+        _nextDevice = Math.Min(_nextSecond, _adb.Next);
         if (_adb.HoldsReset == _heldInReset) { return; }
 
         // The microcontroller moved the reset line.

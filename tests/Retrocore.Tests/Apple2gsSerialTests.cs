@@ -34,6 +34,45 @@ public class Apple2gsSerialTests
         Encoding.ASCII.GetString([.. port.Device.Held.ToArray().Select(value => (byte)(value & 0x7F))]);
 
     /// <summary>
+    ///  An idle port wakes for host input on the next processor clock, but the next byte still waits for the first
+    ///  character's time on the line, even when the queue temporarily empties.
+    /// </summary>
+    [TestMethod]
+    public void SerialInputWakesAnIdlePortWithoutShorteningCharacters()
+    {
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, new byte[2 * Apple2gsBus.BankSize]);
+        Apple2gsBus bus = machine.Bus;
+        Scc8530 scc = bus.MegaII.Scc;
+        SccSerialPort port = bus.MegaII.ModemPort;
+        scc.WriteControl(channelB: true, 3);
+        scc.WriteControl(channelB: true, 0xC1);
+        scc.WriteControl(channelB: true, 4);
+        scc.WriteControl(channelB: true, 0x44);
+        scc.WriteControl(channelB: true, 11);
+        scc.WriteControl(channelB: true, 0);
+        for (int i = 0; i < 64; i++) { machine.StepCycle(); }
+        scc.Now.Should().Be(bus.Clock.Now);
+        port.CyclesPerCharacter.Should().BeGreaterThan(64);
+
+        ulong ready = bus.Clock.Now + (ulong)port.CyclesPerCharacter;
+        port.Sender.Send(0x51);
+        machine.StepCycle();
+        port.Sender.Pending.Should().Be(0);
+        scc.ReadData(channelB: true).Should().Be(0x51);
+        machine.StepCycle();
+        port.Sender.Send(0x52);
+        while (bus.Clock.Now < ready)
+        {
+            machine.StepCycle();
+            port.Sender.Pending.Should().Be(1);
+        }
+
+        machine.StepCycle();
+        port.Sender.Pending.Should().Be(0);
+        scc.ReadData(channelB: true).Should().Be(0x52);
+    }
+
+    /// <summary>
     ///  <c>PR#1</c> prints on port 1, at 9600 bits a second, and <c>IN#2</c> takes what comes in at port 2 as typed.
     /// </summary>
     /// <param name="version">The ROM.</param>

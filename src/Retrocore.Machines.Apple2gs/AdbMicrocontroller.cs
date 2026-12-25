@@ -86,6 +86,9 @@ internal sealed class AdbMicrocontroller : IAdbController
     public bool HoldsReset => _chip.Pins.HoldsReset;
 
     /// <inheritdoc/>
+    public ulong Next => _next;
+
+    /// <inheritdoc/>
     public void Type(byte code) => _typed.Enqueue(code);
 
     /// <inheritdoc/>

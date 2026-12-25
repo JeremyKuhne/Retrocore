@@ -21,6 +21,11 @@ internal interface IAdbController
     bool HoldsReset { get; }
 
     /// <summary>
+    ///  Gets the earliest clock period at which the controller can do work.
+    /// </summary>
+    ulong Next { get; }
+
+    /// <summary>
     ///  Types a key, which waits for those before it to be taken.
     /// </summary>
     /// <param name="code">The key's ASCII code.</param>

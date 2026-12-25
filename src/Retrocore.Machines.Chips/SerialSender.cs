@@ -47,6 +47,11 @@ public sealed class SerialSender : ISerialInput
     public int Pending => _queue.Count;
 
     /// <summary>
+    ///  Gets whether no characters are queued and the last character's time has ended.
+    /// </summary>
+    public bool IsIdle => _queue.Count == 0 && _wait == 0;
+
+    /// <summary>
     ///  Queues a character to send after those already queued.
     /// </summary>
     /// <param name="value">The character.</param>

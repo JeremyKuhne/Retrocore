@@ -284,10 +284,13 @@ public sealed class DesktopExpansionTests
             ?? throw new InvalidOperationException("No printerSpeed.");
 
         session.SetSetting(speed, "full");
-        Settings().Should().Equal(false, true, true, false, true, false);
+        Settings().Should().Equal(false, true, true, false, true, false, false);
         Set("keepsLines", value: true);
         session.SetSetting(speed, "real");
-        Settings().Should().Equal(false, true, true, false, false, true);
+        Settings().Should().Equal(false, true, true, false, false, true, false);
+        MachineChoice paper = session.CatalogMachine.Choices.Single(choice => choice.Option == "printerPaper");
+        session.SetSetting(paper, "perforation");
+        Settings().Should().Equal(false, true, true, false, false, true, true);
 
         OutputDevice printer = session.Host.PagePrinters.Should().ContainSingle().Which;
         session.Hardware("slot1", new JsonObject { ["action"] = "removeCard" });

@@ -147,6 +147,12 @@ internal static class MachineCatalog
         new("As printed", "printed", "Every line of a Word document stays where it was printed"),
     ], "flowing") { NeedsPrinter = true };
 
+    private static readonly MachineChoice s_printerPaper = new("printerPaper", "Pages start",
+    [
+        new("Below the perforation", "margin", "With a margin above the first line, as the printer's paper is usually loaded"),
+        new("At the perforation", "perforation", "For programs that leave the margin themselves, such as The Print Shop"),
+    ], "margin") { NeedsPrinter = true };
+
     private static readonly MachineChoice s_printerDensity = new("printerDensity", "Print density",
     [
         new("10 to the inch", 10, "80 characters on a line"),
@@ -162,7 +168,7 @@ internal static class MachineCatalog
         new("From the computer", "computer", "As CP/M needs, which sends a line feed after each return"),
     ], "printer") { NeedsPrinter = true };
 
-    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerDensity];
+    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerPaper, s_printerDensity];
 
     // What a machine's port can have at the end of its cable, and how that prints.
     private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
@@ -212,6 +218,7 @@ internal static class MachineCatalog
         ], "none"),
         s_printerSpeed,
         s_printerLayout,
+        s_printerPaper,
     ];
 
     // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card, an IMSAI's LIF and

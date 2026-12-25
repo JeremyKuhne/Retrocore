@@ -1101,6 +1101,11 @@
           "group": "inline@2"
         },
         {
+          "command": "retrocore.device.nextPage",
+          "when": "view == retrocore.drives && viewItem =~ /\\bnextPage\\b/",
+          "group": "inline@2"
+        },
+        {
           "command": "retrocore.device.record",
           "when": "view == retrocore.drives && viewItem =~ /\\brecord\\b/",
           "group": "inline@3"
@@ -1603,6 +1608,10 @@
         },
         {
           "command": "retrocore.device.insertFolder",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.nextPage",
           "when": "false"
         },
         {
@@ -2184,6 +2193,11 @@
         "command": "retrocore.device.insertFolder",
         "title": "Insert Folder...",
         "icon": "$(folder)"
+      },
+      {
+        "command": "retrocore.device.nextPage",
+        "title": "Form Feed",
+        "icon": "$(new-file)"
       },
       {
         "command": "retrocore.device.record",
@@ -3570,6 +3584,19 @@
                 ],
                 "default": "flowing",
                 "description": "With printer, or a printer on one of grapplerCards: how the Word documents of its pages are laid out."
+              },
+              "printerPaper": {
+                "type": "string",
+                "enum": [
+                  "margin",
+                  "perforation"
+                ],
+                "enumDescriptions": [
+                  "A page starts below the perforation, with a margin above its first line, as the printer's paper is usually loaded.",
+                  "A page starts with the head at the perforation, for programs that leave the margin themselves, such as The Print Shop."
+                ],
+                "default": "margin",
+                "description": "With printer, or a printer on one of grapplerCards: where its pages start."
               },
               "printerLineFeeds": {
                 "type": "string",

@@ -194,7 +194,7 @@ public class MsxDiskTests
         string[] lines = new string[24];
         for (int row = 0; row < lines.Length; row++)
         {
-            lines[row] = Encoding.Latin1.GetString(machine.Bus.Video.Memory.Slice((row * 40) + 1, 39)).TrimEnd();
+            lines[row] = Encoding.Latin1.GetString(MsxMameTraces.VideoMemory(machine.Bus).Slice((row * 40) + 1, 39)).TrimEnd();
         }
 
         return string.Join('\n', lines);

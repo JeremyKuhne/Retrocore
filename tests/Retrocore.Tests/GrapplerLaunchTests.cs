@@ -135,7 +135,7 @@ public sealed class GrapplerLaunchTests
             Apple2DebugTarget target = Apple2DebugTarget.Launch(arguments);
             HardwareRow row = Row(target, slot);
             row.Value.Should().Be(value);
-            row.Settings?.Select(setting => setting.Value).Should().Equal(false, true, !isStar, true, isInstant, keepsLines);
+            row.Settings?.Select(setting => setting.Value).Should().Equal(false, true, !isStar, true, isInstant, keepsLines, false);
             OutputDevice device = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == $"{slot}printer");
             device.Job.Should().BeOfType<PrinterJob>().Which.KeepsLines.Should().Be(keepsLines);
         }

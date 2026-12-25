@@ -264,7 +264,12 @@ internal sealed partial class MachinePane
         List<TreeAction> inline = [];
         if (_session.Running && _session.Host.PagePrinters.Any(printer => printer.Id == device.Id))
         {
-            inline.Add(new("file", "Show the Paper", () => _window.ShowPaper(device.Id)));
+            inline.Add(new("printer-paper", "Show the Paper", () => _window.ShowPaper(device.Id)));
+        }
+
+        if (_session.Running && device.Can(MediaOperations.NextPage))
+        {
+            inline.Add(new("new-file", "Form Feed", () => Act(device, "nextPage")));
         }
 
         if (_session.Running && device.Can(MediaOperations.Record))
@@ -283,7 +288,7 @@ internal sealed partial class MachinePane
             Label = device.Info.Name,
             Description = device.Summary,
             RefreshKey = device.Generation?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Icon = device.Kind == DeviceKind.Printer ? "output" : "plug",
+            Icon = device.Can(MediaOperations.NextPage) ? "printer" : device.Kind == DeviceKind.Printer ? "output" : "plug",
             IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Icon),
             Tooltip = $"{DeviceTooltip(device)}{warning}",
             Inline = inline,

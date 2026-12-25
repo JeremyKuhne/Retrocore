@@ -228,12 +228,12 @@ PDF, Word or text:
 ```
 
 `"printer": "fx80"` in the launch itself does the same: it brings a Grappler+ in slot 1, or, with `grapplerCards`, goes on
-the first card that names no `printer`. `printerSpeed`, `printerLayout` and `printerDensity` count for the printers on
+the first card that names no `printer`. `printerSpeed`, `printerLayout`, `printerPaper` and `printerDensity` count for the printers on
 every card the launch puts in. The Centronics and the DMP-100 print only text: the card has no pictures for
 them. The DMP-100 feeds the paper after the card's carriage return and again after its line feed, so lines are twice as
 far apart. `PRINT CHR$(9);"K";` leaves the line feeds out of what a program prints, but not out of the text screen that
-the `S` commands print. Add Card has the card with each printer too. The card's row has two checkboxes for its printer, for full speed and
-for Word documents as printed.
+the `S` commands print. Add Card has the card with each printer too. The card's row has three checkboxes for its printer, for full speed,
+for Word documents as printed and for pages that start at the perforation.
 
 A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the
 printer's own commands and the columns of dots, as a printer would get them. The card's switches 2 to 4 choose the kind,
@@ -535,7 +535,7 @@ rest, in the [extension README](../extension/README.md)):
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
 | `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
-| `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
+| `printer`, `printerSpeed`, `printerLayout`, `printerPaper`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, pages that start at the `margin` (the default) or the `perforation`, and the Centronics 779's characters to the inch |
 | `scsiCards` | all | Apple II SCSI Cards, each `{ "slot": 7, "disks": ["hard.hda"], "rom": "341-0437-A.bin" }`; only the slot is required, the disks are images for the SCSI IDs from 6 down (none by default), and `rom` is a dump of the card's ROM to run in place of the SDK's source |
 | `screen` | all | The monitor: `color` (the default), `composite` (patterns of dots as solid colors), `tv` (a television, with colored fringes), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |

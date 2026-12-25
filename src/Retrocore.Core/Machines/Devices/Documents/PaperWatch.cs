@@ -44,7 +44,7 @@ public sealed class PaperWatch
     public IReadOnlyList<PrintedSheet?> Sheets => [.. _out, .. _printer.LoadedSheets];
 
     /// <summary>
-    ///  Gets how far the head's top pin is from the first sheet's top edge, in the paper's steps.
+    ///  Gets how far the head is from the first sheet's top edge, in the paper's steps.
     /// </summary>
     public long HeadPosition => ((long)_out.Count * Paper.SheetSteps) + _printer.HeadPosition;
 

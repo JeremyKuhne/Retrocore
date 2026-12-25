@@ -217,7 +217,7 @@ public class ImageWriter2Tests
     {
         const string Text = "Black \eK4orange\eK0\n";
         string pdf = Encoding.Latin1.GetString(Convert("pdf", Text));
-        pdf.Should().Contain("/Indexed /DeviceRGB").And.Contain("/BitsPerComponent 4");
+        pdf.Should().Contain("/Indexed /DeviceRGB").And.Contain("/BitsPerComponent 8");
         Encoding.Latin1.GetString(Convert("pdf", "Black\n")).Should().NotContain("/Indexed");
         WordText document = new(Convert("docx", $"\eM{Text}"));
         document.Lines.Should().Equal("Black orange");

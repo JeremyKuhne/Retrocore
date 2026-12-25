@@ -5,13 +5,14 @@
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  A key of the SVI-728's keyboard, by its place in the matrix: the row that the 8255's port C selects times 16, plus
-///  the column, the bit of port B it pulls low.
+///  A key of the MSX's keyboard, by its place in the SVI-728's matrix: the row that the 8255's port C selects times 16,
+///  plus the column, the bit of port B it pulls low. The keypad's keys are elsewhere on the NMS 8250.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the keyboard's schematic (STM-728-009) in the <i>SVI-728 Service &amp; Technical Manual</i>. The keypad's
-///   digits, comma, point and ENTER are wired in parallel with the main keyboard's, so they are the same keys.
+///   digits, comma, point and ENTER are wired in parallel with the main keyboard's. The other rows are the standard's,
+///   the same on every international MSX.
 ///  </para>
 /// </remarks>
 public enum MsxKey : byte
@@ -394,5 +395,65 @@ public enum MsxKey : byte
     /// <summary>
     ///  "/" on the keypad.
     /// </summary>
-    KeypadDivide = 0x93
+    KeypadDivide = 0x93,
+
+    /// <summary>
+    ///  "0" on the keypad. The codes from here on aren't places in the matrix: <see cref="MsxKeyboard"/> finds them.
+    /// </summary>
+    Keypad0 = 0xB0,
+
+    /// <summary>
+    ///  "1" on the keypad.
+    /// </summary>
+    Keypad1 = 0xB1,
+
+    /// <summary>
+    ///  "2" on the keypad.
+    /// </summary>
+    Keypad2 = 0xB2,
+
+    /// <summary>
+    ///  "3" on the keypad.
+    /// </summary>
+    Keypad3 = 0xB3,
+
+    /// <summary>
+    ///  "4" on the keypad.
+    /// </summary>
+    Keypad4 = 0xB4,
+
+    /// <summary>
+    ///  "5" on the keypad.
+    /// </summary>
+    Keypad5 = 0xB5,
+
+    /// <summary>
+    ///  "6" on the keypad.
+    /// </summary>
+    Keypad6 = 0xB6,
+
+    /// <summary>
+    ///  "7" on the keypad.
+    /// </summary>
+    Keypad7 = 0xB7,
+
+    /// <summary>
+    ///  "8" on the keypad.
+    /// </summary>
+    Keypad8 = 0xB8,
+
+    /// <summary>
+    ///  "9" on the keypad.
+    /// </summary>
+    Keypad9 = 0xB9,
+
+    /// <summary>
+    ///  "," on the keypad.
+    /// </summary>
+    KeypadComma = 0xBA,
+
+    /// <summary>
+    ///  "." on the keypad.
+    /// </summary>
+    KeypadPeriod = 0xBB
 }

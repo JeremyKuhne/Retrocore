@@ -1709,7 +1709,7 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
   VIC-20's dumps are looked for in, whatever `roms` says;
 - `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
-  `printerSpeed` and `printerLayout`
+  `printerSpeed`, `printerLayout` and `printerPaper`
   ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
@@ -2352,7 +2352,8 @@ A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, 
 `grapplerCards` launch option does: `PR#1` prints, its commands print the text and hi-res
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
 **FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
-for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
+for the kind of printer and 1 to send seven bits, and to its printer's speed, layout and
+where its pages start.
 Apple's **Apple II SCSI Card** goes in any of them too, through **Add Card** or the `scsiCards` launch option, with
 up to seven hard disks as `disks`, raw images of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
 IIe or a IIgs, and by `PR#7` on the others.

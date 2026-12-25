@@ -126,7 +126,7 @@ The options are:
   default) or `1540`; `disks`: `.d64`, `.g64`, `.nib` or `.nbz` images or flux captures for those drives in `diskUnits`' order (without
   `diskUnits`, as many drives as they need, from 8); and `driveRomDirectory`, the drives' ROMs, MAME's sets (without
   them, the drives run the SDK's build of their DOS);
-- `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout` and `printerUnit`
+- `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout`, `printerPaper` and `printerUnit`
   ([Printers.md](Printers.md));
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`;

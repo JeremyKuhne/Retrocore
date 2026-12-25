@@ -1622,6 +1622,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             answer => answer?.fsPath);
         if (file) await sendTo(on, "device", recordingRequest(node.device.id, file.fsPath, generation));
     }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.nextPage", (node?: Node) => act(node, "nextPage")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.reset", async (node?: Node): Promise<boolean> => {
         const session = tree.session;

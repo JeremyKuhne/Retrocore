@@ -19,4 +19,9 @@ public static class MsxTiming
     ///  The video display processor's clocks to each of the Z80's.
     /// </summary>
     public const int VideoClocksPerCycle = 3;
+
+    /// <summary>
+    ///  The clocks of an MSX2's V9938 to each of the Z80's, which the chip itself divides from its 21.47727 MHz crystal.
+    /// </summary>
+    public const int V9938ClocksPerCycle = 6;
 }

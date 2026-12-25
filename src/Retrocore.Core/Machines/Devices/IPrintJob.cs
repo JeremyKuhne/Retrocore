@@ -52,6 +52,11 @@ public interface IPrintJob
     void Close(bool isSaved);
 
     /// <summary>
+    ///  Moves the printer's paper to the start of the next page that nothing is printed on.
+    /// </summary>
+    void StartNextPage();
+
+    /// <summary>
     ///  Ends the job: the paper is taken out of the printer.
     /// </summary>
     void End();

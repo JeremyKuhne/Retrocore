@@ -153,6 +153,11 @@ internal sealed class DesktopSettings
     internal bool Controllers { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
+    /// </summary>
+    internal bool TractorEdges { get; set; }
+
+    /// <summary>
     ///  Gets or sets how the machine's picture is sized and scaled.
     /// </summary>
     internal PictureScaling Scaling { get; set; }
@@ -239,6 +244,7 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         int volume = 100;
         bool controllers = true;
+        bool tractorEdges = false;
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
         string[] crystals = [];
@@ -271,6 +277,11 @@ internal sealed class DesktopSettings
             }
 
             if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
+
+            if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
+            {
+                tractorEdges = shows;
+            }
 
             if (desktop["scaling"] is JsonValue scalingValue && scalingValue.TryGetValue(out string? scalingName))
             {
@@ -333,6 +344,7 @@ internal sealed class DesktopSettings
         {
             Volume = Math.Clamp(volume, 0, 100),
             Controllers = controllers,
+            TractorEdges = tractorEdges,
             Scaling = scaling,
             CrystalContrast = Math.Clamp(contrast, 0, 100),
         };
@@ -379,6 +391,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
+                ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {
                     PictureScaling.Fit => "fit",

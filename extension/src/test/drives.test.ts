@@ -569,6 +569,10 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
     assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
     assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
 
+    const paged: Device = { ...none, operations: ["record", "eject", "nextPage"] };
+    assert.deepEqual(contextWords(paged, true), ["device", "empty", "record", "nextPage"], "a dot matrix printer's paper can be moved");
+    assert.deepEqual(contextWords(paged, false), ["device", "empty"]);
+
     const writing = printer(true, 0, 4096);
     assert.equal(summary(writing), "listing.txt · 4,096 bytes written");
     assert.deepEqual(tooltipLines(writing), [`${listing} (TXT)`, "Written: 4,096 bytes"], "no lock or image lines");

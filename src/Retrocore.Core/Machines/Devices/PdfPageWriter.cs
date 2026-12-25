@@ -149,10 +149,10 @@ public sealed class PdfPageWriter
         Write(output, $"{page + 1} 0 obj\n<< /Length {contents.Length} >>\nstream\n{contents}\nendstream\nendobj\n");
 
         long imageAt = Position(output);
-        byte[] packed = Compress(image);
+        byte[] packed = Compress(isInks ? Widen(image, width) : image);
         Write(output, $"{page + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} ");
         Write(output, isInks
-            ? $"/ColorSpace [/Indexed /DeviceRGB {PrinterInks.Count - 1} <{System.Convert.ToHexString(PrinterInks.Palette)}>] /BitsPerComponent 4 "
+            ? $"/ColorSpace [/Indexed /DeviceRGB {PrinterInks.Count - 1} <{System.Convert.ToHexString(PrinterInks.Palette)}>] /BitsPerComponent 8 "
             : "/ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] ");
 
         Write(output, "/Filter /FlateDecode ");
@@ -188,6 +188,22 @@ public sealed class PdfPageWriter
     }
 
     private long Position(MemoryStream output) => _length + output.Position;
+
+    // Gives each pixel of an image of inks a byte. Four bits would do, but Acrobat Reader takes seconds to start printing a
+    // sheet of them, and has been seen not to.
+    private static byte[] Widen(ReadOnlySpan<byte> inks, int width)
+    {
+        int stride = (width + 1) / 2;
+        byte[] pixels = new byte[inks.Length / stride * width];
+        for (int index = 0; index < pixels.Length; index++)
+        {
+            (int row, int column) = Math.DivRem(index, width);
+            byte pair = inks[(row * stride) + (column >> 1)];
+            pixels[index] = (byte)((column & 1) == 0 ? pair >> 4 : pair & 0x0F);
+        }
+
+        return pixels;
+    }
 
     private static byte[] Compress(ReadOnlySpan<byte> data)
     {

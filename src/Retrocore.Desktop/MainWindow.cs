@@ -664,7 +664,7 @@ internal sealed class MainWindow : Window
         }
 
         if (Paper(id) is not { } paper) { return null; }
-        PaperWindow window = _paper = new(_session.Host, paper.Watch, paper.Printer);
+        PaperWindow window = _paper = new(_session.Host, paper.Watch, paper.Printer, _machinePane, _settings);
         window.Closed += (_, _) => _paper = null;
         window.Show();
         return window;
@@ -742,6 +742,7 @@ internal sealed class MainWindow : Window
         _settings.Zoom = percent;
         ApplyZoom();
         _media?.ApplyZoom();
+        _paper?.ApplyZoom();
         _settings.Save();
     }
 

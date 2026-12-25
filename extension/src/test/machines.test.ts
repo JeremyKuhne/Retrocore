@@ -22,10 +22,10 @@ function allows(schema: OptionSchema, value: unknown): boolean {
 }
 
 /** The settings of a machine's printer port, as the launch defaults them. */
-const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"], ["printerDensity", 10]];
+const printing = [["printer", "none"], ["printerSpeed", "real"], ["printerLayout", "flowing"], ["printerPaper", "margin"], ["printerDensity", 10]];
 
 /** The settings of a printer on Commodore's serial bus. */
-const busPrinting = printing.slice(0, 3);
+const busPrinting = printing.slice(0, 4);
 
 test("a Macintosh's former option for its ImageWriter is its printer, and leaves with it", () => {
     const former = { machine: "macplus", imageWriter: true, printerSpeed: "full" };
@@ -283,7 +283,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);
         assert.deepEqual(atari?.cartridgeFormats, ["rom", "car"]);
-        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "printer", "printerSpeed", "printerLayout", "printerDensity", "sound"]);
+        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity", "sound"]);
     }
     const basicOf = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "basicCartridge")?.default;
     assert.deepEqual(["atari800", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"].map(basicOf), ["c", "c", "b", "b", "c", "c"],
@@ -492,7 +492,7 @@ test("the Model I and the Model III choose their ROM, each Level's entry the sam
     for (const id of ["trs80-model3", "trs80-model3-level1"]) {
         const { choice } = choiceOf(id, "rom");
         assert.deepEqual(choice.values.map(value => value.label), ["Model III ROM", "Level I BASIC"]);
-        assert.deepEqual(machineById(id)?.choices.map(candidate => candidate.option), ["rom", "ramKilobytes", "printer", "printerSpeed", "printerLayout", "printerDensity"],
+        assert.deepEqual(machineById(id)?.choices.map(candidate => candidate.option), ["rom", "ramKilobytes", "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity"],
             "the Model III's memory is 16, 32 or 48 KB under either ROM");
     }
     assert.equal(machineById("trs80-model4")?.choices.some(candidate => candidate.option === "rom"), false, "only the Model III has Level I");
@@ -588,7 +588,7 @@ test("a printer's speed and documents show and stay only with a printer", () => 
     assert.deepEqual(options(plain).filter(option => option.startsWith("printer")), ["printer"]);
     const fast = withSetting(withSetting(plain, printer, "fx80"), speed, "full");
     assert.deepEqual(fast, { ...plain, printer: "fx80", printerSpeed: "full" });
-    assert.deepEqual(options(fast).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerLayout"]);
+    assert.deepEqual(options(fast).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerLayout", "printerPaper"]);
     assert.deepEqual(withSetting(fast, printer, "none"), plain);
 
     // A Grappler+'s own printer keeps them; one that only sets the card's switches doesn't.

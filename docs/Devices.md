@@ -247,8 +247,8 @@ A row may have `settings`, switches on its hardware, each with an `id`, a `label
 `description`. `setSetting` changes one. The Z80 SoftCard has two: `translation`, its address translation (DIP switch
 S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opcode fetch (on by default). A Super
 Serial Card has three: `communications`, its mode, `lineFeeds` and `interrupts` ([Apple2.md](Apple2.md)). A Grappler+ has
-its four switches, `switch1` to `switch4`, and with a printer on it `fullSpeed` and `keepsLines` (Word
-documents as printed). The SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
+its four switches, `switch1` to `switch4`, and with a printer on it `fullSpeed`, `keepsLines` (Word
+documents as printed) and `paperAtPerforation` (where its pages start). The SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
 [interlace switch](Apple3.md#the-apple-iii-plus).
 
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II
@@ -343,6 +343,9 @@ onto in place; a WAV holds the pulses only to the nearest sample, so a blank is 
 `creation` is `record` need a running machine; an inserted blank, such as a Datasette TAP, can be made while off and
 will be ready to record when the machine next runs. Tape images go in the machine's `Tapes` folder. Other drives make
 no blanks yet.
+
+A dot matrix printer's `operations` have `nextPage`, which moves its paper to the start of the first sheet from the head's
+on that nothing is printed on ([Printers.md](Printers.md)).
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
 then each byte as the machine sends it, or a dot matrix printer's pages in the form that the extension names ([Printers.md](Printers.md)), with the file flushed

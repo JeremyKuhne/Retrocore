@@ -154,8 +154,9 @@ bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, 
 Start Machine offers no source or binary and no project targets it.
 The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
 `msx-roms/extract`, which it needs, as the SDK has no source for it. `video` `pal` gives it the TMS9929A at 50 Hz. It
-takes a `cartridge`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks, and a program or
-source file, at `$C000` unless it says otherwise ([the guide](../docs/Msx.md)).
+takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
+and a program or source file, at `$C000` unless it says otherwise. The disks' drives, which `diskController` `true` fits
+empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)).
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
@@ -246,7 +247,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
-     which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
+     which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box;
+     on the MSX, a `.dsk` in drive A, which starts MSX-DOS or Disk BASIC);
    - a tape, on the Model I, the Apple-1, the Color Computer, the Dragon, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
@@ -277,7 +279,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.

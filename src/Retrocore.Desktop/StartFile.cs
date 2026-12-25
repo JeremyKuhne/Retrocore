@@ -259,6 +259,10 @@ internal static class StartFile
             "HFS" when Captured(extension, image) is 709_632 or 737_280 or > 1_000_000 => "macsefdhd",
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
+            "MSX-DOS" => "msx",
+
+            // One whose boot sector is its own, as a game's can be: other machines' such images have other names.
+            "FAT12" when extension == "dsk" => "msx",
             "RS-DOS" => "coco2",
 
             // Level Two needs a Color Computer 3, which runs Level One too.

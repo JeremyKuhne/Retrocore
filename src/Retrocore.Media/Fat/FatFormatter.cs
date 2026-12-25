@@ -8,11 +8,11 @@ using Retrocore.Media.Partitions;
 namespace Retrocore.Media.Fat;
 
 /// <summary>
-///  Makes the sectors of formatted disks for the Atari ST, with no files.
+///  Makes the sectors of formatted disks for the Atari ST and the MSX, with no files.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A floppy disk has the parameters that TOS gives one: those of its <c>Protobt</c> prototypes, which TOS 2.06 has for
+///   An Atari ST's floppy disk has the parameters that TOS gives one: those of its <c>Protobt</c> prototypes, which TOS 2.06 has for
 ///   single- and double-sided disks and for high density.
 ///  </para>
 ///  <para>
@@ -22,8 +22,8 @@ namespace Retrocore.Media.Fat;
 ///   them, and which AHDI reads from its version 3.00. HDX 3.5, of AHDI 4.02, makes partitions with the same parameters.
 ///  </para>
 ///  <para>
-///   No boot or root sector adds up to <c>$1234</c>, so TOS runs none of them. A volume has a serial number of its own, by
-///   which TOS tells that a disk was changed.
+///   None of the Atari's boot or root sectors adds up to <c>$1234</c>, so TOS runs none of them. Its volumes have serial
+///   numbers of their own, by which TOS tells that a disk was changed.
 ///  </para>
 /// </remarks>
 internal static class FatFormatter
@@ -34,6 +34,10 @@ internal static class FatFormatter
 
     // The words of a sector that TOS runs add up to this.
     private const ushort Runs = 0x1234;
+
+    // Where the MSX's ROM calls a boot sector, and the Z80's RET.
+    private const int MsxStart = 0x1E;
+    private const byte MsxReturn = 0xC9;
 
     private const int MostPartitions = 4;
     private const int PartitionRoot = 256;
@@ -83,6 +87,31 @@ internal static class FatFormatter
         Word(image, 0x18, sectorsPerTrack);
         Word(image, 0x1A, sides);
         Seal(image);
+        return image;
+    }
+
+    /// <summary>
+    ///  Makes an MSX's floppy disk of 80 tracks, as Disk BASIC's <c>CALL FORMAT</c> does.
+    /// </summary>
+    /// <param name="sides">The sides, 1 or 2.</param>
+    /// <returns>The disk's sectors in order.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The boot sector starts with a jump, as an MSX-DOS disk's must, and its code at <c>$1E</c>, which the ROM calls,
+    ///   only returns, so Disk BASIC starts.
+    ///  </para>
+    /// </remarks>
+    internal static byte[] MsxFloppy(int sides)
+    {
+        byte[] image = new byte[80 * sides * 9 * DiskSector];
+        bool two = sides == 2;
+        Volume(image, DiskSector, root: 112, media: two ? (byte)0xF9 : (byte)0xF8, tableSectors: two ? 3 : 2);
+        Word(image, 0x18, 9);
+        Word(image, 0x1A, sides);
+        image[0] = 0xEB;
+        image[1] = 0xFE;
+        image[2] = 0x90;
+        image[MsxStart] = MsxReturn;
         return image;
     }
 
@@ -167,12 +196,13 @@ internal static class FatFormatter
         volume[0x15] = media;
         Word(volume, 0x16, tableSectors);
 
-        // The first two entries, of 12 bits or 16, are the kind of disk and ones.
+        // The first two entries, of 12 bits, or of 16 on a partition, are the kind of disk and ones.
+        bool wide = root == PartitionRoot;
         for (int table = 0; table < Tables; table++)
         {
             Span<byte> entries = volume[((1 + (table * tableSectors)) * sectorSize)..];
             entries[0] = media;
-            entries.Slice(1, media == PartitionMedia ? 3 : 2).Fill(0xFF);
+            entries.Slice(1, wide ? 3 : 2).Fill(0xFF);
         }
     }
 

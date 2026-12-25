@@ -337,8 +337,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
     assert.deepEqual(coleco?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["superGameModule", false], ["sound", "speaker"]], "as the launch defaults them");
     const msx = machineById("msx");
-    assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [[], ["cas", "wav"], ["rom", "bin"]]);
-    assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], ["cas", "wav"], ["rom", "bin"]]);
+    assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["diskController", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "msx", model: "svi728" })?.id, "msx", "the SVI-728, named");
     const adam = machineById("adam");
     assert.deepEqual(adam?.choices.map(choice => [choice.option, choice.default]), [["memoryExpander", true], ["sound", "speaker"]], "as the launch defaults them");

@@ -156,6 +156,25 @@ public static class Trs80DiskImage
         };
 
     /// <summary>
+    ///  Reads an MSX disk image: IMD or DMK by its extension, and otherwise the disk's sectors, as a <c>.dsk</c> file
+    ///  is, which are laid out as an Atari ST's are (<see cref="StDiskFormat"/>).
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
+    /// <returns>The disk and its format's name, <c>ST</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) ReadMsx(ReadOnlySpan<byte> image, string? extension) =>
+        (extension ?? "").ToLowerInvariant() switch
+        {
+            ".imd" => (ImdFormat.Read(image), "IMD"),
+            ".dmk" => (DmkFormat.Read(image), "DMK"),
+            _ when !StDiskFormat.IsImage(image) => throw new InvalidDataException(
+                $"An MSX disk image holds whole tracks of 512-byte sectors, 180K to 720K, and {image.Length:N0} bytes are "
+                    + "no such disk."),
+            _ => (StDiskFormat.Read(image), StDiskFormat.Name)
+        };
+
+    /// <summary>
     ///  Reads an IMSAI's 8-inch disk image: IMD and DMK by their extensions, a file of the length of a disk's sectors
     ///  (<see cref="Ibm3740Format"/>) as those, and then IMD and Teledisk by their signatures.
     /// </summary>

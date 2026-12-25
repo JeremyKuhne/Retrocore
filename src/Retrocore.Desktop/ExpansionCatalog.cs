@@ -50,6 +50,7 @@ internal static partial class ExpansionCatalog
         new("imsai", "printer", "LIF", Name: null, "printer"),
         new("altair", "printer", "88-C700", Name: null, "printer"),
         new("ti99-4a", "printer", "RS232 card", Name: null, "printer"),
+        new("msx", "diskController", "Expansion bus", "Disk drives", "disks"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),

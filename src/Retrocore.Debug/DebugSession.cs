@@ -2008,7 +2008,7 @@ internal sealed partial class DebugSession
     private static MsxDebugTarget LaunchMsx(JsonObject args, bool loads)
     {
         MsxDebugTarget target = MsxDebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads ? 6 : 0));
+        target.Boot(args.Double("bootSeconds") ?? (loads ? target.StartupSeconds : 0));
         return target;
     }
 

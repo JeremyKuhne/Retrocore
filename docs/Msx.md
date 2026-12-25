@@ -3,14 +3,15 @@
 MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8910 and Microsoft's MSX BASIC, wired
 alike, so that a cartridge or tape runs on all of them. Retrocore's is the Spectravideo SVI-728 (1984), a plain MSX with
 64 KB, built from the schematics in its *Service and Technical Manual*.
-[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs it. [The backlog](backlog/Msx.md) has what comes next:
-disks, BASIC debugging and more models.
+[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs it, with two [disk drives](#disks) if you like. [The
+backlog](backlog/Msx.md) has what comes next: BASIC debugging and more models.
 
 ## The ROM
 
 The SVI-728 needs its 32 KB ROM, the BIOS and MSX BASIC 1.0: MAME's `svi728` set, whose file is `728bios.rom`. The
 launch looks in `romDirectory`, else `RETROCORE_MSX_ROMS`, else the cache's `msx-roms/extract`, there or in its `svi728`
-folder. The SDK has no source for it, so without the file the launch is refused.
+folder. The SDK has no source for it, so without the file the launch is refused. The disk drives need a second ROM,
+MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same places or an `fscf351` folder there.
 
 ## Launching
 
@@ -23,12 +24,14 @@ folder. The SDK has no source for it, so without the file the launch is refused.
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
 | `cartridgeRam` | A file that keeps the cartridge's RAM between sessions, as its battery does |
+| `disks` | Images for drives A and B, which fit the [disk interface](#disks) |
+| `diskController` | `true` fits the disk interface with no disk in it; `false` refuses `disks` |
 | `cassette` | A `.cas` tape or a `.wav` recording |
 | `fastCassette` | Runs as fast as it can while the tape's motor is on; `false` plays it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 0 with no program |
+| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date; 0 with no program |
 
 A program or source file goes in RAM at `$C000` unless it says otherwise. BASIC keeps the RAM at `$8000`-`$FFFF` in the
 memory map and its own work area above about `$F380`, so a program there can call the BIOS, whose ROM stays at
@@ -70,6 +73,34 @@ The banks' addresses are the ones that the games of each board write. The SCC's 
 changing its registers in the middle of a sample aren't modeled, and nothing says how loud a cartridge is beside the
 machine's own sound, so a channel of the SCC is as loud as one of the AY-3-8910's.
 
+## Disks
+
+`disks`, or `diskController` alone, puts a disk interface with two 3½-inch drives on the expansion bus. The machine
+starts from the disk in drive A if it has MSX-DOS, and otherwise in Disk BASIC, which asks for the date first: press
+Enter. In BASIC `FILES` lists a disk, `RUN"NAME.BAS"` runs a program and `CALL SYSTEM` goes back to MSX-DOS, where
+`BASIC` starts BASIC. An `AUTOEXEC.BAS` runs by itself, as many games' disks do.
+
+A `.dsk` image has the disk's 512-byte sectors in order, each track's first side and then its second, as an Atari ST's
+`.st` has, so the drive shows its format as `ST`. The boot sector gives the disk's shape, or else its size does. The
+drives read IMD, DMK, HFE and flux captures too, and save all but the captures. Double density is all the
+interface has.
+
+`CALL FORMAT` in BASIC, or `FORMAT` in MSX-DOS, formats a disk, as the ROM asks:
+
+| Answer | Tracks and sides | Holds |
+| --- | --- | --- |
+| 1, one side | 40, one | 180K |
+| 2, two sides | 40, two | 360K |
+| 3, one side, double track | 80, one | 360K |
+| 4, two sides, double track | 80, two | 720K |
+
+The Desktop makes new disks of the last two shapes, and so does [`media new`](DiskImages.md) as `msx` and `msx-360`.
+They start Disk BASIC. For one that starts MSX-DOS, format it on the machine and copy `MSXDOS.SYS` and `COMMAND.COM`
+to it.
+
+The interface takes some of BASIC's memory for its buffers. A program that needs all of it, as some tapes and cartridges
+do, wants the machine without drives.
+
 ## Tapes
 
 A tape moves only while the BIOS runs its motor, so it is loaded by typing one of these:
@@ -105,14 +136,22 @@ display's keys can be either.
 
 - **The Z80** runs at 3.579545 MHz. Each opcode fetch gets one wait clock.
 - **Slots:** the 8255's port A picks one of four for each 16 KB of memory: 0 is the ROM, which repeats at `$8000`, 1 the
-  RAM, 2 the cartridge and 3 the expansion bus, which is empty. The debugger shows the memory the Z80 sees.
+  RAM, 2 the cartridge and 3 the expansion bus, empty or with the disk interface. The debugger shows the memory the Z80
+  sees.
 - **Ports:** the printer at `$90`-`$91`, the video at `$98`-`$99`, the AY-3-8910 at `$A0`-`$A2` and the 8255 at
   `$A8`-`$AB`.
+- **The disk interface** is the SVI-707's, from its schematic: an FD1793, whose registers are at `$7FB8`-`$7FBB`, a
+  latch for the drive, side and motors at `$7FBC`, which reads the chip's two requests, and 16 KB of ROM at `$4000`. The
+  SVI-707 had a 5¼-inch drive and no dump of its ROM was found, so the ROM and drives are National's FS-CF351 and
+  FS-FD351 (1985), whose ROM uses the same registers and bits. The board repeats all of it every 16 KB. National's ROM
+  uses the repeated registers but would start twice and take more memory if it was repeated too, so here it is at
+  `$4000` alone. The SVI-707's second ROM, for CP/M, isn't here.
 - **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
 
 ## How it is checked
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a
-rounded clock, which later moves an interrupt by an instruction. `MsxRomTests` type, save and load programs in BASIC,
-and `MsxDebugTargetTests` load tapes as the Desktop does.
+rounded clock, which later moves an interrupt by an instruction. With the disk interface and MSX-DOS 1.03, 1.8 or no
+disk, the screens match too. `MsxDiskTests` run MSX-DOS and Disk BASIC, which lists, copies, formats and saves.
+`MsxRomTests` type, save and load programs in BASIC, and `MsxDebugTargetTests` load tapes as the Desktop does.

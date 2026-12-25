@@ -58,6 +58,7 @@ public static partial class NewImage
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk", ".hfe"];
     private static readonly string[] s_os9 = [".dsk", ".vdk", ".dmk", ".hfe"];
     private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
+    private static readonly string[] s_msx = [".dsk", ".dmk", ".imd", ".hfe"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd", ".hfe"];
 
     /// <summary>
@@ -140,7 +141,9 @@ public static partial class NewImage
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
-        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false),
+        new("msx", "MSX (720K)", s_msx, Boots: false),
+        new("msx-360", "MSX (360K)", s_msx, Boots: false)
     ];
 
     /// <summary>
@@ -212,6 +215,8 @@ public static partial class NewImage
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
+                    "msx" or "msx-360" =>
+                        "A startable MSX-DOS disk is one that CALL FORMAT made on the MSX, with MSXDOS.SYS and COMMAND.COM copied to it.",
                     _ when kind.IsTape => "A tape has no system.",
                     _ when Unformatted.Contains(kind) => "An unformatted disk has no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
@@ -298,6 +303,8 @@ public static partial class NewImage
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
+            "msx" => Msx(sides: 2, extension),
+            "msx-360" => Msx(sides: 1, extension),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
             "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
             "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
@@ -577,6 +584,12 @@ public static partial class NewImage
             ".msa" => MsaFormat.Encode(StDiskFormat.Read(sectors)).Bytes,
             _ => Trs80(StDiskFormat.Read(sectors), extension)
         };
+    }
+
+    private static byte[] Msx(int sides, string extension)
+    {
+        byte[] sectors = FatFormatter.MsxFloppy(sides);
+        return extension == ".dsk" ? sectors : Trs80(StDiskFormat.Read(sectors), extension);
     }
 
     // Bare sectors of two sides have a header that says so.

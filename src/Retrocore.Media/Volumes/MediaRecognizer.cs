@@ -714,6 +714,16 @@ public static class MediaRecognizer
                 return changed;
             });
         }
+        else if (image.Length is AdamDiskFormat.SingleSidedLength or EosVolumes.PackLength)
+        {
+            bool isDisk = image.Length != EosVolumes.PackLength;
+            format = isDisk ? "ADAM" : "DDP";
+            volume = CpmVolumes.Read(
+                "Adam",
+                isDisk ? EosVolumes.Blocks(image, toImage: false) : image,
+                isDisk ? CpmGeometry.Adam : CpmGeometry.AdamDataPack,
+                records => isDisk ? EosVolumes.Blocks(records, toImage: true) : records);
+        }
         else if (KayproFormat.IsImage(image.Length))
         {
             format = "Kaypro sectors";

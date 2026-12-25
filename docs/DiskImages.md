@@ -118,6 +118,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD, HFE |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD, HFE |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE |
+| Commodore 64 CP/M; C128 CP/M Plus on one side, two, or a 1581's disk | D64, G64; D71, G71; D81, DMK, IMD, HFE |
+| Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST | ST, MSA, DMK, IMD, HFE; a hard disk's blocks |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks |
@@ -445,6 +447,10 @@ format. `media new` alone lists the kinds:
 | `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD, HFE | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD, HFE | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE | | Yes |
+| `cpm-adam` | Adam CP/M, a 160K disk or a 256K Data Pack | DSK, DDP | | Yes |
+| `cpm-c64` | Commodore 64 CP/M | D64, G64 | | Yes |
+| `cpm-c128`, `cpm-c128-ds` | C128 CP/M Plus, on one side, or both of a 1571's disk | D64, G64; D71, G71 | | Yes |
+| `cpm-c128-1581` | C128 CP/M Plus, on a 1581's disk | D81, DMK, IMD, HFE | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD, HFE | 8 characters | |
 | `ldos-360`, `trsdos6-360`, `lsdos-360` | The same with two sides | DMK, JV3, IMD, HFE | 8 characters | |
 | `ldos-720`, `trsdos6-720`, `lsdos-720` | The same with two sides of 80 tracks | DMK, JV3, IMD, HFE | 8 characters | |
@@ -490,15 +496,17 @@ format. `media new` alone lists the kinds:
 - A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
-  of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
-  and `DUP.SYS`. Retrocore has no system of its own to give. The TRS-80's disks that start their machine are made with
-  the system's own `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS
-  in the Dragon's controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a
-  TI-99/4A's disk controller have their own, and an Alto's operating system is installed for its own pack, so another
-  that starts is a copy of the pack. A Lisa's system is put on a disk by its own installer. A disk with a damaged
-  sector, or in a format that is only read, such as Teledisk or A2R, is refused.
+  of type `SYS`; for SOS its kernel, interpreter and driver files; for the C128's CP/M `CPM+.SYS` and `CCP.COM`, and for
+  the C64's the drive's directory too; and for an 8-bit Atari the boot sectors, `DOS.SYS` and `DUP.SYS`. The C128's goes
+  from a disk of one side to one of two and back, but not to or from a 1581's. Retrocore has no system of its own to
+  give. The TRS-80's disks that start their machine are made with the system's own `BACKUP`, OS-9's with its `COBBLER`
+  or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's controller and TOS in the Atari
+  ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk controller have their own, and an
+  Alto's operating system is installed for its own pack, so another that starts is a copy of the pack. A Lisa's system
+  is put on a disk by its own installer. A disk with a damaged sector, or in a format that is only read, such as
+  Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
-  changed for another.
+  changed for another. A CP/M disk's is always `65`, or `80` on a 1581's disk.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
   slash. It is empty as the Macintosh's own initialization leaves one: Apple's Installer makes it a disk that starts. A
   hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
@@ -1012,6 +1020,9 @@ only first   NOTES  T, 600 bytes.
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K and 800K disks, which are only read |
 | Lisa Office System and Workshop, with catalogs, in version 17 of the file system | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks or DiskCopy image |
+| CP/M 2.2 of the Commodore 64's cartridge | D64, G64; NIB and NBZ, which are only read |
+| CP/M Plus of the C128, on one side or two, or a 1581's disk | D64, G64; D71, G71; NIB and NBZ, which are only read; D81, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
+| CP/M 2.2 of the Adam | 160K DSK, DDP |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
@@ -1041,14 +1052,18 @@ form, do not read.
 
 A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose directory is damaged is read as sectors
 only under its own extension. In a DMK, IMD or HFE of a 1581's disk the two sides are the drive mechanism's, which the
-1581 numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
+1581 numbers the other way round.
+
+A CP/M disk of the Commodore 64, and one of the C128's on a 1581's disk, shows as two volumes: CP/M's, and then the
+drive's own, whose directory has only the program that starts the disk, or a mark of Commodore's, and no room.
 
 An Atari disk of another DOS that keeps to DOS 2's form, or to MyDOS's, reads as one. Those of DOS 3, DOS XE and
 SpartaDOS do not read. Lines of text that a disk has among its files list as files with no bytes.
 
-An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
-CP/M disks do not read. The blocks of a 320K disk are taken to go through the first side and then the second, as its
-image does. No disk that a 320K drive wrote was found to check that with.
+An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. The
+blocks of a 320K disk are taken to go through the first side and then the second, as its image does. No disk that a 320K
+drive wrote was found to check that with. Nor was a Data Pack of CP/M's, whose size is the one that its disks' BIOS
+gives.
 
 A Lisa's files are read by the tags of the blocks, 12 bytes on a floppy and 20 on a ProFile, so an image without them
 shows none. Retrocore reads version 17 of the file system, which all of Apple's Office System, Workshop and application
@@ -1072,12 +1087,16 @@ An image is recognized by its contents, and `info` shows every way it reads. The
 for a Lisa's ProFile (see [Sectors](#sectors)) and Acorn images: `.dsd` says that an Acorn one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
-Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
-directory could be CP/M's. A file of a user other than 0 has the user's number before its name, as in `3:NAME.TYP`.
-The directory of a SoftCard disk with files can read in both sector orders, and then `info` shows both, the extension's
-first; only one gives the files' contents. A SoftCard III's disk without the system can have up to 12 more free blocks
-than are shown, as the image does not say which it is. Files are whole 128-byte records, so a text file ends at its
-first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, and converts text.
+Nothing on most CP/M disks says that they are, so an image reads as CP/M only when it reads as nothing else, but for a
+Commodore's, and its whole directory could be CP/M's. A file of a user other than 0 has the user's number before its
+name, as in `3:NAME.TYP`. The directory of a SoftCard disk with files can read in both sector orders, and then `info`
+shows both, the extension's first; only one gives the files' contents. A SoftCard III's disk without the system can have
+up to 12 more free blocks than are shown, as the image does not say which it is. Files are whole 128-byte records, so a
+text file ends at its first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, and converts text.
+
+CP/M Plus can keep when a file was last written, which is shown. A file that Retrocore writes has no times, as if the
+system's stamping was off. A file's password is kept when the file is changed or renamed, and goes when it is deleted; Retrocore does not
+ask for it.
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not

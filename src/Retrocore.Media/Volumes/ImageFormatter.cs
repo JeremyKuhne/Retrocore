@@ -30,10 +30,14 @@ public static class ImageFormatter
     {
         ArgumentNullException.ThrowIfNull(image);
         FormatTarget target = FormatTarget.Of(image, extension);
+
+        // A Commodore 64's CP/M disk has the drive's own directory too, after CP/M's.
+        List<string> systems = [.. target.Systems];
         return [.. from kind in NewImage.Kinds
                    let made = Like(target, kind)
                    where made is not null
-                   orderby !target.Systems.Contains(System(made.Value))
+                   let place = systems.IndexOf(System(made.Value))
+                   orderby place < 0 ? int.MaxValue : place
                    select kind];
     }
 

@@ -59,8 +59,8 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             // A 2040's DOS 1 writes only its own disks.
             "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
             "vic20" or "c64" => ["commodore"],
-            "c128" => ["commodore-1571", "commodore"],
-            "adam" => ["adam"],
+            "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "cpm-c128-1581"],
+            "adam" => ["adam", "cpm-adam"],
             "altair" => ["cpm-altair"],
             "imsai" => ["cpm-8inch"],
             "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],

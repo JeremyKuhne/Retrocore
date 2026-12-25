@@ -58,7 +58,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("pet4032", null, null, "commodore")]
     [DataRow("pet2001-basic2", null, "ieee8 add2040", "commodore-2040")]
     [DataRow("c64", null, "serial8 add1541", "commodore")]
-    [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571")]
+    [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571 cpm-c128 cpm-c128-ds")]
     [DataRow("bbcb", null, null, "acorn")]
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
@@ -66,7 +66,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
     [DataRow("kaypro2", null, null, "cpm-kaypro2")]
     [DataRow("kaypro4", null, null, "cpm-kaypro4")]
-    [DataRow("adam", null, null, "adam")]
+    [DataRow("adam", null, null, "adam cpm-adam")]
     [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double")]
     public void EachDiskOfferedGoesIn(string id, string? setting, string? card, string kinds)
     {

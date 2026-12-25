@@ -69,6 +69,7 @@ public static partial class NewImage
         new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
+        new("cpm-adam", "CP/M (Adam)", [".dsk", ".ddp"]),
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
@@ -94,6 +95,10 @@ public static partial class NewImage
         new("commodore-1581", "Commodore 1581 (3.5-inch)", [".d81", ".dmk", ".imd", ".hfe"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-8050", "Commodore 8050", [".d80"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-8250", "Commodore 8250 or SFD-1001", [".d82"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("cpm-c64", "CP/M (Commodore 64)", [".d64", ".g64"]),
+        new("cpm-c128", "CP/M Plus (C128, one side)", [".d64", ".g64"]),
+        new("cpm-c128-ds", "CP/M Plus (C128, two sides)", [".d71", ".g71"]),
+        new("cpm-c128-1581", "CP/M Plus (C128, 3.5-inch)", [".d81", ".dmk", ".imd"]),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
@@ -214,6 +219,11 @@ public static partial class NewImage
             "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
             "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
             "cpm-model4" => Trs80(Model4(), extension),
+            "cpm-adam" => Blank(extension == ".ddp" ? EosVolumes.PackLength : AdamDiskFormat.SingleSidedLength),
+            "cpm-c64" => CommodoreCpm(CommodoreCpmLayout.C64, extension),
+            "cpm-c128" => CommodoreCpm(CommodoreCpmLayout.C128, extension),
+            "cpm-c128-ds" => CommodoreCpm(CommodoreCpmLayout.C128DoubleSided, extension),
+            "cpm-c128-1581" => CommodoreCpm(CommodoreCpmLayout.Drive1581, extension),
             "ldos" => Trs80(LdosFormatter.Format(0x51, label), extension),
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
@@ -373,8 +383,15 @@ public static partial class NewImage
         image = Open(image, extension).CopyBoot(system);
         foreach (string name in (system as ISystemVolume)?.SystemFiles ?? [])
         {
-            MediaFile file = system.List().First(file => file.Name == name);
-            string? type = system is ProDosVolume ? $"${file.TypeCode:X2}" : file.Type;
+            // Another user of CP/M's can have a file of the name, which only the path tells apart.
+            MediaFile file = system.List().First(file => (system is CpmFiles ? file.Path : file.Name) == name);
+            string? type = system switch
+            {
+                ProDosVolume => $"${file.TypeCode:X2}",
+                CpmFiles => null,
+                _ => file.Type
+            };
+
             image = Open(image, extension).Write(name, system.Read(file.Path), new(type, file.Address, Locked: file.Locked));
         }
 
@@ -458,6 +475,18 @@ public static partial class NewImage
             ".g64" or ".g71" => G64Format.Write(disk.ToDisk()),
             ".dmk" or ".imd" or ".hfe" => Trs80(D81Format.Read(disk.ToD64()), extension),
             _ => disk.ToD64()
+        };
+    }
+
+    private static byte[] CommodoreCpm(CommodoreCpmLayout layout, string extension)
+    {
+        byte[] sectors = layout.Format();
+        return extension switch
+        {
+            ".g64" => G64Format.Write(D64Format.Read(sectors)),
+            ".g71" => G64Format.Write(D71Format.Read(sectors)),
+            ".dmk" or ".imd" => Trs80(D81Format.Read(sectors), extension),
+            _ => sectors
         };
     }
 

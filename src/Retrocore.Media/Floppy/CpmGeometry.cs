@@ -9,7 +9,10 @@ namespace Retrocore.Media.Floppy;
 ///  and the directory's entries and blocks.
 /// </summary>
 /// <param name="ReservedTracks">The system's tracks, before the first block (OFF).</param>
-/// <param name="TrackBytes">The bytes on a track, its 128-byte records (SPT) in CP/M's order.</param>
+/// <param name="TrackBytes">
+///  The bytes on a track, its 128-byte records (SPT) in CP/M's order. Without <see cref="HasTracks"/>, the bytes that are
+///  shown together.
+/// </param>
 /// <param name="BlockSize">The bytes in a block.</param>
 /// <param name="Blocks">The blocks the disk has (DSM + 1).</param>
 /// <param name="DirectoryEntries">The directory's entries (DRM + 1).</param>
@@ -29,6 +32,27 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
     ///  tracks. <see cref="CpmDisk"/> reads files in them and never puts one there.
     /// </summary>
     public int ReservedBlocks { get; init; }
+
+    /// <summary>
+    ///  Gets whether the records go by the disk's tracks. They do not where its tracks have different counts of sectors,
+    ///  or CP/M's own are not the disk's.
+    /// </summary>
+    public bool HasTracks { get; init; } = true;
+
+    /// <summary>
+    ///  Gets whether the directory is CP/M Plus's (3.0), which can have a label, passwords and times.
+    /// </summary>
+    public bool IsPlus { get; init; }
+
+    /// <summary>
+    ///  Gets whether an entry's blocks are numbers of two bytes, as they are on a disk of more than 256.
+    /// </summary>
+    internal bool HasWideBlocks => Blocks > 256;
+
+    /// <summary>
+    ///  Gets how many blocks an entry has room for.
+    /// </summary>
+    internal int EntryBlocks => HasWideBlocks ? 8 : 16;
 
     /// <summary>
     ///  Gets the Apple II's with the Z-80 SoftCard, as its CP/M 2.2 disks' BIOS gives it: three reserved tracks of
@@ -124,6 +148,89 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
     {
         ExtentMask = 1
     };
+
+    /// <summary>
+    ///  Gets the Commodore 64's CP/M 2.2 disk's, as its BIOS gives it: tracks of seventeen 256-byte sectors (SPT 34),
+    ///  the first two reserved, 136 1K blocks, and 64 entries in blocks 0 and 1. Its sectors are those
+    ///  <see cref="Commodore.CommodoreCpmLayout.C64"/> says.
+    /// </summary>
+    public static CpmGeometry Commodore64 { get; } = new(
+        ReservedTracks: 2,
+        TrackBytes: 17 * 256,
+        BlockSize: 1024,
+        Blocks: 136,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2);
+
+    /// <summary>
+    ///  Gets the Commodore 128's one-sided CP/M Plus disk's, as its BIOS gives it: no reserved tracks, 170 1K blocks, and
+    ///  64 entries in blocks 0 and 1. Its sectors are those <see cref="Commodore.CommodoreCpmLayout.C128"/> says.
+    /// </summary>
+    public static CpmGeometry C128 { get; } = new(
+        ReservedTracks: 0,
+        TrackBytes: 1024,
+        BlockSize: 1024,
+        Blocks: 170,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2)
+    {
+        HasTracks = false,
+        IsPlus = true
+    };
+
+    /// <summary>
+    ///  Gets the Commodore 128's two-sided CP/M Plus disk's, as its BIOS gives it: no reserved tracks, 170 2K blocks, 128
+    ///  entries in blocks 0 and 1, and two extents to an entry (EXM 1). Its sectors are those
+    ///  <see cref="Commodore.CommodoreCpmLayout.C128DoubleSided"/> says.
+    /// </summary>
+    public static CpmGeometry C128DoubleSided { get; } = new(
+        ReservedTracks: 0,
+        TrackBytes: 2048,
+        BlockSize: 2048,
+        Blocks: 170,
+        DirectoryEntries: 128,
+        DirectoryBlocks: 2)
+    {
+        ExtentMask = 1,
+        HasTracks = false,
+        IsPlus = true
+    };
+
+    /// <summary>
+    ///  Gets the Commodore 128's CP/M Plus disk's on a 1581, as its BIOS gives it: no reserved tracks, 397 2K blocks, and
+    ///  128 entries in blocks 0 and 1. Its sectors are those <see cref="Commodore.CommodoreCpmLayout.Drive1581"/> says.
+    /// </summary>
+    public static CpmGeometry Drive1581 { get; } = new(
+        ReservedTracks: 0,
+        TrackBytes: 2048,
+        BlockSize: 2048,
+        Blocks: 397,
+        DirectoryEntries: 128,
+        DirectoryBlocks: 2)
+    {
+        HasTracks = false,
+        IsPlus = true
+    };
+
+    /// <summary>
+    ///  Gets the Adam's CP/M 2.2 disk's, as its BIOS gives it: 13K reserved, which are thirteen tracks to CP/M (SPT 8), 147
+    ///  1K blocks, and 64 entries in blocks 0 and 1. The blocks are in the order EOS has its own.
+    /// </summary>
+    public static CpmGeometry Adam { get; } = new(
+        ReservedTracks: 13,
+        TrackBytes: 1024,
+        BlockSize: 1024,
+        Blocks: 147,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2)
+    {
+        HasTracks = false
+    };
+
+    /// <summary>
+    ///  Gets the Adam's CP/M 2.2 data pack's: a disk's (<see cref="Adam"/>), of 243 blocks.
+    /// </summary>
+    public static CpmGeometry AdamDataPack { get; } = Adam with { Blocks = 243 };
 
     /// <summary>
     ///  Gets where a block starts in the image.

@@ -543,6 +543,21 @@ public sealed class StDebugTargetTests
             saved.Track(0, 0)[8].Data.ToArray().Should().Equal(data);
             saved.TrackImage(79, 0).Length.Should().Be(6300);
 
+            // An IPF is only read, and saves as an STX.
+            string fourth = Path.Join(folder, "fourth.ipf");
+            byte[] ipf = IpfFormatTests.Disk();
+            File.WriteAllBytes(fourth, ipf);
+            Request("insert", drive: 0, ("path", fourth));
+            disk = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
+            disk.Write(disk.Track(0, 0)[8], data, dataAddressMark: 0xFB);
+            Request("save", drive: 0);
+            File.ReadAllBytes(fourth).Should().Equal(ipf);
+            string fifth = Path.Join(folder, "fifth.stx");
+            Request("save", drive: 0, ("path", fifth));
+            saved = StxFormat.Read(File.ReadAllBytes(fifth));
+            saved.Track(0, 0)[8].Data.ToArray().Should().Equal(data);
+            saved.TrackImage(0, 0).IsEmpty.Should().BeFalse();
+
             Request("writeProtect", drive: 1, ("writeProtected", true));
             target.Machine.Drives[1].Disk?.IsWriteProtected.Should().BeTrue();
             Request("eject", drive: 1);

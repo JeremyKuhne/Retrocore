@@ -98,6 +98,8 @@ internal static class RawDisks
                 return Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);
+            case IpfFormat.Name:
+                return Floppy(format, IpfFormat.Read(image), make: null);
             case StDiskFormat.Name:
                 StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));

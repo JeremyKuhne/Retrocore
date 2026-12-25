@@ -410,8 +410,12 @@ public static class ChdImage
 
     private static ulong Long(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt64BigEndian(bytes[at..]);
 
-    // The CRC-32 that ZIP files have.
-    private static uint Crc32(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    ///  Computes the CRC-32 that ZIP files have.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The CRC.</returns>
+    internal static uint Crc32(ReadOnlySpan<byte> bytes)
     {
         ReadOnlySpan<uint> table = s_crc32;
         uint crc = uint.MaxValue;

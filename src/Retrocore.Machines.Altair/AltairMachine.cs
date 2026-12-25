@@ -23,24 +23,35 @@ namespace Retrocore.Machines.Altair;
 public sealed class AltairMachine
     : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection, IPortInspection
 {
+    // The bus's memory read status, SMEMR.
+    private const byte MemoryRead = 0x80;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AltairMemoryArea>();
+
+    private readonly IS100Card? _card;
+
+    // Whether the card holds the CPU's READY line low.
+    private bool _cardHolds;
 
     /// <summary>
     ///  Builds a machine.
     /// </summary>
     /// <param name="configuration">Its boards and switches.</param>
     /// <param name="roms">The boot PROMs fitted, or null for none.</param>
-    public AltairMachine(AltairConfiguration configuration, AltairRoms? roms = null)
+    /// <param name="card">A card for a slot, such as a <see cref="NorthStarController"/>, or null for none.</param>
+    public AltairMachine(AltairConfiguration configuration, AltairRoms? roms = null, IS100Card? card = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         configuration.Validate();
         Configuration = configuration;
         Roms = roms ?? new();
-        Bus = new(configuration, Roms);
+        Bus = new(configuration, Roms, card);
+        _card = card;
         Processor = new(Bus, I8080Variant.I8080);
         Bus.InterruptEnable = () => Processor.InterruptEnable;
         List<IDevice> devices = [];
         if (Bus.Disk is { } disk) { devices.AddRange(disk.Drives); }
+        if (card is not null) { devices.AddRange(card.Devices); }
         if (Bus.Cassette is { } cassette) { devices.Add(cassette); }
         Devices = devices;
     }
@@ -112,7 +123,31 @@ public sealed class AltairMachine
     {
         Bus.Tick();
         UpdateSignals();
+        if (_card is not null && TickCard(_card)) { return; }
         if (Bus.FrontPanel.IsActive) { Bus.FrontPanel.Tick(Processor); }
+    }
+
+    // Advances the card a cycle. Returns whether it holds the CPU; the front panel, which works by the same READY line,
+    // then does nothing until it lets go.
+    private bool TickCard(IS100Card card)
+    {
+        bool reading = (Processor.IsAddressOut || Processor.IsHeld) && (Processor.CycleStatus & MemoryRead) != 0;
+        card.Tick(Processor.AddressBus, reading);
+        if (card.Holds)
+        {
+            _cardHolds = true;
+            Processor.Signals |= I8080Signals.Wait;
+            return true;
+        }
+
+        if (_cardHolds)
+        {
+            // A stopped front panel goes on holding the CPU here.
+            _cardHolds = false;
+            if (FrontPanel.Running) { Processor.Signals &= ~I8080Signals.Wait; }
+        }
+
+        return false;
     }
 
     private void UpdateSignals()
@@ -163,6 +198,15 @@ public sealed class AltairMachine
             }
 
             if (fromBoundary && index == 0) { tookInterrupt = Processor.IsTakingInterrupt; }
+
+            // A card's wait, which ends in time, can be longer than any instruction.
+            if (_cardHolds)
+            {
+                fromBoundary = false;
+                index--;
+                continue;
+            }
+
             if (Processor.IsInstructionBoundary)
             {
                 return new()
@@ -272,7 +316,9 @@ public sealed class AltairMachine
         AltairMemoryArea.None => MemoryKind.None,
         AltairMemoryArea.Ram => MemoryKind.Ram,
 
-        // The disk and multi-boot loaders are PROMs: a write to them goes nowhere.
+        AltairMemoryArea.CardIo => MemoryKind.Io,
+
+        // The disk and multi-boot loaders and a card's ROM: a write to them goes nowhere.
         _ => MemoryKind.Rom
     };
 }

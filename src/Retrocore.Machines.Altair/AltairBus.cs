@@ -9,7 +9,8 @@ namespace Retrocore.Machines.Altair;
 
 /// <summary>
 ///  The Altair's S-100 bus: RAM from address 0, the 88-2SIO serial board's two MC6850 ACIAs, the 88-SIO serial
-///  board when the terminal is on it, the 88-ACR cassette interface, and the front panel's sense switches.
+///  board when the terminal is on it, the 88-ACR cassette interface, the front panel's sense switches, and one card
+///  that another maker's machine can take too.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,6 +20,9 @@ namespace Retrocore.Machines.Altair;
 ///   is on the 88-SIO, at ports $00 and $01; the second ACIA, at $12 and $13, has nothing connected. The 88-ACR is an
 ///   88-SIO at ports $06 and $07, at 300 baud, with a cassette recorder. <c>IN $FF</c> reads the sense switches, the
 ///   front panel's high 8 switches.
+///  </para>
+///  <para>
+///   The card, such as a North Star disk controller, answers its addresses in place of RAM as the PROMs do.
 ///  </para>
 /// </remarks>
 public sealed class AltairBus : IS100Bus
@@ -58,21 +62,43 @@ public sealed class AltairBus : IS100Bus
     /// </summary>
     public const ushort MblAddress = 0xFE00;
 
+    // What reads get but for the card's addresses: RAM, the PROMs' bytes, and $FF where nothing answers.
     private readonly byte[] _memory = new byte[0x10000];
-    private readonly int _ramSize;
-    private readonly byte[]? _dbl;
-    private readonly byte[]? _mbl;
+
+    // What answers each 256-byte page.
+    private readonly AltairMemoryArea[] _areas = new AltairMemoryArea[0x100];
 
     /// <summary>
     ///  Builds the bus for a configuration.
     /// </summary>
     /// <param name="configuration">The boards and switches.</param>
     /// <param name="roms">The boot PROMs fitted.</param>
-    internal AltairBus(AltairConfiguration configuration, AltairRoms roms)
+    /// <param name="card">The card in the slot, or null for none.</param>
+    internal AltairBus(AltairConfiguration configuration, AltairRoms roms, IS100Card? card)
     {
-        _ramSize = configuration.RamKilobytes * 1024;
-        _dbl = roms.Dbl.IsEmpty ? null : roms.Dbl.ToArray();
-        _mbl = roms.Mbl.IsEmpty ? null : roms.Mbl.ToArray();
+        int ramSize = configuration.RamKilobytes * 1024;
+        _memory.AsSpan(ramSize).Fill(0xFF);
+        _areas.AsSpan(0, ramSize / 0x100).Fill(AltairMemoryArea.Ram);
+        Card = card;
+        for (int page = 0; card is not null && page < _areas.Length; page++)
+        {
+            switch (card.Answers((ushort)(page << 8)))
+            {
+                case MemoryKind.None:
+                    break;
+                case MemoryKind.Rom:
+                    _areas[page] = AltairMemoryArea.CardRom;
+                    break;
+                case MemoryKind.Io:
+                    _areas[page] = AltairMemoryArea.CardIo;
+                    break;
+                default:
+                    throw new ArgumentException("The Altair takes no memory card.", nameof(card));
+            }
+        }
+
+        FitProm(roms.Mbl, MblAddress, AltairMemoryArea.Mbl);
+        FitProm(roms.Dbl, DblAddress, AltairMemoryArea.Dbl);
         if (configuration.DiskDrives > 0)
         {
             Disk = new(configuration.DiskDrives, () => InterruptEnable?.Invoke() == true);
@@ -132,6 +158,11 @@ public sealed class AltairBus : IS100Bus
     public AltairDiskController? Disk { get; }
 
     /// <summary>
+    ///  Gets the card in the slot, or null for none.
+    /// </summary>
+    public IS100Card? Card { get; }
+
+    /// <summary>
     ///  Gets or sets what reads the 8080's INTE, which the 88-DCDD's status shows.
     /// </summary>
     internal Func<bool>? InterruptEnable { get; set; }
@@ -152,7 +183,11 @@ public sealed class AltairBus : IS100Bus
     public bool Interrupt => SerialA.Interrupt || SerialB.Interrupt || Sio?.Interrupt == true || Acr?.Interrupt == true;
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => FrontPanel.DrivesData ? FrontPanel.DataOut : Peek(address);
+    public byte Read(ushort address)
+    {
+        if (FrontPanel.DrivesData) { return FrontPanel.DataOut; }
+        return _areas[address >> 8] < AltairMemoryArea.CardRom ? _memory[address] : ReadCard(address);
+    }
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
@@ -161,16 +196,8 @@ public sealed class AltairBus : IS100Bus
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address)
-    {
-        if (_dbl is not null && address >= DblAddress) { return _dbl[address - DblAddress]; }
-        if (_mbl is not null && address is >= MblAddress and < MblAddress + AltairRoms.PromSize)
-        {
-            return _mbl[address - MblAddress];
-        }
-
-        return address < _ramSize ? _memory[address] : (byte)0xFF;
-    }
+    public byte Peek(ushort address) =>
+        _areas[address >> 8] < AltairMemoryArea.CardRom || Card is not { } card ? _memory[address] : card.Peek(address);
 
     /// <summary>
     ///  Gets what backs an address.
@@ -178,16 +205,7 @@ public sealed class AltairBus : IS100Bus
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
     /// <remarks>A PROM answers its addresses in place of RAM, as its board takes them on the bus.</remarks>
-    public AltairMemoryArea Area(ushort address)
-    {
-        if (_dbl is not null && address >= DblAddress) { return AltairMemoryArea.Dbl; }
-        if (_mbl is not null && address is >= MblAddress and < MblAddress + AltairRoms.PromSize)
-        {
-            return AltairMemoryArea.Mbl;
-        }
-
-        return address < _ramSize ? AltairMemoryArea.Ram : AltairMemoryArea.None;
-    }
+    public AltairMemoryArea Area(ushort address) => _areas[address >> 8];
 
     /// <inheritdoc/>
     public byte In(ushort port)
@@ -288,4 +306,14 @@ public sealed class AltairBus : IS100Bus
 
     // The 88-SIO or 88-ACR that answers a port, if either does.
     private AltairSio? Board(byte port) => Sio?.Answers(port) == true ? Sio : Acr?.Answers(port) == true ? Acr : null;
+
+    // Out of line, to keep the common read small.
+    private byte ReadCard(ushort address) => Card?.Read(address) ?? 0xFF;
+
+    private void FitProm(ReadOnlyMemory<byte> prom, ushort address, AltairMemoryArea area)
+    {
+        if (prom.IsEmpty) { return; }
+        prom.Span.CopyTo(_memory.AsSpan(address));
+        _areas[address >> 8] = area;
+    }
 }

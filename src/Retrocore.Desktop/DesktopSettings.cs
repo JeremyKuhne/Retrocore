@@ -180,6 +180,25 @@ internal sealed class DesktopSettings
     };
 
     /// <summary>
+    ///  Gets how the pictures of machines, by key map name, linger; a machine without one has none.
+    /// </summary>
+    internal Dictionary<string, PicturePersistence> Persistence { get; } = [];
+
+    /// <summary>
+    ///  Reads a persistence's name, as the settings and the command line have it.
+    /// </summary>
+    /// <param name="name">The name: <c>none</c>, <c>steady</c>, <c>short</c> or <c>long</c>.</param>
+    /// <returns>The persistence, or null for another name.</returns>
+    internal static PicturePersistence? ReadPersistence(string? name) => name switch
+    {
+        "none" => PicturePersistence.None,
+        "steady" => PicturePersistence.Steady,
+        "short" => PicturePersistence.Short,
+        "long" => PicturePersistence.Long,
+        _ => null
+    };
+
+    /// <summary>
     ///  Reads a scaling's name, as the settings and the command line have it.
     /// </summary>
     /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
@@ -213,6 +232,7 @@ internal sealed class DesktopSettings
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
         Dictionary<string, PictureMask> masks = [];
+        Dictionary<string, PicturePersistence> persistence = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -261,6 +281,17 @@ internal sealed class DesktopSettings
                 }
             }
 
+            if (desktop["persistence"] is JsonObject lingering)
+            {
+                foreach ((string machine, JsonNode? node) in lingering)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out string? name) && ReadPersistence(name) is { } kind and not PicturePersistence.None)
+                    {
+                        persistence[machine] = kind;
+                    }
+                }
+            }
+
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
             {
@@ -293,6 +324,7 @@ internal sealed class DesktopSettings
 
         settings.ScanLines.UnionWith(scanLines);
         foreach ((string machine, PictureMask mask) in masks) { settings.Masks[machine] = mask; }
+        foreach ((string name, PicturePersistence lingers) in persistence) { settings.Persistence[name] = lingers; }
 
         return settings;
     }
@@ -351,6 +383,19 @@ internal sealed class DesktopSettings
                 }
 
                 desktop["masks"] = masks;
+            }
+
+            if (Persistence.Count != 0)
+            {
+                desktop["persistence"] = new JsonObject(Persistence.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => KeyValuePair.Create(
+                    entry.Key,
+                    (JsonNode?)(entry.Value switch
+                    {
+                        PicturePersistence.Steady => "steady",
+                        PicturePersistence.Short => "short",
+                        PicturePersistence.Long => "long",
+                        _ => "none"
+                    }))));
             }
 
             root["desktop"] = desktop;

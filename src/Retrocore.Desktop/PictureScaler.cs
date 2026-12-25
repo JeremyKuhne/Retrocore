@@ -26,6 +26,16 @@ internal sealed class PictureScaler
     private static readonly ImmutableArray<ushort> s_light = [.. Enumerable.Range(0, 256).Select(value => (ushort)Math.Round(Light(value / 255.0) * ushort.MaxValue))];
     private static readonly ImmutableArray<byte> s_value = [.. Enumerable.Range(0, ushort.MaxValue + 1).Select(light => (byte)Math.Round(Value(light / (double)ushort.MaxValue) * 255))];
 
+    /// <summary>
+    ///  Gets each sRGB value's light, of 65535.
+    /// </summary>
+    internal static ReadOnlySpan<ushort> LightOf => s_light.AsSpan();
+
+    /// <summary>
+    ///  Gets each light's sRGB value, for lights of 65535.
+    /// </summary>
+    internal static ReadOnlySpan<byte> ValueOf => s_value.AsSpan();
+
     private PictureScalerAxis _across = new(1, 1, enlarged: true);
     private PictureScalerAxis _down = new(1, 1, enlarged: true);
     private ushort[] _row = [];

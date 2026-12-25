@@ -42,7 +42,7 @@ internal sealed record Card(
         new("Mouse card", "An AppleMouse II-compatible mouse; click the screen to move it, Escape to let go", "addMouse"),
         new(
             "ProFile interface card",
-            "Apple's ProFile hard disk; insert a .po or .hdv image",
+            "Apple's ProFile hard disk; insert a .po, .hdv or .chd image",
             "addProFile",
             Machines: ["apple2", "apple2gs", "apple3"]),
         new("3.5 disk controller", "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks", "addDisk35"),

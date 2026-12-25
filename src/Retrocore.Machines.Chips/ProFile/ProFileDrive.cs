@@ -263,7 +263,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSourc
             Name = name,
             Description = Describe(0),
             Controller = controller,
-            Formats = formats ?? ["po", "hdv", "2mg"],
+            Formats = formats ?? ["po", "hdv", "2mg", "chd"],
             SaveFormats = saves,
             Blanks = blanks ?? [],
             Operations = MediaOperations.Insert

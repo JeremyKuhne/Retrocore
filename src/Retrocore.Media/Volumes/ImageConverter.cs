@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -127,6 +128,7 @@ public static class ImageConverter
             "D13" => DiskII(Sectors(image, "D13")),
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(image),
+            ChdImage.Name => HardDisk(ChdImage.Read(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),
@@ -300,6 +302,14 @@ public static class ImageConverter
         }
 
         return proDosOrder ? Blocks(image, locked) : throw new InvalidDataException("A 2MG block image must hold its blocks in ProDOS order.");
+    }
+
+    // A hard disk whose machine may be any, as its sectors alone.
+    private static List<ConversionTarget> HardDisk(byte[] sectors)
+    {
+        return [Bare("HDA"), Bare("IMG"), Bare("HDV")];
+
+        ConversionTarget Bare(string name) => new(name, name.ToLowerInvariant(), () => new(sectors, []));
     }
 
     // A 3.5-inch or hard disk, from a 2MG of its blocks.

@@ -44,14 +44,35 @@ internal static class FatVolumes
         List<string> notes = [];
         if (AhdiPartitions.Read(image, notes) is not { } partitions)
         {
-            if (found is not null)
-            {
-                return null;
-            }
-
-            return FatVolume.Read(image, FatMedium.Other) is { } whole ? new("Sectors", [whole], []) : null;
+            return found is null && FatVolume.Read(image, FatMedium.Other) is { } whole
+                ? new("Sectors", [whole], [])
+                : null;
         }
 
+        return new(HardDisk, Partitions(image, partitions, notes, changed => changed), notes);
+    }
+
+    /// <summary>
+    ///  Reads a hard disk's sectors, from an image that has them in another form.
+    /// </summary>
+    /// <param name="sectors">The sectors.</param>
+    /// <param name="format">The image's format.</param>
+    /// <param name="container">Makes the image with its sectors changed.</param>
+    /// <returns>The reading, or null when it holds no such volume.</returns>
+    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container)
+    {
+        List<string> notes = [];
+        return AhdiPartitions.Read(sectors, notes) is { } partitions
+            ? new(format, Partitions(sectors, partitions, notes, container), notes)
+            : FatVolume.Read(sectors, FatMedium.Other, container) is { } whole ? new(format, [whole], []) : null;
+    }
+
+    private static List<IMediaVolume> Partitions(
+        byte[] image,
+        IReadOnlyList<(int Start, int Length)> partitions,
+        List<string> notes,
+        Func<byte[], byte[]> container)
+    {
         List<IMediaVolume> volumes = [];
         foreach ((int start, int length) in partitions)
         {
@@ -69,11 +90,11 @@ internal static class FatVolumes
             {
                 byte[] disk = [.. image];
                 changed.CopyTo(disk, start);
-                return disk;
+                return container(disk);
             }
         }
 
-        return new(HardDisk, volumes, notes);
+        return volumes;
     }
 
     /// <summary>

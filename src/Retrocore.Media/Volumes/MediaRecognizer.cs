@@ -5,6 +5,7 @@
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
@@ -196,6 +197,8 @@ public static class MediaRecognizer
                 "A NIB image is only read. Convert it to D13 to change it.");
         }
 
+        if (ChdImage.IsChd(image)) { return [Chd(image)]; }
+
         if (TwoImgContainer.IsTwoImg(image))
         {
             bool proDosOrder = false;
@@ -304,6 +307,28 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // A CHD's hard disk, or why it does not read. Its hunks are compressed, so no change goes back into it.
+    private static MediaReading Chd(byte[] image)
+    {
+        byte[] disk;
+        try
+        {
+            disk = ChdImage.Read(image);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(ChdImage.Name, [], [exception.Message]);
+        }
+
+        if (MacDisk(disk, ChdImage.Name, Refuse) is { } macintosh) { return macintosh; }
+        if (ProDosVolume.IsVolume(disk)) { return BlockReading(disk, ChdImage.Name, Refuse); }
+        if (Attempt(() => AdfsVolumes.Contained(disk, ChdImage.Name, Refuse)) is { } adfs) { return adfs; }
+        if (Ti99HardVolume.Read(disk, container: Refuse) is { } ti) { return new(ChdImage.Name, [ti], []); }
+        return FatVolumes.Contained(disk, ChdImage.Name, Refuse) ?? new(ChdImage.Name, [], []);
+
+        static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ChdImage.OnlyRead);
     }
 
     // The reading of a tape whose format says what it is, or of its format alone when it is damaged.

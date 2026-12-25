@@ -387,7 +387,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsAtari(string fileSystem) =>
-        fileSystem == "Atari tape" || fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
+        fileSystem is "MyDOS" or "Atari tape" || fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
 
     /// <summary>
     ///  Tells whether a file system is one of CP/M's.

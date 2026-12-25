@@ -38,9 +38,9 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media sectors <image>` | Lists the disk's sectors, and what is wrong with any; see [Sectors](#sectors) |
 | `media read <image> <sector> [output]` | Shows a sector in hex, or copies it to a file |
 
-A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a hard disk's blocks, a SCSI one's with its
-partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and the length of its resource fork in
-place of an address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which
+A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, a [MOOF](#woz-and-moof-images-of-35-inch-disks), or a hard
+disk's blocks, a SCSI one's with its partitions. Its volumes are MFS or HFS. `ls` shows a file's type and creator, and
+the length of its resource fork in place of an address; `view` and `find --contents` read its data fork. A `/` in a Macintosh's name shows as `:`, which
 no such name has, since `/` divides directories here. On a TI-99/4A's hard disk it shows as a period, which no TI's name
 has.
 
@@ -98,7 +98,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | --- | --- |
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | DragonDOS | VDK, JVC (`.dsk`), DMK, IMD |
@@ -108,23 +108,23 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Acorn ADFS, 160K, 320K and 640K | ADF, ADL, DMK, IMD; a hard disk's sectors |
-| Atari DOS 2.0 and 2.5 | ATR, XFD |
-| Adam EOS, on 160K disks and Data Packs | DSK, DDP |
+| Atari DOS 2.0 and 2.5, and MyDOS with its directories, to 16 MB | ATR, XFD |
+| Adam EOS, on 160K and 320K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3; the sectors of a hard disk of Myarc's controller |
 | Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
 | Altair (8-inch) CP/M | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD |
-| Xerox Alto | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
+| Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST | ST, MSA, DMK, IMD; a hard disk's blocks |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
-WOZ, DMK, JV3 or ATR, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors,
-as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB is only read, so convert it first. Only the changed sectors' data is written, into the
-image as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80,
+WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, or a WOZ whose tracks
+are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB is only read, so convert it
+first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80,
 RS-DOS, DragonDOS or Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is
 not given to a new file.
 
@@ -189,11 +189,14 @@ not given to a new file.
   first gap that holds it, and `*COMPACT` joins the gaps, of which the disk's map has room for 80. A disk whose map has
   a bad checksum is not changed.
 - On an Atari disk a name is up to 8 letters and digits, the first a letter, with up to 3 more after a period. There are
-  no types, and a program's addresses are in its contents. A disk with a file that Atari's DOS does not make, such as a
-  directory of MyDOS's, is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
+  no types, and a program's addresses are in its contents. A disk with an entry that neither Atari's DOS nor MyDOS
+  makes is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
   boot sectors follow `DOS.SYS` when it is written, renamed or deleted, as when DOS does that, so the disk starts or no
   longer does. On a DOS 2.5 disk with 1,040 sectors a file with a sector past 719 is marked, as DOS 2.5 does, so that
   DOS 2.0 does not list it.
+- A MyDOS disk has directories, each of up to 64 files or directories, which need eight free sectors in a row. A disk of
+  MyDOS's with more than 1,023 sectors, or 943 of 128 bytes, has files that only MyDOS reads. A directory that MyDOS
+  made on a disk of Atari's DOS makes it list as MyDOS's.
 - On an Adam disk or Data Pack a name is up to 10 letters, digits and ``! # $ % & ' + - . @ \ ^ ` { | } ~ _``, and keeps
   its case. `--type` is `A`, for text and SmartBASIC's programs, `H`, for files that start with a header, as SmartWriter
   and `BSAVE` write, another letter, or `$` and a code in hex, as in `'$02'`. Without it a new file has the type of its
@@ -237,7 +240,9 @@ not given to a new file.
 - On an Alto pack a name is up to 38 letters, digits and `+ - . ! $`, without the period that ends every name on the
   pack, and there are no types, addresses or locks. A replaced file keeps its place, as programs keep the addresses of
   files as hints, and the pack's boot sector changes with the file it starts, which is not deleted. A new or replaced
-  file has the computer's date and time, in Greenwich's.
+  file has the computer's date and time, in Greenwich's. A Trident pack's files are the same, but the Alto does not start
+  from one. A T-300's has up to three file systems, which are volumes named by the numbers that Xerox's `TFU` gives them,
+  from 0.
 - On an Atari ST's disk a name is up to 8 characters and 3 more after a period, its letters in capitals. There are no types or
   addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has a fixed
   number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that
@@ -386,11 +391,16 @@ the disk's own, so an Atari ST's sectors start at 1. `sectors` shows how each di
 one line, and lists the sectors that did not read whole. A track with no sector that reads is left
 out. Where a track has two sectors of one number, the second is `17/0#2`.
 
+A Lisa's ProFile, in raw blocks or in a DiskCopy image with 20 bytes of tags a block, as LisaEm writes it, has sectors of
+532 bytes in either: a block's tags, and then its data. Raw blocks are known by the extension `.image`, by a first block that
+a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the extension is not `.hda`, `.hdv`, `.img` or `.po`.
+
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read.
+ATX, Teledisk, STX, IPF, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read. So
+is a track that a WOZ or MOOF of a 3.5-inch disk keeps as the times of its transitions.
 
 ## A new image
 
@@ -417,6 +427,8 @@ format. `media new` alone lists the kinds:
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
+| `ldos-360`, `trsdos6-360`, `lsdos-360` | The same with two sides | DMK, JV3, IMD | 8 characters | |
+| `ldos-720`, `trsdos6-720`, `lsdos-720` | The same with two sides of 80 tracks | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `dragondos`, `dragondos-360`, `dragondos-720` | DragonDOS: 40 tracks on one side, or on two, or 80 on two | VDK, DSK, DMK | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
@@ -430,20 +442,27 @@ format. `media new` alone lists the kinds:
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
+| `mydos`, `mydos-enhanced` | MyDOS, the 810's 90K or the 1050's 130K | ATR, XFD | | Yes |
+| `mydos-double`, `mydos-360`, `mydos-720` | MyDOS, 180K, 360K or 720K in double density | ATR | | Yes |
+| `mydos-hd` | MyDOS, 128K to 16,383K | ATR | | Yes |
 | `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
+| `adam-320` | Adam EOS, a 320K disk | DSK | 11 characters | |
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
 | `ti99-hd` | TI-99/4A hard disk for Myarc's controller, 64K to 32,768K | IMG, HDA | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
-| `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42 | 27 characters | |
+| `alto-trident` | Xerox Alto, Trident T-80 or T-300 | DSK80, DSK300 | | |
+| `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42, MOOF | 27 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
-  disk's 32,767. Only PO, 2MG and HDV hold more than 140K. For an Atari ST's hard disk it is the whole disk, 20,480 unless
-  it is given, and for a TI-99/4A's 19,680, or whole cylinders of 32K that hold as much.
+  disk's 32,767. Only PO, 2MG and HDV hold more than 140K, and WOZ, of 400K and 800K. For an Atari ST's hard disk it is
+  the whole disk, 20,480 unless it is given, and for a TI-99/4A's 19,680, or whole cylinders of 32K that hold as much.
 - An Atari ST's hard disk has the fewest partitions that are each under 16 MB, up to four, and four larger ones past
   64 MB, which take version 3 or later of Atari's driver. TOS sees them once [the driver runs](AtariST.md#hard-disks).
+- A new T-300 pack has its two large file systems, of 383 cylinders each. The last 49 cylinders are left for the Alto's
+  `TFU`, as `tfu drive 1000 | erase` makes a third one there.
 - A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
@@ -481,14 +500,16 @@ A blank CAS image of a TRS-80 or a Color Computer has only the leader that its f
 comment that says which machine it is for. A blank CAS image of those two and any TAP image of an Altair are known as
 tapes only by their extension, so keep it.
 
-Four more kinds have no file system, for a machine to format as it would a disk from the box:
+More kinds have no file system, for a machine to format as it would a disk from the box:
 
 | Kind | Disk | Images |
 | --- | --- | --- |
 | `blank-apple2` | An unformatted 5.25-inch disk for an Apple II | WOZ |
+| `blank-35`, `blank-35-400`, `blank-35-1440` | An unformatted 3.5-inch disk of 800K, 400K or 1.4 MB for an Apple IIgs or a Macintosh | WOZ, MOOF; the 1.4 MB one MOOF |
 | `blank-commodore` | An unformatted 5.25-inch disk for a Commodore drive | G64, or G71 for two sides |
 | `blank-floppy` | An unformatted disk for the machines that take DMK, such as the TRS-80s | DMK |
 | `blank-blocks` | Blocks of zeros: a hard disk of 20,480K, or `--size` from 400K to 262,144K | HDA, HDV, IMG, PO, 2MG |
+| `blank-profile` | Empty blocks with their tags: a Lisa's 5 MB ProFile, or `--size` from 4,864K to 65,536K, 9,728K being Apple's 10 MB one | IMAGE, DC42 |
 
 ### Formatting a disk
 
@@ -526,30 +547,31 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Disk | Formats |
 | --- | --- |
 | Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2; from [NIB](#apple-nib-images) |
-| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
-| Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
-| Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
+| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; WOZ of 400K and 800K, and MOOF of those and 1.4 MB |
+| Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to MOOF, WOZ, PO, HDV and 2MG; from MOOF and WOZ to those and DC42 |
+| Lisa, ProFile hard disk | IMAGE, the raw blocks with their tags; DC42, as LisaEm has them |
+| Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; MOOF of 400K, 800K and 1.4 MB; WOZ of 400K and 800K |
 | A hard disk of any machine, from [CHD](#chd-images) | HDA, IMG, HDV |
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and [flux](#flux-captures) |
 | Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from [flux](#flux-captures) |
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from [flux](#flux-captures) |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK and IMD for the 1581's |
 | Atari 8-bit | ATR, XFD; from ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD; from STX and [flux](#flux-captures) |
+| Atari ST, floppy | ST, MSA, DMK, IMD, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from a flux capture or in a CAS made from a WAV.
-- The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has
+- The lock is kept in WOZ, MOOF, 2MG, DMK, JV3 and ATR. A sector that the image has
   only the ID of is lost in every format.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
   140K to 160K, a DSK of less than 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk`
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
-- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's own
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's or a VDK's name for a disk, and a WOZ's or MOOF's own
   title and the like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note says
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
@@ -557,6 +579,19 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - A Model 100's, a BBC Micro's, an Altair's, a TI-99/4A's, an Apple-1's and a blank TRS-80 or Color Computer tape, the
   Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, the hard disks of an Atari ST, an
   Acorn ADFS and a TI-99/4A, and the disks of Commodore's 8050 and 8250 have no other format here.
+
+### WOZ and MOOF images of 3.5-inch disks
+
+A WOZ holds a 400K or 800K disk of an Apple II, and a MOOF one of a Macintosh, or a 1.4 MB one, as the bits on each
+track, or as the times between its transitions. So they hold a copy-protected disk, whose own marks, gaps and track
+lengths a disk of sectors loses. An Apple IIgs's 3.5-inch drives take a WOZ and a Macintosh's a MOOF, and either takes
+the other of a disk it can read. What the machine writes goes in the tracks where the head was, and saves there; a track
+of times becomes bits when it is written. Where nothing is recorded the drive reads noise, different each turn, as
+some protections expect. The Apple II's own 3.5 disk controller does not take them.
+
+A disk's files and sectors read, and change, as the tracks have them, with a Macintosh's tags. A disk of sectors
+converted to either gets the tracks that a newly formatted disk has. A WOZ 1 image of such a disk, a MOOF of a Lisa's
+5.25-inch disk and a disk of 720K, which neither has a kind for, are refused.
 
 ### Apple NIB images
 
@@ -602,6 +637,16 @@ saved to a new image of its blocks, never to the CHD.
 - CHDs of CDs, DVDs, GD-ROMs and LaserDiscs are refused. So is a hard disk of more than 2 GB.
 - A damaged one is refused when it does not decompress or a checksum is wrong. Versions 1 and 2, and version 5 without
   compression, have no checksums of their hunks, so damage there can pass.
+
+### IPF images
+
+An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
+track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
+an [Atari ST's drive](AtariST.md) takes it. It is only read: `convert` writes it as an STX, which keeps the protection,
+or as the formats that hold its sectors alone.
+
+- Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.
+- An image is refused when a checksum of its tracks or their descriptions is wrong, or a track it lists has no data.
 
 ## The media window
 
@@ -866,9 +911,9 @@ only first   NOTES  T, 600 bytes.
 | File system | Images |
 | --- | --- |
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
-| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB and CHD, which are only read |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, MOOF, 2MG, DiskCopy 4.2, HDV and other block images; NIB and CHD, which are only read |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
@@ -879,15 +924,16 @@ only first   NOTES  T, 600 bytes.
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, [flux](#flux-captures); a hard disk's sectors, whatever their extension; CHD, which is only read |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
-| Adam EOS | 160K DSK, DDP |
+| MyDOS, with directories, to 65,535 sectors | ATR, XFD; ATX, which is only read |
+| Adam EOS | 160K and 320K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and [flux](#flux-captures) |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks; CHD, which is only read |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD, which is only read |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
-| Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
+| Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
@@ -907,12 +953,12 @@ A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose 
 only under its own extension. In a DMK or IMD of a 1581's disk the two sides are the drive mechanism's, which the 1581
 numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
 
-An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
-disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
-list as files with no bytes.
+An Atari disk of another DOS that keeps to DOS 2's form, or to MyDOS's, reads as one. Those of DOS 3, DOS XE and
+SpartaDOS do not read. Lines of text that a disk has among its files list as files with no bytes.
 
 An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
-CP/M disks and two-sided disks do not read.
+CP/M disks do not read. The blocks of a 320K disk are taken to go through the first side and then the second, as its
+image does. No disk that a 320K drive wrote was found to check that with.
 
 The TI-99/4A's disks are those of TI's own controller, with nine sectors of single density on a track, and the later
 controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors do not read. The files of a disk with
@@ -926,7 +972,7 @@ directories, the extension does. Such a disk is changed only as `.adl`, in case 
 does Retrocore's BBC Micro have a drive for ADFS disks yet.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
-for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
+for a Lisa's ProFile (see [Sectors](#sectors)) and Acorn images: `.dsd` says that an Acorn one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
 Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
@@ -1000,7 +1046,7 @@ systems:
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
-| Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
+| Atari DOS, MyDOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |

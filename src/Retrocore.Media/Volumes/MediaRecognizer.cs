@@ -20,8 +20,10 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
 ///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
-///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
-///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
+///   directory in both sector orders. An Acorn image needs it: <c>.dsd</c> says that it has two sides, which nothing in
+///   it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size. A Lisa's
+///   ProFile, whose files are not read here, is known by <see cref="ProFileImage.IsRaw"/>, which can need its
+///   <c>.image</c>.
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
@@ -31,6 +33,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class MediaRecognizer
 {
+    /// <summary>
+    ///  The format of a Lisa's hard disk, a ProFile, of raw blocks: each one's 20 tag bytes and then its data.
+    /// </summary>
+    internal const string ProFile = "ProFile";
+
+    /// <summary>
+    ///  The format of a ProFile in a DiskCopy 4.2 image, as LisaEm writes it.
+    /// </summary>
+    internal const string ProFileDiskCopy = "ProFile in DiskCopy 4.2";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
@@ -95,8 +107,9 @@ public static class MediaRecognizer
 
         if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
 
-        // Only an Alto pack has its size and a directory's label on its second sector.
+        // Only an Alto pack has its size and a directory's label on a file system's page 1.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
+        if (AltoVolume.ReadTrident(image) is [{ } first, ..] tridents) { readings.Add(new(first.Pack, tridents, [])); }
 
         foreach ((string format, CommodoreLayout layout, bool hasCodes) in s_commodore)
         {
@@ -148,6 +161,9 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
 
+        // A Lisa's hard disk has no file system that is read here.
+        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
+
         if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
 
         // CP/M's directory says nothing of itself, so a disk is CP/M's only when it reads as nothing else.
@@ -173,9 +189,10 @@ public static class MediaRecognizer
     // An image whose format its first bytes give, or null.
     private static List<MediaReading>? Signed(byte[] image, string kind)
     {
+        if (RecordedDisk35.IsImage(image)) { return Recorded(image); }
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
-            // A copy-protected disk or a 3.5-inch one has no sectors to read.
+            // A copy-protected disk has no sectors to read.
             return DiskII(
                 "WOZ",
                 () => WozDisk.Load(image),
@@ -212,6 +229,8 @@ public static class MediaRecognizer
             if (MacDisk(data, "2MG", Replace) is { } blocks) { return [blocks]; }
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
+
+        if (ProFileImage.IsDiskCopy(image)) { return [new(ProFileDiskCopy, [], [])]; }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
@@ -263,6 +282,7 @@ public static class MediaRecognizer
             return Floppy(image, StxFormat.Plain(stx).Disk, StxFormat.Name);
         }
 
+        if (IpfFormat.IsIpf(image)) { return Ipf(image); }
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         if (G64Format.IsG64(image) || G64Format.IsG71(image))
         {
@@ -304,6 +324,56 @@ public static class MediaRecognizer
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // An IPF's disk, by the sectors that a program would find, or why it does not read.
+    private static List<MediaReading> Ipf(byte[] image)
+    {
+        try
+        {
+            return Floppy(image, StxFormat.Plain(IpfFormat.Read(image)).Disk, IpfFormat.Name);
+        }
+        catch (InvalidDataException exception)
+        {
+            return Or(IpfFormat.Name, [], [exception.Message]);
+        }
+    }
+
+    // The readings of a 3.5-inch disk's tracks, by the sectors that read from them.
+    private static List<MediaReading> Recorded(byte[] image)
+    {
+        string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
+        RecordedDisk35? disk = Attempt(() => RecordedDisk35.Load(image, writable: true));
+        if (disk is null) { return Or(format, []); }
+        RecordedSectors35 sectors = RecordedSectors35.Read(disk);
+        IReadOnlyList<string> unread = sectors.Unread();
+        MediaReading? reading = MacDisk(sectors.Data, format, disk.IsMfm ? Replace : ReplaceTagged, sectors.Tags);
+        if (reading is null && ProDosVolume.IsVolume(sectors.Data))
+        {
+            reading = BlockReading(sectors.Data, format, Replace);
+        }
+
+        return [reading is null ? new(format, [], unread) : reading with { Notes = [.. unread, .. reading.Notes] }];
+
+        byte[] Replace(byte[] changed)
+        {
+            CheckWhole();
+            return RecordedSectors35.Replace(image, sectors.Data, changed);
+        }
+
+        byte[] ReplaceTagged(byte[] changed)
+        {
+            CheckWhole();
+            DiskCopyImage tagged = DiskCopyImage.Load(MacTags.Replace(sectors.ToDiskCopy().ToImage(), changed));
+            return RecordedSectors35.Replace(image, sectors.Data, changed, tagged.Tags);
+        }
+
+        // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
+        void CheckWhole()
+        {
+            if (unread is not [string lost, ..]) { return; }
+            throw new InvalidDataException($"Not all of the {format} image reads, so it is not changed. {lost}");
+        }
     }
 
     // A CHD's hard disk, or why it does not read. Its hunks are compressed, so no change goes back into it.

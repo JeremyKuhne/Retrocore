@@ -26,8 +26,8 @@ namespace Retrocore.Hosting;
 /// </remarks>
 public static class MediaSearch
 {
-    // The largest blank disk made is a Macintosh's of 256 MB; a larger image isn't searched.
-    private const long LongestImage = 256 * 1024 * 1024;
+    // The largest images made are an Alto's T-300 pack, of 276 MB, and blank disks of 256 MB. A larger one isn't searched.
+    private const long LongestImage = 288 * 1024 * 1024;
 
     private const int LongestLine = 120;
 

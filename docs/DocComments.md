@@ -426,6 +426,9 @@ A plain `NAME` is looked up in this order. The first match wins.
    and slot ROMs on the Apple II, or the Model I's ROMs), using the build for the topic's model.
 5. Macros and `.define`s, then directives and instructions.
 
+A macro of another module that has an instruction's name, such as the P-Code card's `LDA`, is reached only with its
+module (`Ti99PcodeSystem:LDA`): the plain name means the instruction.
+
 At each step, a name that is no definition's but is a historical name in an `Also:` section (section 2.4)
 reaches that definition.
 

@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers;
+using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Retrocore.Media;
 
@@ -39,6 +41,11 @@ public static class SonyGcrTrack
     private const int SectorSyncBytes = 20;
     private const int SectorBits = (SectorSyncBytes * 10) + 5_824;
 
+    /// <summary>
+    ///  The nibbles of a data field, after its mark and sector: 699 of the tags and data, and four of the checksum.
+    /// </summary>
+    internal const int DataNibbles = 703;
+
     // How many sectors further round a formatted disk's first sector is on side 1 than on side 0, and on the next
     // track than on side 1.
     private const int SideSkew = 3;
@@ -54,6 +61,15 @@ public static class SonyGcrTrack
     ///  bytes).
     /// </summary>
     internal static ReadOnlySpan<sbyte> GcrDecode => s_decode;
+
+    /// <summary>
+    ///  Gets how fast a drive turns a disk with the head on a track, slower where the track is longer.
+    /// </summary>
+    /// <param name="track">The track, 0-79.</param>
+    /// <returns>394 revolutions a minute on tracks 0-15, up to 590 on tracks 64-79.</returns>
+    public static int SpeedOn(int track) => ZoneSpeeds[12 - DiskCopyImage.SectorsOnTrack(track)];
+
+    private static ReadOnlySpan<int> ZoneSpeeds => [394, 429, 472, 525, 590];
 
     /// <summary>
     ///  Lays out one side of a track.
@@ -138,7 +154,26 @@ public static class SonyGcrTrack
     ///   sector's address field must be followed, within 64 bytes, by its data field, and both checksums must match.
     ///  </para>
     /// </remarks>
-    public static int ReadSectors(ReadOnlySpan<byte> bits, int bitCount, DiskCopyImage disk, int track, int side)
+    public static int ReadSectors(ReadOnlySpan<byte> bits, int bitCount, DiskCopyImage disk, int track, int side) =>
+        BitOperations.PopCount(FindSectors(bits, bitCount, disk, track, side, places: null));
+
+    /// <summary>
+    ///  Reads the sectors on a track's bits back into a disk, and gives where each is.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="disk">The disk to write the sectors to.</param>
+    /// <param name="track">The track the bits are on, 0-79.</param>
+    /// <param name="side">The side the bits are on, 0 or 1.</param>
+    /// <param name="places">Receives every copy the track has of a sector that reads, or null.</param>
+    /// <returns>A bit for each sector read.</returns>
+    internal static uint FindSectors(
+        ReadOnlySpan<byte> bits,
+        int bitCount,
+        DiskCopyImage disk,
+        int track,
+        int side,
+        List<GcrSectorPlace>? places)
     {
         ArgumentNullException.ThrowIfNull(disk);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitCount);
@@ -149,6 +184,7 @@ public static class SonyGcrTrack
 
         // Two revolutions, at most a byte each 8 bits.
         byte[] bytes = ArrayPool<byte>.Shared.Rent((2 * bitCount / 8) + 1);
+        int[] ends = places is null ? [] : new int[bytes.Length];
         try
         {
             int count = 0;
@@ -166,13 +202,13 @@ public static class SonyGcrTrack
                     register = (register << 1) | bit;
                     if ((register & 0x80) != 0)
                     {
+                        if (places is not null) { ends[count] = (pass * bitCount) + position + 1; }
                         bytes[count++] = (byte)register;
                         register = 0;
                     }
                 }
             }
 
-            int found = 0;
             uint seen = 0;
             Span<byte> sector = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize];
             ReadOnlySpan<byte> stream = bytes.AsSpan(0, count);
@@ -189,7 +225,8 @@ public static class SonyGcrTrack
                 }
 
                 bool wanted = addressTrack == track && addressSide == side && number < sectors;
-                if (!wanted || (seen & (1u << number)) != 0)
+                bool isSeen = wanted && (seen & (1u << number)) != 0;
+                if (!wanted || (isSeen && places is null))
                 {
                     continue;
                 }
@@ -200,13 +237,24 @@ public static class SonyGcrTrack
                     continue;
                 }
 
+                if (places is not null)
+                {
+                    // The same place comes by on both revolutions.
+                    int start = (ends[data] - 8) % bitCount;
+                    bool isWhole = ends[data + DataNibbles - 1] - ends[data] == (DataNibbles - 1) * 8;
+                    if (!places.Exists(place => place.Start == start))
+                    {
+                        places.Add(new(number, (byte)Decode(stream[i + 6]), start, isWhole));
+                    }
+                }
+
+                if (isSeen) { continue; }
                 ReadOnlySpan<byte> tags = sector[..DiskCopyImage.TagSize];
                 disk.WriteSector(track, side, number, tags, sector[DiskCopyImage.TagSize..]);
                 seen |= 1u << number;
-                found++;
             }
 
-            return found;
+            return seen;
         }
         finally
         {
@@ -244,7 +292,7 @@ public static class SonyGcrTrack
     // Undoes WriteSector's groups and checks their checksum: 699 nibbles of 524 bytes, then four of the checksum.
     private static bool TryReadData(ReadOnlySpan<byte> stream, Span<byte> sector)
     {
-        if (stream.Length < 703)
+        if (stream.Length < DataNibbles)
         {
             return false;
         }
@@ -324,9 +372,24 @@ public static class SonyGcrTrack
         Write(ref writer, 24, 0xD5AAAD);
         Write(ref writer, 8, gcr[sector & 0x3F]);
 
+        Span<byte> nibbles = stackalloc byte[DataNibbles];
+        EncodeData(disk.SectorTags(track, side, sector), disk.SectorData(track, side, sector), nibbles);
+        foreach (byte nibble in nibbles) { writer.Byte(nibble); }
+        Write(ref writer, 32, 0xDEAAFFFF);
+    }
+
+    /// <summary>
+    ///  Encodes a sector's tags and data, and their checksum, as the nibbles of its data field.
+    /// </summary>
+    /// <param name="tags">The 12 tag bytes.</param>
+    /// <param name="data">The 512 data bytes.</param>
+    /// <param name="nibbles">Receives the <see cref="DataNibbles"/> nibbles.</param>
+    internal static void EncodeData(ReadOnlySpan<byte> tags, ReadOnlySpan<byte> data, Span<byte> nibbles)
+    {
         Span<byte> bytes = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize + 1];
-        disk.SectorTags(track, side, sector).CopyTo(bytes);
-        disk.SectorData(track, side, sector).CopyTo(bytes[DiskCopyImage.TagSize..]);
+        tags.CopyTo(bytes);
+        data.CopyTo(bytes[DiskCopyImage.TagSize..]);
+        bytes[^1] = 0;
 
         int ca = 0, cb = 0, cc = 0;
         for (int i = 0; i < 175; i++)
@@ -348,19 +411,17 @@ public static class SonyGcrTrack
             }
 
             vc ^= cb;
-            uint nibbles = Encode(va, vb, vc);
-            if (i != 174)
-            {
-                Write(ref writer, 32, nibbles);
-            }
+            uint group = Encode(va, vb, vc);
+            if (i != 174) { BinaryPrimitives.WriteUInt32BigEndian(nibbles[(4 * i)..], group); }
             else
             {
-                Write(ref writer, 24, nibbles >> 8);
+                nibbles[4 * i] = (byte)(group >> 24);
+                nibbles[(4 * i) + 1] = (byte)(group >> 16);
+                nibbles[(4 * i) + 2] = (byte)(group >> 8);
             }
         }
 
-        Write(ref writer, 32, Encode(ca, cb, cc));
-        Write(ref writer, 32, 0xDEAAFFFF);
+        BinaryPrimitives.WriteUInt32BigEndian(nibbles[699..], Encode(ca, cb, cc));
     }
 
     // Three bytes as four nibbles: their top two bits each, then their low six bits each.

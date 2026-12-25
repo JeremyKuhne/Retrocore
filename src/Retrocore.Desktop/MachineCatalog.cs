@@ -341,7 +341,7 @@ internal static class MachineCatalog
         new(
             "P-Code card",
             Value: true,
-            "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set"),
+            "The UCSD p-System, with the 32K memory expansion"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",
@@ -1232,8 +1232,11 @@ internal static class MachineCatalog
                 _ => "Boots it from the first drive",
             };
 
-            // Slot 7's controller takes a compressed hard disk too.
-            IReadOnlyList<string> formats = kind is "apple2" or "apple2gs" ? [.. media.Disks, "chd"] : media.Disks;
+            // Slot 7's controller takes a compressed hard disk too, and an Atari ST's drive a preserved disk.
+            IReadOnlyList<string> formats = kind is "apple2" or "apple2gs"
+                ? [.. media.Disks, "chd"]
+                : media.Disks == s_stDisks ? [.. s_stDisks, "ipf"] : media.Disks;
+
             choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
         }
 

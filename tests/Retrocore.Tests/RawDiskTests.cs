@@ -313,7 +313,7 @@ public sealed class RawDiskTests
     [TestMethod]
     public void UnformattedDisksAreFormatted()
     {
-        foreach (NewImageKind blank in NewImage.Unformatted.Where(kind => kind.Id != "blank-blocks"))
+        foreach (NewImageKind blank in NewImage.Unformatted.Where(kind => kind.Id is not ("blank-blocks" or "blank-profile")))
         {
             string extension = blank.Extensions[0];
             byte[] image = NewImage.Create(blank, extension);

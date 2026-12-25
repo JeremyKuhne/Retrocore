@@ -125,6 +125,9 @@ Apple HD SC Setup, on the System 6 Utilities disks, initializes it: the drive an
 the drives that the program knows. Connect the disk before the Macintosh starts, as with a real one: the ROM looks for
 disks only then.
 
+`retrocore media partition` adds, deletes, moves and resizes the volumes of such a disk, without the Macintosh
+([A hard disk's partitions](DiskImages.md#a-hard-disks-partitions)).
+
 ### Hard Disk 20
 
 Apple's first hard disk for the Macintosh, of 1985, goes on the external drive port, where more of them and the external

@@ -235,7 +235,7 @@ internal sealed partial class MachinePane
         string name = option.Name ?? kind;
         string place = option.Connector == "S-100 bus" ? option.Connector : option.Connector.ToLowerInvariant();
         string tooltip = $"**{Tip.Escape(name)}**: {Tip.Escape(fitted?.Detail ?? kind)}";
-        if (hardware.FirstOrDefault(row => option.Rows.Contains(row.Id)) is { } row)
+        if (hardware.FirstOrDefault(row => option.Rows.Contains(row.Id) && row.Value != "none") is { } row)
         {
             tooltip += $"\n\n{HardwareTooltip(row)}";
         }

@@ -1360,8 +1360,12 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `cassetteInterface`: the 88-ACR at ports `$06` and `$07` (on by default), and
   `cassette`, a `.tap` tape that plays at 300 baud from the start;
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
-- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
-- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD, or up to
+  three `.nsi` 5.25-inch ones for North Star's controller;
+- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
+  `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
+  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
+  ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
 - `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
   `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
   `linePrinter` fits the interface alone;
@@ -1397,8 +1401,8 @@ A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS
 as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
 needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
 
-A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
-CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
+A launch with `disks` starts at DBL's `$FF00`, or for an `.nsi` at North Star's `$E900`, which
+boots the disk in the first drive, such as CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
 
 ## Debugging on the IMSAI 8080
@@ -2322,9 +2326,8 @@ screens, and Record names the file for everything a printer would get. With an *
 **FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed, layout and
 where its pages start.
-Apple's **Apple II SCSI Card** goes in any of them through the `scsiCards` launch option, with
-a dump of its ROM (341-0437-A) as `rom` and up to seven hard disks as `disks`, raw images
-of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
+Apple's **Apple II SCSI Card** goes in any of them too, through **Add Card** or the `scsiCards` launch option, with
+up to seven hard disks as `disks`, raw images of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
 IIe or a IIgs, and by `PR#7` on the others.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

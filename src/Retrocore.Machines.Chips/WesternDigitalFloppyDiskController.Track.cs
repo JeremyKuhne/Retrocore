@@ -59,7 +59,7 @@ public sealed partial class WesternDigitalFloppyDiskController
                 track.AddRange(Enumerable.Repeat((byte)0, 6));
                 if (!sector.HasData) { continue; }
                 track.Add(sector.DataAddressMark);
-                track.AddRange(ReadData(sector));
+                track.AddRange(SectorNoise.Read(sector, ref _noise));
                 track.AddRange([0, 0]);
             }
         }

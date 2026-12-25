@@ -241,18 +241,21 @@ public class PaperStartTests
     /// <summary>
     ///  A text file has the blank lines that a program leaves at the top of a page itself.
     /// </summary>
+    /// <param name="startsAtPerforation">Whether the page starts at the perforation.</param>
     [TestMethod]
-    public void ATextFileKeepsTheProgramsOwnMargin()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ATextFileKeepsTheProgramsOwnMargin(bool startsAtPerforation)
     {
-        foreach (bool atPerforation in (bool[])[false, true])
+        PrinterModel model = PrinterModel.Find("jx80") ?? throw new AssertFailedException();
+        byte[] text = PrinterJob.Convert("\r\r\r\r\r\rA\r"u8, "txt", model.Fonts, keepsLines: true, Create);
+        System.Text.Encoding.UTF8.GetString(text).Should().StartWith("\n\n\n\n\n\nA\n");
+
+        IPagePrinter Create(Action<PrintedSheet> takeSheet)
         {
-            byte[] text = PrinterJob.Convert("\r\r\r\r\r\rA\r"u8, "txt", PrinterModel.Find("jx80")!.Fonts, keepsLines: true, takeSheet =>
-            {
-                IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, takeSheet);
-                printer.StartsAtPerforation = atPerforation;
-                return printer;
-            });
-            System.Text.Encoding.UTF8.GetString(text).Should().StartWith("\n\n\n\n\n\nA\n");
+            IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, takeSheet);
+            printer.StartsAtPerforation = startsAtPerforation;
+            return printer;
         }
     }
 

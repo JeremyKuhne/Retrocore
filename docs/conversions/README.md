@@ -32,6 +32,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple II character generators (`Roms/System/CharacterGenerator.asm`) | Converted | [CharacterGenerator.md](CharacterGenerator.md) |
 | The mouse card's firmware (`Roms/Mouse.rom.asm` and Apple's `Roms/Mouse/MouseInterface.asm`) | Converted | [Mouse.md](Mouse.md) |
 | The Super Serial Card's firmware (`Roms/SuperSerial/`) | Written in the style | [SuperSerial.md](SuperSerial.md) |
+| The Apple II SCSI Card's firmware (`Roms/Scsi/`) | Written in the style | [Scsi.md](Scsi.md) |
 | Integer BASIC, with the floating point, the Mini-Assembler and SWEET16 (`Roms/IntegerBasic/`) | Converted | [IntegerBasic.md](IntegerBasic.md) |
 | Programmer's Aid #1 (`Roms/ProgrammersAid/`) | Converted | [ProgrammersAid.md](ProgrammersAid.md) |
 | The 3.5 disk controller (`Roms/Disk35/`, Apple's EPROM, and the emulator's `Roms/Disk35.rom.asm`) | Converted | [Disk35.md](Disk35.md) |

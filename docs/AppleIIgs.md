@@ -48,7 +48,7 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. The [Apple II's guide](Apple2.md) describes the card. |
 | `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
-| `scsiCards` | Apple II SCSI Cards with their hard disks: an array of `{ "slot": 7, "rom": "341-0437-A.bin", "disks": ["hard.hda"] }`, for slots 1 to 7. The machine starts from the first disk there is, and GS/OS needs its SCSI drivers on the disk it starts from. The [Apple II's guide](Apple2.md) describes the card. |
+| `scsiCards` | Apple II SCSI Cards with their hard disks: an array of `{ "slot": 7, "disks": ["hard.hda"] }`, for slots 1 to 7. The machine starts from the first disk there is, and GS/OS needs its SCSI drivers on the disk it starts from. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` or `.woz` images, a [`.woz`](DiskImages.md#woz-and-moof-images-of-35-inch-disks) with a copy-protected disk's own tracks, or [flux captures](DiskImages.md#flux-captures), which are only read. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po`, `.woz` or `.nib` images, or [flux captures](DiskImages.md#flux-captures). |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
@@ -65,7 +65,7 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 ## Cards
 
 **Add Card** on an empty slot in the Retro Devices view, or **Add an Expansion** in the desktop app's machine pane, puts in a 16- or
-13-sector Disk II controller, a Mockingboard, a ProFile card, a Super Serial Card, with an ImageWriter on it or not, a
+13-sector Disk II controller, a Mockingboard, a ProFile card, an Apple II SCSI Card, a Super Serial Card, with an ImageWriter on it or not, a
 Grappler+, with a printer on it or not, or a [3.5 controller with Apple's firmware](Apple2.md#apples-card-in-full), whose two SuperDrives take 720K and
 1440K disks too, and **Remove Card** takes it out; the cards are kept with the saved machine. Each slot has built-in firmware too, such as the mouse's in
 slot 4 and the 3.5-inch drives' in slot 5, and the Control Panel's Slots setting chooses which of the two the firmware

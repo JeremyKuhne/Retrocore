@@ -358,6 +358,9 @@ internal static class MachineCatalog
     // The TI-99/4A's disk controller that takes hard disks.
     private const string HardDiskController = "myarc-hfdc";
 
+    // The Altair's disk controller that takes North Star's disks.
+    private const string NorthStar = "northStar";
+
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and cartridges"),
@@ -899,7 +902,7 @@ internal static class MachineCatalog
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, .. s_printing, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
             Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, .. s_printing, s_steSound]),
-        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
+        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or North Star 5.25-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
                 new("ramKilobytes", "Memory",
@@ -920,10 +923,11 @@ internal static class MachineCatalog
                 [
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
+                    new("North Star MDS-A", NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
                 ], Default: false),
                 new("startProm", "Starts at",
                 [
-                    new("Automatic", "auto", "DBL with the disk controller, MBL with a tape alone, or empty RAM"),
+                    new("Automatic", "auto", "The disk controller's PROM, MBL with a tape alone, or empty RAM"),
                     new("DBL", "dbl", "MITS's disk boot loader, at $FF00"),
                     new("MBL", "mbl", "MITS's tape loader, at $FE00, with the switches set for the 88-ACR"),
                 ], "auto"),
@@ -1135,7 +1139,7 @@ internal static class MachineCatalog
         ["stacy"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
-        ["altair"] = new(["dsk"], ["tap"], [], []),
+        ["altair"] = new(["dsk", "nsi"], ["tap"], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
@@ -1439,6 +1443,16 @@ internal static class MachineCatalog
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
         }
 
+        if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "altair"
+            && StartsWithDisks(configuration)
+            && !Equals(value, Implied(choice, configuration)))
+        {
+            return StartsWithNorthStarDisk(configuration)
+                ? $"{name} starts with a North Star disk, so it keeps the North Star MDS-A."
+                : $"{name} starts with an 88-DCDD's disk, so it keeps the 88-DCDD.";
+        }
+
         if (choice.Option == "diskDrives" && value is int drives && Implied(choice, configuration) is int needed && drives < needed)
         {
             return $"{name} starts with {(needed == 1 ? "a disk" : $"{needed} disks")}, so it keeps {(needed == 1 ? "a drive" : $"{needed} drives")}.";
@@ -1738,7 +1752,8 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, a
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which
+    ///  for an Altair's North Star disk is North Star's, a
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
@@ -1748,6 +1763,7 @@ internal static class MachineCatalog
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (BringsHardDiskController(choice, configuration)) { return HardDiskController; }
+        if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration)) { return NorthStar; }
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
@@ -1770,6 +1786,11 @@ internal static class MachineCatalog
     private static int DrivesNeeded(JsonObject configuration) => Math.Max(
         (configuration["disks"] as JsonArray)?.Count ?? 0,
         Text(configuration["executable"]) is null ? 0 : 1);
+
+    // Whether an Altair's first disk is one for North Star's controller, which the debug host then fits.
+    private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
+        && configuration["disks"] is JsonArray disks
+        && ".nsi".Equals(Path.GetExtension(disks.Select(Text).FirstOrDefault(disk => disk is not null)), StringComparison.OrdinalIgnoreCase);
 
     // Whether a TI-99/4A starts with hard disks, which only Myarc's controller takes.
     private static bool BringsHardDiskController(MachineChoice choice, JsonObject configuration) =>

@@ -7,7 +7,9 @@ using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.S100;
 using Retrocore.Media.Altair;
+using Retrocore.Media.NorthStar;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -30,6 +32,11 @@ namespace Retrocore.Hosting;
 ///   The boot PROMs, each an <see cref="AltairProm"/>, are MITS's dumps or the SDK's build of the same PROMs, by
 ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ALTAIR_ROMS</c> or the cache's
 ///   <c>altair-disk</c>, holding <c>dbl.bin</c> and <c>mbl.bin</c>.
+///  </para>
+///  <para>
+///   <c>diskController</c> is true for MITS's 88-DCDD or <c>northStar</c> for North Star's single density controller,
+///   whose boot PROM has no SDK source, so it needs its dump, <c>mds-a-boot.bin</c>, in one of the same folders. The
+///   launch's <c>disks</c> go in the drives of the one fitted, and choose it when the option is left out.
 ///  </para>
 /// </remarks>
 internal sealed partial class AltairDebugTarget
@@ -98,30 +105,20 @@ internal sealed partial class AltairDebugTarget
             UpperCase = args.Bool("upperCase") ?? (args.String("basic") is not null)
         };
 
-        // The 88-DCDD, with four drives, is fitted when the launch gives disks or asks for it.
         string?[] disks = args.ImagePaths("disks", "cpm.dsk");
-        bool controller = args.Bool("diskController") ?? disks.Length > 0;
-        if (!controller && disks.Length > 0)
-        {
-            throw new ArgumentException("Disks need the 88-DCDD (diskController).");
-        }
-
-        if (disks.Length > DiskDrives)
-        {
-            throw new ArgumentException($"The 88-DCDD has {DiskDrives} drives here.");
-        }
-
+        (bool controller, bool northStar) = Controllers(args, disks);
         configuration.DiskDrives = controller ? DiskDrives : 0;
 
         string? sdkRoms = args.FullPath("sdkRoms");
-        (AltairProm[] fitted, AltairProm? start) = PromsToFit(args, controller, loads);
+        (AltairProm[] fitted, AltairProm? start) = PromsToFit(args, controller, northStar, loads);
         if (start == AltairProm.Mbl && args["switches"] is null)
         {
             configuration.Switches = MblSwitches(configuration.Console, args.String("cassette"));
         }
 
         (AltairRoms proms, bool sdkProms) = Proms(args, fitted, sdkRoms);
-        AltairMachine machine = new(configuration, proms);
+        NorthStarController? card = northStar ? new(NorthStarProm(args), AltairTiming.ClockHertz) : null;
+        AltairMachine machine = new(configuration, proms, card);
         ConnectPrinter(args, machine);
         AltairDebugTarget target = new(machine)
         {
@@ -131,7 +128,17 @@ internal sealed partial class AltairDebugTarget
 
         for (int drive = 0; drive < disks.Length; drive++)
         {
-            if (disks[drive] is { } path) { InsertDisk(target.Drives[drive], path); }
+            if (disks[drive] is not { } path) { continue; }
+            IDevice device = card is null ? target.Drives[drive] : card.Drives[drive];
+            target.DeviceAction(device, "insert", new JsonObject { ["path"] = path });
+        }
+
+        // An operator starts North Star's PROM from the front panel too.
+        if (card is not null && !loads)
+        {
+            I8080Registers registers = machine.Processor.Registers;
+            registers.PC = NorthStarController.BootAddress;
+            machine.Processor.Registers = registers;
         }
 
         // The machine starts as an operator boots it, from the PROM: DBL waits for a disk in drive 0, MBL for a tape.
@@ -151,6 +158,62 @@ internal sealed partial class AltairDebugTarget
 
         return target;
     }
+
+    // Which disk controller a launch fits: the one diskController names, or else the one its first disk is for, or none.
+    private static (bool Dcdd, bool NorthStar) Controllers(JsonObject args, string?[] disks)
+    {
+        const string Choices = "diskController must be true (the 88-DCDD), false or northStar.";
+        bool northStar = false;
+        bool controller = false;
+        switch (args["diskController"])
+        {
+            case null:
+                northStar = BringNorthStar(disks);
+                controller = disks.Length > 0 && !northStar;
+                break;
+            case JsonValue value when value.TryGetValue(out bool fitted):
+                controller = fitted;
+                break;
+            case JsonValue value when value.TryGetValue(out string? name) && name == NorthStar:
+                northStar = true;
+                break;
+            default:
+                throw new ArgumentException(Choices);
+        }
+
+        if (disks.Length > 0 && !controller && !northStar)
+        {
+            throw new ArgumentException("Disks need a disk controller (diskController).");
+        }
+
+        if (northStar && disks.Length > NorthStarController.MaximumDrives)
+        {
+            throw new ArgumentException($"The North Star controller has {NorthStarController.MaximumDrives} drives.");
+        }
+
+        return !northStar && disks.Length > DiskDrives
+            ? throw new ArgumentException($"The 88-DCDD has {DiskDrives} drives here.")
+            : (controller, northStar);
+    }
+
+    // Whether a launch's disks bring North Star's controller: the first of them says.
+    private static bool BringNorthStar(IEnumerable<string?> disks) =>
+        ".nsi".Equals(Path.GetExtension(disks.FirstOrDefault(path => path is not null)), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  Gets the <c>diskController</c> that a launch's disks bring when it names none.
+    /// </summary>
+    /// <param name="disks">The launch's <c>disks</c>, of which there is at least one.</param>
+    /// <returns>The option's value: true for the 88-DCDD, or <see cref="NorthStar"/>.</returns>
+    internal static JsonNode ImpliedController(JsonArray disks) =>
+        BringNorthStar(disks.Select(disk => disk is JsonValue value && value.TryGetValue(out string? path) ? path : null))
+            ? JsonValue.Create(NorthStar)
+            : JsonValue.Create(value: true);
+
+    /// <summary>
+    ///  The <c>diskController</c> value that fits North Star's controller.
+    /// </summary>
+    internal const string NorthStar = "northStar";
 
     // The C700 fed the paper by itself after a carriage return, and MITS's BASICs send it no line feed with one. CP/M
     // sends both.
@@ -267,7 +330,25 @@ internal sealed partial class AltairDebugTarget
     /// <summary>
     ///  Gets the drive doing disk I/O, rather than one whose loaded head is parked.
     /// </summary>
-    internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
+    /// <remarks>
+    ///  <para>
+    ///   North Star's software waits a second for the motors before it selects a drive, and those waits count as the
+    ///   first drive's, when it has a disk.
+    ///  </para>
+    /// </remarks>
+    internal IDevice? ActiveDisk
+    {
+        get
+        {
+            if (_machine.Bus.Disk is { } disk && disk.IsBusy) { return disk.Selected; }
+
+            if (_machine.Bus.Card is not NorthStarController card || !card.IsBusy || !card.MotorOn) { return null; }
+
+            // The PROM asks an empty drive for its sector without end, which is no I/O.
+            NorthStarDrive drive = card.Selected ?? card.Drives[0];
+            return drive.Disk is null ? null : drive;
+        }
+    }
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
@@ -501,6 +582,7 @@ internal sealed partial class AltairDebugTarget
                 "The launch's diskController option and disks: Pertec FD-400 drives for SIMH .dsk images, 77 tracks of 32 "
                     + "137-byte sectors.",
                 Drives.Count > 0 ? [.. Drives.Select(drive => drive.Id)] : null),
+            .. NorthStarRow(),
             new(
                 "proms",
                 "Boot PROMs",
@@ -537,6 +619,15 @@ internal sealed partial class AltairDebugTarget
             case (AltairDiskDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
+            case (NorthStarDrive drive, "insert"):
+                InsertDisk(drive, path ?? throw new ArgumentException("path is required."));
+                break;
+            case (NorthStarDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (NorthStarDrive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                break;
             case (AltairCassette cassette, "insert"):
                 S100CassetteMedia.Insert(cassette, path ?? throw new ArgumentException("path is required."));
                 break;
@@ -551,6 +642,20 @@ internal sealed partial class AltairDebugTarget
         }
     }
 
+    // The North Star controller's row, when it is in a slot.
+    private HardwareRow[] NorthStarRow() => _machine.Bus.Card is NorthStarController card
+        ?
+        [
+            new(
+                "northStar",
+                "North Star MDS-A",
+                $"Floppy controller at $E800-$EBFF, {card.Drives.Count} 5.25-inch drives",
+                "The launch's diskController option, northStar, or an .nsi disk: Shugart SA-400 drives for .nsi images, "
+                    + "35 tracks of 10 256-byte sectors. Its boot PROM at $E900 starts drive 1.",
+                [.. card.Drives.Select(drive => drive.Id)])
+        ]
+        : [];
+
     // The 88-SIO's row, when the terminal is on it.
     private static HardwareRow[] Sio(AltairConfiguration configuration) => configuration.Console == AltairConsole.Sio
         ?
@@ -563,8 +668,8 @@ internal sealed partial class AltairDebugTarget
         ]
         : [];
 
-    // retro/media: the 88-ACR's cassette (device cassette), and the 88-DCDD's disks, by device disk0-disk3 or by
-    // device disk with drive 0-3.
+    // retro/media: the 88-ACR's cassette (device cassette), the 88-DCDD's disks, by device disk0-disk3 or by device disk
+    // with drive 0-3, and North Star's, by device northStar1-northStar3.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
@@ -572,8 +677,8 @@ internal sealed partial class AltairDebugTarget
         if (id == "disk") { id = $"disk{args.Int("drive") ?? 0}"; }
         IDevice device = id == "cassette"
             ? _machine.Bus.Cassette ?? throw new ArgumentException("This Altair has no 88-ACR.")
-            : Drives.FirstOrDefault(drive => drive.Id == id)
-                ?? throw new ArgumentException("device must be cassette, or a drive of the 88-DCDD, such as disk0.");
+            : _machine.Devices.FirstOrDefault(device => device is IDiskDrive && device.Id == id)
+                ?? throw new ArgumentException("device must be cassette or one of the machine's drives, such as disk0 or northStar1.");
 
         // As retro/device does: the host saves and reverts, and keeps a changed disk or recording that leaves for Undo.
         JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
@@ -590,10 +695,14 @@ internal sealed partial class AltairDebugTarget
     }
 
     // The PROMs a launch fits, and the one it starts at, which is none when a program loads. Beside the one startProm
-    // names, it fits its proms option's, or without one DBL with the 88-DCDD, or MBL for a tape. With the 88-DCDD a
-    // tape does not choose MBL, as a disk to boot can go in its drives after this. It starts at startProm's, or by default (auto) at MBL for such a tape, and
-    // otherwise at the first fitted.
-    private static (AltairProm[] Fitted, AltairProm? Start) PromsToFit(JsonObject args, bool controller, bool loads)
+    // names, it fits its proms option's, or without one DBL with the 88-DCDD, or MBL for a tape. With a disk controller a
+    // tape does not choose MBL, as a disk to boot can go in its drives after this. It starts at startProm's, or by default
+    // (auto) at MBL for such a tape, and otherwise at the first fitted; with none, North Star's controller has its own.
+    private static (AltairProm[] Fitted, AltairProm? Start) PromsToFit(
+        JsonObject args,
+        bool controller,
+        bool northStar,
+        bool loads)
     {
         string listed = $"proms lists {AltairProm.Names("and")}.";
         AltairProm[]? proms = args["proms"] switch
@@ -613,7 +722,7 @@ internal sealed partial class AltairDebugTarget
             ? null
             : AltairProm.ById(boot) ?? throw new ArgumentException($"startProm must be auto, {AltairProm.Names("or")}.");
 
-        bool tape = named is null && !loads && !controller && args.String("cassette") is not null;
+        bool tape = named is null && !loads && !controller && !northStar && args.String("cassette") is not null;
         AltairProm? preferred = tape ? AltairProm.Mbl : named;
         AltairProm[] fitted =
         [
@@ -666,10 +775,40 @@ internal sealed partial class AltairDebugTarget
         return (roms, dumps is null);
     }
 
+    // North Star's boot PROM, which has no SDK source: its dump, from the folders the other PROMs' dumps are looked for in.
+    private static byte[] NorthStarProm(JsonObject args)
+    {
+        foreach (string folder in LaunchRoms.Folders(args, RomVariable, "altair-disk"))
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            byte[]? prom = LaunchRoms.LoadFrom(folder, named, NorthStarProm);
+            if (prom is not null) { return prom; }
+        }
+
+        throw new MissingRomsException(
+            $"The North Star controller needs its boot PROM, {NorthStarDump}: set romDirectory or {RomVariable} to its folder.");
+    }
+
+    // The dump must be the whole PROM.
+    private static byte[]? NorthStarProm(string folder)
+    {
+        string path = Path.Join(folder, NorthStarDump);
+        if (!File.Exists(path)) { return null; }
+        byte[] bytes = File.ReadAllBytes(path);
+        return bytes.Length == AltairRoms.PromSize
+            ? bytes
+            : throw new InvalidDataException($"{NorthStarDump} is {bytes.Length} bytes, not {AltairRoms.PromSize}.");
+    }
+
     /// <summary>
     ///  The variable naming the folder of the PROMs' dumps when the launch gives no <c>romDirectory</c>.
     /// </summary>
     internal const string RomVariable = "RETROCORE_ALTAIR_ROMS";
+
+    /// <summary>
+    ///  The North Star controller's boot PROM's dump: the two 4-bit halves on bitsavers put together.
+    /// </summary>
+    internal const string NorthStarDump = "mds-a-boot.bin";
 
     private string PromsValue()
     {
@@ -695,20 +834,36 @@ internal sealed partial class AltairDebugTarget
         MediaActions.Register(disk, full, codec, bytes);
     }
 
+    // As above, for a North Star .nsi image.
+    private static void InsertDisk(NorthStarDrive drive, string path)
+    {
+        string full = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(full);
+        (NorthStarDisk disk, NorthStarDiskCodec codec) = NorthStarDiskCodec.Load(bytes);
+        drive.Eject();
+        drive.Insert(disk, full, codec.Format);
+        MediaActions.Register(disk, full, codec, bytes);
+    }
+
     private JsonObject MediaState()
     {
-        JsonArray disks = Drives.Select(drive => (JsonNode)new JsonObject
-        {
-            ["drive"] = drive.Number,
-            ["path"] = drive.Media?.Label,
-            ["mounted"] = drive.Disk is not null,
-            ["writeProtected"] = drive.Disk?.IsWriteProtected ?? false,
-            ["cylinder"] = drive.Track,
-            ["selected"] = drive.Head.Selected
-        }).ToJsonArray();
+        // The one controller fitted's drives: the 88-DCDD's, numbered from 0, or North Star's, from 1.
+        JsonArray disks = _machine.Bus.Card is NorthStarController card
+            ? card.Drives.Select(drive => (JsonNode)DriveState(drive, drive.Number)).ToJsonArray()
+            : Drives.Select(drive => (JsonNode)DriveState(drive, drive.Number)).ToJsonArray();
 
         return new JsonObject { ["cassette"] = S100CassetteMedia.State(_machine.Bus.Cassette), ["disks"] = disks };
     }
+
+    private static JsonObject DriveState(IDiskDrive drive, int number) => new JsonObject
+    {
+        ["drive"] = number,
+        ["path"] = drive.Media?.Label,
+        ["mounted"] = drive.Media is not null,
+        ["writeProtected"] = drive.Media?.WriteProtected ?? false,
+        ["cylinder"] = drive.Head.Track,
+        ["selected"] = drive.Head.Selected
+    };
 
     private JsonObject VideoObject() => new JsonObject
     {

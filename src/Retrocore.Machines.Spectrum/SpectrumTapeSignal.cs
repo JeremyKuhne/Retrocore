@@ -246,7 +246,7 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
             offset += ((2 * pilotPulses) + 1) * pilotSymbols;
             for (int run = 0; run < runs; run++, offset += 3)
             {
-                // Play counts what has no length, as is a run of no repetitions.
+                // A run of no repetitions is given as a pulse of no length, which Play counts.
                 int repetitions = Word(body, offset + 1);
                 if (repetitions == 0) { yield return (_level, 0); }
                 for (int i = 0; i < repetitions; i++)

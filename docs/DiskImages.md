@@ -570,8 +570,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, HFE, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and [flux](#flux-captures) |
 | Acorn DFS | SSD, DSD, DMK, IMD, HFE, JV3, JVC, JV1; from [flux](#flux-captures) |
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, HFE, JV3, JVC; from [flux](#flux-captures) |
-| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK, IMD and HFE for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images) |
-| Atari 8-bit | ATR, XFD; from ATX |
+| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK, IMD and HFE for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images), and from [flux](#flux-captures) |
+| Atari 8-bit | ATR, XFD; from ATX; from [flux](#flux-captures) to those and ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
@@ -580,7 +580,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from a flux capture or in a CAS made from a WAV.
 - The lock is kept in WOZ, MOOF, 2MG, DMK, JV3, HFE and ATR. A sector that the image has only the ID of is lost in every
-  format.
+  format but ATX.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
   140K to 160K, a DSK of less than 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk`
   of another kind is refused, and one of 160K, which an Adam's has too.
@@ -631,7 +631,7 @@ image marks the track as one with no sync.
 A2R, SCP and KryoFlux images hold the times between a disk's flux transitions, as a device that reads real disks found
 them over several revolutions. Retrocore reads the sectors in them that a TRS-80's, Color Computer's, Acorn's or another
 machine's FM and MFM disk controller would, from the best of the revolutions, and lists those that no revolution read
-whole. Flux of Commodore and Atari 8-bit disks, which their own controllers record otherwise, is not read yet.
+whole.
 
 An Apple II's 5.25-inch disk, or Apple's 400K or 800K 3.5-inch one, reads as the bits of its tracks instead, as a WOZ or
 MOOF image holds them, one whole revolution of each. So a copy-protected disk can start from its capture, in a Disk II
@@ -640,6 +640,20 @@ read differently each time or in a track's exact length in time. Tracks between 
 disk's own. A Lisa's drive takes a 400K disk when all its sectors read, and an SE FDHD's or a Classic's the 720K and
 1.4 MB disks too.
 The files of a 720K or 1.4 MB Macintosh disk are not listed from its capture, only read in the machine.
+
+A 5.25-inch disk of a Commodore 2040, 4040, 1541 or 1571 reads as bits too, as a G64 or G71 image holds them, with each
+track's speed and the half tracks that have data of their own. The second side is read when it is a 1571's. The back of
+a disk that was turned over to use reads only from a capture made with it turned over. Those of the 8050, 8250 and
+SFD-1001 are not read.
+
+An Atari 8-bit disk reads as its sectors with where each is on the track and what protection does to them: other copies of
+a sector, bad checksums, missing data and data that reads differently each time. An ATX image holds that, and the capture
+converts to one. What an ATX image has no room for is the FD1771's marks $F9 and $FA, which become deleted data's, and a
+track with sectors of both densities, which all become the first's.
+
+A double-density disk is like a Color Computer's, and one of 128-byte sectors like some of CP/M's. So a disk is taken for
+an Atari's when it has one of Atari's DOSes or MyDOS, or 128-byte sectors of which the first starts the disk. The
+Atari's drive takes any.
 
 | Image | Made by |
 | --- | --- |
@@ -652,7 +666,7 @@ name in the folder are read with it; or a ZIP file with one disk's. In a folder,
 the first of its files for the disk.
 
 These images are only read. A disk from one saves or [converts](#another-format) to another format, such as DMK or IMD,
-or WOZ for Apple's.
+WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 [Trs80Model3And2.md](Trs80Model3And2.md#disk-images) tells how the flux is decoded.
 
 ### HFE images
@@ -971,14 +985,14 @@ only first   NOTES  T, 600 bytes.
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | OS-9 of the Color Computer and Dragon, with directories | JVC (DSK, OS9), VDK, DMK, IMD, HFE, Teledisk, [flux](#flux-captures); a hard disk's sectors |
-| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71; NIB and NBZ, which are only read |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71; NIB, NBZ and [flux](#flux-captures), which are only read |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, HFE, Teledisk, [flux](#flux-captures); a hard disk's sectors, whatever their extension; CHD, which is only read |
-| Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
-| MyDOS, with directories, to 65,535 sectors | ATR, XFD; ATX, which is only read |
+| Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX and [flux](#flux-captures), which are only read |
+| MyDOS, with directories, to 65,535 sectors | ATR, XFD; ATX and [flux](#flux-captures), which are only read |
 | Adam EOS | 160K and 320K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |

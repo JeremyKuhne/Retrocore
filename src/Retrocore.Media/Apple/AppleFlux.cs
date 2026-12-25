@@ -28,22 +28,12 @@ public static class AppleFlux
     private const int QuarterTracks = 160;
     private const double MinuteNanoseconds = 60e9;
 
-    // The turns of a drive at 600 and at 300 rpm, and a little.
-    private const double ShortestTurn = 95e6;
-    private const double LongestTurn = 210e6;
-
     // An Apple II's address fields: two sides, 2 to 1. The bit is of two sides.
     private const byte AppleIIFormat = 0x24;
     private const byte TwoSided = 0x20;
 
-    // More tracks than a 40-track drive can step to.
-    private const int MostTracks = 44;
-
     // The whole tracks that say whose disk it is. The first is in one of the two formats that a Disk II's ROM reads.
     private const int TellingTracks = 3;
-
-    // Programs take a few captures of a track. A hostile image could have any number.
-    private const int MostCaptures = 16;
 
     /// <summary>
     ///  Reads an image as a disk of either size, with the image's lock.
@@ -157,61 +147,28 @@ public static class AppleFlux
     /// <returns>The disk, unlocked, or null when the captures are of another kind of disk.</returns>
     internal static WozDisk? ReadDiskII(IEnumerable<FluxCapture> captures, List<string>? leftOut = null)
     {
-        List<IGrouping<int, FluxCapture>> places =
-        [
-            .. captures
-                .Where(capture => capture.Side == 0)
-                .GroupBy(capture => capture.QuarterTrack ?? capture.Cylinder * 4)
-                .Where(place => place.Key < QuarterTracks * 2)
-                .OrderBy(place => place.Key)
-        ];
-
-        // A drive of 80 tracks has each of the disk's 40 at every other one, whose sectors give half its number. Track 0 has the same
-        // number either way, so when no other has sectors, as on a protected disk, the tracks there are tell. The odd ones come last,
-        // as a drive of 80 tracks can hear the disk's tracks on either side there.
-        int step = 0;
-        int[] looked = [0, 0];
-        bool isWide = places.Count != 0 && places[^1].Key >= MostTracks * 4;
-        foreach (IGrouping<int, FluxCapture> place in places.Where(place => place.Key % 4 == 0).OrderBy(place => place.Key % 8))
-        {
-            if (step == 0 && looked[place.Key % 8 / 4]++ >= TellingTracks) { continue; }
-            bool isEach = Track(place, place.Key / 4) is { Sectors: > 0 };
-            if (!isEach && (place.Key % 8 != 0 || Track(place, place.Key / 8) is not { Sectors: > 0 })) { continue; }
-            bool isTelling = place.Key != 0 && place.Key % 8 == 0;
-            step = isEach && (isTelling || !isWide) ? 1 : 2;
-            if (isTelling) { break; }
-        }
-
-        if (step == 0) { return null; }
-        places.RemoveAll(place => place.Key % step != 0 || place.Key / step >= QuarterTracks);
-        Dictionary<int, (DiskTrack Bits, int Sectors)> tracks = [];
-        Read(places.Where(place => place.Key / step % 4 == 0));
-
-        // Data between two tracks is only its own when neither has sectors, as the head reads some of both there.
-        HashSet<int> whole = [.. tracks.Where(track => track.Value.Sectors != 0).Select(track => track.Key)];
-        places.RemoveAll(place => place.Key / step % 4 != 0 && Beside(place.Key / step).Any(whole.Contains));
-        Read(places.Where(place => place.Key / step % 4 != 0));
-
+        FluxCapture[] all = [.. captures];
+        FluxCapture[] front = [.. all.Where(capture => capture.Side == 0)];
+        if (FluxSide<DiskTrack>.Read(front, Track, QuarterTracks) is not { } side) { return null; }
         if (leftOut is not null)
         {
-            if (captures.Any(capture => capture.Side != 0))
+            if (all.Any(capture => capture.Side != 0))
             {
                 leftOut.Add("Side 1 of the disk, which an Apple II's drive does not read.");
             }
 
-            IEnumerable<int> lost = places.Select(place => place.Key / step).Where(place => !tracks.ContainsKey(place));
-            Lose(leftOut, side: 0, lost.Where(place => place % 4 == 0).Select(place => place / 4));
+            Lose(leftOut, side: 0, side.Lost);
         }
 
         WozDisk disk = WozDisk.CreateBlank();
-        foreach ((int quarter, (DiskTrack bits, _)) in tracks.OrderBy(track => track.Key))
+        foreach ((int quarter, DiskTrack bits) in side.Tracks.OrderBy(track => track.Key))
         {
             disk.SetTrack(quarter, bits.Bits, bits.BitCount);
         }
 
         // The head reads a track from a quarter track to either side, where the image has nothing else.
-        HashSet<int> captured = [.. places.Select(place => place.Key / step)];
-        foreach (int quarter in tracks.Keys.OrderBy(quarter => quarter % 4 == 0 ? 0 : 1))
+        HashSet<int> captured = [.. side.Captured];
+        foreach (int quarter in side.Tracks.Keys.OrderBy(quarter => quarter % 4 == 0 ? 0 : 1))
         {
             foreach (int beside in (int[])[quarter - 1, quarter + 1])
             {
@@ -224,17 +181,6 @@ public static class AppleFlux
 
         disk.MarkSaved();
         return disk;
-
-        void Read(IEnumerable<IGrouping<int, FluxCapture>> some)
-        {
-            foreach ((int quarter, (DiskTrack Bits, int Sectors)? read) in some
-                .AsParallel()
-                .Select(place => (place.Key / step, Track(place, place.Key / step / 4)))
-                .ToArray())
-            {
-                if (read is { } track) { tracks.Add(quarter, track); }
-            }
-        }
     }
 
     // Says which tracks are not in the disk.
@@ -244,15 +190,6 @@ public static class AppleFlux
         if (lost.Length == 0) { return; }
         leftOut.Add($"Side {side} of tracks {string.Join(", ", lost)}, which read differently each turn, as one that was never written does.");
     }
-
-    // The whole tracks on either side of a place, or the nearer one of a quarter track.
-    private static int[] Beside(int quarter) => (quarter % 4) switch
-    {
-        1 => [quarter - 1],
-        2 => [quarter - 2, quarter + 2],
-        3 => [quarter + 1],
-        _ => []
-    };
 
     /// <summary>
     ///  Reads captures as a 400K or 800K 3½-inch disk.
@@ -324,68 +261,22 @@ public static class AppleFlux
     {
         double nominal = MinuteNanoseconds / SonyGcrTrack.SpeedOn(place.Cylinder);
         DiskCopyImage sectors = Sectors();
-        return Best(
+        return Of(FluxRevolution.Best(
             captures,
             Cell35Nanoseconds / nominal,
             [nominal, FluxDisk.Revolution300],
             DiskCopyImage.SectorsOnTrack(place.Cylinder),
             bits => BitOperations.PopCount(
-                SonyGcrTrack.FindSectors(bits.Bits, bits.BitCount, sectors, place.Cylinder, place.Side, places: null)));
+                SonyGcrTrack.FindSectors(bits.Bits, bits.BitCount, sectors, place.Cylinder, place.Side, places: null))));
     }
 
     // The best turn of a Disk II's track, in a drive of its own speed or of 360 rpm, as a high-density one has.
-    private static (DiskTrack Bits, int Sectors)? Track(IEnumerable<FluxCapture> captures, int number) => Best(
+    private static (DiskTrack Bits, int Sectors)? Track(IEnumerable<FluxCapture> captures, int number) => Of(FluxRevolution.Best(
         captures,
         CellNanoseconds / FluxDisk.Revolution300,
         [FluxDisk.Revolution360, FluxDisk.Revolution300],
         full: 16,
-        bits => SectorDiskReader.Count(bits, number));
+        bits => SectorDiskReader.Count(bits, number)));
 
-    // The turn of a track's captures that the most sectors read from, or null when none has sectors or repeats, as those of a track
-    // that was never written don't. A track has as many cells however long the drive took to turn, so their length goes with it. When
-    // the capture doesn't say, the shortest usual turn that has as many sectors is right: too long a one has some twice, and repeats
-    // where two are alike.
-    private static (DiskTrack Bits, int Sectors)? Best(
-        IEnumerable<FluxCapture> captures,
-        double cell,
-        double[] usualTurns,
-        int full,
-        Func<DiskTrack, int> count)
-    {
-        (DiskTrack Bits, int Sectors, bool Repeats)? best = null;
-        foreach (FluxCapture capture in captures.Take(MostCaptures))
-        {
-            double given = capture.IndexTicks.Count > 1 ? capture.IndexTicks[1] - capture.IndexTicks[0] : capture.RevolutionTicks ?? 0;
-            given *= capture.TickNanoseconds;
-            foreach (double turn in given is >= ShortestTurn and <= LongestTurn ? [given] : usualTurns)
-            {
-                bool isFirst = true;
-                foreach ((byte[] cells, bool repeats) in FluxRevolution.Read(capture, cell * turn, turn))
-                {
-                    DiskTrack bits = Pack(cells);
-                    int sectors = count(bits);
-                    if (!repeats && sectors == 0) { continue; }
-                    int better = best is { } other ? (sectors, repeats).CompareTo((other.Sectors, other.Repeats)) : 1;
-
-                    // Without sectors to tell, it is the last of the usual turns, a 300 rpm drive's.
-                    if (better > 0 || (better == 0 && sectors == 0 && isFirst && turn == usualTurns[^1]))
-                    {
-                        best = (bits, sectors, repeats);
-                    }
-
-                    isFirst = false;
-                    if (repeats && sectors == full) { return (bits, sectors); }
-                }
-            }
-        }
-
-        return best is { } found ? (found.Bits, found.Sectors) : null;
-    }
-
-    private static DiskTrack Pack(byte[] cells)
-    {
-        byte[] bits = new byte[(cells.Length + 7) / 8];
-        for (int at = 0; at < cells.Length; at++) { bits[at >> 3] |= (byte)(cells[at] << (7 - (at & 7))); }
-        return new(bits, cells.Length);
-    }
+    private static (DiskTrack Bits, int Sectors)? Of((DiskTrack Bits, int Sectors, bool)? best) => best is { } found ? (found.Bits, found.Sectors) : null;
 }

@@ -25,7 +25,11 @@ public class ScpImageTests
 {
     // The fixtures' ticks, of 125 ns: a resolution of 25 ns and 4 more ("Byte 0x0B").
     private const byte Resolution = 4;
-    private const int TickNanoseconds = 125;
+
+    /// <summary>
+    ///  The length of the images' ticks.
+    /// </summary>
+    internal const int TickNanoseconds = 125;
 
     private const byte FromIndex = 0x01;
     private const byte Fast = 0x04;
@@ -293,11 +297,18 @@ public class ScpImageTests
     public void RealCapturesMatchTheirSectorImages()
     {
         string folder = Path.Join(ExternalTestData.Root, "flux-disks");
-        string[] images = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : [];
-        if (images.Length == 0) { Assert.Inconclusive($"There are no .scp images in {folder}."); }
-        foreach (string image in images)
+        (string Image, string Other)[] pairs =
+        [
+            .. from image in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : []
+               from extension in (string[])[".imd", ".dmk", ".st"]
+               let other = Path.ChangeExtension(image, extension)
+               where File.Exists(other)
+               select (image, other)
+        ];
+
+        if (pairs.Length == 0) { Assert.Inconclusive($"There are no .scp images with sector images in {folder}."); }
+        foreach ((string image, string other) in pairs)
         {
-            string other = Directory.GetFiles(folder, Path.ChangeExtension(Path.GetFileName(image), ".*")).First(file => file != image);
             byte[] bytes = File.ReadAllBytes(other);
             FloppyDisk expected = Path.GetExtension(other) switch
             {

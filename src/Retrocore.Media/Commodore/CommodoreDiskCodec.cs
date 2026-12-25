@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
+
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
@@ -41,7 +43,8 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
     }
 
     /// <summary>
-    ///  Reads a disk image as <see cref="Load"/> does, or a NIB or NBZ image of a 1541's disk, which is only read.
+    ///  Reads a disk image as <see cref="Load"/> does, or a NIB or NBZ image of a 1541's disk or flux captures of one, which are
+    ///  only read.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <returns>
@@ -54,6 +57,14 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
         if (NibFormat.FormatOf(image) is { } packed)
         {
             return (NibFormat.Read(image, out _), Codec: null, packed == NbzFormat.Name ? "NBZ" : "NIB");
+        }
+
+        if (FluxImage.Find(image) is { } flux && flux != HfeFormat.Name)
+        {
+            CommodoreDisk captured = CommodoreFlux.Read(image.ToArray(), flux)
+                ?? throw new InvalidDataException($"The {flux} image is not of a Commodore disk: no sectors of one read from its tracks.");
+
+            return (captured, Codec: null, flux);
         }
 
         (CommodoreDisk disk, CommodoreDiskCodec codec) = Load(image);

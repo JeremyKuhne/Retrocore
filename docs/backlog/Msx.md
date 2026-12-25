@@ -19,6 +19,10 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
 3. **NTSC is the default**, with PAL as the `video` option. The SVI-728 was sold with both, a TMS9118 or a TMS9129,
    and the ROM in hand is the one that calls itself international and 60 Hz (its bytes at `$2B` and `$2C` are `$11`).
 4. **One machine id, `msx`**, with the computer as its `model`: `svi728` to begin with.
+5. **The Philips NMS 8250 is the first MSX2** (1986), as the model `nms8250`. Its service manual has the schematics and
+   the memory layout, and it has a disk drive built in. It is a PAL machine: slot 0 is the 32 KB ROM, 1 and 2 the
+   cartridges, and 3 is expanded, with the second ROM in 3-0, 128 KB of RAM behind the memory mapper in 3-2 and the
+   disk interface in 3-3.
 
 ## The hardware
 
@@ -61,7 +65,14 @@ by an instruction.
    SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
 5. **MSX BASIC debugging.** Done: `docs/Msx.md`. The words have no hover help yet.
 6. **The ROM as source.** Done: `Msx.asm`, with [its log](../conversions/Msx.md).
-7. **More models**: expanded slots, other makers' memory layouts, and the MSX2 with its V9938.
+7. **The MSX2**, the NMS 8250:
+   1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and
+      superimposing aren't modeled.
+   2. Expanded slots, the memory mapper and the RP5C01 clock chip.
+   3. The machine, compared with MAME's.
+   4. The built-in disk interface.
+   5. VS Code, the Desktop and the guide.
+8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
 
 ## Documents
 
@@ -69,6 +80,7 @@ In the plans repository, `RetroCore/assets/docs/msx`; its `README.txt` says wher
 the machine follows.
 
 - *Spectravideo SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive
+- *Philips NMS 8250 Service Manual* and Yamaha's *V9938 MSX-VIDEO Technical Data Book*, for the MSX2
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
 The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in

@@ -32,7 +32,8 @@ internal sealed partial class PcDebugTarget
     ///  (the default), <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>,
-    ///  and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
+    ///  the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
+    ///  controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -43,7 +44,7 @@ internal sealed partial class PcDebugTarget
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
-    ///   adapter.
+    ///   adapter. A Game Control Adapter has the joysticks.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -59,6 +60,7 @@ internal sealed partial class PcDebugTarget
             DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length),
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
+            HasGameAdapter = true,
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };
@@ -80,6 +82,7 @@ internal sealed partial class PcDebugTarget
         }
 
         target.SetSound(args.String("sound") ?? "speaker");
+        if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
         return target;
     }
 

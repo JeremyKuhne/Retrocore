@@ -425,6 +425,32 @@ public class PcMachineTests
         System.Text.Encoding.ASCII.GetString(printer.TakeWatched()).Should().StartWith("HELLO, 5152\r\n");
     }
 
+    /// <summary>
+    ///  The BIOS finds the Game Control Adapter, and BASIC reads the joysticks: a few at the left or the top, more
+    ///  to the right and down, and -1 for a pressed button.
+    /// </summary>
+    [TestMethod]
+    public void BasicReadsTheJoysticks()
+    {
+        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0, HasGameAdapter = true });
+        if (machine.Game is not { } game) { throw new AssertFailedException("There is no adapter."); }
+        RunUntil(machine, "The IBM Personal Computer Basic");
+        (machine.Bus.Peek(0x411) & 0x10).Should().Be(0x10, "the equipment word's bit 12 is the adapter");
+        game.Set(0, x: 0, y: 1, button1: true, button2: false);
+        game.Set(1, x: 0.5f, y: 0, button1: false, button2: false);
+        Type(machine, "STRIG ON\rPRINT \"AT\";STICK(0);STICK(1);STICK(2);STICK(3);STRIG(1);STRIG(3)\r");
+        RunUntil(machine, "AT ");
+        machine.Run(PcTiming.ClockHertz);
+        string line = Screen(machine).First(line => line.StartsWith("AT ", StringComparison.Ordinal));
+        int[] values = [.. line[2..].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)];
+        values.Should().HaveCount(6, line);
+        values[0].Should().BeInRange(1, 10, line);
+        values[1].Should().BeInRange(100, 255, line);
+        values[2].Should().BeInRange((values[1] / 2) - 5, (values[1] / 2) + 10, line);
+        values[3].Should().Be(values[0], line);
+        values[4..].Should().Equal([-1, 0], line);
+    }
+
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
     private static void Insert(PcMachine machine, int drive, string file)
     {

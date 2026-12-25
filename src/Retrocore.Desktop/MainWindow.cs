@@ -505,8 +505,12 @@ internal sealed class MainWindow : Window
     {
         MachineHost host = _session.Host;
 
-        // Most programs for a Color Computer, a Dragon or a BBC Micro read the arrows as keys.
-        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon") { return 0; }
+        // Most programs for a Color Computer, a Dragon, a BBC Micro or a computer with DOS read the arrows as keys.
+        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon" or "ibmpc" or "tandy1000")
+        {
+            return 0;
+        }
+
         _screen.JoystickPort = host.KeyJoystickPorts[0];
         _joystickFor = _session.Id;
         _keysFor = null;

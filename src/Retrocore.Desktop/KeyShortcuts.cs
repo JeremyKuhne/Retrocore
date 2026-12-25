@@ -114,6 +114,7 @@ internal static class KeyShortcuts
             new("Ctrl+Num Lock", "Pause"),
             new("Shift+Print Screen", "PrtSc"),
             new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on"),
+            .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
         "tandy1000" =>

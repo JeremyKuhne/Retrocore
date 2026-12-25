@@ -435,8 +435,9 @@ Picture** and **Full Screen** beside Paste.
 
 **Joysticks, 2026-12-23.** The arrow keys and numeric keypad, and game controllers, are also the joysticks of the VIC-20,
 C128, Color Computers, Dragons and BBC Micro B (`JoystickPorts`). A file opened turns the keys on where most games read
-switches, and leaves them the arrows on a Color Computer, a Dragon and a BBC Micro. Only the Desktop reads game
-controllers on these five; a debug session's `controllers` doesn't.
+switches, and leaves them the arrows on a Color Computer, a Dragon and a BBC Micro, and since then on the IBM PCs and the
+Tandy 1000s, as most programs for DOS read the arrows as keys. Only the Desktop reads game controllers on these five; a debug
+session's `controllers` doesn't.
 
 **Hard disks and GS/OS, 2026-12-23.** An `.hda` opens on the hard disk port of a Macintosh Plus, or of the machine picked
 when it isn't a Macintosh's. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, any other in a IIe. The Insert

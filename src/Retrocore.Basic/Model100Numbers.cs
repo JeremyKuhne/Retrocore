@@ -7,7 +7,7 @@ using System.Globalization;
 namespace Retrocore.Basic;
 
 /// <summary>
-///  The Model 100's BCD numbers: an exponent byte, then the mantissa's digits two to a byte.
+///  The Model 100's BCD numbers, which are MSX BASIC's too: an exponent byte, then the mantissa's digits two to a byte.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -112,7 +112,7 @@ internal static class Model100Numbers
         if (power + Bias <= 0) { return bytes; }
         if (power + Bias > 0x7F)
         {
-            throw new OverflowException("?OV Error: the number is too large for the Model 100.");
+            throw new OverflowException("?OV Error: the number is too large.");
         }
 
         bytes[0] = (byte)((power + Bias) | (value < 0 ? Sign : 0));

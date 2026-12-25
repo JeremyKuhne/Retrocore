@@ -108,6 +108,35 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
+    ///  Reads the <c>.cas</c> tapes of MAME's cassette software list, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The tapes.</returns>
+    public static IReadOnlyList<byte[]> TapesOrSkip()
+    {
+        string? media = Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA");
+        string? folder = media is null ? null : Path.Join(media, "msx1_cass", "msx1_cass");
+        if (folder is null || !Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_MEDIA to a folder with MAME's msx1_cass software list.");
+        }
+
+        List<byte[]> tapes = [];
+        foreach (string path in Directory.EnumerateFiles(folder, "*.zip").Order(StringComparer.Ordinal))
+        {
+            using ZipArchive zip = ZipFile.OpenRead(path);
+            foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.EndsWith(".cas", StringComparison.OrdinalIgnoreCase)))
+            {
+                using Stream stream = entry.Open();
+                using MemoryStream tape = new();
+                stream.CopyTo(tape);
+                tapes.Add(tape.ToArray());
+            }
+        }
+
+        return tapes;
+    }
+
+    /// <summary>
     ///  Makes a machine whose Z80's registers, which come up undefined, are MAME's at power-on.
     /// </summary>
     /// <param name="roms">The ROM.</param>

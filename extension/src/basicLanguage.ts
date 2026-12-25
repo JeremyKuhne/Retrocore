@@ -32,7 +32,8 @@ const dialects: Record<string, string> = {
     altair4k: "retrocore-altair4k",
     altair8k: "retrocore-altair8k",
     altairextended: "retrocore-altairextended",
-    altairdisk: "retrocore-altairdisk"
+    altairdisk: "retrocore-altairdisk",
+    msx: "retrocore-msx"
 };
 
 /** The language of a dialect's listings, by the name the language server gives the dialect. */
@@ -78,6 +79,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
+    if (session.configuration.machine === "msx") return "msx";
     // Which of its BASICs is in memory only the host knows; 8K BASIC has all of 4K BASIC's words. One booted from a disk
     // is Disk BASIC.
     if (session.configuration.machine === "altair") {

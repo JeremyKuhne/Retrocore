@@ -46,7 +46,8 @@ public abstract partial class BasicDialect
         AltairBasicDialect.FourK40,
         AltairBasicDialect.EightK40,
         AltairExtendedDialect.Extended41,
-        AltairExtendedDialect.Disk50
+        AltairExtendedDialect.Disk50,
+        MsxBasicDialect.Instance
     ];
 
     /// <summary>
@@ -130,6 +131,11 @@ public abstract partial class BasicDialect
     ///  Gets the Altair 8800's Disk Extended BASIC 5.0. The programs of the others from 4.0 on have the same tokens.
     /// </summary>
     public static BasicDialect AltairDisk => AltairExtendedDialect.Disk50;
+
+    /// <summary>
+    ///  Gets MSX BASIC, with Disk BASIC's words.
+    /// </summary>
+    public static BasicDialect Msx => MsxBasicDialect.Instance;
 
     /// <summary>
     ///  Gets Atari BASIC, as rev. C tokenizes it.

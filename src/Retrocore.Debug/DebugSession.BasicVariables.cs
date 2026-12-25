@@ -241,8 +241,10 @@ internal sealed partial class DebugSession
             BasicVariable? variable = simple.FirstOrDefault(found => found.ValueAddress == loop.VariableAddress);
             string name = variable?.Name ?? $"${loop.VariableAddress:X4}";
             string now = variable is null ? "?" : Show(variables, variable.Kind, variable.ValueAddress);
-            string limit = evaluator.Format(new(new(loop.Limit)));
-            string step = evaluator.Format(new(new(loop.Step)));
+            // MSX BASIC's FOR has made the limit and step its variable's type already, so as doubles they show all they hold.
+            bool isDouble = Basic is MsxBasicDialect;
+            string limit = evaluator.Format(new(new(loop.Limit), isDouble));
+            string step = evaluator.Format(new(new(loop.Step), isDouble));
             string value = $"{now} TO {limit} STEP {step} (FOR in line {loop.Line})";
             list.Add(new JsonObject { ["name"] = name, ["value"] = value, ["variablesReference"] = 0 });
         }

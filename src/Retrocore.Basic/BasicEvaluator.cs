@@ -29,14 +29,15 @@ public sealed partial class BasicEvaluator
     [
         "RND", "FRE", "POS", "USR", "INP", "INKEY$", "TIME$", "POINT", "PDL", "SCRN(", "TAB(", "SPC(", "VARPTR", "MEM",
         "ERL", "ERR", "CVI", "CVS", "CVD", "EOF", "LOC", "LOF", "MKI$", "MKS$", "MKD$", "USING",
-        "EVAL", "BUTTON", "BOTON"
+        "EVAL", "BUTTON", "BOTON", "TIME", "CSRLIN", "STICK", "STRIG", "PAD", "VDP", "BASE", "VPEEK", "ATTR$", "SPRITE",
+        "LPOS", "DSKF", "DSKI$", "FPOS"
     ];
 
     private readonly BasicDialect _dialect;
     private readonly IBasicMemory _memory;
     private readonly BasicVariables _variables;
     private readonly Func<string, (string Parameter, string Body)?>? _functions;
-    private readonly Dictionary<string, BasicValue> _bound = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, BasicResult> _bound = [with(StringComparer.Ordinal)];
     private byte[] _bytes = [];
     private int _at;
     private int _depth;
@@ -71,14 +72,17 @@ public sealed partial class BasicEvaluator
     // Altair Extended and Disk BASIC have MBASIC's types, operators and constants, without the dots in names.
     private bool Extended => _dialect is AltairExtendedDialect;
 
-    // The Model 100 has Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14 digits.
-    private bool Model100 => _dialect == BasicDialect.Model100;
+    // The Model 100 and MSX BASIC have Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14
+    // digits.
+    private bool Bcd => _dialect == BasicDialect.Model100 || Msx;
+
+    private bool Msx => _dialect is MsxBasicDialect;
 
     // Altair BASIC has only single precision, with no suffix, and in 8K BASIC strings.
     private AltairBasicDialect? Altair => _dialect as AltairBasicDialect;
 
     // Whether ! and # are suffixes, for single and double precision.
-    private bool Typed => LevelTwo || Mbasic || Extended || Model100;
+    private bool Typed => LevelTwo || Mbasic || Extended || Bcd;
 
     // Level II, MBASIC, Altair BASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on
     // 16-bit integers.
@@ -128,7 +132,11 @@ public sealed partial class BasicEvaluator
         }
 
         string trimmed = expression.Trim();
-        if ((Mbasic ? MbasicBareName() : BareName()).IsMatch(trimmed)) { return Variable(trimmed, subscripts: null); }
+        if ((Mbasic ? MbasicBareName() : BareName()).IsMatch(trimmed))
+        {
+            return IsRefused(trimmed) ? throw Refusal(trimmed) : Variable(trimmed, subscripts: null);
+        }
+
         byte[] saved = _bytes;
         int savedAt = _at;
         try
@@ -202,14 +210,15 @@ public sealed partial class BasicEvaluator
         }
 
         if (_dialect is BbcBasicDialect) { return BbcBasicExpression.Format(result.Value.Number); }
-        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic || Extended ? (result.Double ? 16 : 6) : Altair is null ? 9 : 6;
+        if (Msx) { return MsxNumbers.Format(result); }
+        int digits = Bcd ? (result.Double ? 14 : 6) : LevelTwo || Mbasic || Extended ? (result.Double ? 16 : 6) : Altair is null ? 9 : 6;
 
         // 4K BASIC writes a number under .1 with an exponent; the others go down to .01 without one.
         return BasicNumbers.Format(result.Value.Number, digits, Altair is { EightK: false } ? -1 : -2);
     }
 
     // MBASIC's and the Model 100's logical operators below OR, at their precedences: IMP, then EQV, then XOR.
-    private BasicResult Or() => Mbasic || Extended || Model100 ? Imp() : Disjunction();
+    private BasicResult Or() => Mbasic || Extended || Bcd ? Imp() : Disjunction();
 
     private BasicResult Imp()
     {
@@ -250,7 +259,7 @@ public sealed partial class BasicEvaluator
     {
         if (!Take("NOT")) { return Relation(); }
         double value = Number(Not());
-        return new(new(Bitwise ? ~LogicInteger(value) : (value == 0 ? 1 : 0)));
+        return new(new(Bitwise ? ~LogicInteger(value) : (value == 0 ? 1 : 0)), Integer: Bcd);
     }
 
     private BasicResult Relation()
@@ -273,7 +282,7 @@ public sealed partial class BasicEvaluator
             BasicResult right = Additive();
             int order = Compare(left, right);
             bool holds = (less && order < 0) || (equal && order == 0) || (greater && order > 0);
-            left = new(new(holds ? True : 0));
+            left = new(new(holds ? True : 0), Integer: Bcd);
         }
     }
 
@@ -302,7 +311,7 @@ public sealed partial class BasicEvaluator
     }
 
     // MBASIC's and the Model 100's MOD and \ bind between + and *, MOD the looser.
-    private BasicResult AdditiveOperand() => Mbasic || Extended || Model100 ? Modulus() : Term();
+    private BasicResult AdditiveOperand() => Mbasic || Extended || Bcd ? Modulus() : Term();
 
     private BasicResult Modulus()
     {
@@ -366,7 +375,8 @@ public sealed partial class BasicEvaluator
     // overflows (Math2.asm's single routines widen through CONDS; INTDIV makes / single, so double).
     private BasicResult Arithmetic(double value, BasicResult left, BasicResult right, bool integers = true)
     {
-        if (!Model100) { return new(new(value), left.Double || right.Double); }
+        if (!Bcd) { return new(new(value), left.Double || right.Double); }
+        if (Msx) { value = MsxNumbers.Rounded(value); }
         return integers && left.Integer && right.Integer && value is >= short.MinValue and <= short.MaxValue
             ? new(new(value), Integer: true)
             : new(new(value), Double: true);
@@ -389,7 +399,9 @@ public sealed partial class BasicEvaluator
         while (Take(LevelTwo ? "[" : "^"))
         {
             BasicResult right = Unary();
-            left = Arithmetic(Math.Pow(Number(left), Number(right)), left, right, integers: false);
+            // MSX BASIC multiplies an integer to a positive integer's power out, and keeps an integer when it can.
+            bool whole = Msx && right.Integer && Number(right) >= 0;
+            left = Arithmetic(Math.Pow(Number(left), Number(right)), left, right, integers: whole);
         }
 
         return left;
@@ -411,10 +423,12 @@ public sealed partial class BasicEvaluator
         if (value == '"') { return StringLiteral(); }
 
         // MBASIC crunches numbers into binary constants, which are read whole.
-        if ((Mbasic || Extended) && value < ' ' && MbasicDialect.TryReadConstant(_bytes, ref _at, out double constant, out bool isDouble))
+        if (_dialect is MbasicDialect mbasic && value < ' ' && mbasic.TryReadConstant(_bytes, ref _at, out BasicResult constant))
         {
-            return new(new(constant), isDouble);
+            return constant;
         }
+
+        if (Msx && value == '&') { return Binary(); }
 
         if (char.IsAsciiDigit((char)value) || value == '.') { return NumberLiteral(); }
         if (_dialect.KeywordAt(_bytes, _at, out int length) is { } word)
@@ -425,6 +439,26 @@ public sealed partial class BasicEvaluator
 
         if (char.IsAsciiLetter((char)value)) { return Name(); }
         throw Syntax($"'{Rest()}' is not a value");
+    }
+
+    // MSX BASIC's &B number, which the crunched line keeps as text.
+    private BasicResult Binary()
+    {
+        int at = _at + 1;
+        if (at >= _bytes.Length || _bytes[at] is not ((byte)'B' or (byte)'b'))
+        {
+            throw Syntax("& is not followed by B, H or O");
+        }
+
+        int number = 0;
+        while (++at < _bytes.Length && _bytes[at] is (byte)'0' or (byte)'1')
+        {
+            number = (number << 1) | (_bytes[at] - '0');
+            if (number > ushort.MaxValue) { throw new FormatException("Overflow: &B takes 16 digits."); }
+        }
+
+        _at = at;
+        return Whole((short)number);
     }
 
     private BasicResult StringLiteral()
@@ -477,7 +511,7 @@ public sealed partial class BasicEvaluator
         }
 
         if (!BasicNumbers.TryParse(literal, out double number)) { throw Syntax($"'{text}' is not a number"); }
-        if (!Model100) { return new(new(number), precise); }
+        if (!Bcd) { return new(new(number), precise); }
 
         // The Model 100's FIN makes a whole number in an integer's range an integer, as % does (truncating), and one
         // whose mantissa has seven digits or more a double, as a D exponent or # does. A zero before the point does
@@ -528,7 +562,7 @@ public sealed partial class BasicEvaluator
     private BasicResult Variable(string name, List<int>? subscripts)
     {
         string key = name.ToUpperInvariant();
-        if (subscripts is null && _bound.TryGetValue(key, out BasicValue bound)) { return new(bound); }
+        if (subscripts is null && _bound.TryGetValue(key, out BasicResult bound)) { return bound; }
 
         // Commodore BASIC's ST, TI, TI$, DS and DS$, and BASIC 7.0's ER and EL, are the machine's, not the variable
         // table's, as MEM and TIME$ are elsewhere.
@@ -541,7 +575,7 @@ public sealed partial class BasicEvaluator
         {
             if (_variables.Find(name) is not { } variable)
             {
-                return name.EndsWith('$') ? new(BasicValue.Of([])) : new(new(0));
+                return Unmade(name);
             }
 
             return new(
@@ -558,7 +592,7 @@ public sealed partial class BasicEvaluator
                 throw new FormatException("?BAD SUBSCRIPT ERROR.");
             }
 
-            return name.EndsWith('$') ? new(BasicValue.Of([])) : new(new(0));
+            return Unmade(name);
         }
 
         try
@@ -574,6 +608,15 @@ public sealed partial class BasicEvaluator
         }
     }
 
+    // A variable BASIC has not made yet: zero or empty.
+    private BasicResult Unmade(string name)
+    {
+        if (name.EndsWith('$')) { return new(BasicValue.Of([])); }
+        if (!Msx) { return new(new(0)); }
+        BasicVariableKind kind = _variables.KindOf(name);
+        return new(new(0), kind == BasicVariableKind.Double, kind == BasicVariableKind.Integer);
+    }
+
     // FN name(argument): the DEF FN body with its parameter bound to the argument.
     private BasicResult Function()
     {
@@ -587,13 +630,15 @@ public sealed partial class BasicEvaluator
             throw new FormatException("?UNDEF'D FUNCTION ERROR.");
         }
 
-        if (++_depth > MaximumDepth) { throw new FormatException("?FORMULA TOO COMPLEX ERROR."); }
         string parameter = function.Parameter.ToUpperInvariant();
-        bool had = _bound.TryGetValue(parameter, out BasicValue previous);
-        _bound[parameter] = argument.Value;
+        BasicResult kept = Msx ? AsKind(argument, parameter) : new(argument.Value);
+        if (++_depth > MaximumDepth) { throw new FormatException("?FORMULA TOO COMPLEX ERROR."); }
+        bool had = _bound.TryGetValue(parameter, out BasicResult previous);
+        _bound[parameter] = kept;
         try
         {
-            return Evaluate(function.Body);
+            BasicResult result = Evaluate(function.Body);
+            return Msx ? AsKind(result, name) : result;
         }
         finally
         {
@@ -603,12 +648,37 @@ public sealed partial class BasicEvaluator
         }
     }
 
+    // A DEF FN's argument or result in the type MSX BASIC gives its parameter or name, as it types a variable.
+    private BasicResult AsKind(BasicResult result, string name)
+    {
+        BasicVariableKind kind = _variables.KindOf(name);
+        if (kind == BasicVariableKind.String) { return new(BasicValue.Of(Text(result))); }
+        double value = Number(result);
+        return kind switch
+        {
+            BasicVariableKind.Integer => Whole(ToInteger(value)),
+            BasicVariableKind.Double => new(new(value), Double: true),
+            _ => Numeric(MsxNumbers.Rounded(value, isDouble: false))
+        };
+    }
+
+    // Whether a name alone is a function or variable of the interpreter's that only running it can give.
+    private bool IsRefused(string name)
+    {
+        if (!s_refused.Contains(name.ToUpperInvariant())) { return false; }
+        byte[] bytes = _dialect.Tokenize(name);
+        return _dialect.KeywordAt(bytes, 0, out int length) is { Length: > 0 } && length == bytes.Length;
+    }
+
+    private static FormatException Refusal(string shown) =>
+        new($"{shown.TrimEnd('(')} cannot be evaluated without running BASIC.");
+
     // A function by its English word, and by the dialect's in messages.
     private BasicResult Call(string word, string shown)
     {
-        if (s_refused.Contains(word))
+        if (s_refused.Contains(word) || (Msx && word == "PLAY"))
         {
-            throw new FormatException($"{shown.TrimEnd('(')} cannot be evaluated without running BASIC.");
+            throw Refusal(shown);
         }
 
         Skip();
@@ -620,6 +690,8 @@ public sealed partial class BasicEvaluator
         return word switch
         {
             "SGN" => Whole(Math.Sign(First())),
+            // MSX BASIC's INT takes one off a negative number, in double precision.
+            "INT" when Msx && First() < 0 && Math.Floor(First()) != First() => new(new(Math.Floor(First())), Double: true),
             "INT" => Like(arguments[0], Math.Floor(First())),
             "ABS" => Like(arguments[0], Math.Abs(First())),
             "SQR" => Transcendental(Math.Sqrt(First())),
@@ -631,16 +703,13 @@ public sealed partial class BasicEvaluator
             "ATN" => Transcendental(Math.Atan(First())),
             "FIX" => Like(arguments[0], Math.Truncate(First())),
 
-            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through FACINT), and Altair
-            // Extended BASIC's goes down.
-            "CINT" => Whole(ToInteger(Model100
-                ? Math.Truncate(First())
-                : Extended ? Math.Floor(First()) : Math.Round(First(), MidpointRounding.AwayFromZero))),
-            "CSNG" => Numeric(First()),
+            "CINT" => Whole(ToInteger(Integral(First()))),
+            "CSNG" => Numeric(Msx ? MsxNumbers.Rounded(First(), isDouble: false) : First()),
             "CDBL" => new(new(First()), Double: true),
             "PEEK" => Whole(_memory.Read(Count(0) & 0xFFFF)),
             "LEN" => Whole(Text0().Length),
             "ASC" => Text0() is { Length: > 0 } text ? Whole(text[0]) : throw new FormatException(EmptyAscii),
+            "VAL" when Msx => Value(Encoding.Latin1.GetString(Text0())),
             "VAL" => Numeric(BasicNumbers.TryParse(Leading(Encoding.ASCII.GetString(Text0())), out double number) ? number : 0),
             "STR$" => new(BasicValue.Of(Encoding.ASCII.GetBytes((First() >= 0 ? " " : "") + Format(arguments[0])))),
             "CHR$" => new(BasicValue.Of([(byte)Count(0)])),
@@ -649,8 +718,64 @@ public sealed partial class BasicEvaluator
             "MID$" => new(BasicValue.Of([.. Text0().Skip(Count(1) - 1).Take(arguments.Count > 2 ? Count(2) : 255)])),
             "STRING$" => Repeat(arguments),
             "INSTR" => Whole(Instr(arguments)),
+            "HEX$" => Digits(First(), 16, word),
+            "OCT$" => Digits(First(), 8, word),
+            "BIN$" => Digits(First(), 2, word),
+            "SPACE$" => Copies((byte)' ', Integral(First())),
             _ => throw new FormatException($"{shown} is not a function.")
         };
+    }
+
+    // HEX$, OCT$ and BIN$. Color BASIC and BASIC 7.0 take an address, from 0 to 65535, and drop its fraction; the others
+    // take an integer or an address, made whole as CINT does. BASIC 7.0 always gives four digits.
+    private BasicResult Digits(double value, int radix, string word)
+    {
+        bool address = _dialect is ColorBasicDialect or PetBasicDialect;
+        double whole = address ? Math.Floor(value) : Integral(value);
+        int lowest = address ? 0 : short.MinValue;
+        if (!(whole >= lowest && whole <= ushort.MaxValue))
+        {
+            string error = address ? "ILLEGAL QUANTITY" : "OVERFLOW";
+            throw new FormatException($"?{error} ERROR: {word} takes {lowest} to {ushort.MaxValue}.");
+        }
+
+        string digits = Convert.ToString((int)whole & 0xFFFF, radix).ToUpperInvariant();
+        if (_dialect is PetBasicDialect) { digits = digits.PadLeft(4, '0'); }
+        return new(BasicValue.Of(Encoding.ASCII.GetBytes(digits)));
+    }
+
+    // A number made whole as CINT does it. The Model 100's and MSX BASIC's CINT truncates, as its other conversions to
+    // integers do (FN_CINT through FACINT), and Altair Extended BASIC's goes down.
+    private double Integral(double value) => Bcd
+        ? Math.Truncate(value)
+        : Extended ? Math.Floor(value) : Math.Round(value, MidpointRounding.AwayFromZero);
+
+    // A string of one character, which holds at most 255 of them.
+    private static BasicResult Copies(byte character, double count) => count is >= 0 and < byte.MaxValue + 1.0
+        ? new(BasicValue.Of([.. Enumerable.Repeat(character, (int)count)]))
+        : throw new FormatException("?ILLEGAL QUANTITY ERROR: a string has 0 to 255 characters.");
+
+    // MSX BASIC's VAL, which reads a number of any type at the start of a string, zero for none.
+    private BasicResult Value(string text)
+    {
+        string rest = text.TrimStart(' ');
+        bool negative = rest.StartsWith('-');
+        if (negative || rest.StartsWith('+')) { rest = rest[1..].TrimStart(' '); }
+        if (rest is not [>= '0' and <= '9' or '.' or '&', ..]) { return Whole(0); }
+        byte[] saved = _bytes;
+        int savedAt = _at;
+        try
+        {
+            _bytes = MsxNumbers.Leading(rest);
+            _at = 0;
+            BasicResult value = Primary();
+            return negative ? new(new(-Number(value)), value.Double, value.Integer) : value;
+        }
+        finally
+        {
+            _bytes = saved;
+            _at = savedAt;
+        }
     }
 
     private static BasicResult Numeric(double value) => new(new(value));
@@ -660,17 +785,26 @@ public sealed partial class BasicEvaluator
 
     // A function whose result has its argument's type, as INT, ABS and FIX keep it.
     private BasicResult Like(BasicResult argument, double value) =>
-        Model100 ? new(new(value), argument.Double, argument.Integer) : Numeric(value);
+        Bcd ? new(new(value), argument.Double, argument.Integer) : Numeric(value);
 
-    // SQR, LOG, EXP and the trigonometry, which the Model 100 works in double precision (OKNORM makes the argument
-    // double with FN_CDBL).
-    private BasicResult Transcendental(double value) => Model100 ? new(new(value), Double: true) : Numeric(value);
+    // SQR, LOG, EXP and the trigonometry, which the Model 100 and MSX BASIC work in double precision (OKNORM makes the
+    // argument double with FN_CDBL). SQR of a negative number and LOG of one or of zero have no value.
+    private BasicResult Transcendental(double value)
+    {
+        if (double.IsNaN(value) || double.IsNegativeInfinity(value))
+        {
+            throw new FormatException("?ILLEGAL QUANTITY ERROR.");
+        }
+
+        if (double.IsPositiveInfinity(value)) { throw new FormatException("?OVERFLOW ERROR."); }
+        return Bcd ? new(new(Msx ? MsxNumbers.Rounded(value) : value), Double: true) : Numeric(value);
+    }
 
     // STRING$(count, character): the character as a code or the first of a string.
     private static BasicResult Repeat(List<BasicResult> arguments)
     {
         byte character = arguments[1].Value.IsString ? Text(arguments[1]).FirstOrDefault() : (byte)Number(arguments[1]);
-        return new(BasicValue.Of([.. Enumerable.Repeat(character, (int)Math.Truncate(Number(arguments[0])))]));
+        return Copies(character, Math.Truncate(Number(arguments[0])));
     }
 
     // The arguments in parentheses, after the opening one.
@@ -699,7 +833,7 @@ public sealed partial class BasicEvaluator
 
     private BasicResult Logic(BasicResult left, BasicResult right, Func<int, int, int> bits, Func<bool, bool, bool> logic) =>
         Bitwise
-            ? new(new(bits(LogicInteger(Number(left)), LogicInteger(Number(right)))))
+            ? new(new(bits(LogicInteger(Number(left)), LogicInteger(Number(right)))), Integer: Bcd)
             : new(new(logic(Number(left) != 0, Number(right) != 0) ? 1 : 0));
 
     // AND, OR and NOT's operand as an integer. The PET's BASIC, as AYINT and QINT do, and Altair BASIC go down to the
@@ -713,7 +847,7 @@ public sealed partial class BasicEvaluator
 
     private static int ToInteger(double value) =>
         value is < short.MinValue or > short.MaxValue
-            ? throw new FormatException("?ILLEGAL QUANTITY ERROR: AND, OR and NOT take -32768 to 32767.")
+            ? throw new FormatException("?ILLEGAL QUANTITY ERROR: an integer is -32768 to 32767.")
             : (short)Math.Truncate(value);
 
     private static int Compare(BasicResult left, BasicResult right)

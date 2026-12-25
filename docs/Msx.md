@@ -4,7 +4,7 @@ MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8
 alike, so that a cartridge or tape runs on all of them. Retrocore's is the Spectravideo SVI-728 (1984), a plain MSX with
 64 KB, built from the schematics in its *Service and Technical Manual*.
 [`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs it, with two [disk drives](#disks) if you like. [The
-backlog](backlog/Msx.md) has what comes next: BASIC debugging and more models.
+backlog](backlog/Msx.md) has what comes next: the ROM as source and more models.
 
 ## The ROM
 
@@ -31,11 +31,42 @@ MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same places or an `fs
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
+| `basic` | A [BASIC program](#msx-basic), such as `game.msx.bas`, to load and run |
 | `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date; 0 with no program |
 
 A program or source file goes in RAM at `$C000` unless it says otherwise. BASIC keeps the RAM at `$8000`-`$FFFF` in the
 memory map and its own work area above about `$F380`, so a program there can call the BIOS, whose ROM stays at
 `$0000`. A project targets it as `msx`, in the `bare` environment.
+
+## MSX BASIC
+
+A listing with a name such as `game.msx.bas`, or a first line of `' retrocore msx`, is MSX BASIC. VS Code colors it and
+checks it as you type, and a launch's `basic` option loads it and types `RUN`:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Squares",
+    "machine": "msx",
+    "basic": "${workspaceFolder}/squares.msx.bas"
+}
+```
+
+The BASIC thread has breakpoints on lines and statements, steps, GOSUBs on the call stack, FOR loops, and the variables
+and arrays, which can be changed. Set Next Statement moves to another line, and the BASIC filters stop at errors and at
+STOP, END and Ctrl+STOP. A subroutine that `ON INTERVAL`, `ON KEY` or another event calls has the statement it interrupted
+as its caller. The Debug Console works out expressions as BASIC does, with its 14 digits and types; `RND`, `TIME`,
+`VPEEK`, `STICK` and the others that read the machine aren't available there. With disk drives the launch presses Return
+at Disk BASIC's question for the date, so the program has less memory. While BASIC is at its prompt, **Retrocore: Open
+BASIC Program** edits the program in memory.
+
+On an [MSX-DOS disk](DiskImages.md#text-and-basic) a program that `SAVE` made opens as a listing, and a `.bas` file copied
+to one is a program there.
+
+The debugger finds BASIC by the statement loop's place in the SVI-728's ROM. A listing here always
+makes the same program again. Where the text that LIST writes would not, as with two numbers side by side, it has bytes in
+hexadecimal, such as `{$1D}`. The words have no help yet when the pointer is over them.
 
 ## Cartridges
 
@@ -154,4 +185,6 @@ display's keys can be either.
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a
 rounded clock, which later moves an interrupt by an instruction. With the disk interface and MSX-DOS 1.03, 1.8 or no
 disk, the screens match too. `MsxDiskTests` run MSX-DOS and Disk BASIC, which lists, copies, formats and saves.
-`MsxRomTests` type, save and load programs in BASIC, and `MsxDebugTargetTests` load tapes as the Desktop does.
+`MsxBasicDialectTests` have the ROM itself store and list about 4,000 made-up lines and those of the BASIC programs on
+MAME's tapes, and `MsxBasicEvaluatorTests` have it work out expressions; `MsxBasicDebuggingTests` run programs in the
+debugger. `MsxRomTests` type, save and load programs in BASIC, and `MsxDebugTargetTests` load tapes as the Desktop does.

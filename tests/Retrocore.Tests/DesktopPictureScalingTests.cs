@@ -304,7 +304,104 @@ public sealed class DesktopPictureScalingTests
         PictureDrawing.ShowsLines(0, new PixelSize(640, 400)).Should().BeFalse();
     }
 
+    /// <summary>
+    ///  A mask's triads are whole pixels, a whole number of them to a dot that is whole pixels too, and it is left out
+    ///  where a dot has no room for one.
+    /// </summary>
+    /// <param name="dots">The frame's dots across.</param>
+    /// <param name="width">The picture's width.</param>
+    /// <param name="pitch">The pixels to a triad, or 0 for no mask.</param>
+    /// <param name="row">The pixels a row of a shadow mask's dots is tall.</param>
+    [TestMethod]
+    [DataRow(384, 384, 0, 0)]
+    [DataRow(384, 767, 0, 0)]
+    [DataRow(384, 768, 2, 2)]
+    [DataRow(384, 1152, 3, 3)]
+    [DataRow(384, 1536, 2, 2)]
+    [DataRow(384, 1920, 5, 4)]
+    [DataRow(384, 2304, 3, 3)]
+    [DataRow(560, 1440, 2, 2)]
+    [DataRow(560, 1680, 3, 3)]
+    [DataRow(560, 2240, 4, 3)]
+    [DataRow(704, 1300, 0, 0)]
+    public void MasksFitThePixels(int dots, int width, int pitch, int row)
+    {
+        PixelSize size = new(width, width * 3 / 4);
+        PictureMaskShape.On(PictureMask.Shadow, dots, size).Should().Be(new PictureMaskShape(pitch, row));
+        PictureMaskShape.On(PictureMask.Grille, dots, size).Should().Be(new PictureMaskShape(pitch, 0));
+        PictureMaskShape.On(PictureMask.None, dots, size).Should().Be(new PictureMaskShape(Pitch: 0, Row: 0));
+    }
+
+    /// <summary>
+    ///  Over a triad a mask keeps a color's hue, and its brightness but for what a bright one has no room for, and it
+    ///  leaves every gray apart from the next.
+    /// </summary>
+    /// <param name="stripes">Whether the mask is a grille rather than a shadow mask.</param>
+    /// <param name="dot">The pixels to a dot, one triad.</param>
+    /// <param name="scanned">Whether the picture shows its scan lines too.</param>
+    [TestMethod]
+    [DataRow(true, 2, false)]
+    [DataRow(true, 3, false)]
+    [DataRow(true, 4, true)]
+    [DataRow(false, 2, false)]
+    [DataRow(false, 3, true)]
+    [DataRow(false, 4, false)]
+    public void MasksKeepColors(bool stripes, int dot, bool scanned)
+    {
+        PictureMask mask = stripes ? PictureMask.Grille : PictureMask.Shadow;
+        // Enough dots that a dot's width is the triad wanted: the grays, then colors, over and over.
+        const int dots = 600;
+        const int lines = 4;
+        const int grays = 52;
+        uint[] colors = [.. Enumerable.Range(0, grays).Select(gray => Black | ((uint)(gray * 5) * 0x01_0101u)), 0xFF00_00FF, 0xFF20_C060, 0xFFA0_6030, 0xFFE0_F0A0];
+        uint[] source = [.. Enumerable.Range(0, dots * lines).Select(at => colors[at % dots % colors.Length])];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(dots, lines, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        PixelSize size = new(dots * dot, lines * 12);
+        PictureMaskShape.On(mask, dots, size).Pitch.Should().Be(dot);
+        SKImageInfo info = new(size.Width, size.Height, SKColorType.RgbaF32, SKAlphaType.Opaque);
+        using SKSurface plain = SKSurface.Create(info);
+        using SKSurface masked = SKSurface.Create(info);
+        PictureDrawing.Draw(plain.Canvas, image, size, opacity: 1, scanned ? lines : 0, hard: true).Should().BeTrue();
+        PictureDrawing.Draw(masked.Canvas, image, size, opacity: 1, scanned ? lines : 0, hard: true, mask).Should().BeTrue();
+        using SKPixmap without = plain.PeekPixels();
+        using SKPixmap with = masked.PeekPixels();
+        ReadOnlySpan<float> before = MemoryMarshal.Cast<byte, float>(without.GetPixelSpan());
+        ReadOnlySpan<float> after = MemoryMarshal.Cast<byte, float>(with.GetPixelSpan());
+        for (int y = 0; y < 12; y++)
+        {
+            double lastGray = -1;
+            for (int color = 0; color < colors.Length; color++)
+            {
+                double[] was = new double[3];
+                double[] now = new double[3];
+                for (int x = color * dot; x < (color + 1) * dot; x++)
+                {
+                    for (int channel = 0; channel < 3; channel++)
+                    {
+                        int at = (((y * size.Width) + x) * 4) + channel;
+                        was[channel] += LightOf(before[at]) / dot;
+                        now[channel] += LightOf(after[at]) / dot;
+                    }
+                }
+
+                double brightest = Math.Max(was[0], Math.Max(was[1], was[2]));
+                if (color is > 0 and < grays) { now[1].Should().BeGreaterThan(lastGray); }
+                lastGray = now[1];
+                if (brightest < 0.001) { continue; }
+                double kept = now[Array.IndexOf(was, brightest)] / brightest;
+                kept.Should().BeInRange(brightest < 0.5 ? 0.98 : 0.86, 1.02);
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    now[channel].Should().BeApproximately(was[channel] * kept, 0.005);
+                }
+            }
+        }
+    }
+
     // sRGB's transfer function (IEC 61966-2-1).
+    private static double LightOf(float part) => part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
+
+    // The same of a whole value.
     private static double LightOf(byte value)
     {
         double part = value / 255.0;
@@ -351,18 +448,28 @@ public sealed class DesktopPictureScalingTests
             DesktopSettings settings = DesktopSettings.Load(path);
             settings.Scaling.Should().Be(PictureScaling.Sharp);
             settings.ScanLines.Should().BeEmpty();
+            settings.Masks.Should().BeEmpty();
             settings.Scaling = PictureScaling.Authentic;
             settings.ScanLines.Add("c64");
+            settings.Masks["c64"] = PictureMask.Shadow;
+            settings.Masks["apple2"] = PictureMask.Grille;
             settings.Save().Should().BeTrue();
 
             settings = DesktopSettings.Load(path);
             settings.Scaling.Should().Be(PictureScaling.Authentic);
             settings.ScanLines.Should().Equal("c64");
+            settings.Masks.Should().Equal(new Dictionary<string, PictureMask>
+            {
+                ["apple2"] = PictureMask.Grille,
+                ["c64"] = PictureMask.Shadow,
+            });
 
-            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "volume": 40 } }""");
+
+            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "masks": { "c64": "dots", "bbc": 3, "coco": "grille" }, "volume": 40 } }""");
             settings = DesktopSettings.Load(path);
             settings.Scaling.Should().Be(PictureScaling.Sharp);
             settings.ScanLines.Should().Equal("apple2");
+            settings.Masks.Should().Equal(new Dictionary<string, PictureMask> { ["coco"] = PictureMask.Grille });
             settings.Volume.Should().Be(40);
         }
         finally

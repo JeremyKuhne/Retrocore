@@ -107,6 +107,13 @@ internal interface IApple2SlotCard
     void WriteExpansion(ushort address, byte value) { }
 
     /// <summary>
+    ///  Gets the memory that answers in the expansion space at an address, for a debugger.
+    /// </summary>
+    /// <param name="address">The address, <c>$C800</c>-<c>$CFFF</c>.</param>
+    /// <returns>The array and the index in it, or null where the card has ROM or nothing.</returns>
+    (byte[] Memory, int Offset)? ExpansionStorage(ushort address) => null;
+
+    /// <summary>
     ///  Runs the card for a cycle of the slots' 1.02 MHz clock.
     /// </summary>
     void Tick() { }

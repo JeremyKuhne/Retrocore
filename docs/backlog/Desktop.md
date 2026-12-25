@@ -42,8 +42,8 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
   controls are Avalonia's own, and AvaloniaEdit where the media window edits text.
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
-  period monitor gave it, with or without scan lines, which Skia runtime effects draw. Composite color, persistence and
-  a tube's mask and curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
+  period monitor gave it, with or without scan lines and a color tube's mask, which Skia runtime effects draw. Composite
+  color, persistence and a tube's curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
 - **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
@@ -158,6 +158,15 @@ closing or dragging it never moves or resizes the machine's picture.
   its light. Two bright colors within about 12% of each other's light can so change places. It is off unless chosen,
   for each kind of machine, needs two pixels to a line, and is left out where Skia does not take the shader;
   `--scanlines` chooses it. How dark it gets is by eye, as no document gives it.
+  **Mask**, below it for the machines with color screens, draws a color tube's phosphors, with or without scan lines:
+  **Aperture grille**'s stripes or **Shadow mask**'s dots. Each pixel shows more of one or two of red, green and blue
+  and less of the rest, so that a triad has the picture's color and light; bright colors have less room, so the mask is fainter
+  there and white keeps about 87% of its light, and two bright colors of different hues within about 13% of each
+  other's light can change places. A triad is a whole number of pixels, two or more and about 600 to a
+  picture, and fits a whole number of times in a dot that is whole pixels where one is near that size (`PictureMaskShape`), so
+  the mask makes no moiré with the display's pixels. Where dots are not whole pixels, as in Fit, narrow ones differ in
+  tint, in a faint repeating pattern. It is left out where a dot is under two pixels wide and on a monochrome screen, is
+  off unless chosen, and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
   For the Model 100, the Tandy 102 and the STacy on its own panel, whose pictures have no scan lines, **Effect** has
   **LCD** instead (`LiquidCrystal`): the gaps between the panel's dots, each kept to its dot's last pixel or two so
   the dots stay sharp, a **Contrast** slider in place of the machine's dial, and dots that take 150 ms to darken or

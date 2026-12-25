@@ -21,7 +21,6 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
 
     private const int BlocksPerMegabyte = 2048;
 
-    private static readonly string[] s_formats = ["img", "hda", "chd"];
     private static readonly string[] s_saveFormats = ["img", "hda"];
 
     private readonly Func<ulong> _now;
@@ -41,6 +40,9 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
     /// <param name="commonSize">What a blank 20 MB disk is, for a host's menu.</param>
     /// <param name="clocksPerSecond">The rate of <paramref name="now"/>'s clock.</param>
     /// <param name="now">Gets the machine's clock.</param>
+    /// <param name="alsoNamed">
+    ///  The other extensions that the machine's own software gives images of a disk's blocks, such as <c>po</c>.
+    /// </param>
     protected HardDiskSlot(
         string id,
         string name,
@@ -48,9 +50,11 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
         string controller,
         string commonSize,
         ulong clocksPerSecond,
-        Func<ulong> now)
+        Func<ulong> now,
+        params IEnumerable<string> alsoNamed)
     {
         _now = now;
+        string[] saveFormats = [.. s_saveFormats, .. alsoNamed];
         _activityClocks = clocksPerSecond / 10;
         Id = id;
         Info = new()
@@ -58,8 +62,8 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
             Name = name,
             Description = description,
             Controller = controller,
-            Formats = s_formats,
-            SaveFormats = s_saveFormats,
+            Formats = [.. saveFormats, "chd"],
+            SaveFormats = saveFormats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect

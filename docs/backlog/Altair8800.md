@@ -19,12 +19,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
 
 - **DBL's loader** runs from RAM at `$2C00`, which the PROM's source map does not cover, so stepping it shows
   disassembly.
-- **The 88-SIO's status bits** other than 0, 4 and 7 read 0; the board's manual would settle them. Its output interrupt
-  is not tested.
 - **A missing PROM source.** A launch whose `sdkRoms` folder lacks `Dbl.asm` or `Mbl.asm`, when it fits that PROM, fails
   with a file-not-found error. Whether it should fall back to the SDK's copy is open.
-- **Not booted:** Disk BASIC 4.0, 4.1, 300-5-C and 300-5-F, Altair DOS 1.0 with Fortran, the 24K CP/M 2.2b and Burcon's
-  48K CP/M. Disk BASIC 5.0 and Altair DOS are checked only as far as `MEMORY SIZE?`.
-- **SIMH for the disks.** No test compares a disk session with SIMH's `altairz80`, as the BASIC tests do; that was
-  checked by hand.
 - **The 1975 source listing** of BASIC on gatesnotes.com refuses automated downloads, so it has to be fetched by hand.

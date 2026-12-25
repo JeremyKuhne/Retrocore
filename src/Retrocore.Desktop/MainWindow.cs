@@ -177,6 +177,7 @@ internal sealed class MainWindow : Window
             ScanLineMachines = settings.ScanLines,
             CrystalMachines = settings.Crystals,
             CrystalContrast = settings.CrystalContrast,
+            Masks = settings.Masks,
         };
 
         Width = 1280;

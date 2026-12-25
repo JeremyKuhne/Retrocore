@@ -173,6 +173,23 @@ internal sealed class DesktopSettings
     internal int CrystalContrast { get; set; } = LiquidCrystal.DefaultContrast;
 
     /// <summary>
+    ///  Gets the masks of the machines, by key map name, whose pictures show one.
+    /// </summary>
+    internal Dictionary<string, PictureMask> Masks { get; } = [];
+
+    /// <summary>
+    ///  Reads a mask's name, as the settings and the command line have it.
+    /// </summary>
+    /// <param name="name">The name: <c>grille</c> or <c>shadow</c>.</param>
+    /// <returns>The mask, or null for another name.</returns>
+    internal static PictureMask? ReadMask(string? name) => name switch
+    {
+        "grille" => PictureMask.Grille,
+        "shadow" => PictureMask.Shadow,
+        _ => null
+    };
+
+    /// <summary>
     ///  Reads a scaling's name, as the settings and the command line have it.
     /// </summary>
     /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
@@ -207,6 +224,7 @@ internal sealed class DesktopSettings
         string[] scanLines = [];
         string[] crystals = [];
         int contrast = LiquidCrystal.DefaultContrast;
+        Dictionary<string, PictureMask> masks = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -246,6 +264,16 @@ internal sealed class DesktopSettings
                 contrast = dial;
             }
 
+            if (desktop["masks"] is JsonObject masked)
+            {
+                foreach ((string machine, JsonNode? node) in masked)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out string? maskName) && ReadMask(maskName) is { } mask)
+                    {
+                        masks[machine] = mask;
+                    }
+                }
+            }
 
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
@@ -280,6 +308,8 @@ internal sealed class DesktopSettings
 
         settings.ScanLines.UnionWith(scanLines);
         settings.Crystals.UnionWith(crystals);
+        foreach ((string machine, PictureMask mask) in masks) { settings.Masks[machine] = mask; }
+
         return settings;
     }
 
@@ -338,6 +368,17 @@ internal sealed class DesktopSettings
             }
 
             if (CrystalContrast != LiquidCrystal.DefaultContrast) { desktop["lcdContrast"] = CrystalContrast; }
+
+            if (Masks.Count != 0)
+            {
+                JsonObject masks = [];
+                foreach ((string machine, PictureMask mask) in Masks.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+                {
+                    masks[machine] = mask == PictureMask.Grille ? "grille" : "shadow";
+                }
+
+                desktop["masks"] = masks;
+            }
 
             root["desktop"] = desktop;
 

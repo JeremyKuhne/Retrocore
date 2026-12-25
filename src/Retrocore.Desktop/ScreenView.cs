@@ -17,8 +17,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled as <see cref="Scaling"/>
-///  says and with its scan lines where <see cref="ScanLineMachines"/> has it, or as on its liquid crystal where
-///  <see cref="CrystalMachines"/> does, and types
+///  says, with its scan lines where <see cref="ScanLineMachines"/> has it and a tube's mask where <see cref="Masks"/>
+///  has it, or as on its liquid crystal where <see cref="CrystalMachines"/> does, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
 ///  over the picture as the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse (the Alto's middle and
@@ -39,6 +39,9 @@ internal sealed class ScreenView : Control
     private readonly Action<ReadOnlySpan<byte>, int, int> _copyFrame;
     private MachineHost _host;
     private WriteableBitmap? _bitmap;
+
+    // Whether the frame in the bitmap was on a color monitor. A stopped machine has a new host, but keeps its picture.
+    private bool _color;
 
     // The frame as the shaders' drawing has it, null once the machine's has changed.
     private PictureFrame? _frame;
@@ -142,6 +145,11 @@ internal sealed class ScreenView : Control
     internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
 
     /// <summary>
+    ///  Gets the masks of the machines, by key map name, whose pictures show one.
+    /// </summary>
+    internal IReadOnlyDictionary<string, PictureMask> Masks { get; init; } = new Dictionary<string, PictureMask>();
+
+    /// <summary>
     ///  Gets whether the machine's picture is drawn by a beam, and so has scan lines to show.
     /// </summary>
     internal bool HasBeam => PictureShape.HasBeam(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
@@ -176,9 +184,17 @@ internal sealed class ScreenView : Control
         return PictureDrawing.ShowsLines(lines, size) ? lines : 0;
     }
 
+    // The mask to show with a picture of a size: only a color monitor's tube has one.
+    private PictureMask Mask(PixelSize frame, PixelSize size)
+    {
+        if (!PictureDrawing.Available || !HasBeam || !_color) { return PictureMask.None; }
+        PictureMask mask = Masks.GetValueOrDefault(_host.KeyMapName);
+        return PictureMaskShape.On(mask, frame.Width, size).Pitch != 0 ? mask : PictureMask.None;
+    }
+
     // Whether a shader draws the picture at a size.
-    private bool Shaded(PixelSize frame, PixelSize size, int lines) =>
-        (lines != 0 || Gaps(frame, size) || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
+    private bool Shaded(PixelSize frame, PixelSize size, int lines, PictureMask mask) =>
+        (lines != 0 || mask != PictureMask.None || Gaps(frame, size) || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
@@ -303,6 +319,7 @@ internal sealed class ScreenView : Control
 
     private void Copy(ReadOnlySpan<byte> pixels, int width, int height)
     {
+        _color = _host.ShowsColor;
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
         {
             _bitmap?.Dispose();
@@ -378,12 +395,13 @@ internal sealed class ScreenView : Control
     {
         PixelSize size = InPixels(destination);
         int lines = ScanLines(bitmap.PixelSize, size);
-        if (Shaded(bitmap.PixelSize, size, lines))
+        PictureMask mask = Mask(bitmap.PixelSize, size);
+        if (Shaded(bitmap.PixelSize, size, lines, mask))
         {
-            // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines are too.
+            // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines and the mask are too.
             double device = Device;
             Point corner = new(WholePixel(destination.X, device), WholePixel(destination.Y, device));
-            context.Custom(Shade(bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size, lines));
+            context.Custom(Shade(bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size, lines, mask));
             return;
         }
 
@@ -394,7 +412,7 @@ internal sealed class ScreenView : Control
     // A place on a whole pixel, which can come out a hair under it from logical pixels where the display is scaled.
     private static double WholePixel(double at, double device) => Math.Floor((at * device) + 0.001) / device;
 
-    private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines)
+    private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines, PictureMask mask)
     {
         if (_frame is null)
         {
@@ -402,7 +420,7 @@ internal sealed class ScreenView : Control
             _frame = new PictureFrame(buffer);
         }
 
-        return new PictureDrawing(_frame, destination, size, lines, hard: Scaling != PictureScaling.Authentic, _drawingFailed, Gaps(bitmap.PixelSize, size) ? _crystal : null);
+        return new PictureDrawing(_frame, destination, size, lines, mask, hard: Scaling != PictureScaling.Authentic, _drawingFailed, Gaps(bitmap.PixelSize, size) ? _crystal : null);
     }
 
     private PixelSize InPixels(Rect picture) => new(
@@ -480,10 +498,11 @@ internal sealed class ScreenView : Control
         RenderTargetBitmap picture = new(size);
         using DrawingContext context = picture.CreateDrawingContext();
         int lines = ScanLines(bitmap.PixelSize, size);
-        if ((lines != 0 || Gaps(bitmap.PixelSize, size)) && Shaded(bitmap.PixelSize, size, lines))
+        PictureMask mask = Mask(bitmap.PixelSize, size);
+        if ((lines != 0 || mask != PictureMask.None || Gaps(bitmap.PixelSize, size)) && Shaded(bitmap.PixelSize, size, lines, mask))
         {
             // A bitmap's context draws at once and, unlike the window's, leaves the drawing to its maker to dispose.
-            using PictureDrawing drawing = Shade(bitmap, new Rect(0, 0, size.Width, size.Height), size, lines);
+            using PictureDrawing drawing = Shade(bitmap, new Rect(0, 0, size.Width, size.Height), size, lines, mask);
             context.Custom(drawing);
             return picture;
         }

@@ -18,15 +18,14 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The Altair's 88-DCDD floppy controller and FD-400 drives: the status, sector position and data ports at the cycles
 ///  MITS's timing and schematics give, stepping and head loading, reading and writing sectors; the disk images; the DBL and MBL
-///  PROMs from their SDK sources; and CP/M 2.2, Disk BASIC and Altair DOS booting through DBL.
+///  PROMs from their SDK sources; and CP/M 2.2 booting through DBL. <see cref="AltairDiskSessionTests"/> work the disks.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The PROM dumps and disks are in <c>RETROCORE_ALTAIR_DISK</c> or the external test data's <c>altair-disk</c> folder:
 ///   <c>dbl.bin</c> and <c>mbl.bin</c> (from deramp.com's DBL.HEX and MBL.HEX; <c>RETROCORE_ALTAIR_ROMS</c>, where the
-///   debug host also looks, names another folder for them), <c>cpm22b-56k.dsk</c> (Mike Douglas's
-///   CP/M 2.2b), <c>burcon-cpm-56k.dsk</c>, <c>disk-basic-5.0.dsk</c> and <c>altair-dos.dsk</c>. The tests that need
-///   them are inconclusive without them; the timing tests need nothing.
+///   debug host also looks, names another folder for them) and <c>cpm22b-56k.dsk</c> (Mike Douglas's CP/M 2.2b). The
+///   tests that need them are inconclusive without them; the timing tests need nothing.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -963,23 +962,6 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  CP/M 2.2b, Burcon's CP/M 2.2, Disk BASIC 5.0 and Altair DOS boot through DBL from the SDK's source, from their
-    ///  images.
-    /// </summary>
-    /// <param name="image">The disk image's file name.</param>
-    /// <param name="banner">What the system shows once it has booted.</param>
-    [TestMethod]
-    [DataRow("cpm22b-56k.dsk", "56K CP/M 2.2b v2.3")]
-    [DataRow("burcon-cpm-56k.dsk", "Copyright 1980 by Burcon Inc.")]
-    [DataRow("disk-basic-5.0.dsk", "MEMORY SIZE?")]
-    [DataRow("altair-dos.dsk", "MEMORY SIZE?")]
-    public void BootsThroughDbl(string image, string banner)
-    {
-        AltairMachine machine = Booted(image);
-        Screen(machine).Should().Contain(banner);
-    }
-
-    /// <summary>
     ///  CP/M 2.2b lists its disk, saves a file, which changes the disk, and STAT and ERA see the file.
     /// </summary>
     [TestMethod]
@@ -1089,12 +1071,14 @@ public sealed class AltairDiskTests
     /// </summary>
     /// <param name="bytes">The disk's image.</param>
     /// <param name="image">Its label.</param>
+    /// <param name="linePrinter">Whether the machine has the 88-C700 printer interface.</param>
     /// <returns>The machine, four seconds on.</returns>
-    internal static AltairMachine Booted(byte[] bytes, string image)
+    internal static AltairMachine Booted(byte[] bytes, string image, bool linePrinter = false)
     {
         AssemblyResult dbl = AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource));
         AltairRoms roms = new() { Dbl = dbl.Sections[0].Bytes.ToArray() };
-        AltairMachine machine = new(new AltairConfiguration { DiskDrives = 4, UpperCase = true }, roms);
+        AltairConfiguration configuration = new() { DiskDrives = 4, LinePrinter = linePrinter, UpperCase = true };
+        AltairMachine machine = new(configuration, roms);
         Drives(machine)[0].Insert(AltairDisk.Load(bytes), image, AltairDiskCodec.Name);
         I8080Registers registers = machine.Processor.Registers;
         registers.PC = AltairBus.DblAddress;

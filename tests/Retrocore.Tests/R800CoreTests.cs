@@ -14,9 +14,9 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class R800CoreTests
 {
-    // Every row of the table: the instruction's bytes, with the zeros of its operands, and its clocks, not taken before
-    // taken where it has both. A row for a register or a pair stands here as one or two of them. The conditions' rows
-    // run with F clear: the first of each pair is taken.
+    // Every row of the table: the instruction's bytes, with zeros or an address for its operands, and its clocks. A row
+    // for a register or a pair stands here as one or two of them. The conditions' rows run with F clear, so NZ, NC, PO
+    // and P are taken, with the lower of the clocks printed, and the others not.
     private const string Table = """
         41 1  0600 2  46 2  DD4600 5  FD4600 5  70 2  DD7000 5  FD7000 5
         DD44 2  FD6D 2  DD2600 3  FD2E00 3  3600 3  DD360000 5  FD360000 5
@@ -55,7 +55,7 @@ public sealed class R800CoreTests
         """;
 
     /// <summary>
-    ///  Every instruction takes the handbook's clocks, and its accesses are as many of them as the bytes it moves.
+    ///  Every instruction takes the handbook's clocks.
     /// </summary>
     [TestMethod]
     public void InstructionsTakeTheHandbooksClocks()
@@ -228,7 +228,7 @@ public sealed class R800CoreTests
     }
 
     /// <summary>
-    ///  A repeating instruction takes its clocks each time round, and the CPU sees interrupts between them.
+    ///  A repeating instruction takes its clocks each time round, and an interrupt can come between.
     /// </summary>
     [TestMethod]
     public void BlockInstructionsRepeat()
@@ -238,7 +238,15 @@ public sealed class R800CoreTests
         cpu.Bus.Memory[0x9002] = 0x5A;
         cpu.StepInstruction().Cycles.Should().Be(4);
         cpu.Registers.PC.Should().Be(0);
+        cpu.Registers = cpu.Registers with { Iff1 = true, InterruptMode = 1 };
+        cpu.Signals = Z80Signals.InterruptRequest;
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+        cpu.Bus.Memory[cpu.Registers.SP].Should().Be(0);
+
+        // RET
+        cpu.Bus.Memory[0x38] = 0xC9;
         cpu.StepInstruction();
+        cpu.StepInstruction().Cycles.Should().Be(4);
         cpu.StepInstruction().Cycles.Should().Be(4);
         cpu.Registers.PC.Should().Be(2);
         cpu.Bus.Memory[0xA002].Should().Be(0x5A);
@@ -253,13 +261,20 @@ public sealed class R800CoreTests
         // IM 1 / EI / HALT
         Z80Processor<Z80TestBus> cpu = Create(0xED, 0x56, 0xFB, 0x76);
         cpu.StepInstruction();
+        cpu.Signals = Z80Signals.InterruptRequest;
         cpu.StepInstruction();
-        cpu.StepInstruction();
+        cpu.NextPhase.Should().Be(Z80BusPhase.Memory);
+        cpu.AccessSamplingWait.Should().Be(Z80MemoryAccess.OpcodeFetch);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
         cpu.IsWaiting.Should().BeTrue();
+        cpu.AccessSamplingWait.Should().Be(Z80MemoryAccess.None);
+        cpu.NextPhase.Should().Be(Z80BusPhase.Memory, "the acknowledge comes next");
+        cpu.Signals = Z80Signals.None;
         cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.StepCycle();
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         cpu.NextPhase.Should().Be(Z80BusPhase.Idle);
+        cpu.NextAddress.Should().Be(3, "the bus keeps the opcode's");
         cpu.Signals = Z80Signals.InterruptRequest;
         ProcessorExecutionResult result = cpu.StepInstruction();
         result.Stop.Should().Be(StepStop.InterruptEntered);
@@ -285,11 +300,22 @@ public sealed class R800CoreTests
 
         cpu.InterruptData = 0xEF;
         cpu.Registers = Start with { Iff1 = true };
-        cpu.StepInstruction().Cycles.Should().Be(4);
+        ProcessorExecutionResult result = cpu.StepInstruction();
+        result.Stop.Should().Be(StepStop.InterruptEntered);
+        result.Cycles.Should().Be(4);
         cpu.Registers.PC.Should().Be(0x0028);
+
+        // A NOP from the device ends with its acknowledge.
+        cpu.InterruptData = 0x00;
+        cpu.Registers = Start with { Iff1 = true };
+        result = cpu.StepInstruction();
+        result.Stop.Should().Be(StepStop.InterruptEntered);
+        result.Cycles.Should().Be(1);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
 
         cpu.Registers = Start with { Iff1 = true, Iff2 = true };
         cpu.Signals = Z80Signals.NonMaskableInterrupt;
+        cpu.NextPhase.Should().Be(Z80BusPhase.Idle);
         cpu.StepInstruction().Cycles.Should().Be(4);
         cpu.Registers.PC.Should().Be(0x0066);
         cpu.Registers.Iff1.Should().BeFalse();
@@ -343,6 +369,31 @@ public sealed class R800CoreTests
         cpu.CycleCount.Should().Be(19);
         cpu.Bus.Memory[0x9000].Should().Be(0x5B);
         cpu.Bus.Outputs.Should().Equal([(0x1298, 0x12)]);
+    }
+
+    /// <summary>
+    ///  A bus request takes the bus after the access it comes with, and nothing is announced until it is back.
+    /// </summary>
+    [TestMethod]
+    public void BusRequestReleasesTheBus()
+    {
+        // OUT [$98],A
+        Z80Processor<Z80TestBus> cpu = Create(0xD3, 0x98);
+        cpu.StepCycle();
+        cpu.Signals = Z80Signals.BusRequest;
+        cpu.StepCycle();
+        cpu.IsBusReleased.Should().BeTrue();
+        cpu.StepCycle();
+        cpu.NextPhase.Should().Be(Z80BusPhase.Idle);
+        cpu.OutputSamplingWait.Should().BeNull();
+        cpu.Bus.Outputs.Should().BeEmpty();
+        cpu.Signals = Z80Signals.None;
+        cpu.StepCycle();
+        cpu.IsBusReleased.Should().BeFalse();
+        cpu.NextPhase.Should().Be(Z80BusPhase.Port);
+        cpu.OutputSamplingWait.Should().Be(0xFF98);
+        cpu.StepCycle();
+        cpu.Bus.Outputs.Should().ContainSingle();
     }
 
     /// <summary>

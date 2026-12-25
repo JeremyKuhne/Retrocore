@@ -597,7 +597,7 @@ public sealed partial class Z80Processor<TBus>
                 Read(r.HL);
                 return;
             case 1:
-                // The R800's BIT has nothing to work out before a write.
+                // The R800 takes no clock to test a bit, and one to change it before the write.
                 Internal(1, r800Length: (byte)(x == 1 ? 0 : 1));
                 return;
             case 2:

@@ -90,8 +90,8 @@ internal enum Z80MachineCycle : byte
     R800OutputWrite,
 
     /// <summary>
-    ///  T-states with no bus access; the address bus holds its last value. It stays the last: the R800's lengths
-    ///  pass the 3 bits <c>Tick</c>'s dispatch leaves for the T-state.
+    ///  T-states with no bus access; the address bus holds its last value. It stays the last value:
+    ///  <c>Tick</c> dispatches on this and the T-state in 3 bits, which the R800's longer lengths pass.
     /// </summary>
     Internal
 }

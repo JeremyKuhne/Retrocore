@@ -81,7 +81,7 @@ public sealed class AtariPrinterPort : IAtariSioDevice
     internal void Tick()
     {
         if (_ahead > 0) { _ahead--; }
-        else { Port.Advance(1); }
+        else if (!Port.IsIdle) { Port.Advance(1); }
     }
 
     /// <inheritdoc/>

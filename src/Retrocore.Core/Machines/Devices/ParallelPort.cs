@@ -55,6 +55,11 @@ public sealed class ParallelPort
     public IParallelPrinter? Printer { get; private set; }
 
     /// <summary>
+    ///  Gets whether advancing time would do nothing: no connected printer and no pending acknowledge pulse.
+    /// </summary>
+    public bool IsIdle => Printer is null && !_acknowledges;
+
+    /// <summary>
     ///  Gets the device whose file takes what is printed: the connected printer's, or the port's own.
     /// </summary>
     public OutputDevice Device => Printer?.Device ?? _capture;

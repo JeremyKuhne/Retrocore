@@ -160,6 +160,14 @@ test("leaf machine .asm ROM edit includes SdkDocumentationTests, HistoricalNameT
     assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.ProjectHeaderTests"));
 });
 
+test("leaf machine .asm edit includes other machines' documentation lints", () => {
+    const plan = computeCiPlan({ files: ["src/Retrocore.Machines.Macintosh/Roms/ScsiDriver.Definitions.asm"] });
+    assert.equal(plan.dotnetTestMode, "scoped");
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.PascalInterpreterSourceTests"));
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.BbcMosSourceTests"));
+    assert.ok(plan.dotnetTestClasses.includes("Retrocore.Tests.Boot13SourceTests"));
+});
+
 test("M6502 Processor.cs edit includes globally-imported ProcessorTests", () => {
     const plan = computeCiPlan({ files: ["src/Retrocore.Cpu.M6502/Processor.cs"] });
     assert.equal(plan.mode, "scoped");

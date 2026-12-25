@@ -388,9 +388,9 @@ internal static class Palette
         ("SliderTrackValueFill", Button),
         ("SliderTrackValueFillPointerOver", ButtonHover),
         ("SliderTrackValueFillPressed", Button),
-        ("SliderThumbBackground", Button),
-        ("SliderThumbBackgroundPointerOver", ButtonHover),
-        ("SliderThumbBackgroundPressed", Button),
+        ("SliderThumbBackground", Icon),
+        ("SliderThumbBackgroundPointerOver", Text),
+        ("SliderThumbBackgroundPressed", Text),
         ("SliderTrackFill", InputBorder),
         ("SliderTrackFillPointerOver", InputBorder),
         ("SliderTrackFillPressed", InputBorder),
@@ -408,6 +408,9 @@ internal static class Palette
         ("TextControlPlaceholderForegroundFocused", InputPlaceholder),
     ];
 
+    // The width and height of a slider's knob.
+    private const double SliderKnob = 10;
+
     /// <summary>
     ///  Adds the colours to an application, one set for each theme variant.
     /// </summary>
@@ -416,6 +419,12 @@ internal static class Palette
     {
         application.Resources.ThemeDictionaries[ThemeVariant.Dark] = Colours(dark: true);
         application.Resources.ThemeDictionaries[ThemeVariant.Light] = Colours(dark: false);
+
+        // A slider's knob is half the size Fluent makes it, and its track thinner, to sit quietly beside the text.
+        application.Resources["SliderHorizontalThumbWidth"] = SliderKnob;
+        application.Resources["SliderHorizontalThumbHeight"] = SliderKnob;
+        application.Resources["SliderThumbCornerRadius"] = new CornerRadius(SliderKnob / 2);
+        application.Resources["SliderTrackThemeHeight"] = 2.0;
     }
 
     /// <summary>

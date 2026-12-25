@@ -746,6 +746,10 @@ public sealed partial class DocumentationResolver
                     continue;
                 }
 
+                // A plain capitalized word ("Report", "Return", "Plus") is more likely English than another module's
+                // definition; otherwise a name added to one module could break the lint of any other.
+                if (!ReferenceEquals(target.Set, Current) && IsPlainWord(name)) { continue; }
+
                 // A historical name, found through an Also: section, is history or a plain word in prose ("the listing
                 // calls it RESET", "starts BASIC"), not the current name left unlinked.
                 if (LastName(target.Name) != LastName(name)) { continue; }

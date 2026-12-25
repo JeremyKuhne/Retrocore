@@ -923,8 +923,21 @@ internal static class MediaCommand
     {
         (IMediaVolume first, _) = Open(image, number);
         (IMediaVolume second, _) = Open(other, number);
-        (string from, string to) = (Path.GetFileName(image), Path.GetFileName(other));
-        if (from == to) { (from, to) = (image, other); }
+        return Compare((image, first), (other, second), output);
+    }
+
+    /// <summary>
+    ///  Lists what differs between two volumes.
+    /// </summary>
+    /// <param name="one">The first's image and volume.</param>
+    /// <param name="two">The second's.</param>
+    /// <param name="output">Where the list goes.</param>
+    /// <returns>The exit code, 1 when anything differs.</returns>
+    internal static int Compare((string Image, IMediaVolume Volume) one, (string Image, IMediaVolume Volume) two, TextWriter output)
+    {
+        (IMediaVolume first, IMediaVolume second) = (one.Volume, two.Volume);
+        (string from, string to) = (Path.GetFileName(one.Image), Path.GetFileName(two.Image));
+        if (from == to) { (from, to) = (one.Image, two.Image); }
         output.WriteLine($"First:  {from}, {Describe(first)}");
         output.WriteLine($"Second: {to}, {Describe(second)}");
         VolumeComparison comparison = VolumeComparison.Compare(first, second);
@@ -1044,11 +1057,24 @@ internal static class MediaCommand
         return 0;
     }
 
-    private static IRecoverableVolume Recoverable(IMediaVolume volume) => volume as IRecoverableVolume
+    /// <summary>
+    ///  Gets a volume that its deleted files can be found on.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <returns>The same volume.</returns>
+    /// <exception cref="NotSupportedException">It is not one.</exception>
+    internal static IRecoverableVolume Recoverable(IMediaVolume volume) => volume as IRecoverableVolume
         ?? throw new NotSupportedException($"Retrocore does not find the deleted files of this {volume.FileSystem} volume.");
 
-    // Shows a volume's sectors, a letter for each, and what is wrong with them; or, with a name, which are the file's.
-    private static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)
+    /// <summary>
+    ///  Shows a volume's sectors, a letter for each, and what is wrong with them.
+    /// </summary>
+    /// <param name="source">The volume, and the reading of the image that has it.</param>
+    /// <param name="name">A file whose sectors are to have a letter of their own, or null.</param>
+    /// <param name="output">Where the map goes.</param>
+    /// <returns>The exit code.</returns>
+    /// <exception cref="NotSupportedException">There is no map of the volume.</exception>
+    internal static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)
     {
         (IMediaVolume volume, MediaReading reading) = source;
         if (volume is ITapeVolume tape)

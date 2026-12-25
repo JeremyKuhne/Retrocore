@@ -45,6 +45,7 @@ internal static class Program
         int? zoom = null;
         PictureScaling? scaling = null;
         bool scanLines = false;
+        bool lcd = false;
         PictureMask? mask = null;
         PicturePersistence? persistence = null;
         double? benchmarkSeconds = null;
@@ -114,6 +115,9 @@ internal static class Program
                 case "--scanlines":
                     scanLines = true;
                     break;
+                case "--lcd":
+                    lcd = true;
+                    break;
                 case "--mask" when DesktopSettings.ReadMask(value) is { } phosphors:
                     mask = phosphors;
                     index++;
@@ -126,7 +130,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -171,6 +175,7 @@ internal static class Program
 
         // For the machine shown first; a game's file on the command line can start another once the window opens.
         if (scanLines) { settings.ScanLines.Add(session.Host.KeyMapName); }
+        if (lcd) { settings.Crystals.Add(session.Host.KeyMapName); }
         if (mask is { } tube) { settings.Masks[session.Host.KeyMapName] = tube; }
         if (persistence is PicturePersistence.None) { settings.Persistence.Remove(session.Host.KeyMapName); }
         else if (persistence is { } kept) { settings.Persistence[session.Host.KeyMapName] = kept; }

@@ -30,6 +30,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     private readonly StMachine _machine;
     private readonly string _tos;
     private readonly StMonitor _monitor;
+    private readonly StPointer _pointer;
     private readonly byte[] _pixels;
     private string _screen;
     private bool _leftButton;
@@ -49,6 +50,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         _machine = machine;
         _tos = tos;
         _monitor = monitor;
+        _pointer = new(machine, tos);
         _screen = Screens.Contains(DebugScreens.Color) ? DebugScreens.Color : DebugScreens.White;
         Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
 
@@ -492,7 +494,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     // atarist/mouse: moves the mouse by dx dots right and dy lines down of the picture, and with pressed sets its left
     // button, or with button 2 its right. TOS moves its pointer a dot of the screen for a step of the mouse, and the
     // picture has two for each dot across in low resolution and for each line in color; what is left of a step waits
-    // for the next move.
+    // for the next move. With x and y, the host's pointer's place in the picture, TOS's pointer goes there instead, while
+    // it follows the mouse (StPointer).
     private JsonObject Mouse(JsonObject args)
     {
         StKeyboard keyboard = _machine.Bus.Keyboard;
@@ -500,9 +503,24 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         int down = _monitor == StMonitor.Color ? 2 : 1;
         _mouseAcross += args.Int("dx") ?? 0;
         _mouseDown += args.Int("dy") ?? 0;
-        keyboard.MoveMouse(_mouseAcross / across, _mouseDown / down);
+        (int Right, int Down) steps = (_mouseAcross / across, _mouseDown / down);
         _mouseAcross %= across;
         _mouseDown %= down;
+        if (args.Int("x") is { } x && args.Int("y") is { } y)
+        {
+            (int left, int top) = _machine.Bus.Shifter.Origin;
+            if (_pointer.TryAim(
+                (int)Math.Floor((x - left) / (double)across),
+                (int)Math.Floor((y - top) / (double)down),
+                out (int Right, int Down) aimed))
+            {
+                steps = aimed;
+            }
+
+            _pointer.Moved(steps.Right, steps.Down);
+        }
+
+        keyboard.MoveMouse(steps.Right, steps.Down);
         if (args.Bool("pressed") is { } pressed)
         {
             switch (args.Int("button") ?? 0)

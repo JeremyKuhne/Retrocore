@@ -132,7 +132,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(machineById("trs80-model100")?.diskOption, "tpdd");
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
-    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk", "nsi"], "the 88-DCDD's SIMH images and North Star's");
+    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk", "nsi"], "the 88-DCDD's and the 88-MDS's SIMH images, and North Star's");
     assert.deepEqual(machineById("altair")?.tapeFormats, ["tap"], "an Altair tape loads through MBL");
     assert.deepEqual(machineById("apple3")?.configuration, { machine: "apple3" });
     assert.deepEqual(machineById("apple3")?.basicDialects, ["business"]);

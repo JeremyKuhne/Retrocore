@@ -63,9 +63,29 @@ public sealed class AltairBus : IS100Bus
     public const ushort DblAddress = 0xFF00;
 
     /// <summary>
+    ///  Where the MDBL PROM is.
+    /// </summary>
+    public const ushort MdblAddress = DblAddress;
+
+    /// <summary>
+    ///  Where the early DBL PROM is.
+    /// </summary>
+    public const ushort Dbl33Address = DblAddress;
+
+    /// <summary>
     ///  Where the MBL PROM is.
     /// </summary>
     public const ushort MblAddress = 0xFE00;
+
+    /// <summary>
+    ///  Where the first of HDBL's two PROMs, the hard disk's loader, is.
+    /// </summary>
+    public const ushort HdblAddress = 0xFC00;
+
+    /// <summary>
+    ///  Where the second, HDBL's monitor, is.
+    /// </summary>
+    public const ushort HdblMonitorAddress = HdblAddress + AltairRoms.PromSize;
 
     // What reads get but for the card's addresses: RAM, the PROMs' bytes, and $FF where nothing answers.
     private readonly byte[] _memory = new byte[0x10000];
@@ -103,10 +123,16 @@ public sealed class AltairBus : IS100Bus
         }
 
         FitProm(roms.Mbl, MblAddress, AltairMemoryArea.Mbl);
+        FitProm(roms.Hdbl, HdblAddress, AltairMemoryArea.Hdbl);
         FitProm(roms.Dbl, DblAddress, AltairMemoryArea.Dbl);
+        FitProm(roms.Mdbl, MdblAddress, AltairMemoryArea.Mdbl);
+        FitProm(roms.Dbl33, Dbl33Address, AltairMemoryArea.Dbl33);
         if (configuration.DiskDrives > 0)
         {
-            Disk = new(configuration.DiskDrives, () => InterruptEnable?.Invoke() == true);
+            bool ReadsInterruptEnable() => InterruptEnable?.Invoke() == true;
+            Disk = configuration.Minidisk
+                ? new AltairMinidiskController(configuration.DiskDrives, ReadsInterruptEnable)
+                : new AltairDiskController(configuration.DiskDrives, ReadsInterruptEnable);
         }
 
         int cycles = AltairTiming.CyclesPerCharacter(configuration.BaudRate);
@@ -164,9 +190,9 @@ public sealed class AltairBus : IS100Bus
     public AltairPrinterCard? Printer { get; }
 
     /// <summary>
-    ///  Gets the 88-DCDD floppy controller, or null without one.
+    ///  Gets the floppy controller, the 88-DCDD or the 88-MDS, or null without one.
     /// </summary>
-    public AltairDiskController? Disk { get; }
+    public AltairFloppyController? Disk { get; }
 
     /// <summary>
     ///  Gets the card in the slot, or null for none.
@@ -174,7 +200,7 @@ public sealed class AltairBus : IS100Bus
     public IS100Card? Card { get; }
 
     /// <summary>
-    ///  Gets or sets what reads the 8080's INTE, which the 88-DCDD's status shows.
+    ///  Gets or sets what reads the 8080's INTE, which the floppy controller's status shows.
     /// </summary>
     internal Func<bool>? InterruptEnable { get; set; }
 
@@ -232,7 +258,7 @@ public sealed class AltairBus : IS100Bus
         // The 8080 puts the port on both halves of the address bus; the boards decode the low half.
         byte number = (byte)port;
         if (Board(number) is { } board) { return board.Read(number & 1); }
-        if (Disk is { } disk && AltairDiskController.Answers(number)) { return disk.Read(number); }
+        if (Disk is { } disk && AltairFloppyController.Answers(number)) { return disk.Read(number); }
         return number switch
         {
             PrinterPort or PrinterPort + 1 => Printer?.Read(number & 1) ?? 0xFF,
@@ -253,7 +279,7 @@ public sealed class AltairBus : IS100Bus
             return;
         }
 
-        if (Disk is { } disk && AltairDiskController.Answers(number))
+        if (Disk is { } disk && AltairFloppyController.Answers(number))
         {
             disk.Write(number, value);
             return;
@@ -280,7 +306,7 @@ public sealed class AltairBus : IS100Bus
     public byte PeekPort(byte port)
     {
         if (Board(port) is { } board) { return board.Peek(port & 1); }
-        if (Disk is { } disk && AltairDiskController.Answers(port)) { return disk.Peek(port); }
+        if (Disk is { } disk && AltairFloppyController.Answers(port)) { return disk.Peek(port); }
         return port switch
         {
             PrinterPort or PrinterPort + 1 => Printer?.Read(port & 1) ?? 0xFF,
@@ -307,7 +333,7 @@ public sealed class AltairBus : IS100Bus
     }
 
     /// <summary>
-    ///  RESET: resets the boards other than the 88-DCDD, and the front panel.
+    ///  RESET: resets the boards other than the floppy controller, and the front panel.
     /// </summary>
     internal void Reset()
     {
@@ -320,8 +346,8 @@ public sealed class AltairBus : IS100Bus
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Neither it nor RESET is wired to the 88-SIO, the 88-ACR, the 88-C700 or the 88-DCDD, which only the bus's power-on
-    ///   clear resets, so the 88-DCDD's drive stays selected through both.
+    ///   Neither it nor RESET is wired to the 88-SIO, the 88-ACR, the 88-C700 or the floppy controllers, which only the
+    ///   bus's power-on clear resets, so a drive stays selected through both.
     ///  </para>
     /// </remarks>
     internal void ExternalClear()
@@ -339,8 +365,7 @@ public sealed class AltairBus : IS100Bus
 
     private void FitProm(ReadOnlyMemory<byte> prom, ushort address, AltairMemoryArea area)
     {
-        if (prom.IsEmpty) { return; }
         prom.Span.CopyTo(_memory.AsSpan(address));
-        _areas[address >> 8] = area;
+        _areas.AsSpan(address >> 8, prom.Length / 0x100).Fill(area);
     }
 }

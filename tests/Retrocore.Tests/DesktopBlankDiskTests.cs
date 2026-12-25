@@ -63,6 +63,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
     [DataRow("altair", "diskController true", null, "cpm-altair")]
+    [DataRow("altair", "diskController \"minidisk\"", null, "cpm-altair-minidisk")]
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
     [DataRow("kaypro2", null, null, "cpm-kaypro2")]
     [DataRow("kaypro4", null, null, "cpm-kaypro4")]

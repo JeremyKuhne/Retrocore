@@ -1366,35 +1366,42 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `cassetteInterface`: the 88-ACR at ports `$06` and `$07` (on by default), and
   `cassette`, a `.tap` tape that plays at 300 baud from the start;
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
-- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD, or up to
-  three `.nsi` 5.25-inch ones for North Star's controller;
-- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
-  `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
-  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
-  ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
-- `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
-  `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
-  `linePrinter` fits the interface alone;
+- `disks`: up to four SIMH `.dsk` disk images, for drives 0 to 3: 8-inch ones on the
+  88-DCDD, or Minidisks on the 88-MDS; or up to three `.nsi` 5.25-inch ones for North Star's
+  controller;
+- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given),
+  `minidisk`, the 88-MDS in its place (the default when the first of the `disks` is a
+  Minidisk), or `northStar` for North Star's at `$E800` (the default when the first is an
+  `.nsi`), which needs its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are
+  looked for ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
+- `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings,
+  and `printerLineFeeds`, `computer` for CP/M
+  ([Printing](../docs/Altair8800.md#printing)); `linePrinter` fits the interface alone;
 - `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`, which loads tapes, fitted for a
-  `cassette` with no program and no controller);
-- `startProm`: the PROM to start at, `dbl` or `mbl`, fitted too; by default (`auto`) MBL, when
-  fitted, for a `cassette` with no program and no controller, otherwise the first fitted;
-- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
-  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
-  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
-  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
+  88-DCDD), `mdbl` (its Minidisk boot loader there, fitted with the 88-MDS), `dbl33` (an
+  early `dbl`), `hdbl` (a hard disk loader and monitor at `$FC00`) and `mbl` (the
+  multi-boot loader at `$FE00`, which loads tapes, fitted for a `cassette` with no program
+  and no controller);
+- `startProm`: the PROM to start at, by those names, fitted too; by default (`auto`) MBL,
+  when fitted, for a `cassette` with no program and no controller, otherwise the first
+  fitted;
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin`,
+  `mdbl.bin`, `dbl33.bin`, `mbl.bin` and `hdbl.bin`, from `romDirectory` or
+  `RETROCORE_ALTAIR_ROMS`, and without either, those in the cache's `altair-disk` folder
+  when they load; otherwise the SDK's build of the same PROMs. `roms` chooses, as on the
+  PET: `auto` (the default), `sdk` or `dumps`.
 
-The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
-starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port
-`$10`) and talks to the terminal through ports `$10` and `$11`. The panel shows the
+The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by
+default) starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to
+port `$10`) and talks to the terminal through ports `$10` and `$11`. The panel shows the
 80x24 terminal, which follows the ADM-3A's controls. **Ctrl** with a letter types its
 control character, the arrow keys send ^H, ^J, ^K and ^L, and **Ctrl+F12** or
-**Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**.
-The machine's front panel is under the terminal, with its lights and working switches; **Front Panel** hides and shows it.
-Tapes go in and out from the cassette's row in [Retro Devices](#retro-devices); a
-recording is a changed tape, which **Save** writes and an eject asks about when it is not saved.
+**Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**. The
+machine's front panel is under the terminal, with its lights and working switches; **Front
+Panel** hides and shows it. Tapes go in and out from the cassette's row in [Retro
+Devices](#retro-devices); a recording is a changed tape, which **Save** writes and an
+eject asks about when it is not saved.
 
 Altair BASIC runs from an image you supply: launch it as a `program` with
 `"loadAddress": 0`, `"entryAddress": 0` and `"upperCase": true`, and set the sense
@@ -1403,13 +1410,15 @@ switches for the terminal's board. A `basic` launch debugs a program in 4K, 8K o
 (`.altairdisk.bas`), with its disk first in `disks`. [The Altair guide](../docs/Altair8800.md) has the settings for each
 version, and covers the hardware.
 
-A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes, such
-as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
-needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
+A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes,
+such as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of
+BASIC 3.2 needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase":
+true`).
 
-A launch with `disks` starts at DBL's `$FF00`, or for an `.nsi` at North Star's `$E900`, which
-boots the disk in the first drive, such as CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
-and out and a disk CP/M has changed is saved back to its image.
+A launch with `disks` starts at DBL's `$FF00`, MDBL's for a Minidisk, or North Star's `$E900`
+for an `.nsi`, which boots the disk in the first drive, such as CP/M 2.2 (with
+`"upperCase": true`). The drives are in Retro Devices, where disks go in and out and a disk
+CP/M has changed is saved back to its image.
 
 ## Debugging on the IMSAI 8080
 

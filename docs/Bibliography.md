@@ -128,6 +128,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 | DBL41 | Altair Disk Boot Loader, version 4.1 (`DBL.PRN`), disassembled by Martin Eberhard from an EPROM on a MITS turnkey board | 2012 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
 | MBLGH | MBL, Multi Boot Loader for the Altair 8800 (`MBL.PRN`), disassembled by Geoff Harrison from a dump that Grant Stockly provided | | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MDBL14 | Minidisk Boot Loader for the Altair 88-MDS (`MDBL.PRN`), disassembled by Martin Eberhard | 2014 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| DBL17 | Altair Disk Boot Loader, version 3.3 (`DBL33.PRN`), disassembled by Mike Douglas | 2017 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| HDTBL13 | Altair 88-HDSK Datakeeper Hard Disk Boot Loader (`HDBL.PRN`), disassembled by Martin Eberhard | 2013 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MDS77 | Altair 88-MDS Minidisk Documentation (Preliminary) | July 1977 | MITS | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-MITS/30-Disk%20Storage%20Devices/22-88-MDS%20-%20680-MDS%20Minidisk%20System/> |
 
 ## How the Apple Pascal documents were checked
 

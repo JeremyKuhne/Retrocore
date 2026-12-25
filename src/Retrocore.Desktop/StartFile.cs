@@ -264,8 +264,7 @@ internal static class StartFile
             // Level Two needs a Color Computer 3, which runs Level One too.
             "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
-            // Not "CP/M (Altair Minidisk)" too: the Altair's drives take only 8-inch disks.
-            "CP/M (Altair)" => "altair",
+            "CP/M (Altair)" or "CP/M (Altair Minidisk)" => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Adam)" => "adam",
             "CP/M (C128)" => "c128",
@@ -288,7 +287,7 @@ internal static class StartFile
             {
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
                 ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) or ("nib", NibImage.Length) => "apple2-iie-enhanced",
-                ("dsk", 337_568 or 337_664) => "altair",
+                ("dsk", 337_568 or 337_664 or 76_720 or 76_800) => "altair",
                 ("dsk", 256_256) => "imsai",
                 _ => null,
             },

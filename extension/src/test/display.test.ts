@@ -1179,6 +1179,13 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
         video: { width: 752, height: 382, pixelFormat: "rgba", pixels: Buffer.alloc(752 * 382 * 4).toString("base64") }
     } });
     assert.deepEqual(size("ibmpc", 1600, 1200, 1), { width: 1504, height: 1146, scale: 1 });
+    // The MSX2's PAL frame has its 284 dots and 294 lines twice; the MSX's is the TMS9918A's.
+    assert.deepEqual(size("msx", 1300, 1000, 1), { width: 1120, height: 864, scale: 2 });
+    window.dispatch("message", { data: {
+        machine: "msx", model: "NMS 8250", rows: [""], cycles: 1, running: false,
+        video: { width: 568, height: 588, pixelFormat: "rgba", pixels: Buffer.alloc(568 * 588 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("msx", 1300, 1000, 1), { width: 852, height: 588, scale: 1 }, "dots three wide by two tall");
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,

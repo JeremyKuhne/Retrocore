@@ -7,8 +7,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  A debug target that writes what it keeps between sessions to a file of its own when the session ends, and at the
 ///  recovery journal's checkpoints when it has changed, as the Model 100 keeps its RAM image, the Lisa its disk
-///  controller's RAM and the TI-99/4A and the MSX a cartridge's battery-backed RAM. A tape's recording is not one of
-///  these: it is a changed tape, saved as a disk is and kept in the recovery journal.
+///  controller's RAM and the TI-99/4A and the MSX a cartridge's battery-backed RAM, and an MSX2 its clock's memory. A
+///  tape's recording is not one of these: it is a changed tape, saved as a disk is and kept in the recovery journal.
 /// </summary>
 internal interface IRecordingTarget
 {

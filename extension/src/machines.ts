@@ -2700,6 +2700,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     },
+    // The first MSX2: MAME's nms8250 set, which the SDK can't build.
+    {
+        id: "nms8250",
+        label: "Philips NMS 8250 (MSX2)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",
+        configuration: { machine: "msx", model: "nms8250" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [...printing, msxSound]
+    },
     // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
     {
         id: "ibmpc",

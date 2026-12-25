@@ -998,9 +998,11 @@ function sharpSize(machine,width,height,ratio){
         :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
     // The 128's VDC picture, 640 dots by 200 lines, shows each line twice. The EGA's monochrome display has 752 dots by
-    // 382 lines, each dot 2 wide by 3 tall on its 4:3 screen.
+    // 382 lines, each dot 2 wide by 3 tall on its 4:3 screen. The MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2
+    // tall as the VIC-20's are; its frame has each twice, for the screens with 512 dots and interlace.
     const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
         :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]
+        :machine==='msx'&&lastFrame?.video?.width===568?[852,588]
         :machine==='c128'&&drawnDisplay!=='main'?[640,400]
         :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));

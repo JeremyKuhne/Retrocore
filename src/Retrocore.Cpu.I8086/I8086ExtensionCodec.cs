@@ -97,7 +97,8 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
     /// <remarks>
     ///  <para>
     ///   A jump's or call's target is its 20-bit address, an immediate its value, with its sign extended where the
-    ///   processor extends it, and memory its displacement or offset; a register is its bits.
+    ///   processor extends it, and memory its displacement or offset. A register, or memory without a displacement, is
+    ///   its bits.
     ///  </para>
     /// </remarks>
     public override uint Decode(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, uint extensionAddress) =>
@@ -106,9 +107,9 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
             Immediate8 => extension[0],
             SignedImmediate8 => (ushort)(sbyte)extension[0],
             Address or Immediate16 => Word(extension),
-            Short => extensionAddress + 1 + (uint)(sbyte)extension[0],
-            Near => extensionAddress + 2 + (uint)(short)Word(extension),
-            Far => ((uint)Word(extension[2..]) << 4) + Word(extension),
+            Short => (extensionAddress + 1 + (uint)(sbyte)extension[0]) & AddressMask,
+            Near => (extensionAddress + 2 + (uint)(short)Word(extension)) & AddressMask,
+            Far => (((uint)Word(extension[2..]) << 4) + Word(extension)) & AddressMask,
             ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory => DisplacementSize(bits) switch
             {
                 1 => (ushort)(sbyte)extension[0],
@@ -177,8 +178,7 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
                 AppendHex(buffer, ref length, Word(extension), 4);
                 break;
             case Short or Near:
-                uint target = Decode(fieldClass, bits, extension, extensionAddress);
-                AppendHex(buffer, ref length, target & AddressMask, AddressDigits);
+                AppendHex(buffer, ref length, Decode(fieldClass, bits, extension, extensionAddress), AddressDigits);
                 break;
             case Far:
                 AppendHex(buffer, ref length, Word(extension[2..]), 4);

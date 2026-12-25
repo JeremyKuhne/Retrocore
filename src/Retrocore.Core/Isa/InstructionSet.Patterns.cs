@@ -390,6 +390,14 @@ public sealed partial class InstructionSet
         if (!TryReadOpcodeWord(bytes, out uint word)) { return false; }
         encoding = words[word];
         if (encoding < 0) { return false; }
+
+        // A missing second byte reads as zero, which says nothing of an opcode that has one.
+        if (bytes.Length < patterns[encoding].Pattern.Size)
+        {
+            encoding = -1;
+            return false;
+        }
+
         if (!TryWalkFields(patterns[encoding], encoding, word, bytes, -1, out _, out _, out int extra))
         {
             return false;

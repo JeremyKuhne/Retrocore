@@ -161,6 +161,11 @@ public class Dma8237Tests
         dma.SetRequest(0, level: true);
         States(dma, 17).Should().Be("SI SI S0 S1 S2 S3 S4 S2 S3 S4 S1 S2 S3 S4 S2 S3 S4");
 
+        // Memory-to-memory transfers, when enabled, take the bit for compressed timing away from every channel.
+        dma = Create(channel: 1, Single | ToMemory, address: 0, count: 3, command: 0x09);
+        dma.SetRequest(1, level: true);
+        States(dma, 7).Should().Be("SI SI S0 S1 S2 S3 S4");
+
         dma = Create(channel: 0, Block | ToMemory | Decrement, address: 0x1201, count: 3, command: 0x08);
         dma.SetRequest(0, level: true);
         States(dma, 13).Should().Be("SI SI S0 S1 S2 S4 S2 S4 S1 S2 S4 S2 S4");
@@ -222,10 +227,14 @@ public class Dma8237Tests
     {
         Dma8237 dma = Create(channel: 1, Block | ToMemory | Autoinitialize, address: 0x100, count: 50);
         dma.SetRequest(1, level: true);
-        States(dma, 9);
+        States(dma, 7).Should().EndWith("S4");
         dma.SetRequest(1, level: false);
+
+        // Figure 11's pulse, from the end of S4 into S2.
         dma.ExternalEndOfProcess = true;
-        States(dma, 2).Should().Be("S4 SI");
+        States(dma, 1).Should().Be("S2");
+        dma.ExternalEndOfProcess = false;
+        States(dma, 3).Should().Be("S3 S4 SI");
         dma.EndOfProcess.Should().BeFalse();
         dma.Read(8).Should().Be(0x02);
         Word(dma, 2).Should().Be(0x100);

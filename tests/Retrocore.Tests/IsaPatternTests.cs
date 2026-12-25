@@ -463,6 +463,12 @@ public class IsaPatternTests
         high.Encoding.OpcodeMask.Should().Be(0xF0FFu);
         set.TryDecode([0x80, 0x45], out _, out _).Should().BeFalse();
         Disassembler.TryDecode([0x80], 0x100, set, out _).Should().BeFalse();
+
+        // One byte is not enough where there are two, though the pattern takes a second byte of zero.
+        set.TryDecode([0x03], out _, out _).Should().BeFalse();
+        set.TryDecode([0x03, 0x00], out int zero, out size).Should().BeTrue();
+        Name(set, zero).Should().Be("ZERO");
+        size.Should().Be(2);
     }
 
     /// <summary>
@@ -482,6 +488,10 @@ public class IsaPatternTests
 
         result.Diagnostics.Should().BeEmpty();
         result.Sections[0].Bytes.ToArray().Should().Equal(0x01, 0xAC, 0x02, 0x34, 0x12, 0x80, 0x36, 0x01);
+
+        // The operand's first byte would make this HALT.
+        result = assembler.Assemble(new Assembler.AssemblySource("stop #$5678"), new("Mixed", origin: 0, imageSize: 3));
+        result.Diagnostics.Should().ContainSingle();
     }
 
     /// <summary>
@@ -510,6 +520,9 @@ public class IsaPatternTests
         0000_0001            RTN   Implied
         0000_0010            STOP  Immediate
         1010_vvvv            TRAP  Trap $1=v
+        0000_0010_0111_1000  HALT  Implied
+        0000_0010_0000_0000  TWO   Implied
+        0000_0011_0000_0000  ZERO  Implied
         1000_0000_0010_vvvv  LOW   Trap $1=v
         1000_0000_0011_vvvv  HIGH  Trap $1=v
         """).InstructionSets["Mixed"];

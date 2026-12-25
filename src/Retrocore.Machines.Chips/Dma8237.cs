@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Chips;
 ///   flip-flop gives, the low one first. A write reaches the base register too, from which autoinitialization reloads
 ///   the channel. Reading 8 gives the status and <c>$0D</c> the temporary register. Writing 8 sets the command, 9 one
 ///   channel's software request, <c>$0A</c> one channel's mask, <c>$0B</c> one channel's mode, <c>$0C</c> clears the
-///   flip-flop, <c>$0D</c> resets the chip, <c>$0E</c> clears all the masks and <c>$0F</c> sets all four.
+///   flip-flop, <c>$0D</c> resets the chip, <c>$0E</c> clears all the masks and <c>$0F</c> writes all four.
 ///  </para>
 ///  <para>
 ///   All this is from the data sheet in Intel's <i>Microprocessors and Peripherals Handbook</i> (1983), pages 2-88 to
@@ -77,6 +77,9 @@ public sealed class Dma8237
     private Dma8237State _next;
     private bool _isRequestSampled;
 
+    // Whether something has pulled EOP low since the service began.
+    private bool _isEnding;
+
     /// <summary>
     ///  Gets the state that the last clock ran.
     /// </summary>
@@ -98,8 +101,8 @@ public sealed class Dma8237
     public bool Ready { get; set; } = true;
 
     /// <summary>
-    ///  Gets or sets whether something other than the chip pulls EOP low, which ends the service with the transfer in
-    ///  progress.
+    ///  Gets or sets whether something other than the chip pulls EOP low. A clock of it in a transfer ends the service
+    ///  with that transfer.
     /// </summary>
     public bool ExternalEndOfProcess { get; set; }
 
@@ -138,8 +141,11 @@ public sealed class Dma8237
     /// </summary>
     /// <param name="channel">The channel, 0-3.</param>
     /// <returns>Whether the pin is high.</returns>
-    public bool Acknowledge(int channel) =>
-        (channel == AcknowledgedChannel) == ((_command & AcknowledgeActiveHigh) != 0);
+    public bool Acknowledge(int channel)
+    {
+        ThrowIfNoChannel(channel);
+        return (channel == AcknowledgedChannel) == ((_command & AcknowledgeActiveHigh) != 0);
+    }
 
     /// <summary>
     ///  Sets the level of a DREQ pin, which the command register makes active high or low.
@@ -148,8 +154,7 @@ public sealed class Dma8237
     /// <param name="level">Whether the pin is high.</param>
     public void SetRequest(int channel, bool level)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(channel);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, ChannelCount);
+        ThrowIfNoChannel(channel);
         int bit = 1 << channel;
         _requestPins = level ? _requestPins | bit : _requestPins & ~bit;
     }
@@ -170,6 +175,7 @@ public sealed class Dma8237
         _next = Dma8237State.SI;
         State = Dma8237State.SI;
         _isRequestSampled = false;
+        _isEnding = false;
         HoldRequest = false;
         EndOfProcess = false;
         Transfer = Dma8237Transfer.None;
@@ -275,6 +281,7 @@ public sealed class Dma8237
     {
         State = _next;
         EndOfProcess = false;
+        _isEnding |= ExternalEndOfProcess && AddressEnable;
         switch (State)
         {
             case Dma8237State.SI:
@@ -296,7 +303,7 @@ public sealed class Dma8237
                 // Later transfers of a service come here without S1.
                 Begin(TransferOf(_channel), _channel);
                 AcknowledgedChannel = _channel;
-                _next = (_command & Compressed) == 0 ? Dma8237State.S3 : ReadyOr(Dma8237State.S4);
+                _next = IsCompressed ? ReadyOr(Dma8237State.S4) : Dma8237State.S3;
                 break;
             case Dma8237State.S3:
                 _next = ReadyOr(Dma8237State.S4);
@@ -347,6 +354,9 @@ public sealed class Dma8237
         }
     }
 
+    // The bit means nothing while memory-to-memory transfers are enabled.
+    private bool IsCompressed => (_command & (Compressed | MemoryToMemory)) == Compressed;
+
     private int ActivePins => (_command & RequestActiveLow) == 0 ? _requestPins : ~_requestPins & 0x0F;
 
     // The channels to serve: a pin's request that isn't masked, or the program's to a channel in block mode.
@@ -371,6 +381,8 @@ public sealed class Dma8237
     {
         1 => Dma8237Transfer.DeviceToMemory,
         2 => Dma8237Transfer.MemoryToDevice,
+
+        // 0 is verify. 3 is illegal, and what the chip does with it is not in the data sheet.
         _ => Dma8237Transfer.Verify
     };
 
@@ -454,7 +466,7 @@ public sealed class Dma8237
     {
         EndOfProcess = _count[channel] == 0;
         _count[channel]--;
-        return EndOfProcess || ExternalEndOfProcess;
+        return EndOfProcess || _isEnding;
     }
 
     private void End(int channel)
@@ -478,11 +490,18 @@ public sealed class Dma8237
     {
         if (State != Dma8237State.S0) { _first = (_channel + 1) % ChannelCount; }
         HoldRequest = false;
+        _isEnding = false;
         _next = Dma8237State.SI;
     }
 
     private void SetByte(ref ushort word, byte value) =>
         word = (ushort)(_highByte ? (word & 0x00FF) | (value << 8) : (word & 0xFF00) | value);
+
+    private static void ThrowIfNoChannel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, ChannelCount);
+    }
 
     private static int WithBit(int bits, int index, bool value) => value ? bits | (1 << index) : bits & ~(1 << index);
 }

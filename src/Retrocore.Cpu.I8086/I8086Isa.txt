@@ -7,8 +7,8 @@
 # second byte of those it selects the instruction for).
 #
 # Opcodes are bit patterns, most significant bit first: 8 bits for an instruction whose opcode is one byte, and 16 for
-# one whose second byte, mod reg r/m, holds operands or selects the instruction. In that byte M is mod, m is r/m, and R
-# is reg where it holds a register. Operands are read by I8086ExtensionCodec, whose classes say what a field is: a
+# one whose second byte holds operands or selects the instruction. Except for AAM and AAD, that byte is mod reg r/m, where
+# M is mod, m is r/m, and R is reg when it holds a register. Operands are read by I8086ExtensionCodec, whose classes say what a field is: a
 # register, an r/m operand and its displacement, an immediate, a jump's target or a far pointer.
 #
 # Native syntax writes memory operands in brackets, as [BX+SI+$12], [BP-$04] and [$1234], and numbers with $. An
@@ -39,7 +39,7 @@ flag A auxiliary "Set when an operation carries out of or borrows into a byte's 
 flag P parity "Set when a result's low byte has an even number of 1 bits."
 flag C carry "Set when an add carries out of the top bit, a subtract or compare borrows, or a shift moves a 1 out."
 
-# Intel's other names for the same opcodes (Table 4-12).
+# Intel's other names for the same opcodes (Tables 4-12 and 4-13).
 alias JC=JB JNAE=JB JNC=JAE JNB=JAE JZ=JE JNZ=JNE JNA=JBE JNBE=JA JPE=JP JPO=JNP JNGE=JL JNL=JGE JNG=JLE JNLE=JG
 alias LOOPZ=LOOPE LOOPNZ=LOOPNE SAL=SHL REPE=REP REPZ=REP REPNZ=REPNE
 

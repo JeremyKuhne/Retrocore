@@ -117,6 +117,15 @@ internal static class Codicon
             + "M8.5,7.5 H14.5 A1,1 0 0 1 15.5,8.5 V12.5 A1,1 0 0 1 14.5,13.5 H8.5 A1,1 0 0 1 7.5,12.5 V8.5 A1,1 0 0 1 8.5,7.5 Z "
             + "M9.75,15.5 H13.25",
 
+        // A dot matrix printer: the case with its light and the platen's knob, and the paper in it with its holes and two lines.
+        ["printer"] = "M1.5,10.5 H13.5 A1,1 0 0 1 14.5,11.5 V13.5 A1,1 0 0 1 13.5,14.5 H1.5 A1,1 0 0 1 0.5,13.5 V11.5 A1,1 0 0 1 1.5,10.5 Z "
+            + "M2.5,10.5 V1.5 H12.5 V10.5 M4.25,3.5 h0.01 M4.25,6 h0.01 M4.25,8.5 h0.01 "
+            + "M10.75,3.5 h0.01 M10.75,6 h0.01 M10.75,8.5 h0.01 M6.25,4 H8.75 M6.25,6 H8.75 M11.5,12.5 H12 M15.5,11.5 V13.5",
+
+        // Fanfold paper: a sheet with its holes and two lines, and the edges of two more, a little to the left and right.
+        ["printer-paper"] = "M2.5,1.5 H13.5 V10.5 H2.5 Z M4.5,3.5 h0.01 M4.5,6 h0.01 M4.5,8.5 h0.01 "
+            + "M11.5,3.5 h0.01 M11.5,6 h0.01 M11.5,8.5 h0.01 M6.5,4 H9.5 M6.5,6 H9.5 M2.25,12.5 H13.25 M2.75,14.5 H13.75",
+
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "
             + "M4,6.5 H5.5 M7.25,6.5 H8.75 M10.5,6.5 H12 M4.5,9.5 H11.5",

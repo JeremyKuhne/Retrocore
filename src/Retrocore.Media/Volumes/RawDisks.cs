@@ -99,8 +99,14 @@ internal static class RawDisks
             case "A2R" or ScpImage.Name or KryoFluxImage.Name:
                 (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format);
                 if (diskII is not null) { return Woz(format, diskII, save: null); }
-                return disk35 is not null
-                    ? Recorded(format, disk35, save: null)
+                if (disk35 is not null) { return Recorded(format, disk35, save: null); }
+                if (CommodoreFlux.Read(image, format) is { } commodore)
+                {
+                    return Gcr(format, GcrSectors.Read(commodore), image: null);
+                }
+
+                return AtariFlux.Read(image, format) is { Tracks: { } atari }
+                    ? Floppy(format, atari, make: null)
                     : Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
 
             case StxFormat.Name:

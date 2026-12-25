@@ -25,15 +25,15 @@ public class CommodoreFloppyDriveTests
     {
         CommodoreFloppyDrive pet4040 = new(8, 0, "4040");
         CommodoreFloppyDrive pet2040 = new(8, 1, "2040");
-        pet4040.Info.Formats.Should().Equal("d64", "d67", "g64");
-        pet2040.Info.Formats.Should().Equal("d64", "d67", "g64");
+        pet4040.Info.Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
+        pet2040.Info.Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
         pet4040.Info.SaveFormats.Should().Equal("g64", "d64");
         pet2040.Info.SaveFormats.Should().Equal("g64", "d67");
 
         foreach (string model in (string[])["1540", "1541"])
         {
             Cbm1541 serial = new(new Cbm1541Roms(new byte[8192], new byte[8192], model), new SerialBus());
-            serial.Drive.Info.Formats.Should().Equal("d64", "g64", "nib", "nbz");
+            serial.Drive.Info.Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
             serial.Drive.Info.SaveFormats.Should().Equal("g64", "d64");
         }
     }

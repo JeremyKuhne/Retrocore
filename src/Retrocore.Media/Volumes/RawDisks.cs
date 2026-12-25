@@ -41,7 +41,7 @@ internal static class RawDisks
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
             case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
-                return Recorded(format, image);
+                return Recorded(format, RecordedDisk35.Load(image, writable: true), (before, changed, _) => RecordedSectors35.Replace(image, before, changed));
             case "WOZ":
                 return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
             case NibImage.Name:
@@ -97,7 +97,12 @@ internal static class RawDisks
             case "TD0":
                 return Floppy(format, TelediskFormat.Read(image), make: null);
             case "A2R" or ScpImage.Name or KryoFluxImage.Name:
-                return Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
+                (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format);
+                if (diskII is not null) { return Woz(format, diskII, save: null); }
+                return disk35 is not null
+                    ? Recorded(format, disk35, save: null)
+                    : Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
+
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);
             case IpfFormat.Name:
@@ -292,9 +297,8 @@ internal static class RawDisks
     }
 
     // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
-    private static RawDisk Recorded(string format, byte[] image)
+    private static RawDisk Recorded(string format, RecordedDisk35 disk, Func<byte[], byte[], int, byte[]>? save)
     {
-        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
         RecordedSectors35 read = RecordedSectors35.Read(disk);
         return Flat(
             format,
@@ -307,7 +311,7 @@ internal static class RawDisks
             let number = place.Sector + (disk.IsMfm ? 1 : 0)
             let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
             select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
-            (before, changed, _) => RecordedSectors35.Replace(image, before, changed),
+            save,
             full: read.Data.Length);
     }
 

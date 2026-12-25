@@ -66,7 +66,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
             Description = description,
             FloppySize = FloppySize.Inch35,
             Controller = drives.Controller,
-            Formats = s_formats,
+            Formats = [.. s_formats, "a2r", "scp", "raw"],
             SaveFormats = s_formats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject

@@ -70,6 +70,20 @@ public static class SectorDiskReader
     /// <returns>The image, its track count, and its losses.</returns>
     public static SectorImage DecodeThirteenSector(WozDisk disk) => DecodeTracks(disk, proDosOrder: false, sectors: 13);
 
+    /// <summary>
+    ///  Counts the sectors that read from a track, of the 16 or the 13 it can have.
+    /// </summary>
+    /// <param name="bits">The track.</param>
+    /// <param name="track">Its number, which its sectors have to give.</param>
+    /// <returns>The sectors.</returns>
+    internal static int Count(DiskTrack bits, int track)
+    {
+        byte[] sectors = new byte[16 * SectorSize];
+        int sixteen = ReadTrack(bits, track, sectors, proDosOrder: false, [], [], [], []);
+        int thirteen = sixteen != 0 ? 0 : ReadTrack(bits, track, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], []);
+        return BitOperations.PopCount((uint)(sixteen | thirteen));
+    }
+
     private static SectorImage DecodeTracks(WozDisk disk, bool proDosOrder, int sectors)
     {
         ArgumentNullException.ThrowIfNull(disk);

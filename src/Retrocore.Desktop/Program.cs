@@ -141,11 +141,6 @@ internal static class Program
         }
 
         if (scaling is { } pictureScaling) { settings.Scaling = pictureScaling; }
-        if (scanLines)
-        {
-            settings.ScanLines.Add(MachineCatalog.Kind(configuration["machine"]?.GetValue<string>() ?? "apple2"));
-        }
-
         if (!trial) { FileAssociation.RegisterPublished(); }
 
         // The media history's settings are the ones the hosts share, in settings.json, which owns them.
@@ -163,6 +158,9 @@ internal static class Program
             : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
 
         if (speed is { } times) { session.Host.Speed = times; }
+
+        // For the machine shown as the app starts, which is not one a game's file starts once the window opens.
+        if (scanLines) { settings.ScanLines.Add(session.Host.KeyMapName); }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
         PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;

@@ -16,7 +16,8 @@ internal sealed class PictureScalerAxis
 
     /// <summary>
     ///  How much narrower than a pixel the edge between two enlarged dots is: the wider dot's share grows by this from
-    ///  even. An edge is crisper for it, and a dot at most a quarter of a pixel wider or narrower than its neighbor.
+    ///  even. An edge is crisper for it, and moves by at most a quarter of a pixel, so a dot is at most half a pixel wider
+    ///  or narrower than an even one.
     /// </summary>
     internal const int EdgeSharpness = 2;
 
@@ -25,10 +26,12 @@ internal sealed class PictureScalerAxis
     /// </summary>
     /// <param name="source">The dots along the axis.</param>
     /// <param name="target">The pixels they are scaled to.</param>
-    internal PictureScalerAxis(int source, int target)
+    /// <param name="enlarged">Whether to narrow the edges between dots, for a picture enlarged both ways.</param>
+    internal PictureScalerAxis(int source, int target, bool enlarged)
     {
         Source = source;
         Target = target;
+        Enlarged = enlarged;
         Spans = new (int, int, int)[target];
         List<uint> weights = [];
         for (int pixel = 0; pixel < target; pixel++)
@@ -44,7 +47,7 @@ internal sealed class PictureScalerAxis
             {
                 long covered = Math.Min(to, (long)(dot + 1) * target) - Math.Max(from, (long)dot * target);
                 uint weight = (uint)((covered << WeightBits) / source);
-                if (target >= source)
+                if (enlarged)
                 {
                     const int even = 1 << (WeightBits - 1);
                     weight = (uint)Math.Clamp((((int)weight - even) * EdgeSharpness) + even, 0, 1 << WeightBits);
@@ -69,6 +72,11 @@ internal sealed class PictureScalerAxis
     ///  Gets the pixels they are scaled to.
     /// </summary>
     internal int Target { get; }
+
+    /// <summary>
+    ///  Gets whether the edges between dots are narrowed.
+    /// </summary>
+    internal bool Enlarged { get; }
 
     /// <summary>
     ///  Gets each pixel's first dot, how many it takes from, and where their weights start in <see cref="Weights"/>.

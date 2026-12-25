@@ -147,12 +147,12 @@ closing or dragging it never moves or resizes the machine's picture.
   UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
   accommodate that size, Sharp clips rather than using fractional scaling. **Authentic** is the shape a monitor of
   the machine's time gave the picture, as large as fits with each scan line a whole number of screen pixels tall, once
-  there is room for two, and every dot the same size to within part of a pixel. The shape comes from the dot clock
+  there is room for two, and dots even to within half a pixel. The shape comes from the dot clock
   (`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as wide as tall on an NTSC
   64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's shape. A shader draws it
   (`PictureDrawing`), or the CPU where Skia does not take the shader (`PictureScaler`). The choice is kept in the
   settings, and `--scale` sets it.
-  **Effect** in the same panel draws the picture's scan lines, at any scale (`PictureShaders`): the scale's own picture
+  **Effect** in the same panel draws the picture's scan lines, with any of the three (`PictureShaders`): the scale's own picture
   darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are brightened
   by what the dark takes, as far as their color has room, so only bright colors look dimmer: white keeps about 89% of
   its light. Two bright colors within about 12% of each other's light can so change places. It is off unless chosen,

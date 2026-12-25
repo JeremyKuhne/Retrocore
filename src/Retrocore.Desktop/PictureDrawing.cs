@@ -11,8 +11,8 @@ using SkiaSharp;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Draws a frame on the GPU as <see cref="PictureScaler"/> scales it: every dot the same size, a pixel that dots share
-///  mixing their light by how much of it each covers.
+///  Draws a frame on the GPU as <see cref="PictureScaler"/> scales it, or with each pixel one dot, and with or without scan
+///  lines.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -63,6 +63,23 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// </summary>
     internal static bool Available => !s_unavailable;
 
+    /// <summary>
+    ///  Gets whether a frame can be drawn at a size: not one with more dots to a pixel than the shaders take.
+    /// </summary>
+    /// <param name="frame">The frame's size.</param>
+    /// <param name="size">The picture's size.</param>
+    /// <returns>True when it can.</returns>
+    internal static bool Takes(PixelSize frame, PixelSize size) =>
+        frame.Width <= (long)size.Width * PictureShaders.MostReduction && frame.Height <= (long)size.Height * PictureShaders.MostReduction;
+
+    /// <summary>
+    ///  Gets whether scan lines can be shown at a size: ones less than two pixels apart can't be told from each other.
+    /// </summary>
+    /// <param name="lines">The scan lines.</param>
+    /// <param name="size">The picture's size.</param>
+    /// <returns>True when they can.</returns>
+    internal static bool ShowsLines(int lines, PixelSize size) => lines > 0 && size.Height >= 2 * lines;
+
     /// <inheritdoc/>
     public Rect Bounds { get; }
 
@@ -97,8 +114,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <returns>False when Skia does not take the shader.</returns>
     internal static bool Draw(SKCanvas canvas, SKImage image, PixelSize size, double opacity, int lines = 0, bool hard = false)
     {
-        // Lines less than two pixels apart can't be told from each other.
-        bool scanned = lines > 0 && size.Height >= 2 * lines;
+        bool scanned = ShowsLines(lines, size);
         bool enlarged = hard || (size.Width >= image.Width && size.Height >= image.Height);
         Lazy<SKRuntimeEffect?> compiled = scanned
             ? (enlarged ? s_enlargedLines : s_reducedLines)

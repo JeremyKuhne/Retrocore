@@ -150,6 +150,8 @@ public sealed class DesktopPictureScalingTests
     [DataRow(101, 113)]
     [DataRow(53, 97)]
     [DataRow(17, 11)]
+    [DataRow(30, 37)]
+    [DataRow(10, 6)]
     public void TheShaderMatchesTheScaler(int width, int height)
     {
         const int across = 40;
@@ -229,7 +231,7 @@ public sealed class DesktopPictureScalingTests
                     double after = LightOf(with.GetPixelColor(x, y).Green);
                     double share = after / before;
                     SKColor color = without.GetPixelColor(x, y);
-                    brightest = LightOf(Math.Max(color.Red, Math.Max(color.Green, color.Blue)));
+                    brightest = Math.Max(brightest, LightOf(Math.Max(color.Red, Math.Max(color.Green, color.Blue))));
                     sum += share;
                     most = Math.Max(most, share);
                     least = Math.Min(least, share);
@@ -271,6 +273,35 @@ public sealed class DesktopPictureScalingTests
         before.Should().BeGreaterThan(250);
     }
 
+    /// <summary>
+    ///  Pictures drawn on liquid crystals have no scan lines: the Model 100's, and the STacy's on its own panel.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="model">Its model.</param>
+    /// <param name="height">The frame's rows.</param>
+    /// <param name="beam">Whether a beam draws it.</param>
+    [TestMethod]
+    [DataRow("trs80-model100", null, 64, false)]
+    [DataRow("atarist", "stacy", 400, false)]
+    [DataRow("atarist", "stacy", 552, true)]
+    [DataRow("atarist", "st", 400, true)]
+    [DataRow("c64", null, 235, true)]
+    public void LiquidCrystalsHaveNoBeam(string machine, string? model, int height, bool beam) =>
+        PictureShape.HasBeam(machine, model, height).Should().Be(beam);
+
+    /// <summary>
+    ///  The shaders take a frame up to four times the picture's size, and lines two pixels apart or more.
+    /// </summary>
+    [TestMethod]
+    public void VerySmallPicturesAreLeftToTheScaler()
+    {
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 100)).Should().BeTrue();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 99)).Should().BeFalse();
+        PictureDrawing.ShowsLines(200, new PixelSize(640, 400)).Should().BeTrue();
+        PictureDrawing.ShowsLines(200, new PixelSize(640, 399)).Should().BeFalse();
+        PictureDrawing.ShowsLines(0, new PixelSize(640, 400)).Should().BeFalse();
+    }
+
     // sRGB's transfer function (IEC 61966-2-1).
     private static double LightOf(byte value)
     {
@@ -297,8 +328,7 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  The scaling and the machines with scan lines are kept, and a scaling a trial build kept by another name reads as
-    ///  Sharp.
+    ///  The scaling and the machines with scan lines are kept, and a scaling by an unknown name reads as Sharp.
     /// </summary>
     [TestMethod]
     public void ThePictureIsKept()

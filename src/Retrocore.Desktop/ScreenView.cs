@@ -16,7 +16,8 @@ using Retrocore.Machines.Commodore;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
+///  The machine's screen: draws its latest frame on each of the display's frames, scaled as <see cref="Scaling"/>
+///  says and with its scan lines where <see cref="ScanLineMachines"/> has it, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
 ///  over the picture as the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse (the Alto's middle and
@@ -38,7 +39,7 @@ internal sealed class ScreenView : Control
     private MachineHost _host;
     private WriteableBitmap? _bitmap;
 
-    // The frame as Authentic's drawing has it, null once the machine's has changed.
+    // The frame as the shaders' drawing has it, null once the machine's has changed.
     private PictureFrame? _frame;
     private readonly Action _drawingFailed;
 
@@ -133,9 +134,22 @@ internal sealed class ScreenView : Control
     /// </summary>
     internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
 
-    // Whether the picture shows its scan lines now.
-    private bool ShowsScanLines =>
-        PictureDrawing.Available && PictureShape.HasBeam(_host.KeyMapName) && ScanLineMachines.Contains(_host.KeyMapName);
+    /// <summary>
+    ///  Gets whether the machine's picture is drawn by a beam, and so has scan lines to show.
+    /// </summary>
+    internal bool HasBeam => PictureShape.HasBeam(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
+
+    // The scan lines to show with a picture of a size, or 0 to show none.
+    private int ScanLines(PixelSize frame, PixelSize size)
+    {
+        if (!PictureDrawing.Available || !HasBeam || !ScanLineMachines.Contains(_host.KeyMapName)) { return 0; }
+        int lines = PictureShape.Lines(_host.KeyMapName, frame.Height);
+        return PictureDrawing.ShowsLines(lines, size) ? lines : 0;
+    }
+
+    // Whether a shader draws the picture at a size.
+    private bool Shaded(PixelSize frame, PixelSize size, int lines) =>
+        (lines != 0 || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size);
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
@@ -231,8 +245,8 @@ internal sealed class ScreenView : Control
         _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);
 
-        // A frame that repeats the last is drawn too: the low-latency swap chain keeps the display's pace only while
-        // it is drawn to.
+        // A new frame with the same pixels as the last is drawn too: the low-latency swap chain keeps the display's pace
+        // only while it is drawn to.
         if (_frameSeen != seen) { InvalidateVisual(); }
         _topLevel?.RequestAnimationFrame(_onFrame);
     }
@@ -305,13 +319,14 @@ internal sealed class ScreenView : Control
 
     private void DrawPicture(DrawingContext context, WriteableBitmap bitmap, Rect destination)
     {
-        if (ShowsScanLines || (Scaling == PictureScaling.Authentic && PictureDrawing.Available))
+        PixelSize size = InPixels(destination);
+        int lines = ScanLines(bitmap.PixelSize, size);
+        if (Shaded(bitmap.PixelSize, size, lines))
         {
             // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines are too.
             double device = Device;
-            PixelSize size = InPixels(destination);
             Point corner = new(Math.Floor(destination.X * device) / device, Math.Floor(destination.Y * device) / device);
-            DrawFrame(context, bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size);
+            context.Custom(Shade(bitmap, new Rect(corner, new Size(size.Width / device, size.Height / device)), size, lines));
             return;
         }
 
@@ -319,7 +334,7 @@ internal sealed class ScreenView : Control
         context.DrawImage(picture, new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height), destination);
     }
 
-    private void DrawFrame(DrawingContext context, WriteableBitmap bitmap, Rect destination, PixelSize size)
+    private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines)
     {
         if (_frame is null)
         {
@@ -327,8 +342,7 @@ internal sealed class ScreenView : Control
             _frame = new PictureFrame(buffer);
         }
 
-        int lines = ShowsScanLines ? PictureShape.Lines(_host.KeyMapName, bitmap.PixelSize.Height) : 0;
-        context.Custom(new PictureDrawing(_frame, destination, size, lines, hard: Scaling != PictureScaling.Authentic, _drawingFailed));
+        return new PictureDrawing(_frame, destination, size, lines, hard: Scaling != PictureScaling.Authentic, _drawingFailed);
     }
 
     private PixelSize InPixels(Rect picture) => new(
@@ -405,9 +419,12 @@ internal sealed class ScreenView : Control
         PixelSize size = InPixels(PictureRect(bitmap));
         RenderTargetBitmap picture = new(size);
         using DrawingContext context = picture.CreateDrawingContext();
-        if (ShowsScanLines)
+        int lines = ScanLines(bitmap.PixelSize, size);
+        if (lines != 0 && Shaded(bitmap.PixelSize, size, lines))
         {
-            DrawFrame(context, bitmap, new Rect(0, 0, size.Width, size.Height), size);
+            // A bitmap's context draws at once and, unlike the window's, leaves the drawing to its maker to dispose.
+            using PictureDrawing drawing = Shade(bitmap, new Rect(0, 0, size.Width, size.Height), size, lines);
+            context.Custom(drawing);
             return picture;
         }
 

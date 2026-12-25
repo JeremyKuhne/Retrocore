@@ -8,13 +8,14 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Scales a picture to any size with every dot the same size: a pixel that dots share takes from each by how much of
-///  the pixel it covers.
+///  Scales a picture to any size with every dot close to the same size: a pixel that dots share takes from each, by how
+///  much of the pixel it covers in a picture made smaller, and more from the one that covers most in one enlarged.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Dots stay solid inside, with an edge at most a pixel wide between them. The shares are mixed as light rather than
-///   as sRGB values, so a thin line keeps its brightness wherever it falls between pixels.
+///   Dots stay solid inside, with an edge less than a pixel wide between them where they are enlarged
+///   (<see cref="PictureScalerAxis.EdgeSharpness"/>). The shares are mixed as light rather than as sRGB values, as the eye
+///   mixes them.
 ///  </para>
 /// </remarks>
 internal sealed class PictureScaler
@@ -25,8 +26,8 @@ internal sealed class PictureScaler
     private static readonly ImmutableArray<ushort> s_light = [.. Enumerable.Range(0, 256).Select(value => (ushort)Math.Round(Light(value / 255.0) * ushort.MaxValue))];
     private static readonly ImmutableArray<byte> s_value = [.. Enumerable.Range(0, ushort.MaxValue + 1).Select(light => (byte)Math.Round(Value(light / (double)ushort.MaxValue) * 255))];
 
-    private PictureScalerAxis _across = new(1, 1);
-    private PictureScalerAxis _down = new(1, 1);
+    private PictureScalerAxis _across = new(1, 1, enlarged: true);
+    private PictureScalerAxis _down = new(1, 1, enlarged: true);
     private ushort[] _row = [];
     private uint[] _rowPixels = [];
 
@@ -43,8 +44,17 @@ internal sealed class PictureScaler
     /// <param name="targetStride">The pixels from one of the target's rows to the next.</param>
     internal void Scale(ReadOnlySpan<uint> source, int width, int height, int stride, Span<uint> target, int targetWidth, int targetHeight, int targetStride)
     {
-        if (_across.Source != width || _across.Target != targetWidth) { _across = new(width, targetWidth); }
-        if (_down.Source != height || _down.Target != targetHeight) { _down = new(height, targetHeight); }
+        bool enlarged = targetWidth >= width && targetHeight >= height;
+        if (_across.Source != width || _across.Target != targetWidth || _across.Enlarged != enlarged)
+        {
+            _across = new(width, targetWidth, enlarged);
+        }
+
+        if (_down.Source != height || _down.Target != targetHeight || _down.Enlarged != enlarged)
+        {
+            _down = new(height, targetHeight, enlarged);
+        }
+
         if (_rowPixels.Length != width)
         {
             _rowPixels = new uint[width];

@@ -22,8 +22,13 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal static class PictureShaders
 {
-    // The most dots a pixel of a picture made smaller takes from each way.
-    private const int MostDots = 5;
+    /// <summary>
+    ///  The most dots to a pixel, each way, that a picture made smaller can have.
+    /// </summary>
+    internal const int MostReduction = 4;
+
+    // The most dots a pixel takes from each way: those it holds, and one more where it starts inside one.
+    private const int MostDots = MostReduction + 1;
 
     // sRGB's transfer function and its inverse (IEC 61966-2-1).
     private const string Light = """

@@ -163,6 +163,23 @@ internal sealed class DesktopSettings
     internal HashSet<string> ScanLines { get; } = [];
 
     /// <summary>
+    ///  Gets the masks of the machines, by key map name, whose pictures show one.
+    /// </summary>
+    internal Dictionary<string, PictureMask> Masks { get; } = [];
+
+    /// <summary>
+    ///  Reads a mask's name, as the settings and the command line have it.
+    /// </summary>
+    /// <param name="name">The name: <c>grille</c> or <c>shadow</c>.</param>
+    /// <returns>The mask, or null for another name.</returns>
+    internal static PictureMask? ReadMask(string? name) => name switch
+    {
+        "grille" => PictureMask.Grille,
+        "shadow" => PictureMask.Shadow,
+        _ => null
+    };
+
+    /// <summary>
     ///  Gets how the pictures of machines, by key map name, linger; a machine without one has none.
     /// </summary>
     internal Dictionary<string, PicturePersistence> Persistence { get; } = [];
@@ -214,6 +231,7 @@ internal sealed class DesktopSettings
         bool controllers = true;
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
+        Dictionary<string, PictureMask> masks = [];
         Dictionary<string, PicturePersistence> persistence = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
@@ -250,6 +268,17 @@ internal sealed class DesktopSettings
             if (desktop["scanLines"] is JsonArray machines)
             {
                 scanLines = [.. machines.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
+            }
+
+            if (desktop["masks"] is JsonObject masked)
+            {
+                foreach ((string machine, JsonNode? node) in masked)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out string? maskName) && ReadMask(maskName) is { } mask)
+                    {
+                        masks[machine] = mask;
+                    }
+                }
             }
 
             if (desktop["persistence"] is JsonObject lingering)
@@ -294,7 +323,9 @@ internal sealed class DesktopSettings
         };
 
         settings.ScanLines.UnionWith(scanLines);
+        foreach ((string machine, PictureMask mask) in masks) { settings.Masks[machine] = mask; }
         foreach ((string name, PicturePersistence lingers) in persistence) { settings.Persistence[name] = lingers; }
+
         return settings;
     }
 
@@ -341,6 +372,17 @@ internal sealed class DesktopSettings
             if (ScanLines.Count != 0)
             {
                 desktop["scanLines"] = new JsonArray([.. ScanLines.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
+            }
+
+            if (Masks.Count != 0)
+            {
+                JsonObject masks = [];
+                foreach ((string machine, PictureMask mask) in Masks.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+                {
+                    masks[machine] = mask == PictureMask.Grille ? "grille" : "shadow";
+                }
+
+                desktop["masks"] = masks;
             }
 
             if (Persistence.Count != 0)

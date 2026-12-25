@@ -175,7 +175,8 @@ internal sealed class MainWindow : Window
         {
             Scaling = settings.Scaling,
             ScanLineMachines = settings.ScanLines,
-            Persistence = settings.Persistence
+            Masks = settings.Masks,
+            Persistence = settings.Persistence,
         };
 
         Width = 1280;

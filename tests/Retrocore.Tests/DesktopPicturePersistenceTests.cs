@@ -258,6 +258,33 @@ public sealed class DesktopPicturePersistenceTests
         }
     }
 
+    /// <summary>
+    ///  A picture that lingers says whether its monitor shows color, which the mask is drawn by, as one that doesn't.
+    /// </summary>
+    /// <param name="screen">The monitor.</param>
+    /// <param name="color">Whether it shows color.</param>
+    [TestMethod]
+    [DataRow("color", true)]
+    [DataRow("green", false)]
+    public void ALingeringPictureKeepsItsMonitor(string screen, bool color)
+    {
+        using MachineHost host = new(new() { ["machine"] = "apple2", ["model"] = "iiplus", ["screen"] = screen });
+        host.Persistence = PicturePersistence.Long;
+        host.Start();
+        Next(host, 0, []);
+        host.ShowsColor.Should().Be(color);
+
+        host.Screen = color ? "green" : "color";
+        HashSet<uint> borders = [];
+        long seen = 0;
+        for (int picture = 0; picture < 100 && host.ShowsColor == color; picture++)
+        {
+            seen = Next(host, seen, borders);
+        }
+
+        host.ShowsColor.Should().Be(!color);
+    }
+
     // Collects the border's colors from pictures until they are as wanted.
     private static void Borders(MachineHost host, Func<HashSet<uint>, bool> until, string because)
     {

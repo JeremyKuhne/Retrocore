@@ -381,6 +381,20 @@ internal sealed class MachineControls : StackPanel
             };
 
             panel.Children.Add(Row("Effect", effect, "Scanlines darkens the gaps between lines, as a period screen shows them. Kept for each kind of machine."));
+            if (host.Screens.Any(MachineHost.IsColor))
+            {
+                ComboBox mask = Options.Choice(["None", "Aperture grille", "Shadow mask"], (int)_settings.Masks.GetValueOrDefault(machine));
+                mask.SelectionChanged += (_, _) =>
+                {
+                    if (mask.SelectedIndex > 0) { _settings.Masks[machine] = (PictureMask)mask.SelectedIndex; }
+                    else { _settings.Masks.Remove(machine); }
+
+                    _settings.Save();
+                    _window.Screen.InvalidateVisual();
+                };
+
+                panel.Children.Add(Row("Mask", mask, "The red, green and blue phosphors of a color screen: stripes for an aperture grille, or dots for a shadow mask. Shown on a color screen, once the picture is large enough. Kept for each kind of machine."));
+            }
 
             ComboBox persistence = Options.Choice(["None", "Steady", "Short", "Long"], (int)_settings.Persistence.GetValueOrDefault(machine));
             persistence.SelectionChanged += (_, _) =>

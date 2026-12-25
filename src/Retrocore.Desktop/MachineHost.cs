@@ -85,6 +85,7 @@ internal sealed class MachineHost : DisposableBase
     private int _frameWidth;
     private int _frameHeight;
     private long _frameNumber;
+    private volatile bool _frameColor;
 
     // How the picture lingers, as the window asks; the frames it is made of, used only by the run thread; and the
     // machine tick the next one is taken at.
@@ -467,6 +468,18 @@ internal sealed class MachineHost : DisposableBase
             _frameWanted = true;
         }
     }
+
+    /// <summary>
+    ///  Gets whether the newest frame is on a color monitor, as <see cref="TakeFrame"/> copies it: false before the first.
+    /// </summary>
+    internal bool ShowsColor => _frameColor;
+
+    /// <summary>
+    ///  Gets whether a monitor shows color, as all but the monochrome ones and the Model 100's panel do.
+    /// </summary>
+    /// <param name="screen">The monitor, one of <see cref="Screens"/>.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsColor(string screen) => screen is not ("white" or "green" or "amber" or "lcd");
 
     /// <summary>
     ///  Gets or sets how the picture lingers.
@@ -2185,6 +2198,7 @@ internal sealed class MachineHost : DisposableBase
             lock (_frameLock)
             {
                 (_frameWidth, _frameHeight) = (_afterglow.Width, _afterglow.Height);
+                _frameColor = IsColor(display.Monitor);
                 int length = _frameWidth * _frameHeight * 4;
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
@@ -2205,6 +2219,7 @@ internal sealed class MachineHost : DisposableBase
             pixels[..(width * height * 4)].CopyTo(_frame);
             _frameWidth = width;
             _frameHeight = height;
+            _frameColor = IsColor(display.Monitor);
             _frameNumber++;
         }
     }

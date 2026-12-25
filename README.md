@@ -114,9 +114,9 @@ the window; with a machine running, it asks whether to insert the file in one of
 The machine's floppy drives, or its tape drives if it has none, are icons in the activity bar: click one to insert an
 image, or drop an image on it.
 The display button in the status bar scales the picture: **Sharp** by whole pixels, **Fit** to the window, or
-**Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, and
-**Persistence** lets the picture linger as a slow phosphor's does, or only steadies what flickers, each kept for each
-kind of machine.
+**Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, the
+**Mask** row below it adds a color screen's phosphors, and **Persistence** lets the picture linger as a slow phosphor's
+does, or only steadies what flickers, each kept for each kind of machine.
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

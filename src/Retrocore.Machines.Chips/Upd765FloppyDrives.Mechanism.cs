@@ -170,7 +170,7 @@ public sealed partial class Upd765FloppyDrives
                 length += sector.DoubleDensity ? sector.Data.Length : 2 * sector.Data.Length;
             }
 
-            return length > DoubleDensityTurn ? HighDensity : 250_000 * kind.RotationsPerMinute / 300;
+            return kind.HasHighDensity && length > DoubleDensityTurn ? HighDensity : 250_000 * kind.RotationsPerMinute / 300;
         }
     }
 }

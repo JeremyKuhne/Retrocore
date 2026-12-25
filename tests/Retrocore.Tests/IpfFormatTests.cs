@@ -131,6 +131,30 @@ public class IpfFormatTests
     }
 
     /// <summary>
+    ///  A sector whose ID says 8K, longer than the track, has what a WD1772 reads, by the size code's low two bits, and what a
+    ///  µPD765 does, which goes on over the track's start.
+    /// </summary>
+    [TestMethod]
+    public void ASectorLongerThanTheTrackReadsPastItsStart()
+    {
+        byte[] id = Field(0xFE, 0, 0, 0xC1, 6);
+        byte[] data = [.. Enumerable.Range(0, 5000).Select(index => (byte)(index * 7))];
+        IpfTestBlock block = Sector(0, 0, 1) with
+        {
+            Elements = [(1, Syncs), (2, id), (3, [.. Enumerable.Repeat((byte)0x4E, 22)]), (1, Syncs), (2, [0xFB, .. data])]
+        };
+
+        FloppySector sector = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [block]))).Track(0, 0).Should().ContainSingle().Subject;
+        sector.SizeCode.Should().Be(6);
+        sector.Data.ToArray().Should().Equal(data[..512]);
+        byte[] whole = sector.LongData.ToArray();
+        whole.Length.Should().Be(8192);
+        whole[..5000].Should().Equal(data);
+        whole.AsSpan(5000).IndexOf(id).Should().BeGreaterThan(0, "the track comes around");
+        sector.LongCrcError.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A Copylock ST track's sixth sector takes 5% longer than the others.
     /// </summary>
     [TestMethod]

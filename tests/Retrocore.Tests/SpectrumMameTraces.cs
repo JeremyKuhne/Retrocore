@@ -109,7 +109,7 @@ internal static class SpectrumMameTraces
     }
 
     /// <summary>
-    ///  Makes a 48K machine or a 128 about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one. It
+    ///  Makes a 48K machine, a 128 or a +3 about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one. It
     ///  leaves the border as it is.
     /// </summary>
     /// <param name="roms">The ROM.</param>
@@ -119,7 +119,11 @@ internal static class SpectrumMameTraces
     {
         const int End = 27 + 0xC000;
         bool is128 = file.Length > End;
-        SpectrumMachine machine = Create(is128 ? SpectrumModel.Spectrum128 : SpectrumModel.Spectrum48K, roms);
+        SpectrumModel model = !is128
+            ? SpectrumModel.Spectrum48K
+            : roms.Roms.Count == 4 ? SpectrumModel.Plus3 : SpectrumModel.Spectrum128;
+
+        SpectrumMachine machine = Create(model, roms);
         for (int i = 27; i < End; i++) { machine.Bus.Write((ushort)(0x4000 + i - 27), file[i]); }
 
         ushort Word(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(offset));

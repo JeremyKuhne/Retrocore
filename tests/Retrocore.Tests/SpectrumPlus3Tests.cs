@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media.Floppy;
@@ -299,6 +301,35 @@ public class SpectrumPlus3Tests
             Type(machine, line + "\r");
             Frames(machine, 50 * seconds);
         }
+    }
+
+    /// <summary>
+    ///  The menu's Loader starts a game whose tracks are each one sector of 8K, longer than the track, as many
+    ///  copy-protected disks have, and it goes by what follows the data.
+    /// </summary>
+    [TestMethod]
+    public void ProtectedDiskStarts()
+    {
+        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus3);
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_MEDIA");
+        string? path = directory is null ? null : Path.Join(directory, "specpls3_flop", "specpls3_flop", "italia90.zip");
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive("Set RETROCORE_SPECTRUM_MEDIA to a folder with MAME's specpls3_flop list.");
+        }
+
+        using ZipArchive archive = ZipFile.OpenRead(path);
+        using Stream stream = archive.Entries[0].Open();
+        using MemoryStream bytes = new();
+        stream.CopyTo(bytes);
+        SpectrumMachine machine = new(SpectrumModel.Plus3, roms);
+        machine.Bus.Drives[0].Insert(IpfFormat.Read(bytes.ToArray()), "a", "IPF");
+        Frames(machine, 150);
+        Type(machine, "\r");
+        Frames(machine, 50 * 40);
+
+        // The screen asks "Is your telly black and white?" in the game's own letters.
+        Convert.ToHexString(SHA256.HashData(machine.Bus.Page(machine.Bus.ShownPage)[..0x1800]))[..8].Should().Be("35FCD822");
     }
 
     private static byte SenseDrive(SpectrumMachine machine, byte unit)

@@ -13,8 +13,13 @@ namespace Retrocore.Machines.Chips;
 /// <param name="IsHalfPitch">
 ///  Whether it is a 5¼-inch drive of 96 tracks to an inch, whose heads step twice for each track of a disk of 48.
 /// </param>
+/// <param name="HasHighDensity">
+///  Whether there are disks of high density for it. Without, a track is one of double density however long its sectors
+///  say they are.
+/// </param>
 public readonly record struct Upd765DriveKind(
     int LastCylinder,
     int Sides = 2,
     int RotationsPerMinute = 300,
-    bool IsHalfPitch = false);
+    bool IsHalfPitch = false,
+    bool HasHighDensity = true);

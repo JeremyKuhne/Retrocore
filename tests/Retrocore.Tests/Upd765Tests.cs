@@ -304,6 +304,56 @@ public class Upd765Tests
     }
 
     /// <summary>
+    ///  The controller goes by all of a size code's bits, so a sector whose field is said to be 8K gives what goes past the
+    ///  head for that long, with its own CRC.
+    /// </summary>
+    /// <param name="crcError">Whether the CRC is wrong.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void LongSectorsReadWhole(bool crcError)
+    {
+        byte[] whole = [.. Enumerable.Range(0, 8192).Select(index => (byte)(index * 7))];
+        FloppyDisk disk = new();
+        disk.Add(0, 0, new(track: 0, side: 0, sector: 0xC1, whole.AsSpan(0, 512), doubleDensity: true, dataAddressMark: 0xFB)
+        {
+            SizeCode = 6,
+            LongData = whole,
+            LongCrcError = crcError
+        });
+
+        Upd765FloppyDrives drives = Drives();
+        drives.Insert(0, disk);
+        byte[] memory = new byte[8192];
+        Transfer(drives, memory, 8192, 0x46, 0x00, 0, 0, 0xC1, 6, 0xC1, 0x2A, 0xFF)[..3]
+            .Should().Equal(crcError ? (byte[])[0x40, 0x20, 0x20] : [0x00, 0x00, 0x00]);
+
+        memory.Should().Equal(whole);
+    }
+
+    /// <summary>
+    ///  Where the unit select outputs choose the drive, each unit is its own, and with US1 left open units 2 and 3 are
+    ///  drives 0 and 1.
+    /// </summary>
+    [TestMethod]
+    public void UnitsSelectDrives()
+    {
+        Upd765FloppyDrives drives = Drives();
+        drives.UnitSelectMask = 1;
+        drives.IsReadyWired = true;
+        drives.Insert(1, disk: null);
+        (SenseDrive(drives, 0)[0] & 0x20).Should().Be(0x20);
+        (SenseDrive(drives, 1)[0] & 0x20).Should().Be(0x00);
+        (SenseDrive(drives, 2)[0] & 0x20).Should().Be(0x20);
+        drives.Insert(1, Disk());
+        drives.SetMotor(1, on: true);
+        Run(drives, 0x0F, 0x01, 5);
+        SenseInterrupt(drives);
+        (drives.Cylinder(0), drives.Cylinder(1)).Should().Be((0, 5));
+        drives.SelectedDrive.Should().Be(1);
+    }
+
+    /// <summary>
     ///  A sector that isn't there, a disk without address marks for the density, and a track of another cylinder each have
     ///  their own status.
     /// </summary>

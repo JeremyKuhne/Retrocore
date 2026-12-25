@@ -90,7 +90,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const int NoPage = -1;
 
     // Hitachi's 3-inch drive: one side of 40 tracks, and two more that its head reaches.
-    private static readonly Upd765DriveKind s_driveKind = new(LastCylinder: 41, Sides: 1);
+    private static readonly Upd765DriveKind s_driveKind = new(LastCylinder: 41, Sides: 1, HasHighDensity: false);
 
     // The keys that joysticks press, for left, right, down, up and fire.
     private static readonly SpectrumKey[] s_firstSinclair =

@@ -7,8 +7,8 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
-///  A track of an <see cref="IpfFormat"/> image: the cells written on it, from the index pulse on, and what a WD1772 reads
-///  of them.
+///  A track of an <see cref="IpfFormat"/> image: the cells written on it, from the index pulse on, and what a WD1772 or
+///  µPD765 reads of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -69,6 +69,10 @@ internal sealed class IpfTrack
     private const int IdLength = 6;
     private const int MarkWindow = 43 * CellsPerByte;
     private const int LeastCells = 4;
+
+    // The size code's bit that a µPD765 goes by and a WD1772 doesn't.
+    private const int LongSize = 4;
+
     private const int TurnMicroseconds = 200_000;
 
     private readonly bool[] _cells;
@@ -379,8 +383,17 @@ internal sealed class IpfTrack
             byte[] random = [];
             bool isDataGood = true;
             int? time = null;
+            byte[] whole = [];
+            bool isWholeGood = false;
             if (hasData)
             {
+                if ((id[3] & LongSize) != 0)
+                {
+                    byte[] longField = Bytes(dataStart, (128 << (id[3] & 7)) + 2);
+                    whole = longField[..^2];
+                    isWholeGood = Crc(dataMark, longField) == 0;
+                }
+
                 byte[] field = Bytes(dataStart, data.Length + 2);
                 field.AsSpan(0, data.Length).CopyTo(data);
                 byte[] mask = Mask(dataStart, field.Length);
@@ -398,6 +411,8 @@ internal sealed class IpfTrack
                 IdCrcError = !isIdGood,
                 CrcError = !isDataGood,
                 RandomBits = random,
+                LongData = whole,
+                LongCrcError = !isWholeGood,
                 ReadTime = time
             });
         }

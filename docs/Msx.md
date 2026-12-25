@@ -193,12 +193,12 @@ Keys type their characters. The others are:
 | End | SELECT |
 | Insert, Delete, Home, Tab, Esc, arrows | The same |
 | F1 to F10, or VS Code's buttons | F1 to F10 |
+| F11, or VS Code's **Caps** | CAPS LOCK, which stays on until it is pressed again |
 | Ctrl+letter | CTRL with the letter; Ctrl+L is CLS. H, I, J, K, M, R and X have the codes of BS, TAB, RETURN, HOME, RETURN, INS and SELECT, and press those keys |
 
 Each key is held for three frames and let go for three, because the BIOS scans the keyboard at every third interrupt.
-GRAPH, CODE and CAPS LOCK can't be typed yet, nor can the FS-A1WX's kana and its two keys for its built-in programs,
-Execute and Cancel. The first game controller is joystick 1 and the second joystick 2, and the display's keys can be
-either.
+GRAPH and CODE can't be typed yet; the FS-A1WX has [keys of its own](#the-msx2-1). The first game controller is joystick
+1 and the second joystick 2, and the display's keys can be either.
 
 ## The MSX2
 
@@ -243,7 +243,18 @@ processor. The programs have 16 KB of RAM of their own that the battery keeps, w
 clock's 26 digits, 16,410 bytes in all.
 
 The keyboard is Japanese. Characters are typed as they are elsewhere, and the backslash is the yen sign, which has its
-code.
+code. Its other keys are on buttons in VS Code and on these keys:
+
+| Desktop | VS Code | FS-A1WX |
+| --- | --- | --- |
+| F12 | **Kana** | かな: the keys type the kana on them, in JIS order, until it is pressed again |
+| Shift+F12 | **Romaji** | SHIFT+かな: letters spell kana, until it is pressed again |
+| Page Down | Page Down, **Execute** | 実行, Execute |
+| Page Up | Page Up, **Cancel** | 取消, Cancel |
+
+A number starts one of the menu's programs, and 1 is the word processor. It takes kana spelled in letters from the start,
+and SELECT turns that off and on. `nn` is ん: type `nihonngo`, press Space until the kanji are right, and then Execute;
+Cancel brings back the kana. It keeps the words it learns in the battery's RAM.
 
 ## The SVI-728
 

@@ -452,6 +452,10 @@ internal static class KeyMap
             [Key.F8] = 0x88,
             [Key.F9] = 0x89,
             [Key.F10] = 0x8A,
+            [Key.F11] = 0x8C,
+            [Key.F12] = 0x8D,
+            [Key.PageDown] = 0x8F,
+            [Key.PageUp] = 0x90,
             [Key.Pause] = 0x8B,
             [Key.Enter] = 13,
             [Key.Back] = 8,
@@ -520,6 +524,9 @@ internal static class KeyMap
 
             if (control is not null) { return control; }
         }
+
+        // The FS-A1WX's kana key with SHIFT, which spells kana in letters.
+        if (machine == "msx" && key == Key.F12 && modifiers == KeyModifiers.Shift) { return 0x8E; }
 
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;
     }

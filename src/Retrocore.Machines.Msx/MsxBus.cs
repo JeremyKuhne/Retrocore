@@ -76,6 +76,10 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private const byte OpenBus = 0xFF;
 
+    // Bit 6 of the sound chip's port A: whether the kana are at the places of the JIS keyboard, not in the order of the
+    // syllabary. The BIOS copies it to KANAMD. The FS-A1WX's jumper J4 ties it to 5 volts (its engine's KLS input).
+    private const byte JisArrangement = 0x40;
+
     private readonly byte[] _bios;
     private readonly byte[] _subRom;
     private readonly byte[] _ram;
@@ -528,6 +532,6 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         // Pins 6 and 7, pulled low by the port's own gates.
         closed |= (~(portB >> (selected * 2)) & 3) << 4;
-        return (byte)((~closed & 0x3F) | (Cassette.Input ? 0x80 : 0));
+        return (byte)((~closed & 0x3F) | (Keyboard.IsJapanese ? JisArrangement : 0) | (Cassette.Input ? 0x80 : 0));
     }
 }

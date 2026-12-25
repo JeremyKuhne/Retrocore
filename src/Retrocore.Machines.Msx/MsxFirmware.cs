@@ -42,7 +42,7 @@ public sealed class MsxFirmware
     private byte _control;
 
     /// <summary>
-    ///  Creates the firmware with its RAM cleared.
+    ///  Creates the firmware with its RAM all <c>$FF</c>, as before its first use.
     /// </summary>
     /// <param name="rom">The ROM, 2 MB.</param>
     /// <exception cref="ArgumentException">The ROM is not 2 MB.</exception>
@@ -54,6 +54,10 @@ public sealed class MsxFirmware
         }
 
         _rom = rom.ToArray();
+
+        // A new RAM holds anything. It must not be all zeros: the word processor takes the sum of its learned words' $13FF
+        // bytes for the check byte before them, so zeros pass for a used dictionary, and its search never ends.
+        _ram.AsSpan().Fill(0xFF);
     }
 
     /// <summary>

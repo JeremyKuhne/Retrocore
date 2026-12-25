@@ -238,6 +238,11 @@ ${frontPanelStyle}</style></head>
 <button data-code="3" title="CTRL+STOP, which breaks a BASIC program (Ctrl+C)">Break</button>
 <button data-code="24" title="SELECT (End)">Select</button>
 <button data-code="12" title="CLS, which clears the screen">Cls</button>
+<button data-code="140" title="CAPS LOCK, which stays on until it is pressed again">Caps</button>
+<span id="msx-japanese" hidden><button data-code="141" title="The kana key, which stays on until it is pressed again: keys type the kana on them">Kana</button>
+<button data-code="142" title="SHIFT and the kana key: letters spell kana, until it is pressed again">Romaji</button>
+<button data-code="143" title="Execute, of the built-in programs (Page Down)">Execute</button>
+<button data-code="144" title="Cancel, of the built-in programs (Page Up)">Cancel</button></span>
 <button data-code="129" title="F1">F1</button><button data-code="130" title="F2">F2</button>
 <button data-code="131" title="F3">F3</button><button data-code="132" title="F4">F4</button>
 <button data-code="133" title="F5">F5</button><button data-code="134" title="F6">F6</button>
@@ -921,8 +926,8 @@ const keys={
     // DEL, Insert INS, Backspace the left arrow and Home BEGIN.
     'ti99-4a':{Enter:13,Tab:129,Escape:130,Delete:131,Insert:132,Backspace:136,ArrowLeft:136,ArrowRight:137,ArrowDown:138,
         ArrowUp:139,Home:142},
-    // The MSX's are its BIOS's codes, SELECT's 24 among them, and 139 for STOP.
-    'msx':{Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:18,Home:11,End:24,Pause:139,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
+    // The MSX's are its BIOS's codes, SELECT's 24 among them, 139 for STOP, and the FS-A1WX's 143 Execute and 144 Cancel.
+    'msx':{PageDown:143,PageUp:144,Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:18,Home:11,End:24,Pause:139,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
     // The Spectrum's are its typing's, whose keys without a character start at 128: Tab EXTEND MODE, Insert GRAPHICS
     // and End CAPS LOCK; Esc is BREAK, Home EDIT, and £ the ROM's code for it.
@@ -1076,6 +1081,8 @@ function showKeys(){
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
     document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
+    // Only the FS-A1WX's keyboard is Japanese.
+    document.getElementById('msx-japanese').hidden=lastFrame?.model!=='FS-A1WX';
     const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
     // A Spectrum's interface has one joystick, two or none.
     document.getElementById('spectrum-joystick').hidden=lastFrame?.joysticks===0;

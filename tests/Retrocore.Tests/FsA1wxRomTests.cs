@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
@@ -27,6 +28,75 @@ public class FsA1wxRomTests
         Type(machine, $"cls\r'{letters}\r'{others}\r");
         string screen = Screen(machine).Replace("\n", "");
         screen.Should().Contain(letters).And.Contain(others);
+    }
+
+    /// <summary>
+    ///  The kana key makes the keys type the kana on them, where a JIS keyboard has them, and with SHIFT makes letters
+    ///  spell kana.
+    /// </summary>
+    [TestMethod]
+    public void BasicTakesKana()
+    {
+        (MsxMachine machine, _) = Basic();
+        MsxTyping typing = machine.Bus.Typing;
+        Type(machine, "cls\r'");
+        typing.Type(MsxTyping.KanaKey).Should().BeTrue();
+        Type(machine, "asdf");
+        typing.Type(MsxTyping.KanaKey).Should().BeTrue();
+        Type(machine, "/");
+        typing.Type(MsxTyping.RomanKanaKey).Should().BeTrue();
+        Type(machine, "kasikyonn");
+        typing.Type(MsxTyping.RomanKanaKey).Should().BeTrue();
+        Type(machine, "/");
+
+        // ちとしは, then かしきょん, whose ょ is a small one, in the MSX's character codes.
+        ReadOnlySpan<byte> expected = [0x27, 0xE1, 0xE4, 0x9C, 0xEA, 0x2F, 0x96, 0x9C, 0x97, 0x8E, 0xFD, 0x2F];
+        MsxMameTraces.VideoMemory(machine.Bus)[..0x4000].IndexOf(expected).Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    /// <summary>
+    ///  The word processor, first of the built-in programs, turns にほんご, spelled in letters, into 日本語, and back into
+    ///  kana with 取消; 実行 takes it into the text.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It starts with its battery RAM never used. If that were all zeros, the program would take it for a list of learned
+    ///   words and search it forever.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    public void WordProcessorWritesKanji()
+    {
+        (MsxRoms roms, MsxTc8566DiskInterface disks) = MsxMameTraces.LoadWxOrSkip();
+        MsxMachine machine = MsxMachine.CreateFsA1wx(roms, disks);
+        (machine.Bus.PanasonicPorts ?? throw new AssertFailedException()).ProgramSwitch = true;
+        machine.Run(16UL * MsxTiming.ClockHertz);
+        Type(machine, "1", seconds: 8);
+        byte[] kana = Picture(machine, "nihonngo");
+        HasKanji(machine).Should().BeFalse();
+        Picture(machine, " ").Should().NotEqual(kana);
+        HasKanji(machine).Should().BeTrue();
+        machine.Bus.Typing.Type(MsxTyping.CancelKey).Should().BeTrue();
+        Picture(machine, "").Should().Equal(kana);
+        Type(machine, " ", seconds: 2);
+        machine.Bus.Typing.Type(MsxTyping.ExecuteKey).Should().BeTrue();
+        byte[] text = Picture(machine, "");
+        text.Should().NotEqual(kana);
+        machine.Bus.Typing.Type(MsxTyping.CancelKey).Should().BeTrue();
+        Picture(machine, "").Should().Equal(text, "it is in the text, where Cancel leaves it");
+
+        // Shift JIS's 日本語, wherever the program has it.
+        static bool HasKanji(MsxMachine machine) =>
+            machine.Bus.Ram.IndexOf((ReadOnlySpan<byte>)[0x93, 0xFA, 0x96, 0x7B, 0x8C, 0xEA]) >= 0;
+
+        static byte[] Picture(MsxMachine machine, string keys)
+        {
+            Type(machine, keys, seconds: 2);
+            V9938 video = machine.Bus.V9938 ?? throw new AssertFailedException();
+            byte[] pixels = new byte[video.Width * video.Height * 4];
+            video.Render(pixels, scanned: true);
+            return pixels;
+        }
     }
 
     /// <summary>

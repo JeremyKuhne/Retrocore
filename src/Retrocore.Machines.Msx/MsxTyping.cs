@@ -36,6 +36,31 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     /// </summary>
     public const int StopKey = 0x8B;
 
+    /// <summary>
+    ///  The code of CAPS LOCK.
+    /// </summary>
+    public const int CapsKey = 0x8C;
+
+    /// <summary>
+    ///  The code of a Japanese keyboard's kana key, which locks as CAPS LOCK does: the keys then type their kana.
+    /// </summary>
+    public const int KanaKey = 0x8D;
+
+    /// <summary>
+    ///  The code of SHIFT with the kana key, after which letters spell kana in roman ones, until it is pressed again.
+    /// </summary>
+    public const int RomanKanaKey = 0x8E;
+
+    /// <summary>
+    ///  The code of the FS-A1WX's Execute key.
+    /// </summary>
+    public const int ExecuteKey = 0x8F;
+
+    /// <summary>
+    ///  The code of the FS-A1WX's Cancel key.
+    /// </summary>
+    public const int CancelKey = 0x90;
+
     private readonly Queue<(MsxKey Key, MsxKey? With)> _keys = new();
     private (MsxKey Key, MsxKey? With)? _down;
     private bool _lastReturn;
@@ -58,7 +83,7 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     ///  The character: ASCII, whose control codes are the CTRL keys, but for BS, TAB, RETURN (13 or 10) and ESC,
     ///  which have keys, 3, which is CTRL and STOP together, as breaks a BASIC program, and, as the BIOS numbers
     ///  them, 11, HOME, 18, INS, 24, SELECT, 28 to 31, the cursor keys, right, left, up and down, and 127, DEL; then
-    ///  the keys without a character, from <see cref="FirstFunctionKey"/> F1 to F10, and <see cref="StopKey"/>.
+    ///  the keys without a character, from <see cref="FirstFunctionKey"/> F1 to F10, to <see cref="CancelKey"/>.
     /// </param>
     /// <returns>
     ///  Whether the keyboard has a key for it, or it is a line feed after a return, which is part of that return.
@@ -126,6 +151,10 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
         ']' => (MsxKey.Grave, null),
         '}' => (MsxKey.Grave, MsxKey.Shift),
         '_' => (MsxKey.DeadAccent, MsxKey.Shift),
+        KanaKey => (MsxKey.Code, null),
+        RomanKanaKey => (MsxKey.Code, MsxKey.Shift),
+        ExecuteKey => (MsxKey.Execute, null),
+        CancelKey => (MsxKey.Cancel, null),
         _ => null
     };
 
@@ -148,6 +177,7 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
         >= FirstFunctionKey + 5 and < FirstFunctionKey + 10 =>
             (Function(code - FirstFunctionKey - 5), MsxKey.Shift),
         StopKey => (MsxKey.Stop, null),
+        CapsKey => (MsxKey.Caps, null),
         >= 1 and <= 26 => (Letter(code - 1), MsxKey.Control),
         ' ' => (MsxKey.Space, null),
         >= 'a' and <= 'z' => (Letter(code - 'a'), null),

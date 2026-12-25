@@ -9,16 +9,7 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
   CP/M 2.2b and Burcon's CP/M (`BIOS.ASM`, `BOOT.ASM`) were downloaded with the images. Burcon's are Mike Douglas's
   disassemblies of a memory dump, not Burcon's own source.
 - **The 88-MDS Minidisk** (5.25-inch, 16 sectors of 137 bytes on 35 tracks), and the HDBL, MDBL and DBL 3.3 PROMs.
-- **DBL and MBL in the maintained style.** Both sources predate [ConvertingSources.md](../ConvertingSources.md) and
-  don't opt in to the strict style check.
-- **A launch option to start at MBL.** `proms` fits MBL, but a launch starts at its program, at DBL's `$FF00` or at
-  `$0000`, so to load a tape the program counter is set to `$FE00` in the debugger.
-- **A drive picture.** The **Drives** view has no 8-inch drive image.
 
 ## Known gaps
 
-- **DBL's loader** runs from RAM at `$2C00`, which the PROM's source map does not cover, so stepping it shows
-  disassembly.
-- **A missing PROM source.** A launch whose `sdkRoms` folder lacks `Dbl.asm` or `Mbl.asm`, when it fits that PROM, fails
-  with a file-not-found error. Whether it should fall back to the SDK's copy is open.
 - **The 1975 source listing** of BASIC on gatesnotes.com refuses automated downloads, so it has to be fetched by hand.

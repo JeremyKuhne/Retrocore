@@ -606,6 +606,19 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The Altair's boot PROMs, DBL and MBL, pass the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void AltairDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Altair");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo("Dbl.asm", "Mbl.asm");
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The IMSAI's floppy firmware and its VIO-C's ROMs, with their modules, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]

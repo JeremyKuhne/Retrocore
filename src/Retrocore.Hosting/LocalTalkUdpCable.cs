@@ -72,7 +72,7 @@ internal sealed class LocalTalkUdpCable : UdpCable<byte[]>, ILocalTalkCable
     /// <exception cref="SocketException">The port can't be opened.</exception>
     /// <exception cref="NetworkInformationException">The computer's networks can't be listed.</exception>
     internal LocalTalkUdpCable(bool network)
-        : base(network ? NetworkPort : ComputerPort)
+        : base(network ? NetworkPort : ComputerPort, network)
     {
         _destination = new(s_group, network ? NetworkPort : ComputerPort);
         try

@@ -5,6 +5,8 @@
 using System.Security.Cryptography;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -140,5 +142,58 @@ public class Apple2gsSystemDiskTests
         machine.Bus.MegaII.Disks.Drive35(drive: 1).Insert(Disk35Disk.Load(LoadOrSkip(disk)));
         for (int i = 0; i < seconds && Picture(machine) != picture; i++) { machine.Run(seconds: 1); }
         Picture(machine).Should().Be(picture);
+    }
+
+    /// <summary>
+    ///  GS/OS starts to the same desktop from a System 6.0.1 disk whose extended files, its Finder among what they start,
+    ///  Retrocore has read, deleted and written again in the opposite order, so that their blocks are others.
+    /// </summary>
+    [TestMethod]
+    public void SystemStartsFromExtendedFilesWrittenAgain()
+    {
+        byte[] image = LoadOrSkip("system-6.0.1.2mg");
+        ProDosVolume original = Open(image);
+        List<MediaFile> extended = [];
+        Seek("");
+        extended.Should().HaveCount(5);
+        foreach (MediaFile file in extended) { image = Open(image).Delete(file.Path); }
+        extended.Reverse();
+        foreach (MediaFile file in extended)
+        {
+            MacBinaryFile whole = MacBinaryFile.From(original, file.Path) ?? throw new AssertFailedException($"{file.Path} has no forks.");
+            image = Open(image).Write(file.Path, whole.Contents, new(Locked: whole.IsLocked, Macintosh: whole.Attributes));
+        }
+
+        ProDosVolume changed = Open(image);
+        changed.KnowsEveryFile(exactly: true).Should().BeTrue();
+        foreach (MediaFile file in extended)
+        {
+            changed.Read(file.Path).Should().Equal(original.Read(file.Path));
+            Blocks(changed, file.Path).Should().NotEqual(Blocks(original, file.Path));
+        }
+
+        const string Desktop = "3A7C930D1AAE62AE175E21D6FC3FFE934E291D41708B6A9D09481BF82033EBD8";
+        Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(Apple2gsRomVersion.Rom01, ExpansionRam);
+        machine.Bus.MegaII.Disks.Drive35(drive: 1).Insert(Disk35Disk.Load(image));
+        for (int i = 0; i < 100 && Picture(machine) != Desktop; i++) { machine.Run(seconds: 1); }
+        Picture(machine).Should().Be(Desktop);
+
+        void Seek(string directory)
+        {
+            foreach (MediaFile file in original.List(directory))
+            {
+                if (file.IsDirectory) { Seek(file.Path); }
+                if (file.ResourceLength is not null) { extended.Add(file); }
+            }
+        }
+
+        static int[] Blocks(ProDosVolume volume, string path)
+        {
+            IReadOnlyList<SectorUse> sectors = volume.Map().Sectors;
+            return [.. Enumerable.Range(0, sectors.Count).Where(block => sectors[block].Files.Contains(path))];
+        }
+
+        static ProDosVolume Open(byte[] image) =>
+            (ProDosVolume)MediaRecognizer.Read(image).First(reading => reading.Volumes.Count == 1).Volumes[0];
     }
 }

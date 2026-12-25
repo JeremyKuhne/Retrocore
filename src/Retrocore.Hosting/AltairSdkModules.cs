@@ -29,37 +29,24 @@ internal static class AltairSdkModules
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Altair");
 
     /// <summary>
-    ///  Assembles the DBL PROM.
+    ///  Builds PROMs from a folder of their sources, each the folder lacks from the SDK's.
     /// </summary>
-    /// <param name="path">The source.</param>
-    /// <returns>The assembly, 256 bytes at $FF00.</returns>
-    internal static AssemblyResult AssembleDbl(string path) => Assemble(path, AltairBus.DblAddress);
-
-    /// <summary>
-    ///  Assembles the MBL PROM.
-    /// </summary>
-    /// <param name="path">The source.</param>
-    /// <returns>The assembly, 256 bytes at $FE00.</returns>
-    internal static AssemblyResult AssembleMbl(string path) => Assemble(path, AltairBus.MblAddress);
-
-    /// <summary>
-    ///  Builds PROMs from a folder of their sources.
-    /// </summary>
+    /// <param name="proms">The PROMs to build.</param>
     /// <param name="directory">The folder, or null for the SDK's.</param>
-    /// <param name="dbl">Whether to build DBL.</param>
-    /// <param name="mbl">Whether to build MBL.</param>
     /// <returns>The PROMs asked for.</returns>
-    internal static AltairRoms Build(string? directory = null, bool dbl = true, bool mbl = true)
-    {
-        string folder = directory ?? RomDirectory;
-        return new AltairRoms
-        {
-            Dbl = dbl ? AssembleDbl(Path.Join(folder, DblSource)).Sections[0].Bytes.ToArray() : null,
-            Mbl = mbl ? AssembleMbl(Path.Join(folder, MblSource)).Sections[0].Bytes.ToArray() : null
-        };
-    }
+    internal static AltairRoms Build(IEnumerable<AltairProm> proms, string? directory = null) =>
+        proms.Aggregate(
+            new AltairRoms(),
+            (roms, prom) => prom.Fit(roms, prom.Assemble(prom.SourceIn(directory)).Sections[0].Bytes.ToArray()));
 
-    private static AssemblyResult Assemble(string path, int origin)
+    /// <summary>
+    ///  Assembles a PROM's source.
+    /// </summary>
+    /// <param name="path">The source.</param>
+    /// <param name="origin">Where the PROM is.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source does not assemble.</exception>
+    internal static AssemblyResult Assemble(string path, int origin)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, AltairRoms.PromSize)

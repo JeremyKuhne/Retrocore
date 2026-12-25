@@ -19,10 +19,10 @@ public sealed partial class ConvertedSourceTests
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
     // The converted sources' modules, as the editor indexes them: the Apple II's, the Apple III's Business BASIC,
-    // the Sol-20's SOLOS, the IMSAI's floppy and video firmware, and the Kaypro II's MBASIC, whose modules not converted yet
+    // the Altair's boot PROMs, the Sol-20's SOLOS, the IMSAI's floppy and video firmware, and the Kaypro II's MBASIC, whose modules not converted yet
     // have no style pragma and are passed over.
     private static readonly string[] s_folders = [
-        "Disk35", "DiskII", "Dos", "Grappler", "Imsai", "IntegerBasic", "Kaypro", "Mouse", "ProgrammersAid", "Scsi", "Sol", "SuperSerial",
+        "Altair", "Disk35", "DiskII", "Dos", "Grappler", "Imsai", "IntegerBasic", "Kaypro", "Mouse", "ProgrammersAid", "Scsi", "Sol", "SuperSerial",
         "System", Path.Join("Apple3", "BusinessBasic")];
 
     // Names that mean different routines in the two IIe firmwares, each kept on its own model's definition

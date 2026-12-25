@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -45,8 +46,8 @@ public sealed class AltairDiskTests
     [TestMethod]
     public void PromSourcesMatchThePromDigests()
     {
-        Hash(AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource))).Should().Be(DblHash);
-        Hash(AltairSdkModules.AssembleMbl(Path.Join(Inputs, AltairSdkModules.MblSource))).Should().Be(MblHash);
+        Hash(AltairProm.Dbl.Assemble(Path.Join(Inputs, AltairSdkModules.DblSource))).Should().Be(DblHash);
+        Hash(AltairProm.Mbl.Assemble(Path.Join(Inputs, AltairSdkModules.MblSource))).Should().Be(MblHash);
     }
 
     /// <summary>
@@ -61,8 +62,8 @@ public sealed class AltairDiskTests
     {
         byte[] prom = Fixture(dump, Environment.GetEnvironmentVariable(AltairDebugTarget.RomVariable));
         AssemblyResult result = source == AltairSdkModules.DblSource
-            ? AltairSdkModules.AssembleDbl(Path.Join(Inputs, source))
-            : AltairSdkModules.AssembleMbl(Path.Join(Inputs, source));
+            ? AltairProm.Dbl.Assemble(Path.Join(Inputs, source))
+            : AltairProm.Mbl.Assemble(Path.Join(Inputs, source));
 
         ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
         built.CommonPrefixLength(prom).Should().Be(prom.Length, "the source should assemble to the PROM");
@@ -84,6 +85,9 @@ public sealed class AltairDiskTests
         AltairRoms fitted = Roms($$"""{ "diskController": true, "roms": "sdk", "sdkRoms": {{directory}} }""");
         fitted.Dbl.Length.Should().Be(AltairRoms.PromSize);
         fitted.Mbl.IsEmpty.Should().BeTrue();
+        AltairRoms named = Roms($$"""{ "diskController": true, "startProm": "mbl", "roms": "sdk", "sdkRoms": {{directory}} }""");
+        named.Dbl.Length.Should().Be(AltairRoms.PromSize, "startProm's PROM is fitted beside the others");
+        named.Mbl.Length.Should().Be(AltairRoms.PromSize);
         AltairRoms none = Roms("{}");
         none.Dbl.IsEmpty.Should().BeTrue();
         none.Mbl.IsEmpty.Should().BeTrue();
@@ -94,7 +98,161 @@ public sealed class AltairDiskTests
         other.Should().Throw<ArgumentException>();
         Action number = () => Roms("""{ "proms": [1] }""");
         number.Should().Throw<ArgumentException>();
+        Action boot = () => Roms("""{ "startProm": "hdbl" }""");
+        boot.Should().Throw<ArgumentException>().WithMessage("startProm must be auto, dbl or mbl.");
     }
+
+    /// <summary>
+    ///  A launch starts at the PROM for what it starts with: DBL with the 88-DCDD, and MBL for a cassette alone, or
+    ///  the one <c>startProm</c> names. MBL sets the switches for the 88-ACR and the terminal's board unless the launch
+    ///  gives them, and a program that loads leaves the PROMs out of it.
+    /// </summary>
+    /// <param name="options">The launch's options, where TAPE is a tape and EARLY one from before BASIC 4.0.</param>
+    /// <param name="programCounter">Where it starts.</param>
+    /// <param name="switches">The front panel's switches.</param>
+    /// <param name="loads">Whether a program loads.</param>
+    [TestMethod]
+    [DataRow("", 0x0000, 0)]
+    [DataRow("\"diskController\": true", 0xFF00, 0)]
+    [DataRow("\"proms\": [\"mbl\"]", 0xFE00, 0x0300)]
+    [DataRow("\"proms\": [\"mbl\", \"dbl\"]", 0xFF00, 0)]
+    [DataRow("\"startProm\": \"mbl\"", 0xFE00, 0x0300)]
+    [DataRow("\"startProm\": \"mbl\", \"diskController\": true", 0xFE00, 0x0300)]
+    [DataRow("\"startProm\": \"dbl\", \"cassette\": TAPE", 0xFF00, 0)]
+    [DataRow("\"cassette\": TAPE", 0xFE00, 0x0300)]
+    [DataRow("\"cassette\": TAPE, \"console\": \"sio\"", 0xFE00, 0x2300)]
+    [DataRow("\"cassette\": EARLY, \"console\": \"sio\"", 0xFE00, 0x0300)]
+    [DataRow("\"cassette\": TAPE, \"switches\": 0", 0xFE00, 0)]
+    [DataRow("\"cassette\": TAPE, \"diskController\": true", 0xFF00, 0)]
+    [DataRow("\"cassette\": TAPE, \"proms\": []", 0x0000, 0)]
+    [DataRow("\"cassette\": TAPE, \"disks\": [DISK]", 0xFF00, 0)]
+    [DataRow("\"cassette\": TAPE", 0x0000, 0, true)]
+    [DataRow("\"diskController\": true", 0x0000, 0, true)]
+    public void LaunchesStartAtTheirProm(string options, int programCounter, int switches, bool loads = false)
+    {
+        string root = Path.Join(Path.GetTempPath(), $"retrocore-altair-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            string json = $$"""{ "roms": "sdk", "sdkRoms": {{JsonSerializer.Serialize(Inputs)}}, {{options}} }"""
+                .Replace(",  }", " }", StringComparison.Ordinal)
+                .Replace("TAPE", File("new.tap", Tape(0xC2)), StringComparison.Ordinal)
+                .Replace("EARLY", File("early.tap", Tape(0xAE)), StringComparison.Ordinal)
+                .Replace("DISK", File("disk.dsk", new byte[AltairDisk.ImageBytes]), StringComparison.Ordinal);
+
+            JsonObject args = JsonNode.Parse(json)?.AsObject() ?? throw new InvalidOperationException("Not an object.");
+            AltairDebugTarget target = AltairDebugTarget.Launch(args, loads);
+            target.ProgramCounter.Should().Be((uint)programCounter);
+            target.Machine.FrontPanel.Switches.Should().Be((ushort)switches);
+            if (loads) { target.Machine.Roms.Mbl.IsEmpty.Should().BeTrue("a program with a tape finds RAM at $FE00"); }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        string File(string name, byte[] bytes)
+        {
+            string path = Path.Join(root, name);
+            System.IO.File.WriteAllBytes(path, bytes);
+            return JsonSerializer.Serialize(path);
+        }
+    }
+
+    /// <summary>
+    ///  An Altair that is off shows the PROMs and switches it has when it runs: none for a program with a tape.
+    /// </summary>
+    [TestMethod]
+    public void AnOffMachineWithAProgramHasNoMbl()
+    {
+        JsonObject args = new()
+        {
+            ["machine"] = "altair",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs
+        };
+
+        string tape = Path.Join(Path.GetTempPath(), $"retrocore-altair-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(tape, Tape(0xC2));
+        args["cassette"] = tape;
+        try
+        {
+            Rows()["proms"].Should().StartWith("MBL at $FE00");
+            args["program"] = "program.bin";
+            Rows()["proms"].Should().Be("none");
+            Rows()["panel"].Should().Be("Switches $0000");
+        }
+        finally
+        {
+            File.Delete(tape);
+        }
+
+        Dictionary<string, string> Rows() =>
+            OffMachine.Build(args).Devices.Hardware().ToDictionary(row => row.Id, row => row.Value);
+    }
+
+    /// <summary>
+    ///  A launch with only a tape loads it through MBL from the 88-ACR and runs its program.
+    /// </summary>
+    [TestMethod]
+    public void ATapeLoadsThroughMbl()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-altair-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(path, Tape(0xC2));
+        try
+        {
+            AltairDebugTarget target = AltairDebugTarget.Launch(new JsonObject
+            {
+                ["cassette"] = path,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Inputs
+            });
+
+            // The tape has 285 bytes, and its leader plays on through the RAM scan that MBL starts with.
+            target.Machine.Run((ulong)(300 * AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate)));
+            target.Machine.Processor.IsWaiting.Should().BeTrue("the program on the tape halts");
+            target.ProgramCounter.Should().Be(0x0103);
+            target.Machine.Bus.Read(0x0100).Should().Be(0x3E);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///  A folder of edited sources can lack one: the SDK's is built and mapped in its place. A folder that is not there is
+    ///  an error.
+    /// </summary>
+    [TestMethod]
+    public void AMissingPromSourceIsTheSdks()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-altair-{Guid.NewGuid():N}");
+        JsonObject Args() => new() { ["proms"] = new JsonArray("dbl", "mbl"), ["roms"] = "sdk", ["sdkRoms"] = folder };
+        Action gone = () => AltairDebugTarget.Launch(Args());
+        gone.Should().Throw<IOException>();
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string own = Path.Join(folder, AltairSdkModules.DblSource);
+            File.Copy(Path.Join(Inputs, AltairSdkModules.DblSource), own);
+            AltairProm.Dbl.SourceIn(folder).Should().Be(own);
+            AltairProm.Mbl.SourceIn(folder).Should().Be(Path.Join(AltairSdkModules.RomDirectory, AltairSdkModules.MblSource));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // A tape in the format MITS's loaders read: a leader of the checksum loader's length, that many bytes of it, a load
+    // record of MVI A,$42 and HLT to $0100, and the end record.
+    private static byte[] Tape(byte leader) =>
+    [
+        .. Enumerable.Repeat(leader, 80), .. new byte[leader],
+        0x3C, 0x03, 0x00, 0x01, 0x3E, 0x42, 0x76, 0xF7,
+        0x78, 0x00, 0x01
+    ];
 
     /// <summary>
     ///  The fitted PROMs are MITS's dumps or the SDK's build by the launch's ROM rule: <c>roms</c> <c>sdk</c> builds them
@@ -121,7 +279,7 @@ public sealed class AltairDiskTests
             built.SdkProms.Should().BeTrue();
             Hash(built.Machine.Roms.Dbl.Span).Should().Be(DblHash);
             Proms(built).Should().Be("DBL at $FF00, from the SDK's sources");
-            Modules(built).Should().Be(1, "the SDK's build maps to its source");
+            Modules(built).Should().Be(2, "the SDK's build maps to its source, in the PROM and in RAM");
 
             // A dump of MITS's DBL, the bytes DblHash names, which the SDK's build is, maps to its source.
             File.WriteAllBytes(Path.Join(named, "dbl.bin"), built.Machine.Roms.Dbl.ToArray());
@@ -129,7 +287,7 @@ public sealed class AltairDiskTests
             mits.SdkProms.Should().BeFalse();
             Hash(mits.Machine.Roms.Dbl.Span).Should().Be(DblHash);
             Proms(mits).Should().Be("DBL at $FF00");
-            Modules(mits).Should().Be(1, "the source assembles to MITS's dump");
+            Modules(mits).Should().Be(2, "the source assembles to MITS's dump");
 
             // A dump of the right size is the PROM, mapped to the source only if the source assembles to it.
             byte[] halts = [.. Enumerable.Repeat((byte)0x76, AltairRoms.PromSize)];
@@ -194,6 +352,85 @@ public sealed class AltairDiskTests
             target.AddSdkModules(debug, Inputs);
             return debug.Modules.Count;
         }
+    }
+
+    // The names of DBL's disassembly (DBL41) with its values, but for the 20 that Dbl.asm's comment says it leaves out.
+    private const string DblListing = """
+        DMAADR=0000 RUNLOC=2C00 RETRIES=0010 SENSE=00FF SIO2C0=0010 SIO2T0=0011 SIO2RST=0003 SIOTXD=0001 PIOTXD=0005
+        PIO4CB0=0022 PIO4DB0=0023 DSTAT=0008 MOVEOK=0002 ENABLD=0008 TRACK0=0040 DSECTR=0009 SECTRU=0001 DDATA=000A
+        DSLCT=0008 DISABL=0080 DCTRL=0009 STEPIN=0001 STEPOT=0002 HDLOAD=0004 MLUP=FF08 RCODE=FF13 WAITEN=FF2F SEEK00=FF40
+        CHK00=FF4B NXTRAC=FF55 NXTSEC=FF57 RDSECT=FF59 WSECT=FF63 DWAIT=FF6F SECDON=FF85 MOVLUP=FF8C RDDONE=FFA3
+        WAITHD=FFC0 DONE=FFCE BADSEC=FFD5 SECERR=FFDB MEMERR=FFDE ERHANG=FFED CMP16=FFF8 BUFFER=FFFE STSP=0084
+        STACK=008C
+        """;
+
+    // The labels of MBL's disassembly (MBLGH).
+    private const string MblListing = """
+        SCANRAM=FE2C LEADINSKIP=FE80 STAGE2SKIP=FE88 FINDTOKEN=FE8F EOF=FE9C LINK=FEA5 LOADRECORD=FEA6 LOADREC2=FEB4
+        MERROR=FEC1 IERROR=FED7 ERREXIT=FED9 FOREVER=FEE0 TABLE1=FEEB
+        """;
+
+    /// <summary>
+    ///  Each name in the PROMs' disassemblies reaches its value in the sources. DBL's gives its loader's labels where
+    ///  the PROM holds them, $D313 above where they run, which is what the source gives.
+    /// </summary>
+    [TestMethod]
+    public void ListingNamesKeepTheirValues()
+    {
+        Check(AltairProm.Dbl, AltairSdkModules.DblSource, DblListing, 47);
+        Check(AltairProm.Mbl, AltairSdkModules.MblSource, MblListing, 13);
+
+        static void Check(AltairProm prom, string source, string listing, int count)
+        {
+            IReadOnlyDictionary<string, long> names = prom.Assemble(Path.Join(Inputs, source)).SymbolsWithHistoricalNames;
+            string[] entries = listing.Split((char[])[' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            entries.Length.Should().Be(count);
+            foreach (string entry in entries)
+            {
+                string[] parts = entry.Split('=');
+                long value = long.Parse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                bool relocated = prom == AltairProm.Dbl && (value > 0xFF13 || parts[0] is "STSP" or "STACK");
+                names.Should().ContainKey(parts[0]);
+                names[parts[0]].Should().Be(relocated ? (value - 0xD313) & 0xFFFF : value, parts[0]);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  DBL's loader maps to its source in RAM once the PROM has copied it there, and not before, and its copy loop does
+    ///  in the PROM.
+    /// </summary>
+    [TestMethod]
+    public void DblsLoaderMapsToItsSourceInRam()
+    {
+        using AltairDebugTarget target = AltairDebugTarget.Launch(new JsonObject
+        {
+            ["diskController"] = true,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        string[] lines = File.ReadAllLines(Path.Join(Inputs, AltairSdkModules.DblSource));
+        Line(AltairBus.DblAddress).Should().Be("lxi h,LoaderImage");
+        Line(0x2C00).Should().BeNull("nothing is copied yet");
+
+        // The copy takes under 12,000 cycles, and with no disk the loader waits for the drive.
+        target.Machine.Run(20_000);
+        target.ProgramCounter.Should().BeInRange(0x2C1C, 0x2C25);
+        Line(0x2C00).Should().StartWith("di ");
+        Line((uint)debug.Resolve("WaitForDrive", target)).Should().Be("xra a");
+        Line(target.ProgramCounter).Should().NotBeNull();
+        debug.Label(target, 0x2CE5).Should().Be("Compare");
+
+        // A program that is loaded over it is not the loader.
+        target.Machine.Bus.Write(0x2C00, 0x76);
+        Line(0x2C00).Should().BeNull();
+
+        string? Line(uint address) => debug.Position(target, address) is { } position
+            ? lines[position.Chain[0].Line - 1].Trim()
+            : null;
     }
 
     /// <summary>
@@ -1075,7 +1312,7 @@ public sealed class AltairDiskTests
     /// <returns>The machine, four seconds on.</returns>
     internal static AltairMachine Booted(byte[] bytes, string image, bool linePrinter = false)
     {
-        AssemblyResult dbl = AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource));
+        AssemblyResult dbl = AltairProm.Dbl.Assemble(Path.Join(Inputs, AltairSdkModules.DblSource));
         AltairRoms roms = new() { Dbl = dbl.Sections[0].Bytes.ToArray() };
         AltairConfiguration configuration = new() { DiskDrives = 4, LinePrinter = linePrinter, UpperCase = true };
         AltairMachine machine = new(configuration, roms);

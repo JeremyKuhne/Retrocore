@@ -8,7 +8,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Media;
 
 /// <summary>
-///  The ProDOS filesystem over 512-byte blocks, including subdirectories and seedling, sapling and tree files.
+///  The ProDOS filesystem over 512-byte blocks, including subdirectories, seedling, sapling and tree files, and GS/OS's extended files.
 ///  SOS has the same directories and files, so its volumes read and change here too.
 ///  The root uses its existing directory chain and is never extended.
 /// </summary>
@@ -17,10 +17,10 @@ namespace Retrocore.Media;
 ///   An entry that cannot be used is listed with its <see cref="MediaFile.Problem"/>, and the others read.
 ///   <see cref="Write"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
 ///   a block that two files use, and so do <see cref="Delete"/> and <see cref="MakeDirectory"/>: what is free is known
-///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
+///   only when every file reads.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverableVolume
+public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverableVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -227,7 +227,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
 
                 foreach (ProDosEntry entry in entries)
                 {
-                    if (entry.Storage is 4 or 5) { return false; }
+                    if (entry.Storage == 4 || (entry.Storage == Extended && ForksRead(entry) is null)) { return false; }
                     HashSet<int> blocks = [.. entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry)];
                     if (blocks.Count < entry.Blocks || (exactly && blocks.Count > entry.Blocks) || blocks.Any(block => block >= Blocks))
                     {
@@ -249,14 +249,14 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     }
 
     /// <inheritdoc/>
-    public bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3;
+    public bool CanSeparate(string path) => KnowsEveryFile(exactly: false) && Locate(PathOf(path)).Entry.Storage is 1 or 2 or 3 or Extended;
 
     /// <inheritdoc/>
     public byte[] Separate(string path)
     {
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
-        if (entry.Storage is not (1 or 2 or 3))
+        if (entry.Storage is not (1 or 2 or 3 or Extended))
         {
             throw new NotSupportedException($"Retrocore makes no copy of what '{part}' is.");
         }
@@ -278,7 +278,19 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             }
         }
 
-        int key = Own(entry.Key, entry.Storage - 1, first: 0);
+        int key;
+        if (entry.Storage == Extended)
+        {
+            (ProDosEntry data, ProDosEntry resources) = Forks(entry);
+            key = Own(entry.Key, level: 0, first: 0, entry.Length);
+            OwnFork(data, 0);
+            OwnFork(resources, ResourceEntry);
+        }
+        else
+        {
+            key = Own(entry.Key, entry.Storage - 1, first: 0, entry.Length);
+        }
+
         Span<byte> changed = work.WriteBlock(entry.Block).Slice(entry.Offset, EntrySize);
         Put(changed, 0x11, key);
 
@@ -286,9 +298,18 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         if (Pointed(entry).Distinct().Count() == entry.Blocks) { Put(changed, 0x13, own.Count); }
         return _container(work._image);
 
+        void OwnFork(ProDosEntry fork, int at)
+        {
+            int before = own.Count;
+            int forkKey = Own(fork.Key, fork.Storage - 1, first: 0, fork.Length);
+            Put(work.WriteBlock(key), at + 1, forkKey);
+            if (Pointed(fork).Distinct().Count() != fork.Blocks) { return; }
+            Put(work.WriteBlock(key), at + 3, own.Count - before);
+        }
+
         // The file's own block for one of its blocks, whose data is the file's from a place, in blocks, and for those that it
         // names when it is an index. One shared past the file's end holds nothing of its, so it goes.
-        int Own(int block, int level, int first)
+        int Own(int block, int level, int first, int length)
         {
             if (block == 0) { return 0; }
             if (block >= Blocks)
@@ -299,14 +320,15 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             int copy = block;
             if (uses[block].Files.Count > 1)
             {
-                if (first > 0 && first * BlockSize >= entry.Length) { return 0; }
+                if (first > 0 && first * BlockSize >= length) { return 0; }
                 copy = work.Allocate();
                 Block(block).CopyTo(work.WriteBlock(copy));
             }
 
             for (int at = 0; level > 0 && at < IndexSize; at++)
             {
-                Point(work.WriteBlock(copy), at, Own(Point(Block(block), at), level - 1, first + (level == 2 ? at * IndexSize : at)));
+                int next = first + (level == 2 ? at * IndexSize : at);
+                Point(work.WriteBlock(copy), at, Own(Point(Block(block), at), level - 1, next, length));
             }
 
             _ = own.Add(copy);
@@ -406,25 +428,25 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         int bytes = whole[0x15] | (whole[0x16] << 8) | (whole[0x17] << 16);
         if (!IsName(name) || type == 15 || key < 3 || key >= Blocks || count == 0) { return null; }
 
-        int storage = count == 1 ? 1 : bytes <= IndexSize * BlockSize ? 2 : 3;
         List<int> blocks = [key];
         List<int> swapped = [];
-        bool isWhole = storage != 1 || bytes <= BlockSize;
+        bool isWhole = true;
         bool isSure = true;
-        for (int level = storage, from = 0; level > 1; level--)
+        int storage = count == 1 ? 1 : bytes <= IndexSize * BlockSize ? 2 : 3;
+        if (ErasedForks(key, bytes, count) is { } forks)
         {
-            int to = blocks.Count;
-            for (; from < to; from++)
+            storage = Extended;
+            bytes = forks.Data.Length;
+            foreach (ProDosEntry fork in (ProDosEntry[])[forks.Data, forks.Resources])
             {
-                if (Named(blocks[from], out bool isSwapped, ref isSure) is not { } named)
-                {
-                    isWhole = false;
-                    continue;
-                }
-
-                blocks.AddRange(named);
-                if (isSwapped) { swapped.Add(blocks[from]); }
+                blocks.Add(fork.Key);
+                Follow(fork.Storage, blocks.Count - 1);
             }
+        }
+        else
+        {
+            isWhole = storage != 1 || bytes <= BlockSize;
+            Follow(storage, from: 0);
         }
 
         int[] own = [.. blocks.Distinct()];
@@ -435,6 +457,25 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             : null;
 
         return new(file, directory, storage, own, swapped);
+
+        void Follow(int level, int from)
+        {
+            for (; level > 1; level--)
+            {
+                int to = blocks.Count;
+                for (; from < to; from++)
+                {
+                    if (Named(blocks[from], out bool isSwapped, ref isSure) is not { } named)
+                    {
+                        isWhole = false;
+                        continue;
+                    }
+
+                    blocks.AddRange(named);
+                    if (isSwapped) { swapped.Add(blocks[from]); }
+                }
+            }
+        }
     }
 
     // The blocks an index block names, or null when it is none. ProDOS exchanges the halves of a deleted file's, and SOS and
@@ -501,10 +542,11 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         return chain;
     }
 
-    // A file's blocks: its key block, and those that it and its index blocks name, past the file's end or not. An extended
-    // file's forks are not followed.
+    // A file's blocks: its key block, and those that it and its index blocks name, past the file's end or not, and
+    // an extended file's key block and forks.
     private List<int> Pointed(ProDosEntry entry)
     {
+        if (ForksRead(entry) is { } forks) { return [entry.Key, .. Pointed(forks.Data), .. Pointed(forks.Resources)]; }
         List<int> blocks = entry.Key == 0 ? [] : [entry.Key];
         for (int level = entry.Storage, from = 0; level is 2 or 3; level--)
         {
@@ -626,10 +668,12 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         string clean = PathOf(path);
         (ProDosEntry entry, _) = Locate(clean);
         if (entry.Storage == 13) { throw new InvalidDataException($"'{path}' is a directory."); }
-        if (entry.Storage is 4 or 5)
+        if (entry.Storage == 4)
         {
-            throw new NotSupportedException("GS/OS extended ProDOS storage is not supported.");
+            throw new NotSupportedException("A Pascal area on a ProDOS volume is not supported.");
         }
+
+        if (entry.Storage == Extended) { return Data(Forks(entry).Data); }
 
         if (entry.Storage is not (1 or 2 or 3))
         {
@@ -644,14 +688,24 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     {
         byte[] contents = Read(path);
         (ProDosEntry entry, string part) = Locate(PathOf(path));
+        string? problem = ProblemOf(entry) ?? ProblemOf(entry.Name, part);
+        if (entry.Storage == Extended && Forks(entry).Resources.Length != 0)
+        {
+            return new($"{HostFile.SafeName(entry.Name)}.bin", Whole(entry), Problem: problem);
+        }
+
         string name = HostFile.SafeName($"{entry.Name}#{entry.Type:X2}{entry.Aux:X4}");
-        return new(name, contents, Problem: ProblemOf(entry) ?? ProblemOf(entry.Name, part));
+        return new(name, contents, Problem: problem);
     }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   A new file is binary unless it is given a type. This volume is not changed, here or by the other changes.
+    ///  </para>
+    ///  <para>
+    ///   One given a Macintosh's attributes with a resource fork is an extended file with that fork, and has the ProDOS
+    ///   type that they say, if they say one. An extended file that is replaced without them keeps its own resource fork.
     ///  </para>
     /// </remarks>
     public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
@@ -667,9 +721,10 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             MediaFileRules.Exists(Info(existing, parent), overwrite);
         }
 
-        int type = options.Type is null ? existing?.Type ?? 6 : Type(options.Type);
+        (int Type, int? Aux)? known = options.Macintosh is { } attributes ? ProDosFinderInfo.Read(attributes.FinderInfo.Span) : null;
+        int type = options.Type is null ? known?.Type ?? existing?.Type ?? 6 : Type(options.Type);
         if (type == 15) { throw new ArgumentException("A file cannot have a directory's type.", nameof(options)); }
-        long aux = options.Address ?? existing?.Aux ?? 0;
+        long aux = options.Address ?? known?.Aux ?? existing?.Aux ?? 0;
         if (aux is < 0 or > 65535)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "A ProDOS auxiliary type is 0-65535.");
@@ -680,51 +735,14 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             throw new ArgumentException("A ProDOS file has no execution address.", nameof(options));
         }
 
-        if (contents.Length > 0xFFFFFF) { throw new IOException("A ProDOS file is at most 16,777,215 bytes."); }
+        ReadOnlyMemory<byte>? resources = options.Macintosh?.Resources;
+        if (contents.Length > 0xFFFFFF || resources?.Length > 0xFFFFFF)
+        {
+            throw new IOException("A ProDOS file, or a fork of one, is at most 16,777,215 bytes.");
+        }
 
         ProDosVolume work = Copy();
-        List<int> old = work.Take(existing);
-        int dataBlocks = Math.Max(1, (contents.Length + BlockSize - 1) / BlockSize);
-        int storage = contents.Length <= BlockSize ? 1 : dataBlocks <= IndexSize ? 2 : 3;
-        int needed = storage == 1 ? 1 : storage == 2 ? dataBlocks + 1 : dataBlocks + ((dataBlocks + IndexSize - 1) / IndexSize) + 1;
-        List<int> allocated = [];
-        if (existing is not null && existing.Storage == storage && old.Count == needed)
-        {
-            allocated.AddRange(old);
-        }
-        else
-        {
-            foreach (int block in old) { work.Mark(block, free: true); }
-            for (int index = 0; index < needed; index++) { allocated.Add(work.Allocate()); }
-        }
-
-        foreach (int block in allocated) { work.WriteBlock(block).Clear(); }
-        int at = 1;
-        if (storage == 1) { contents.CopyTo(work.WriteBlock(allocated[0])); }
-        else if (storage == 2)
-        {
-            for (int index = 0; index < dataBlocks; index++)
-            {
-                int block = allocated[at++];
-                Point(work.WriteBlock(allocated[0]), index, block);
-                Part(contents, index).CopyTo(work.WriteBlock(block));
-            }
-        }
-        else
-        {
-            for (int group = 0; group * IndexSize < dataBlocks; group++)
-            {
-                int indexBlock = allocated[at++];
-                Point(work.WriteBlock(allocated[0]), group, indexBlock);
-                for (int index = 0; index < IndexSize && (group * IndexSize) + index < dataBlocks; index++)
-                {
-                    int block = allocated[at++];
-                    Point(work.WriteBlock(indexBlock), index, block);
-                    Part(contents, (group * IndexSize) + index).CopyTo(work.WriteBlock(block));
-                }
-            }
-        }
-
+        (int storage, int key, int blocks, int length) = work.Store(existing, contents, resources);
         ProDosEntry slot = existing ?? work.Slot(directory, parentKey);
         Span<byte> entry = work.WriteBlock(slot.Block).Slice(slot.Offset, EntrySize);
         if (existing is null)
@@ -741,11 +759,9 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         entry[0x1E] |= Changed;
         Stamp(entry[0x21..]);
         entry[0x10] = (byte)type;
-        Put(entry, 0x11, allocated[0]);
-        Put(entry, 0x13, needed);
-        entry[0x15] = (byte)contents.Length;
-        entry[0x16] = (byte)(contents.Length >> 8);
-        entry[0x17] = (byte)(contents.Length >> 16);
+        Put(entry, 0x11, key);
+        Put(entry, 0x13, blocks);
+        PutThree(entry, 0x15, length);
         Put(entry, 0x1F, (int)aux);
         if (existing is null) { Put(work.WriteBlock(directory), 0x25, Word(work.Block(directory), 0x25) + 1); }
         return _container(work._image);
@@ -1188,9 +1204,9 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
                     continue;
                 }
 
-                if (entry.Storage is 4 or 5)
+                if (entry.Storage == 4)
                 {
-                    throw new NotSupportedException("GS/OS extended ProDOS storage cannot be ownership-checked.");
+                    throw new NotSupportedException("A volume with a Pascal area is not changed, as its blocks are not followed.");
                 }
 
                 foreach (int block in Owned(entry))
@@ -1233,6 +1249,18 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     {
         List<int> blocks = [];
         HashSet<int> seen = [];
+        if (entry.Storage != Extended)
+        {
+            Follow(entry);
+            return blocks;
+        }
+
+        Add(entry.Key);
+        (ProDosEntry data, ProDosEntry resources) = Forks(entry);
+        Follow(data);
+        Follow(resources);
+        return blocks;
+
         void Add(int block)
         {
             if (block == 0) { return; }
@@ -1249,31 +1277,25 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
             blocks.Add(block);
         }
 
-        if (entry.Storage == 1) { Add(entry.Key); return blocks; }
-        if (entry.Storage is not (2 or 3))
+        void Follow(ProDosEntry file)
         {
-            throw new NotSupportedException($"'{entry.Name}' has unsupported ProDOS storage type {entry.Storage}.");
-        }
+            if (file.Storage is not (1 or 2 or 3))
+            {
+                throw new NotSupportedException($"'{file.Name}' has unsupported ProDOS storage type {file.Storage}.");
+            }
 
-        Add(entry.Key);
-        if (entry.Storage == 3)
-        {
-            byte[] master = Block(entry.Key);
+            Add(file.Key);
+            if (file.Storage == 1) { return; }
+            byte[] first = Block(file.Key);
             for (int index = 0; index < IndexSize; index++)
             {
-                int block = Point(master, index);
-                if (block == 0) { continue; }
+                int block = Point(first, index);
                 Add(block);
+                if (file.Storage == 2 || block == 0) { continue; }
                 byte[] part = Block(block);
                 for (int at = 0; at < IndexSize; at++) { Add(Point(part, at)); }
             }
-
-            return blocks;
         }
-
-        byte[] indexBlock = Block(entry.Key);
-        for (int at = 0; at < IndexSize; at++) { Add(Point(indexBlock, at)); }
-        return blocks;
     }
 
     private IEnumerable<(int Index, int Block)> References(ProDosEntry entry)
@@ -1409,11 +1431,13 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         return slash >= 0 && clean[..slash].Equals(Name, StringComparison.OrdinalIgnoreCase) ? clean[(slash + 1)..] : clean;
     }
 
-    private MediaFile Info(ProDosEntry entry, string parent) => new(
+    private MediaFile Info(ProDosEntry entry, string parent) => Info(entry, ForksRead(entry), parent);
+
+    private MediaFile Info(ProDosEntry entry, (ProDosEntry Data, ProDosEntry Resources)? forks, string parent) => new(
         entry.Name,
         parent.Length == 0 ? entry.Name : $"{parent}/{entry.Name}",
         entry.Storage == 13 ? "DIR" : TypeName(entry.Type),
-        entry.Storage == 13 ? null : entry.Length,
+        entry.Storage is 13 or Extended ? forks?.Data.Length : entry.Length,
         entry.Storage == 13,
         IsLocked(entry),
         entry.Aux,
@@ -1421,7 +1445,8 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
         TypeCode: entry.Type,
         Hidden: (entry.Access & 0x04) != 0,
         Modified: entry.Modified,
-        Problem: ProblemOf(entry));
+        Problem: ProblemOf(entry),
+        ResourceLength: forks?.Resources.Length);
 
     // What is wrong with a file's name, by the part of a path it was given.
     private static string? ProblemOf(string name, string part) => part == name
@@ -1435,15 +1460,23 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume, IRecoverable
     private string? ProblemOf(ProDosEntry entry)
     {
         if (entry.Storage == 13) { return Holds(entry) ? null : Shared; }
-        if (entry.Storage is 4 or 5)
+        if (entry.Storage == 4) { return "It is a Pascal area, which is not supported."; }
+        if (entry.Storage is not (1 or 2 or 3 or Extended))
         {
-            return "Its storage type, GS/OS's extended one or a Pascal area, is not supported.";
+            return $"It has the unknown storage type ${entry.Storage:X}.";
         }
 
-        if (entry.Storage is not (1 or 2 or 3)) { return $"It has the unknown storage type ${entry.Storage:X}."; }
         if (entry.Name.Length == 0) { return "It has no name."; }
         try
         {
+            if (entry.Storage == Extended)
+            {
+                (ProDosEntry data, ProDosEntry resources) = Forks(entry);
+                return ProblemOf(data) is { } wrong
+                    ? $"Its data fork: {wrong}"
+                    : ProblemOf(resources) is { } other ? $"Its resource fork: {other}" : null;
+            }
+
             _ = entry.Length == 0 ? [] : Block(entry.Key);
             if (entry.Storage == 1)
             {

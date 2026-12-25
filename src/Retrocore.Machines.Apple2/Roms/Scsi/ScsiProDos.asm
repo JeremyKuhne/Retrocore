@@ -475,7 +475,7 @@ ProDosEntryOffset:
 ;; Ends a call after its command: with no error, or with what the disk's status led to.
 ;;
 ;; It returns no error, whatever the disk's status was, if <ProDosBuffer>+1 is 8, as for the startup's own read, or if
-;; the disks haven't been found yet. A SmartPort call still finds the status in <ErrorCode> at its end.
+;; <InitState> isn't <INITIALIZED>.
 .proc FinishCommand
     lda ProDosBuffer+1
     cmp #8

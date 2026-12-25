@@ -18,6 +18,9 @@ internal static class Ti99Volumes
     /// </summary>
     internal const string FileSystem = "TI-99/4A disk";
 
+    // The file of TI's that has the sectors of a p-System's disk.
+    private const string PascalHolder = "PASCAL";
+
     /// <summary>
     ///  The length of the header that a program in machine code starts with, which says whether more files follow, the
     ///  length, and where the bytes after it load.
@@ -25,7 +28,52 @@ internal static class Ti99Volumes
     internal const int ProgramHeader = 6;
 
     /// <summary>
-    ///  Reads the volume of an image.
+    ///  Reads the volumes of an image: its files, and the p-System's volume of a disk that has one.
+    /// </summary>
+    /// <param name="image">The disk's sectors, in TI's order.</param>
+    /// <param name="save">Makes the image from changed sectors, or null when it is only read.</param>
+    /// <param name="isLost">
+    ///  Whether the image lacks a sector or has it damaged, or null when it has all of them whole.
+    /// </param>
+    /// <returns>The volumes, none when the disk is not a TI's.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The p-System's disk is also a disk of TI's, whose one file, <c>PASCAL</c>, has all of its sectors, so that
+    ///   nothing else is put in them. When that file no longer has them, the volume is second and is not changed. The volume's blocks are the disk's sectors, two in a block, from the first.
+    ///  </para>
+    /// </remarks>
+    internal static IReadOnlyList<IMediaVolume> ReadAll(byte[] image, Func<byte[], byte[]>? save, Func<int, bool>? isLost = null)
+    {
+        if (Read(image, save, isLost) is not { } own) { return []; }
+        bool isHeld = IsPascalHeld(image);
+        IMediaVolume? pascal = AppleVolumes.PascalBlocks(
+            image,
+            PascalFiles.PSystem,
+            save,
+            isLost is null ? null : block => isLost(block * 2) || isLost((block * 2) + 1),
+            isHeld ? null : $"TI's own index no longer has the file {PascalHolder} on all of its sectors, so other files can be there.");
+
+        return pascal is null ? [own] : isHeld ? [pascal, own] : [own, pascal];
+    }
+
+    // Whether the file of TI's that keeps the p-System's sectors has all of them. Without it, TI's files go there.
+    private static bool IsPascalHeld(byte[] image)
+    {
+        if (!PascalVolume.IsVolume(image)
+            || Ti99Directory.Read(image) is not { } directory
+            || directory.Files.FirstOrDefault(file => file.Name == PascalHolder) is not { } holder)
+        {
+            return false;
+        }
+
+        // The index's two sectors and the file's own descriptor are before the volume's directory, which is at block 2.
+        HashSet<int> held = [.. directory.SectorsOf(holder)];
+        int end = Math.Min(PascalVolume.Read(image).Blocks * 2, directory.Present);
+        return Enumerable.Range(4, Math.Max(0, end - 4)).All(held.Contains);
+    }
+
+    /// <summary>
+    ///  Reads the volume of TI's files of an image.
     /// </summary>
     /// <param name="image">The disk's sectors, in TI's order.</param>
     /// <param name="save">Makes the image from changed sectors, or null when it is only read.</param>
@@ -76,15 +124,15 @@ internal static class Ti99Volumes
     }
 
     /// <summary>
-    ///  Reads the volume of a floppy disk's image that has each sector by itself.
+    ///  Reads the volumes of a floppy disk's image that has each sector by itself.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="make">Makes the image from changes to the disk, or null when it is only read.</param>
     /// <returns>
-    ///  The volume, or null when it has none. One whose first sector tells other sectors on a track than the disk has is
+    ///  The volumes, none when it is not a TI's. One whose first sector tells other sectors on a track than the disk has is
     ///  not read, as its sectors are in an order that is not known, nor is one with double density that tells none.
     /// </returns>
-    internal static IMediaVolume? Read(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
+    internal static IReadOnlyList<IMediaVolume> ReadAll(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
     {
         byte[] sectors = Ti99DiskFormat.Encode(disk).Bytes;
         (int SectorsPerTrack, int Tracks, int Sides) geometry = Ti99DiskFormat.GeometryOf(disk);
@@ -93,8 +141,8 @@ internal static class Ti99Volumes
         bool isOwn = isTold
             && BinaryPrimitives.ReadUInt16BigEndian(sectors.AsSpan(Ti99Directory.CountAt)) * Ti99DiskFormat.SectorSize <= sectors.Length;
 
-        if (!isOwn) { return null; }
-        return Read(
+        if (!isOwn) { return []; }
+        return ReadAll(
             sectors,
             make is null ? null : changed => make(written => Write(written, geometry, sectors, changed)),
             index => Ti99DiskFormat.SectorAt(disk, geometry, index) is null or { CrcError: true });
@@ -110,6 +158,23 @@ internal static class Ti99Volumes
     {
         Ti99Directory.CheckName(name);
         return Ti99Directory.Format(sides, name).ToSectors();
+    }
+
+    /// <summary>
+    ///  Makes the image of a new disk of the p-System, as the Filer's Z(ero leaves a formatted one: TI's index has the
+    ///  volume's name and a file named <c>PASCAL</c> that has every sector, and an empty volume is in them.
+    /// </summary>
+    /// <param name="name">The volume's name.</param>
+    /// <param name="sides">How many sides it has.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] CreatePascal(string name, int sides)
+    {
+        Ti99Directory directory = Ti99Directory.Format(sides, name);
+        byte[] whole = new byte[(directory.FreeSectors - 1) * Ti99Directory.SectorSize];
+        directory.Write(PascalHolder, Ti99FileType.Parse("DIS/FIX 128"), locked: false, whole, there: null);
+        byte[] image = directory.ToSectors();
+        PascalVolume.Format(image, name, proDosOrder: true, mostFirst: true);
+        return image;
     }
 
     /// <summary>

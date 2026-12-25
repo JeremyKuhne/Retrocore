@@ -30,10 +30,14 @@ public static class ImageFormatter
     {
         ArgumentNullException.ThrowIfNull(image);
         FormatTarget target = FormatTarget.Of(image, extension);
+
+        // A Commodore 64's CP/M disk has the drive's own directory too, after CP/M's.
+        List<string> systems = [.. target.Systems];
         return [.. from kind in NewImage.Kinds
                    let made = Like(target, kind)
                    where made is not null
-                   orderby !target.Systems.Contains(System(made.Value))
+                   let place = systems.IndexOf(System(made.Value))
+                   orderby place < 0 ? int.MaxValue : place
                    select kind];
     }
 
@@ -65,7 +69,11 @@ public static class ImageFormatter
         CheckUnlocked(image, target);
         if (kind is null)
         {
-            kind = NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && target.Systems.Contains(System(same)))
+            // The first of its systems that has a kind, as Kinds lists them: a Commodore 64's CP/M disk has the drive's own
+            // directory too, and stays a CP/M disk.
+            kind = target.Systems
+                .Select(own => NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && System(same) == own))
+                .FirstOrDefault(own => own is not null)
                 ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
 

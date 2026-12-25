@@ -141,7 +141,12 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail: "Puts it in the first Data Pack drive, which EOS boots",
                 extensions: machine.tapeFormats
             }
-            : { kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
+            : {
+                kind: "tape",
+                label: "A tape",
+                detail: machine.configuration.machine === "altair" ? "Loads it with MBL, MITS's tape loader" : `Puts it in ${player}`,
+                extensions: machine.tapeFormats
+            });
     }
 
     if (machine.dos) {

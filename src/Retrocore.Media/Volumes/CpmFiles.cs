@@ -33,6 +33,8 @@ internal sealed class CpmFiles(
     private const int SystemUser = 31;
     private const int EntryBytes = 32;
     private const byte Unused = 0xE5;
+    private const string PlusSystem = "CPM+.SYS";
+    private const string PlusCommands = "CCP.COM";
 
     private static readonly NameRule s_names = NameRule.EightAndThree('.', character => CpmDisk.IsFileName($"{character}", 1), '-', fromLetter: false);
 
@@ -54,11 +56,11 @@ internal sealed class CpmFiles(
         {
             if (index < 0)
             {
-                CpmDisk.Add(changed, geometry, name, type, data, user);
+                CpmDisk.Add(changed, geometry, name, type, data, user, IsBad);
             }
             else
             {
-                CpmDisk.Replace(changed, geometry, name, type, data, user);
+                CpmDisk.Replace(changed, geometry, name, type, data, user, IsBad);
             }
 
             if (options.Locked) { CpmDisk.SetReadOnly(changed, geometry, name, type, user, readOnly: true); }
@@ -166,9 +168,9 @@ internal sealed class CpmFiles(
         for (int index = 0; index < geometry.DirectoryEntries; index++)
         {
             ReadOnlySpan<byte> entry = records.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes);
-            int file = CpmDisk.KeyOf(entry) is { } key ? names.IndexOf(key) : -1;
+            int file = CpmDisk.KeyOf(entry, geometry) is { } key ? names.IndexOf(key) : -1;
             if (file < 0) { continue; }
-            foreach (byte block in entry[(EntryBytes / 2)..])
+            foreach (int block in CpmDisk.Blocks(entry, geometry))
             {
                 if (block != 0 && geometry.HasBlock(block))
                 {
@@ -185,7 +187,7 @@ internal sealed class CpmFiles(
 
         Each(DirectoryStart..geometry.BlockOffset(DirectoryBlocks), record => map.Mark(record, SectorKind.Directory));
         Each(end..records.Length, record => map.Mark(record, SectorKind.Outside));
-        return new("record", HasTracks: true, geometry.TrackBytes / CpmDisk.RecordSize, First: 0, CpmDisk.RecordSize, map.Build());
+        return new("record", geometry.HasTracks, geometry.TrackBytes / CpmDisk.RecordSize, First: 0, CpmDisk.RecordSize, map.Build());
 
         Range Block(int block) => geometry.BlockOffset(block)..(geometry.BlockOffset(block) + geometry.BlockSize);
 
@@ -212,7 +214,7 @@ internal sealed class CpmFiles(
 
         // An entry that was never used is all the same byte, which does not say what blocks it had.
         IEnumerable<(DeletedFile? File, IReadOnlyCollection<int> Sectors)> rest = Enumerable.Range(0, geometry.DirectoryEntries)
-            .Where(index => !theirs.Contains(index) && Entry(index) is [Unused, ..] entry && entry.AsSpan().ContainsAnyExcept(Unused))
+            .Where(index => !theirs.Contains(index) && Entry(index) is [Unused, ..] entry && entry.AsSpan().ContainsAnyExcept(Unused) && !CpmDisk.IsDeletedPassword(entry, geometry))
             .Select(index => ((DeletedFile?)null, SectorsOf(Blocks(index))));
 
         return DeletedFiles.Whole(Map(), files.Select(entries => (File(entries), SectorsOf([.. entries.SelectMany(Blocks)]))).Concat(rest));
@@ -229,7 +231,7 @@ internal sealed class CpmFiles(
 
         byte[] first = Entry(entries[0]);
         byte[] last = Entry(entries[^1]);
-        (_, string name, string type) = CpmDisk.KeyOf([0, .. first.AsSpan(1)]) ?? default;
+        (_, string name, string type) = CpmDisk.KeyOf([0, .. first.AsSpan(1)], geometry) ?? default;
         string full = CpmDisk.Full(name, type);
         string[] doubts =
         [
@@ -241,7 +243,7 @@ internal sealed class CpmFiles(
         return new(full, FreeName(full), type, CpmDisk.End(last), Sectors: 0, entries[0], doubt);
     }
 
-    private int[] Blocks(int entry) => [.. Entry(entry).Skip(EntryBytes / 2).Where(block => block != 0).Select(block => (int)block)];
+    private int[] Blocks(int entry) => [.. CpmDisk.Blocks(Entry(entry), geometry).Where(block => block != 0)];
 
     // The records of those of some blocks that the disk has.
     private IReadOnlyCollection<int> SectorsOf(int[] blocks) =>
@@ -289,23 +291,52 @@ internal sealed class CpmFiles(
 
     private ReadOnlySpan<byte> Records => records;
 
+    /// <summary>
+    ///  Gets what the disk has outside its records to start its system, or null for nothing.
+    /// </summary>
+    internal CpmOutside? Outside { get; init; }
+
+    /// <summary>
+    ///  Gets whether a block did not read, or is marked damaged, so that no new file goes there, or null when all are good.
+    /// </summary>
+    internal Func<int, bool>? IsBad { get; init; }
+
     /// <inheritdoc/>
-    public IReadOnlyList<string> SystemFiles => [];
+    /// <remarks>
+    ///  <para>
+    ///   CP/M Plus's are the system itself, which the loader in ROM or on the disk finds by its name, and its CCP.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<string> SystemFiles => geometry.IsPlus && Files.Find(PlusSystem) >= 0
+        ? [PlusSystem, .. Files.Find(PlusCommands) >= 0 ? [PlusCommands] : (string[])[]]
+        : [];
 
     /// <inheritdoc/>
     public byte[] CopyBoot(IMediaVolume system)
     {
-        if (system is not CpmFiles other || other.FileSystem != FileSystem || other.Records.Length != records.Length)
+        if (system is not CpmFiles other
+            || other.FileSystem != FileSystem
+            || (other.Outside is { } theirs && Outside is { } ours ? !ours.Takes(theirs.Bytes) : other.Records.Length != records.Length))
         {
             throw NewImage.OtherSystem(system, FileSystem);
         }
 
-        NewImage.CheckBoot(system, other.Records);
-        return Changed(changed =>
+        if (geometry.IsPlus)
         {
-            foreach (Range part in System) { other.Records[part].CopyTo(changed.AsSpan(part)); }
-            foreach (byte[] entry in other.SystemEntries) { AddEntry(changed, entry); }
-        });
+            if (other.SystemFiles.Count == 0) { throw NewImage.NoSystem(system); }
+        }
+        else
+        {
+            NewImage.CheckBoot(system, other.Records);
+        }
+
+        return Changed(
+            changed =>
+            {
+                foreach (Range part in System) { other.Records[part].CopyTo(changed.AsSpan(part)); }
+                foreach (byte[] entry in other.SystemEntries) { AddEntry(changed, entry); }
+            },
+            other.Outside);
     }
 
     // A SoftCard III's system disk keeps files off its system tracks, which are blocks to it, by giving them to a file of
@@ -344,7 +375,7 @@ internal sealed class CpmFiles(
         throw new IOException("The directory is full.");
     }
 
-    private byte[] Changed(Action<byte[]> change)
+    private byte[] Changed(Action<byte[]> change, CpmOutside? outside = null)
     {
         byte[] changed = [.. records];
         try
@@ -356,7 +387,7 @@ internal sealed class CpmFiles(
             throw new IOException(exception.Message, exception);
         }
 
-        return image(changed);
+        return Outside is { } own && outside is not null ? own.Image(changed, outside.Bytes) : image(changed);
     }
 
     // The user, name and type a new name gives, in capitals, as CP/M's command line would make it.

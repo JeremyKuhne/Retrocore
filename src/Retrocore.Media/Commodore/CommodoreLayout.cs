@@ -183,5 +183,5 @@ internal abstract class CommodoreLayout
     /// <param name="track">The track, from 1.</param>
     /// <param name="sector">The sector.</param>
     /// <returns>The place of its first byte.</returns>
-    protected int OffsetOf(int track, int sector) => IndexOf(track, sector) * SectorSize;
+    internal int OffsetOf(int track, int sector) => IndexOf(track, sector) * SectorSize;
 }

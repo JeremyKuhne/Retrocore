@@ -23,13 +23,13 @@ internal static class CommodoreVolumes
     /// </param>
     /// <returns>
     ///  The disk's volume, and one for each partition that has a directory, or none when the disk has no header of the
-    ///  layout's DOS.
+    ///  layout's DOS. A Commodore 64's or 128's CP/M disk has its CP/M volume first, and then the drive's own, if any.
     /// </returns>
     internal static IReadOnlyList<IMediaVolume> Read(ReadOnlySpan<byte> image, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
     {
-        if (!layout.HasHeader(image)) { return []; }
         byte[] sectors = image.ToArray();
         List<IMediaVolume> volumes = [];
+        if (Cpm(sectors, layout, isBad, save) is { } cpm) { volumes.Add(cpm); }
         HashSet<int> seen = [];
         Add(layout);
         return volumes;
@@ -45,6 +45,26 @@ internal static class CommodoreVolumes
                 if ((part as Drive1581Layout)?.Partition(file) is { } inner) { Add(inner); }
             }
         }
+    }
+
+    private static IMediaVolume? Cpm(byte[] sectors, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)
+    {
+        // Error codes, which can follow the sectors, are kept by whoever saves them.
+        byte[] own = sectors[..layout.Size];
+        return CommodoreCpmLayout.Of(own, layout) is not { } cpm
+            ? null
+            : CpmVolumes.Read(
+                cpm.Machine,
+                cpm.Records(own),
+                cpm.Geometry,
+                save is null ? null : records => save(Whole(records, system: null)),
+                save is null
+                    ? null
+                    : new(cpm.System(own), (records, system) => save(Whole(records, system)), cpm.TakesSystem),
+                block => cpm.SectorsOf(block).Any(isBad));
+
+        // A one-sided disk in a two-sided image has nothing of its own on the other side.
+        byte[] Whole(byte[] records, byte[]? system) => cpm.With(own, records, system);
     }
 
     private static IMediaVolume Read(CbmDosDisk disk, CommodoreLayout layout, Func<int, bool> isBad, Func<byte[], byte[]>? save)

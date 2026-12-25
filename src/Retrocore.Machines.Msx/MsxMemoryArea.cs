@@ -17,13 +17,13 @@ public enum MsxMemoryArea
 
     /// <summary>
     ///  The 16K extension ROM of an MSX2's BIOS and BASIC, in the NMS 8250's slot 3-0 or
-    ///  the FS-A1WX's 3-1.
+    ///  the Panasonics' 3-1.
     /// </summary>
     SubRom,
 
     /// <summary>
     ///  The computer's RAM, 64K in the SVI-728's slot 1, or what the mapper shows of the NMS 8250's 128K in
-    ///  slot 3-2 or the FS-A1WX's 64K in slot 3-0.
+    ///  slot 3-2 or, in slot 3-0, the FS-A1WX's 64K or the FS-A1ST's 256K.
     /// </summary>
     Ram,
 
@@ -33,34 +33,35 @@ public enum MsxMemoryArea
     Cartridge,
 
     /// <summary>
-    ///  The second cartridge, in the NMS 8250's or the FS-A1WX's slot 2.
+    ///  The second cartridge, in slot 2 of every model but the SVI-728.
     /// </summary>
     Cartridge2,
 
     /// <summary>
     ///  The disk interface's ROM and registers, on the expansion bus, the SVI-728's slot 3, or in the NMS 8250's slot
-    ///  3-3 or the FS-A1WX's 3-2.
+    ///  3-3 or the Panasonics' 3-2.
     /// </summary>
     DiskInterface,
 
     /// <summary>
-    ///  The register at <c>$FFFF</c> of an expanded slot, the NMS 8250's slot 3 or the FS-A1WX's 0 and 3, that
+    ///  The register at <c>$FFFF</c> of an expanded slot, the NMS 8250's slot 3 or the Panasonics' 0 and 3, that
     ///  selects among its four.
     /// </summary>
     SlotRegister,
 
     /// <summary>
-    ///  The FS-A1WX's Kanji driver, 32K at <c>$4000</c>-<c>$BFFF</c> in its slot 3-1.
+    ///  The Panasonics' Kanji driver, 32K at <c>$4000</c>-<c>$BFFF</c> in their slot 3-1.
     /// </summary>
     KanjiDriver,
 
     /// <summary>
-    ///  The FS-A1WX's MSX-MUSIC ROM, 16K at <c>$4000</c>-<c>$7FFF</c> in its slot 0-2.
+    ///  The Panasonics' MSX-MUSIC ROM, 16K at <c>$4000</c>-<c>$7FFF</c> in their slot 0-2.
     /// </summary>
     Music,
 
     /// <summary>
-    ///  The FS-A1WX's own programs, in banks at <c>$0000</c>-<c>$BFFF</c> in its slot 3-3 (<see cref="MsxFirmware"/>).
+    ///  The Panasonics' own programs, in banks at <c>$0000</c>-<c>$BFFF</c> in their slot 3-3
+    ///  (<see cref="MsxFirmware"/>).
     /// </summary>
     Firmware,
 

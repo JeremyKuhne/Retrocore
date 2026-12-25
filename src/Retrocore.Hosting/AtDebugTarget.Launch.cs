@@ -33,7 +33,7 @@ internal sealed partial class AtDebugTarget
     ///  each with its own BIOS, the memory in <c>ramKilobytes</c>, <c>256</c>, <c>512</c> or <c>640</c> (the default),
     ///  and above the first megabyte in <c>extendedKilobytes</c>, <c>0</c> (the default) to <c>14848</c> in steps of
     ///  512, the <c>displayAdapter</c>, <c>cgaVersion</c>, <c>egaKilobytes</c>, <c>monitor</c>, <c>printer</c>,
-    ///  <c>sound</c> and <c>controllers</c> as <see cref="PcDebugTarget.Launch"/> takes them, the
+    ///  <c>serialPort</c>, <c>sound</c> and <c>controllers</c> as <see cref="PcDebugTarget.Launch"/> takes them, the
     ///  <c>floppyDrives</c>, one or two of <c>1200</c> and <c>360</c> with a comma between, or
     ///  <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the fixed disks' images in
     ///  <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own speed.
@@ -61,6 +61,7 @@ internal sealed partial class AtDebugTarget
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
             HasSerialAdapter = true,
+            HasSerialMouse = PcLaunch.HasMouse(args),
             CgaVersion = PcLaunch.CgaVersionOf(args),
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)

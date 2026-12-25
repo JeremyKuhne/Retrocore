@@ -1191,6 +1191,16 @@ const pcDrives: MachineChoice = {
     default: "auto"
 };
 
+const pcSerialPort: MachineChoice = {
+    option: "serialPort",
+    label: "Serial port",
+    values: [
+        { label: "Ready device", detail: "What the PC sends goes to a file, and it takes what the host sends", value: "file" },
+        { label: "Mouse", detail: "A mouse of two buttons like Microsoft's, which DOS needs a driver for", value: "mouse" }
+    ],
+    default: "file"
+};
+
 const pcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -2944,7 +2954,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, which the SDK can't build.
     {
@@ -2957,7 +2967,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

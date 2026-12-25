@@ -23,4 +23,4 @@ These go ahead as written unless Jeremy changes them.
 4. **The PC AT (5170)**, on the 80286, with its 1.2 MB drives and fixed disks. Done. Left out: the 80287 and the
    101-key keyboard. Its board has not been compared with MAME's `ibm5170` yet.
 5. **Cards and devices**: the monochrome adapter, the printer port, the joysticks, the serial port, the CGA's new
-   version and the PC's cassette recorder are done. Next is a serial mouse.
+   version, the PC's cassette recorder and a serial mouse are done.

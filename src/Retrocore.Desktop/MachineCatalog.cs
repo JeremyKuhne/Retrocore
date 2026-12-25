@@ -419,6 +419,12 @@ internal static class MachineCatalog
         new("Four", "360,360,360,360", "360K each, two of them outside the machine"),
     ], "auto");
 
+    private static readonly MachineChoice s_pcSerialPort = new("serialPort", "Serial port",
+    [
+        new("Ready device", "file", "What the PC sends goes to a file, and it takes what the host sends"),
+        new("Mouse", "mouse", "A mouse of two buttons like Microsoft's, which DOS needs a driver for"),
+    ], "file");
+
     private static readonly MachineChoice s_pcSound = new("sound", "Sound",
         [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
 
@@ -1227,11 +1233,11 @@ internal static class MachineCatalog
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
-                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSound]),
+                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),

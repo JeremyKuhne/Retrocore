@@ -10,11 +10,13 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
-///  and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display processor with 16K of
-///  its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a V9938 with 128K, a second
-///  cartridge slot, a clock that a battery runs and a disk interface. The Panasonic FS-A1WX (1988), an MSX2+, has a V9958,
-///  a YM2413, a Kanji ROM and built-in programs besides, and 64K of RAM.
+///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a
+///  cassette and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display
+///  processor with 16K of its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a
+///  V9938 with 128K, a second cartridge slot, a clock that a battery runs and a disk interface. The Panasonic FS-A1WX
+///  (1988), an MSX2+, has a V9958, a YM2413, a Kanji ROM and built-in programs besides, and 64K of RAM. The Panasonic
+///  FS-A1ST (1990), an MSX turbo R, adds an R800, PCM sound and a system timer, and has 256K of RAM and no cassette
+///  port.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -29,6 +31,12 @@ namespace Retrocore.Machines.Msx;
 ///   interface. The NMS 8250 is a PAL machine. Its MSX engine makes the wait state, and what its manual doesn't show of
 ///   that is taken to be the SVI-728's, and so for the FS-A1WX, an NTSC machine. Its 5.37 MHz clock isn't modeled.
 ///  </para>
+///  <para>
+///   On the FS-A1ST the system IC holds one processor's bus while the other runs (its technical guide, page 34:
+///   <c>ZBUSRQ</c> and <c>RBUSRQ</c>), and each goes on where it stopped. Here one stops at the end of the
+///   instruction that chooses the other. An R800 access waits as the <i>MSX-Datapack</i> and the <i>MSX turbo R
+///   Technical Handbook</i> have it (<see cref="MsxR800Waits"/>).
+///  </para>
 /// </remarks>
 public sealed class MsxMachine
     : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IAudioSource, IMemoryInspection
@@ -40,7 +48,18 @@ public sealed class MsxMachine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<MsxMemoryArea>();
 
+    private readonly Z80Processor<MsxBus> _z80;
+
+    // The FS-A1ST's other processor, and how its accesses wait; null on another model.
+    private readonly Z80Processor<MsxBus>? _r800;
+    private readonly MsxR800Waits? _waits;
+
+    private Z80Processor<MsxBus> _lastRan;
     private bool _fetchWaited;
+
+    // The time in the R800's clocks, and whether half of one of the Z80's has passed since the board last ran.
+    private ulong _clocks;
+    private bool _half;
 
     /// <summary>
     ///  Creates an SVI-728 with its ROM, an empty slot and RAM cleared.
@@ -62,14 +81,24 @@ public sealed class MsxMachine
         }
 
         Bus = new(MsxModel.Svi728, roms, video == Tms9918Model.Tms9929A, diskInterface);
-        Processor = new(Bus);
+        _z80 = new(Bus);
+        _lastRan = _z80;
+        Processor = _z80;
         StartVideo();
     }
 
     private MsxMachine(MsxBus bus)
     {
         Bus = bus;
-        Processor = new(Bus);
+        _z80 = new(Bus);
+        _lastRan = _z80;
+        Processor = _z80;
+        if (bus.SystemIc is not null)
+        {
+            _r800 = new(Bus, Z80Model.R800);
+            _waits = new(bus, _r800);
+        }
+
         StartVideo();
     }
 
@@ -105,38 +134,91 @@ public sealed class MsxMachine
     }
 
     /// <summary>
+    ///  Creates an FS-A1ST with its ROMs, empty slots, RAM cleared but for the built-in programs', and its
+    ///  program switch off.
+    /// </summary>
+    /// <param name="roms">Its ROMs, from <see cref="MsxRoms.CreateFsA1st"/>.</param>
+    /// <returns>The machine, with its disk interface.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="roms"/> are another machine's.</exception>
+    public static MsxMachine CreateFsA1st(MsxRoms roms)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (roms.DiskRom.IsEmpty) { throw new ArgumentException("An FS-A1ST needs its own ROMs.", nameof(roms)); }
+        return new(new MsxBus(MsxModel.FsA1st, roms, pal: false, new MsxTc8566DiskInterface(roms.DiskRom.Span)));
+    }
+
+    /// <summary>
     ///  Gets the memory and I/O.
     /// </summary>
     public MsxBus Bus { get; }
 
     /// <summary>
-    ///  Gets the Z80.
+    ///  Gets the processor that runs: the Z80, or on the FS-A1ST the R800 while a program has chosen it
+    ///  (<see cref="Z80Processor{TBus}.Model"/> tells which).
     /// </summary>
-    public Z80Processor<MsxBus> Processor { get; }
+    public Z80Processor<MsxBus> Processor { get; private set; }
 
     /// <summary>
-    ///  Gets the cartridge slots, the cassette recorder, the disk interface's drives and the printer.
+    ///  Gets the cartridge slots, the cassette recorder where there is one, the disk interface's drives and the printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         Bus.CartridgeSlot,
         .. Bus.SecondCartridgeSlot is { } second ? [second] : Array.Empty<IDevice>(),
-        Bus.CassetteDrive,
+        .. Bus.HasCassette ? [Bus.CassetteDrive] : Array.Empty<IDevice>(),
         .. Bus.DiskInterface?.Drives ?? [],
         Bus.PrinterPort.Device
     ];
 
     /// <summary>
-    ///  Runs one T-state.
+    ///  Runs one T-state of the Z80, or one clock of the R800.
     /// </summary>
     public void StepCycle()
     {
         UpdateSignals();
-        bool wait = BoardWaits();
+        bool wait = Processor == _z80 ? BoardWaits() : _waits?.Take(_clocks) == true;
         if (wait) { Processor.Signals |= Z80Signals.Wait; }
         Processor.StepCycle();
         if (wait) { Processor.Signals &= ~Z80Signals.Wait; }
-        Bus.Tick();
+        TickBoard();
+    }
+
+    // Runs the rest of the machine for the processor's clock, of which the R800 has two to the board's one, and then
+    // changes processors if the system IC says so.
+    private void TickBoard()
+    {
+        if (_r800 is null)
+        {
+            Bus.Tick();
+            return;
+        }
+
+        _lastRan = Processor;
+        if (Processor == _r800)
+        {
+            _clocks++;
+            _half = !_half;
+            if (!_half) { Bus.Tick(); }
+        }
+        else
+        {
+            _clocks += 2;
+            Bus.Tick();
+        }
+
+        Z80Processor<MsxBus> chosen = Bus.SystemIc?.IsR800Selected == true ? _r800 : _z80;
+        if (chosen == Processor || !Processor.IsInstructionBoundary) { return; }
+
+        // The Z80 starts with a clock of the board's.
+        if (_half)
+        {
+            _clocks++;
+            _half = false;
+            Bus.Tick();
+        }
+
+        Processor = chosen;
     }
 
     private void UpdateSignals()
@@ -149,9 +231,10 @@ public sealed class MsxMachine
         if (signals != current) { Processor.Signals = signals; }
     }
 
-    // Whether WAIT holds the next T-state: once in each opcode fetch.
+    // Whether WAIT holds the Z80's next T-state: once in each opcode fetch, and while PAUSE does.
     private bool BoardWaits()
     {
+        if (Bus.SystemIc?.HoldsZ80 == true) { return true; }
         if (Processor.AccessSamplingWait != Z80MemoryAccess.OpcodeFetch)
         {
             _fetchWaited = false;
@@ -163,18 +246,21 @@ public sealed class MsxMachine
     }
 
     /// <summary>
-    ///  Gets the last T-state.
+    ///  Gets the last T-state, of the processor that ran it, which may have chosen the other in it.
     /// </summary>
-    public ProcessorCycle LastCycle => Processor.LastCycle;
+    public ProcessorCycle LastCycle => _r800 is null ? _z80.LastCycle : _lastRan.LastCycle with { Number = _clocks };
 
     /// <summary>
-    ///  Resets the Z80 and what the board's reset line reaches; the RAM and the video display processor's memory keep
-    ///  what they hold. The SVI-728 has no reset button: only power-on does this there. The others
-    ///  have one.
+    ///  Resets the Z80, which then runs, the FS-A1ST's R800, and what the board's reset line reaches; the RAM and the
+    ///  video display processor's memory keep what they hold. The SVI-728 has no reset button: only power-on does
+    ///  this there. The others have one.
     /// </summary>
     public void Reset()
     {
-        Processor.Reset();
+        _z80.Reset();
+        _r800?.Reset();
+        _waits?.Reset();
+        Processor = _z80;
         Bus.Reset();
 
         // The NMS 8250's goes on through a reset.
@@ -187,9 +273,9 @@ public sealed class MsxMachine
     private void StartVideo() => Bus.RunVideo();
 
     /// <summary>
-    ///  Runs T-states.
+    ///  Runs T-states, or the R800's clocks, two of which take as long as one.
     /// </summary>
-    /// <param name="cycles">The T-states.</param>
+    /// <param name="cycles">How many.</param>
     public void Run(ulong cycles)
     {
         for (ulong index = 0; index < cycles; index++) { StepCycle(); }
@@ -203,38 +289,42 @@ public sealed class MsxMachine
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 128)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
-        ulong start = Processor.CycleCount;
+        ulong cycles = 0;
         bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
+            bool isHalted = Processor.IsWaiting && Processor.IsInstructionBoundary;
+            if (isHalted) { UpdateSignals(); }
+
+            // The R800's acknowledge of an interrupt that ends HALT waits, as StepCycle has it.
+            if (isHalted && (Processor == _z80 || Processor.NextPhase == Z80BusPhase.Idle))
             {
-                UpdateSignals();
                 if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = cycles };
                 }
 
-                Bus.Tick();
+                TickBoard();
             }
             else
             {
                 StepCycle();
             }
 
+            cycles++;
             if (Processor.IsInstructionBoundary)
             {
                 return new()
                 {
                     Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
-                    Cycles = Processor.CycleCount - start
+                    Cycles = cycles
                 };
             }
 
             tookInterrupt |= Processor.IsTakingInterrupt;
         }
 
-        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
     int IKeyboard.MaximumCode => MsxTyping.CancelKey;
@@ -276,16 +366,24 @@ public sealed class MsxMachine
     void IMachine.QueueKey(byte code) => Bus.Typing.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => Processor.CycleCount;
+    /// <remarks>
+    ///  <para>
+    ///   The Z80's clocks, or on the FS-A1ST the R800's, of which one of the Z80's is two.
+    ///  </para>
+    /// </remarks>
+    ulong IMachineClock.Ticks => _r800 is null ? _z80.CycleCount : _clocks;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(MsxTiming.ClockHertz);
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ClockHertz);
 
     /// <inheritdoc/>
-    int IMachineClock.ReferenceHertz => MsxTiming.ClockHertz;
+    int IMachineClock.ReferenceHertz => ClockHertz;
 
     /// <inheritdoc/>
-    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
+        IMachineClock.OneCycleATick(_r800 is not null && Processor == _z80 ? ticks / 2 : ticks, maximum);
+
+    private int ClockHertz => _r800 is null ? MsxTiming.ClockHertz : MsxTiming.R800ClockHertz;
 
     /// <inheritdoc/>
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
@@ -328,7 +426,7 @@ public sealed class MsxMachine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Bus.AreaAt((ushort)address) == MsxMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.TakesRamWrite((ushort)address);
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)

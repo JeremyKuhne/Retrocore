@@ -231,6 +231,24 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
+    ///  Loads the FS-A1ST's ROMs from the folder <c>RETROCORE_MSX_ROMS</c> names, or skips the test.
+    /// </summary>
+    /// <returns>The ROMs.</returns>
+    public static MsxRoms LoadStOrSkip()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? folder = directory is null ? null : Path.Join(directory, "fsa1st");
+        if (folder is null || !Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's fsa1st set unzipped.");
+        }
+
+        return MsxRoms.CreateFsA1st(
+            File.ReadAllBytes(Path.Join(folder, "a1stfirm.rom")),
+            File.ReadAllBytes(Path.Join(folder, "a1stkfn.rom")));
+    }
+
+    /// <summary>
     ///  Makes an FS-A1WX that starts as MAME's does.
     /// </summary>
     /// <param name="roms">The ROMs.</param>

@@ -23,5 +23,11 @@ public enum MsxModel
     ///  Panasonic's FS-A1WX (1988), a Japanese MSX2+ with 64K of RAM, 128K of video memory, FM sound, a disk drive and
     ///  a word processor in ROM.
     /// </summary>
-    FsA1wx
+    FsA1wx,
+
+    /// <summary>
+    ///  Panasonic's FS-A1ST (1990), a Japanese MSX turbo R: an R800 beside the Z80, 256K of RAM, PCM sound, MSX-DOS2 and
+    ///  the rest of an MSX2+.
+    /// </summary>
+    FsA1st
 }

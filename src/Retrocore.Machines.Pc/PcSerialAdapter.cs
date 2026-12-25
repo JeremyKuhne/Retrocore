@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Pc;
 ///  <para>
 ///   What the port sends goes to <see cref="Device"/>, whose file the host names, and the host's characters go to the
 ///   receiver at its rate, each once the last has been read. The far end is taken as a modem or terminal that is ready:
-///   CTS, DSR and the carrier are on.
+///   CTS, DSR and the carrier are on. A <see cref="PcSerialMouse"/> can be there in place of it.
 ///  </para>
 /// </remarks>
 public sealed class PcSerialAdapter : IPcCard
@@ -41,13 +41,19 @@ public sealed class PcSerialAdapter : IPcCard
     /// <summary>
     ///  Creates the card.
     /// </summary>
-    public PcSerialAdapter()
+    /// <param name="mouse">A mouse at the other end of the line, or null for the host's files.</param>
+    public PcSerialAdapter(PcSerialMouse? mouse = null)
     {
-        Uart.SetModemLines(clearToSend: true, dataSetReady: true, ring: false, carrier: true);
-        Uart.Transmitted = Device.Send;
-        Uart.Reset();
+        Mouse = mouse;
+        if (mouse is null)
+        {
+            Uart.SetModemLines(clearToSend: true, dataSetReady: true, ring: false, carrier: true);
+            Uart.Transmitted = Device.Send;
+        }
+
         Sender = new(Uart);
         Device.Input = Sender;
+        Reset();
     }
 
     /// <summary>
@@ -56,7 +62,12 @@ public sealed class PcSerialAdapter : IPcCard
     public Ins8250 Uart { get; } = new();
 
     /// <summary>
-    ///  Gets the port's output, which the host sends to a file.
+    ///  Gets the mouse at the other end of the line, or null.
+    /// </summary>
+    public PcSerialMouse? Mouse { get; }
+
+    /// <summary>
+    ///  Gets the port's output, which the host sends to a file, and which a mouse leaves without use.
     /// </summary>
     public OutputDevice Device { get; } = OutputDevice.SerialPort(
         "serial",
@@ -111,6 +122,7 @@ public sealed class PcSerialAdapter : IPcCard
     public void WritePort(int port, byte value)
     {
         Uart.Write(port, value);
+        SetMouseLines();
         _hasEnded |= !IsAsking;
     }
 
@@ -122,15 +134,42 @@ public sealed class PcSerialAdapter : IPcCard
         _phase += CrystalStep;
         if (_phase < ClockStep) { return; }
         _phase -= ClockStep;
-        Sender.Advance(1);
+        if (Mouse is { } mouse)
+        {
+            // The mouse sends whether or not the last character was read. A port at another rate would get errors, and
+            // here it gets nothing. Where the port expects an eighth bit it finds the stop bit.
+            if (mouse.Clock(out byte character) && Uart.Divisor == PcSerialMouse.BaudDivisor)
+            {
+                Uart.Receive((byte)(character | 0x80));
+            }
+        }
+        else
+        {
+            Sender.Advance(1);
+        }
+
         Uart.Clock();
     }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The far end of the line keeps what waits there.
+    ///   What the host sends keeps waiting at the far end. A mouse loses its power, and what it had to say.
     ///  </para>
     /// </remarks>
-    public void Reset() => Uart.Reset();
+    public void Reset()
+    {
+        Uart.Reset();
+        SetMouseLines();
+    }
+
+    // The mouse has power while RTS or DTR is on, and returns them as CTS and DSR.
+    private void SetMouseLines()
+    {
+        if (Mouse is not { } mouse) { return; }
+        bool terminal = (Uart.ModemControl & 0x01) != 0;
+        bool request = (Uart.ModemControl & 0x02) != 0;
+        mouse.SetLines(request, terminal);
+        Uart.SetModemLines(clearToSend: request, dataSetReady: terminal, ring: false, carrier: false);
+    }
 }

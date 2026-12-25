@@ -3135,6 +3135,19 @@
                 "default": "cga",
                 "description": "IBM PC and PC AT: its display adapter."
               },
+              "serialPort": {
+                "type": "string",
+                "enum": [
+                  "file",
+                  "mouse"
+                ],
+                "enumDescriptions": [
+                  "A device that is always ready: what the PC sends goes to a file, and it takes what the host sends.",
+                  "A mouse of two buttons that speaks as Microsoft's does, for a driver such as MOUSE.COM."
+                ],
+                "default": "file",
+                "description": "IBM PC and PC AT: what is on the serial port, COM1."
+              },
               "cgaVersion": {
                 "type": "string",
                 "enum": [

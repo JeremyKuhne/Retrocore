@@ -71,7 +71,8 @@ public class MsxCassetteTests
     }
 
     /// <summary>
-    ///  A tape starts with a header's cycle, low and then high for a half cycle of 2400 Hz each, and past its end the input rests low.
+    ///  A tape starts with a header's cycle, low and then high, half a cycle of 2400 Hz each, and past its end the
+    ///  input rests low.
     /// </summary>
     [TestMethod]
     public void TapeStartsLow()

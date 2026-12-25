@@ -56,10 +56,7 @@ public sealed class MsxMachine
 
         Bus = new(roms, video);
         Processor = new(Bus);
-
-        // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last
-        // T-state is seen at its end.
-        Bus.Video.Run(MsxTiming.VideoClocksPerCycle);
+        StartVideo();
     }
 
     /// <summary>
@@ -126,8 +123,13 @@ public sealed class MsxMachine
     {
         Processor.Reset();
         Bus.Reset();
+        StartVideo();
         _fetchWaited = false;
     }
+
+    // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last
+    // T-state is seen at its end.
+    private void StartVideo() => Bus.Video.Run(MsxTiming.VideoClocksPerCycle);
 
     /// <summary>
     ///  Runs T-states.

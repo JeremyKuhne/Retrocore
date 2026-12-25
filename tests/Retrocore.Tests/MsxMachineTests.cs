@@ -126,8 +126,8 @@ public class MsxMachineTests
     }
 
     /// <summary>
-    ///  The video display processor and the sound chip answer at every one of their ports, and the ports between the
-    ///  devices are empty.
+    ///  The video display processor and the sound chip answer where their ports repeat, and the ports on either side of
+    ///  the devices are empty.
     /// </summary>
     [TestMethod]
     public void PortsRepeat()
@@ -178,7 +178,7 @@ public class MsxMachineTests
     }
 
     /// <summary>
-    ///  Every printable character has a key, with SHIFT where the key tops show it.
+    ///  Every printable character has a key, some with SHIFT, and a control code has its letter with CTRL.
     /// </summary>
     [TestMethod]
     public void TypingCharacters()
@@ -186,6 +186,7 @@ public class MsxMachineTests
         for (int code = ' '; code < 0x7F; code++) { MsxTyping.Key(code).Should().NotBeNull($"${code:X2}"); }
         MsxTyping.Key('z').Should().Be(((MsxKey, MsxKey?))(MsxKey.Z, null));
         MsxTyping.Key('C').Should().Be(((MsxKey, MsxKey?))(MsxKey.C, MsxKey.Shift));
+        MsxTyping.Key('!').Should().Be(((MsxKey, MsxKey?))(MsxKey.D1, MsxKey.Shift));
         MsxTyping.Key('9').Should().Be(((MsxKey, MsxKey?))(MsxKey.D9, null));
         MsxTyping.Key(1).Should().Be(((MsxKey, MsxKey?))(MsxKey.A, MsxKey.Control));
         MsxTyping.Key(3).Should().Be(((MsxKey, MsxKey?))(MsxKey.Stop, MsxKey.Control));

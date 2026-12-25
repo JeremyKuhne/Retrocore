@@ -12,9 +12,9 @@ namespace Retrocore.Machines.Msx;
 /// <remarks>
 ///  <para>
 ///   The signal is the one in the <i>MSX Technical Data Book</i> (Advanced Programming Guide, cassette) and the <i>MSX2
-///   Technical Handbook</i>, 5.2, at 1200 baud: a 0 is one cycle of 1200 Hz and a 1 two of 2400 Hz, each low first; a
-///   byte is a 0, its bits from the least significant, and two 1s; and a block starts with a header of 2400 Hz, 16,000
-///   cycles before a file's name and 4,000 before anything else.
+///   Technical Handbook</i>, chapter 5, 2.2 to 2.5, at 1200 baud: a 0 is one cycle of 1200 Hz and a 1 two of 2400 Hz,
+///   each low first; a byte is a 0, its bits from the least significant, and two 1s; and a block starts with a header
+///   of 2400 Hz, 16,000 cycles before a file's name and 4,000 before anything else.
 ///  </para>
 ///  <para>
 ///   No maker's document has the <c>.cas</c> file; this is what the files hold. Each block is the eight bytes

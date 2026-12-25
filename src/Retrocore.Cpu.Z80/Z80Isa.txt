@@ -27,6 +27,7 @@ flag P/V parity|overflow "Overflow after signed arithmetic, set when the result 
 flag N subtract "Set by a subtract, cleared by an add. DAA uses it to correct decimal results."
 flag C carry "Set when an add carries out of the top bit, or a subtract or compare borrows (A is less than the value). Shifts and rotates move bits through it."
 literal-forms
+prefer F9ED                         # ED F9, first byte lowest: the R800's MULUB A,A, whose A is 7 as elsewhere, over ED F1
 entry-points 0000 0008 0010 0018 0020 0028 0030 0038 0066    # reset, the restarts and NMI
 
 # Control flow, for disassembly and analysis. Mnemonic:Form entries override the mnemonic's own class. A
@@ -1559,7 +1560,7 @@ ED D9       MULUB A,E             t=14
 ED E1       MULUB A,H             t=14      undocumented
 ED E3       MULUW HL,HL           t=36      undocumented
 ED E9       MULUB A,L             t=14      undocumented
+# The register field's 6 is no register, and Z80Processor takes A for it.
+ED F1       MULUB A,A             t=14      undocumented
 ED F3       MULUW HL,SP           t=36
 ED F9       MULUB A,A             t=14      undocumented
-# The register field's 6 is no register, and Z80Processor takes A for it; the assembler writes the form above.
-ED F1       MULUB A,A             t=14      undocumented

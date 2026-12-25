@@ -748,9 +748,13 @@ public sealed partial class InstructionSet
         }
 
         // The first encoding of a mnemonic and form is canonical unless a later one is preferred, or is
-        // documented where the first is not, as DD CB d 46 is the BIT b,[IX+d] that DD CB d 40 aliases.
+        // documented where the first is not, as DD CB d 46 is the BIT b,[IX+d] that DD CB d 40 aliases. An
+        // undocumented one is never preferred to a documented one: ED F9 is MULUB on an R800, but a NOP on a Z80.
         int slot = id * Forms.Count + form.Id;
-        if (_table[slot] < 0 || prefer || (!entry.Undocumented && _encodings[_table[slot]].Undocumented))
+        bool canonical = _table[slot] < 0
+            || (_encodings[_table[slot]].Undocumented ? prefer || !entry.Undocumented : prefer && !entry.Undocumented);
+
+        if (canonical)
         {
             _table[slot] = _encodings.Count;
         }

@@ -109,7 +109,7 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
   is there and tested.
 - The datagrams are ContrAlto 2's, which only its source describes. IFS takes only those sent from port 42424, so the
   cable sends from the port that it listens on.
-- Not yet tried: multicast on the loopback interface on Windows and macOS, for `ethernet` `computer`, and a running
+- Not yet tried: multicast on the loopback interface on macOS, for `ethernet` `computer`, and a running
   ContrAlto on one network with Retrocore's Altos.
 
 ## The printer and the music

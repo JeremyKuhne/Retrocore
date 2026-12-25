@@ -170,7 +170,8 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
-    ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder. The console starts the p-System in them at power-up.
+    ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder, else the SDK's build of them, which <c>roms</c> <c>dumps</c>
+    ///   refuses. The console starts the p-System in them at power-up.
     ///  </para>
     ///  <para>
     ///   <c>memoryExpansion</c> <c>16-bit</c> is a console with the 32K modification, at the card's addresses without

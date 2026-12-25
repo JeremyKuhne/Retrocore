@@ -561,7 +561,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
             "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K card "
                 + "unless memoryExpansion names another, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
-                + "or ti99_4a folder: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
+                + "or ti99_4a folder, or else the SDK's build of it: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
             []),
         new(
             "joysticks",

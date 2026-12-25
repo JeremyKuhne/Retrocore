@@ -2,7 +2,7 @@
 
 ; The operating system of the P-Code card, continued from Ti99PcodeSystem.asm: files and directories.
 
-;; FILEOPS: opens and closes files, and changes directories.
+;; FILEOPS: opens and closes files, and changes the entries in directories.
 .scope FileOpsCode
 
 .using FileOpsSegments
@@ -2980,7 +2980,7 @@ Last = 20
     IXA   .sizeof(DirectoryEntry)
     STL   Header
 
-    ; IF Header^.END_BLOCK - Header^.FIRST_BLOCK THEN
+    ; IF Header^.END_BLOCK - Header^.FIRST_BLOCK <> 0 THEN
     LDL   Header
     IND   DirectoryEntry::END_BLOCK
     LDL   Header

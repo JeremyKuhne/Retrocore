@@ -115,7 +115,7 @@
     COMPILE_AND_RUN = 7 ;; Run the compiler, then the program.
     LINK_AND_RUN = 8    ;; Run the linker, then the program.
     DEBUG = 9           ;; Run the debugger.
-    RUN_TAPE = 10       ;; Run a program from the tape, whose machine code is in the low memory.
+    RUN_TAPE = 10       ;; Run a program from the tape, which comes to the pool's room in VDP RAM.
 .endenum
 
 ;; The system's programs in <KernelData::SystemFiles>.
@@ -316,8 +316,8 @@ LEVEL_WIDTH = 8
     HAS_VIDEO_POOL .res 1 ;; BOOLEAN: There is a pool in VDP RAM.
     RESERVED .res 9       ;; 9 WORDS: Not used.
     STAMP .res 3          ;; 3 WORDS: From the start of SYSTEM.MISCINFO.
-    CLOCK_HIGH .res 1     ;; WORD: The clock, the upper word.
-    CLOCK_LOW .res 1      ;; WORD: The lower word.
+    CLOCK_LOW .res 1      ;; WORD: The clock, the lower word.
+    CLOCK_HIGH .res 1     ;; WORD: The upper word.
     MISCELLANEOUS .res 1  ;; <MiscellaneousFlags>: What the machine has.
     TERMINAL .res 1       ;; INTEGER: The kind of terminal.
     SCREEN .res 6         ;; <ScreenControl>: The characters that control the screen.
@@ -1238,8 +1238,8 @@ CharacterBlock = 443
 ;; BOOLEAN: There is a menu, XDISK.MENU on unit 15.
 HasMenu = 444
 
-;; INTEGER: FirstFreeLow before a program came from the tape.
-LowMemoryStart = 445
+;; WORD: The pool's lower end in VDP RAM before a program came from the tape.
+PoolStart = 445
 
 ;; ^<Tib>: The same as <KernelData::MainTask>.
 FirstTask = 446
@@ -1361,7 +1361,7 @@ Places = 8
     LOADSEG = 24         ;; Gets a segment into the pool.
     POOLROOM = 25        ;; How much room the pool has.
     LEAVE = 26           ;; Ends the system.
-    RESETIO = 27         ;; Clears all units.
+    RESETIO = 27         ;; Sets the sound and video chips as at the start.
     ATTACH = 29          ;; Ties a semaphore to an event.
     IORESULT = 30        ;; The result of the last input or output.
     UNITBUSY = 31        ;; Whether a unit is still at work.
@@ -1878,7 +1878,7 @@ Places = 8
 ;; The words of a product and a quotient in <LongOpsCode>.
 RESULT_WORDS = 15
 
-;; The words that a product may have.
+;; The words that a sum may have in a multiplication.
 PRODUCT_WORDS = 10
 
 ;; The digits that a long integer's text may have.
@@ -1893,7 +1893,7 @@ STATUS_CARRY = $1000
 ;; What the machine code uses of the interpreter, whose source is Ti99PcodeInterpreter.asm.
 .scope Interpreter
 
-;; The address of the routine for an execution error, whose number follows the call.
+;; Where the address of the routine for an execution error is, whose number follows the call.
 ExecutionErrorEntry = $401A
 
 .endscope

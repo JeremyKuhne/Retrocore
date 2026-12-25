@@ -1488,7 +1488,7 @@ MultiplyDivide:
     .dbyt OperationWs
     .dbyt MultiplyOrDivide
 
-;; <MultiplyDivide>'s code. It works with the numbers without their signs. The product has at most ten words.
+;; <MultiplyDivide>'s code. It works with the numbers without their signs. A product's sums have at most ten words.
 .proc MultiplyOrDivide
     mov  @StackPointer, R10
     clr  @SecondSign
@@ -1940,8 +1940,8 @@ MultiplyDivide:
 
 ;; Puts a word of 0 before a product or a quotient that looks negative.
 ;;
-;; In: R10 = the word under the number's length
-;; Out: R10 = the word under the length
+;; In: R10 = the number's length on the stack
+;; Out: R10 = the same, one word lower if a word came before the number
 ;; Uses: R1, R2
 .proc MakePositive
     mov  @2(R10), R2

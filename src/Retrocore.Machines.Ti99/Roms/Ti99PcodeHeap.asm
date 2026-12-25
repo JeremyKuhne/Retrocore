@@ -1735,7 +1735,7 @@ SegmentStart:
     CGP   ExtraHeap::ROOM_WITH
     STL   Room
 
-    ; GOTO NextTry
+    ; Room := Room + 40
     LDL   Room
     LDCI  40
     ADI
@@ -1744,7 +1744,6 @@ SegmentStart:
     NextGrom $2743
 
     NextTry:
-    ; Room := Room + 40
     STL   Room
 
     ; IF (Room >= Words) AND (Words >= 0) THEN

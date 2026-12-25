@@ -2442,8 +2442,8 @@ Links = 8
     .byte $00                  ; not used
 
 ;; EXECERROR: an execution error, or a fault that the system asks for. A fault goes to <HandleFaults> as a message. An
-;; error ends the program after a message, and one of the main program's the user has to accept. Another task's error
-;; ends the system.
+;; error ends the program after a message, unless the user goes on with escape, or it is a breakpoint. Another task's
+;; error ends the system.
 .proc ExecError
     ; PROCEDURE ExecError(Rec: ^Erec; Words: INTEGER; Error: ExecutionError)
     Rec = 10         ; ^Erec: the segment for a segment fault, or NIL
@@ -2755,9 +2755,9 @@ Links = 8
     UJPL  EndHasDebugger
 
     ThenHasDebugger:
-    ; 10112^ := LowMemoryStart
+    ; 10112^ := PoolStart
     LDCI  10112
-    LAO   KernelData::LowMemoryStart
+    LAO   KernelData::PoolStart
     IND   0
     STO
 
@@ -3035,9 +3035,9 @@ Links = 8
     UJPL  EndNextState3
 
     ThenNextState2:
-    ; 10112^ := LowMemoryStart
+    ; 10112^ := PoolStart
     LDCI  10112
-    LAO   KernelData::LowMemoryStart
+    LAO   KernelData::PoolStart
     IND   0
     STO
 
@@ -3426,7 +3426,7 @@ SegmentStart:
     Procedure = 3  ; INTEGER: the procedure
     Unused = 4     ; WORD: not used
     Info = 5       ; ^Sib: its segment
-    Code = 6       ; WORD: the procedure's code
+    Code = 6       ; ^Mscw: the record of the procedure with the error; before it is the code's address
     Caller = 7     ; ^Mscw: the same as Own
 
     ProcedureHeader Exit, 7
@@ -3617,8 +3617,8 @@ SegmentStart:
 ;; BOOLEAN: whether the system was just started
 IsFirst = 37
 
-;; BOOLEAN: the system starts a second time, without the power off
-WasOff = 1
+;; BOOLEAN: the system starts a second time, and the power wasn't off
+IsRestart = 1
 
 ;; ^<Sib>: a segment in the pool
 Next = 2
@@ -4282,9 +4282,9 @@ Day = 36
     UJPL  WhileUnit2
 
     EndUnit4:
-    ; IF IsFirst AND (NOT WasOff) THEN
+    ; IF IsFirst AND (NOT IsRestart) THEN
     LOD   1, InitializeFrame::IsFirst
-    LOD   1, InitializeFrame::WasOff
+    LOD   1, InitializeFrame::IsRestart
     LNOT
     LAND
     FJPL  EndIsFirst
@@ -4603,7 +4603,7 @@ Day = 36
     NGI
     CXG   FILEOPS, FileOps::PREPARE
 
-    ; New(WorkNow, 32)
+    ; New(WorkNow^.CODE_FILE, 32)
     LDL   WorkNow
     LDCI  32
     CXG   HEAPOPS, HeapOps::NEW
@@ -4764,9 +4764,9 @@ Day = 36
     LDCI  0
     STO
 
-    ; IF IsFirst AND (NOT WasOff) THEN
+    ; IF IsFirst AND (NOT IsRestart) THEN
     LOD   1, InitializeFrame::IsFirst
-    LOD   1, InitializeFrame::WasOff
+    LOD   1, InitializeFrame::IsRestart
     LNOT
     LAND
     FJPL  EndIsFirst
@@ -4940,8 +4940,8 @@ Day = 36
     LDCN
     CXG   FILEOPS, FileOps::OPEN
 
-    ; IF NOT WasOff THEN
-    LOD   1, InitializeFrame::WasOff
+    ; IF NOT IsRestart THEN
+    LOD   1, InitializeFrame::IsRestart
     FJP   ThenIsFirst
     UJPL  EndIsFirst
 
@@ -5007,16 +5007,16 @@ Day = 36
 
     ProcedureHeader Exit, 36
 
-    ; WasOff := IsFirst AND (Signature = '99/4')
+    ; IsRestart := IsFirst AND (Signature = '99/4')
     LDL   IsFirst
     LAO   KernelData::Signature
     LCO   Text994
     EQBYT 1, 0, 4
     LAND
-    STL   WasOff
+    STL   IsRestart
 
-    ; IF NOT WasOff THEN
-    LDL   WasOff
+    ; IF NOT IsRestart THEN
+    LDL   IsRestart
     FJP   ThenWasOff
     UJPL  EndWasOff
 
@@ -5232,9 +5232,9 @@ Day = 36
     ; ClearScreen
     CXG   SCREENOP, ScreenOps::CLEAR_SCREEN
 
-    ; IF IsFirst AND (NOT WasOff) THEN
+    ; IF IsFirst AND (NOT IsRestart) THEN
     LDL   IsFirst
-    LDL   WasOff
+    LDL   IsRestart
     LNOT
     LAND
     FJPL  ElseIsFirst2

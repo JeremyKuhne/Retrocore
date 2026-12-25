@@ -56,8 +56,8 @@ The IDs are TIPC.
   `Also:` name, as it is the call's name in Pascal and not a label's, and many, such as `NEW` and
   `START`, are common words.
 - TIPC-6. The compiler leaves two bytes for the operand of a constant that it doesn't know yet, also where one would do.
-  Those p-codes have macros of their own, such as `LDLW` for `LDL`, and `CXGL` for a call of the running
-  program's own segment.
+  Those p-codes have macros of their own, such as `LDLW` for `LDL`, and `CXGL` for some calls of
+  other segments.
 - TIPC-7. The p-code for rounding, `RND` in the guide, is the macro `ROUND`, so that the name isn't taken for BASIC's
   function.
 - TIPC-8. The debugger adds the interpreter's source, for the ROMs and for the parts in the memory expansion. The

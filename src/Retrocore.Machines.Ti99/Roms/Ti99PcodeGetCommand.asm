@@ -4876,15 +4876,15 @@ Temp = 526
 
     .byte $13                  ; not used
 
-;; Runs a program from the tape: its machine code goes to the low memory, its segments come as a volume in VDP RAM. The
-;; tape has first a block with the words' count and the parts' lengths, then the parts.
+;; Runs a program from the tape, which comes as a volume to VDP RAM, to the lower end of the code pool's room there. The
+;; tape has first a block with the bytes of all parts and of each, then the parts.
 .proc ExecuteTape
     ; PROCEDURE ExecuteTape
-    End = 1      ; WORD: LAFM: the end of the free low memory
+    End = 1      ; WORD: the pool's upper end
     Index = 2    ; INTEGER: the part
     Place = 3    ; ^WORD: where it goes
-    Pointer = 4  ; ^WORD: the address of FFAM or LAFM
-    Lengths = 5  ; ARRAY[32] OF INTEGER: the words of all parts, the parts' bytes, then 0
+    Pointer = 4  ; ^WORD: the address of the interpreter's word for the pool's lower or upper end
+    Lengths = 5  ; ARRAY[32] OF INTEGER: the bytes of all parts and of each, then 0
 
     ProcedureHeader Exit, 36
 
@@ -4905,8 +4905,8 @@ Temp = 526
     LDCI  10112
     STL   Pointer
 
-    ; LowMemoryStart := Pointer^
-    LAO   KernelData::LowMemoryStart
+    ; PoolStart := Pointer^
+    LAO   KernelData::PoolStart
     LDL   Pointer
     IND   0
     STO
@@ -4920,9 +4920,9 @@ Temp = 526
     IND   0
     STL   Place
 
-    ; Place^ := LowMemoryStart
+    ; Place^ := PoolStart
     LDL   Place
-    LAO   KernelData::LowMemoryStart
+    LAO   KernelData::PoolStart
     IND   0
     STO
 
@@ -4935,14 +4935,14 @@ Temp = 526
     LDCI  0
     CXG   KERNEL, Kernel::UNITREAD
 
-    ; IF Lengths[1 - 1] > (End - LowMemoryStart) THEN
+    ; IF Lengths[1 - 1] > (End - PoolStart) THEN
     LLA   Lengths
     LDCI  1
     DECI
     IXA   1
     IND   0
     LDL   End
-    LAO   KernelData::LowMemoryStart
+    LAO   KernelData::PoolStart
     IND   0
     SBI
     LEQI
@@ -5035,9 +5035,9 @@ Temp = 526
     UJPL  Exit
 
     ElseLoadProgram:
-    ; Pointer^ := LowMemoryStart
+    ; Pointer^ := PoolStart
     LDL   Pointer
-    LAO   KernelData::LowMemoryStart
+    LAO   KernelData::PoolStart
     IND   0
     STO
 

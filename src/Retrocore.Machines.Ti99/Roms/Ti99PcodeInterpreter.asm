@@ -2,13 +2,14 @@
 ;
 ; TI-99/4A: the P-Code card's interpreter, 12K of ROM and what it copies to the memory expansion
 ;
-;; The interpreter of TI's P-Code card (PHP2400), which starts the UCSD p-System IV.0 instead of the console's title
+;; The interpreter of TI's P-Code card (PHP1270), which starts the UCSD p-System IV.0 instead of the console's title
 ;; screen: the p-machine emulator (PME), its operations with units, and the start. The operating system that runs on it
 ;; is p-code, in `Ti99PcodeSystem.asm`.
 ;;
 ;; The card has a ROM of 4K at $4000, a second one with two pages of 4K at $5000, and eight GROMs of 6K. The CRU output
 ;; <PAGE_CRU> picks the page. The first page has p-codes, and the second one the units, so a unit's operation goes
-;; through code in the memory expansion, from <UnitRead> on. At $5BFC to $5FFF the GROMs' ports are over the ROM.
+;; through code in the memory expansion, from <UnitRead> on. At $5BFC to $5BFF and
+;; $5FFC to $5FFF the GROMs' ports are over the ROM.
 ;;
 ;; The image that this source makes has the first ROM, the two pages, and the two parts that <StartCard::LoadCode>
 ;; copies from the last GROM to the memory expansion: the start, and the tables, variables and routines that stay there.
@@ -317,7 +318,7 @@ TAPE_READ_TIMER = $2B
 ;; The loop's address, where a handler goes for the next p-code. <PortLoop> or <MemoryLoop> is there.
 NEXT_OPCODE = $8300
 
-;; The number of words of the loop.
+;; The number of words that are copied for the loop, one more than it has.
 LOOP_WORDS = 37
 
 ;; The fetch routine for two operands of a byte, in R4 and R3.
@@ -356,7 +357,7 @@ SYSTEM_SEGMENTS = 25
 ;; The bytes of a real.
 REAL_SIZE = 8
 
-;; The symbol of a name that is no reserved word, for <FindSymbol>.
+;; What <FindSymbol> gives as the operator of a name that is no operator.
 IDENTIFIER = 15
 
 ;; The number that reads from a unit.
@@ -671,7 +672,7 @@ PoolTop = $2782
 ;; A word for each of the four sound generators: the ticks in a 64th note.
 VoiceTempo = $2784
 
-;; A word for each generator: the ticks until its tempo changes by one.
+;; A word for each generator: the ticks that are left of a unit of its tempo, for <VoiceUnits>.
 VoiceTicks = $278C
 
 ;; A word for each generator: the ticks that the note sounds on.
@@ -683,16 +684,16 @@ VoiceSilence = $279C
 ;; A word for each generator: the address of the music's next byte.
 VoicePointer = $27A4
 
-;; A word for each generator: the ticks after which its tempo rises by one, or $7FFF for a steady one.
-VoiceTempoChange = $27AC
+;; A word for each generator: counts the units of its tempo that went by, up to $7FFF.
+VoiceUnits = $27AC
 
-;; A byte for each generator: the music that it has to come back to, in words of <VoiceReturns>.
+;; A byte for each generator: the music that it has to come back to, in bytes of <VoiceReturns>.
 VoiceDepth = $27B4
 
 ;; The music to come back to: four words for each generator.
 VoiceReturns = $27B8
 
-;; A byte for each generator, that the music sets with $80 to $8F. Nothing reads it.
+;; A byte for each generator, that the music sets with $90 to $9F. Nothing reads it.
 VoiceArticulation = $27D8
 
 ;; A byte for each generator: the command for its loudness.
@@ -704,7 +705,7 @@ VoiceBase = $27E0
 ;; The values of <VoiceBase> to come back to: four words for each generator.
 VoiceBases = $27E8
 
-;; Counts the interrupts that moved the sprites. The program can wait for it.
+;; Counts the interrupts since two sprites touched, up to $7FFF. The program can wait for it.
 SpriteTicks = $2808
 
 ;; A word whose bits are the sprites 0 to 15 with a motion, the lowest bit for sprite 0; the next one's are sprites
@@ -735,7 +736,7 @@ TapeLast = $2844
 ;; A block of the tape: 64 characters.
 TapeBuffer = $2846
 
-;; 2 after the console's character 30, which two characters follow for the row and the column, 1 after the first of
+;; 2 after the console's character 30, which two characters follow for the column and the row, 1 after the first of
 ;; them, and otherwise 0.
 CursorCommand = $2886
 
@@ -914,7 +915,7 @@ RoutineTable:
 
     LoadCode:
     ; A part's header has where it goes and the address after it. The first word stays, and the second becomes the
-    ; length without both. R4 has the GROM's port for addresses.
+    ; length without it. R4 has the GROM's port for addresses.
     li   R3, 4
     li   R1, PmeWs + 10
 
@@ -981,7 +982,7 @@ FormFeed:
 Blanks:
     .byte "  "
 
-;; The bytes from one reserved word's name to the next one's, but for the name's words that <FindSymbol> has compared.
+;; The bytes from one reserved word's name to the next one's, for <FindSymbol>.
 WordEntrySize:
     .dbyt 10
 
@@ -1682,12 +1683,12 @@ KeyboardVector:
     sla  R2, 1
     dec  @VoiceTicks(R2)
     jne  Note
-    mov  @VoiceTempoChange(R2), R0
+    mov  @VoiceUnits(R2), R0
     ci   R0, $7FFF
-    jeq  SameTempo
-    inc  @VoiceTempoChange(R2)
+    jeq  NextUnit
+    inc  @VoiceUnits(R2)
 
-    SameTempo:
+    NextUnit:
     mov  @VoiceTempo(R2), @VoiceTicks(R2)
 
     Note:
@@ -2153,8 +2154,8 @@ BellSound:
     b    @FindSegment::Known
 .endproc
 
-;; <NAT> (168): runs the machine code that follows, from the next even address. The code returns by `b *R11` at the next
-;; p-code.
+;; <NAT> (168): runs the machine code that follows, from the next even address. The code returns by `bl *R11` right
+;; before the next p-code.
 .proc EnterNative
     .dbyt * + 2
     inc  R8
@@ -3163,7 +3164,7 @@ RealSize:
     mov  R1, R8
     mov  R3, @CurrentProcedure
 
-    ; The end of the procedure, for <ReturnFromProcedure>.
+    ; The address of the procedure's first p-code, by which the system finds the place of an error.
     mov  R10, R9
     dect R10
     mov  @Work, *R10
@@ -3175,7 +3176,7 @@ RealSize:
 ;;
 ;; In: R5 = its E_Rec; R6 = its address
 ;; Out: R14, CurrentRec, CurrentVector, CurrentSib, SegmentBase = the segment's
-;; Uses: R2
+;; Uses: R2, R5
 ;; Entry: Count = only makes the segment more active, so that it stays in the pool
 .proc EnterSegment
     mov  R5, @CurrentRec
@@ -3222,8 +3223,8 @@ RealSize:
     b    *R11
 .endproc
 
-;; Finds a segment and sets the interpreter for the memory that it is in. A segment on a disk comes to the pool by a
-;; fault, after which the p-code runs again. One in a GROM runs from there.
+;; Finds a segment and sets the interpreter for the memory that it is in. A segment on a disk comes to the pool, by
+;; a fault if there is no room for it, after which the p-code runs again. One in a GROM runs from there.
 ;;
 ;; In: R5 = the segment's number in the environment
 ;; Out: R4 = the segment's address; R5 = its E_Rec; R13 = the port for its code; R15 = where it is
@@ -3307,8 +3308,8 @@ RealSize:
     jmp  Kind
 
     FromGrom:
-    ; Twice the kind, from the unit's number. Its block is then the segment's address, twice as the segment's number of
-    ; words, and the first word there has the GROM address.
+    ; Twice the kind, from the unit's number. Its block's entry in the volume's table of blocks is the
+    ; segment's address.
     ai   R4, -(FIRST_GROM_UNIT - 1)
     sla  R4, 1
     mov  R4, R2
@@ -4559,7 +4560,7 @@ SetComparisons:
     b    @GoOnReading::Next
 .endproc
 
-;; Puts a task in a queue, after those of a higher priority and before the others.
+;; Puts a task in a queue, after those of the same or a higher priority and before the others.
 ;;
 ;; In: R4 = the first task of the queue; R5 = the task, a <Tib>
 ;; Out: R4 = the first task
@@ -5039,7 +5040,7 @@ SetComparisons:
     b    *R11
 .endproc
 
-;; The start of the real 10,000: the exponent 1 and the digit 1, for the base 100.
+;; The start of the real 10,000: the exponent 2 and the digit 1, for the base 100.
 TenThousand:
     .dbyt $4201
 
@@ -5368,8 +5369,8 @@ GromPorts:
     mov  R2, R1
     bl   @ReadSegmentWord::ReadHeaderWord
 
-    ; The constants' second word is the place of the reals, in words: their number, and for each an exponent and up to
-    ; four words of four digits, or with a negative word as the end.
+    ; The constants' first word is the place of the reals, in words: their number, and for each an exponent and up to
+    ; five words of four digits, or with a negative word as the end.
     mov  R2, R2
     jeq  Leave
     dect R1
@@ -6776,7 +6777,7 @@ BadMode:
     c    R0, R3
     jl   TooFar
 
-    ; The volume starts with its number of blocks and a word for each block with its address, after its mark.
+    ; The volume starts with its last block's number and a word for each block with its address, after its mark.
     mov  R3, R0
     inct R0
     sla  R0, 1
@@ -6895,7 +6896,7 @@ BadMode:
     rtwp
 .endproc
 
-;; Reads how many blocks the volume in VDP RAM has, or ends the operation if there is none.
+;; Reads the number of the last block of the volume in VDP RAM, or ends the operation if there is none.
 ;;
 ;; Out: R0 = the number
 ;; Uses: R6
@@ -6912,7 +6913,7 @@ BadMode:
     b    *R11
 .endproc
 
-;; Reads how many blocks the volume in a GROM has, or ends the operation if there is none.
+;; Reads the number of the last block of the volume in a GROM, or ends the operation if there is none.
 ;;
 ;; In: R9 = the device
 ;; Out: R0 = the number; R5 = the GROM's port for addresses; R12 = the volume's address
@@ -8008,7 +8009,7 @@ StartPart:
     mov  R0, R0
     jne  NextHeader
 
-    ; Without a disk controller: takes the 255 bytes for a sector and a header from the top of VDP RAM.
+    ; Without a disk controller: takes 256 bytes for a sector and a header from the top of VDP RAM.
     mov  R1, @HeaderTop
     ai   R1, -$FF
     mov  R1, @SectorBuffer
@@ -8300,9 +8301,10 @@ HeaderStart:
 HeaderTop:
     .dbyt 0, 0
 
-;; The blocks for the units with files: eight bytes for <FindDevice>, where only the list of names is set, 8 for devices
-;; and 10 for subprograms. Then the PAB: the operation and the file's type, the buffer, the record's length and the
-;; number of its characters, the record's number, the offset, and the device's name after its length.
+;; The blocks for the units with files: eight bytes for <FindDevice>, where only the name's length and the list of names
+;; are set, 8 for devices and 10 for subprograms. Then the PAB: the operation and the file's type, the buffer, the
+;; record's length and the number of its characters, the record's number, the offset, and the device's name after its
+;; length.
 RemotePab:
     .byte 0, 0, 7, 0, 0, 0, 0, 8
     .byte 0, 0, $3F, 0, 1, 0, 0, 0, 0, PrinterPab - RemotePab - 18
@@ -8355,7 +8357,7 @@ StartPartEnd:
     copiedTo $2AA6
 
 ;; The part of the memory expansion that stays while the p-System runs: its header, for <StartCard::LoadCode>, is its
-;; address and that of its last word.
+;; address and the one after it.
 MainPart:
     .dbyt MainPart, MainPartEnd
 
@@ -8403,7 +8405,7 @@ ConstantPoolOffset:
 CurrentProcedure:
     .dbyt $0000
 
-;; The bits before the first element, for <BuildSubrange>.
+;; The bits from the first element on, for <BuildSubrange>.
 FirstBits:
     .dbyt $0000
 
@@ -8433,7 +8435,7 @@ LastBits:
 SetsEnd:
     .dbyt $0000
 
-;; How many words the last element is after the first one, for <BuildSubrange>.
+;; How many full words there are between the first element's and the last one's, for <BuildSubrange>.
 FullWords:
     .dbyt $0000
 
@@ -8539,14 +8541,15 @@ Syscom:
 ExecutionErrorNumber:
     .dbyt $0000
 
-;; The unit that the system started from: 14, the card's GROMs.
+;; The unit of the system's volume: 14, the card's GROMs, and from <StartCard>'s end on 4.
 SystemUnit:
     .dbyt FIRST_GROM_UNIT + 1
 
-UnusedSyscom:
+; SYSCOM's unused word, the last directory, and Fault_Sem.Real_Sem.
+BeforeMessage:
     .dbyt 0, 0, 0, 0
 
-;; Fault_Sem.Real_Sem, the semaphore that Faulthandler waits for: its count, and its first task.
+;; Fault_Sem.Message_Sem, the semaphore that Faulthandler waits for: its count, and its first task.
 FaultSemaphore:
     .dbyt 0, 0
 
@@ -8558,7 +8561,7 @@ FaultMessage:
 FirstSib:
     .dbyt $0000
 
-;; The number of a user's first volume and other words that the operating system sets.
+;; Whether there is a pool in VDP RAM, 1 here, and words up to the clock.
 SyscomRest:
     .dbyt $0001, $0000, $0000, $0000, $0000, $0000, $0000, $0000
     .dbyt $0000, $0000, $0000, $0000, $0000
@@ -8571,14 +8574,14 @@ ClockLow:
 ClockHigh:
     .dbyt $0000
 
-;; SYSCOM's CRTCTRL and CRTINFO: the console's control characters, its size, and its keys, as in the file
-;; SYSTEM.MISCINFO.
+;; SYSCOM's CRTCTRL and CRTINFO: the console's control characters, its size, and its keys, until the operating
+;; system sets those of the file SYSTEM.MISCINFO.
 ScreenControl:
     .byte $00, $00, $00, $00, $82, $00, $99, $98
     .byte $89, $8A, $00, $88, $00, $00, $00, $00
     .byte $00, $18, $00, $50, $8B, $89, $8A, $88
 
-;; The key that throws the output away: FCTN with 3.
+;; The key that throws the output away, until the file sets FCTN with 3.
 FlushKey:
     .byte $94
 
@@ -8586,18 +8589,18 @@ FlushKey:
 EndKey:
     .byte $03
 
-;; The key that stops the output, and lets it go on: FCTN with 5.
+;; The key that stops the output, and lets it go on, until the file sets FCTN with 5.
 StopKey:
     .byte $93
 
-;; The key that ends the program: FCTN with 4.
+;; The key that ends the program, until the file sets FCTN with 4.
 BreakKey:
     .byte $9B
 
 OtherKeys:
     .byte $3F, $88, $1B, $81, $A0, $00
 
-;; The key for capital letters: FCTN with 6.
+;; The key for capital letters, until the file sets FCTN with 6.
 CapsKey:
     .byte $92
 
@@ -9370,7 +9373,7 @@ WordWhile:
 ;; address, the routine, and the name after its length.
 ;;
 ;; In: R6 = the PAB's address; R8 = the name's length, in the high byte; R10 = where a card's ROM has the list's
-;;   address, in the high byte: 8 for devices, 10 for subprograms
+;;   address, in the low byte: 8 for devices, 10 for subprograms
 ;; Out: R7 = the routine, or 0 if there is none; R9 = the card's CRU address; R10 = the same, and in the high byte 1
 ;;   more for each routine found; the block at Pab = the same, to find it faster the next time
 ;; Uses: R3, R4, R5, R12

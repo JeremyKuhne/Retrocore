@@ -1552,7 +1552,7 @@ Command = 347
 
     .byte $00                  ; not used
 
-;; Ends a redirection to a file: the next level's file takes its place.
+;; Ends a redirection to a file: the file of the level before takes its place.
 .proc ResetFile
     ; PROCEDURE ResetFile(Level: Redirection; IsOutput: BOOLEAN)
     Level = 3     ; Redirection: which one
@@ -1741,7 +1741,7 @@ Command = 347
     UJPL  EndIoresult
 
     ThenIoresult:
-    ; Temp := 0
+    ; Temp := ''
     ; Concatenate(Temp, Name, 80)
     ; Concatenate(Temp, '.text', 85)
     ; Open(File, Temp, IsOutput = FALSE, NIL)

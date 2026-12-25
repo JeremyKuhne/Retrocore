@@ -769,7 +769,7 @@
     .endif
 .endmacro
 
-;; <CXG> in its long form, which one unit uses where the short one would do.
+;; <CXG> in its long form, which several units use where the short one would do.
 ;; Parameters:
 ;;   segment = the segment's number in the unit's environment
 ;;   procedure = its number

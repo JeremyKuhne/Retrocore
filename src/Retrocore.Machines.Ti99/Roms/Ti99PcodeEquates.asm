@@ -98,7 +98,7 @@
     TASK = -1        ;; The current task.
     PRIORITY = 1     ;; The task's priority.
     STACK_LOW = 2    ;; The lowest address of the stack.
-    STACK_HIGH = 3   ;; The highest address of the stack.
+    STACK_HIGH = 3   ;; The address after the stack.
     STACK = 4        ;; SP.
     MARK = 5         ;; MP.
     REC = 8          ;; The current segment's E_Rec.
@@ -237,7 +237,7 @@
     VECTOR .res 1 ;; ^<Evect>: Env_Vect: the segments that it uses.
     SIB .res 1    ;; ^<Sib>: Env_SIB.
     LINKS .res 1  ;; INTEGER: Link_Count: how many vectors have it.
-    NEXT .res 1   ;; ^<Erec>: Next_Rec: the next unit. A subsidiary segment's record ends before it.
+    NEXT .res 1   ;; ^<Erec>: Next_Rec: the next unit. A subsidiary segment's record ends before LINKS.
 .endstruct
 
 ;; An environment vector, E_Vect. One more word follows the records: the number of the reference to '***', or 0.
@@ -251,7 +251,7 @@
     NEXT .res 1       ;; ^<Tib>: Wait_Q: the next task in the queue.
     PRIORITY .res 1   ;; <PriorityWord>: Prior: in the low byte.
     STACK_LOW .res 1  ;; WORD: SP_Low: the lowest address of the stack.
-    STACK_HIGH .res 1 ;; WORD: SP_Upr: the highest address of the stack.
+    STACK_HIGH .res 1 ;; WORD: SP_Upr: the address after the stack.
     STACK .res 1      ;; WORD: SP.
     MARK .res 1       ;; ^<Mscw>: MP.
     RESERVED .res 1   ;; WORD: Not used.
@@ -315,7 +315,7 @@ LEVEL_WIDTH = 8
     VIDEO_POOL .res 1     ;; ^<Sib>: The first segment of the pool in VDP RAM.
     HAS_VIDEO_POOL .res 1 ;; BOOLEAN: There is a pool in VDP RAM.
     RESERVED .res 9       ;; 9 WORDS: Not used.
-    STAMP .res 3          ;; 3 WORDS: From the start of SYSTEM.MISCINFO.
+    STAMP .res 3          ;; 3 WORDS: From SYSTEM.MISCINFO, which has it at the same place.
     CLOCK_LOW .res 1      ;; WORD: The clock, the lower word.
     CLOCK_HIGH .res 1     ;; WORD: The upper word.
     MISCELLANEOUS .res 1  ;; <MiscellaneousFlags>: What the machine has.
@@ -757,7 +757,7 @@ FILLER_WIDTH = 12
     IS_BLOCKED .res 1     ;; BOOLEAN: FIsBlkd: it is on a volume with a directory.
     UNIT .res 1           ;; INTEGER: FUnit.
     VOLUME .res 4         ;; STRING[7]: FVID.
-    LAST_BLOCK .res 1     ;; INTEGER: FMaxBlk: the last block with data.
+    LAST_BLOCK .res 1     ;; INTEGER: FMaxBlk: the last block with data, from 1.
     NEXT_BLOCK .res 1     ;; INTEGER: FNxtBlk: the block after the one in the buffer.
     REPEAT_COUNT .res 1   ;; INTEGER: FReptCnt: the blanks still to come.
     IS_CHANGED .res 1     ;; BOOLEAN: FModified.
@@ -780,7 +780,7 @@ FILLER_WIDTH = 12
 ;; HeapInfo.
 .struct HeapState
     LOCK .res 2 ;; <Semaphore>: Lock.
-    TOP .res 1  ;; WORD: HeapTop: the highest address that is in use.
+    TOP .res 1  ;; WORD: HeapTop: the address after what is in use.
     MARK .res 1 ;; ^<HeapMark>: TopMark: the last mark.
 .endstruct
 
@@ -788,7 +788,7 @@ FILLER_WIDTH = 12
 .struct TaskState
     DONE .res 2  ;; <Semaphore>: Task_Done: a task has ended.
     LOCK .res 2  ;; <Semaphore>: Lock.
-    COUNT .res 1 ;; INTEGER: N_Tasks: the tasks that were started.
+    COUNT .res 1 ;; INTEGER: N_Tasks: the tasks that were started and haven't ended.
 .endstruct
 
 ;; What the system knows about a unit.
@@ -985,7 +985,7 @@ VERSION_WIDTH = 3
 .struct KeyTable
     LEAD_IN .res 1    ;; CHAR: The character before some of them.
     PREFIXED .res 1   ;; ARRAY[16] OF BOOLEAN: Which of them come after it.
-    CHARACTERS .res 6 ;; ARRAY[10] OF CHAR: The characters, or NUL.
+    CHARACTERS .res 6 ;; ARRAY[11] OF CHAR: The characters, or NUL.
 .endstruct
 
 ;; The screen's size.
@@ -1118,7 +1118,7 @@ SwapFile = 56
 ;; ^<FileInformation>: The file SYSTERM: the keyboard without an echo.
 KeyboardFile = 57
 
-;; ^<FileInformation>: The console's output.
+;; ^<FileInformation>: The system's output: the console's, or a file that it is redirected to.
 OutputFile = 58
 
 ;; ^<FileInformation>: The console's input.
@@ -1196,7 +1196,7 @@ PermanentPlaces = 412
 ;; SET OF INTEGER: The units whose disk may have changed, so that their volume has to be checked.
 ChangedUnits = 413
 
-;; BOOLEAN: The system waits for a command, which the monitor doesn't write down.
+;; BOOLEAN: The system waits for a command. The monitor doesn't write M down then.
 IsPrompting = 416
 
 ;; STRING[23]: The text with the names of the program's libraries.
@@ -1232,7 +1232,7 @@ UsesReals = 440
 ;; 2 WORDS: '99/4' once the system has started. After H(alt it is 'NOGO'.
 Signature = 441
 
-;; INTEGER: The first block of SYSTEM.CHARAC while it is read, or 0.
+;; INTEGER: The first block of SYSTEM.CHARAC while a disk's is read, or from the start on if it is the card's, or 0.
 CharacterBlock = 443
 
 ;; BOOLEAN: There is a menu, XDISK.MENU on unit 15.
@@ -1333,7 +1333,7 @@ Places = 8
 
 .endscope
 
-;; The procedures of <KernelCode>. Those from 18 on that have no link are the interpreter's.
+;; The procedures of <KernelCode>. Those that have no link are the interpreter's.
 .enum Kernel
     RUN = 1              ;; <KernelCode::Run>.
     EXEC_ERROR = 2       ;; <KernelCode::ExecError>.
@@ -1348,7 +1348,7 @@ Places = 8
     WRITE_NUMBER = 11    ;; <KernelCode::WriteNumber>.
     WRITE_TEXT = 12      ;; <KernelCode::WriteText>.
     CHECK_VOLUME = 13    ;; <KernelCode::CheckVolume>.
-    MOVESEG = 14         ;; Moves a segment into the memory.
+    MOVESEG = 14         ;; Not on this card: moves a segment into the memory.
     MOVELEFT = 15        ;; Copies bytes, the first one first.
     MOVERIGHT = 16       ;; Copies bytes, the last one first.
     EXIT = 17            ;; <KernelCode::Exit>.
@@ -1362,11 +1362,11 @@ Places = 8
     POOLROOM = 25        ;; How much room the pool has.
     LEAVE = 26           ;; Ends the system.
     RESETIO = 27         ;; Sets the sound and video chips as at the start.
-    ATTACH = 29          ;; Ties a semaphore to an event.
+    ATTACH = 29          ;; Ties a semaphore to an event. It does nothing here.
     IORESULT = 30        ;; The result of the last input or output.
-    UNITBUSY = 31        ;; Whether a unit is still at work.
+    UNITBUSY = 31        ;; Whether a unit is still at work: never here.
     POWEROFTEN = 32      ;; A power of ten.
-    UNITWAIT = 33        ;; Waits for a unit.
+    UNITWAIT = 33        ;; Waits for a unit. It does nothing here.
     UNITCLEAR = 34       ;; Clears a unit.
     HALT = 35            ;; Ends the program.
     UNITSTATUS = 36      ;; The state of a unit.
@@ -1878,7 +1878,7 @@ Places = 8
 ;; The words of a product and a quotient in <LongOpsCode>.
 RESULT_WORDS = 15
 
-;; The words that a sum may have in a multiplication.
+;; The words up to which a sum's carry may go in a multiplication.
 PRODUCT_WORDS = 10
 
 ;; The digits that a long integer's text may have.

@@ -44,7 +44,7 @@ Temp = 54
 ;; WORD: the file's name
 NamePlace = 2776
 
-;; source: the name's segment
+;; WORD: the name's segment
 NameRec = 2775
 
 ;; BOOLEAN: whether the linker may run first
@@ -141,7 +141,7 @@ Dictionary = 5
 ;; ^4 WORDS: the name
 NamePlace = 163
 
-;; source: the name's segment
+;; WORD: the name's segment
 NameRec = 162
 
 ;; <SegmentKind>: whether it is a program or a unit
@@ -186,7 +186,7 @@ Entry = 51
 ;; <SegmentEntry>: one of its segments
 Part = 72
 
-;; STRING[31]: the message when there is no room
+;; STRING[30]: the message when there is no room
 NoRoomText = 93
 
 ;; STRING[95]: a text in work
@@ -244,7 +244,7 @@ File = 193
 ;; STRING[80]: the program's name
 Name = 485
 
-;; STRING[23]: a text in work
+;; STRING[19]: a text in work
 Temp = 526
 
 .endscope
@@ -405,7 +405,7 @@ Temp = 526
     IND   Erec::NEXT
     SRO   KernelData::UnitRecs
 
-    ; Dispose(Rec, Rec^.SIB^.DATA_SIZE)
+    ; Dispose(Rec^.DATA, Rec^.SIB^.DATA_SIZE)
     LDL   Rec
     LDL   Rec
     IND   Erec::SIB
@@ -516,7 +516,7 @@ Temp = 526
     UJPL  ElseResidency
 
     ThenResidency:
-    ; Dispose(Info, Info^.LENGTH)
+    ; Dispose(Info^.BASE, Info^.LENGTH)
     LDL   Info
     LDL   Info
     IND   Sib::LENGTH
@@ -1457,9 +1457,9 @@ Temp = 526
     Word = 1          ; INTEGER: the word of the segment's family
     Index = 2         ; INTEGER: the segment
     Information = 3   ; CodeInformation: its kind
-    Copy = 4          ; SegmentDictionary: the dictionary
-    LastWord = 260    ; INTEGER: the last word
-    LastIndex = 261   ; INTEGER: the last segment
+    Copy = 4          ; ARRAY[256] OF WORD: the dictionary, a <SegmentDictionary>, by its words
+    LastIndex = 260   ; INTEGER: the last segment
+    LastWord = 261    ; INTEGER: the last word
 
     ProcedureHeader Exit, 261
 
@@ -1468,11 +1468,11 @@ Temp = 526
     LDL   Dictionary
     MOV   0, .sizeof(SegmentDictionary)
 
-    ; IF Copy.PLACES[255].BLOCK <> 1 THEN
+    ; IF Copy[255] <> 1 THEN
     LLA   Copy
     LDCI  255
     IXA   1
-    IND   DiskPlace::BLOCK
+    IND   0
     LDCI  1
     NEQI
     FJPL  EndPlaces3
@@ -1480,22 +1480,22 @@ Temp = 526
     ; FOR Index := 0 TO 15 DO
     LDCI  0
     LDCI  15
-    STL   LastWord
+    STL   LastIndex
     STL   Index
 
     WhileIndex:
     LDL   Index
-    LDL   LastWord
+    LDL   LastIndex
     LEQI
     FJPL  EndIndex
 
-    ; SwapBytes(Copy.PLACES[Index])
+    ; SwapBytes(Copy[Index])
     LLA   Copy
     LDL   Index
     IXA   1
     CLP   GetCommand::SWAP_BYTES
 
-    ; SwapBytes(Copy.PLACES[16 + Index])
+    ; SwapBytes(Copy[16 + Index])
     LLA   Copy
     LDCI  16
     LDL   Index
@@ -1503,27 +1503,27 @@ Temp = 526
     IXA   1
     CLP   GetCommand::SWAP_BYTES
 
-    ; IF Copy.PLACES[255].BLOCK = 1 THEN
+    ; IF Copy[255] = 1 THEN
     LLA   Copy
     LDCI  255
     IXA   1
-    IND   DiskPlace::BLOCK
+    IND   0
     LDCI  1
     NFJ   ThenPlaces
     UJPL  EndPlaces
 
     ThenPlaces:
-    ; Information := Copy.PLACES[96 + Index].BLOCK
+    ; Information := Copy[96 + Index]
     LLA   Copy
     LDCI  96
     LDL   Index
     ADI
     IXA   1
-    IND   DiskPlace::BLOCK
+    IND   0
     STL   Information
 
     EndPlaces:
-    ; SwapBytes(Copy.PLACES[96 + Index])
+    ; SwapBytes(Copy[96 + Index])
     LLA   Copy
     LDCI  96
     LDL   Index
@@ -1531,27 +1531,27 @@ Temp = 526
     IXA   1
     CLP   GetCommand::SWAP_BYTES
 
-    ; IF Copy.PLACES[255].BLOCK <> 1 THEN
+    ; IF Copy[255] <> 1 THEN
     LLA   Copy
     LDCI  255
     IXA   1
-    IND   DiskPlace::BLOCK
+    IND   0
     LDCI  1
     EFJ   ThenPlaces2
     UJPL  EndPlaces2
 
     ThenPlaces2:
-    ; Information := Copy.PLACES[96 + Index].BLOCK
+    ; Information := Copy[96 + Index]
     LLA   Copy
     LDCI  96
     LDL   Index
     ADI
     IXA   1
-    IND   DiskPlace::BLOCK
+    IND   0
     STL   Information
 
     EndPlaces2:
-    ; SwapBytes(Copy.PLACES[112 + Index])
+    ; SwapBytes(Copy[112 + Index])
     LLA   Copy
     LDCI  112
     LDL   Index
@@ -1559,7 +1559,7 @@ Temp = 526
     IXA   1
     CLP   GetCommand::SWAP_BYTES
 
-    ; SwapBytes(Copy.PLACES[128 + Index])
+    ; SwapBytes(Copy[128 + Index])
     LLA   Copy
     LDCI  128
     LDL   Index
@@ -1580,16 +1580,16 @@ Temp = 526
     ; FOR Word := 0 TO 3 DO
     LDCI  0
     LDCI  3
-    STL   LastIndex
+    STL   LastWord
     STL   Word
 
     WhileWord:
     LDL   Word
-    LDL   LastIndex
+    LDL   LastWord
     LEQI
     FJPL  EndKind
 
-    ; SwapBytes(Copy.PLACES[(144 + (4 * Index)) + Word])
+    ; SwapBytes(Copy[(144 + (4 * Index)) + Word])
     LLA   Copy
     LDCI  144
     LDCI  4
@@ -1615,13 +1615,13 @@ Temp = 526
     UJPL  WhileIndex
 
     EndIndex:
-    ; SwapBytes(Copy.PLACES[208])
+    ; SwapBytes(Copy[208])
     LLA   Copy
     LDCI  208
     IXA   1
     CLP   GetCommand::SWAP_BYTES
 
-    ; SwapBytes(Copy.PLACES[255])
+    ; SwapBytes(Copy[255])
     LLA   Copy
     LDCI  255
     IXA   1
@@ -1650,7 +1650,7 @@ Temp = 526
     Buffer = 44   ; ^DictionaryBuffer: the buffer
     Temp1 = 45    ; WORD: a record in use, or a text in work
     File = 46     ; ^FileInformation: the file
-    Temp2 = 47    ; STRING[95]: a text in work
+    Temp2 = 47    ; STRING[90]: a text in work
 
     ProcedureHeader Exit, 92
 
@@ -1738,7 +1738,7 @@ Temp = 526
     UJPL  ElseLibrary
 
     ThenLibrary:
-    ; Name := Name
+    ; Name := LoadProgram.Name
     LLA   Name
     LDA   1, LoadProgramFrame::Name
     ASTR  0, 80
@@ -2273,7 +2273,7 @@ Temp = 526
     LDL   Buffer
     STL   Dictionary
 
-    ; Entry^.BLOCK := Dictionary^.PLACES[Place]
+    ; Entry^.BLOCK, Entry^.LENGTH := Dictionary^.PLACES[Place]
     LDL   Entry
     LDL   Dictionary
     LDL   Place
@@ -5423,7 +5423,7 @@ Temp = 526
 
     .byte $84                  ; not used
 
-;; R(un: the work file's program, or the compiler first if there is only a text.
+;; R(un: the work file's program, or the compiler first if there is no code.
 .proc RunWorkFile
     ; PROCEDURE RunWorkFile(ShouldLink: BOOLEAN)
     ShouldLink = 14  ; BOOLEAN: whether the linker may run first
@@ -5645,7 +5645,7 @@ Temp = 526
     RPU   1
 .endproc
 
-;; Ends the last program's redirections, and makes the standard files the console's again.
+;; Ends the last program's redirections, and makes the standard files the system's again.
 .proc ResetConsole
     ; PROCEDURE ResetConsole
 

@@ -17,7 +17,8 @@
 ;
 ; The GROMs are a volume of the p-System, OS on unit 14, with a table of its blocks because each GROM has only 6K of
 ; its 8K addresses. The kernel (KERNEL) runs forever from the start on; it calls INITIALI, PRINTERR and GETCMD, which
-; has the command line; the other segments are units for the system's programs and the user's.
+; has the command line; most of the other segments are units for the system's programs and
+; the user's.
 ;
 ; The last GROM has the interpreter's part for the memory expansion too, which comes from its own source.
 ;
@@ -108,7 +109,7 @@ GROM_BYTES = $17FE
 
 ;; A segment dictionary's entry for a segment's place: a <DiskPlace>.
 ;; Parameters:
-;;   block = the first block, counted from the dictionary
+;;   block = the first block, counted from the file's start
 ;;   code = the segment's scope
 .macro SegmentPlace block, code
     .local holes
@@ -156,15 +157,17 @@ GROM_BYTES = $17FE
 VolumeHeader:
     .byte $FA, 1                   ; the mark
     .dbyt LAST_BLOCK
+
+    ; Where the blocks 0 to 5 are: none for 0 and 1, and the directory at 2, which is read from its start.
     .dbyt 0, 0
-    .dbyt VolumeDirectory             ; not used from here on
+    .dbyt VolumeDirectory
     .dbyt SystemPascal
     .dbyt 0, 0
 
 ;; The volume's last block.
 LAST_BLOCK = $67
 
-;; Where the volume's blocks are, from the first one after the directory on. A segment starts a block of its own, but
+;; Where the volume's blocks are, from block 6 on, the first one after the directory. A segment starts a block of its own, but
 ;; not at a distance of 512 bytes: the files are stored without what fills up their last blocks.
 BlockTable:
     BlockPlaces SystemPascal, 1

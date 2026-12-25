@@ -1,11 +1,9 @@
 ; retrocore: style=strict
 
 ; The p-code of UCSD Pascal IV.0, SofTech's p-System, for the TI-99/4A's P-Code card: a macro for each instruction
-; that the card's operating system uses [PSYSIA83]. A macro has the name of the instruction's long form, and
-; assembles the short form where there is one and the value allows it, as the compiler does. The jumps have a macro
-; for each length, because their operand is a label that comes later. The names that end with W are for a small
-; number in two bytes: the compiler left room for a number that it didn't know yet, as that of a variable of its own.
-; It does so for every constant of the segment.
+; [PSYSIA83]. A macro has the name of the instruction's long form, and assembles the short form where there is one and
+; the value allows it, as the compiler does. The jumps have a macro for each length, because their operand is a label
+; that comes later.
 ;
 ; Under .cpu Pcode only. Apple's p-code is another version: Pascal/Pcode.asm.
 
@@ -196,65 +194,7 @@
     .byte $D1
 .endmacro
 
-;; <LDL> with a number of two bytes.
-;; Parameters:
-;;   offset = the variable's word offset, from 1
-.macro LDLW offset
-    .byte $87, $80 | (offset) >> 8, <(offset)
-.endmacro
-
-;; <LLA> with a number of two bytes.
-;; Parameters:
-;;   offset = the variable's word offset, from 1
-.macro LLAW offset
-    .byte $84, $80 | (offset) >> 8, <(offset)
-.endmacro
-
-;; <STL> with a number of two bytes.
-;; Parameters:
-;;   offset = the variable's word offset, from 1
-.macro STLW offset
-    .byte $A4, $80 | (offset) >> 8, <(offset)
-.endmacro
-
-;; <LAO> with a number of two bytes.
-;; Parameters:
-;;   offset = the variable's word offset, from 1
-.macro LAOW offset
-    .byte $86, $80 | (offset) >> 8, <(offset)
-.endmacro
-
-;; <LDA> with a number of two bytes.
-;; Parameters:
-;;   level = how many procedures out it is
-;;   offset = the variable's word offset, from 1
-.macro LDAW level, offset
-    .byte $88, level, $80 | (offset) >> 8, <(offset)
-.endmacro
-
-;; <LAE> with a number of two bytes.
-;; Parameters:
-;;   segment = the segment's number in the unit's environment
-;;   offset = the variable's word offset, from 1
-.macro LAEW segment, offset
-    .byte $9B, segment, $80 | (offset) >> 8, <(offset)
-.endmacro
-
 ; Through addresses.
-
-;; <IND> with a number of two bytes.
-;; Parameters:
-;;   words = how many
-.macro INDW words
-    .byte $E6, $80 | (words) >> 8, <(words)
-.endmacro
-
-;; <INC> with a number of two bytes.
-;; Parameters:
-;;   words = how many
-.macro INCW words
-    .byte $E7, $80 | (words) >> 8, <(words)
-.endmacro
 
 ;; Loads the word at an offset from the address on the stack: SIND0 to SIND7, or IND.
 ;; Parameters:
@@ -797,13 +737,6 @@
 .macro RPU words
     .byte $96
     Big words
-.endmacro
-
-;; <RPU> with a number of two bytes.
-;; Parameters:
-;;   words = how many words of data and parameters go
-.macro RPUW words
-    .byte $96, $80 | (words) >> 8, <(words)
 .endmacro
 
 ;; Loads the static link of a procedure some levels up.

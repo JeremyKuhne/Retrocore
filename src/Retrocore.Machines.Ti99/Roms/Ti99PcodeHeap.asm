@@ -137,7 +137,7 @@ SegmentStart:
 ;; RELEASE: gives back what was taken since a mark.
 .proc Release
     ; PROCEDURE Release(Pointer: ^^HeapMark)
-    Pointer = 3  ; ^^HeapMark: the mark. It gets NIL
+    Pointer = 3  ; ^^HeapMark: the mark. It gets NIL, if there is such a mark
     Next = 1     ; ^HeapMark: a mark
     Unused = 2   ; WORD: not used
 

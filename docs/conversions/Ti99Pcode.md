@@ -55,9 +55,8 @@ The IDs are TIPC.
 - TIPC-5. A procedure that the guide or Apple Pascal names has that name in capitals before what it does. It isn't an
   `Also:` name, as it is the call's name in Pascal and not a label's, and many, such as `NEW` and
   `START`, are common words.
-- TIPC-6. The compiler leaves two bytes for the operand of a constant that it doesn't know yet, also where one would do.
-  Those p-codes have macros of their own, such as `LDLW` for `LDL`, and `CXGL` for some calls of
-  other segments.
+- TIPC-6. The macros take the short form of a p-code where the value allows it, as the compiler does. Some calls of the
+  kernel have the long form all the same, and the macro `CXGL`.
 - TIPC-7. The p-code for rounding, `RND` in the guide, is the macro `ROUND`, so that the name isn't taken for BASIC's
   function.
 - TIPC-8. The debugger adds the interpreter's source, for the ROMs and for the parts in the memory expansion. The
@@ -71,4 +70,9 @@ The IDs are TIPC.
 - The settings file SYSTEM.MISCINFO sets a bit in the flags that neither the guide nor the system knows.
 - The procedure of REALOPS that converts a segment's real constants (`ConvertReals`) divides a small one by powers of
   ten. For one of several words, it adds 4 to a variable that has no value yet, and then sets it before it uses it.
+- Its division moves the divisor in front of zeros, up to the dividend's length, but only as many of its words as it
+  gets zeros. A longer divisor gets the zeros between its words, and the quotient is wrong.
+- The message of an execution error subtracts an address from a place in the segment, so the offset that it shows is less
+  by the segment's address.
+- When only the sprites 16 to 31 have a motion, the interpreter moves 0 to 15 with it.
 - Reading a long integer has room for a text of 50 characters, and gets one of up to 80.

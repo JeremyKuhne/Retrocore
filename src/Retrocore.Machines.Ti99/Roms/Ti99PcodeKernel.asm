@@ -844,13 +844,13 @@ Links = 8
     ; PROCEDURE HandleFaults(Ready: ^Semaphore)
     Ready = 12     ; ^Semaphore: signaled when the task runs
     Message = 1    ; FaultMessage: the message
-    Place = 5      ; WORD: the pool's new place
+    Place = 5      ; WORD: the address after the pool's last segment, not used
     OldResult = 6  ; IoResult: Syscom::IO_RESULT before
     OldBreak = 7   ; BOOLEAN: whether the break key did nothing before
     Info = 8       ; ^Sib: the segment that runs, which has to stay
     Common = 9     ; ^Syscom: <KernelData::Shared>
     Running = 10   ; ^Sib: the same as Info
-    Called = 11    ; ^Erec: the segment that a call goes to
+    Called = 11    ; ^Erec: the segment that has to stay too: a call's, or the current one
 
     ProcedureHeader Exit, 11
 
@@ -1930,7 +1930,7 @@ Links = 8
 ;; Waits for the space bar or the escape key.
 .proc AskToContinue
     ; FUNCTION AskToContinue(Clear: BOOLEAN): BOOLEAN
-    Clear = 2   ; BOOLEAN: whether to throw away the keys that wait
+    Clear = 2   ; BOOLEAN: whether to throw away the keys that wait first, which <WriteLine> does too
     Result = 3  ; BOOLEAN: whether it was escape
     Key = 1     ; ARRAY[2] OF CHAR: the key
 
@@ -2349,7 +2349,8 @@ Links = 8
     RPU   4
 .endproc
 
-;; Reads the characters' patterns into VDP RAM, for the codes from 0 and again for the ones from 128.
+;; Reads the characters' patterns into VDP RAM, for the codes from 0 and, if the file has only two blocks,
+;; again for the ones from 128.
 .proc LoadCharacters
     ; PROCEDURE LoadCharacters(Unit: INTEGER; Blocks: INTEGER)
     Unit = 4     ; INTEGER: the unit
@@ -2442,8 +2443,8 @@ Links = 8
     .byte $00                  ; not used
 
 ;; EXECERROR: an execution error, or a fault that the system asks for. A fault goes to <HandleFaults> as a message. An
-;; error ends the program after a message, unless the user goes on with escape, or it is a breakpoint. Another task's
-;; error ends the system.
+;; error ends the program after a message, unless the user goes on with escape, or it is a breakpoint. Without room for
+;; the stack there is no choice. Another task's error ends the system.
 .proc ExecError
     ; PROCEDURE ExecError(Rec: ^Erec; Words: INTEGER; Error: ExecutionError)
     Rec = 10         ; ^Erec: the segment for a segment fault, or NIL
@@ -3422,7 +3423,7 @@ SegmentStart:
     Error = 9      ; ExecutionError: the error
     Result = 8     ; IoResult: the last result of input or output
     Own = 1        ; ^Mscw: the record of who called
-    Offset = 2     ; INTEGER: the place in the procedure
+    Offset = 2     ; INTEGER: the place in the procedure, but less the segment's address
     Procedure = 3  ; INTEGER: the procedure
     Unused = 4     ; WORD: not used
     Info = 5       ; ^Sib: its segment
@@ -5017,16 +5018,16 @@ Day = 36
 
     ; IF NOT IsRestart THEN
     LDL   IsRestart
-    FJP   ThenWasOff
-    UJPL  EndWasOff
+    FJP   ThenRestart
+    UJPL  EndRestart
 
-    ThenWasOff:
+    ThenRestart:
     ; Signature := '99/4'
     LAO   KernelData::Signature
     LCO   Text994B
     MOV   1, 2
 
-    EndWasOff:
+    EndRestart:
     ; FILLCHAR(Months, 0, 64, 0)
     LLA   Months
     LDCI  0

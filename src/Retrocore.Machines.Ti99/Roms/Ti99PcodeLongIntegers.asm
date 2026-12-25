@@ -605,7 +605,7 @@ SecondOperand:
 MinusSign:
     .byte '-'
 
-;; The digit that a text doesn't start with.
+;; The digit that a text of more than one doesn't start with.
 ZeroDigit:
     .byte '0'
 
@@ -1488,7 +1488,8 @@ MultiplyDivide:
     .dbyt OperationWs
     .dbyt MultiplyOrDivide
 
-;; <MultiplyDivide>'s code. It works with the numbers without their signs. A product's sums have at most ten words.
+;; <MultiplyDivide>'s code. It works with the numbers without their signs. A sum's
+;; carry may not go over ten words.
 .proc MultiplyOrDivide
     mov  @StackPointer, R10
     clr  @SecondSign
@@ -1809,7 +1810,9 @@ MultiplyDivide:
     a    R3, R5
     mov  R5, @DivisorEnd
 
-    ; The divisor gets as many words as the dividend: it goes down in the memory, and zeros follow it.
+    ; The divisor gets as many words as the dividend: it goes down in the memory, and zeros follow it. But only as
+    ; many of its words go down as it gets more, so if it has more, the zeros come between them, and the quotient is
+    ; wrong.
     mov  @OperandPlace, R5
     mov  R5, R4
     mov  *R5, R3
@@ -2078,7 +2081,7 @@ MultiplyDivide:
 ;; Moves <Result> up a bit.
 ;;
 ;; In: R4 = the bit that comes in, as the carry's place in the status register
-;; Uses: R7, R8, R9
+;; Uses: R4, R7, R8, R9
 .proc ShiftQuotient
     li   R7, Result + (RESULT_WORDS - 1) * 2
     li   R8, RESULT_WORDS

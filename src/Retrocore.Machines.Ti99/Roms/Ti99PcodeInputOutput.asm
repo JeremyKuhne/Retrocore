@@ -1809,7 +1809,7 @@ SegmentReferences:
 
 .endscope
 
-;; EXTRAIO: blocks and SEEK.
+;; EXTRAIO: blocks, and writing a character.
 .scope ExtraIoCode
 
 .using ExtraIoSegments
@@ -2489,7 +2489,7 @@ Part = 5
 ;; INTEGER: the bytes still to come
 Left = 6
 
-;; INTEGER: the blocks up to the next one with data
+;; INTEGER: how many blocks further the next one is, once this one is read
 Step = 7
 
 ;; WORD: not used
@@ -2569,7 +2569,7 @@ Header = 11
     .byte $00                  ; not used
 
 ;; Reads bytes from a file on a disk, through its buffer. In a file of characters the end of a line reads as a blank,
-;; and the blanks after a DLE come one by one.
+;; and in a text the blanks come that a DLE stands for.
 .proc ReadBuffered
     ; FUNCTION ReadBuffered(File: ^FileInformation; Letters: ^ARRAY[1] OF CHAR; Place: INTEGER; Count: INTEGER): INTEGER
     .using ReadBufferedFrame
@@ -3132,8 +3132,8 @@ Header = 11
 
     .byte $00, $04             ; not used
 
-;; Writes bytes to a file on a disk, through its buffer. In a text no line goes over the end of a page: the start of the
-;; line moves to the next page, and NULs fill the last one.
+;; Writes bytes to a file on a disk, through its buffer. In a text a line that would go over the end of a page moves
+;; to the next page, and NULs fill the last one, unless the line is as long as the page's second block.
 .proc WriteBuffered
     ; PROCEDURE WriteBuffered(File: ^FileInformation; Letters: ^ARRAY[1] OF CHAR; Place: INTEGER; Count: INTEGER)
     File = 272      ; ^FileInformation: the file
@@ -3337,7 +3337,7 @@ Header = 11
     LDL   Room
     STL   Part
 
-    ; IF IsText AND (NOT Info^.NEXT_BLOCK) THEN
+    ; IF IsText AND (NOT ODD(Info^.NEXT_BLOCK)) THEN
     LDL   IsText
     LDL   Info
     IND   FileInformation::NEXT_BLOCK
@@ -3429,7 +3429,7 @@ Header = 11
     LDCI  1
     STO
 
-    ; IF IsText AND (NOT Info^.NEXT_BLOCK) THEN
+    ; IF IsText AND (NOT ODD(Info^.NEXT_BLOCK)) THEN
     LDL   IsText
     LDL   Info
     IND   FileInformation::NEXT_BLOCK

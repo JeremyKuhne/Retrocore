@@ -27,7 +27,8 @@
 ;;
 ;; A handler starts with the address of the routine that gets the p-code's operands, or of its own code. Those routines
 ;; are in the scratchpad with the loop. A p-code that needs a segment or more stack than there is makes a fault,
-;; <ExecutionError>, and runs again when the operating system has made room: so it changes nothing before that.
+;; <ExecutionError>, and runs again when the operating system has made room: so it changes nothing that counts before
+;; that.
 ;;
 ;; The names of the p-machine's registers and records, the p-codes, the KERNEL's procedures and the units are those of
 ;; SofTech's manual of the internal architecture (PSYSIA83) and TI's manual of the card (TIPCODE82). The others are our
@@ -288,7 +289,10 @@ PAGE_CRU = $1F80
 ;; The output for the card, and that for the page, at their CRU addresses.
 CARD_BIT = 0
 
-;; The first CRU address for cards, and what is between two.
+;; The bit of the console's TMS 9901 that gives its timer in place of the interrupts, at the CRU address 0.
+TIMER_BIT = 0
+
+;; The first CRU address for cards.
 FIRST_CARD = $1000
 
 ;; The distance between two cards' CRU addresses.
@@ -306,7 +310,7 @@ KEY_COLUMN = $24
 ;; The CRU address of the inputs for the keyboard's rows.
 KEY_ROWS = 6
 
-;; Reading or writing the tape's CRU: the motor.
+;; The CRU output for the tape's motor.
 TAPE_MOTOR = 22
 
 ;; The timer's interval while the tape is written, with the bit that sets it.
@@ -318,7 +322,7 @@ TAPE_READ_TIMER = $2B
 ;; The loop's address, where a handler goes for the next p-code. <PortLoop> or <MemoryLoop> is there.
 NEXT_OPCODE = $8300
 
-;; The number of words that are copied for the loop, one more than it has.
+;; The number of words that are copied for the loop, one more than the longest one has.
 LOOP_WORDS = 37
 
 ;; The fetch routine for two operands of a byte, in R4 and R3.
@@ -444,7 +448,7 @@ POOL_END = $3EDF
 ;; The bit of the VDP's status for two sprites that touch.
 SPRITES_TOUCH = $2000
 
-;; The number of characters that fit in the queue of those typed ahead, and one more.
+;; The number of characters that fit in the queue of those typed ahead.
 QUEUE_SIZE = 32
 
 ;; The flag of the empty queue.
@@ -498,7 +502,7 @@ CLEAR_TO_END = $8E
 ;; The noise generator's number.
 NOISE = 3
 
-;; The ports that a card or the scratchpad has the code read from: VDP RAM's data.
+;; The port that reads VDP RAM.
 VdpReadData = $8800
 
 ;; The VDP's status.
@@ -678,7 +682,7 @@ VoiceTicks = $278C
 ;; A word for each generator: the ticks that the note sounds on.
 VoiceSounding = $2794
 
-;; A word for each generator: the ticks of silence after the note.
+;; A word for each generator: the ticks of silence after the note, and one more.
 VoiceSilence = $279C
 
 ;; A word for each generator: the address of the music's next byte.
@@ -709,7 +713,7 @@ VoiceBases = $27E8
 SpriteTicks = $2808
 
 ;; A word whose bits are the sprites 0 to 15 with a motion, the lowest bit for sprite 0; the next one's are sprites
-;; 16 to 31.
+;; 16 to 31. <MoveSprites> takes the next one's for 0 to 15 if this one is 0.
 SpritesMoving = $280A
 
 ;; The return address of <MoveSprites>.
@@ -780,7 +784,7 @@ AfterReturn = $295C
 ;; The characters in <PrinterLine>.
 LineLength = $295E
 
-;; The address in VDP RAM of the device's peripheral access block.
+;; The address in VDP RAM of the device's block, which has the peripheral access block after <PAB_START> bytes.
 Pab = $2960
 
 ;; The operation for the device's PAB, in the high byte.
@@ -807,7 +811,7 @@ UnitCall = $29A8
 ;; A byte for each unit: the last character that UNITWRITE took, for the DLE character that a number of blanks follows.
 LastCharacters = $29B8
 
-;; A word for each unit: its PAB's address in VDP RAM.
+;; A word for each unit: its block's address in VDP RAM, as in <Pab>.
 UnitPabs = $29DC
 
 ;; The registers R0 to R7 while the pool gets room, and the segment's SIB in the second word.
@@ -888,7 +892,7 @@ RoutineTable:
 ;; At power-up: loads the first part of the RAM's code from the GROMs and starts the p-System with it. It returns to the
 ;; console, which then starts as without the card, when <CardSwitch> has the first letters of `NOGO`.
 ;;
-;; Entry: LoadCode = loads a part of the RAM's code: R4 = the GROMs' port for addresses, less their offset
+;; Entry: LoadCode = loads a part of the RAM's code: R4 = the GROMs' port for addresses
 .proc StartCard
     li   R1, MainPartEnd
     c    @NoGo, @CardSwitch - MainPartEnd(R1) ; $4E4F
@@ -1308,7 +1312,7 @@ KeyboardVector:
 ;; Scans the keyboard for one key.
 ;;
 ;; Out: KeyCode = the key's character, or $FF for none; GplStatus = $20 for a new key, 0 for one that is still down
-;; Uses: R0, R1, R2, R3, R4, R5, R9, R12
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R9, R12
 ;; Entry: ConsoleScan = uses the console's routine, whatever <KeyUnit> is
 .proc ScanKeys
     ; The console's own scan, unless a program has put another number than 0 here.
@@ -1503,7 +1507,8 @@ KeyboardVector:
     jmp  Test
 
     NextSprite:
-    ; R12 is the sprite's number, and R1 its bit.
+    ; R12 is the sprite's number, and R1 its bit. When the first word is 0, the second one's bits come here with the
+    ; numbers 0 to 15, and the return address's as sprites 16 to 31.
     inc  R12
     sla  R1, 1
     jnc  Test
@@ -1533,7 +1538,7 @@ KeyboardVector:
     ai   R0, SPRITE_TABLE
     vdpRead ClockWs, ClockWs + 12, 4
 
-    ; Down: over the rows where no sprite shows, 193 to 224.
+    ; Down: over the rows where no sprite shows, 193 to 223.
     bl   @MoveOneWay
     ci   R6, $C0FF
     jle  Down
@@ -1541,10 +1546,10 @@ KeyboardVector:
     jh   Down
     movb R3, R3
     jeq  Down
-    jgt  Upwards
+    jgt  Moving
     ai   R6, -$4000
 
-    Upwards:
+    Moving:
     ai   R6, $2000
 
     Down:
@@ -2500,14 +2505,14 @@ BellSound:
 .endproc
 
 ;; SLOD1 (173): pushes a variable of the procedure that has this one in it.
-.proc LoadFromCaller
+.proc LoadOneOut
     .dbyt TAKE_BIG
     li   R4, 1
     jmp  LoadIntermediate::Outwards
 .endproc
 
 ;; SLOD2 (174): pushes a variable of the procedure two levels out.
-.proc LoadFromCallerTwo
+.proc LoadTwoOut
     .dbyt TAKE_BIG
     li   R4, 2
     jmp  LoadIntermediate::Outwards
@@ -2617,7 +2622,7 @@ BellSound:
 .proc LoadMultiple
     .dbyt TAKE_BYTE
 
-    ; It runs again after a stack fault, so the fault's message needs its address.
+    ; It runs again after a stack fault, from here.
     mov  R8, @PcodeStart
     dect @PcodeStart
     sla  R3, 1
@@ -3054,8 +3059,8 @@ RealSize:
 ;; Goes to the interpreter's own routine for a procedure of the KERNEL, if there is one.
 ;;
 ;; In: R3 = the procedure's number
-;; Out: R2 = 0 for none
 ;; Keeps: R3
+;; Uses: R2
 .proc FindIntrinsic
     ci   R3, LAST_INTRINSIC
     jgt  Done
@@ -3143,7 +3148,7 @@ RealSize:
     mov  @MachineCode, R0
     jeq  Pcode
 
-    ; Machine code: the segment may have moved when it returns.
+    ; Machine code: it may have called another segment, so the port and the loop are set for this one again.
     clr  @MachineCode
     bl   *R1
     mov  @CurrentRec, R5
@@ -3164,7 +3169,7 @@ RealSize:
     mov  R1, R8
     mov  R3, @CurrentProcedure
 
-    ; The address of the procedure's first p-code, by which the system finds the place of an error.
+    ; The address of the procedure's first p-code, for the system's message of an error.
     mov  R10, R9
     dect R10
     mov  @Work, *R10
@@ -3431,13 +3436,13 @@ UnusedWords:
     mov  R9, R10
     mov  @Mscw::PROCEDURE(R10), @CurrentProcedure
 
-    ; The return address, or for the end of a formal procedure's caller a negative number.
+    ; The return address, or the caller's end, if EXIT made its procedure's number negative.
     jlt  PastEnd
     mov  @Mscw::IPC(R10), R8
     jmp  Leave
 
     PastEnd:
-    ; To the caller's end: the word before its size is the address of its last p-code.
+    ; To the caller's end: the word before its size is the place of its end in the segment.
     mov  @CurrentProcedure, R1
     neg  @CurrentProcedure
     sla  R1, 1
@@ -3461,8 +3466,8 @@ UnusedWords:
     b    @GoOnReading::Next
 .endproc
 
-;; Finds what a parameter by value is copied from: its address is the first of a <SourcePointer> on the stack, and the
-;; address to copy to is under that.
+;; Finds what a parameter by value is copied from: the stack has the address of a <SourcePointer>, and the address to
+;; copy to under that.
 ;;
 ;; Out: R0 = 0 for the memory expansion; R1 = the address, or the port that is ready to read it; R2 = where it goes
 ;; Uses: R4, R5, R6, R7
@@ -4171,7 +4176,7 @@ Conditions:
     ai   R2, -16
 
     LastWord:
-    ; The last element's word, counted from the first one's, and its bits up to the element.
+    ; The last element's word, counted from the one after the first one's, and its bits up to the element.
     s    R2, R1
     clr  R0
     div  @Sixteen, R0
@@ -4305,7 +4310,7 @@ Conditions:
     jeq  Enough
     jgt  Enough
 
-    ; Moves the set on top down by the words that are missing.
+    ; Moves both sets down by the words that are missing.
     dect R10
     mov  *R10, R1
     dect R2
@@ -4849,10 +4854,10 @@ SetComparisons:
     b    *R12
 .endproc
 
-;; The KERNEL's procedure 35: an execution error with the number 14.
-.proc NoProcedure
+;; The KERNEL's HALT, 35: the execution error of a program's HALT.
+.proc HaltProgram
     bl   @ExecutionError
-    .dbyt 14
+    .dbyt 14                            ; HALT
 .endproc
 
 ;; The execution error for an instruction that there isn't. Nothing comes here.
@@ -5531,7 +5536,7 @@ GromPorts:
 ;; In: R12 = where to go on; the word after the call = the routine
 ;; Entry: Check = goes on if the console found no error
 .proc Calculate
-    ; The stack stays R10, as this doesn't come back.
+    ; R11 isn't kept, as this doesn't come back.
     clr  @NameLength
     mov  *R11, @GplWs + 4
     bl   @PopArgument::ToAccumulator
@@ -6041,7 +6046,7 @@ CallUnitVector:
     li   R1, TAPE_UNIT
 
     System:
-    ; The device's number, its PAB, and the unit's four handlers.
+    ; The device's number, its block, and the unit's four handlers.
     movb @UnitDevices(R1), R0
     srl  R0, 8
     mov  R0, @Unit::DEVICE(R10)
@@ -6089,8 +6094,8 @@ CallUnitVector:
     rtwp
 .endproc
 
-;; Clears CONSOLE and SYSTERM: rings the bell, throws away the characters typed ahead, and puts the sound chip and the
-;; video chip as they were at the start.
+;; Clears CONSOLE and SYSTERM: rings the bell, throws away the characters typed ahead, and for CONSOLE puts the sound
+;; chip and the video chip as they were at the start.
 .proc ClearConsole
     bl   @Beep
     lwpi KeyboardWs
@@ -6102,7 +6107,7 @@ CallUnitVector:
     li   R10, VdpWriteAddress
     lwpi UnitWs
 
-    ; The unit 2, SYSTERM, leaves the picture.
+    ; The unit 2, SYSTERM, leaves the picture and the sound.
     c    @Unit::NUMBER(R10), @Bits + 2  ; $0002
     jeq  Reset
     bl   @ResetPicture
@@ -6120,7 +6125,7 @@ CallUnitVector:
 
 ;; Makes the sound generators silent, sets the video chip's registers, and takes the sprites off the screen.
 ;;
-;; Uses: R0, R1, R2, R3, R4, R5, R12
+;; Uses: R0, R1, R2, R3, R4, R5
 .proc ResetPicture
     mov  R11, R5
     li   R0, 4
@@ -7144,7 +7149,7 @@ BadMode:
 
     ; The PAB's number of characters.
     ai   R3, PAB_START + 5
-    vdpWrite LineLength+1, ScanWords, 1
+    vdpWrite LineLength+1, UnitWs + 6, 1
     vdpWriteWith PrinterLineAddress, SectorBuffer, LineLength
     blwp @CallDeviceVector
     mov  @DeviceWs, @Unit::RESULT(R10)
@@ -7194,7 +7199,7 @@ BadMode:
     clr  @TapePosition
     clr  @TapeLast
     clr  R12
-    sbz  22
+    sbz  TAPE_MOTOR
     rtwp
 .endproc
 
@@ -7293,7 +7298,7 @@ TapePromptVector:
 ;; Shows what to do with the recorder, in a box of asterisks at the top of the screen, and waits for a key.
 ;;
 ;; In: TapeWs = has the message's address in R0
-;; Uses: R0, R1, R2, R3, R4, R5, R9, R12
+;; Uses: R0, R1, R2, R3, R4, R5, R6, R9, R12
 .proc TapePrompt
     li   R4, SCREEN_TABLE
     vdpWrite Asterisks, KeyboardWs + 8, 30
@@ -7415,13 +7420,13 @@ TapeSaveVector:
     clr  R12
     mov  @TapeFlag, R5
     jeq  Ready
-    sbo  22
+    sbo  TAPE_MOTOR
     li   R0, RewindPrompt
     blwp @TapePromptVector
-    sbz  22
+    sbz  TAPE_MOTOR
     mov  R2, R0
     blwp @TapePromptVector
-    sbo  22
+    sbo  TAPE_MOTOR
     mov  @ClockLow, R4
 
     WaitForTick:
@@ -7434,7 +7439,7 @@ TapeSaveVector:
     s    R4, R5
     ci   R5, 600
     jne  WaitForTick
-    sbz  22
+    sbz  TAPE_MOTOR
 
     Ready:
     ; No interrupts but the timer's.
@@ -7443,11 +7448,11 @@ TapeSaveVector:
     srl  R5, 6
     mov  @CALLER_PLACE(R13), R0
     clr  @TapeFlag
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     sbz  1
     sbz  2
     sbz  12
-    sbo  22
+    sbo  TAPE_MOTOR
     sbo  3
     ldcr R3, 15
     b    *R10
@@ -7456,7 +7461,7 @@ TapeSaveVector:
 ;; Writes a byte to the cassette. The level changes where each bit starts, and once more in the middle of a 1.
 ;;
 ;; In: R4 = the byte, in the high half; R8 = the instruction that sets the output's level
-;; Uses: R4, R6, R10
+;; Uses: R4, R6, R8, R10
 .proc WriteTapeByte
     li   R6, 8
     mov  R11, R10
@@ -7485,9 +7490,9 @@ OutputSwitch:
 .proc WaitForTimer
     tb   15
     jne  WaitForTimer
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     sbo  3
-    sbo  CARD_BIT
+    sbo  TIMER_BIT
     b    *R11
 .endproc
 
@@ -7546,7 +7551,7 @@ TapeLoadVector:
     Bits:
     li   R2, 8
     ldcr R9, 15
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     sbo  3
 
     WaitForChange:
@@ -7557,7 +7562,7 @@ TapeLoadVector:
     CountChange:
     dec  R2
     jne  WaitForChange
-    sbo  CARD_BIT
+    sbo  TIMER_BIT
     stcr R3, 15
     s    R3, R9
     mov  R9, R3
@@ -7691,11 +7696,11 @@ TapeLoadVector:
     sb   R1, R1
     mov  R1, R0
     sbz  3
-    sbz  22
+    sbz  TAPE_MOTOR
     sbo  12
     sbo  1
     sbo  2
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     rtwp
 .endproc
 
@@ -7711,8 +7716,8 @@ ReadFailed:
 ;; address in R6.
 ;;
 ;; In: R3 = the timer's value; R6 = where to go on without a bit
-;; Out: R1 = the level, in <TapeLevel>; R11 = one instruction further for a 1
-;; Uses: R10
+;; Out: R1 = the level, in <TapeLevel>; R10 = the return address, one instruction further for a 1
+;; Uses: R11
 ;; Entry: WaitForLevel = waits for the change of the level that ends the bit; R10 is the return address
 .proc ReadTapeBit
     mov  R11, R10
@@ -7739,14 +7744,14 @@ ReadFailed:
 
     Changed:
     ldcr R3, 15
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     sbo  3
-    sbo  CARD_BIT
+    sbo  TIMER_BIT
     xor  @TapeLevel, R1                 ; $0002
     b    *R10
 
     TimedOut:
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     sbo  3
     b    *R6
 .endproc
@@ -7780,7 +7785,7 @@ ReadFailed:
 ;; Out: R1 = the level; R11 = one instruction further if it is the same
 .proc TestTapeLevel
     tb   27
-    jeq  Low
+    jeq  High
     czc  @TapeLevel, R1                 ; $0002
     jeq  Same
 
@@ -7788,7 +7793,7 @@ ReadFailed:
     xor  @TapeLevel, R1                 ; $0002
     b    *R11
 
-    Low:
+    High:
     czc  @TapeLevel, R1                 ; $0002
     jeq  IsNew
 
@@ -7913,7 +7918,7 @@ StartPart:
 ;; Starts the p-System: loads the part that stays in the memory, sets the console and the units up, and builds what the
 ;; p-machine needs to run the operating system from the GROMs.
 ;;
-;; In: R4 = the GROM port's address for reading, less the ports' offset
+;; In: R4 = the GROMs' port for addresses
 .proc StartSystem
     mov  R11, @StartReturn
     bl   @StartCard::LoadCode
@@ -7975,7 +7980,7 @@ StartPart:
     mov  @Bits, *R10
     bl   @UnitClear
 
-    ; Now with the screen on. The characters' patterns are cleared, and the screen gets blanks.
+    ; The next <ResetPicture> has the screen on. The characters' patterns are cleared, and the screen gets blanks.
     mov  @ScreenOnValue, @RegisterValues
     lwpi VdpWs
     clr  R9
@@ -8009,7 +8014,7 @@ StartPart:
     mov  R0, R0
     jne  NextHeader
 
-    ; Without a disk controller: takes 256 bytes for a sector and a header from the top of VDP RAM.
+    ; Without a disk controller: takes 256 bytes for a sector, and four for a header, from the top of VDP RAM.
     mov  R1, @HeaderTop
     ai   R1, -$FF
     mov  R1, @SectorBuffer
@@ -8036,8 +8041,8 @@ StartPart:
     jmp  NextHeader
 
     Found:
-    ; Makes the controller's memory as small as it gets, without buffers for files: moves up what is under it, by R4
-    ; bytes, and puts the tops in the other cards' headers right.
+    ; Makes the controller's memory as small as it gets, without buffers for files: moves up what is under it, by a
+    ; byte less than R4, and puts the tops in the other cards' headers right.
     mov  R3, R5
     ai   R5, -$011B
     mov  R1, R2
@@ -8086,7 +8091,7 @@ StartPart:
     mov  R7, @VdpTop
 
     Pabs:
-    ; The PABs under that: the one for the disks, for all units at first.
+    ; The blocks with the PABs under that: the one for the disks, for the units 4, 5 and 9 to 30 at first.
     mov  @VdpTop, R7
     ai   R7, -18
     li   R1, UnitPabs + 8
@@ -8210,7 +8215,7 @@ StartPart:
 
     ; The KERNEL stays where it is.
     li   R1, SystemVector
-    mov  @Erec::VECTOR(R1), R1
+    mov  @2(R1), R1                     ; its first segment's E_Rec
     mov  @Erec::SIB(R1), R1
     mov  @MinusOne, @8(R1)
 
@@ -8272,7 +8277,7 @@ StartPart:
     li   R4, Syscom
     mov  R4, *R3
 
-    ; The heap starts where the upper half of the memory expansion does.
+    ; The heap starts where the memory expansion's upper part does.
     li   R3, $A000
     li   R1, MainTask
     mov  R3, @4(R1)
@@ -8334,7 +8339,8 @@ FirstVolumeCall:
     .dbyt 0, 2, 64, 0, TapeBuffer, FIRST_GROM_UNIT + 2
     .dbyt 0, 2, 64, 0, PrinterLine, FIRST_GROM_UNIT + 3
 
-;; The characters for the keys alone, with FCTN and with SHIFT, in rows of ten, for <KeyTables>.
+;; The characters for the keys alone, with FCTN and with SHIFT, in rows of ten, for <KeyTables>. The places are those of
+;; another keyboard than the TI-99/4A's: where that has SHIFT and FCTN are a blank and a key without a character.
 ScanTables:
     .byte "1234567890qwertyuiop"
     .byte " asdfghjkl", $FF, "zxcvbnm.", $0D
@@ -8389,7 +8395,7 @@ CurrentVector:
 CurrentTask:
     .dbyt MainTask
 
-;; 1 while <EnterProcedure> calls machine code.
+;; 1 while <EnterProcedure> gets ready to call machine code.
 MachineCode:
     .dbyt $0000
 
@@ -8541,7 +8547,7 @@ Syscom:
 ExecutionErrorNumber:
     .dbyt $0000
 
-;; The unit of the system's volume: 14, the card's GROMs, and from <StartCard>'s end on 4.
+;; The unit of the system's volume: 14, the card's GROMs, and 4 once <StartSystem> has made the segments' records.
 SystemUnit:
     .dbyt FIRST_GROM_UNIT + 1
 
@@ -8633,7 +8639,7 @@ LastUserUnit:
 UserHandlers:
     .dbyt $0000
 
-;; The address of a table with their PABs, or 0.
+;; The address of a table with their blocks, as in <Pab>, or 0.
 UserPabs:
     .dbyt $0000
 
@@ -8837,7 +8843,8 @@ PabRead:
     .dbyt $0200
 
 ;; For each kind of memory with p-code, the port it is read from: 0 for the memory expansion, then VDP RAM, the card's
-;; GROMs, and the GROMs of cartridges, each of their bases at its own ports.
+;; GROMs, and the GROMs of cartridges, each of their bases at its own ports, but for the last one,
+;; which is base 4 again.
 CodePorts:
     .dbyt 0, VdpReadData, CardGromPort
     .repeat 15, Base
@@ -8952,8 +8959,8 @@ OpcodeTable:
     .dbyt NoOpcode                      ; 170
     .dbyt CopyArrayParameter            ; 171
     .dbyt CopyStringParameter           ; 172
-    .dbyt LoadFromCaller                ; 173
-    .dbyt LoadFromCallerTwo             ; 174
+    .dbyt LoadOneOut                ; 173
+    .dbyt LoadTwoOut             ; 174
     .dbyt NoOpcode                      ; 175
     ; 176 to 181
     .repeat 6
@@ -9036,10 +9043,10 @@ IntrinsicTable:
     .dbyt FillBytes                     ; 21 FILLCHAR
     .dbyt Scan                          ; 22 SCAN
     .dbyt CheckResult                   ; 23 IOCHECK
-    .dbyt LoadSegment                   ; 24 
-    .dbyt PoolRoom                      ; 25 
-    .dbyt LeaveSystem                   ; 26 
-    .dbyt ResetIntrinsic                ; 27 
+    .dbyt LoadSegment                   ; 24
+    .dbyt PoolRoom                      ; 25
+    .dbyt LeaveSystem                   ; 26
+    .dbyt ResetIntrinsic                ; 27
     .dbyt 0                             ; 28
     .dbyt Attach                        ; 29 ATTACH
     .dbyt ReadResult                    ; 30 IORESULT
@@ -9047,7 +9054,7 @@ IntrinsicTable:
     .dbyt PowerOfTen                    ; 32 POWEROFTEN
     .dbyt UnitWait                      ; 33 UNITWAIT
     .dbyt ClearIntrinsic                ; 34 UNITCLEAR
-    .dbyt NoProcedure                   ; 35 
+    .dbyt HaltProgram                   ; 35
     .dbyt StatusIntrinsic               ; 36 UNITSTATUS
     .dbyt FindSymbol                    ; 37 IDSEARCH
     .dbyt FindInTree                    ; 38 TREESEARCH
@@ -9059,9 +9066,9 @@ IntrinsicTable:
     clr  R12
 
     ; The console's interrupts stay off until it has set its vectors.
-    sbo  CARD_BIT
+    sbo  TIMER_BIT
     sbz  15
-    sbz  CARD_BIT
+    sbz  TIMER_BIT
     clr  @UnitWs + 2
     clr  @UnitWs + 4
     blwp @0

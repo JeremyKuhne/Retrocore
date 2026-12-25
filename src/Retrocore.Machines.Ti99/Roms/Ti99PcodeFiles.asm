@@ -969,7 +969,8 @@ Last = 20
 
     .byte $04                  ; not used
 
-;; Reads a unit's directory into <Syscom::DIRECTORY>, and checks it. A wrong entry is taken out, also on the disk.
+;; Reads a unit's directory into <Syscom::DIRECTORY>. If it is another volume than before, checks it: a wrong entry is
+;; taken out, also on the disk.
 .proc ReadDirectory
     ; FUNCTION ReadDirectory(Unit: INTEGER): BOOLEAN
     Unit = 10    ; INTEGER: the unit
@@ -1368,7 +1369,8 @@ Last = 20
 
     .byte $00, $06             ; not used
 
-;; Finds the unit that has a volume, and reads its directory if it wasn't read in the last five seconds.
+;; Finds the unit that has a volume, and reads its directory, unless it was read by the volume's name in
+;; the last five seconds.
 .proc FindVolume
     ; FUNCTION FindVolume(Volume: ^STRING[7]; ReadsAll: BOOLEAN; Directory: ^^Directory): INTEGER
     Volume = 10    ; ^STRING[7]: the name, or # with the unit's number. It gets the name
@@ -1853,9 +1855,9 @@ Last = 20
     ; PROCEDURE RemoveEntry(Index: INTEGER; Directory: ^Directory)
     Index = 5      ; INTEGER: its place
     Directory = 4  ; ^Directory: the directory
-    Next = 1       ; INTEGER: an entry after it
+    Next = 1       ; INTEGER: an entry from it on
     Own = 2        ; ^VolumeEntry: the directory's own entry
-    Last = 3       ; INTEGER: the last one
+    Last = 3       ; INTEGER: the last Next, the entry before the last
 
     ProcedureHeader Exit, 3
 
@@ -1923,9 +1925,9 @@ Last = 20
     Entry = 6      ; ^DirectoryEntry: the entry
     Index = 5      ; INTEGER: its place
     Directory = 4  ; ^Directory: the directory
-    Next = 1       ; INTEGER: an entry after it
+    Next = 1       ; INTEGER: an entry from it on
     Own = 2        ; ^VolumeEntry: the directory's own entry
-    Last = 3       ; INTEGER: the last one
+    Last = 3       ; INTEGER: the last Next, the new entry's place
 
     ProcedureHeader Exit, 3
 
@@ -2635,7 +2637,7 @@ Last = 20
     LDCI  0
     CXG   KERNEL, Kernel::UNITWRITE
 
-    ; IF (IsLonger AND (Info^.HEADER.KIND_WORD.KIND = TEXT)) AND Info^.NEXT_BLOCK THEN
+    ; IF (IsLonger AND (Info^.HEADER.KIND_WORD.KIND = TEXT)) AND ODD(Info^.NEXT_BLOCK) THEN
     LDL   IsLonger
     LDL   Info
     INC   FileInformation::HEADER + DirectoryEntry::KIND_WORD
@@ -2980,7 +2982,7 @@ Last = 20
     IXA   .sizeof(DirectoryEntry)
     STL   Header
 
-    ; IF Header^.END_BLOCK - Header^.FIRST_BLOCK <> 0 THEN
+    ; IF ODD(Header^.END_BLOCK - Header^.FIRST_BLOCK) THEN
     LDL   Header
     IND   DirectoryEntry::END_BLOCK
     LDL   Header
@@ -3925,12 +3927,12 @@ Last = 20
 
     .byte $00                  ; not used
 
-;; FSEEK: goes to an element of a file. An element after the end goes to the end.
+;; FSEEK: goes to an element of a file. An element after the end of the file's room goes there.
 .proc Seek
     ; PROCEDURE Seek(File: ^FileInformation; Element: INTEGER)
     File = 7       ; ^FileInformation: the file
     Element = 6    ; INTEGER: the element, from 0
-    LastBlock = 1  ; INTEGER: the last block with data, from 1
+    LastBlock = 1  ; INTEGER: the last block of the file's room, from 1
     Block = 2      ; INTEGER: the element's block
     Byte = 3       ; INTEGER: its place there
     Info = 4       ; ^FileInformation: the file

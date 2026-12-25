@@ -17,7 +17,7 @@ SegmentStart:
 ;; WORD: the line
 TextPlace = 291
 
-;; source: its segment
+;; WORD: its segment
 TextRec = 290
 
 ;; INTEGER: the cursor's column while it waits, or below 0 for the line's end
@@ -47,7 +47,7 @@ Result = 292
 ;; BOOLEAN: there isn't room for all commands
 IsCut = 1
 
-;; INTEGER: the first command that is shown
+;; INTEGER: where the search for the commands to show started
 Start = 2
 
 ;; INTEGER: the version's length
@@ -232,7 +232,7 @@ Text = 140
 
     .byte $00, $00             ; not used
 
-;; Sends a command that moves the cursor, unless it is at the window's edge.
+;; Sends a command that moves the cursor, unless it is at the edge of a window that isn't the whole screen.
 .proc CanMove
     ; FUNCTION CanMove(Command: ScreenCommand; Place: INTEGER; Edge: INTEGER): BOOLEAN
     Command = 4   ; ScreenCommand: the command
@@ -443,7 +443,7 @@ Text = 140
 
     .byte $00                  ; not used
 
-;; Clears a row from a column on. The cursor goes there.
+;; Clears a row from a column on. The cursor goes there. For the row -32767 it clears the rest of the cursor's row.
 .proc EraseLine
     ; PROCEDURE EraseLine(Column: INTEGER; Row: INTEGER)
     Column = 5  ; INTEGER: the column
@@ -899,7 +899,7 @@ Text = 140
 
     .byte $00                  ; not used
 
-;; Clears a row.
+;; Clears a row, or the cursor's if the screen has a command for that.
 .proc ClearLine
     ; PROCEDURE ClearLine(Row: INTEGER)
     Row = 2     ; INTEGER: the row
@@ -924,7 +924,7 @@ Text = 140
 
     .byte $02                  ; not used
 
-;; Clears the cursor's row, and goes up if there is a command for that but none for clearing.
+;; Clears the cursor's row, or its rest, and goes up if there is a command for that but none for clearing.
 .proc DeleteLine
     ; PROCEDURE DeleteLine
 
@@ -1580,7 +1580,7 @@ Text = 140
     Index = 2   ; INTEGER: a character to rub out
     Step = 3    ; INTEGER: how far the place moves
     Table = 4   ; ^ScreenTable: the commands, not used
-    Last = 5    ; INTEGER: the last character to rub out, not used
+    Last = 5    ; INTEGER: the last character to rub out
 
     ProcedureHeader Exit, 5
 
@@ -2026,13 +2026,13 @@ Unused = 3
 ;; WORD: a record in use
 Temp1 = 4
 
-;; WORD: a record in use
+;; WORD: a record in use, or the last value of a loop
 Temp2 = 5
 
 ;; WORD: a record in use, or a text in work
 Temp3 = 6
 
-;; WORD: not used
+;; WORD: the end of <Temp3>, which no text gets to
 Unused2 = 11
 
 .endscope
@@ -2871,7 +2871,7 @@ SegmentEnd:
 SegmentStart:
     SegmentHeader "CONCURRE", SegmentStart, 0, 0
 
-;; START: starts a process as a task. The task goes on where the call returns, and the caller three bytes later.
+;; START: starts a process as a task. The caller goes on where the call returns, and the task three bytes later.
 .proc StartProcess
     ; PROCEDURE StartProcess(Process: ^^Tib; StackWords: INTEGER; Priority: INTEGER; Ready: ^Semaphore)
     Process = 13     ; ^^Tib: gets the task, unless it is NIL
@@ -3122,8 +3122,8 @@ SegmentStart:
     DECI
     STE   KERNEL, KernelData::Tasks + TaskState::COUNT
 
-    ; SIGNAL(Tasks)
-    LAE   KERNEL, KernelData::Tasks
+    ; SIGNAL(Tasks.DONE)
+    LAE   KERNEL, KernelData::Tasks + TaskState::DONE
     SIGNAL
 
     ; SIGNAL(Tasks.LOCK)
@@ -3172,8 +3172,8 @@ SegmentStart:
     LAE   KERNEL, KernelData::Tasks + TaskState::LOCK
     SIGNAL
 
-    ; WAIT(Tasks)
-    LAE   KERNEL, KernelData::Tasks
+    ; WAIT(Tasks.DONE)
+    LAE   KERNEL, KernelData::Tasks + TaskState::DONE
     WAIT
 
     ; WAIT(Tasks.LOCK)

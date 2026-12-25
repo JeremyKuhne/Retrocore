@@ -1013,7 +1013,7 @@ SegmentStart:
 ;; WORD: the options
 CommandPlace = 476
 
-;; source: their segment
+;; WORD: their segment
 CommandRec = 475
 
 ;; BOOLEAN: whether they were right
@@ -1031,8 +1031,8 @@ Index = 3
 ;; CHAR: the character
 Letter = 4
 
-;; INTEGER: the last one
-Last = 5
+;; WORD: not used
+Unused2 = 5
 
 ;; BOOLEAN: the option has no value yet
 IsEmpty = 6
@@ -1052,7 +1052,7 @@ OldLibrary = 10
 ;; STRING[7]: the prefix before
 OldPrefix = 22
 
-;; ARRAY[8] OF STRING[5]: the options' names
+;; ARRAY[8] OF STRING[4]: the options' names
 Names = 26
 
 ;; ARRAY[8] OF STRING[40]: their values, or a blank
@@ -1061,8 +1061,8 @@ Values = 50
 ;; STRING[255]: a text or a value
 Text = 218
 
-;; WORD: not used
-Unused2 = 346
+;; INTEGER: the last value of a loop
+Limit = 346
 
 ;; STRING[255]: the options
 Command = 347
@@ -2229,12 +2229,12 @@ Command = 347
     ; FOR Option := 0 TO 7 DO
     LDCI  0
     LDCI  7
-    STL   Unused2
+    STL   Limit
     STL   Option
 
     WhileOption:
     LDL   Option
-    LDL   Unused2
+    LDL   Limit
     LEQI
     FJPL  EndOption
 
@@ -2422,12 +2422,12 @@ Command = 347
     LDL   Place
     LDL   End
     DECI
-    STL   Unused2
+    STL   Limit
     STL   Index
 
     WhileIndex:
     LDL   Index
-    LDL   Unused2
+    LDL   Limit
     LEQI
     FJPL  EndEnd
 
@@ -2558,12 +2558,12 @@ Command = 347
     IXA   21
     LDCI  0
     LDB
-    STL   Unused2
+    STL   Limit
     STL   Index
 
     WhileIndex2:
     LDL   Index
-    LDL   Unused2
+    LDL   Limit
     LEQI
     FJPL  EndCharacterAt2
 

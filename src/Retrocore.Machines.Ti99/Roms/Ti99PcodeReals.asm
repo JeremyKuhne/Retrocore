@@ -26,8 +26,8 @@ Places = 30
 ;; ^STRING[30]: gets the text
 Text = 29
 
-;; INTEGER: the largest power of ten for which there is room
-LastDigit = 1
+;; INTEGER: the digits before the point for which there is room
+WholeDigits = 1
 
 ;; CHAR: '0'
 Zero = 2
@@ -256,7 +256,7 @@ Digits = 18
     Square = 2   ; REAL: the square of Part
     Value = 6    ; REAL: Turns, less a half for the cosine, then the result
     Part = 10    ; REAL: the angle without them
-    Unused = 14  ; WORD: not used
+    Unused = 14  ; REAL: not used
 
     ProcedureHeader Exit, 17
 
@@ -531,7 +531,7 @@ Digits = 18
     Square = 6     ; REAL: the square of Quotient
     Whole = 10     ; REAL: the logarithm of the power of ten
     Rest = 14      ; REAL: the logarithm of the rest
-    Unused = 18    ; WORD: not used
+    Unused = 18    ; REAL: not used
     Quotient = 22  ; REAL: the difference from the power of ten over the sum
 
     ProcedureHeader Exit, 25
@@ -1939,8 +1939,8 @@ Digits = 18
     Result = 57        ; BOOLEAN: whether there is a real
     Place = 1          ; INTEGER: the place in the text
     Room = 2           ; INTEGER: for <ScreenOpsCode::CheckCharacter>, not set here
-    ExponentPlace = 3  ; INTEGER: the place of the E, or 0
-    PointPlace = 4     ; INTEGER: the place of the point, or 0
+    ExponentPlace = 3  ; INTEGER: the place after the E, or 0
+    PointPlace = 4     ; INTEGER: the place after the point, or 0
     IsGood = 5         ; BOOLEAN: the character belongs to it
     Letter = 6         ; CHAR: the character
     Allowed = 7        ; SET OF CHAR: the characters that can come
@@ -2829,16 +2829,16 @@ Digits = 18
     LOR
     FJPL  ElseWidth
 
-    ; LastDigit := 13
+    ; WholeDigits := 13
     LDCI  13
-    STL   LastDigit
+    STL   WholeDigits
     UJPL  EndWidth2
 
     ElseWidth:
-    ; LastDigit := Width - 1
+    ; WholeDigits := Width - 1
     LDL   Width
     DECI
-    STL   LastDigit
+    STL   WholeDigits
 
     EndWidth2:
     ; IF Places > 0 THEN
@@ -2849,24 +2849,24 @@ Digits = 18
     UJPL  EndPlaces2
 
     ThenPlaces2:
-    ; LastDigit := (LastDigit - Places) - 1
-    LDL   LastDigit
+    ; WholeDigits := (WholeDigits - Places) - 1
+    LDL   WholeDigits
     LDL   Places
     SBI
     DECI
-    STL   LastDigit
+    STL   WholeDigits
 
     EndPlaces2:
-    ; IF LastDigit <= Exponent THEN
-    LDL   LastDigit
+    ; IF WholeDigits <= Exponent THEN
+    LDL   WholeDigits
     LDL   Exponent
     LEQI
-    FJPL  EndLastDigit
+    FJPL  EndWholeDigits
 
     ; Finish
     CLP   RealOps::FINISH
 
-    EndLastDigit:
+    EndWholeDigits:
     ; IF (Places >= 0) AND (Places <= 13) THEN
     LDL   Places
     LDCI  0
@@ -2918,7 +2918,7 @@ Digits = 18
     LLA   Digits
     CLP   RealOps::TO_DIGITS
 
-    ; IF ((((Exponent + 1) >= Width) AND (Width > 1)) OR (LastDigit <= Exponent)) OR (Exponent > 13) THEN
+    ; IF ((((Exponent + 1) >= Width) AND (Width > 1)) OR (WholeDigits <= Exponent)) OR (Exponent > 13) THEN
     LDL   Exponent
     INCI
     LDL   Width
@@ -2928,7 +2928,7 @@ Digits = 18
     LEQI
     BNOT
     LAND
-    LDL   LastDigit
+    LDL   WholeDigits
     LDL   Exponent
     LEQI
     LOR

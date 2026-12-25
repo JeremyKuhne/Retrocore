@@ -2,7 +2,7 @@
 
 ; The operating system of the P-Code card, continued from Ti99PcodeSystem.asm: the start of a program.
 
-;; USERPROG: the system's first segment, whose start builds the kernel's environment.
+;; USERPROG: the segment that runs first, whose start builds the kernel's environment.
 .scope UserProgramCode
 
 .using KernelSegments
@@ -118,14 +118,14 @@ Buffer = 113
 ;; ARRAY[5] OF <SegmentDictionary>: the dictionaries
 Dictionaries = 369
 
-;; WORD: not used
-Unused2 = 1649
+;; INTEGER: the last value of a loop
+Limit1 = 1649
 
 ;; ^<SegmentDictionary>: the dictionary
 Dictionary = 1650
 
-;; WORD: not used
-Unused3 = 1651
+;; INTEGER: the last value of a loop
+Limit2 = 1651
 
 ;; ^<DiskPlace>: where the segment is
 Disk = 1652
@@ -133,8 +133,8 @@ Disk = 1652
 ;; ^<SegmentDictionary>: a dictionary
 With = 1653
 
-;; WORD: not used
-Unused4 = 1654
+;; INTEGER: the last value of a loop
+Limit3 = 1654
 
 .endscope
 
@@ -260,7 +260,8 @@ Unused4 = 1654
     RPU   9
 .endproc
 
-;; Reads the dictionaries, makes the E_Rec and SIB of each segment, and loads the kernel if it is on the disk.
+;; Reads the dictionaries, makes the E_Rec and SIB of each segment but the first dictionary's, whose the interpreter
+;; made, and loads the kernel if it is on the disk.
 .proc ReadDictionaries
     ; PROCEDURE ReadDictionaries
     Number = 1        ; INTEGER: the number of the dictionary
@@ -1196,12 +1197,12 @@ Unused4 = 1654
     ; FOR Index := 0 TO 15 DO
     LDCI  0
     LDCI  15
-    STL   Unused2
+    STL   Limit1
     STL   Index
 
     WhileIndex:
     LDL   Index
-    LDL   Unused2
+    LDL   Limit1
     LEQI
     FJPL  EndIndex
 
@@ -1237,12 +1238,12 @@ Unused4 = 1654
     ; FOR Number := 0 TO Last DO
     LDCI  0
     LDL   Last
-    STL   Unused2
+    STL   Limit1
     STL   Number
 
     WhileNumber:
     LDL   Number
-    LDL   Unused2
+    LDL   Limit1
     LEQI
     FJPL  EndNumber
 
@@ -1255,12 +1256,12 @@ Unused4 = 1654
     ; FOR Index := 0 TO 15 DO
     LDCI  0
     LDCI  15
-    STL   Unused3
+    STL   Limit2
     STL   Index
 
     WhileIndex2:
     LDL   Index
-    LDL   Unused3
+    LDL   Limit2
     LEQI
     FJPL  EndIndex2
 
@@ -1512,12 +1513,12 @@ Unused4 = 1654
     ; FOR Other := 0 TO 15 DO
     LDCI  0
     LDCI  15
-    STL   Unused4
+    STL   Limit3
     STL   Other
 
     WhileOther3:
     LDL   Other
-    LDL   Unused4
+    LDL   Limit3
     LEQI
     FJPL  EndOther3
 
@@ -1871,12 +1872,12 @@ Unused4 = 1654
     ; FOR Other := 0 TO 15 DO
     LDCI  0
     LDCI  15
-    STL   Unused4
+    STL   Limit3
     STL   Other
 
     WhileOther4:
     LDL   Other
-    LDL   Unused4
+    LDL   Limit3
     LEQI
     FJPL  EndOther4
 
@@ -2010,7 +2011,7 @@ Unused4 = 1654
     IND   HeapState::MARK
     STL   First
 
-    ; HeapNow^.LOCK := 1
+    ; HeapNow^.LOCK.COUNT := 1
     ; HeapNow^.LOCK.TASKS := NIL
     LDL   HeapNow
     DUP1
@@ -2283,7 +2284,7 @@ Unused4 = 1654
     LDCN
     STO
 
-    ; TasksNow^.DONE := 0
+    ; TasksNow^.DONE.COUNT := 0
     ; TasksNow^.DONE.TASKS := NIL
     LDL   TasksNow
     DUP1
@@ -2299,7 +2300,7 @@ Unused4 = 1654
     LDCI  0
     STO
 
-    ; Shared^.FAULT.REAL := 1
+    ; Shared^.FAULT.REAL.COUNT := 1
     ; Shared^.FAULT.REAL.TASKS := NIL
     LDO   KernelData::Shared
     INC   Syscom::FAULT

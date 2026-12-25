@@ -104,6 +104,19 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         _state.Operation == I80286Operation.None && _state.ClockCount + 1 >= _state.ResumeClock;
 
     /// <summary>
+    ///  Gets whether an instruction ended in the last clock.
+    /// </summary>
+    public bool IsInstructionEnd => _ended;
+
+    /// <summary>
+    ///  Gets whether only a change of the inputs gets the processor going: it is halted, shut down, or held by RESET.
+    /// </summary>
+    public bool IsWaiting =>
+        (_state.SampledSignals & I80286Signals.Reset) != 0
+            || (_state.Operation is I80286Operation.Halted or I80286Operation.ShutDown
+                && _state.Source == I80286InterruptSource.None);
+
+    /// <summary>
     ///  Gets whether a hardware interrupt, an exception or the trap after an instruction has been chosen or is being
     ///  taken.
     /// </summary>
@@ -236,6 +249,11 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     public I80286BusState BusState => _state.BusState;
 
     /// <summary>
+    ///  Gets whether the last clock was the bus cycle's last Tc, by whose end its data has moved.
+    /// </summary>
+    public bool IsLastDataClock => _state.BusState == I80286BusState.PerformCommand && _state.IsLastCommand;
+
+    /// <summary>
     ///  Gets what the bus cycle in progress is for, or <see cref="I80286BusCycle.None"/> when there is none.
     /// </summary>
     public I80286BusCycle BusCycle =>
@@ -315,6 +333,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         _state.ClockCount++;
         I80286Signals rising = _state.Signals & ~_state.SampledSignals;
         _state.SampledSignals = _state.Signals;
+        _ended = false;
         if ((_state.SampledSignals & I80286Signals.Reset) != 0)
         {
             ResetState();
@@ -330,7 +349,6 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
 
         // Prefetching stops a clock after decoding does, and starts again a clock after it.
         _state.FetchStopped = _state.DecodeStopped;
-        _ended = false;
         AdvanceBus();
         RunExecution();
         RunDecoder();
@@ -387,12 +405,6 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         for (ulong index = 0; index < cycleBudget; index++) { StepCycle(); }
         return new() { Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
     }
-
-    // Whether only a change of the inputs gets the processor going.
-    private bool IsWaiting =>
-        (_state.SampledSignals & I80286Signals.Reset) != 0
-            || (_state.Operation is I80286Operation.Halted or I80286Operation.ShutDown
-                && _state.Source == I80286InterruptSource.None);
 
     private void SetRegisters(I80286Registers value)
     {

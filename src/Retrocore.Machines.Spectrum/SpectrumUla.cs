@@ -21,14 +21,13 @@ namespace Retrocore.Machines.Spectrum;
 ///  <para>
 ///   In each line of the picture the ULA reads the RAM for the first four of every eight T-states: a byte of bitmap,
 ///   its attribute, the next byte of bitmap and its attribute. The Z80 can't use that RAM then, so if it is about to,
-///   the ULA stops its clock until its reads are done (<i>Servicing Manual for ZX Spectrum</i>, 3.8 and 4.5.6). Only
-///   resistors part its data bus from the Z80's (4.5.7), and a program that reads a port that nothing answers sees what
-///   the ULA is reading.
+///   the ULA stops its clock until its reads are done (<i>Servicing Manual for ZX Spectrum</i>, 3.8 and 4.5.6).
+///   Its data bus and the Z80's are joined through resistors (4.5.7).
 ///  </para>
 ///  <para>
 ///   The border's colour is taken for eight dots at a time. The documents don't say so, nor that squares flash every 16
-///   frames, when in a line the reads are, how long each kind of access waits or what an empty port reads; these were
-///   measured by running programs on MAME (SpectrumOracleTests).
+///   frames, when in a line the reads are, how long each kind of access waits or that a port that nothing answers reads
+///   what the ULA is reading; these were measured by running programs on MAME (SpectrumOracleTests).
 ///  </para>
 ///  <para>
 ///   The frame here is 352 by 296 dots: the picture with 48 of border on its left, right and top and 56 below.

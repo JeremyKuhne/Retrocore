@@ -318,7 +318,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"
-                                : machine === "msx" ? `Spectravideo ${model ?? "SVI-728"}`
+                                : machine === "msx" ? (model === "NMS 8250" ? "Philips NMS 8250" : `Spectravideo ${model ?? "SVI-728"}`)
                                 : machine === "ibmpc" ? model ?? "IBM PC"
                                 : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`

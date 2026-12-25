@@ -28,7 +28,7 @@ public sealed class MacHardDisk20Slot : HardDiskSlot
             number == 0 ? "Hard Disk 20" : $"Hard Disk 20 {number + 1}",
             "Apple Hard Disk 20, on the external drive port",
             drives.Controller,
-            "For the Finder to initialize, as the size of Apple's Hard Disk 20",
+            Sizes("For the Finder to initialize, as the size of Apple's Hard Disk 20"),
             clocksPerSecond,
             now)
     {

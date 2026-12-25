@@ -92,6 +92,14 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     /// <returns>Whether it runs.</returns>
     public bool IsMotorOn(int drive) => _drives[drive].Motor;
 
+    /// <summary>
+    ///  Gets whether a drive says that its disk may be another: its door has been open since its heads last moved, or it
+    ///  is empty.
+    /// </summary>
+    /// <param name="drive">The drive, from 0.</param>
+    /// <returns>Whether it does.</returns>
+    public bool IsDiskChanged(int drive) => _drives[drive].IsDiskChanged;
+
     /// <inheritdoc/>
     public void Insert(int drive, FloppyDisk? disk) => _drives[drive].Disk = disk;
 

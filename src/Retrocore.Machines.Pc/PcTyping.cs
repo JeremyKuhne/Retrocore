@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  Types characters on the IBM PC's keyboard in the order given: each key goes down and up again, with Shift or Ctrl
-///  around it if it needs one, and the next waits until the BIOS has room for it.
+///  Types characters on the IBM PC's or AT's keyboard in the order given: each key goes down and up again, with Shift
+///  or Ctrl around it if it needs one, and the next waits until the BIOS has room for it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,9 +26,10 @@ public sealed class PcTyping
     /// </summary>
     public const int LastCode = FirstFunctionKey + 9;
 
-    private const int GapClocks = PcTiming.ClockHertz / 100;
-
-    private readonly PcBus _bus;
+    private readonly int _gap;
+    private readonly Func<int> _pending;
+    private readonly Action<PcKey, bool> _setKey;
+    private readonly Func<uint, byte> _peek;
     private readonly Queue<(PcKey Key, PcKey? With)> _keys = [];
     private bool _lastReturn;
     private int _wait;
@@ -36,8 +37,17 @@ public sealed class PcTyping
     /// <summary>
     ///  Creates the typist.
     /// </summary>
-    /// <param name="bus">The machine's bus.</param>
-    internal PcTyping(PcBus bus) => _bus = bus;
+    /// <param name="clockHertz">The rate of the clocks it is run by.</param>
+    /// <param name="pending">Gets the codes that the keyboard hasn't sent.</param>
+    /// <param name="setKey">Presses a key or lets it go.</param>
+    /// <param name="peek">Reads memory with no side effect.</param>
+    internal PcTyping(int clockHertz, Func<int> pending, Action<PcKey, bool> setKey, Func<uint, byte> peek)
+    {
+        _gap = clockHertz / 100;
+        _pending = pending;
+        _setKey = setKey;
+        _peek = peek;
+    }
 
     /// <summary>
     ///  Gets the keys not yet typed.
@@ -71,13 +81,13 @@ public sealed class PcTyping
     internal void Clock()
     {
         if (_keys.Count == 0 || --_wait > 0) { return; }
-        _wait = GapClocks;
-        if (_bus.Keyboard.Pending != 0 || IsBufferFull) { return; }
+        _wait = _gap;
+        if (_pending() != 0 || IsBufferFull) { return; }
         (PcKey key, PcKey? with) = _keys.Dequeue();
-        if (with is { } shift) { _bus.Keyboard.SetKey(shift, down: true); }
-        _bus.Keyboard.SetKey(key, down: true);
-        _bus.Keyboard.SetKey(key, down: false);
-        if (with is { } same) { _bus.Keyboard.SetKey(same, down: false); }
+        if (with is { } shift) { _setKey(shift, arg2: true); }
+        _setKey(key, arg2: true);
+        _setKey(key, arg2: false);
+        if (with is { } same) { _setKey(same, arg2: false); }
     }
 
     // The buffer is 1Eh to 3Dh of segment 40h, and full when the tail is one word behind the head.
@@ -85,8 +95,8 @@ public sealed class PcTyping
     {
         get
         {
-            int next = _bus.Peek(0x41C) + 2;
-            return (next == 0x3E ? 0x1E : next) == _bus.Peek(0x41A);
+            int next = _peek(0x41C) + 2;
+            return (next == 0x3E ? 0x1E : next) == _peek(0x41A);
         }
     }
 

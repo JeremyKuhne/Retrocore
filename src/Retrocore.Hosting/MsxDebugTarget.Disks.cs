@@ -15,19 +15,19 @@ internal sealed partial class MsxDebugTarget
 
     /// <summary>
     ///  Gets the emulated seconds the ROMs take to be ready for a program: to BASIC's prompt, or with the disk interface
-    ///  to its question for the date.
+    ///  to its question for the date. The NMS 8250's clock has the date, so BASIC doesn't ask.
     /// </summary>
-    internal double StartupSeconds => _machine.Bus.DiskInterface is null ? 6 : 10;
+    internal double StartupSeconds => IsNms ? 12 : _machine.Bus.DiskInterface is null ? 6 : 10;
 
     // The disk interface that the launch's diskController or disks ask for, or null.
-    private static MsxDiskInterface? DiskInterface(JsonObject args, string?[] disks)
+    private static MsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
     {
         bool given = disks.Any(disk => disk is not null);
         bool fitted;
         try
         {
             // A place with no disk in it, as a disk that is gone leaves, still has its drive.
-            fitted = args.Bool("diskController") ?? disks.Length != 0;
+            fitted = args.Bool("diskController") ?? (model == MsxModel.Nms8250 || disks.Length != 0);
         }
         catch (ArgumentException)
         {
@@ -44,7 +44,17 @@ internal sealed partial class MsxDebugTarget
         foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
         {
             bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            if (LaunchRoms.LoadFrom(folder, named, LoadDiskInterface) is { } found) { return found; }
+            if (LaunchRoms.LoadFrom(folder, named, directory => LoadDiskInterface(directory, model)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        if (model == MsxModel.Nms8250)
+        {
+            throw new MissingRomsException(
+                $"The NMS 8250's disk drives need their ROM, {NmsDiskRomName} of MAME's {NmsSetName} set, with its other "
+                    + "ROMs; diskController false leaves the drives out.");
         }
 
         throw new MissingRomsException(
@@ -52,14 +62,16 @@ internal sealed partial class MsxDebugTarget
                 + $"put {DiskRomName}, or a folder {DiskSetName} that has it, in romDirectory's folder or {RomVariable}'s.");
     }
 
-    private static MsxDiskInterface? LoadDiskInterface(string folder)
+    private static MsxDiskInterface? LoadDiskInterface(string folder, MsxModel model)
     {
-        string alone = Path.Join(folder, DiskRomName);
-        string path = File.Exists(alone) ? alone : Path.Join(folder, DiskSetName, DiskRomName);
+        string path = model == MsxModel.Nms8250
+            ? Chip(folder, NmsSetName, NmsDiskRomName)
+            : Chip(folder, DiskSetName, DiskRomName);
+
         if (!File.Exists(path)) { return null; }
         try
         {
-            return new(File.ReadAllBytes(path));
+            return new(File.ReadAllBytes(path), model);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {

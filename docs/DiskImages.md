@@ -147,9 +147,14 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   after the file can be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and
   time, but an ADFS disk has none.
 - A ProDOS file of GS/OS's extended kind has a resource fork, whose length `ls` shows. New contents leave the fork as it
-  is. A [copy](#copies) of such a file puts both forks back on a ProDOS volume, though not the Finder's information that
-  GS/OS can keep beside them. ProDOS 8 lists such files, but does not open them. A volume with a Pascal area, which
-  Apple's Pascal ProFile Manager made, takes renames and locks, but no other change.
+  is. A [copy](#copies) of such a file puts both forks back on a ProDOS volume. The Finder's information that GS/OS
+  keeps beside them goes along to another ProDOS volume. On a Macintosh's the file has the type, creator and flags that
+  a Macintosh gave it, and is one of its files from then on; a local copy has the ProDOS types in their place. ProDOS 8
+  lists such files, but does not open them.
+- The Pascal area that Apple's Pascal ProFile Manager made on a hard disk has up to 31 Pascal volumes. They are volumes
+  of the image, after the ProDOS one, and their files change as a Pascal disk's do. Those of a volume that is
+  write-protected, or has blocks that something else has too, do not. The area itself, `PASCAL.AREA`, reads as its
+  blocks, and is not changed. In a partition its volumes do not open.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks. A volume with a duplicate of its directory keeps the two alike.

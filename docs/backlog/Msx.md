@@ -18,7 +18,7 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
    software runs on it.
 3. **NTSC is the default**, with PAL as the `video` option. The SVI-728 was sold with both, a TMS9118 or a TMS9129,
    and the ROM in hand is the one that calls itself international and 60 Hz (its bytes at `$2B` and `$2C` are `$11`).
-4. **One machine id, `msx`**, with the computer as its `model`: `svi728` to begin with.
+4. **One machine id, `msx`**, with the computer as its `model`, `svi728` when left out.
 5. **The Philips NMS 8250 is the first MSX2** (1986), as the model `nms8250`. Its service manual has the schematics and
    the memory layout, and it has a disk drive built in. It is a PAL machine: slot 0 is the 32 KB ROM, 1 and 2 the
    cartridges, and 3 is expanded, with the second ROM in 3-0, 128 KB of RAM behind the memory mapper in 3-2 and the
@@ -63,14 +63,16 @@ by an instruction.
    R-Type's; `docs/Msx.md` has the table.
 4. **Disks.** Done: the SVI-707's interface with National's FS-CF351 ROM, Disk BASIC and MSX-DOS; `docs/Msx.md`. An
    SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
-5. **MSX BASIC debugging.** Done: `docs/Msx.md`. The words have no hover help yet.
+5. **MSX BASIC debugging.** Done: `docs/Msx.md`, with help for every word.
 6. **The ROM as source.** Done: `Msx.asm`, with [its log](../conversions/Msx.md).
 7. **The MSX2**, the NMS 8250:
    1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and
       superimposing aren't modeled.
    2. The machine. Done: `MsxMachine.CreateNms8250`, with its expanded slot, memory mapper, RP5C01 clock chip and disk
       interface, and MAME's screens in every mode. The second cartridge slot is empty.
-   3. VS Code, the Desktop and the guide.
+   3. VS Code, the Desktop and the guide. Done: `"model": "nms8250"`, with BASIC's debugging, 80-column text, the
+      clock's memory in a file, and projects; `docs/Msx.md`.
+   4. The second cartridge slot.
 8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
 
 ## Documents

@@ -12,16 +12,17 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728: its Z80, the memory its slots show, its screen, cartridge, disks, cassette,
-///  joysticks and printer.
+///  Debugs an MSX, the Spectravideo SVI-728 or the Philips NMS 8250: its Z80, the memory its slots show, its screen,
+///  cartridge, disks, cassette, joysticks and printer.
 /// </summary>
 internal sealed partial class MsxDebugTarget
     : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IRecordingTarget, IControllerTarget
 {
     // Where a program may load: the RAM that BASIC selects, above its ROM.
     private const int RamStart = 0x8000;
+    private const int MemoryEnd = 0x10000;
 
-    // SCREEN 0's 40 columns are the video display processor's text mode, its M1 bit in register 1.
+    // The TMS9918A's text mode, SCREEN 0, is its M1 bit in register 1.
     private const int TextModeBit = 0x10;
     private const int DisplayBit = 0x40;
 
@@ -134,7 +135,7 @@ internal sealed partial class MsxDebugTarget
     public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
 
     /// <inheritdoc/>
-    public override (string Name, ushort Start, int Length) MemoryScope => ("RAM", RamStart, MsxBus.RamSize - RamStart);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("RAM", RamStart, MemoryEnd - RamStart);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -145,7 +146,7 @@ internal sealed partial class MsxDebugTarget
     public override IReadOnlyList<DebugRegion> Regions { get; } =
     [
         new("BIOS and BASIC ROM", 0x0000, MsxRoms.BiosSize, "rom"),
-        new("RAM", RamStart, MsxBus.RamSize - RamStart, "ram")
+        new("RAM", RamStart, MemoryEnd - RamStart, "ram")
     ];
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
@@ -180,19 +181,31 @@ internal sealed partial class MsxDebugTarget
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        if (address < RamStart || end > MsxBus.RamSize)
+        if (address < RamStart || end > MemoryEnd)
         {
             throw new ArgumentException(
                 $"A program goes in RAM, $8000-$FFFF; it is at ${address:X4}-${end - 1:X4}. "
                     + "Launch a cartridge's image with the cartridge option.");
         }
 
-        bytes.CopyTo(_machine.Bus.Ram[address..]);
+        // The NMS 8250's mapper can have each 16K page's RAM anywhere.
+        MsxBus bus = _machine.Bus;
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            bus.Ram[bus.RamIndex((ushort)(address + index))] = bytes[index];
+        }
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
-        MsxSdkModules.Add(debug, directory, _machine.Bus.Bios);
+    /// <remarks>
+    ///  <para>
+    ///   The SDK has the SVI-728's ROM alone.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        if (!IsNms) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
@@ -219,60 +232,6 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     public override JsonNode? SoundState => SoundMode;
 
-    /// <inheritdoc cref="IDeviceService.Hardware"/>
-    public override IReadOnlyList<HardwareRow> Hardware() =>
-    [
-        new("model", ModelName, "Z80A at 3.58 MHz", "Spectravideo's SVI-728 (1984), an MSX."),
-        new(
-            "rom",
-            "ROM",
-            "BIOS and MSX BASIC 1.0 (32K)" + (SdkRoms ? ", from the SDK's source" : ""),
-            SdkRoms
-                ? "Built from the SDK's Msx.asm. Slot 0."
-                : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0."),
-        new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000."),
-        new(
-            "cartridge",
-            "Cartridge",
-            CartridgeText(),
-            "A ROM cartridge in slot 2, which the BIOS starts at the next reset; its board, as its program tells it or the "
-                + "launch's cartridgeBoard names it, and the bank in each 8K from $4000.",
-            [CartridgeSlotIds.Cartridge]),
-        new(
-            "cartridgeRam",
-            "Cartridge RAM file",
-            CartridgeRamPath ?? "none",
-            "The launch's cartridgeRam option: the file that keeps the cartridge's RAM between sessions, as its battery "
-                + "does; saved as the session ends, at checkpoints, and as the cartridge comes out."),
-        new(
-            "disks",
-            "Disks",
-            DisksText(),
-            "The disk interface at $4000 of slot 3, from the launch's diskController option or its disks (.dsk, IMD, DMK, HFE or "
-                + "flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The machine starts the "
-                + "MSX-DOS disk in drive A, or else Disk BASIC.",
-            [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
-        new(
-            "cassette",
-            "Cassette",
-            Path.GetFileName(_machine.Bus.CassetteDrive.Media?.Label) ?? "empty",
-            "A .cas tape or a .wav recording. BASIC loads a program with CLOAD, RUN\"CAS:\" or BLOAD\"CAS:\",R.",
-            [_machine.Bus.CassetteDrive.Id]),
-        LaunchPrinter.Row(_machine.Bus.PrinterPort, "the printer port"),
-        new("video", "Video", IsPal ? "TMS9929A" : "TMS9918A", "Its interrupt is the Z80's INT."),
-        new(
-            "sound",
-            "Sound",
-            SoundMode == "off" ? "off" : "AY-3-8910",
-            "Three tones and noise, the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
-        new(
-            "joysticks",
-            "Joysticks",
-            JoysticksText(),
-            "The first game controller is joystick 1 and the second joystick 2, unless the launch's controllers "
-                + "option is false. The display's keys can move them too.")
-    ];
-
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     /// <remarks>
     ///  <para>
@@ -283,36 +242,66 @@ internal sealed partial class MsxDebugTarget
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
-        if (_machine.Bus.Tms9918 is not { } video) { return null; }
+        if (TextScreen() is not { } screen) { return null; }
+        ReadOnlySpan<byte> memory = _machine.Bus.V9938 is { } v9938
+            ? v9938.Memory
+            : _machine.Bus.Tms9918 is { } tms9918 ? tms9918.Memory : [];
 
-        // M3 is register 0's bit 1, and M1 and M2 register 1's bits 4 and 3.
-        bool wide = (video.Registers[1] & TextModeBit) != 0;
-        if ((video.Registers[0] & 2) != 0 || (video.Registers[1] & 8) != 0) { return null; }
-        int columns = wide ? 40 : 32;
-        int names = (video.Registers[2] & 0x0F) * 0x400;
-        string[] rows = new string[24];
+        string[] rows = new string[screen.Rows];
         for (int row = 0; row < rows.Length; row++)
         {
-            ReadOnlySpan<byte> line = video.Memory.Slice(names + (row * columns), columns);
-            char[] text = new char[columns];
-            for (int column = 0; column < columns; column++)
+            char[] text = new char[screen.Columns];
+            for (int column = 0; column < text.Length; column++)
             {
-                text[column] = line[column] is >= 0x20 and < 0x7F ? (char)line[column] : ' ';
+                // The addresses wrap at the end of the memory.
+                int address = screen.Names + (row * screen.Columns) + column;
+                byte name = memory[address & (memory.Length - 1)];
+                text[column] = name is >= 0x20 and < 0x7F ? (char)name : ' ';
             }
 
             rows[row] = new string(text);
         }
 
-        bool enabled = (video.Registers[1] & DisplayBit) != 0;
         return new(
             DebugMachines.Msx,
             ModelName,
-            enabled ? "text" : "blank",
-            columns,
+            screen.IsOn ? "text" : "blank",
+            screen.Columns,
             rows.Length,
             0,
-            enabled || surface == "textMemory" ? rows : [],
+            screen.IsOn || surface == "textMemory" ? rows : [],
             "ascii");
+    }
+
+    // The text on the screen: where its names are, and how many, or null when the mode has none.
+    private (int Names, int Columns, int Rows, bool IsOn)? TextScreen()
+    {
+        if (_machine.Bus.V9938 is { } v9938)
+        {
+            // TEXT 2's name table is 4K long, so register 2's two low bits aren't part of its address.
+            int table = v9938.Registers[2] & 0x7F;
+            (int Names, int Columns)? text = v9938.Mode switch
+            {
+                V9938Mode.Text1 => (table << 10, 40),
+                V9938Mode.Text2 => ((table & 0x7C) << 10, 80),
+                V9938Mode.Graphic1 => (table << 10, 32),
+                _ => null
+            };
+
+            bool isOn = (v9938.Registers[1] & DisplayBit) != 0;
+            return text is { } found ? (found.Names, found.Columns, v9938.PictureHeight / 8, isOn) : null;
+        }
+
+        // M3 is register 0's bit 1, and M1 and M2 register 1's bits 4 and 3.
+        if (_machine.Bus.Tms9918 is not { } tms9918
+            || (tms9918.Registers[0] & 2) != 0
+            || (tms9918.Registers[1] & 8) != 0)
+        {
+            return null;
+        }
+
+        int columns = (tms9918.Registers[1] & TextModeBit) != 0 ? 40 : 32;
+        return ((tms9918.Registers[2] & 0x0F) << 10, columns, 24, (tms9918.Registers[1] & DisplayBit) != 0);
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
@@ -343,19 +332,12 @@ internal sealed partial class MsxDebugTarget
         base.Dispose(disposing);
     }
 
-    private bool IsPal => _machine.Bus.Tms9918?.Model == Tms9918Model.Tms9929A;
+    private bool IsNms => _machine.Bus.Model == MsxModel.Nms8250;
 
-    private string ModelName => IsPal ? "SVI-728 (PAL)" : "SVI-728";
+    // The NMS 8250 is always PAL.
+    private bool IsPal => _machine.Bus.Tms9918?.Model != Tms9918Model.Tms9918A;
 
-    private string CartridgeText()
-    {
-        ICartridgeSlot<MsxCartridge> slot = _machine.Bus.CartridgeSlot;
-        if (slot.Cartridge is not { } cartridge) { return "none"; }
-        string name = Path.GetFileName(slot.Mount?.Label) ?? "ROM cartridge";
-        if (cartridge.Board == MsxCartridgeBoard.Standard) { return $"{name} (${cartridge.Start:X4})"; }
-        string banks = string.Join(' ', cartridge.Banks.ToArray());
-        return $"{name} ({MsxCartridgeBoards.NameOf(cartridge.Board)}, banks {banks})";
-    }
+    private string ModelName => IsNms ? "NMS 8250" : IsPal ? "SVI-728 (PAL)" : "SVI-728";
 
     private void SetJoystick(int port, JoystickPosition stick) => _machine.Bus.SetJoystick(port - 1, Switches(stick));
 
@@ -367,17 +349,6 @@ internal sealed partial class MsxDebugTarget
             | (stick.X > 192 ? MsxJoystick.Right : MsxJoystick.None)
             | (stick.Fire ? MsxJoystick.TriggerA : MsxJoystick.None)
             | (stick.Second ? MsxJoystick.TriggerB : MsxJoystick.None);
-
-    private string JoysticksText() =>
-        $"{_joysticks.ControllersText}; joystick 1 {Held(0)}, joystick 2 {Held(1)}";
-
-    private string Held(int port)
-    {
-        MsxJoystick held = _machine.Bus.Joystick(port);
-        return held == MsxJoystick.None
-            ? "centered"
-            : held.ToString().Replace("Trigger", "trigger ").ToLowerInvariant();
-    }
 
     private JsonObject VideoObject() => new JsonObject
     {

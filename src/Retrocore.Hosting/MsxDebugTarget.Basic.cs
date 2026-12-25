@@ -9,7 +9,7 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 // MSX BASIC: the BASIC thread, for the BASIC 1.0 in the SVI-728's ROM, whose routines are found by address, so that a
-// dump needs no source. The variables are the MSX2 Technical Handbook's work area, from its appendix.
+// dump needs no source. The NMS 8250's BASIC 2.1 has them, and the work area, at the same addresses. The variables are the MSX2 Technical Handbook's work area, from its appendix.
 internal sealed partial class MsxDebugTarget
 {
     private const ushort StatementStart = 0x4601;
@@ -73,7 +73,7 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Null when the ROM is another than the SVI-728's: <c>GONE</c> pushes <c>NEWSTT</c>'s address to return to, and
+    ///   Null when the ROM's BASIC is at other addresses than the SVI-728's: <c>GONE</c> pushes <c>NEWSTT</c>'s address to return to, and
     ///   loads the statement table's.
     ///  </para>
     /// </remarks>
@@ -94,13 +94,13 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Disk BASIC takes longer, and asks for the date.
+    ///   Disk BASIC takes longer, and asks for the date unless a clock has it.
     ///  </para>
     /// </remarks>
     public override double BasicBootSeconds => _machine.Bus.DiskInterface is null ? 15 : 40;
 
     /// <inheritdoc/>
-    public override bool PressesReturnForPrompt => _machine.Bus.DiskInterface is not null;
+    public override bool PressesReturnForPrompt => _machine.Bus.DiskInterface is not null && !IsNms;
 
     /// <inheritdoc/>
     public override int BasicTextPointer => _machine.Processor.Registers.HL;

@@ -32,7 +32,7 @@ internal static partial class ExpansionCatalog
         new("vic20", "ramExpansion", "Expansion port", Name: null),
         new("coco", "diskController", CartridgePort, Name: null, "disk"),
         new("dragon", "diskController", CartridgePort, Name: null, "disk"),
-        new("altair", "diskController", Bus, "88-DCDD disk controller", "disk"),
+        new("altair", "diskController", Bus, Name: null, "disk"),
         new("imsai", "diskController", Bus, "FIF disk controller", "disk"),
         new("imsai", "vio", Bus, "VIO-C video board", "video"),
         new("trs80-model1", "expansionInterface", "Expansion connector", "Expansion Interface", "expansion"),

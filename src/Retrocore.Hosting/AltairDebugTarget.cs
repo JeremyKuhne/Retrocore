@@ -154,7 +154,7 @@ internal sealed partial class AltairDebugTarget
         {
             case null:
                 string? first = disks.FirstOrDefault(path => path is not null);
-                northStar = File.Exists(first) && new FileInfo(first).Length == NorthStarDisk.ImageBytes;
+                northStar = ".nsi".Equals(Path.GetExtension(first), StringComparison.OrdinalIgnoreCase);
                 controller = disks.Length > 0 && !northStar;
                 break;
             case JsonValue value when value.TryGetValue(out bool fitted):
@@ -595,7 +595,7 @@ internal sealed partial class AltairDebugTarget
                 "northStar",
                 "North Star MDS-A",
                 $"Floppy controller at $E800-$EBFF, {card.Drives.Count} 5.25-inch drives",
-                "The launch's diskController option, northStar, or a disk of its size: Shugart SA-400 drives for .nsi images, "
+                "The launch's diskController option, northStar, or an .nsi disk: Shugart SA-400 drives for .nsi images, "
                     + "35 tracks of 10 256-byte sectors. Its boot PROM at $E900 starts drive 1.",
                 [.. card.Drives.Select(drive => drive.Id)])
         ]

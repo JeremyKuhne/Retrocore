@@ -61,7 +61,7 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "vic20" or "c64" => ["commodore"],
             "c128" => ["commodore-1571", "commodore"],
             "adam" => ["adam"],
-            "altair" => ["cpm-altair"],
+            "altair" => info.FloppySize == FloppySize.Inch525 ? [] : ["cpm-altair"],
             "imsai" => ["cpm-8inch"],
             "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],
             "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],

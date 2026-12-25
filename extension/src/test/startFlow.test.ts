@@ -119,6 +119,13 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
     assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
     assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
+    const northStar: Setup = { machineId: "altair", kind: "disk", path: "dos.nsi", options: {} };
+    assert.equal(optionValue(machine("altair"), northStar, "diskController"), "northStar", "a North Star disk brings its controller");
+    assert.equal(setupFromConfiguration({ machine: "altair", disks: ["dos.NSI"] })?.options.diskController, "northStar");
+    assert.equal(setupFromConfiguration({ machine: "altair", disks: ["cpm.dsk"] })?.options.diskController, true);
+    assert.equal(refusal(machine("altair"), northStar, "diskController", "northStar"), undefined);
+    assert.match(refusal(machine("altair"), northStar, "diskController", true) ?? "", /keeps the North Star MDS-A/);
+    assert.match(refusal(machine("altair"), { ...northStar, path: "cpm.dsk" }, "diskController", "northStar") ?? "", /keeps the 88-DCDD/);
     const hard = { machine: "ti99-4a", hardDisks: ["a.img"], disks: ["b.dsk"] };
     assert.equal(setupFromConfiguration(hard)?.options.diskController, "myarc-hfdc", "hard disks bring their controller");
     assert.equal(setupFromConfiguration({ ...hard, diskController: "corcomp" })?.options.diskController, "corcomp", "a launch's own is kept, for the host to refuse");

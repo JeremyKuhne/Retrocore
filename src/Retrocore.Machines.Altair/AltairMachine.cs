@@ -89,7 +89,7 @@ public sealed class AltairMachine
 
     /// <summary>
     ///  RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
-    ///  contents, and a stopped CPU stays stopped.
+    ///  contents, the 88-DCDD its selected drive, and a stopped CPU stays stopped.
     /// </summary>
     public void Reset()
     {
@@ -111,6 +111,12 @@ public sealed class AltairMachine
 
     private void CompleteCycle()
     {
+        // The 88-DCDD's request is cleared by the acknowledge; the serial boards' last until their registers are read.
+        if (Bus.Disk is { Interrupt: true } disk && Processor.LastCycle.Operation == BusOperation.InterruptAcknowledge)
+        {
+            disk.AcknowledgeInterrupt();
+        }
+
         Bus.Tick();
         UpdateSignals();
         if (Bus.FrontPanel.IsActive) { Bus.FrontPanel.Tick(Processor); }

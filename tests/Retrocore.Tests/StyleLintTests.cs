@@ -241,6 +241,41 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  A plain capitalized word is no name of another module's definition, though a name that can't be English is; a
+    ///  link to the word still reaches the definition.
+    /// </summary>
+    [TestMethod]
+    public void AnotherModulesPlainWordsAreNotReportedAsUnlinkedNames()
+    {
+        DocumentationSet other = Set("other.asm", """
+            .cpu Mos6502
+            .org $0400
+
+            ;; What the disk reports.
+            Report = 1
+
+            ;; What the disk's report is about.
+            ReportKey = 2
+            """);
+
+        DocumentationSet current = Set("test.asm", Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; Each entry goes to Report with a ReportKey. See <Report>.
+            .proc Start
+                rts
+            .endproc
+            """);
+
+        new DocumentationResolver(current, [other]).Lint()
+            .Select(diagnostic => $"{diagnostic.Rule} {diagnostic.Name}").Should().Equal("unlinked-name ReportKey");
+
+        static DocumentationSet Set(string path, string text) =>
+            DocumentationSet.Create([DocumentationParser.Parse(text, path)], Assemble(text));
+    }
+
+    /// <summary>
     ///  Configured prose words need no link, but names are case-sensitive and other names are still checked.
     /// </summary>
     [TestMethod]

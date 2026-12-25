@@ -117,7 +117,7 @@ retrocore --cpm delete cpm.dsk HELLO.COM
 ```
 
 It takes a SoftCard's disk, the Apple II's or the [Apple III's](Apple3.md#the-softcard-), as a DOS-order image (`.dsk`
-or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, a standard 8-inch disk's
+or `.do`); and a Kaypro II's or 4's (`.img`), an Altair's 8-inch disk or Minidisk with CP/M 2.2b's format, a standard 8-inch disk's
 sectors, such as the IMSAI's (`.dsk`), and a TRS-80 Model 4's with Montezuma Micro's (changed in a JV3 or DMK image, and
 read from the others). A file of a user other than 0 is `3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes
 out up to 127 bytes longer than it went in; `--text` stops at the text's end (`$1A`) and converts its line endings, each

@@ -326,11 +326,13 @@ internal static class MediaCommand
     // The disks and tapes that new makes, with the formats of each and what else it takes.
     private static void ListKinds(TextWriter output)
     {
+        int ids = NewImage.All.Max(kind => kind.Id.Length) + 2;
+        int systems = NewImage.All.Max(kind => kind.System.Length) + 2;
         foreach (NewImageKind kind in NewImage.All)
         {
             string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
             string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
-            output.WriteLine($"{kind.Id,-16}{kind.System,-34}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+            output.WriteLine($"{kind.Id.PadRight(ids)}{kind.System.PadRight(systems)}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
         }
     }
 

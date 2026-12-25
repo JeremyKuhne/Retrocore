@@ -132,6 +132,30 @@ internal static class PictureShaders
         }
         """;
 
+    /// <summary>
+    ///  Gets the shader for a liquid crystal panel's picture, two pixels or more to a dot: each pixel shows the one dot its
+    ///  middle is on, mixed with the ground where the gap before the next dot covers it.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The gap is counted back from the last pixel of a dot, so it is alike at every dot, and in one pixel wherever it is
+    ///   no wider than that.
+    ///  </para>
+    /// </remarks>
+    /// <returns>The shader.</returns>
+    internal static string Panel => Light + """
+        uniform float2 gap;
+        uniform float3 ground;
+
+        half4 main(float2 at) {
+            float2 dot = floor((at + tie) * dotsPerPixel);
+            float2 end = ceil((dot + 1) / dotsPerPixel - 0.5 - tie);
+            float2 covered = clamp(gap - (end - 1 - floor(at)), 0, 1);
+            half bare = half(1 - (1 - covered.x) * (1 - covered.y));
+            return half4(value(mix(dotAt(dot), light(half3(ground)), bare)), 1);
+        }
+        """;
+
     // The light of a picture with its scan lines.
     private const string ScanLines = """
         uniform float linesPerPixel;

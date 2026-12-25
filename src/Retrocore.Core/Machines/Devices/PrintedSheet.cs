@@ -22,7 +22,7 @@ public sealed class PrintedSheet(PaperFormat format)
     public PaperFormat Format { get; } = format;
 
     /// <summary>
-    ///  Gets the row of the first line when the paper was at the sheet's start: the format's, unless pages started at the
+    ///  Gets the row of the first line when the paper was at the sheet's start: the format's, unless the page started at the
     ///  perforation.
     /// </summary>
     public int FirstRow { get; internal set; } = format.FirstRow;

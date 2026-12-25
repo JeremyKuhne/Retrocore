@@ -10,6 +10,7 @@ using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Lisa;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Tpdd;
@@ -45,6 +46,8 @@ public static partial class NewImage
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd", ".hfe"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd", ".hfe"];
+    private static readonly string[] s_lisa = [".dc42", ".image"];
+    private static readonly string[] s_profile = [".image", ".dc42"];
     private static readonly string[] s_model2 = [".imd", ".dmk", ".hfe"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk", ".hfe"];
     private static readonly string[] s_os9 = [".dsk", ".vdk", ".dmk", ".hfe"];
@@ -114,6 +117,8 @@ public static partial class NewImage
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
         new("alto-trident", "Alto (Trident)", [".dsk80", ".dsk300"], Boots: false),
+        new("lisa", "Lisa (400K)", s_lisa, LongestName: LisaDisk.LongestName, Boots: false),
+        new("lisa-hd", "Lisa ProFile", s_profile, LongestName: LisaDisk.LongestName, Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false),
         new("mac400", "Macintosh MFS (400K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac800", "Macintosh HFS (800K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac1440", "Macintosh HFS (1.4 MB)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
@@ -135,7 +140,7 @@ public static partial class NewImage
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (FM or MFM)", [".dmk", ".hfe"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false),
-        new("blank-profile", "Empty ProFile (Lisa)", [".image", ".dc42"], Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false)
+        new("blank-profile", "Empty ProFile (Lisa)", s_profile, Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -185,6 +190,8 @@ public static partial class NewImage
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto-trident" => "The Alto starts from a Diablo pack, not from a Trident one, so it needs no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
+                    "lisa" => "A startable Lisa disk is made with the Workshop, which puts the system's own code on it.",
+                    "lisa-hd" => "The Office System's and the Workshop's first disks make a ProFile anew as they put the system on it.",
                     "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
@@ -257,6 +264,8 @@ public static partial class NewImage
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? DiabloPages.Model44Cylinders : DiabloPages.Model31Cylinders),
             "alto-trident" => AltoFileSystem.FormatTrident(extension == ".dsk300" ? TridentPages.T300Heads : TridentPages.T80Heads),
+            "lisa" => Lisa(label),
+            "lisa-hd" => ProFile(label, kilobytes ?? ProFileKilobytes, extension),
             "mac400" => Macintosh(label, kilobytes: 400, extension),
             "mac800" => Macintosh(label, kilobytes: 800, extension),
             "mac1440" => Macintosh(label, kilobytes: 1440, extension),
@@ -271,7 +280,7 @@ public static partial class NewImage
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => extension == ".hfe" ? HfeFormat.CreateBlank(cylinders: 80, sides: 2) : UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
-            "blank-profile" => EmptyProFile(kilobytes ?? ProFileKilobytes, extension),
+            "blank-profile" => ProFile(name: null, kilobytes ?? ProFileKilobytes, extension),
             _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
@@ -335,7 +344,14 @@ public static partial class NewImage
     private static string Name(NewImageKind kind, string? name)
     {
         if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
-        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
+        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id is "lisa" or "lisa-hd" || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
+    }
+
+    private static byte[] Lisa(string name)
+    {
+        TaggedBlockDevice device = new(DiskCopyImage.SectorsPerSide, DiskCopyImage.TagSize);
+        LisaDisk.Create(device, name, DateTime.Now);
+        return DiskCopyImage.Create(ImageConverter.NotMacintosh, device.Data, device.Tags, DiskCopyImage.MacintoshFormat(sides: 1)).ToImage();
     }
 
     private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800" or "mac1440";
@@ -555,11 +571,13 @@ public static partial class NewImage
         return extension == ".2mg" ? TwoMg(blocks) : blocks;
     }
 
-    private static byte[] EmptyProFile(int kilobytes, string extension)
+    // A ProFile with the Lisa's file system, or without a name an empty one.
+    private static byte[] ProFile(string? name, int kilobytes, string extension)
     {
         // DiskCopy images have whole groups of 16 blocks, as Apple's drives do.
         uint blocks = (uint)((kilobytes + 7) / 8 * 16);
         TaggedBlockDevice device = new(blocks, ProFileImage.TagSize);
+        if (name is not null) { LisaDisk.Create(device, name, DateTime.Now); }
         return extension == ".dc42" ? ProFileImage.ToDiskCopyImage(device, ProFileImageCodec.DefaultName) : ProFileImage.ToRawImage(device);
     }
 

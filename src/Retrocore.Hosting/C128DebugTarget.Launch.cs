@@ -60,6 +60,7 @@ internal sealed partial class C128DebugTarget
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.SetBasicSymbols(sdk);
         target.SetBasic64Symbols(sixtyFour);
 

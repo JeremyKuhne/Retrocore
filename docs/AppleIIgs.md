@@ -48,12 +48,14 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. The [Apple II's guide](Apple2.md) describes the card. |
 | `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
+| `scsiCards` | Apple II SCSI Cards with their hard disks: an array of `{ "slot": 7, "rom": "341-0437-A.bin", "disks": ["hard.hda"] }`, for slots 1 to 7. The machine starts from the first disk there is, and GS/OS needs its SCSI drivers on the disk it starts from. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` or `.woz` images, a [`.woz`](DiskImages.md#woz-and-moof-images-of-35-inch-disks) with a copy-protected disk's own tracks, or [flux captures](DiskImages.md#flux-captures), which are only read. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po`, `.woz` or `.nib` images, or [flux captures](DiskImages.md#flux-captures). |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `sound` | `speaker` (the default) or `off`: the speaker and the Ensoniq 5503, in mono. |
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
+| `controllerType` | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches. |
 | `bootSeconds` | How long the firmware runs before a program loads, 2 seconds by default. |
 | `screen` | `color` (the default), `white`, `green` or `amber`. |
 

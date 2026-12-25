@@ -121,7 +121,7 @@ internal static class RawDisks
             case Ti99HardVolume.FileSystemName:
                 return Blocks(format, image, changed => changed, Ti99HardDisk.SectorSize, "sector");
             case "Altair 8-inch" or "Altair Minidisk":
-                AltairDiskLayout altair = AltairDiskLayout.Find(image.Length) ?? throw Size($"{format} disk");
+                AltairDiskLayout altair = AltairDiskLayout.Find(image.Length) ?? throw Size("disk for the Altair");
                 return Flat(format, image, Tracks(altair.Tracks, altair.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
             case MediaRecognizer.Ibm3740Sectors:
                 return Floppy(format, image, () => Ibm3740Format.Read(image), disk => Ibm3740Format.Encode(disk).Bytes);

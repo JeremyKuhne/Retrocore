@@ -24,12 +24,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class ImageConverter
 {
+    /// <summary>
+    ///  The name that DiskCopy gives a disk that is not a Macintosh's.
+    /// </summary>
+    internal const string NotMacintosh = "-not a Macintosh disk-";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int BlockSize = 512;
     private const string CommentNote = "The image's comment is not kept.";
     private const string NameNote = "The VDK's name for the disk is not kept.";
     private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
-    private const string NotMacintosh = "-not a Macintosh disk-";
     private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
     private const int Disk400K = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
 

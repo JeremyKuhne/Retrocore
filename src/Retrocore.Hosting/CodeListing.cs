@@ -278,7 +278,7 @@ internal static class CodeListing
             "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" or "Acorn ADFS" or "Acorn tape" or "Apple-1 tape" => ("Mos6502", "6502"),
             _ when FilePreview.IsRsDos(fileSystem) || FilePreview.IsDragonDos(fileSystem) || fileSystem == "OS-9" => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
-            "FAT12" or "FAT16" => ("M68000", Motorola),
+            "FAT12" or "FAT16" or "Lisa" => ("M68000", Motorola),
             "CP/M (Altair)" or "CP/M (Altair Minidisk)" or "CP/M (8-inch)" or "Altair tape" => ("I8080", "8080"),
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) || FilePreview.IsAtari(fileSystem) => ("Mos6502", "6502"),

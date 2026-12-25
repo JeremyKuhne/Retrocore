@@ -437,7 +437,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
     /// <summary>
-    ///  Tells whether a file is text in the form that Apple Pascal's Editor keeps it.
+    ///  Tells whether a file is text in the form that Apple Pascal's Editor, and the Lisa Workshop's, keep it.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <param name="file">The file.</param>
@@ -446,7 +446,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
         // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
         (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
-            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
+            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text)) or ("Lisa", "TEXT");
 
     /// <summary>
     ///  Tells whether the file system says that a file is text.
@@ -459,6 +459,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "DOS 3.2" or "DOS 3.3" => file.Type == "T",
         "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),
         "Apple Pascal" => IsPascalText(fileSystem, file),
+        "Lisa" when IsPascalText(fileSystem, file) => true,
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
         _ when IsDragonDos(fileSystem) && file.Type is "BASIC" or "machine" => false,

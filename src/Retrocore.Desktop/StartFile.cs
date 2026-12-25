@@ -225,6 +225,7 @@ internal static class StartFile
         {
             "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
             "SOS" => "apple3",
+            "Lisa" => "lisa",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "HFS" when Is720KOrMore(image) => "macsefdhd",
             "MFS" or "HFS" => "macplus",

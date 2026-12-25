@@ -113,6 +113,23 @@ public sealed class Apple2gsSlots
     }
 
     /// <summary>
+    ///  Puts an Apple II SCSI Card in a slot, with places for hard disks that have no image yet.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <param name="rom">The card's 16K ROM.</param>
+    /// <param name="disks">How many places for hard disks, from 1 to <see cref="Apple2ScsiCard.MostDisks"/>.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 16K.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="disks"/> is another number.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2ScsiCard InstallScsi(int slot, ReadOnlySpan<byte> rom, int disks = 1)
+    {
+        Apple2ScsiCard card = new(slot, _host, rom, disks);
+        Install(slot, card, [.. card.Disks]);
+        return card;
+    }
+
+    /// <summary>
     ///  Puts the Retrocore Block Controller in slot 7, the one its firmware is for.
     /// </summary>
     /// <param name="disk">The disk in it, or <see langword="null"/> for none.</param>

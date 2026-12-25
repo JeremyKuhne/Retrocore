@@ -191,8 +191,9 @@ altair8k`; both releases of each have the same words. Start Machine asks for the
   compares; and there is no `CONT`. It crunches the text of a `DATA` statement as it does any other.
 - **An empty line at INPUT** stops the program in 8K BASIC 3.2, as Ctrl-C does, and **BASIC program end** stops there.
 
-The releases are known by their own code in memory, and the debugger's places in it are for the images as MITS sold them;
-a patched BASIC, another release, Extended BASIC and Disk BASIC run with no BASIC thread.
+A release is known by the few bytes of it that start each statement, and the debugger's places in it are those of MITS's
+image, so patches that move nothing do no harm. Any other release, Extended BASIC and Disk BASIC run with no BASIC
+thread.
 
 ### From MITS's tapes
 

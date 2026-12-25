@@ -141,7 +141,7 @@ public sealed class SpectrumMachine
         {
             if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
-                // The interrupt that ends the wait comes in the border above the picture, where the ULA holds nothing.
+                // The ULA's interrupt ends the wait, in the border above the picture, where the ULA holds nothing.
                 UpdateSignals();
                 if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {

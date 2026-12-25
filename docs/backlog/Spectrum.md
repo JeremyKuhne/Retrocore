@@ -16,7 +16,7 @@ RAM, a second ROM and a sound chip; Amstrad's +2 (1986) is a 128 with a cassette
    `plus2a` and `plus3`. The Spectrum+ is a `48k`: its keyboard's extra keys, which each close two of the
    Spectrum's contacts, are there on every model.
 3. **The British ROMs**, 50 Hz. The Spanish 128, the Timex machines and clones are left out.
-4. **Issue 3 of the 48K board** where issues differ, as in what the ULA's tape input reads with no tape.
+4. **Issue 3 of the 48K board**, the service manual's main one, where issues differ.
 
 ## The hardware
 
@@ -24,15 +24,15 @@ From the *Servicing Manual for ZX Spectrum*, by its section numbers, and the ROM
 
 | Part | What it does | In Retrocore |
 | --- | --- | --- |
-| CPU | A Z80A at 3.5 MHz, a quarter of the ULA's 14 MHz crystal (3.8). The ULA stops its clock while it reads the RAM that the CPU is about to use | `Retrocore.Cpu.Z80`, `SpectrumMachine` |
+| CPU | A Z80A at 3.5 MHz, a quarter of the ULA's 14 MHz crystal (5.1). The ULA stops its clock while it reads the RAM that the CPU is about to use (3.8) | `Retrocore.Cpu.Z80`, `SpectrumMachine` |
 | Memory | 16K of ROM, 16K of RAM at `$4000` shared with the ULA, and on the 48K 32K more at `$8000` (4) | `SpectrumBus` |
-| Video | 256 by 192 dots, with two colours of 15 in each square of eight by eight, and a border (3) | `SpectrumUla` |
+| Video | 256 by 192 dots, with two colours of 15 in each square of eight by eight, and a border (5.2) | `SpectrumUla` |
 | Interrupt | The ULA's, 50 times a second (3.7) | `SpectrumUla` |
 | Port `$FE` | Any even port: the border, tape output and loudspeaker written; the keyboard and the tape input read (5) | `SpectrumBus` |
 | Keyboard | Eight half-rows of five keys, on A8 to A15 and D0 to D4 | `SpectrumKeyboard` |
 | Sound | The loudspeaker, on the tape's pin (5.4.3) | `SpectrumAudio` |
 
-The manual says that the ULA stops the clock but not when, nor how long a line, a frame or an interrupt is. Those were
+The manual says that the ULA stops the clock but not when, nor how many T-states a line, a frame or an interrupt has. Those were
 measured with programs run on MAME, twice: once while the machine was written and once again, from the manual and MAME's
 traces alone, by an agent that had seen neither the code nor the first results. Both gave:
 
@@ -45,7 +45,7 @@ traces alone, by an agent that had seen neither the code nor the first results. 
 - A port that nothing answers reads the ULA's reads: bitmap, attribute, bitmap, attribute in four of every eight
   T-states from 14338, and `$FF` otherwise.
 
-The border's colour changes in steps of eight dots, measured once.
+The border's colour changes in steps of eight dots, and flashing squares change every 16 frames, measured once.
 
 ## Checked against MAME
 
@@ -79,5 +79,5 @@ one the machine follows.
 - The TZX format's description
 
 The ROMs are in `RetroCore/assets/spectrum-roms`, and MAME's cassettes, cartridges and +3 disks in
-`RetroCore/assets/spectrum-media`. Amstrad, which owns the ROMs, lets emulators carry them with their copyright messages
+`RetroCore/assets/spectrum-media`. Amstrad, which has the copyright of the ROMs, lets emulators carry them with their copyright messages
 if nothing is charged for them; `amstrad-rom-permissions.txt` has its words.

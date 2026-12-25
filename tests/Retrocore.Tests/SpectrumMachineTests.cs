@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Z80;
 using Retrocore.Machines;
 using Retrocore.Machines.Spectrum;
 
@@ -99,6 +100,21 @@ public class SpectrumMachineTests
     }
 
     /// <summary>
+    ///  A reset in the middle of an instruction starts a fetch next, which waits like any other.
+    /// </summary>
+    [TestMethod]
+    public void ResetStartsAFetch()
+    {
+        SpectrumMachine machine = MachineAt(FirstHold - 1, 0x8000);
+        machine.StepCycle();
+        machine.Reset();
+        machine.Processor.NextPhase.Should().Be(Z80BusPhase.Idle);
+        machine.Processor.NextAddress.Should().Be(0);
+        machine.Processor.Registers = machine.Processor.Registers with { PC = 0x6000 };
+        machine.StepInstruction().Cycles.Should().Be(10);
+    }
+
+    /// <summary>
     ///  The interrupt comes once a frame and is held for 32 T-states, so that a Z80 that lets interrupts in later has
     ///  missed it.
     /// </summary>
@@ -181,6 +197,13 @@ public class SpectrumMachineTests
         bus.Keyboard.ReleaseAll();
         (bus.In(0x00FE) & 0x1F).Should().Be(0x1F);
 
+        // A key that isn't one is refused and leaves nothing held.
+        Action unknown = () => bus.Keyboard.SetKey((SpectrumKey)0x7F, down: true);
+        unknown.Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => bus.Typing.Type((SpectrumKey)0x7F))).Should().Throw<ArgumentOutOfRangeException>();
+        bus.Keyboard.ReleaseAll();
+        bus.Typing.IsActive.Should().BeFalse();
+
         // A key of the Spectrum+ that closes two contacts.
         IKeyMatrix matrix = machine;
         matrix.Press(SpectrumMachine.FirstMatrixKey + (int)SpectrumKey.Delete).Should().BeTrue();
@@ -226,7 +249,7 @@ public class SpectrumMachineTests
         SpectrumBus bus = machine.Bus;
         bus.Out(0xFE, 1);
 
-        // The third line of the second row of the middle third, in its fourth square: bright yellow on red, flashing.
+        // The third line of the second row of the middle third, in its fourth square: bright yellow on blue, flashing.
         int line = 64 + 8 + 2;
         bus.Write((ushort)(0x4000 + SpectrumUla.BitmapAddress(line, 3)), 0x80);
         SpectrumUla.BitmapAddress(line, 3).Should().Be(0x0A23);

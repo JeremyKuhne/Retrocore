@@ -116,7 +116,7 @@ internal static class SpectrumInstructionProgram
             0x78,               // LD A,B
             0xB1,               // OR C
             0x20, 0xF4,         // JR NZ,-12
-            0x18, 0xED          // JR -19
+            0x18, 0xEC          // JR -20
         ];
 
         program.CopyTo(ram[(Wait - 0x4000)..]);

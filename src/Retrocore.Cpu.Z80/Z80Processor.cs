@@ -274,6 +274,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     {
         ResetRegisters();
         _state.Cycle = Z80MachineCycle.None;
+        _state.T = 0;
         _state.Operation = Z80Operation.None;
         _state.Continuation = Z80Continuation.None;
         _state.Halted = false;

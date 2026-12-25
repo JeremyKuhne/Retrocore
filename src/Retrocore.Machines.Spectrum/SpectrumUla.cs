@@ -16,19 +16,19 @@ namespace Retrocore.Machines.Spectrum;
 ///   The picture is 256 by 192 dots in a border of one colour. Its bitmap is 6K, eight dots to a byte from bit 7, whose
 ///   address has the line's bits in the order 7, 6, 2, 1, 0, 5, 4, 3; after it come 768 attributes, one to each square
 ///   of eight by eight: the ink in bits 0 to 2, the paper in 3 to 5, bit 6 for bright and bit 7 for flashing, which
-///   swaps ink and paper every 16 frames (<i>ZX Spectrum BASIC Programming</i>, chapters 16 and 24).
+///   swaps ink and paper (<i>ZX Spectrum BASIC Programming</i>, chapters 16 and 24), every 16 frames.
 ///  </para>
 ///  <para>
 ///   In each line of the picture the ULA reads the RAM for the first four of every eight T-states: a byte of bitmap,
 ///   its attribute, the next byte of bitmap and its attribute. The Z80 can't use that RAM then, so if it is about to,
 ///   the ULA stops its clock until its reads are done (<i>Servicing Manual for ZX Spectrum</i>, 3.8 and 4.5.6). While
-///   the ULA reads, what it reads is on the Z80's data bus too, through the resistors between the two (4.5.7), so a
-///   program sees it in a port that nothing answers.
+///   the ULA reads, what it reads is on the Z80's data bus too, as only resistors part the two (4.5.7), so a program
+///   sees it in a port that nothing answers; the manual doesn't say this.
 ///  </para>
 ///  <para>
-///   The border's colour is taken for eight dots at a time. The documents don't say so, nor when in a line the reads
-///   are, nor how long each kind of access waits; these were measured by running programs on MAME
-///   (SpectrumOracleTests).
+///   The border's colour is taken for eight dots at a time. The documents don't say so, nor how often squares
+///   flash, when in a line the reads are, how long each kind of access waits or what an empty port reads; these were
+///   measured by running programs on MAME (SpectrumOracleTests).
 ///  </para>
 ///  <para>
 ///   The frame here is 352 by 296 dots: the picture with 48 of border on its left, right and top and 56 below.

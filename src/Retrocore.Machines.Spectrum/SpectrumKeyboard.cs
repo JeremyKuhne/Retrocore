@@ -36,6 +36,7 @@ public sealed class SpectrumKeyboard
     /// <param name="down">Whether it is down.</param>
     public void SetKey(SpectrumKey key, bool down)
     {
+        Contacts(key);
         if (down ? _held.Add(key) : _held.Remove(key)) { Hold(key, down); }
     }
 
@@ -94,7 +95,7 @@ public sealed class SpectrumKeyboard
     /// <returns>One of the 40 keys, and a second for a key that closes two.</returns>
     internal static (SpectrumKey First, SpectrumKey? Second) Contacts(SpectrumKey key) => key switch
     {
-        < SpectrumKey.Edit => (key, null),
+        >= 0 and < SpectrumKey.Edit when Enum.IsDefined(key) => (key, null),
         <= SpectrumKey.Left => (SpectrumKey.CapsShift, SpectrumKey.D1 + (key - SpectrumKey.Edit)),
         <= SpectrumKey.Delete => (SpectrumKey.CapsShift, SpectrumKey.D6 - (key - SpectrumKey.Down)),
         SpectrumKey.Break => (SpectrumKey.CapsShift, SpectrumKey.Space),

@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Spectrum;
 /// <remarks>
 ///  <para>
 ///   From <see cref="Edit"/> are the keys that the Spectrum+ and the later models add, each of which closes two of the
-///   40's contacts: one of the shifts and another (<i>Spectrum 128 Service Manual</i>, 5.4.4).
+///   40's contacts: one of the shifts and another (<i>Spectrum 128 Service Manual</i>, 5.4.5 to 5.4.7).
 ///  </para>
 /// </remarks>
 public enum SpectrumKey

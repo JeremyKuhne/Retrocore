@@ -1,0 +1,150 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+
+namespace Retrocore.Media.Sinclair;
+
+/// <summary>
+///  A Spectrum's cassette, as the blocks of a TZX image. A TAP image's blocks are TZX's standard ones, a second apart.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A TAP image is each block's length in two bytes, low first, and its bytes: the flag, the data and their checksum
+///   (<i>TAP format</i>, Sinclair Wiki). It holds no timing.
+///  </para>
+/// </remarks>
+public sealed class SpectrumTape : IMedium
+{
+    /// <summary>
+    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot, whose image is a TZX file.
+    /// </summary>
+    public const string SnapshotKind = "spectrum-tzx";
+
+    /// <summary>
+    ///  The milliseconds after a block of a TAP image, or one recorded: what the ROM leaves after a header.
+    /// </summary>
+    public const int StandardPause = 1000;
+
+    private readonly List<ReadOnlyMemory<byte>> _blocks;
+    private bool _writeProtected;
+
+    /// <summary>
+    ///  Creates a blank tape.
+    /// </summary>
+    public SpectrumTape() : this([]) { }
+
+    private SpectrumTape(IEnumerable<ReadOnlyMemory<byte>> blocks)
+    {
+        _blocks = [.. blocks];
+        Blocks = _blocks.AsReadOnly();
+    }
+
+    /// <summary>
+    ///  Gets a view of the blocks as a TZX image has them, each from its ID, including later recordings.
+    /// </summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> Blocks { get; }
+
+    /// <inheritdoc/>
+    public long Version { get; private set; }
+
+    /// <inheritdoc/>
+    public bool IsDirty { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Neither format keeps a record tab, so the lock lasts only as long as the session.
+    ///  </para>
+    /// </remarks>
+    public bool IsWriteProtected
+    {
+        get => _writeProtected;
+        set
+        {
+            if (value == _writeProtected) { return; }
+            _writeProtected = value;
+            Version++;
+        }
+    }
+
+    /// <summary>
+    ///  Reads a TZX image.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <returns>The tape.</returns>
+    /// <exception cref="InvalidDataException">The file isn't one, or is damaged.</exception>
+    public static SpectrumTape FromTzx(ReadOnlySpan<byte> image) => new(TzxFormat.Read(image));
+
+    /// <summary>
+    ///  Reads a TAP image.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <returns>The tape.</returns>
+    /// <exception cref="InvalidDataException">A block goes past the file's end.</exception>
+    public static SpectrumTape FromTap(ReadOnlySpan<byte> image)
+    {
+        List<ReadOnlyMemory<byte>> blocks = [];
+        while (!image.IsEmpty)
+        {
+            int length = image.Length < 2 ? int.MaxValue : BinaryPrimitives.ReadUInt16LittleEndian(image);
+            if (length > image.Length - 2)
+            {
+                throw new InvalidDataException($"The TAP image's block {blocks.Count + 1} goes past the end of the file.");
+            }
+
+            if (length > 0) { blocks.Add(StandardBlock(image.Slice(2, length), StandardPause)); }
+            image = image[(2 + length)..];
+        }
+
+        return new(blocks);
+    }
+
+    /// <summary>
+    ///  Gets a file's TZX image.
+    /// </summary>
+    /// <returns>The file.</returns>
+    public byte[] ToTzx() => TzxFormat.Write(_blocks);
+
+    /// <summary>
+    ///  Gets the data of a block recorded as the ROM records it.
+    /// </summary>
+    /// <param name="block">The block, from its ID.</param>
+    /// <returns>The flag, the data and the checksum, or an empty span for any other block.</returns>
+    public static ReadOnlySpan<byte> StandardData(ReadOnlySpan<byte> block) =>
+        block.Length > 5 && block[0] == TzxFormat.StandardData ? block[5..] : default;
+
+    /// <summary>
+    ///  Records a block, as the ROM does, after what is on the tape.
+    /// </summary>
+    /// <param name="data">The flag, the data and the checksum.</param>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
+    public void Append(ReadOnlySpan<byte> data)
+    {
+        if (_writeProtected) { throw new InvalidOperationException("The tape is write protected."); }
+        _blocks.Add(StandardBlock(data, StandardPause));
+        Version++;
+        IsDirty = true;
+    }
+
+    /// <inheritdoc/>
+    public MediumSnapshot Snapshot() => new(SnapshotKind, Version, _writeProtected, ToTzx());
+
+    /// <inheritdoc/>
+    public void MarkSaved() => IsDirty = false;
+
+    /// <inheritdoc/>
+    public void MarkChanged() => IsDirty = true;
+
+    private static byte[] StandardBlock(ReadOnlySpan<byte> data, int pause)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, ushort.MaxValue, nameof(data));
+        byte[] block = new byte[5 + data.Length];
+        block[0] = TzxFormat.StandardData;
+        BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(1), (ushort)pause);
+        BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(3), (ushort)data.Length);
+        data.CopyTo(block.AsSpan(5));
+        return block;
+    }
+}

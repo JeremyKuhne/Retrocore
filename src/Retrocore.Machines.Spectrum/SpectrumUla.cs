@@ -227,6 +227,16 @@ public sealed class SpectrumUla : IVideoSource
     }
 
     /// <summary>
+    ///  Runs to a place in the frame.
+    /// </summary>
+    /// <param name="cycle">The T-state to run next.</param>
+    internal void MoveTo(int cycle)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)cycle, (uint)Timing.CyclesPerFrame, nameof(cycle));
+        while (Cycle != cycle) { Tick(); }
+    }
+
+    /// <summary>
     ///  Goes back to the start of a frame.
     /// </summary>
     internal void Reset()

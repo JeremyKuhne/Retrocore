@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Spectrum;
 
@@ -31,10 +32,22 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private const byte OpenBus = 0xFF;
 
+    // The keys that joysticks press, for left, right, down, up and fire.
+    private static readonly SpectrumKey[] s_firstSinclair =
+        [SpectrumKey.D6, SpectrumKey.D7, SpectrumKey.D8, SpectrumKey.D9, SpectrumKey.D0];
+
+    private static readonly SpectrumKey[] s_secondSinclair =
+        [SpectrumKey.D1, SpectrumKey.D2, SpectrumKey.D3, SpectrumKey.D4, SpectrumKey.D5];
+
+    private static readonly SpectrumKey[] s_cursor =
+        [SpectrumKey.D5, SpectrumKey.D8, SpectrumKey.D6, SpectrumKey.D7, SpectrumKey.D0];
+
     // The ROM, and the RAM that the Z80 sees in each 16K of its space; null where there is none.
     private readonly byte[] _rom;
     private readonly byte[]?[] _pages = new byte[]?[8];
     private readonly byte[]?[] _map = new byte[]?[4];
+
+    private readonly SpectrumJoystick[] _joysticks = new SpectrumJoystick[2];
 
     // Whether the ULA shares each of the four.
     private readonly bool[] _shared = [false, true, false, false];
@@ -63,6 +76,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Ula = new(timing, shared);
         Audio = new(timing);
         Typing = new(Keyboard, timing.CyclesPerFrame);
+        Cassette = new(timing, is48K: true);
+        CassetteDrive = new(this);
     }
 
     /// <summary>
@@ -76,6 +91,21 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public SpectrumAudio Audio { get; }
 
     /// <summary>
+    ///  Gets the cassette recorder.
+    /// </summary>
+    public SpectrumCassette Cassette { get; }
+
+    /// <summary>
+    ///  Gets the cassette recorder as a device.
+    /// </summary>
+    public SpectrumCassetteDrive CassetteDrive { get; }
+
+    /// <summary>
+    ///  Gets or sets whether the ULA's port has been read since this was cleared.
+    /// </summary>
+    internal bool UlaWasRead { get; set; }
+
+    /// <summary>
     ///  Gets the keyboard.
     /// </summary>
     public SpectrumKeyboard Keyboard { get; } = new();
@@ -84,6 +114,38 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the characters being typed on the keyboard.
     /// </summary>
     public SpectrumTyping Typing { get; }
+
+    /// <summary>
+    ///  Gets the ZX Interface 2's cartridge slot. A cartridge put in or taken out is there from the next reset.
+    /// </summary>
+    public CartridgeSlot<SpectrumCartridge> CartridgeSlot { get; } = new(
+        CartridgeSlotIds.Cartridge,
+        new DeviceInfo
+        {
+            Name = "Cartridge",
+            Description = "ZX Interface 2 cartridge slot, 16K of ROM in place of the Spectrum's.",
+            Controller = "ZX Interface 2",
+            Formats = ["bin", "rom"]
+        },
+        CartridgeSlotCapabilities.Insert | CartridgeSlotCapabilities.Eject | CartridgeSlotCapabilities.ResetRequired);
+
+    /// <summary>
+    ///  Gets or sets what joins the joysticks.
+    /// </summary>
+    public SpectrumJoystickInterface JoystickInterface
+    {
+        get;
+        set
+        {
+            SpectrumJoystick first = _joysticks[0];
+            SpectrumJoystick second = _joysticks[1];
+            SetJoystick(0, SpectrumJoystick.None);
+            SetJoystick(1, SpectrumJoystick.None);
+            field = value;
+            SetJoystick(0, first);
+            SetJoystick(1, second);
+        }
+    }
 
     /// <summary>
     ///  Gets the ROM.
@@ -96,13 +158,42 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public byte UlaOutput { get; private set; }
 
     /// <summary>
+    ///  Sets a joystick's switches.
+    /// </summary>
+    /// <param name="number">The joystick, 0 or 1; only a Sinclair interface has a second.</param>
+    /// <param name="switches">The closed switches.</param>
+    public void SetJoystick(int number, SpectrumJoystick switches)
+    {
+        SpectrumKey[] keys = (JoystickInterface, number) switch
+        {
+            (SpectrumJoystickInterface.Sinclair, 0) => s_firstSinclair,
+            (SpectrumJoystickInterface.Sinclair, 1) => s_secondSinclair,
+            (SpectrumJoystickInterface.Cursor, 0) => s_cursor,
+            _ => []
+        };
+
+        Keyboard.SetJoystick(keys, _joysticks[number], switches);
+        _joysticks[number] = switches;
+    }
+
+    /// <summary>
+    ///  Gets a joystick's closed switches.
+    /// </summary>
+    /// <param name="number">The joystick, 0 or 1.</param>
+    /// <returns>The switches.</returns>
+    public SpectrumJoystick Joystick(int number) => _joysticks[number];
+
+    /// <summary>
     ///  Gets what an address reaches.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public SpectrumMemoryArea AreaAt(ushort address) => _map[address >> 14] is not { } page
-        ? SpectrumMemoryArea.Empty
-        : page == _rom ? SpectrumMemoryArea.Rom : SpectrumMemoryArea.Ram;
+    public SpectrumMemoryArea AreaAt(ushort address)
+    {
+        if (_map[address >> 14] is not { } page) { return SpectrumMemoryArea.Empty; }
+        if (address >= PageSize) { return SpectrumMemoryArea.Ram; }
+        return page == _rom ? SpectrumMemoryArea.Rom : SpectrumMemoryArea.Cartridge;
+    }
 
     /// <summary>
     ///  Gets whether an address is in the RAM that the ULA shares.
@@ -121,9 +212,19 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <inheritdoc/>
-    public byte In(ushort port) => (port & 1) == 0
-        ? (byte)(0xA0 | Keyboard.Read((byte)(port >> 8)) | (TapeInput ? 0x40 : 0))
-        : Ula.ReadFloatingBus(IsShared(port));
+    public byte In(ushort port)
+    {
+        // A Kempston interface is there while A5 to A7 are 0, and wins over the ULA (48K ZX Spectrum Technical
+        // Information, comp.sys.sinclair FAQ, "Port 0xFE").
+        if (JoystickInterface == SpectrumJoystickInterface.Kempston && (port & 0xE0) == 0)
+        {
+            return (byte)_joysticks[0];
+        }
+
+        if ((port & 1) != 0) { return Ula.ReadFloatingBus(IsShared(port)); }
+        UlaWasRead = true;
+        return (byte)(0xA0 | Keyboard.Read((byte)(port >> 8)) | (TapeInput ? 0x40 : 0));
+    }
 
     /// <inheritdoc/>
     public void Out(ushort port, byte value)
@@ -134,7 +235,18 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     // The ULA's one pin for the tape and the loudspeaker, which with no tape reads as it is driven.
-    private bool TapeInput => (UlaOutput & 0x10) != 0;
+    private bool TapeInput => Cassette.IsMoving && Cassette.Mode == TapeMode.Playing
+        ? Cassette.Input
+        : (UlaOutput & 0x10) != 0;
+
+    /// <summary>
+    ///  Puts the cartridge, or without one the ROM, in the Z80's space.
+    /// </summary>
+    internal void MapCartridge()
+    {
+        _map[0] = CartridgeSlot.Cartridge?.Rom ?? _rom;
+        CartridgeSlot.AcknowledgeReset();
+    }
 
     /// <summary>
     ///  Runs one T-state of everything but the Z80.
@@ -143,6 +255,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Ula.Tick();
         Audio.Tick(UlaOutput);
+        if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick((UlaOutput & 0x08) != 0); }
         if (Typing.IsActive) { Typing.Tick(); }
     }
 }

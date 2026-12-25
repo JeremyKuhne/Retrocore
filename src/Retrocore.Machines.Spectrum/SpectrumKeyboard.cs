@@ -53,6 +53,26 @@ public sealed class SpectrumKeyboard
     }
 
     /// <summary>
+    ///  Closes and opens a joystick's switches that are wired to keys.
+    /// </summary>
+    /// <param name="keys">The keys of left, right, down, up and fire.</param>
+    /// <param name="old">The switches that were closed.</param>
+    /// <param name="switches">The switches that are.</param>
+    internal void SetJoystick(ReadOnlySpan<SpectrumKey> keys, SpectrumJoystick old, SpectrumJoystick switches)
+    {
+        ReadOnlySpan<SpectrumJoystick> order =
+        [
+            SpectrumJoystick.Left, SpectrumJoystick.Right, SpectrumJoystick.Down, SpectrumJoystick.Up, SpectrumJoystick.Fire
+        ];
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            bool down = (switches & order[i]) != 0;
+            if (down != ((old & order[i]) != 0)) { Hold(keys[i], down); }
+        }
+    }
+
+    /// <summary>
     ///  Lets go of every key <see cref="SetKey"/> holds.
     /// </summary>
     public void ReleaseAll()

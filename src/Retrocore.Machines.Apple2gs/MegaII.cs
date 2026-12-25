@@ -74,6 +74,14 @@ public sealed class MegaII
     // A Mockingboard has its own two outputs, from 0 to 1, which the volume does not change. By this level their sum
     // swings half as far as the speaker at the highest volume, as each does against the speaker on the IIe.
     private const float CardLevel = SpeakerLevel / 2;
+    private const Apple2Switches FastReadSwitches =
+        Apple2Switches.AltZeroPage
+            | Apple2Switches.Store80
+            | Apple2Switches.Page2
+            | Apple2Switches.HiRes
+            | Apple2Switches.RamRead;
+
+    private readonly Apple2gsBus _host;
     private readonly Apple2gsClock _clock;
     private readonly byte[] _ram = new byte[0x2_0000];
     private bool _prewrite;
@@ -90,8 +98,9 @@ public sealed class MegaII
     /// <param name="clock">The clock its cycles and counters run from.</param>
     /// <param name="host">The machine, as the cards in the slots use it.</param>
     /// <param name="characters">The character generator, or empty for none.</param>
-    internal MegaII(Apple2gsClock clock, IApple2SlotHost host, ReadOnlySpan<byte> characters)
+    internal MegaII(Apple2gsClock clock, Apple2gsBus host, ReadOnlySpan<byte> characters)
     {
+        _host = host;
         _clock = clock;
         Slots = new(host);
         Video = new(this, clock, characters);
@@ -302,6 +311,7 @@ public sealed class MegaII
         Scc.Reset();
         Slots.Reset();
         SetDiskInterface(0);
+        _host.InvalidateReadPages();
     }
 
     /// <summary>
@@ -552,7 +562,20 @@ public sealed class MegaII
 
     private bool Has(Apple2Switches flag) => (Switches & flag) != 0;
 
-    private void Set(Apple2Switches flag, bool on) => Switches = on ? Switches | flag : Switches & ~flag;
+    private void Set(Apple2Switches flag, bool on)
+    {
+        Apple2Switches before = Switches;
+        Switches = on ? Switches | flag : Switches & ~flag;
+        if (((before ^ Switches) & FastReadSwitches) != 0) { _host.InvalidateReadPages(); }
+    }
+
+    private void SetLanguageCardMapping(bool read, bool bank2)
+    {
+        if (LanguageCardRead == read && LanguageCardBank2 == bank2) { return; }
+        LanguageCardRead = read;
+        LanguageCardBank2 = bank2;
+        _host.InvalidateReadPages();
+    }
 
     private void SetState(byte value)
     {
@@ -560,8 +583,7 @@ public sealed class MegaII
         Set(Apple2Switches.Page2, (value & 0x40) != 0);
         Set(Apple2Switches.RamRead, (value & 0x20) != 0);
         Set(Apple2Switches.RamWrite, (value & 0x10) != 0);
-        LanguageCardRead = (value & 0x08) == 0;
-        LanguageCardBank2 = (value & 0x04) != 0;
+        SetLanguageCardMapping(read: (value & 0x08) == 0, bank2: (value & 0x04) != 0);
         _romBank = (value & 0x02) != 0;
         Set(Apple2Switches.InternalCxRom, (value & 0x01) != 0);
     }
@@ -627,7 +649,6 @@ public sealed class MegaII
         else if (!write && _prewrite) { LanguageCardWrite = true; }
 
         _prewrite = odd && !write;
-        LanguageCardBank2 = (address & 8) == 0;
-        LanguageCardRead = (address & 3) is 0 or 3;
+        SetLanguageCardMapping(read: (address & 3) is 0 or 3, bank2: (address & 8) == 0);
     }
 }

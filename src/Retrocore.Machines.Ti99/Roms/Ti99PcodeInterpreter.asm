@@ -8843,8 +8843,8 @@ PabRead:
     .dbyt $0200
 
 ;; For each kind of memory with p-code, the port it is read from: 0 for the memory expansion, then VDP RAM, the card's
-;; GROMs, and the GROMs of cartridges, each of their bases at its own ports, but for the last one,
-;; which is base 4 again.
+;; GROMs, and the GROMs of cartridges, each of their bases at its own ports, but for the last one, which is base 4
+;; again.
 CodePorts:
     .dbyt 0, VdpReadData, CardGromPort
     .repeat 15, Base
@@ -8959,8 +8959,8 @@ OpcodeTable:
     .dbyt NoOpcode                      ; 170
     .dbyt CopyArrayParameter            ; 171
     .dbyt CopyStringParameter           ; 172
-    .dbyt LoadOneOut                ; 173
-    .dbyt LoadTwoOut             ; 174
+    .dbyt LoadOneOut                    ; 173
+    .dbyt LoadTwoOut                    ; 174
     .dbyt NoOpcode                      ; 175
     ; 176 to 181
     .repeat 6

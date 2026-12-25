@@ -1488,8 +1488,8 @@ MultiplyDivide:
     .dbyt OperationWs
     .dbyt MultiplyOrDivide
 
-;; <MultiplyDivide>'s code. It works with the numbers without their signs. A sum's
-;; carry may not go over ten words.
+;; <MultiplyDivide>'s code. It works with the numbers without their signs. A sum's carry may
+;; not go over ten words.
 .proc MultiplyOrDivide
     mov  @StackPointer, R10
     clr  @SecondSign

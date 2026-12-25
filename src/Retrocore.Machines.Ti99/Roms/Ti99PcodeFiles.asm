@@ -1369,8 +1369,8 @@ Last = 20
 
     .byte $00, $06             ; not used
 
-;; Finds the unit that has a volume, and reads its directory, unless it was read by the volume's name in
-;; the last five seconds.
+;; Finds the unit that has a volume, and reads its directory, unless it gets the volume's name and the
+;; directory was read in the last five seconds.
 .proc FindVolume
     ; FUNCTION FindVolume(Volume: ^STRING[7]; ReadsAll: BOOLEAN; Directory: ^^Directory): INTEGER
     Volume = 10    ; ^STRING[7]: the name, or # with the unit's number. It gets the name

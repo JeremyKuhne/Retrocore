@@ -70,9 +70,9 @@ The IDs are TIPC.
 - The settings file SYSTEM.MISCINFO sets a bit in the flags that neither the guide nor the system knows.
 - The procedure of REALOPS that converts a segment's real constants (`ConvertReals`) divides a small one by powers of
   ten. For one of several words, it adds 4 to a variable that has no value yet, and then sets it before it uses it.
-- Its division moves the divisor in front of zeros, up to the dividend's length, but only as many of its words as it
+- LONGOPS's division moves the divisor in front of zeros, up to the dividend's length, but only as many of its words as it
   gets zeros. A longer divisor gets the zeros between its words, and the quotient is wrong.
 - The message of an execution error subtracts an address from a place in the segment, so the offset that it shows is less
   by the segment's address.
-- When only the sprites 16 to 31 have a motion, the interpreter moves 0 to 15 with it.
+- When only the sprites 16 to 31 have a motion, the interpreter takes their bits for 0 to 15, and moves those.
 - Reading a long integer has room for a text of 50 characters, and gets one of up to 80.

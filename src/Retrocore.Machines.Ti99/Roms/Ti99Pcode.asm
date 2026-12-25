@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 
 ; The p-code of UCSD Pascal IV.0, SofTech's p-System, for the TI-99/4A's P-Code card: a macro for each instruction
-; [PSYSIA83]. A macro has the name of the instruction's long form, and assembles the short form where there is one and
-; the value allows it, as the compiler does. The jumps have a macro for each length, because their operand is a label
-; that comes later.
+; [PSYSIA83] but NAT-INFO, which the system doesn't use. A macro has the name of the instruction's long form, and
+; assembles the short form where there is one and the value allows it, as the compiler does. The jumps have a macro
+; for each length, because their operand is a label that comes later.
 ;
 ; Under .cpu Pcode only. Apple's p-code is another version: Pascal/Pcode.asm.
 

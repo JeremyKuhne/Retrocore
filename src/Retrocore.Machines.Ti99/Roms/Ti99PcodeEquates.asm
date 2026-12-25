@@ -237,7 +237,7 @@
     VECTOR .res 1 ;; ^<Evect>: Env_Vect: the segments that it uses.
     SIB .res 1    ;; ^<Sib>: Env_SIB.
     LINKS .res 1  ;; INTEGER: Link_Count: how many vectors have it.
-    NEXT .res 1   ;; ^<Erec>: Next_Rec: the next unit. A subsidiary segment's record ends before LINKS.
+    NEXT .res 1   ;; ^<Erec>: Next_Rec: the next unit. A program's subsidiary segment's ends before <Erec::LINKS>.
 .endstruct
 
 ;; An environment vector, E_Vect. One more word follows the records: the number of the reference to '***', or 0.

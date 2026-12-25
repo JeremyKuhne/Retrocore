@@ -260,7 +260,7 @@ Limit3 = 1654
     RPU   9
 .endproc
 
-;; Reads the dictionaries, makes the E_Rec and SIB of each segment but the first dictionary's, whose the interpreter
+;; Reads the dictionaries, makes the E_Rec and SIB of each segment but the first dictionary's, which the interpreter
 ;; made, and loads the kernel if it is on the disk.
 .proc ReadDictionaries
     ; PROCEDURE ReadDictionaries

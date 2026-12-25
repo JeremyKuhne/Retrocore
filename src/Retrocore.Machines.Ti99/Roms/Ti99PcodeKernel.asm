@@ -5018,16 +5018,16 @@ Day = 36
 
     ; IF NOT IsRestart THEN
     LDL   IsRestart
-    FJP   ThenRestart
-    UJPL  EndRestart
+    FJP   ThenIsRestart
+    UJPL  EndIsRestart
 
-    ThenRestart:
+    ThenIsRestart:
     ; Signature := '99/4'
     LAO   KernelData::Signature
     LCO   Text994B
     MOV   1, 2
 
-    EndRestart:
+    EndIsRestart:
     ; FILLCHAR(Months, 0, 64, 0)
     LLA   Months
     LDCI  0

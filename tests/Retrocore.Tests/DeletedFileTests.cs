@@ -61,8 +61,8 @@ public sealed class DeletedFileTests
             SameSectors(back, before);
             back.Invoking(volume => volume.Recover(file)).Should().Throw<IOException>("it is there again");
 
-            // Another file takes its room, but on an Adam's disk only once there is no other.
-            if (kind.Id == "adam") { continue; }
+            // Another file takes its room, but on an Adam's disks only once there is no other.
+            if (kind.Id is "adam" or "adam-320") { continue; }
             IRecoverableVolume taken = Recoverable(after.Write(after.FitName("NEXT"), Contents(2000, seed: 4)), extension);
             taken.Deleted().Should().BeEmpty(kind.Id);
             taken.Invoking(volume => volume.Recover(file)).Should().Throw<IOException>();

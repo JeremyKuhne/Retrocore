@@ -155,12 +155,26 @@ public static class FluxDecoder
         return crc;
     }
 
-    // The data separator: each interval becomes that many cells, the last holding the transition, and the cell length
-    // follows what the intervals measure. The part of each interval's error that is kept goes to the next one. The arrays are
-    // the pool's, and longer than the cells.
-    private static (byte[] Cells, double[] Times, int Length) Separate(ReadOnlySpan<int> intervals, double tickNanoseconds, double cellNanoseconds)
+    /// <summary>
+    ///  Separates cells: each interval becomes that many, the last holding the transition, and the cell length follows what the
+    ///  intervals measure. The part of each interval's error that is kept goes to the next one.
+    /// </summary>
+    /// <param name="intervals">The ticks between transitions, the first from the capture's start.</param>
+    /// <param name="tickNanoseconds">The length of a tick in nanoseconds.</param>
+    /// <param name="cellNanoseconds">The nominal length of a cell.</param>
+    /// <param name="longestGap">The most cells to give for one interval, which is enough to end a sector.</param>
+    /// <param name="mostCells">How many cells to stop after.</param>
+    /// <returns>
+    ///  The cells, 1 for one with a transition, when each ends in nanoseconds, and how many there are. The arrays are the pool's,
+    ///  to be returned to it, and longer than that.
+    /// </returns>
+    internal static (byte[] Cells, double[] Times, int Length) Separate(
+        ReadOnlySpan<int> intervals,
+        double tickNanoseconds,
+        double cellNanoseconds,
+        int longestGap = LongestGapCells,
+        int mostCells = int.MaxValue)
     {
-
         byte[] cells = ArrayPool<byte>.Shared.Rent(intervals.Length * 3);
         double[] times = ArrayPool<double>.Shared.Rent(intervals.Length * 3);
         int length = 0;
@@ -169,13 +183,14 @@ public static class FluxDecoder
         double late = 0;
         foreach (int ticks in intervals)
         {
+            if (length >= mostCells) { break; }
             double interval = (ticks * tickNanoseconds) + late;
             time += ticks * tickNanoseconds;
             int count = Math.Max(1, (int)Math.Round(interval / cell));
             late = (interval - (count * cell)) * PhaseKept;
             cell += CellGain * ((interval / count) - cell);
             cell = Math.Clamp(cell, cellNanoseconds * (1 - CellTolerance), cellNanoseconds * (1 + CellTolerance));
-            int written = Math.Min(count, LongestGapCells);
+            int written = Math.Min(count, longestGap);
             Grow(ref cells, length, written);
             Grow(ref times, length, written);
             for (int index = written - 1; index > 0; index--)

@@ -7,8 +7,8 @@ using Retrocore.Media;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Reads a 140K disk image file's sectors: a <c>.dsk</c> image as it is, or a <c>.woz</c> or <c>.nib</c> image's
-///  track data read back into sectors in DOS order, as the Apple Pascal disks preserved as WOZ images are.
+///  Reads a 140K disk image file's sectors: a <c>.dsk</c> image as it is, or a <c>.woz</c>, <c>.nib</c>,
+///  <c>.a2r</c> or <c>.scp</c> image's track data read back into sectors in DOS order, as the Apple Pascal disks preserved as WOZ images are.
 /// </summary>
 internal static class DiskImageFile
 {
@@ -34,6 +34,7 @@ internal static class DiskImageFile
     {
         ".woz" => WozDisk.Load(image),
         ".nib" => NibImage.Read(image),
+        ".a2r" or ".scp" => DiskIIImage.Load(image, Path.GetExtension(path)).Disk,
         _ => null
     };
 }

@@ -25,7 +25,7 @@ import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
-import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "./display";
+import { panelJoystick, panelKeyCode, panelKoalaPad, panelMatrixKey, panelPen, webviewHtml } from "./display";
 import { panelSwitch } from "./panel";
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, heldKeyRequest, routeMatrixKey } from "./heldKeys";
@@ -387,6 +387,10 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     // A switch of the Altair's or the IMSAI's front panel.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/panel", panelSwitch(input)).then(undefined, showError);
+                    }
+                } else if (panelKoalaPad(input) !== undefined) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/koalaPad", panelKoalaPad(input)).then(undefined, showError);
                     }
                 } else if (panelPen(input) !== undefined) {
                     if (displaySession !== undefined && displayMachine === "atari800") {

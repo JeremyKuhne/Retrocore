@@ -78,7 +78,7 @@ line 247, which here only lets players and missiles go on colliding in vertical 
 BREAK, and SYSTEM RESET, which is an NMI the OS takes as a warm start. The XL and XE add HELP, and the 1200XL F1 to F4,
 which move the cursor.
 
-**Controllers.** The four ports take joysticks, pairs of paddles or a light pen. A joystick is its port's four PIA lines
+**Controllers.** The four ports take joysticks, pairs of paddles, a light pen or a KoalaPad. A joystick is its port's four PIA lines
 and a GTIA trigger. A paddle reads 228 turned all the way counterclockwise down to 1 all the way clockwise, a port with
 none in it 228, and its trigger is the port's left or right line. ANTIC latches the beam's place in `PENH` and `PENV`
 when a trigger line is pulled low, by a joystick's button or by the light pen as the beam passes it, and the pen's own
@@ -102,12 +102,12 @@ a stretch of it is taken for turbo by the halves of its pulses, which are longer
 6532 and FD1771 running the 810's firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's
 firmware, which also reads, writes and formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and
 tells a disk's density when it goes in.
-They read and write `.atr` and `.xfd` images, and read `.atx` ones. A disk loads with its `.atr`'s lock (bit 0 of the
+They read and write `.atr` and `.xfd` images, and read `.atx` ones and [flux captures](DiskImages.md#flux-captures). A disk loads with its `.atr`'s lock (bit 0 of the
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
 (`.xex`) boots from a disk, or a tape, built for it.
 
-An `.atx` image is a copy-protected disk's: it says where each sector is on its track and how it reads, so the 810 and
+An `.atx` image, or a capture, is a copy-protected disk's: it says where each sector is on its track and how it reads, so the 810 and
 1050 find its bad CRCs, its weakly recorded data, which reads differently each time, its deleted, long and missing
 sectors, and whichever of a sector's several copies comes under the head next
 ([`AtxFormat.cs`](../src/Retrocore.Media/Atari/AtxFormat.cs)). A drive at the command level gives the errors, but has no
@@ -196,13 +196,13 @@ Launch with `"machine": "atari800"`. The options:
 | `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
 | `pluggedCartridge` | A cartridge image for the slot on top of a SpartaDOS X `cartridge`. On the 400, 800 and 1200XL, `basicCartridge` puts Atari BASIC there. |
 | `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default), `atari1050` or `sio`. |
-| `disks` | `.atr`, `.xfd` and `.atx` images, or an `.xex`, for D1: to D4:. |
+| `disks` | `.atr`, `.xfd` and `.atx` images, [flux captures](DiskImages.md#flux-captures), or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
 | `boot` | Whether the machine boots the `cassette` when it is powered on, as holding START and then pressing RETURN does; off by default. |
 | `serialPorts` | Whether the 850's serial ports, `R1:` to `R4:`, are there; off by default, as their handler takes memory. |
 | `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
-| `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
+| `controllerType` | What the controller ports hold: `joystick` (the default), `paddles`, `lightPen` or `koalaPad`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
 | `fastCassette` | Whether the machine runs flat out while the tape moves; on by default. |
@@ -255,12 +255,13 @@ An error stops at its statement with its number and message, unless TRAP takes i
 buttons hold START, SELECT, OPTION, BREAK and SYSTEM RESET, and the XL's and XE's HELP, for a tenth of a second; F1 is
 HELP in the Desktop. The debugger's reset (Ctrl+F12) powers the machine off and on.
 
-**Controllers.** Without a light pen, the first game controller is in port 1, the second in port 2 and so on. As a
+**Controllers.** Without a light pen or a KoalaPad, the first game controller is in port 1, the second in port 2 and so on. As a
 joystick, its left stick or d-pad is the stick, and any of A, B, X and Y the trigger. As paddles, its left stick turns
 the left one, whose trigger is A, X or the left shoulder button, and its right stick the right one, whose trigger is B,
 Y or the right shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its
-left button the pen's; game controllers are joysticks from port 2 on. The key bar's **Joystick** makes the numeric
-keypad a joystick, in port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
+left button the pen's; game controllers are joysticks from port 2 on. With `koalaPad`, the pointer is the stylus on a
+[KoalaPad](KoalaPad.md) in port 1, and game controllers again start from port 2. The key bar's **Joystick** makes the numeric
+keypad a joystick, in port 1 (but for a KoalaPad there) and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
 Enter fire; in the Desktop the arrow keys push it and Ctrl fires too. The debug host's requests for these are `retro/joystick` (a `port` from 1 to 4, or to 2 on an XL or XE, and `up`, `down`, `left`,
 `right` and `fire`) and `atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and
 `pressed`).

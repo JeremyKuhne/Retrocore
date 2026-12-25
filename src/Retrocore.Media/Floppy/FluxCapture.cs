@@ -17,6 +17,12 @@ namespace Retrocore.Media.Floppy;
 internal sealed record FluxCapture(int Cylinder, int Side, double TickNanoseconds, Func<int[]> Intervals)
 {
     /// <summary>
+    ///  Gets where the head was, in quarters of the 48 to an inch of a 40-track drive, when the image has places between the whole
+    ///  tracks; null otherwise.
+    /// </summary>
+    public int? QuarterTrack { get; init; }
+
+    /// <summary>
     ///  Gets the ticks that a revolution takes, as the image gives it, or null when it does not.
     /// </summary>
     public double? RevolutionTicks { get; init; }

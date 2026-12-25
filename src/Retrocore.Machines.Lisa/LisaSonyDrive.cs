@@ -103,7 +103,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSourc
         FloppySize = FloppySize.Inch35,
         Controller = "6504 floppy disk controller on the I/O board",
         // DiskCopy 4.2 images, named .image in the TOSEC Lisa set.
-        Formats = ["image", "dc42"],
+        Formats = ["image", "dc42", "a2r", "scp", "raw"],
         SaveFormats = ["image", "dc42"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Blanks = [Blank400K],

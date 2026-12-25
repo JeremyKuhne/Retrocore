@@ -41,7 +41,7 @@ public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot
             FloppySize = FloppySize.Inch525,
             Controller = controller,
             // A binary load file (.xex) goes in on a disk that boots it.
-            Formats = ["atr", "xfd", "atx", "xex"],
+            Formats = ["atr", "xfd", "atx", "a2r", "scp", "raw", "xex"],
             SaveFormats = ["atr", "xfd"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 40,

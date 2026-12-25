@@ -27,6 +27,26 @@ internal sealed partial class C64DebugTarget : IControllerTarget
     internal int ControllerPort { get; set; } = 2;
 
     /// <summary>
+    ///  Gets the KoalaPad in control port 1, or null when the launch connects none.
+    /// </summary>
+    internal KoalaPad? Pad { get; private set; }
+
+    // The pad's buttons are a pair of paddles', the joystick's left and right (Programmer's Reference Guide, chapter 6,
+    // the game ports). The one game controller left drives port 2.
+    private void ConnectPad()
+    {
+        ControllerPort = 2;
+        Pad = new(pad =>
+        {
+            _machine.Bus.Paddles[0] = pad.X;
+            _machine.Bus.Paddles[1] = pad.Y;
+            ApplyJoysticks();
+        });
+
+        Pad.Connect();
+    }
+
+    /// <summary>
     ///  Starts reading game controllers into the control ports, unless the launch's <c>controllers</c> is false.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
@@ -97,7 +117,7 @@ internal sealed partial class C64DebugTarget : IControllerTarget
 
     private void ApplyJoysticks()
     {
-        _machine.Bus.Joystick1 = _keyJoysticks[0] | _controllerJoysticks[0];
+        _machine.Bus.Joystick1 = Pad?.Switches ?? (_keyJoysticks[0] | _controllerJoysticks[0]);
         _machine.Bus.Joystick2 = _keyJoysticks[1] | _controllerJoysticks[1];
     }
 
@@ -132,7 +152,8 @@ internal sealed partial class C64DebugTarget : IControllerTarget
             { } monitor => string.Join("; ", monitor.Names)
         };
 
-        return $"{controllers}; port 1 {Switches(_machine.Bus.Joystick1)}, port 2 {Switches(_machine.Bus.Joystick2)}";
+        string pad = Pad is null ? "" : KoalaPad.InPort1;
+        return $"{pad}{controllers}; port 1 {Switches(_machine.Bus.Joystick1)}, port 2 {Switches(_machine.Bus.Joystick2)}";
     }
 
     /// <inheritdoc/>

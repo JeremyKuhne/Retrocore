@@ -87,7 +87,8 @@ internal sealed partial class C64DebugTarget
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
                 return new JsonObject { ["mode"] = SoundMode };
             },
-            ["retro/joystick"] = Joystick
+            ["retro/joystick"] = Joystick,
+            [KoalaPad.RequestName] = args => KoalaPad.Request(Pad, args)
         };
     }
 
@@ -424,7 +425,8 @@ internal sealed partial class C64DebugTarget
     public override JsonObject DeviceState() => new()
     {
         ["joysticks"] = JoystickState(),
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["koalaPad"] = Pad is not null
     };
 
     /// <inheritdoc/>
@@ -513,7 +515,9 @@ internal sealed partial class C64DebugTarget
                 "Joysticks",
                 JoysticksText(),
                 "Game controllers drive control port 2, or the port the launch's joystickPort names; the second "
-                    + "controller the other port. The display's keys can drive them too."),
+                    + "controller the other port. The display's keys can drive them too. With the launch's controllerType "
+                    + "koalaPad, a KoalaPad is in port 1: the pointer over the display's picture is its stylus, the "
+                    + "left and right mouse buttons are its own, and one game controller drives port 2."),
             new(
                 "cassette",
                 "Cassette",

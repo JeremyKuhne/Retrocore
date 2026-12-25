@@ -11,9 +11,12 @@ namespace Retrocore.Machines.Altair;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The figures are those Mike Douglas's FDC+ uses to reproduce MITS's controller (its firmware's
-///   <c>altair-8in.s</c>): the disk turns at 360 RPM, a revolution of 32 hard sectors in 166.67 ms, and data passes
-///   a bit every 4 µs, a byte every 32 µs. His "Disk IO Timing" note on MITS's read loops agrees on the byte time.
+///   The figures are MITS's. The disk turns at 360 RPM and passes a bit every 4 µs, and its 32 hard sectors are 5.2 ms
+///   each (<i>Altair Floppy Disk Documentation</i>, controller I/O information, pp. 133-136, and its read/write timing
+///   chart). The controller's one-shots have their last values, those of MITS's notes "8" Altair Floppy Disk Controller
+///   Timing": the 1977 timing modification's read clear and write clear, 214 and 389 µs rather than 140 and 280, and the
+///   later step and head settle times, 1, 32 and 50 ms rather than 0.8, 22 and 45. The board's one-shots are within
+///   10% of these. How they work together is from the schematics of its two boards.
 ///  </para>
 /// </remarks>
 public static class AltairDiskTiming
@@ -29,29 +32,38 @@ public static class AltairDiskTiming
     public const int RevolutionCycles = SectorCycles * AltairDisk.SectorsPerTrack;
 
     /// <summary>
-    ///  How long Sector True stays asserted after a sector's pulse: 32 µs.
+    ///  How long Sector True stays asserted after a sector's pulse: 30 µs.
     /// </summary>
-    public const int SectorTrueCycles = 64;
+    public const int SectorTrueCycles = 60;
 
     /// <summary>
-    ///  How far into a sector a write enable still starts writing that sector: the controller ignores read data for
-    ///  the first 212 µs, and a write it is told of in that time writes this sector. One told of later is forgotten at
-    ///  <see cref="EndOfSectorCycles"/>, so only one after that writes the next sector.
+    ///  How far into a sector a write's first handshake may come: 389 µs, the write clear time. The write circuit is
+    ///  ready for a byte every <see cref="ByteCycles"/> from the write enable, and asks for none before this.
     /// </summary>
-    public const int ReadClearCycles = 424;
+    public const int WriteClearCycles = 778;
 
     /// <summary>
-    ///  When a write's first handshake comes: 388 µs into the sector, after zeros have been written over the start.
-    ///  The controller writes one more byte of zeros while the 8080 sends its first byte, which is taken a byte time
-    ///  later.
+    ///  When, after a write enable, the write circuit first takes the data port's byte to write, as its counters start
+    ///  from zero then: 127 cycles, and every <see cref="ByteCycles"/> after.
     /// </summary>
-    public const int WriteClearCycles = 776;
+    public const int FirstWriteLoadCycles = 127;
 
     /// <summary>
-    ///  When a sector's first byte is ready to read: written a byte of zeros after <see cref="WriteClearCycles"/>, it
-    ///  is assembled a byte time after it begins, 452 µs into the sector.
+    ///  How long after taking a byte to write the controller asks for the next, with ENWD: a bit time, 4 µs.
     /// </summary>
-    public const int FirstByteCycles = WriteClearCycles + (2 * ByteCycles);
+    public const int WriteRequestCycles = 8;
+
+    /// <summary>
+    ///  Where a sector's first byte begins under the head: the first taken after a handshake at
+    ///  <see cref="WriteClearCycles"/>. A real one is up to 31 µs later, by when its write was enabled, which an image
+    ///  does not keep.
+    /// </summary>
+    public const int DataCycles = WriteClearCycles + ByteCycles - WriteRequestCycles;
+
+    /// <summary>
+    ///  When a sector's first byte is ready to read, a byte time after it begins: 449 µs into the sector.
+    /// </summary>
+    public const int FirstByteCycles = DataCycles + ByteCycles;
 
     /// <summary>
     ///  The cycles a byte takes: 32 µs.
@@ -64,15 +76,15 @@ public static class AltairDiskTiming
     public const int BitCycles = ByteCycles / 8;
 
     /// <summary>
-    ///  When the controller ends a sector's reading or writing: about 200 µs past its data, 5.008 ms into it, as the
-    ///  FDC+ counts it in 4 µs ticks.
+    ///  How long after a write enable the drive's trim erase starts: 200 µs. A write that ends sooner has none.
     /// </summary>
-    public const int EndOfSectorCycles = 10_016;
+    public const int TrimEraseStartCycles = 400;
 
     /// <summary>
-    ///  When, in the sector after a write, the drive's trim erase ends and head movement is allowed again: 452 µs.
+    ///  How long after a write's sector ends the drive's trim erase does, when head movement is allowed again and the
+    ///  head may unload: 475 µs.
     /// </summary>
-    public const int TrimEraseCycles = 904;
+    public const int TrimEraseCycles = 950;
 
     /// <summary>
     ///  How long after a step the controller holds off head movement: 10.5 ms.

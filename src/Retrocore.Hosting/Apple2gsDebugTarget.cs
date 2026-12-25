@@ -11,6 +11,7 @@ using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -43,6 +44,7 @@ internal sealed partial class Apple2gsDebugTarget
     // The dot of a movement that is half a step of the mouse, 1 to the right or -1 to the left.
     private int _mouseDot;
     private ControllerMonitor? _controllers;
+    private KoalaPad? _pad;
 
     /// <summary>
     ///  Creates the target.
@@ -62,6 +64,7 @@ internal sealed partial class Apple2gsDebugTarget
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["apple2gs/key"] = PressKey,
             ["apple2gs/mouse"] = Mouse,
+            [KoalaPad.RequestName] = args => KoalaPad.Request(_pad, args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -294,7 +297,8 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
     {
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["koalaPad"] = _pad is not null
     };
 
     /// <inheritdoc/>
@@ -413,14 +417,27 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     /// <inheritdoc/>
-    public void ReadControllers() => _controllers ??= new(states => _machine.Bus.MegaII.GamePort.Apply(states));
+    public void ReadControllers()
+    {
+        // The game port's two connectors share its lines, so nothing else drives it with the pad there.
+        if (_pad is null) { _controllers ??= new(states => _machine.Bus.MegaII.GamePort.Apply(states)); }
+    }
 
-    private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers);
+    private void ConnectPad() => _pad = Apple2DebugTarget.Pad(_machine.Bus.MegaII.GamePort);
+
+    private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers, _pad);
 
     // The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
     private static void Insert(Apple2gsDisk35Drive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
+        if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
+        {
+            MediaActions.Register(flux.Disk, path, codec: null, own);
+            drive.Insert(flux.Disk, path, flux.Format);
+            return;
+        }
+
         if (RecordedDisk35.IsImage(bytes))
         {
             RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
@@ -448,9 +465,9 @@ internal sealed partial class Apple2gsDebugTarget
 
     private static void Insert(Apple2gsFloppyDrive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
-        MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
+        MediaActions.Register(loaded.Disk, path, loaded.Codec, own);
         drive.Insert(loaded.Disk, path, loaded.Format);
     }
 

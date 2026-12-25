@@ -105,6 +105,7 @@ internal sealed partial class AtariDebugTarget
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/joystick"] = _input.Joystick,
             ["atari/pen"] = _input.Pen,
+            [KoalaPad.RequestName] = args => KoalaPad.Request(_input.Pad, args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -550,7 +551,8 @@ internal sealed partial class AtariDebugTarget
     public override JsonObject DeviceState() => new()
     {
         ["media"] = MediaState(),
-        ["lightPen"] = _input.Type == AtariControllerType.LightPen
+        ["lightPen"] = _input.Type == AtariControllerType.LightPen,
+        ["koalaPad"] = _input.Pad is not null
     };
 
     /// <inheritdoc/>
@@ -625,11 +627,12 @@ internal sealed partial class AtariDebugTarget
                 "joysticks",
                 "Controller ports",
                 _input.Text(),
-                "The launch's controllerType option: joystick, paddles or lightPen. Game controllers drive the ports, the "
-                    + "first port 1 and so on, or port 2 with a light pen: as a joystick, the left stick or d-pad and "
+                "The launch's controllerType option: joystick, paddles, lightPen or koalaPad. Game controllers drive the "
+                    + "ports, the first port 1 and so on, or port 2 with a light pen or KoalaPad: as a joystick, the left stick or d-pad and "
                     + "any of A, B, X and Y; as a pair of paddles, the left stick and A, X or the left shoulder button, "
                     + "and the right stick and B, Y or the right shoulder button. With lightPen, the display's pointer "
-                    + "is the pen, in port 1. The display's keys can be a joystick. The launch option "
+                    + "is the pen, in port 1. With koalaPad, it is the stylus of a KoalaPad in port 1, and the left and "
+                    + "right mouse buttons are the pad's. The display's keys can be a joystick. The launch option "
                     + "controllers: false turns the game controllers off."),
             new("cassette", "Cassette", "410 Program Recorder", "The serial bus's cassette, at 600 baud.", [_machine.Cassette.Id]),
             new(

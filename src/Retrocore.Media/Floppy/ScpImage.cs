@@ -163,14 +163,15 @@ public sealed class ScpImage
     }
 
     /// <summary>
-    ///  Lists the captures of the disk's whole tracks.
+    ///  Lists the captures of the disk's tracks.
     /// </summary>
+    /// <param name="between">Whether to list the half tracks between them too.</param>
     /// <returns>The captures, in the table's order.</returns>
-    internal IEnumerable<FluxCapture> Captures()
+    internal IEnumerable<FluxCapture> Captures(bool between = false)
     {
         for (int entry = 0; entry < TableEntries; entry++)
         {
-            if (Offset(entry) == 0 || (HasHalfTracks && entry % 2 != 0)) { continue; }
+            if (Offset(entry) == 0 || (HasHalfTracks && !between && entry % 2 != 0)) { continue; }
             int track = entry;
             List<double> index = [];
 
@@ -187,8 +188,9 @@ public sealed class ScpImage
                 }
             }
 
-            yield return new(entry / 2, entry % 2, TickNanoseconds, () => Intervals(track))
+            yield return new(entry / 2, HasHalfTracks ? 0 : entry % 2, TickNanoseconds, () => Intervals(track))
             {
+                QuarterTrack = HasHalfTracks ? entry * 2 : null,
                 RevolutionTicks = index is [_, > 0, ..] ? index[1] : null,
                 IndexTicks = index,
                 IsLoop = Revolutions == 1,

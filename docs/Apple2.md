@@ -498,6 +498,7 @@ rest, in the [extension README](../extension/README.md)):
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |
+| `controllerType` | all | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches |
 | `softCard` | all | The Z80 SoftCard in a free slot, 1 to 7 (the manual uses 4); none by default |
 
 **Game controllers** drive the game port on every model. SDL reads Xbox,

@@ -2979,7 +2979,7 @@
               "controllers": {
                 "type": "boolean",
                 "default": true,
-                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. Apple IIgs: the same. Apple III: the first controller is joystick 0, in port B, and a second joystick 1, in port A: the left stick or d-pad moves the stick, A is its pushbutton and B its switch; in Apple II emulation the first is the Apple II's joystick (paddles 0 and 1, buttons 0 and 1) and the second paddles 2 and 3. False leaves the sticks centered. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *, the shoulder buttons the Super Action Controller's blue and purple buttons, and the right stick's X the port's spinner (see rollerController). False leaves them to the display's keys. Adam: the same, but the display's keys are its keyboard's. TI-99/4A: the first controller is joystick 1 and a second joystick 2: the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves the joysticks to the display's keys. Atari: the first controller drives port 1, the second port 2 and so on to port 4, as controllerType says; with the light pen, from port 2 on. False leaves the ports to the display's keys, and its pointer as a light pen. Atari ST: the first controller is the joystick in port 1, the second the one in port 0, the mouse's, and on the STE four more its controller ports': the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves ports 1 and 0 to the display's keys."
+                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. With a KoalaPad (controllerType), controllers are not read. Apple IIgs: the same. Apple III: the first controller is joystick 0, in port B, and a second joystick 1, in port A: the left stick or d-pad moves the stick, A is its pushbutton and B its switch; in Apple II emulation the first is the Apple II's joystick (paddles 0 and 1, buttons 0 and 1) and the second paddles 2 and 3. False leaves the sticks centered. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. With a KoalaPad, the first is port 2's and a second nothing. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *, the shoulder buttons the Super Action Controller's blue and purple buttons, and the right stick's X the port's spinner (see rollerController). False leaves them to the display's keys. Adam: the same, but the display's keys are its keyboard's. TI-99/4A: the first controller is joystick 1 and a second joystick 2: the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves the joysticks to the display's keys. Atari: the first controller drives port 1, the second port 2 and so on to port 4, as controllerType says; with the light pen or a KoalaPad, from port 2 on. False leaves the ports to the display's keys, and its pointer as a light pen. Atari ST: the first controller is the joystick in port 1, the second the one in port 0, the mouse's, and on the STE four more its controller ports': the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves ports 1 and 0 to the display's keys."
               },
               "programmersAid": {
                 "type": "boolean",
@@ -4034,7 +4034,7 @@
                   2
                 ],
                 "default": 2,
-                "description": "64: the control port the first game controller drives; the second controller drives the other. Most games read port 2."
+                "description": "64: the control port the first game controller drives; the second controller drives the other. Most games read port 2. With a KoalaPad (controllerType), which is in port 1, it is always 2."
               },
               "os": {
                 "enum": [
@@ -4077,15 +4077,17 @@
                 "enum": [
                   "joystick",
                   "paddles",
-                  "lightPen"
+                  "lightPen",
+                  "koalaPad"
                 ],
                 "enumDescriptions": [
                   "Joysticks. A game controller's left stick or d-pad is its port's stick, and any of A, B, X and Y the trigger.",
                   "Paddles. A game controller is its port's pair: the left stick turns the left one, whose trigger is A, X or the left shoulder button, and the right stick the right one, whose trigger is B, Y or the right shoulder button.",
-                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's."
+                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's.",
+                  "Koala's KoalaPad touch tablet: in an Apple II's or IIgs's game port, in port 1 of an Atari, 64 or 128, in a VIC-20's control port, or as a Color Computer's right joystick, where it is Radio Shack's TRS-80 Touch Pad. The picture stands for the pad: the pointer is the stylus, lifted while it is off the picture, and the left and right mouse buttons are the pad's, both the one button on a Color Computer. On an Atari or a 64, game controllers drive the ports it leaves free."
                 ],
                 "default": "joystick",
-                "description": "Atari: what is plugged into the controller ports."
+                "description": "What is plugged into the controller ports. Apple II, Apple IIgs, VIC-20, 64, 128 and Color Computer: joystick or koalaPad. Atari: any of these."
               },
               "selfTestJumper": {
                 "type": "boolean",

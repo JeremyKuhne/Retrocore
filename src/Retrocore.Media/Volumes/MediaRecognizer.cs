@@ -22,8 +22,7 @@ namespace Retrocore.Media.Volumes;
 ///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
 ///   directory in both sector orders. An Acorn image needs it: <c>.dsd</c> says that it has two sides, which nothing in
 ///   it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size. A Lisa's
-///   ProFile, whose files are not read here, is known by <see cref="ProFileImage.IsRaw"/>, which can need its
-///   <c>.image</c>.
+///   ProFile is known by <see cref="ProFileImage.IsRaw"/>, which can need its <c>.image</c>.
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
@@ -164,8 +163,7 @@ public static class MediaRecognizer
         // An OS-9 disk of a floppy's size is read as one above.
         if (readings.Count == 0 && Os9Files.Read(image) is { } os9) { readings.Add(new("OS-9 sectors", [os9], [])); }
 
-        // A Lisa's hard disk has no file system that is read here.
-        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
+        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [ProFileDisk(image, ProFile)]; }
 
         if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
 
@@ -192,7 +190,14 @@ public static class MediaRecognizer
     // An image whose format its first bytes give, or null.
     private static List<MediaReading>? Signed(byte[] image, string kind)
     {
-        if (RecordedDisk35.IsImage(image)) { return Recorded(image); }
+        if (RecordedDisk35.IsImage(image))
+        {
+            string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
+            return Attempt(() => RecordedDisk35.Load(image, writable: true)) is { } recorded
+                ? Recorded(recorded, format, (before, changed, tags) => RecordedSectors35.Replace(image, before, changed, tags))
+                : Or(format, []);
+        }
+
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
             // A copy-protected disk has no sectors to read.
@@ -233,17 +238,19 @@ public static class MediaRecognizer
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
 
-        if (ProFileImage.IsDiskCopy(image)) { return [new(ProFileDiskCopy, [], [])]; }
+        if (ProFileImage.IsDiskCopy(image)) { return [ProFileDisk(image, ProFileDiskCopy)]; }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
             byte[] tags = copy.Tags.ToArray();
             if (MacDisk(data, "DiskCopy 4.2", ReplaceTagged, tags) is { } macintosh) { return [macintosh]; }
+            if (Lisa(data, tags, "DiskCopy 4.2", ReplaceBoth) is { } lisa) { return [lisa]; }
             return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
 
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
             byte[] ReplaceTagged(byte[] changed) => MacTags.Replace(image, changed);
+            byte[] ReplaceBoth(byte[] changed, byte[] own) => DiskCopyImage.Replace(image, changed, own);
         }
 
         if (DiskCopyMfmImage.IsImage(image) && Attempt(() => DiskCopyMfmImage.Read(image).Disk) is not null)
@@ -257,6 +264,42 @@ public static class MediaRecognizer
 
         if (FluxImage.Find(image) is { } fluxFormat)
         {
+            string onlyRead = $"A {fluxFormat} image is only read. Convert it to another format to change it.";
+            (WozDisk? diskII, RecordedDisk35? disk35) = Attempt<(WozDisk?, RecordedDisk35?)>(() => AppleFlux.Read(image, fluxFormat));
+            List<MediaReading>? apple = diskII is not null
+                ? DiskII(fluxFormat, () => diskII, (_, _) => throw new InvalidDataException(onlyRead), onlyRead)
+                : disk35 is not null
+                    ? Recorded(disk35, fluxFormat, (_, _, _) => throw new InvalidDataException(onlyRead))
+                    : null;
+
+            if (apple is not null)
+            {
+                IReadOnlyList<string> notes = FluxImage.Notes(image, fluxFormat);
+                return apple.ConvertAll(reading => new MediaReading(fluxFormat, reading.Volumes, [.. notes, .. reading.Notes]));
+            }
+
+            if (Attempt(() => CommodoreFlux.Read(image, fluxFormat)) is { } commodore)
+            {
+                GcrSectors sectors = GcrSectors.Read(commodore);
+                IEnumerable<string> lost = sectors.Unreadable.Select(place => $"Did not read, so it is zeros: {place}.");
+                return [new(fluxFormat, Gcr(image, sectors, isOnlyRead: true), [.. FluxImage.Notes(image, fluxFormat), .. lost])];
+            }
+
+            List<string> leftOut = [];
+            if (Attempt(() => AtariFlux.Read(image, fluxFormat, leftOut: leftOut)) is { } atari)
+            {
+                List<MediaReading> readings = Atari(atari.Snapshot().Image.ToArray(), fluxFormat);
+                FloppyDisk found = atari.Tracks ?? new();
+                IEnumerable<string> unread =
+                    from track in found.Tracks()
+                    let sectors = track.Sectors.Where(sector => !sector.HasData).Select(sector => sector.Sector)
+                    where sectors.Any()
+                    select $"Track {track.Cylinder}, side {track.Side} has no data for sector {string.Join(", ", sectors)}.";
+
+                string[] notes = [.. FluxImage.Notes(image, fluxFormat), .. unread, .. BadChecksums(found), .. leftOut.Select(part => $"Not read: {part}")];
+                return Or(fluxFormat, readings.ConvertAll(reading => new MediaReading(fluxFormat, reading.Volumes, notes)), notes);
+            }
+
             (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, IReadOnlyList<string> Notes)? flux =
                 Attempt<(FloppyDisk, IReadOnlyList<FluxTrack>, IReadOnlyList<string>)?>(() => FluxImage.Decode(image, fluxFormat));
 
@@ -346,14 +389,12 @@ public static class MediaRecognizer
     }
 
     // The readings of a 3.5-inch disk's tracks, by the sectors that read from them.
-    private static List<MediaReading> Recorded(byte[] image)
+    private static List<MediaReading> Recorded(RecordedDisk35 disk, string format, Func<byte[], byte[], byte[], byte[]> replace)
     {
-        string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
-        RecordedDisk35? disk = Attempt(() => RecordedDisk35.Load(image, writable: true));
-        if (disk is null) { return Or(format, []); }
         RecordedSectors35 sectors = RecordedSectors35.Read(disk);
         IReadOnlyList<string> unread = sectors.Unread();
         MediaReading? reading = MacDisk(sectors.Data, format, disk.IsMfm ? Replace : ReplaceTagged, sectors.Tags);
+        if (!disk.IsMfm) { reading ??= Lisa(sectors.Data, sectors.Tags, format, ReplaceBoth); }
         if (reading is null && ProDosVolume.IsVolume(sectors.Data))
         {
             reading = BlockReading(sectors.Data, format, Replace);
@@ -364,14 +405,20 @@ public static class MediaRecognizer
         byte[] Replace(byte[] changed)
         {
             CheckWhole();
-            return RecordedSectors35.Replace(image, sectors.Data, changed);
+            return replace(sectors.Data, changed, []);
         }
 
         byte[] ReplaceTagged(byte[] changed)
         {
             CheckWhole();
             DiskCopyImage tagged = DiskCopyImage.Load(MacTags.Replace(sectors.ToDiskCopy().ToImage(), changed));
-            return RecordedSectors35.Replace(image, sectors.Data, changed, tagged.Tags);
+            return replace(sectors.Data, changed, tagged.Tags.ToArray());
+        }
+
+        byte[] ReplaceBoth(byte[] changed, byte[] tags)
+        {
+            CheckWhole();
+            return replace(sectors.Data, changed, tags);
         }
 
         // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
@@ -459,6 +506,18 @@ public static class MediaRecognizer
             index => bad[index],
             isOnlyRead ? null : changed => read.Replace(image, read.Sectors, changed));
     }
+
+    // The Lisa's volume in a 3.5-inch disk's blocks, which its tags tell from others, or null when it has none.
+    private static MediaReading? Lisa(byte[] blocks, byte[] tags, string format, Func<byte[], byte[], byte[]> container) => tags.Length == 0
+        ? null
+        : LisaFiles.Read(
+            new(blocks, tags, DiskCopyImage.TagSize),
+            format,
+            changed => container(changed.Data.ToArray(), changed.Tags.ToArray()));
+
+    // A Lisa's hard disk, whose format is known without a file system that reads.
+    private static MediaReading ProFileDisk(byte[] image, string format) =>
+        LisaFiles.Read(ProFileImage.Load(image), format, changed => ProFileImage.Replace(image, changed)) ?? new(format, [], []);
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.
     private static MediaReading? MacDisk(

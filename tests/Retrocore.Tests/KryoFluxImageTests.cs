@@ -242,8 +242,14 @@ public class KryoFluxImageTests
         byte side,
         int count) => Enumerable.Range(count == 10 ? 0 : 1, count).Select(number => Filled(track, side, (byte)number));
 
-    // Three revolutions of a track, which start half a revolution before the first index, as a KryoFlux does not wait for it.
-    private static byte[] Stream(List<byte> cells, int cellTicks, uint result = 0)
+    /// <summary>
+    ///  Makes a stream of three turns of a track that start halfway to the first index, as a KryoFlux does not wait for it.
+    /// </summary>
+    /// <param name="cells">A turn's cells from the index on.</param>
+    /// <param name="cellTicks">The ticks of 125 ns in a cell.</param>
+    /// <param name="result">What the device said of the read, 0 for all well.</param>
+    /// <returns>The stream.</returns>
+    internal static byte[] Stream(List<byte> cells, int cellTicks, uint result = 0)
     {
         List<byte> stream = [.. Block(4, Encoding.ASCII.GetBytes($"name=KryoFlux DiskSystem, version=3.00s, sck={Clock}.0, ick=3000000.0\0"))];
         int half = cells.Count / 2;
@@ -286,7 +292,12 @@ public class KryoFluxImageTests
 
     private static byte[] Block(byte type, byte[] data) => [0x0D, type, (byte)data.Length, (byte)(data.Length >> 8), .. data];
 
-    private static byte[] Zip(IEnumerable<KeyValuePair<string, byte[]>> files)
+    /// <summary>
+    ///  Makes a ZIP file.
+    /// </summary>
+    /// <param name="files">The files' names and bytes.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] Zip(IEnumerable<KeyValuePair<string, byte[]>> files)
     {
         using MemoryStream image = new();
         using (ZipArchive archive = new(image, ZipArchiveMode.Create, leaveOpen: true))

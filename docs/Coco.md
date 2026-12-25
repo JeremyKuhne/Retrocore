@@ -516,6 +516,8 @@ The options are:
   in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's
   (beside a ROM pack, the controller's registers answer once software gives its slot SCS);
 - `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
+- `controllerType`, on the Color Computers: `joystick` (the default), or `koalaPad` for Radio Shack's TRS-80 Touch Pad, a
+  [KoalaPad](KoalaPad.md), as the right joystick, which the pointer over the picture touches;
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.

@@ -98,6 +98,7 @@ internal sealed partial class C128DebugTarget
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/media"] = Media,
             ["retro/joystick"] = args => _joysticks.Request(args),
+            [KoalaPad.RequestName] = args => KoalaPad.Request(Pad, args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -121,6 +122,25 @@ internal sealed partial class C128DebugTarget
         {
             _machine.Bus.Joystick2 = stick.Switches;
         }
+    }
+
+    /// <summary>
+    ///  Gets the KoalaPad in control port 1, or null when the launch connects none.
+    /// </summary>
+    internal KoalaPad? Pad { get; private set; }
+
+    // The pad's buttons are a pair of paddles', the joystick's left and right.
+    private void ConnectPad()
+    {
+        _joysticks.TakenPort = 1;
+        Pad = new(pad =>
+        {
+            _machine.Bus.Paddles[0] = pad.X;
+            _machine.Bus.Paddles[1] = pad.Y;
+            _machine.Bus.Joystick1 = pad.Switches;
+        });
+
+        Pad.Connect();
     }
 
     /// <inheritdoc/>
@@ -410,7 +430,11 @@ internal sealed partial class C128DebugTarget
     }
 
     /// <inheritdoc cref="IDeviceService.State"/>
-    public override JsonObject DeviceState() => new() { ["media"] = MediaState() };
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState(),
+        ["koalaPad"] = Pad is not null
+    };
 
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
@@ -526,6 +550,7 @@ internal sealed partial class C128DebugTarget
             "C2N Datasette",
             "The Datasette on the cassette port.",
             [_machine.Cassette.Id]),
+        .. KoalaPad.Row(Pad, "Control port 1"),
         LaunchPrinter.Row(_machine.Printer),
         .. DiskRows()
     ];

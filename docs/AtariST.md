@@ -202,7 +202,8 @@ so a new disk needs Atari's:
 3. Install the driver on the disk with `HINSTALL.PRG`. TOS then starts from the disk without the floppy.
 
 `retrocore media new disk.img atarist-hd` makes a disk that is partitioned already, so that step 2 isn't needed
-([its sizes](DiskImages.md#a-new-image)).
+([its sizes](DiskImages.md#a-new-image)), and `retrocore media partition` adds, deletes, moves and resizes its partitions
+([A hard disk's partitions](DiskImages.md#a-hard-disks-partitions)).
 
 The disk is a SCSI one behind an adapter, as Atari's drives were, and answers SCSI's six-byte commands. It takes no time
 to seek, and moves its bytes at the port's 1 MB a second.

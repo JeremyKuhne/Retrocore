@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Apple2;
 ///  <see cref="Apple2Video"/>, whose remarks say how each mode is drawn and what it was checked against, and for the
 ///  Apple IIgs's video.
 /// </summary>
-internal sealed class Apple2LineRenderer
+internal sealed partial class Apple2LineRenderer
 {
     private const int Width = Apple2Video.Width;
 
@@ -78,9 +78,14 @@ internal sealed class Apple2LineRenderer
         ReadOnlySpan<bool> flash,
         ReadOnlySpan<byte> textColors = default)
     {
-        if (Monitor is Apple2Monitor.Color or Apple2Monitor.ColorRgb)
+        if (Monitor == Apple2Monitor.Television)
+        {
+            RenderTelevisionLine(pixels, row, main, auxiliary, switches, flash);
+        }
+        else if (Monitor is Apple2Monitor.Color or Apple2Monitor.ColorRgb or Apple2Monitor.Composite)
         {
             RenderColorLine(pixels, row, main, auxiliary, switches, flash, textColors);
+            if (Monitor == Apple2Monitor.Composite) { FillPatterns(pixels, row, main, auxiliary, switches); }
         }
         else
         {
@@ -184,27 +189,38 @@ internal sealed class Apple2LineRenderer
             {
                 // Lo-res colors are patterns of four dots repeating along the line.
                 (int first, int second) = LoresColors(state, row, main[column], auxiliary[column]);
-                dots = (((first * 0x11111) >> (start & 3)) & 0x7F) | (((second * 0x11111) >> (start & 3)) & 0x3F80);
-            }
-            else if (IsDouble(state))
-            {
-                dots = DoubleDots(main[column], auxiliary[column]);
+                dots = LoresDots(start, first, second);
             }
             else
             {
-                // Hi-res: each bit two dots wide, half a bit later when the byte's high bit is set. A delayed
-                // byte's first half dot is the previous column's last dot, carried over only when that column
-                // is shown as hi-res (see NearbyHiresDots).
-                dots = s_doubled[main[column] & 0x7F];
-                if (IsDelayed(main[column]))
-                {
-                    int carried = column != 0 && IsHires(switches[column - 1], row) ? (main[column - 1] >> 6) & 1 : 0;
-                    dots = (dots << 1) | carried;
-                }
+                dots = HiresDots(column, row, main, auxiliary, switches);
             }
 
             Draw(line.Slice(start, CellDots), dots, lit, dark);
         }
+    }
+
+    // A lo-res column's 14 dots, the first in bit 0: seven of each color's pattern, by their places on the line.
+    private static int LoresDots(int start, int first, int second) =>
+        (((first * 0x11111) >> (start & 3)) & 0x7F) | (((second * 0x11111) >> (start & 3)) & 0x3F80);
+
+    // A hi-res or double hi-res column's 14 dots, the first in bit 0.
+    private int HiresDots(
+        int column,
+        int row,
+        ReadOnlySpan<byte> main,
+        ReadOnlySpan<byte> auxiliary,
+        ReadOnlySpan<Apple2Switches> switches)
+    {
+        if (IsDouble(switches[column])) { return DoubleDots(main[column], auxiliary[column]); }
+
+        // Hi-res: each bit two dots wide, half a bit later when the byte's high bit is set. A delayed byte's first half
+        // dot is the previous column's last dot, carried over only when that column is shown as hi-res (see
+        // NearbyHiresDots).
+        int dots = s_doubled[main[column] & 0x7F];
+        if (!IsDelayed(main[column])) { return dots; }
+        int carried = column != 0 && IsHires(switches[column - 1], row) ? (main[column - 1] >> 6) & 1 : 0;
+        return (dots << 1) | carried;
     }
 
     // Draws a column's 14 dots, the first in bit 0.

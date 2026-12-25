@@ -11,6 +11,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.AtariST;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Volumes;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
@@ -389,12 +390,71 @@ public class StMachineTests
     [DataRow(100, 'F')]
     public void AtarisDriverUsesANewHardDisk(int megabytes, char drive)
     {
+        NewImageKind kind = NewImage.Kinds.Single(kind => kind.Id == "atarist-hd");
+        CopyToLastDrive(NewImage.Create(kind, ".img", kilobytes: megabytes * 1024), drive);
+    }
+
+    /// <summary>
+    ///  Atari's hard disk driver reads and writes the last partition of a disk that was edited: one of an extended
+    ///  partition's three, after one before it was deleted, or a big one that grew.
+    /// </summary>
+    [TestMethod]
+    public void AtarisDriverUsesEditedPartitions()
+    {
+        const int Megabyte = 2048;
+        byte[] image = PartitionedDisk.Create(new byte[60 * Megabyte * 512], PartitionScheme.Atari);
+        foreach (int size in (int[])[5, 17, 5, 5, 5, 5, 5]) { image = Edit(disk => disk.Add(size * Megabyte)); }
+        image = Edit(disk => disk.Delete(5));
+        image = Edit(disk => disk.Resize(6, 9 * Megabyte));
+        CopyToLastDrive(image, 'H');
+
+        image = PartitionedDisk.Create(new byte[60 * Megabyte * 512], PartitionScheme.Atari);
+        image = Edit(disk => disk.Add(4 * Megabyte));
+        image = Edit(disk => disk.Add(17 * Megabyte));
+        image = Edit(disk => disk.Resize(2, 31 * Megabyte));
+        CopyToLastDrive(image, 'D');
+
+        byte[] Edit(Func<PartitionedDisk, byte[]> change) => change(Partitions(image));
+    }
+
+    /// <summary>
+    ///  A hard disk that starts with Atari's driver still does after its partitions were deleted, added, moved and
+    ///  resized, the one with the driver among them.
+    /// </summary>
+    [TestMethod]
+    public void AnEditedHardDiskStarts()
+    {
+        const int DriveBits = 0x4C2;
+        byte[] image = StRoms.LoadHardDiskOrSkip();
+        Partitions(image).Partitions.Select(partition => partition.Starts).Should().Equal(true, false, false, false);
+        image = Partitions(image).Delete(2);
+        image = Partitions(image).Resize(1, 6 * 2048);
+        image = Partitions(image).Move(1, 5000);
+        image = Partitions(image).Add(1000);
+        image = Partitions(image).Add(1000);
+        image = Partitions(image).Add(1000);
+        PartitionedDisk disk = Partitions(image);
+        disk.Partitions.Should().HaveCount(6);
+        disk.Partitions.Single(partition => partition.Starts).Blocks.Should().Be(new BlockRun(5000, 6 * 2048));
+
+        StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
+        machine.Bus.HardDisks[0].Insert(new(image, isReadOnly: false));
+        machine.Drives[0].Insert(StBoard.Disk(StBoard.FormattedImage()), "", "");
+        machine.RunTo(9 * StMachine.ClocksPerSecond);
+        machine.Bus.MemoryController.Ram[DriveBits + 3].Should().Be(0xFF, "drives C to H are there");
+    }
+
+    private static PartitionedDisk Partitions(byte[] image) =>
+        MediaRecognizer.Read(image, "img").Single().Partitions ?? throw new InvalidOperationException("It has no partitions.");
+
+    // Starts an ST with Atari's driver from a floppy, whose program copies a file from it to a hard disk's last drive.
+    private static void CopyToLastDrive(byte[] hardDisk, char drive)
+    {
         byte[] contents = [.. Enumerable.Range(0, 5000).Select(index => (byte)(index * 13))];
         byte[] floppy = StRoms.LoadDiskOrSkip("ahdi-4.02.st");
         floppy = First(floppy, "st").Write("IN.TXT", contents);
         floppy = First(floppy, "st").Write("AUTO/COPY.PRG", CopyProgram(@"A:\IN.TXT", $@"{drive}:\OUT.TXT"));
-        NewImageKind kind = NewImage.Kinds.Single(kind => kind.Id == "atarist-hd");
-        MemoryBlockDevice disk = new(NewImage.Create(kind, ".img", kilobytes: megabytes * 1024), isReadOnly: false);
+        MemoryBlockDevice disk = new(hardDisk, isReadOnly: false);
 
         StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
         machine.Drives[0].Insert(StDiskFormat.Read(floppy), "Test", "ST");

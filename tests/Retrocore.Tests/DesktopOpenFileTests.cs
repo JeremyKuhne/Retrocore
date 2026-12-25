@@ -81,6 +81,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.dsk", 337_568, "altair")]
     [DataRow("game.dsk", 256_256, "imsai")]
     [DataRow("game.vdk", 184_332, "dragon64")]
+    [DataRow("dos.nsi", 89_600, "altair")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
     [DataRow("game.atx", 100_208, "atari800xl")]

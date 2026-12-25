@@ -45,6 +45,11 @@ internal sealed record Card(
             "Apple's ProFile hard disk; insert a .po, .hdv or .chd image",
             "addProFile",
             Machines: ["apple2", "apple2gs", "apple3"]),
+        new(
+            "Apple II SCSI Card",
+            "Apple's card for SCSI hard disks; insert .hda, .img, .hdv, .po or .chd images",
+            "addScsi",
+            Machines: ["apple2", "apple2gs"]),
         new("3.5 disk controller", "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks", "addDisk35"),
         new(
             "3.5 disk controller, Apple's firmware",

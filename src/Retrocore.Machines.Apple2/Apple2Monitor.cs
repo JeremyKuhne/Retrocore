@@ -41,5 +41,17 @@ public enum Apple2Monitor
     ///  their edges, a lone dot is its color, and the gap between lone dots is filled with their color, without the
     ///  half-dot delay; text is white on black. Lo-res and double hi-res are as on <see cref="Color"/>.
     /// </summary>
-    ColorRgb
+    ColorRgb,
+
+    /// <summary>
+    ///  A composite monitor that tells fine detail from color, as later sets' adaptive filters do: as
+    ///  <see cref="Color"/>, but patterns of dots that go on for a few cycles of the color subcarrier are solid colors.
+    /// </summary>
+    Composite,
+
+    /// <summary>
+    ///  A color television of the time, which takes all fine detail for color: edges are softer and have colored fringes,
+    ///  text's too where the color burst is on, in mixed mode and on a revision 0 board.
+    /// </summary>
+    Television
 }

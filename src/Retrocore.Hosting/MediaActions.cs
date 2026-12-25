@@ -19,10 +19,11 @@ using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.NorthStar;
+using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Hosting;
 
@@ -685,9 +686,9 @@ internal static partial class MediaActions
     // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, VDK, DMK, IMD or a raw Kaypro or Adam image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, G71, D64, D67 or D71, an Atari
     // disk as ATR or XFD and its tape as CAS or WAV, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
-    // an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA, .DO or .CO file on it, a
-    // tape that is a recording as the WAV file it is, a Lisa floppy as DiskCopy (.image or .dc42), and a Lisa ProFile
-    // as raw blocks (.image) or DiskCopy (.dc42, keeping the name its image had).
+    // a North Star disk as NSI, an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA,
+    // .DO or .CO file on it, a tape that is a recording as the WAV file it is, a Lisa floppy as DiskCopy (.image or
+    // .dc42), and a Lisa ProFile as raw blocks (.image) or DiskCopy (.dc42, keeping the name its image had).
     private static IImageCodec? CodecFor(
         IDevice device,
         IMedium medium,
@@ -710,6 +711,7 @@ internal static partial class MediaActions
             CommodoreTape => new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant()),
             CommodoreDisk => new CommodoreDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             AltairDisk => new AltairDiskCodec(),
+            NorthStarDisk => new NorthStarDiskCodec(),
             DiabloPack => new DiabloPackCodec(),
             TridentPack => new TridentPackCodec(),
             AtariDisk => AtariDiskCodec.For(extension),

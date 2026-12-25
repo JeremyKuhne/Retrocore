@@ -461,6 +461,8 @@ internal sealed class MachineControls : StackPanel
     private static string ScreenName(string screen) => screen switch
     {
         "color" => "Color",
+        "composite" => "Color composite",
+        "tv" => "Color TV",
         "rgb" => "Color RGB",
         "white" => "Black and white",
         "green" => "Green",

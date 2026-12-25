@@ -25,9 +25,15 @@ internal sealed class AltairBasicSession
     /// <param name="console">The board the terminal is on.</param>
     /// <param name="switches">The front panel's switches, whose high 8 BASIC reads to pick its terminal.</param>
     internal AltairBasicSession(string name, AltairConsole console, ushort switches)
+        : this(AltairBasicTests.Image(name), console, switches)
+    {
+    }
+
+    /// <inheritdoc cref="AltairBasicSession(string, AltairConsole, ushort)"/>
+    /// <param name="image">The image's bytes.</param>
+    internal AltairBasicSession(byte[] image, AltairConsole console, ushort switches)
         : this(console, switches)
     {
-        byte[] image = AltairBasicTests.Image(name);
         for (int index = 0; index < image.Length; index++) { Machine.Bus.Write((ushort)index, image[index]); }
     }
 
@@ -128,6 +134,15 @@ internal sealed class AltairBasicSession
         session.RunTape(tape.Length);
         return session;
     }
+
+    /// <summary>
+    ///  Boots a disk in drive 0 of a 64 KB Altair with its terminal on the 88-2SIO.
+    /// </summary>
+    /// <param name="disk">The disk's image.</param>
+    /// <param name="label">Its label.</param>
+    /// <returns>The session, with Disk BASIC asking its first question.</returns>
+    internal static AltairBasicSession FromDisk(byte[] disk, string label) =>
+        new(AltairDiskTests.Booted(disk, label));
 
     /// <summary>
     ///  Loads a MITS tape as a launch with only the tape does, through MBL, and runs until it has played.

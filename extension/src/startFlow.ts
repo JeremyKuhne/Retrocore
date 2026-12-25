@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type Machine } from "./machines";
+import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -32,12 +32,14 @@ export interface Setup {
     kind: RunKind;
     /** The file run, for every kind but the bare machine. */
     path?: string;
-    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM. */
+    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM, as the Altair's Disk BASIC. */
     basicDisk?: string;
     /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
     basicTape?: string;
     /** For a basic launch, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is. */
     basicModule?: string;
+    /** For a basic launch, the memory image that is the machine's BASIC, when it is a program in RAM, as the Altair's is. */
+    basicImage?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -189,6 +191,10 @@ function dialectName(dialect: string, machine: Machine): string {
         case "smartbasic": return "SmartBASIC";
         case "tibasic": return "TI BASIC";
         case "tiextendedbasic": return "TI Extended BASIC";
+        case "altair4k": return "Altair 4K BASIC";
+        case "altair8k": return "Altair 8K BASIC";
+        case "altairextended": return "Altair Extended BASIC";
+        case "altairdisk": return "Altair Disk Extended BASIC";
         default: return dialect;
     }
 }
@@ -260,6 +266,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
             if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
+            if (setup.basicImage !== undefined) configuration.program = setup.basicImage;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -329,6 +336,21 @@ export function dragonDiskRefusal(
         : undefined;
 }
 
+/** Why an Altair keeps the disk controller it has, if a change would fit another: it starts with that one's disk. */
+export function altairDiskRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    if (configuration.machine !== "altair" || option !== "diskController" || !startsWithDisks(configuration)) return undefined;
+    const northStar = startsWithNorthStarDisk(configuration);
+    if (value === (northStar ? northStarController : true)) return undefined;
+    return northStar
+        ? `${name} starts with a North Star disk, so it keeps the North Star MDS-A.`
+        : `${name} starts with an 88-DCDD's disk, so it keeps the 88-DCDD.`;
+}
+
 /** Why a TI-99/4A keeps its memory expansion, if a change would take it out: its P-Code card works only with it. */
 export function pcodeMemoryRefusal(
     name: string,
@@ -343,7 +365,7 @@ export function pcodeMemoryRefusal(
 
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
- * disk controller out of its port, a TI-99/4A's P-Code card keeps its memory expansion, one that starts from a
+ * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
@@ -351,7 +373,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
     const choice = machine.choices.find(candidate => candidate.option === option);
     const basicOut = atariBasicRefusal(machine.label, setupConfiguration(setup), option, value);
     if (basicOut !== undefined) return basicOut;
-    const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value);
+    const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value)
+        ?? altairDiskRefusal(machine.label, setupConfiguration(setup), option, value);
     if (diskOut !== undefined) return diskOut;
     const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value);
     if (memoryOut !== undefined) return memoryOut;
@@ -474,7 +497,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const controller = machine.choices.find(choice => choice.option === "diskController");
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
-    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = true;
+    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = startsWithNorthStarDisk(configuration) ? northStarController : true;
     if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
@@ -496,8 +519,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (text("dos") === undefined) return { machineId: machine.id, kind: "source", path: source, options };
         return { machineId: machine.id, kind: "dosSource", path: source, options, ...text("dos") === "3.2" ? { dos: "3.2" as const } : {} };
     }
+    // On the Altair, a program with a BASIC file is the BASIC the file runs in, and without one the first disk has it.
     const program = text("program");
-    if (program !== undefined) return { machineId: machine.id, kind: "program", path: program, options };
+    const image = machine.basicImage !== undefined && text("basic") !== undefined;
+    if (program !== undefined && !image) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
@@ -507,7 +532,9 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         return {
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},
-            ...module !== undefined ? { basicModule: module } : {}
+            ...module !== undefined ? { basicModule: module } : {},
+            ...image && program !== undefined ? { basicImage: program } : {},
+            ...image && program === undefined && firstDisk !== undefined ? { basicDisk: firstDisk } : {}
         };
     }
     const executable = text("executable");

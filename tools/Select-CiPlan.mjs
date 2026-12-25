@@ -227,6 +227,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Tandy1000": {
+        prefixes: ["Tandy1000"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Ti99": {
         prefixes: ["Ti99", "TiBasic", "TiExtendedBasic", "Tms9918"],
         dap: [],

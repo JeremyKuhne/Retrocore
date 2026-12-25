@@ -117,6 +117,26 @@ internal static partial class LanguageHost
     internal const string TiExtendedBasicId = "retrocore-tiextendedbasic";
 
     /// <summary>
+    ///  The VS Code language of Altair 4K BASIC documents.
+    /// </summary>
+    internal const string Altair4KId = "retrocore-altair4k";
+
+    /// <summary>
+    ///  The VS Code language of Altair 8K BASIC documents.
+    /// </summary>
+    internal const string Altair8KId = "retrocore-altair8k";
+
+    /// <summary>
+    ///  The VS Code language of Altair Extended BASIC documents.
+    /// </summary>
+    internal const string AltairExtendedId = "retrocore-altairextended";
+
+    /// <summary>
+    ///  The VS Code language of Altair Disk Extended BASIC documents.
+    /// </summary>
+    internal const string AltairDiskId = "retrocore-altairdisk";
+
+    /// <summary>
     ///  The VS Code language of a BASIC document whose pragma or file name gives its dialect.
     /// </summary>
     internal const string BasicId = "retrocore-basic";
@@ -152,6 +172,10 @@ internal static partial class LanguageHost
         or SmartBasicId
         or TiBasicId
         or TiExtendedBasicId
+        or Altair4KId
+        or Altair8KId
+        or AltairExtendedId
+        or AltairDiskId
         or BasicId;
 
     // Serves the requests about a machine that is off (LanguageHost.Machine.cs).

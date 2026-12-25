@@ -236,7 +236,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypros, with the disk that BASIC boots
-     from; on the Adam, with SmartBASIC's Data Pack);
+     from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image or a
+     Disk BASIC disk);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
@@ -1102,13 +1103,20 @@ the panel's width instead; sharp falls back to it when the panel is too small fo
 The panel remembers the choice.
 
 **Screen** picks the machine's monitor: **Color** on the Apple II family and the Apple
-III, **Color RGB** on a IIe (an RGB card's monitor: hi-res in solid colors with no
+III, **Color composite** and **Color TV** where the machine's NTSC composite video can be
+decoded (below), **Color RGB** on a IIe (an RGB card's monitor: hi-res in solid colors with no
 fringing, and white text), or a monochrome monitor of the time, **Black and white**,
 **Green** or **Amber**, on any machine. On an Apple II, a monochrome monitor shows every one of the 560 dots on its
 own, so double hi-res text and the mouse desktops are sharp instead of smeared into
 color; on the others it lights the picture in the phosphor's color. The `screen` launch
 option sets where a session starts; once you pick one in the panel, the panel keeps it
 for later sessions on machines that have it.
+
+**Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
+sharp: on the Apple II family, the Color Computers (not on an RGB monitor) and NTSC Atari 400, 800, XL and XE.
+**Color TV** shows those machines, and the NTSC VIC-20, 64 and 128 (its 40 columns), as a television of the time did: text
+is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
+a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture
 your mouse for it: the strip and the screen's border light up and say **press Esc to
@@ -1352,8 +1360,12 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `cassetteInterface`: the 88-ACR at ports `$06` and `$07` (on by default), and
   `cassette`, a `.tap` tape that plays at 300 baud from the start;
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
-- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
-- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD, or up to
+  three `.nsi` 5.25-inch ones for North Star's controller;
+- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
+  `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
+  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
+  ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
 - `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
   `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
   `linePrinter` fits the interface alone;
@@ -1380,15 +1392,17 @@ recording is a changed tape, which **Save** writes and an eject asks about when 
 
 Altair BASIC runs from an image you supply: launch it as a `program` with
 `"loadAddress": 0`, `"entryAddress": 0` and `"upperCase": true`, and set the sense
-switches for the terminal's board. [The Altair guide](../docs/Altair8800.md) has the
-settings for each version, and covers the hardware.
+switches for the terminal's board. A `basic` launch debugs a program in 4K, 8K or Extended BASIC
+(`.altair4k.bas`, `.altair8k.bas` or `.altairextended.bas`), with `program` naming the image, or in Disk BASIC
+(`.altairdisk.bas`), with its disk first in `disks`. [The Altair guide](../docs/Altair8800.md) has the settings for each
+version, and covers the hardware.
 
 A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes, such
 as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
 needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
 
-A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
-CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
+A launch with `disks` starts at DBL's `$FF00`, or for an `.nsi` at North Star's `$E900`, which
+boots the disk in the first drive, such as CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
 
 ## Debugging on the IMSAI 8080
@@ -1652,7 +1666,7 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   over the picture;
 - `sound`: `speaker` (the default; the VIC's three tones and noise, as the TV plays
   them) or `off`;
-- `screen`: `color` (the default), `white`, `green` or `amber`;
+- `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`;
 - `cartridge`: a cartridge in the expansion port, a file or a list of its chips: MAME's
   chip files, named for where they go (such as `game.a0`, `game.b0` and `game.20`), a `.prg` at
   its address, or a VICE `.crt`. Start Machine offers `.b0` for `$B000`. One that signs itself at `$A000` starts
@@ -1738,7 +1752,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   and any of A, B, X and Y fires; a second controller is the other port's;
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
   over the picture; the first game controller is then port 2's, whatever `joystickPort` says;
-- `screen`: `color` (the default), `white`, `green` or `amber`.
+- `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
 and the [Memory](#memory) view names `$A000`, `$D000` and `$E000` by it. Memory
@@ -1794,7 +1808,7 @@ configured by:
   build of their DOS;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
-- `screen`: `color` (the default), `white`, `green` or `amber`.
+- `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.
 
 Each address reads what the MMU maps there now for the 8502. Memory references and
 breakpoints can name a bank: `ram0:`, `ram1:`, `basic:`, `kernal:`, `char:`, `function:`,
@@ -1995,7 +2009,7 @@ text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Lev
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
-BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam once it is loaded, and TI BASIC or,
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
 with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
 Command Palette:
 
@@ -2033,7 +2047,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2099,6 +2113,12 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   hold other words, as `TOTAL` and `NOTE1` do. A name cut short by a dot is the first it
   starts (`PR.` is PRINT). Its variables are numbered in the order the program names
   them, and its errors stop unless TRAP takes them, which counts as handled.
+- **Altair 4K and 8K BASIC** find a reserved word anywhere, as Level II does, 3.2 and 4K BASIC with spaces inside it too,
+  so `T O` is TO. Numbers have six digits and names two characters; 4K BASIC has no strings, functions of its own or
+  logical operators. Neither has an error handler. [The Altair guide](../docs/Altair8800.md#debugging-basic-programs) has
+  the launch and the versions.
+- **Altair Extended and Disk BASIC** also find a reserved word anywhere, and have MBASIC's types of numbers, but round
+  one down where an integer is needed. An error `ON ERROR` takes counts as handled.
 - **TI BASIC** also takes only whole words, and a name may have `@`, `[`, `]`, `\` and `_`. A line has one statement,
   1 to 32767 are its numbers, and commands such as RUN and LIST are refused in a program. RUN makes its variables,
   arrays and DEF functions from the program's text, so the Debug Console can set a variable but not make one. Its errors
@@ -2117,9 +2137,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
@@ -2305,9 +2325,8 @@ A **Grappler+**, Orange Micro's parallel printer card, goes in any of them too, 
 screens, and Record names the file for everything a printer would get. With an **Epson MX-80**,
 **FX-80**, **JX-80** or **FX-850**, a **Star Gemini-10X**, an **Okidata Microline 80**, **82A** or **83A**, a **Centronics 779** or a **Radio Shack DMP-100** on it, the file has the pages. Its row opens to its four switches, 2 to 4
 for the kind of printer and 1 to send seven bits, and to its printer's speed and layout.
-Apple's **Apple II SCSI Card** goes in any of them through the `scsiCards` launch option, with
-a dump of its ROM (341-0437-A) as `rom` and up to seven hard disks as `disks`, raw images
-of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
+Apple's **Apple II SCSI Card** goes in any of them too, through **Add Card** or the `scsiCards` launch option, with
+up to seven hard disks as `disks`, raw images of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
 IIe or a IIgs, and by `PR#7` on the others.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address

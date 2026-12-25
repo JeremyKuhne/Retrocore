@@ -6,6 +6,8 @@ using Retrocore.Assembler;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 using Retrocore.Media.Macintosh;
+using Retrocore.Media.Partitions;
+using Retrocore.Media.Volumes;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -74,6 +76,47 @@ public sealed class MacScsiDriverSourceTests
         machine.Bus.HardDisks[0].Insert(blocks);
         MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 2, seconds: 60).Should().BeTrue();
         MountedVolumes(machine).Should().Equal("System Tools", "Second");
+    }
+
+    /// <summary>
+    ///  A Macintosh starts from a disk whose partitions were edited: its startup volume moved and grew, so that the map
+    ///  of its blocks takes more room, and one was deleted and two were added.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow("macplus")]
+    [DataRow("macse")]
+    public void EditedDiskStarts(string id)
+    {
+        const int Megabyte = 2048;
+        byte[] system = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img").Data.ToArray();
+        byte[] second = MacFormatter.Floppy("Second", kilobytes: 800);
+        byte[] image = new byte[40 * Megabyte * BlockSize];
+        WriteMap(image, AssembleDriver(), system.Length / BlockSize, second.Length / BlockSize);
+        system.CopyTo(image, VolumeBlock * BlockSize);
+        second.CopyTo(image, (VolumeBlock * BlockSize) + system.Length);
+
+        image = Edit(disk => disk.Delete(4));
+        image = Edit(disk => disk.Add(3 * Megabyte, "hfs", "Added", start: 30 * Megabyte));
+        image = Edit(disk => disk.Move(3, 3 * Megabyte));
+        image = Edit(disk => disk.Resize(3, 20 * Megabyte));
+        image = Edit(disk => disk.Add(length: null, "hfs", "Rest"));
+        image = Edit(disk => disk.StartFrom(3));
+        PartitionedDisk edited = Partitions(image);
+        edited.Partitions.Select(partition => partition.Starts).Should().Equal(false, false, true, false, false);
+        edited.Partitions[2].Blocks.Should().Be(new BlockRun(3 * Megabyte, 20 * Megabyte));
+
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
+        MemoryBlockDevice blocks = new(image, isReadOnly: false);
+        machine.Bus.HardDisks[0].Insert(blocks);
+        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 3, seconds: 90).Should().BeTrue();
+        MountedVolumes(machine).Should().Equal("System Tools", "Added", "Rest");
+
+        byte[] Edit(Func<PartitionedDisk, byte[]> change) => change(Partitions(image));
+
+        static PartitionedDisk Partitions(byte[] image) =>
+            MediaRecognizer.Read(image, "hda").Single().Partitions ?? throw new InvalidOperationException("It has no partitions.");
     }
 
     private static byte[] AssembleDriver()

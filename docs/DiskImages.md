@@ -568,6 +568,70 @@ unformatted disk needs the kind. The kinds are those of a new image whose format
 is refused with a list of those that do. `--system` copies a system as it does to a new image. A locked image is not
 formatted.
 
+## A hard disk's partitions
+
+```text
+> retrocore media new disk.hda blank-blocks
+Made disk.hda: Empty blocks (hard or 3.5-inch).
+> retrocore media partition create disk.hda apple
+Apple partition map, 40,960 blocks, 20 MB
+    #  type                      start      blocks        size  contents
+    1  Apple_partition_map           1          63       31.5K  "Apple"
+       free                         64       40896     20,448K
+> retrocore media partition add disk.hda 10M hfs Work
+> retrocore media partition add disk.hda rest prodos GAMES
+> retrocore media partition resize disk.hda 2 8M
+Apple partition map, 40,960 blocks, 20 MB
+    #  type                      start      blocks        size  contents
+    1  Apple_partition_map           1          63       31.5K  "Apple"
+    2  Apple_HFS                    64       16384        8 MB  "Work"  volume 1, HFS "Work", 16056 of 16374 blocks free
+       free                      16448        4096        2 MB
+    3  Apple_PRODOS              20544       20416     10,208K  "GAMES"  volume 2, ProDOS "GAMES", 20405 of 20416 blocks free
+The disk has no driver, and a Macintosh shows no volume of a disk without one.
+```
+
+`media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
+same to a program. It reads two tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, and that of
+an Atari ST's hard disk, with its extended partitions. Each edit ends with the list as it now is, as a partition's
+number, or an Atari's drive letter, can be another one after it. The image that it was is kept as the backup, and an
+edit that is refused changes nothing.
+
+| `media partition …` | What it does |
+| --- | --- |
+| `create <image> apple` or `atari` | Puts an empty table on a disk. One with a table or a volume takes `--overwrite`. |
+| `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
+| `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
+| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name. |
+| `resize <image> <number> <size>` | Makes one larger or smaller with its files. |
+| `move <image> <number> <block>` | Moves one, with all that it has, to where it starts then. The two places can overlap. |
+| `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's have none. |
+| `type <image> <number> <type>` | Changes the type, such as `Apple_HFS`, or `GEM`. What is in the partition stays. |
+| `start <image> <number>` | Picks the one that the machine starts from. |
+| `get <image> <number> <file>` | Copies one to a file, as a volume alone. |
+| `put <image> <number> <file>` | Copies such a file, of its size or smaller, into one. |
+| `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. |
+
+- **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far
+  as a volume of the kind can have it, or for `resize` as large as the partition can get.
+- **Kinds** are `hfs` and `prodos` on Apple's disks, and `fat` on an Atari's.
+- **Resizing** works on HFS and on the Atari's hard disk volumes, with their 16-bit tables. A volume
+  grows into the free space right after it, as far as its allocation units allow: one made in a 10 MB partition takes up to
+  32 MB as HFS, and a new one can have more. It gets smaller down to its last file, wherever that is, as no file is
+  moved, but an Atari's of 16 MB or more never under that. A damaged volume is not resized:
+  [repair](#checking-and-repairing) it first. For ProDOS and MFS, make a partition of the size and copy the files to it.
+- **A Macintosh's driver** is a partition too, and stays as it is: it is not deleted, moved or resized. A disk without
+  one shows no volume on a Macintosh. The driver of HD SC Setup 6.0.8 shows only the first HFS volume of a disk, and
+  Apple's 7.3.5 all of them, so the list says when the disk has more than its driver may show.
+- **An Apple II** needs no driver on the disk: its [SCSI card](Apple2.md) finds the ProDOS partitions in the map, and
+  starts from the first.
+- **An Atari ST** has drive letters for 14 partitions, `C` to `P`. Up to four are in the root sector, and more go in an extended one,
+  which is made, or deleted, as they need it. One of 16 MB or more takes version 3 or later of Atari's driver. A disk that
+  starts still does after an edit.
+- **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says
+  what is wrong too, and `media repair` corrects what can be known, such as how many entries an Apple map has.
+- **Files that aren't blocks alone** are edited in their own format, but keep their size. A CHD is only read. The disk
+  of a running machine should be taken out of its drive first.
+
 ## Another format
 
 ```text

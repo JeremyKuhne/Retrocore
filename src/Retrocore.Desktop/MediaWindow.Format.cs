@@ -55,7 +55,7 @@ internal sealed partial class MediaWindow
             ImageEdit edit = await Task.Run(() =>
             {
                 ImageEdit edit = ImageEdits.For(on.Image);
-                edit.Apply("Format", ImageFormatter.Format(edit.Bytes, edit.Extension, chosen, name));
+                edit.Apply("Format", MacScsiDriver.Complete(ImageFormatter.Format(edit.Bytes, edit.Extension, chosen, name), edit.Extension));
                 return edit;
             });
 

@@ -44,12 +44,12 @@ internal sealed partial class MediaImages : DisposableBase
     /// </summary>
     /// <param name="parameters">The request's params.</param>
     /// <returns>
-    ///  Its <c>path</c>, <c>name</c>, <c>readings</c>, each with a <c>format</c>, <c>notes</c> and <c>volumes</c>, as
-    ///  <c>retrocore media info --json</c> gives them with whether each is <c>editable</c> and <c>makesDirectories</c>, is
-    ///  <c>mapped</c>, and can have its deleted files listed as it is <c>recoverable</c>, or is a <c>tape</c>;
-    ///  whether it is <c>changed</c>, with the names of the changes that <c>undo</c> and <c>redo</c> would step; the other
-    ///  images whose changes go <c>together</c> with its, as files moved between them; and <c>readOnly</c>, why it cannot be
-    ///  saved.
+    ///  Its <c>path</c>, <c>name</c>, whether it has or can have <c>partitions</c>, <c>readings</c>, each with a
+    ///  <c>format</c>, <c>notes</c> and <c>volumes</c>, as <c>retrocore media info --json</c> gives them with
+    ///  whether each is <c>editable</c> and <c>makesDirectories</c>, is <c>mapped</c>, and can have its deleted
+    ///  files listed as it is <c>recoverable</c>, or is a <c>tape</c>; whether it is <c>changed</c>, with the names
+    ///  of the changes that <c>undo</c> and <c>redo</c> would step; the other images whose changes go
+    ///  <c>together</c> with its, as files moved between them; and <c>readOnly</c>, why it cannot be saved.
     /// </returns>
     /// <exception cref="IOException">The file does not read.</exception>
     /// <exception cref="InvalidDataException">The file is too large to be an image.</exception>
@@ -84,7 +84,8 @@ internal sealed partial class MediaImages : DisposableBase
         {
             ["path"] = image.Path,
             ["name"] = Path.GetFileName(image.Path),
-            ["readings"] = readings
+            ["readings"] = readings,
+            ["partitions"] = PartitionTables.Takes(image.Bytes, Path.GetExtension(image.Path), image.Readings)
         };
 
         lock (_lock)

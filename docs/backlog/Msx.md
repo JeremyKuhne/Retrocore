@@ -1,7 +1,8 @@
 # Backlog: the MSX computers
 
 Status: **started, 2026-12-25.** Jeremy asked for the MSX. The machine itself runs, in
-[`Retrocore.Machines.Msx`](../../src/Retrocore.Machines.Msx); it cannot be launched yet. The
+[`Retrocore.Machines.Msx`](../../src/Retrocore.Machines.Msx), and is launched and debugged from VS Code and the Desktop
+([Msx.md](../Msx.md)). The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
 MSX is a standard, not a machine: from 1983 many makers sold computers with the same Z80, video, sound, I/O ports and
@@ -18,6 +19,10 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
 3. **NTSC is the default**, with PAL as the `video` option. The SVI-728 was sold with both, a TMS9118 or a TMS9129,
    and the ROM in hand is the one that calls itself international and 60 Hz (its bytes at `$2B` and `$2C` are `$11`).
 4. **One machine id, `msx`**, with the computer as its `model`: `svi728` to begin with.
+5. **The Philips NMS 8250 is the first MSX2** (1986), as the model `nms8250`. Its service manual has the schematics and
+   the memory layout, and it has a disk drive built in. It is a PAL machine: slot 0 is the 32 KB ROM, 1 and 2 the
+   cartridges, and 3 is expanded, with the second ROM in 3-0, 128 KB of RAM behind the memory mapper in 3-2 and the
+   disk interface in 3-3.
 
 ## The hardware
 
@@ -29,8 +34,8 @@ From the service manual's schematics, STM-728-001 to 009.
 | Slots | Port A of the 8255 chooses one of four slots for each 16 KB page. A reset shows slot 0 in all four until the 8255 is written | `MsxBus` |
 | Slot 0 | 32 KB of ROM. The board does not decode A15, so the ROM repeats at `$8000` | `MsxRoms` |
 | Slot 1 | 64 KB of RAM | `MsxBus` |
-| Slot 2 | The cartridge slot | `MsxCartridgeSlot` |
-| Slot 3 | The expansion bus, empty | Reads `$FF` |
+| Slot 2 | The cartridge slot | `MsxCartridgeSlot`, `MsxCartridge` |
+| Slot 3 | The expansion bus, with a disk interface if the launch has one | `MsxDiskInterface`, or reads `$FF` |
 | Video | A TMS9118 or TMS9129 (a TMS9918A or TMS9929A with other memory chips) at ports `$98` and `$99`, with its interrupt on INT | `Tms9918` |
 | Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay38910`, `MsxAudio` |
 | Keyboard | Ten rows of eight keys, a row chosen by the 8255's port C and read at port B | `MsxKeyboard` |
@@ -43,22 +48,31 @@ eight bits from the lowest, and two stop bits. A block starts with a long or a s
 
 ## Checked against MAME
 
-`MsxOracleTests` runs MAME's `svi728` next to this machine. They take the same instructions at the same T-states for
-the first 1.6 seconds, about 740,000 instructions, and draw the same pictures at 7.9 seconds, without a cartridge and
-with six games. The comparison of instructions stops at 1.6 seconds because MAME times its picture with a rounded
-clock, which drifts by about one video clock a second and later moves an interrupt by an instruction.
+`MsxOracleTests` runs MAME's `svi728` next to this machine. They take the same instructions at the same T-states for the
+first 1.6 seconds, about 740,000 instructions, and draw the same pictures at 7.9 seconds without a cartridge, and then
+or a frame later with 17 games, eleven of them with banks. The comparison of instructions stops at 1.6 seconds because
+MAME times its picture with a rounded clock, which drifts by about one video clock a second and later moves an interrupt
+by an instruction.
 
 ## Phases
 
 1. **The machine.** Done: see above.
-2. **Launch and debug.** `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
+2. **Launch and debug.** Done: `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
    a printer, joysticks from game controllers, typing, and `bare` projects; `docs/Msx.md`.
-3. **Cartridges over 64 KB**, whose banks switch: Konami's two boards, ASCII's 8 KB and 16 KB ones, battery RAM, and
-   the Konami SCC's sound.
-4. **Disks.** A drive on the expansion bus, Disk BASIC and MSX-DOS. The service manual covers the SVI-707 drive, but
-   no dump of its ROM was found, so this starts with another maker's interface whose ROM is in hand.
-5. **MSX-BASIC debugging**, and then the ROM as source.
-6. **More models**: expanded slots, other makers' memory layouts, and the MSX2 with its V9938.
+3. **Cartridges over 64 KB.** Done: Konami's boards, the SCC's sound, ASCII's 8 KB and 16 KB ones, battery RAM and
+   R-Type's; `docs/Msx.md` has the table.
+4. **Disks.** Done: the SVI-707's interface with National's FS-CF351 ROM, Disk BASIC and MSX-DOS; `docs/Msx.md`. An
+   SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
+5. **MSX BASIC debugging.** Done: `docs/Msx.md`. The words have no hover help yet.
+6. **The ROM as source.** Done: `Msx.asm`, with [its log](../conversions/Msx.md).
+7. **The MSX2**, the NMS 8250:
+   1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and
+      superimposing aren't modeled.
+   2. Expanded slots, the memory mapper and the RP5C01 clock chip.
+   3. The machine, compared with MAME's.
+   4. The built-in disk interface.
+   5. VS Code, the Desktop and the guide.
+8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
 
 ## Documents
 
@@ -66,6 +80,8 @@ In the plans repository, `RetroCore/assets/docs/msx`; its `README.txt` says wher
 the machine follows.
 
 - *Spectravideo SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive
+- *Philips NMS 8250 Service Manual* and Yamaha's *V9938 MSX-VIDEO Technical Data Book*, for the MSX2
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
-The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridge and cassette lists in `RetroCore/assets/msx-media`.
+The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in
+`RetroCore/assets/msx-media`.

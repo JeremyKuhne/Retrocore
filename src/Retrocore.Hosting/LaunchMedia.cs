@@ -26,6 +26,12 @@ internal static class LaunchMedia
     private const string BlockController = "blockController";
 
     /// <summary>
+    ///  The option that names the launch's own cartridge, which <c>cartridgeBoard</c> and <c>cartridgeRam</c> are for,
+    ///  in a restored session whose slot has another or none.
+    /// </summary>
+    internal const string LaunchCartridge = "launchCartridge";
+
+    /// <summary>
     ///  Gets how paths compare as files do on this system: without case on Windows and macOS, by case elsewhere.
     /// </summary>
     internal static StringComparison PathComparison { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
@@ -106,9 +112,9 @@ internal static class LaunchMedia
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
     ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> or <c>hd20Disks</c> as a Macintosh
-    ///  or an Atari ST had, CoCo, Dragon, Coleco and Atari ST cartridges, or the saved slot 7 block image in place of the
-    ///  launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file launches
-    ///  stay their own.
+    ///  or an Atari ST had, CoCo, Dragon, Coleco, MSX and Atari ST cartridges, or the saved slot 7 block image in place
+    ///  of the launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only; split-file
+    ///  launches stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
@@ -221,7 +227,7 @@ internal static class LaunchMedia
     {
         string? machine = Text(configuration, "machine");
         bool ports = machine is "coco" or "dragon";
-        if (!ports && machine is not ("colecovision" or "atarist")) { return configuration; }
+        if (!ports && machine is not ("colecovision" or "atarist" or "msx")) { return configuration; }
         JsonObject moved = (JsonObject)configuration.DeepClone();
         bool changed = false;
         if (machine == "coco" && configuration["multiPak"] is JsonObject layout && layout["slots"] is JsonArray slots)
@@ -287,7 +293,8 @@ internal static class LaunchMedia
             }
         }
         else if (ports && configuration["multiPak"] is null
-            || machine is "colecovision" or "atarist" && configuration["cartridge"] is not JsonArray { Count: > 1 })
+            || machine is "colecovision" or "msx" or "atarist"
+                && configuration["cartridge"] is not JsonArray { Count: > 1 })
         {
             if (media.ContainsKey(CartridgeSlotIds.Cartridge)
                 && (!ports
@@ -295,6 +302,17 @@ internal static class LaunchMedia
                     || (!DiskController(configuration) && configuration.Bool("rs232Pak") != true))
                 && Cartridge(media[CartridgeSlotIds.Cartridge], out JsonNode? value))
             {
+                // The MSX's board and RAM file are the launch's cartridge's, which may come back.
+                // A launch without one has no use for a board.
+                if (machine == "msx" && configuration[LaunchCartridge] is null)
+                {
+                    if (configuration.FullPath("cartridge") is not { } launched) { moved.Remove("cartridgeBoard"); }
+                    else if (!string.Equals((value as JsonObject)?.String("path"), launched, PathComparison))
+                    {
+                        moved[LaunchCartridge] = launched;
+                    }
+                }
+
                 if (value is null) { moved.Remove("cartridge"); }
                 else if (value is JsonObject pack)
                 {

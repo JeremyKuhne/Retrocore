@@ -456,6 +456,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IDisplay.Size"/>
     public abstract (int Width, int Height) VideoSize { get; }
 
+    /// <inheritdoc cref="IDisplay.ScanLines"/>
+    public virtual int ScanLines => 0;
+
     /// <inheritdoc cref="IDisplay.Name"/>
     public virtual string DisplayName => "Screen";
 

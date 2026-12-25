@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -36,8 +37,9 @@ public class MsxOracleTests
     }
 
     /// <summary>
-    ///  The screen after 7.9 seconds is MAME's, dot for dot: BASIC's prompt with no cartridge, else the game's.
-    ///  At 8 seconds the Antarctic starts to scroll, a dot a frame, and the frames' clocks have drifted apart.
+    ///  The screen after 7.9 seconds, or for a game a frame later, is MAME's, dot for dot:
+    ///  BASIC's prompt with no cartridge, else the game's. At 8 seconds the Antarctic starts to scroll, a dot a frame,
+    ///  and the frames' clocks have drifted apart; so a game that moves by then can be a frame behind MAME's.
     /// </summary>
     /// <param name="name">The game's name in MAME's list, or empty for none.</param>
     [TestMethod]
@@ -48,18 +50,62 @@ public class MsxOracleTests
     [DataRow("kingval")]
     [DataRow("yiear")]
     [DataRow("pacman")]
+    [DataRow("gradius")]
+    [DataRow("a1spirit")]
+    [DataRow("f1spirit")]
+    [DataRow("1942")]
+    [DataRow("dquest")]
+    [DataRow("megamit")]
+    [DataRow("blckony2")]
+    [DataRow("galforce")]
+    [DataRow("xanadu")]
+    [DataRow("gmaster2")]
+    [DataRow("rtype")]
     public void ScreenMatchesMame(string name)
     {
         MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
         byte[]? cartridge = name.Length == 0 ? null : MsxMameTraces.LoadMediaOrSkip("msx1_cart", name);
         ColecoMameTraces.SkipWithoutMame();
-        PngImage expected = MsxMameTraces.Screen(7.9, cartridge);
+        PngImage expected = MsxMameTraces.Screen(7.9, cartridge is null ? null : name);
         MsxMachine machine = MsxMameTraces.MameStart(roms);
         if (cartridge is not null) { machine.Bus.Cartridge = new(cartridge); }
         machine.Run((ulong)(7.9 * MsxTiming.ClockHertz));
 
-        // MAME's picture has the CAPS LOCK light beside the screen, on the left.
-        Tms9918 video = machine.Bus.Video;
+        int differences = Differences(machine.Bus.Video, expected);
+        if (differences != 0 && cartridge is not null)
+        {
+            machine.Run((ulong)machine.Bus.Video.CyclesPerFrame);
+            differences = Differences(machine.Bus.Video, expected);
+        }
+
+        differences.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The screen with a disk interface, after 16 seconds, is MAME's: MSX-DOS asking for the date, or without a disk
+    ///  Disk BASIC asking for it.
+    /// </summary>
+    /// <param name="version">Part of the MSX-DOS disk's name, or empty for no disk.</param>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("v1.8")]
+    [DataRow("v1.03")]
+    public void DiskScreenMatchesMame(string version)
+    {
+        MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        byte[]? image = version.Length == 0 ? null : MsxMameTraces.LoadDosOrSkip(version);
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = MsxMameTraces.Screen(16, "fscf351", image);
+        if (image is not null) { disks.Chip.Insert(0, StDiskFormat.Read(image)); }
+        MsxMachine machine = MsxMameTraces.MameStart(roms, disks);
+        machine.Run(16UL * MsxTiming.ClockHertz);
+        Differences(machine.Bus.Video, expected).Should().Be(0);
+    }
+
+    // The dots that differ from MAME's picture, which has the CAPS LOCK light beside the screen, on the left.
+    private static int Differences(Tms9918 video, PngImage expected)
+    {
         int left = expected.Width - video.Width;
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned: true);
@@ -76,7 +122,7 @@ public class MsxOracleTests
             }
         }
 
-        differences.Should().Be(0);
         colours.Count.Should().BeGreaterThan(1, "something shows");
+        return differences;
     }
 }

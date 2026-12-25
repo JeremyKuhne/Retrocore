@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 using Retrocore.Media.Macintosh;
@@ -114,6 +115,58 @@ public sealed class MacScsiDriverSourceTests
         MountedVolumes(machine).Should().Equal("System Tools", "Added", "Rest");
 
         byte[] Edit(Func<PartitionedDisk, byte[]> change) => change(Partitions(image));
+
+        static PartitionedDisk Partitions(byte[] image) =>
+            MediaRecognizer.Read(image, "hda").Single().Partitions ?? throw new InvalidOperationException("It has no partitions.");
+    }
+
+    /// <summary>
+    ///  A new hard disk has the driver, with the sum that Apple's has, and starts a Macintosh once it has a system. Another
+    ///  driver is replaced where it is.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void NewDiskStarts()
+    {
+        const int DriverSum = 63012;
+        const int MapEntry = 2 * BlockSize;
+        const int Megabyte = 2048;
+        byte[] system = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img").Data.ToArray();
+        string path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.hda");
+        byte[] image;
+        try
+        {
+            NewImageKind kind = NewImage.Kinds.Single(kind => kind.Id == "mac-hd");
+            image = NewImageFile.Write(path, kind, "First", kilobytes: 20480, system: null, overwrite: false, partitions: [4096, null]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        PartitionedDisk disk = Partitions(image);
+        disk.Partitions.Select(partition => partition.Type).Should().Equal("Apple_partition_map", "Apple_Driver43", "Apple_HFS", "Apple_HFS");
+        disk.Partitions[1].Blocks.Should().Be(new BlockRun(DriverBlock, DriverBlocks));
+        disk.Partitions[2].Volume?.Name.Should().Be("First");
+        disk.Advice.Should().BeEmpty();
+        BinaryPrimitives.ReadInt32BigEndian(image.AsSpan(MapEntry + 96)).Should().Be(DriverSize);
+        BinaryPrimitives.ReadInt32BigEndian(image.AsSpan(MapEntry + 116)).Should().Be(DriverSum);
+
+        // Another driver, which a longer one can't stay in the place of.
+        byte[] other = disk.SetDriver(new byte[100]);
+        Partitions(other).SetDriver(AssembleDriver()).Should().Equal(image);
+        disk.Invoking(disk => disk.SetDriver(new byte[60_000])).Should().Throw<IOException>().WithMessage("*Move or resize*");
+
+        // In a 2MG too.
+        byte[] wrapped = TwoImgContainer.Create(4 * Megabyte).Wrap(new byte[4 * Megabyte * BlockSize], locked: false);
+        wrapped = MacScsiDriver.Complete(PartitionedDisk.CreateOn(wrapped, ".2mg", PartitionScheme.Apple), ".2mg");
+        MediaRecognizer.Read(wrapped, ".2mg").Single(reading => reading.Partitions is not null).Partitions?.Partitions[^1].Type.Should().Be("Apple_Driver43");
+
+        image = disk.Put(3, system);
+        MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model("macse"));
+        machine.Bus.HardDisks[0].Insert(new MemoryBlockDevice(image, isReadOnly: false));
+        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 2, seconds: 90).Should().BeTrue();
+        MountedVolumes(machine).Should().Equal("System Tools", "Untitled");
 
         static PartitionedDisk Partitions(byte[] image) =>
             MediaRecognizer.Read(image, "hda").Single().Partitions ?? throw new InvalidOperationException("It has no partitions.");

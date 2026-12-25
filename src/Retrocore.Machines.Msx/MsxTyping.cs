@@ -25,6 +25,16 @@ public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
     /// </summary>
     public const int Frames = 3;
 
+    /// <summary>
+    ///  The code of F1, which F2 to F10 follow; F6 to F10 are SHIFT with F1 to F5.
+    /// </summary>
+    public const int FirstFunctionKey = 0x81;
+
+    /// <summary>
+    ///  The code of STOP, which pauses a BASIC program.
+    /// </summary>
+    public const int StopKey = 0x8B;
+
     private readonly Queue<(MsxKey Key, MsxKey? With)> _keys = new();
     private (MsxKey Key, MsxKey? With)? _down;
     private bool _lastReturn;
@@ -44,8 +54,10 @@ public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
     ///  Queues a character's key.
     /// </summary>
     /// <param name="code">
-    ///  The character: ASCII, whose control codes are the CTRL keys, but for BS, TAB, RETURN (13 or 10) and ESC, which
-    ///  have keys, 3, which is CTRL and STOP together, as breaks a BASIC program, and 127, which is DEL.
+    ///  The character: ASCII, whose control codes are the CTRL keys, but for BS, TAB, RETURN (13 or 10) and ESC,
+    ///  which have keys, 3, which is CTRL and STOP together, as breaks a BASIC program, and, as the BIOS numbers
+    ///  them, 11, HOME, 18, INS, 24, SELECT, 28 to 31, the cursor keys, right, left, up and down, and 127, DEL; then
+    ///  the keys without a character, from <see cref="FirstFunctionKey"/> F1 to F10, and <see cref="StopKey"/>.
     /// </param>
     /// <returns>
     ///  Whether the keyboard has a key for it, or it is a line feed after a return, which is part of that return.
@@ -91,9 +103,20 @@ public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
         3 => (MsxKey.Stop, MsxKey.Control),
         '\b' => (MsxKey.Backspace, null),
         '\t' => (MsxKey.Tab, null),
+        11 => (MsxKey.Home, null),
         '\r' or '\n' => (MsxKey.Return, null),
+        18 => (MsxKey.Insert, null),
+        24 => (MsxKey.Select, null),
         0x1B => (MsxKey.Escape, null),
+        28 => (MsxKey.Right, null),
+        29 => (MsxKey.Left, null),
+        30 => (MsxKey.Up, null),
+        31 => (MsxKey.Down, null),
         0x7F => (MsxKey.Delete, null),
+        >= FirstFunctionKey and < FirstFunctionKey + 5 => (Function(code - FirstFunctionKey), null),
+        >= FirstFunctionKey + 5 and < FirstFunctionKey + 10 =>
+            (Function(code - FirstFunctionKey - 5), MsxKey.Shift),
+        StopKey => (MsxKey.Stop, null),
         >= 1 and <= 26 => (Letter(code - 1), MsxKey.Control),
         ' ' => (MsxKey.Space, null),
         >= 'a' and <= 'z' => (Letter(code - 'a'), null),
@@ -142,6 +165,10 @@ public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
 
     // The digits, and the letters after A and B, run on from row to row.
     private static MsxKey Digit(int digit) => (MsxKey)(((digit >> 3) << 4) | (digit & 7));
+
+    // F4 and F5 are in the row after F3's.
+    private static MsxKey Function(int index) =>
+        (MsxKey)(index < 3 ? (int)MsxKey.F1 + index : (int)MsxKey.F4 + index - 3);
 
     private static MsxKey Letter(int index)
     {

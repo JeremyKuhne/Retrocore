@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media.Fat;
 
@@ -83,8 +84,8 @@ internal sealed record FatShape(
     /// <param name="image">The volume's bytes.</param>
     /// <param name="kind">What the volume is on, which decides the width of the table's entries.</param>
     /// <returns>
-    ///  The shape, or null when the boot sector gives none, it does not fit the image, or the table does not start as one
-    ///  does.
+    ///  The shape, or null when neither the boot sector nor, on a 40-track disk, the table's first byte gives one, it does
+    ///  not fit the image, or the table does not start as one does.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -117,7 +118,23 @@ internal sealed record FatShape(
             && shape.Clusters != 0
             && shape.Length <= image.Length;
 
-        if (!sound) { return null; }
+        if (!sound)
+        {
+            // MS-DOS 1's boot sector gives no shape, so the first byte of its table does.
+            return kind == FatMedium.Floppy && PcDiskShape.OfTables(image) is { } early
+                ? new(
+                    StGeometry.SectorSize,
+                    early.ClusterSectors,
+                    Reserved: 1,
+                    Tables: 2,
+                    early.RootEntries,
+                    early.Disk.Length / StGeometry.SectorSize,
+                    early.TableSectors,
+                    IsWide: false,
+                    early.Media)
+                : null;
+        }
+
         int bytes = shape.TableSectors * shape.SectorSize;
         int entries = shape.Clusters + FirstCluster;
         bool isWide = kind switch

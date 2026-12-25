@@ -307,7 +307,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override PartitionEntry Add(int? length, int? start, string kind)
+    internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within)
     {
         List<BlockRun> free = Free();
         int primaries = Entries.Count(entry => entry.Root is null);
@@ -316,7 +316,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
         // The extended partition takes one of the four places.
         bool hasPlace = primaries + (isExtended ? 1 : 0) < Descriptions;
         IEnumerable<BlockRun> runs = length is null && start is null ? free.OrderByDescending(run => run.Length) : free;
-        foreach (BlockRun run in runs)
+        foreach (BlockRun run in runs.Where(run => within is not { } wanted || run == wanted))
         {
             BlockRun? alone = Fit(run, length, start, before: 0);
             BlockRun? chained = Fit(run, length, start, before: 1);
@@ -332,6 +332,23 @@ internal sealed class AhdiPartitionTable : PartitionTable
         throw fits
             ? new IOException("The root sector's four places are taken, and an extended partition here would have an ordinary one inside it.")
             : NoRoom(length, start);
+    }
+
+    /// <inheritdoc/>
+    internal override bool CanBeAt(PartitionEntry entry, BlockRun blocks)
+    {
+        // No ordinary partition is between the extended one's.
+        (long First, long End, bool IsChained)[] places =
+        [
+            .. Entries.Select(each => each == entry
+                ? (blocks.Start, blocks.End, each.Root is not null)
+                : (each.First, each.End, each.Root is not null))
+        ];
+
+        if (!Array.Exists(places, place => place.IsChained)) { return true; }
+        long first = places.Where(place => place.IsChained).Min(place => place.First);
+        long end = places.Where(place => place.IsChained).Max(place => place.End);
+        return !Array.Exists(places, place => !place.IsChained && place.First < end && first < place.End);
     }
 
     // Where a partition fits in a free run, when a sector before it is needed or not.

@@ -70,7 +70,8 @@ internal static class PictureShape
     private const double WholeDotTolerance = 0.02;
 
     /// <summary>
-    ///  Gets the scan lines a machine's frame shows, as some frames have two rows to a line.
+    ///  Gets the scan lines a machine's frame shows, as some frames have two rows to a line, for a machine whose display
+    ///  doesn't say.
     /// </summary>
     /// <param name="machine">The machine's key map name.</param>
     /// <param name="height">The frame's rows.</param>
@@ -78,9 +79,9 @@ internal static class PictureShape
     internal static int Lines(string machine, int height) => machine switch
     {
         // The BBC Micro's 288 lines are two rows each, for its interlaced fields; the Atari ST's color frame draws its
-        // 276 twice, and its monochrome one each of its 400; the Apple III Plus's interlaced picture has two rows to
+        // 276 twice, and its monochrome one each of its 400; the Tandy 1000's draws its 240 twice; the Apple III Plus's interlaced picture has two rows to
         // each of the III's 192.
-        "bbc" => height / 2,
+        "bbc" or "tandy1000" => height / 2,
         "atarist" when height != 400 => height / 2,
         "apple3" when height == 384 => height / 2,
         _ => height

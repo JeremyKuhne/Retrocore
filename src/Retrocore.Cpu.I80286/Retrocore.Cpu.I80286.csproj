@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Intel 80286: a clock-exact core, with its instruction set. Its operands are the 8086's. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <InternalsVisibleTo Include="Retrocore.Perf" />
+    <AdditionalFiles Include="I80286Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.I80286.I80286Isa" />
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.I8086\Retrocore.Cpu.I8086.csproj" />
+    <ProjectReference Include="..\Retrocore.Generators\Retrocore.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

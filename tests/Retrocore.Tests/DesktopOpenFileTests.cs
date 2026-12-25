@@ -183,13 +183,38 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    ///  An Altair's Minidisk goes to the Altair, which it gives the 88-MDS and keeps to it, as an 8-inch disk does the
+    ///  88-DCDD.
     /// </summary>
     [TestMethod]
-    public void AnAltairMinidiskGoesToNoMachine()
+    public void AnAltairsDiskKeepsItsController()
     {
         string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
-        StartFile.Best(path).Should().BeNull();
+        CatalogMachine altair = Machine("altair");
+        StartFile.Best(path).Should().Be(new StartFileChoice(altair, StartKind.Disk));
+        StartFile.Best(Write("used.dsk", new byte[76_720]))?.Machine.Id.Should().Be("altair", "the size says so");
+
+        MachineChoice controller = altair.Choices.Single(choice => choice.Option == "diskController");
+        JsonObject mini = MachineCatalog.Configuration(altair, StartKind.Disk, path);
+        MachineCatalog.Value(controller, mini).Should().Be("minidisk");
+        MachineCatalog.Refusal("Altair", mini, controller, "minidisk").Should().BeNull();
+        MachineCatalog.Refusal("Altair", mini, controller, value: true)
+            .Should().Be("Altair starts with a Minidisk, so it keeps the 88-MDS.");
+
+        // An empty drive takes either controller.
+        JsonObject empty = MachineCatalog.Configuration(altair);
+        empty["disks"] = new JsonArray((JsonNode?)null);
+        MachineCatalog.Refusal("Altair", empty, controller, "minidisk").Should().BeNull();
+
+        // A first disk that is gone leaves the next to say.
+        JsonObject gone = MachineCatalog.Configuration(altair);
+        gone["disks"] = new JsonArray(path + ".gone", path);
+        MachineCatalog.WithoutGoneMedia(gone, [])["diskController"]?.GetValue<string>().Should().Be("minidisk");
+
+        JsonObject large = MachineCatalog.Configuration(altair, StartKind.Disk, Write("large.dsk", new byte[337_568]));
+        MachineCatalog.Value(controller, large).Should().Be(expected: true);
+        MachineCatalog.Refusal("Altair", large, controller, "minidisk")
+            .Should().Be("Altair starts with an 8-inch disk, so it keeps the 88-DCDD.");
     }
 
     /// <summary>
@@ -354,6 +379,44 @@ public sealed class DesktopOpenFileTests
         typing.Next("Memory Size?\nREADY\n>CLOAD").Should().BeNull();
         typing.Next("Memory Size?\nREADY\n>CLOAD\nREADY\n>_").Should().Be("RUN\n");
         typing.Done.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A disk of up to 360K starts an IBM PC and one of 720K a Tandy 1000: MS-DOS's by its file system, and one that says
+    ///  nothing of itself by its length.
+    /// </summary>
+    [TestMethod]
+    public void MsDosDisksStartTheMachineThatReadsThem()
+    {
+        byte[] dos = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-720"), ".img");
+        StartFile.Best(Write("dos.img", dos))?.Machine.Id.Should().Be("tandy1000");
+        byte[] small = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos"), ".img");
+        StartFile.Best(Write("small.img", small))?.Machine.Id.Should().Be("ibmpc");
+        StartFile.Best(Write("booter.img", new byte[360 * 1024]))?.Machine.Id.Should().Be("ibmpc");
+        byte[] high = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1440"), ".img");
+        StartFile.Best(Write("high.img", high))?.Machine.Id.Should().NotBe("tandy1000");
+        StartFile.Best(Write("dos.td0", TelediskTests.PackedDisk(dos)))?.Machine.Id.Should().Be("tandy1000");
+        byte[] packed = TelediskTests.PackedDisk(high);
+        packed.Length.Should().BeLessThan(737_280);
+        StartFile.Best(Write("high.td0", packed))?.Machine.Id.Should().NotBe("tandy1000");
+    }
+
+    /// <summary>
+    ///  An MSX's tape and cartridge are told from other machines' by how they start.
+    /// </summary>
+    [TestMethod]
+    public void AnMsxFileGoesByItsStart()
+    {
+        byte[] tape = [0x1F, 0xA6, 0xDE, 0xBA, 0xCC, 0x13, 0x7D, 0x74, .. new byte[24]];
+        StartFile.Best(Write("game.cas", tape))?.Machine.Id.Should().Be("msx");
+        StartFile.Best(Write("game.rom", [.. "AB"u8, .. new byte[0x1FFE]]))?.Machine.Id.Should().Be("msx");
+        byte[] second = [.. new byte[0x4000], .. "AB"u8, .. new byte[0x3FFE]];
+        StartFile.Best(Write("second.rom", second))?.Machine.Id.Should().Be("msx");
+        byte[] disk = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dsk");
+        StartFile.Best(Write("dos.dsk", disk))?.Machine.Id.Should().Be("msx");
+        byte[] track = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx-360"), ".dmk");
+        StartFile.Best(Write("dos.dmk", track))?.Machine.Id.Should().Be("msx");
+        LoadScript.For(Machine("msx"), StartKind.Tape, Write("other.cas", tape)).Should().BeNull("the tape doesn't tell");
     }
 
     /// <summary>

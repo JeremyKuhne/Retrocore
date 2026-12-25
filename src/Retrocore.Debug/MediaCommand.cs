@@ -94,7 +94,7 @@ internal static class MediaCommand
                retrocore media order <tape> <name> <place> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
                retrocore media mkdir <image> <directory> [--volume <number>]
-               retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
+               retrocore media new <image> <kind> [name] [--size <K>] [--partitions <sizes>] [--system <disk>] [--overwrite]
                retrocore media new
                retrocore media format <image> [kind] [name] [--system <disk>]
                retrocore media sectors <image> [--volume <number>]
@@ -142,6 +142,7 @@ internal static class MediaCommand
         long? address = null;
         int? size = null;
         string? system = null;
+        string? partitions = null;
         string? format = null;
         bool lossy = false;
         for (int index = 0; index < args.Length; index++)
@@ -186,6 +187,9 @@ internal static class MediaCommand
                     size = kilobytes;
                     index++;
                     break;
+                case "--partitions" when index + 1 < args.Length:
+                    partitions = args[++index];
+                    break;
                 case "--system" when index + 1 < args.Length:
                     system = args[++index];
                     break;
@@ -208,6 +212,12 @@ internal static class MediaCommand
         // and format --system, and only convert the others.
         bool viewing = names is ["view", ..];
         if ((size is not null && names is not ["new", _, _, ..]) || (system is not null && names is not (["new", _, _, ..] or ["format", _, ..])))
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
+        if (partitions is not null && names is not ["new", _, _, ..])
         {
             error.WriteLine(Usage);
             return 2;
@@ -290,9 +300,9 @@ internal static class MediaCommand
                 ListKinds(output);
                 return 0;
             case ["new", string image, string kind] when !all && !json && number is null:
-                return New(image, kind, name: null, size, system, overwrite, output);
+                return New(image, kind, name: null, size, system, partitions, overwrite, output);
             case ["new", string image, string kind, string name] when !all && !json && number is null:
-                return New(image, kind, name, size, system, overwrite, output);
+                return New(image, kind, name, size, system, partitions, overwrite, output);
             case ["format", string image] when !all && !overwrite && !json && number is null:
                 return MediaSectorCommands.Format(image, id: null, name: null, system, output, error);
             case ["format", string image, string kind] when !all && !overwrite && !json && number is null:
@@ -352,11 +362,20 @@ internal static class MediaCommand
         }
     }
 
-    private static int New(string image, string id, string? name, int? size, string? system, bool overwrite, TextWriter output)
+    private static int New(
+        string image,
+        string id,
+        string? name,
+        int? size,
+        string? system,
+        string? partitions,
+        bool overwrite,
+        TextWriter output)
     {
         NewImageKind kind = Kind(id);
         if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
-        NewImageFile.Write(image, kind, name, size, system, overwrite);
+        IReadOnlyList<int?>? sizes = partitions is null ? null : PartitionSize.ReadAll(partitions);
+        NewImageFile.Write(image, kind, name, size, system, overwrite, sizes);
         bool isBlank = NewImage.Unformatted.Contains(kind);
         output.WriteLine(isBlank
             ? $"Made {image}: {kind.System}."

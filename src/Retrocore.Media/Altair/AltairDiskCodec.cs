@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Altair;
 
 /// <summary>
-///  Writes an Altair 8-inch disk as its raw image, <c>DSK</c>, which holds all of it.
+///  Writes an Altair 8-inch disk or Minidisk as its raw image, <c>DSK</c>, which holds all of it.
 /// </summary>
 public sealed class AltairDiskCodec : IImageCodec
 {
@@ -22,7 +22,7 @@ public sealed class AltairDiskCodec : IImageCodec
     /// </summary>
     /// <param name="image">The image's bytes.</param>
     /// <returns>The disk and the codec that writes it back.</returns>
-    /// <exception cref="InvalidDataException">The image is not an Altair 8-inch disk's size.</exception>
+    /// <exception cref="InvalidDataException">The image is no Altair disk's size.</exception>
     public static (AltairDisk Disk, AltairDiskCodec Codec) Load(ReadOnlySpan<byte> image) => (AltairDisk.Load(image), new());
 
     /// <inheritdoc/>

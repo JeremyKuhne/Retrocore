@@ -71,6 +71,12 @@ internal enum TextFamily
     Gemdos,
 
     /// <summary>
+    ///  MSX-DOS: a carriage return and a line feed after each line, and an end mark, <c>$1A</c>, after the last, which is
+    ///  the end of the file. Retrocore does not read its programs' tokens.
+    /// </summary>
+    MsxDos,
+
+    /// <summary>
     ///  The Model 100: a carriage return and a line feed after each line, in a file whose name ends in <c>.DO</c>.
     /// </summary>
     Model100,

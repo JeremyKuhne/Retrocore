@@ -56,6 +56,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
                 ? ["atari", "atari-enhanced", "mydos", "mydos-enhanced"]
                 : ["atari", "mydos"],
             "atarist" => ["atarist", "atarist-360"],
+            "msx" => ["msx", "msx-360"],
+            "ibmpc" => ["msdos", "msdos-180", "msdos-320", "msdos-160"],
+            "tandy1000" => info.FloppySize == FloppySize.Inch35 ? ["msdos-720"] : ["msdos", "msdos-180", "msdos-320", "msdos-160"],
             "bbc" => ["acorn"],
             "coco" => ["rsdos", "os9", "os9-180", "os9-360", "os9-720"],
             "dragon" => ["dragondos", "dragondos-360", "dragondos-720", "os9-180", "os9-360", "os9-720"],
@@ -64,7 +67,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "vic20" or "c64" => ["commodore"],
             "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "cpm-c128-1581"],
             "adam" => ["adam", "cpm-adam"],
-            "altair" => info.FloppySize == FloppySize.Inch525 ? [] : ["cpm-altair"],
+            // North Star's drives take only .nsi images, which none of these are saved as.
+            "altair" when info.Formats.Contains("nsi") => [],
+            "altair" => info.FloppySize == FloppySize.Inch525 ? ["cpm-altair-minidisk"] : ["cpm-altair"],
             "imsai" => ["cpm-8inch"],
             "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],
             "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],

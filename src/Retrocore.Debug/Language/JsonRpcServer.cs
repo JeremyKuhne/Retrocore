@@ -151,7 +151,11 @@ internal sealed class JsonRpcServer(Stream input, Stream output) : ILanguageClie
 #pragma warning restore CA1031
         {
             response.Remove("result");
-            response["error"] = new JsonObject { ["code"] = InternalError, ["message"] = exception.Message };
+            response["error"] = new JsonObject
+            {
+                ["code"] = InternalError,
+                ["message"] = MediaCommand.Message(exception)
+            };
         }
 
         _wire.Write(response);

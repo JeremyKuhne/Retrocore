@@ -74,7 +74,13 @@ internal static partial class MediaActions
         if (codec is SectorImageCodec) { return ("sector", 256, 16, 0, 0); }
         if (codec is BlockImageCodec) { return ("block", 512, 0, 0, 0); }
         if (codec is AdamDataPackCodec) { return ("block", AdamDataPack.BlockSize, 0, 0, 0); }
-        if (codec is AltairDiskCodec) { return ("sector", AltairDisk.SectorBytes, AltairDisk.SectorsPerTrack, 0, 0); }
+        if (codec is AltairDiskCodec)
+        {
+            return AltairDiskLayout.Find(encoded.Length) is { } altair
+                ? ("sector", AltairDisk.SectorBytes, altair.SectorsPerTrack, 0, 0)
+                : null;
+        }
+
         if (codec is NorthStarDiskCodec)
         {
             return ("sector", NorthStarDisk.SectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0);

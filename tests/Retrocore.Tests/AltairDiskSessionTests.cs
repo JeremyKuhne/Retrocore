@@ -215,9 +215,13 @@ public sealed class AltairDiskSessionTests
     private static IReadOnlyList<AltairDiskDrive> Drives(AltairMachine machine) =>
         (machine.Bus.Disk ?? throw new InvalidOperationException("The 88-DCDD is missing.")).Drives;
 
-    // Types lines as a fast typist would, a key each 50 ms, since Altair DOS loses keys that come at once, and
-    // runs until each has had its effect.
-    private static void Enter(AltairMachine machine, params ReadOnlySpan<string> lines)
+    /// <summary>
+    ///  Types lines as a fast typist would, a key each 50 ms, since Altair DOS loses keys that come at once, and runs until
+    ///  each has had its effect.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="lines">The lines.</param>
+    internal static void Enter(AltairMachine machine, params ReadOnlySpan<string> lines)
     {
         foreach (string line in lines)
         {
@@ -231,13 +235,17 @@ public sealed class AltairDiskSessionTests
         }
     }
 
-    // Runs until the screen and the disk have been quiet for a second.
-    private static void Settle(AltairMachine machine)
+    /// <summary>
+    ///  Runs until the screen and the disk have been quiet for a second.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="minutes">The most minutes it may take.</param>
+    internal static void Settle(AltairMachine machine, int minutes = 1)
     {
         string before = Screen(machine);
         for (int quiet = 0, total = 0; quiet < 4; total++)
         {
-            total.Should().BeLessThan(240, "a command should end within a minute");
+            total.Should().BeLessThan(240 * minutes, "a command should end in time");
             machine.Run(AltairTiming.ClockHertz / 4);
             string now = Screen(machine);
             quiet = now == before && machine.Bus.Disk?.IsBusy != true ? quiet + 1 : 0;
@@ -245,12 +253,23 @@ public sealed class AltairDiskSessionTests
         }
     }
 
-    private static void EndsWith(AltairMachine machine, params string[] lines) =>
+    /// <summary>
+    ///  Checks the screen's last lines.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="lines">The lines.</param>
+    internal static void EndsWith(AltairMachine machine, params string[] lines) =>
         Screen(machine).Should().EndWith(string.Join("\n", lines));
 
     private static string Screen(AltairMachine machine) => AltairDiskTests.Screen(machine).TrimEnd();
 
-    private static string Digest(AltairMachine machine, int drive)
+    /// <summary>
+    ///  Gets the SHA-256 of a drive's disk.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="drive">The drive's number.</param>
+    /// <returns>The digest of its image, in hexadecimal.</returns>
+    internal static string Digest(AltairMachine machine, int drive)
     {
         AltairDisk disk = Drives(machine)[drive].Disk ?? throw new InvalidOperationException("The disk is missing.");
         return Convert.ToHexString(SHA256.HashData(disk.ToImage()));

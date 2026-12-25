@@ -21,6 +21,7 @@ using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Macintosh;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80;
@@ -44,6 +45,7 @@ public class VideoSourceFrameTests
         [typeof(AltairTerminal)] = () => new AltairTerminal(new AltairSio(0x10, 1)),
         [typeof(AltoDisplay)] = () => new AltoDisplay(),
         [typeof(Tms9918)] = () => new Tms9918(Tms9918Model.Tms9928A),
+        [typeof(V9938)] = () => new V9938(),
         [typeof(SerialTerminal)] = () => new SerialTerminal(new Acia6850(), cyclesPerFrame: 60),
         [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),
         [typeof(Apple2Video)] = () =>
@@ -64,6 +66,8 @@ public class VideoSourceFrameTests
         [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
         [typeof(MacVideo)] = () =>
             new MacBus(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]).Video,
+        [typeof(Cga)] = () => new Cga(new byte[PcRoms.CharacterSize]),
+        [typeof(Ega)] = () => new Ega(new byte[PcRoms.EgaBiosSize]),
         [typeof(Tandy1000Video)] = () => new Tandy1000Video(new byte[0x1000], extended: true),
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),

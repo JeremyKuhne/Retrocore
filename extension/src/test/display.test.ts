@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "pc-reset", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -877,7 +877,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx ibmpc tandy1000 apple2gs alto-music"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1172,6 +1172,13 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     } });
     assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
     assert.equal(byId.get("display")?.style.aspectRatio, "384/234", "its shape, square dots");
+    assert.deepEqual(size("ibmpc", 1600, 1000, 1), { width: 1408, height: 960, scale: 2 }, "the PC's color displays");
+    // The EGA's monochrome display has 752x382 dots, 2 wide by 3 tall.
+    window.dispatch("message", { data: {
+        machine: "ibmpc", rows: [""], cycles: 1, running: false,
+        video: { width: 752, height: 382, pixelFormat: "rgba", pixels: Buffer.alloc(752 * 382 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("ibmpc", 1600, 1200, 1), { width: 1504, height: 1146, scale: 1 });
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,
@@ -1516,7 +1523,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx ibmpc tandy1000 apple2gs alto-music"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
@@ -1539,6 +1546,92 @@ test("the Adam's keys that type nothing are 128 plus their place in its matrix, 
     const bar = html.slice(html.indexOf('<span class="keys" data-machine="adam">'));
     for (const [code, name] of [[129, "I"], [134, "VI"], [128, "Wild Card"], [135, "Undo"], [224, "Home"], [216, "Lock"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
+    }
+});
+
+test("the MSX types its BIOS's codes, F1 to F10 and STOP, and its key bar has the rest", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "msx", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const key of ["Enter", "a", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "Pause", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
+    }
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [13, 97, 27, 9, 8, 127, 18, 11, 24, 139, 28, 29, 30, 31]);
+    assert.match((byId.get("hint") as Element).textContent, /Pause: STOP/);
+    const joystick = byId.get("msx-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "8", code: "Numpad8" });
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 1, up: true } }]);
+    byId.get("msx-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+
+    const html = webviewHtml("NONCE");
+    const bar = html.slice(html.indexOf('<span class="keys" data-machine="msx">'));
+    for (const [code, name] of [[139, "Stop"], [3, "Break"], [24, "Select"], [12, "Cls"], [129, "F1"], [138, "F10"]] as const) {
+        assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
+    }
+});
+
+test("the IBM PC holds its keys by their scan codes, and Ctrl+Break is its own", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "ibmpc", model: "IBM PC", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const [code, scan] of [["KeyA", "30"], ["Digit0", "11"], ["ArrowUp", "72"], ["Backslash", "43"], ["NumpadAdd", "78"], ["Numpad0", "82"]] as const) {
+        screen.dispatch("keydown", { key: "x", code });
+        screen.dispatch("keyup", { key: "x", code });
+        assert.deepEqual(posted.splice(0), [{ matrix: { key: scan, pressed: true } }, { matrix: { key: scan, pressed: false } }], code);
+    }
+    screen.dispatch("keydown", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
+    assert.deepEqual(posted.splice(0), [{ matrix: { key: "70", pressed: true } }], "Ctrl+Break is Ctrl and Scroll Lock");
+    screen.dispatch("keyup", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
+    posted.splice(0);
+    byId.get("pc-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+
+    const html = webviewHtml("NONCE");
+    const bar = html.slice(html.indexOf('<span class="keys" data-machine="ibmpc">'));
+    for (const [code, name] of [[70, "Scroll Lock"], [59, "F1"], [68, "F10"]] as const) {
+        assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-tap="${code}"[^>]*>${name}<`), name);
+    }
+});
+
+test("the Tandy 1000 holds its keys by their scan codes, and its key bar has the function keys", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "tandy1000", model: "Tandy 1000", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const [code, scan] of [["KeyA", "30"], ["ArrowUp", "41"], ["Backslash", "71"], ["Pause", "84"], ["Numpad0", "82"]] as const) {
+        screen.dispatch("keydown", { key: "x", code });
+        screen.dispatch("keyup", { key: "x", code });
+        assert.deepEqual(posted.splice(0), [{ matrix: { key: scan, pressed: true } }, { matrix: { key: scan, pressed: false } }], code);
+    }
+    screen.dispatch("keydown", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
+    assert.deepEqual(posted.splice(0), [{ matrix: { key: "84", pressed: true } }], "Ctrl+Break is the Tandy's own");
+    screen.dispatch("keyup", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
+    posted.splice(0);
+    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK .*: keypad 7 and 2/);
+    const joystick = byId.get("tandy-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "8", code: "Numpad8" });
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 1, up: true } }]);
+    byId.get("tandy-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+
+    const html = webviewHtml("NONCE");
+    const bar = html.slice(html.indexOf('<span class="keys" data-machine="tandy1000">'));
+    for (const [code, name] of [[84, "Break"], [59, "F1"], [68, "F10"], [89, "F11"], [90, "F12"]] as const) {
+        assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-tap="${code}"[^>]*>${name}<`), name);
     }
 });
 

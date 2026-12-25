@@ -6,6 +6,8 @@
 // each one's launch configuration, the files it runs, and the choices that set it up. Free of the vscode module, so
 // the unit tests load it.
 
+import { statSync } from "node:fs";
+
 /** A value a choice can take: what it is called, a note, and the launch option's value. */
 export interface ChoiceValue {
     label: string;
@@ -1033,7 +1035,131 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+const msxDisk: MachineChoice = {
+    option: "diskController",
+    label: "Disk drives",
+    values: [
+        { label: "None", detail: "Tapes and cartridges", value: false },
+        { label: "Two 3.5-inch drives", detail: "A disk interface with Disk BASIC, which starts MSX-DOS", value: true }
+    ],
+    default: false
+};
+
+const msxSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8910's three tones and noise, and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The IBM PC's memory, display adapter, diskette drives and sound.
+const pcRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most it takes", value: 640 },
+        { label: "256 KB", detail: "The most that later system boards hold", value: 256 },
+        { label: "64 KB", detail: "Enough for Cassette BASIC and the first PC DOS", value: 64 },
+        { label: "128 KB", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 640
+};
+
+const pcAdapter: MachineChoice = {
+    option: "displayAdapter",
+    label: "Display adapter",
+    values: [
+        { label: "CGA", detail: "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output", value: "cga" },
+        { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" }
+    ],
+    default: "cga"
+};
+
+const pcEgaMonitor: MachineChoice = {
+    option: "monitor",
+    label: "EGA's monitor",
+    values: [
+        { label: "Enhanced color", detail: "IBM's 5154, with 350 lines and 64 colors", value: "enhanced" },
+        { label: "Color", detail: "IBM's 5153, with 200 lines and 16 colors", value: "color" },
+        { label: "Monochrome", detail: "IBM's 5151, green", value: "monochrome" }
+    ],
+    default: "enhanced"
+};
+
+const pcEgaMemory: MachineChoice = {
+    option: "egaKilobytes",
+    label: "EGA's memory",
+    values: [
+        { label: "256 KB", value: 256 },
+        { label: "128 KB", value: 128 },
+        { label: "64 KB", detail: "As it shipped: 4 colors at 640x350", value: 64 }
+    ],
+    default: 256
+};
+
+const pcDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "Two", detail: "360K each", value: "auto" },
+        { label: "One", detail: "360K", value: "360" },
+        { label: "None", detail: "It starts Cassette BASIC", value: "none" },
+        { label: "Four", detail: "360K each, two of them outside the machine", value: "360,360,360,360" }
+    ],
+    default: "auto"
+};
+
+const pcSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The speaker, from the timer or a program", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The Tandy 1000's memory, disk drives and sound.
+const tandyRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most either model takes", value: 640 },
+        { label: "384 KB", detail: "As the SX shipped", value: 384 },
+        { label: "256 KB", value: 256 },
+        { label: "128 KB", detail: "As the 1000 shipped; a 1000 then has no DMA chip", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 640
+};
+
+const tandyDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Disk drives",
+    values: [
+        { label: "Two, for the disks", detail: "5.25-inch 360K drives, or a 3.5-inch 720K one for a disk of 80 tracks", value: "auto" },
+        { label: "5.25-inch and 3.5-inch", detail: "A is a 360K drive and B a 720K one", value: "360,720" },
+        { label: "Two 3.5-inch", detail: "720K each", value: "720,720" },
+        { label: "One 5.25-inch", detail: "360K, as the 1000 shipped", value: "360" }
+    ],
+    default: "auto"
+};
+
+const tandySound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The sound chip's three tones and noise, and the timer's", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The TI-99/4A's and 99/4QI's video standard, which the MSX has too, and theirs and the 99/4's choices: the expansion box with its 32K memory
 // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
 const ti99Video: MachineChoice = {
     option: "video",
@@ -2102,9 +2228,10 @@ export const machines: readonly Machine[] = [
     {
         id: "altair",
         label: "MITS Altair 8800",
-        detail: "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or North Star 5.25-inch disks and 64 KB",
+        detail: "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or 88-MDS or North Star 5.25-inch disks and 64 KB",
         configuration: { machine: "altair" },
-        // A disk boots through DBL, or an .nsi through North Star's PROM, which a launch with disks fits.
+        // A disk boots through DBL, a Minidisk through MDBL or an .nsi through North Star's PROM, which a launch with disks
+        // fits.
         diskFormats: ["dsk", "nsi"],
         // A tape alone loads through MBL, which a launch with one fits.
         tapeFormats: ["tap"],
@@ -2149,6 +2276,7 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "None", value: false },
                     { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true },
+                    { label: "88-MDS Minidisk", detail: "Four 5.25-inch drives, with MDBL at $FF00 to boot drive 0", value: "minidisk" },
                     {
                         label: "North Star MDS-A",
                         detail: "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump",
@@ -2162,8 +2290,11 @@ export const machines: readonly Machine[] = [
                 label: "Starts at",
                 values: [
                     { label: "Automatic", detail: "The disk controller's PROM, MBL with a tape alone, or empty RAM", value: "auto" },
-                    { label: "DBL", detail: "MITS's disk boot loader, at $FF00", value: "dbl" },
-                    { label: "MBL", detail: "MITS's tape loader, at $FE00, with the switches set for the 88-ACR", value: "mbl" }
+                    { label: "DBL", detail: "MITS's 8-inch disk boot loader, at $FF00", value: "dbl" },
+                    { label: "DBL 3.3", detail: "DBL's early version, at $FF00, which does not wait for a disk in drive 0", value: "dbl33" },
+                    { label: "MDBL", detail: "MITS's Minidisk boot loader, at $FF00", value: "mdbl" },
+                    { label: "MBL", detail: "MITS's tape loader, at $FE00, with the switches set for the 88-ACR", value: "mbl" },
+                    { label: "HDBL's monitor", detail: "The Turnkey Module's monitor in hexadecimal, at $FD00: M shows memory and J runs it", value: "hdbl" }
                 ],
                 default: "auto"
             },
@@ -2555,6 +2686,57 @@ export const machines: readonly Machine[] = [
         dos: false,
         programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
+    },
+    // The MSX: MAME's svi728 set, or without it the SDK's build. Its tapes load at BASIC's prompt.
+    {
+        id: "msx",
+        label: "Spectravideo SVI-728 (MSX)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
+        configuration: { machine: "msx" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [ti99Video, msxDisk, ...printing, msxSound]
+    },
+    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
+    {
+        id: "ibmpc",
+        label: "IBM PC",
+        detail: "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
+        configuration: { machine: "ibmpc" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, pcSound]
+    },
+    // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
+    {
+        id: "tandy1000",
+        label: "Tandy 1000",
+        detail: "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
+        configuration: { machine: "tandy1000" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+    },
+    {
+        id: "tandy1000sx",
+        label: "Tandy 1000 SX",
+        detail: "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
+        configuration: { machine: "tandy1000", model: "1000sx" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [tandyRam, tandyDrives, ...printing, tandySound]
     }
 ];
 
@@ -2584,6 +2766,9 @@ const models: Record<string, Record<string, string>> = {
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
+    msx: { svi728: "" },
+    ibmpc: { "5150": "" },
+    tandy1000: { "1000": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     alto: { alto2: "" },
@@ -2650,6 +2835,29 @@ export function startsWithNorthStarDisk(configuration: Record<string, unknown>):
     if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
     return typeof first === "string" && first.toLowerCase().endsWith(".nsi");
+}
+
+/** The Altair's disk controller that takes Minidisks. */
+export const minidiskController = "minidisk";
+
+/**
+ * The disk controller an Altair launch's first disk is for, which the debug host then fits: North Star's for an .nsi, and
+ * otherwise MITS's 88-DCDD, or the 88-MDS for a Minidisk, whose image is smaller. Undefined with no disk, or none that is
+ * there, as when a variable names it.
+ */
+export function altairDiskController(configuration: Record<string, unknown>): true | typeof minidiskController | typeof northStarController | undefined {
+    if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return undefined;
+    if (startsWithNorthStarDisk(configuration)) return northStarController;
+    for (const disk of configuration.disks) {
+        if (typeof disk !== "string") continue;
+        try {
+            return [76_720, 76_800].includes(statSync(disk).size) ? minidiskController : true;
+        } catch {
+            // The launch refuses it; another disk can still say.
+        }
+    }
+
+    return undefined;
 }
 
 // The TI-99/4A's disk controller that takes hard disks.
@@ -2754,7 +2962,7 @@ export function shownChoices(choices: MachineChoice[], configuration: Record<str
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's North Star disk is North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I. A TI-99/4A's `basic` for TI Extended BASIC
  * brings that cartridge too, but the program's file says so and isn't read here.
  */
@@ -2763,7 +2971,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
-    if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
+    const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
+    if (altair !== undefined) return altair;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
     if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;

@@ -185,7 +185,7 @@ internal static class DisassemblyExporter
                         native.Append(text[position..end]);
                     }
                     else if (symbols.TryGetValue(target, out string? name)
-                        && (!codes.HasOpcodePatterns || AssemblyCompiler.PreservesPatternSymbol(name.AsMemory())))
+                        && (!codes.HasOpcodePatterns || AssemblyCompiler.PreservesPatternSymbol(codes, name.AsMemory())))
                     {
                         substituted = true;
                         if (matcher.IsLiteral(codes, instruction.Encoding.Mnemonic, name) || matcher.IsPatternName(name))

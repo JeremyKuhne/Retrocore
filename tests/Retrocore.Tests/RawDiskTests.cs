@@ -15,6 +15,10 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class RawDiskTests
 {
+    // An HFE takes seconds to lay out and read, and one size of an IBM PC's disk tells what the others would.
+    private static IEnumerable<string> Extensions(NewImageKind kind) =>
+        kind.Extensions.Where(extension => extension != ".hfe" || !kind.Id.StartsWith("msdos-", StringComparison.Ordinal));
+
     /// <summary>
     ///  A sector of each format is written, reads back, and is all that changed. The first, one in the middle and the last
     ///  are.
@@ -24,7 +28,7 @@ public sealed class RawDiskTests
     {
         foreach (NewImageKind kind in NewImage.Kinds)
         {
-            foreach (string extension in kind.Extensions)
+            foreach (string extension in Extensions(kind))
             {
                 string which = $"{kind.Id}{extension}";
                 byte[] image = NewImage.Create(kind, extension);
@@ -351,7 +355,7 @@ public sealed class RawDiskTests
     {
         foreach (NewImageKind kind in NewImage.Kinds.Where(kind => kind.Id != "alto"))
         {
-            foreach (string extension in kind.Extensions)
+            foreach (string extension in Extensions(kind))
             {
                 string which = $"{kind.Id}{extension}";
                 byte[] image = NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK");

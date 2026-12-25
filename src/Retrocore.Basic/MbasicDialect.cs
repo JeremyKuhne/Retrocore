@@ -50,12 +50,10 @@ internal class MbasicDialect : BasicDialect
     private const byte GosubToken = 0x8D;
     private const byte RemTokenByte = 0x8F;
     private const byte PrintToken = 0x91;
-    private const byte ElseToken = 0xA2;
     private const byte WhileToken = 0xB4;
     private const byte PlusToken = 0xF2;
     private const byte UsrToken = 0xD2;
     private const byte FnToken = 0xD3;
-    private const byte ApostropheToken = 0xDB;
     private const byte FirstOperator = 0xEF;
 
     // The words by token from $80; an empty string is a token BASIC-80 5.21 does not use.
@@ -136,13 +134,13 @@ internal class MbasicDialect : BasicDialect
     // SPCTAB: the characters that are operators.
     private static readonly (char Character, byte Token)[] s_operators =
     [
-        ('+', 0xF2), ('-', 0xF3), ('*', 0xF4), ('/', 0xF5), ('^', 0xF6), ('\\', 0xFD), ('\'', ApostropheToken),
+        ('+', 0xF2), ('-', 0xF3), ('*', 0xF4), ('/', 0xF5), ('^', 0xF6), ('\\', 0xFD), ('\'', 0xDB),
         ('>', 0xEF), ('=', 0xF0), ('<', 0xF1)
     ];
 
     // LINRES: the words a line number follows.
     private static readonly byte[] s_lineWords =
-        [0x8C, 0xAB, 0xAC, 0xAA, 0xA7, 0xA9, 0xD6, ElseToken, 0x8A, 0x93, 0x9F, GotoToken, 0x8E, 0xCF, GosubToken];
+        [0x8C, 0xAB, 0xAC, 0xAA, 0xA7, 0xA9, 0xD6, 0xA2, 0x8A, 0x93, 0x9F, GotoToken, 0x8E, 0xCF, GosubToken];
 
     /// <summary>
     ///  Creates the dialect, or one that crunches and lists as it does.
@@ -165,6 +163,48 @@ internal class MbasicDialect : BasicDialect
     ///  Gets the words a line number follows.
     /// </summary>
     private protected virtual ReadOnlySpan<byte> LineWords => s_lineWords;
+
+    /// <summary>
+    ///  Gets the characters that are operators, and their tokens.
+    /// </summary>
+    private protected virtual ReadOnlySpan<(char Character, byte Token)> Operators => s_operators;
+
+    /// <summary>
+    ///  Gets the token of <c>ELSE</c>, which is stored after a colon.
+    /// </summary>
+    private protected virtual byte ElseToken => 0xA2;
+
+    /// <summary>
+    ///  Gets the token of an apostrophe, which is stored after a colon and <c>REM</c>'s.
+    /// </summary>
+    private protected virtual byte ApostropheToken => 0xDB;
+
+    /// <summary>
+    ///  Gets whether numbers are decimal, in the format of <see cref="Model100Numbers"/>, and arithmetic keeps an integer
+    ///  one.
+    /// </summary>
+    private protected virtual bool DecimalNumbers => false;
+
+    /// <summary>
+    ///  Gets whether a line number ends before a digit that would make it too large, where another starts.
+    /// </summary>
+    private protected virtual bool SplitsLineNumbers => false;
+
+    /// <summary>
+    ///  Gets whether a floating point zero's other bytes are zeros too. The Altair's FIN leaves what was there before.
+    /// </summary>
+    private protected virtual bool ClearsZeros => Basic80;
+
+    /// <summary>
+    ///  Gets whether a character of code 1 and the one after it are one graphic character, which outside strings, remarks
+    ///  and DATA is left out.
+    /// </summary>
+    private protected virtual bool GraphicCharacters => false;
+
+    /// <summary>
+    ///  Gets the type each letter's variables have after CLEAR, as <c>DEFTBL</c> has it: a value's size.
+    /// </summary>
+    private protected virtual byte DefaultType => 4;
 
     /// <summary>
     ///  Gets whether a line number is read after RUN only right after it, so not after a file's name.
@@ -253,7 +293,7 @@ internal class MbasicDialect : BasicDialect
     internal override bool ListingSpaces => false;
 
     /// <inheritdoc/>
-    internal override bool IsRemark(byte token) => token is RemTokenByte or ApostropheToken;
+    internal override bool IsRemark(byte token) => token == RemTokenByte || token == ApostropheToken;
 
     /// <inheritdoc/>
     internal override string AfterLineNumber(string line, int index) => line[index..].TrimStart(' ');
@@ -372,7 +412,7 @@ internal class MbasicDialect : BasicDialect
             }
 
             builder.Append(word);
-            if (value == WhileToken && index + 1 < line.Length && line[index + 1] == PlusToken) { index++; }
+            if (Basic80 && value == WhileToken && index + 1 < line.Length && line[index + 1] == PlusToken) { index++; }
             if (value == DataTokenByte) { data = true; }
             if (value == RemTokenByte) { remark = true; }
         }
@@ -421,33 +461,35 @@ internal class MbasicDialect : BasicDialect
     /// </summary>
     /// <param name="line">The crunched text.</param>
     /// <param name="index">The constant's type byte; on return, the byte after the constant.</param>
-    /// <param name="value">
-    ///  The constant's value: an &amp;H or &amp;O constant is a signed integer, as MBASIC reads it.
+    /// <param name="result">
+    ///  The constant's value and type: an &amp;H or &amp;O constant is a signed integer, as MBASIC reads it.
     /// </param>
-    /// <param name="isDouble">Whether it is a double-precision constant.</param>
     /// <returns>
     ///  Whether a constant is there and has a value: not for a line pointer, which only memory can turn back into a
     ///  number, or a constant cut short.
     /// </returns>
-    internal static bool TryReadConstant(ReadOnlySpan<byte> line, ref int index, out double value, out bool isDouble)
+    internal bool TryReadConstant(ReadOnlySpan<byte> line, ref int index, out BasicResult result)
     {
-        value = 0;
-        isDouble = false;
+        result = default;
         if (index >= line.Length) { return false; }
         byte type = line[index];
         int length = type == LinePointer ? -1 : ConstantLength(type);
         if (length < 0 || index + length >= line.Length) { return false; }
         ReadOnlySpan<byte> bytes = line.Slice(index + 1, length);
         index += length + 1;
-        isDouble = type == DoubleConstant;
-        value = type switch
+        double value = type switch
         {
             >= FirstDigit and <= FirstDigit + 9 => type - FirstDigit,
             ByteConstant => bytes[0],
             LineConstant => bytes[0] | (bytes[1] << 8),
             OctalConstant or HexConstant or IntegerConstant => (short)(bytes[0] | (bytes[1] << 8)),
-            _ => BasicNumbers.ReadFloat(bytes, exponentFirst: false)
+            _ => DecimalNumbers ? Model100Numbers.Read(bytes) : BasicNumbers.ReadFloat(bytes, exponentFirst: false)
         };
+
+        result = new(
+            new(value),
+            Double: type == DoubleConstant,
+            Integer: DecimalNumbers && type is not (LineConstant or SingleConstant or DoubleConstant));
 
         return true;
     }
@@ -483,16 +525,23 @@ internal class MbasicDialect : BasicDialect
         };
     }
 
-    // A single as LIST writes it, in six digits, or when that does not crunch back to its bytes, in others that do: LIST
-    // writes 1234567 as 1.23457E+06.
-    private string Single(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    ///  Writes a single as LIST does, or when that does not crunch back to its bytes, in other digits that do.
+    /// </summary>
+    /// <param name="bytes">Its bytes.</param>
+    /// <returns>The number.</returns>
+    private protected virtual string Single(ReadOnlySpan<byte> bytes)
     {
         string listed = Typed(Sign(bytes) + MbasicSingle.Read(bytes).Format(basic80: Basic80), '!', isDouble: false);
         return IsZero(bytes) || CrunchesTo(listed, SingleConstant, bytes) ? listed : Constant(bytes, SingleConstant) ?? listed;
     }
 
-    // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in others that do.
-    private string Double(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    ///  Writes a double as LIST does, or when that does not crunch back to its bytes, in other digits that do.
+    /// </summary>
+    /// <param name="bytes">Its bytes.</param>
+    /// <returns>The number.</returns>
+    private protected virtual string Double(ReadOnlySpan<byte> bytes)
     {
         string listed = Typed(Sign(bytes) + MbasicDouble.Read(bytes).Format(basic80: Basic80), '#', isDouble: true);
         return IsZero(bytes) || CrunchesTo(listed, DoubleConstant, bytes) ? listed : Constant(bytes, DoubleConstant) ?? listed;
@@ -658,8 +707,14 @@ internal class MbasicDialect : BasicDialect
             ? numerator < denominator * BigInteger.Pow(10, exponent)
             : numerator * BigInteger.Pow(10, -exponent) < denominator;
 
-    // A single or double as LIST writes it: its type character unless a point (for a single) or exponent says it.
-    private static string Typed(string number, char indicator, bool isDouble)
+    /// <summary>
+    ///  Gives a number as LIST writes it its type character, unless a point (for a single) or exponent says its type.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    /// <param name="indicator">The type character.</param>
+    /// <param name="isDouble">Whether it is a double.</param>
+    /// <returns>The number.</returns>
+    private protected static string Typed(string number, char indicator, bool isDouble)
     {
         bool exponent = number.Contains('E', StringComparison.Ordinal) || number.Contains('D', StringComparison.Ordinal);
         bool said = exponent || (!isDouble && number.Contains('.', StringComparison.Ordinal));
@@ -689,7 +744,7 @@ internal class MbasicDialect : BasicDialect
                 continue;
             }
 
-            if (value is RemTokenByte or ApostropheToken) { remark = true; }
+            if (IsRemark(value)) { remark = true; }
             else if (value == DataTokenByte) { data = true; }
             else { index += Following(value); }
         }
@@ -721,7 +776,7 @@ internal class MbasicDialect : BasicDialect
                 continue;
             }
 
-            if (value is RemTokenByte or ApostropheToken) { remark = true; }
+            if (IsRemark(value)) { remark = true; }
             else if (value == DataTokenByte) { data = true; }
             else if (value == LinePointer && index + 2 < result.Length)
             {
@@ -748,7 +803,7 @@ internal class MbasicDialect : BasicDialect
     internal override void Clear(IBasicMemory memory)
     {
         base.Clear(memory);
-        for (int letter = 0; letter < 26; letter++) { memory.Write(DefaultTypes + letter, 4); }
+        for (int letter = 0; letter < 26; letter++) { memory.Write(DefaultTypes + letter, DefaultType); }
         memory.Write(ErrorFlag, 0);
         BasicProgram.WriteWord(memory, ErrorLine, 0);
     }
@@ -757,7 +812,7 @@ internal class MbasicDialect : BasicDialect
     {
         try
         {
-            return Tokenize(text).AsSpan().SequenceEqual(Basic80 ? line : ZerosCleared(line));
+            return Tokenize(text).AsSpan().SequenceEqual(ClearsZeros ? line : ZerosCleared(line));
         }
         catch (FormatException)
         {
@@ -767,7 +822,7 @@ internal class MbasicDialect : BasicDialect
 
     // A line with the mantissas of its floating point zeros cleared. The Altair's FIN leaves what was there before, as 0#
     // often has 10's.
-    private static byte[] ZerosCleared(ReadOnlySpan<byte> line)
+    private byte[] ZerosCleared(ReadOnlySpan<byte> line)
     {
         byte[] cleared = line.ToArray();
         bool quoted = false, data = false;
@@ -782,7 +837,7 @@ internal class MbasicDialect : BasicDialect
                 continue;
             }
 
-            if (value is RemTokenByte or ApostropheToken) { break; }
+            if (IsRemark(value)) { break; }
             if (value == DataTokenByte)
             {
                 data = true;
@@ -883,6 +938,7 @@ internal class MbasicDialect : BasicDialect
                         }
                     }
 
+                    CopyOperand(line, ref end, token, output);
                     x = end;
                     continue;
                 }
@@ -917,7 +973,7 @@ internal class MbasicDialect : BasicDialect
                 else
                 {
                     int at = x;
-                    byte[] constant = MbasicNumbers.Crunch(line, ref x, Basic80);
+                    byte[] constant = CrunchNumber(line, ref x);
                     foreach (byte value in constant) { output.Add(value, at); }
                 }
 
@@ -942,20 +998,17 @@ internal class MbasicDialect : BasicDialect
                 continue;
             }
 
-            if (unit == '&')
+            int start = x;
+            if (unit == '&' && CrunchRadix(line, ref x) is { } based)
             {
-                int at = x;
-                int next = x + 1;
-                while (At(line, next) == ' ') { next++; }
+                if (numbers < 0) { numbers = 0; }
+                foreach (byte value in based) { output.Add(value, start); }
+                continue;
+            }
 
-                // The Altair's BASICs take the H, the O and the digits only in capitals.
-                int radix = Basic80 ? Fold(At(line, next)) : At(line, next);
-                bool hex = radix == 'H';
-                x = hex ? next + 1 : x + (radix == 'O' ? next - x + 1 : 1);
-                int value = MbasicNumbers.Radix(line, ref x, hex ? 16 : 8, Basic80);
-                output.Add(hex ? HexConstant : OctalConstant, at);
-                output.Add(value & 0xFF, at);
-                output.Add((value >> 8) & 0xFF, at);
+            if (GraphicCharacters && unit == 1)
+            {
+                x = Math.Min(x + 2, line.Length);
                 continue;
             }
 
@@ -964,10 +1017,59 @@ internal class MbasicDialect : BasicDialect
             if (numbers < 0) { numbers = 0; }
             Stuff(unit, x, output, ref data, ref numbers);
             x++;
+            if (CopyOperand(line, ref x, unit, output)) { numbers = 0; }
         }
 
         return output;
     }
+
+    /// <summary>
+    ///  Crunches the number at an index, moving the index past it.
+    /// </summary>
+    /// <param name="line">The line's characters.</param>
+    /// <param name="x">The number's start; on return, its end.</param>
+    /// <returns>The constant's bytes.</returns>
+    /// <exception cref="FormatException">The number is too large.</exception>
+    private protected virtual byte[] CrunchNumber(int[] line, ref int x) => MbasicNumbers.Crunch(line, ref x, Basic80);
+
+    /// <summary>
+    ///  Crunches the octal or hexadecimal constant at an ampersand, moving the index past it.
+    /// </summary>
+    /// <param name="line">The line's characters.</param>
+    /// <param name="x">The ampersand's index; on return, the constant's end.</param>
+    /// <returns>The constant's bytes, or null when the ampersand starts none and is kept as it is.</returns>
+    /// <exception cref="FormatException">The number is too large.</exception>
+    private protected virtual byte[]? CrunchRadix(int[] line, ref int x)
+    {
+        int next = x + 1;
+        while (At(line, next) == ' ') { next++; }
+
+        // The Altair's BASICs take the H, the O and the digits only in capitals.
+        int radix = Basic80 ? Fold(At(line, next)) : At(line, next);
+        bool hex = radix == 'H';
+        x = hex ? next + 1 : x + (radix == 'O' ? next - x + 1 : 1);
+        int value = MbasicNumbers.Radix(line, ref x, hex ? 16 : 8, Basic80);
+        return RadixConstant(hex, value);
+    }
+
+    /// <summary>
+    ///  Gives an octal or hexadecimal constant's bytes.
+    /// </summary>
+    /// <param name="hex">Whether it is hexadecimal.</param>
+    /// <param name="value">Its value.</param>
+    /// <returns>The bytes.</returns>
+    private protected static byte[] RadixConstant(bool hex, int value) =>
+        [hex ? HexConstant : OctalConstant, (byte)value, (byte)(value >> 8)];
+
+    /// <summary>
+    ///  Copies what follows a word that takes its operand as typed, as MSX BASIC's <c>CALL</c> does.
+    /// </summary>
+    /// <param name="line">The line's characters.</param>
+    /// <param name="x">The index after the word; on return, after what was copied.</param>
+    /// <param name="token">The word's token, or a character that stands for one.</param>
+    /// <param name="output">The crunched line.</param>
+    /// <returns>Whether the word is one of those.</returns>
+    private protected virtual bool CopyOperand(int[] line, ref int x, int token, CrunchOutput output) => false;
 
     // STUFFH: stores a byte, a colon ending a DATA statement and a DATA token starting one.
     private static void Stuff(int value, int at, CrunchOutput output, ref bool data, ref int numbers)
@@ -993,7 +1095,7 @@ internal class MbasicDialect : BasicDialect
         Stuff(token, at, output, ref data, ref numbers);
 
         // WHILE's condition starts with a plus, so a number after it is not read as a line number's.
-        if (token == WhileToken) { output.Add(PlusToken, at); }
+        if (Basic80 && token == WhileToken) { output.Add(PlusToken, at); }
     }
 
     private static bool DigitFollows(int[] line, int x)
@@ -1002,9 +1104,9 @@ internal class MbasicDialect : BasicDialect
         return At(line, x) is >= '0' and <= '9';
     }
 
-    private static byte? Operator(int unit)
+    private byte? Operator(int unit)
     {
-        foreach ((char character, byte token) in s_operators)
+        foreach ((char character, byte token) in Operators)
         {
             if (character == unit) { return token; }
         }
@@ -1060,7 +1162,7 @@ internal class MbasicDialect : BasicDialect
     }
 
     // LINGET: a line number's digits, spaces between them skipped, leaving x after the last digit.
-    private static int LineNumber(int[] line, ref int x)
+    private int LineNumber(int[] line, ref int x)
     {
         int value = 0;
         int end = x;
@@ -1069,6 +1171,7 @@ internal class MbasicDialect : BasicDialect
             int unit = At(line, x);
             if (unit is >= '0' and <= '9')
             {
+                if (SplitsLineNumbers && value > 6552) { break; }
                 value = (value * 10) + (unit - '0');
                 if (value > 65529) { throw new FormatException("?Syntax error: a line number is at most 65529."); }
                 x++;

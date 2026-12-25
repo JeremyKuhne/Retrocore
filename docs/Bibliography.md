@@ -71,6 +71,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SOFTCARD80 | SoftCard: A Peripheral for the Apple II, with CP/M and Microsoft BASIC on diskette, Volume I | 1980 | Microsoft Consumer Products | <https://mirrors.apple2.org.za/ftp.apple.asimov.net/documentation/hardware/processors/> |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
+| MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
+| MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -128,6 +130,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 | DBL41 | Altair Disk Boot Loader, version 4.1 (`DBL.PRN`), disassembled by Martin Eberhard from an EPROM on a MITS turnkey board | 2012 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
 | MBLGH | MBL, Multi Boot Loader for the Altair 8800 (`MBL.PRN`), disassembled by Geoff Harrison from a dump that Grant Stockly provided | | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MDBL14 | Minidisk Boot Loader for the Altair 88-MDS (`MDBL.PRN`), disassembled by Martin Eberhard | 2014 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| DBL17 | Altair Disk Boot Loader, version 3.3 (`DBL33.PRN`), disassembled by Mike Douglas | 2017 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| HDTBL13 | Altair 88-HDSK Datakeeper Hard Disk Boot Loader (`HDBL.PRN`), disassembled by Martin Eberhard | 2013 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MDS77 | Altair 88-MDS Minidisk Documentation (Preliminary) | July 1977 | MITS | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-MITS/30-Disk%20Storage%20Devices/22-88-MDS%20-%20680-MDS%20Minidisk%20System/> |
 
 ## How the Apple Pascal documents were checked
 
@@ -316,3 +322,13 @@ where the check found that the document gives that name for that thing:
   `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
   descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
   `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.
+
+## How the MSX documents were checked
+
+- **MSXTDB:** the listing of the work area and the hooks and the BIOS's entries, in the archive's text, which was read
+  from a scan: letters and digits it mistook (`RGOSAV` for `RG0SAV`) were settled by MSX2TH and the ROM. The addresses of
+  the names cited for the work area were compared with the listing's by a script, and agree.
+- **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
+  the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
+  ROM lacks and which aren't cited.

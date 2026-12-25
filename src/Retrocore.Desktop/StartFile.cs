@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
@@ -210,8 +211,15 @@ internal static class StartFile
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
                 return "atari800xl";
+            case "cas" when MsxTapeFiles.IsTape(image):
+                return "msx";
             case "cas":
                 return image.AsSpan().StartsWith("FUJI"u8) ? "atari800xl" : null;
+            case "rom" when image.AsSpan().StartsWith("AB"u8)
+                || (image.Length > 0x4000 && image.AsSpan(0x4000).StartsWith("AB"u8)):
+                // The two bytes the MSX's BIOS looks for at $4000 and $8000: a cartridge that starts at $0000 or $4000
+                // may have them 16K in.
+                return "msx";
             case "ssd" or "dsd" or "uef":
                 return "bbcb";
             case "ccc":
@@ -237,7 +245,8 @@ internal static class StartFile
         }
 
         // The sector images many makers' machines share, by the file system on them.
-        string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
+        IMediaVolume? volume = Volumes(extension, image).FirstOrDefault();
+        string system = volume?.FileSystem ?? "";
         return system switch
         {
             "ProDOS" when StartsGsOs(extension, image) || Captured(extension, image) >= 400 * 1024 => "apple2gs",
@@ -251,13 +260,26 @@ internal static class StartFile
             "HFS" when Captured(extension, image) is 709_632 or 737_280 or > 1_000_000 => "macsefdhd",
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
+
+            // An IBM PC's drives read disks up to 360K and a Tandy 1000's up to 720K. A Teledisk image's own length does
+            // not say, as it can be packed.
+            "FAT12" when extension is "img" or "ima" or "td0" && volume?.Space is { } space =>
+                (space.Total * space.UnitBytes) switch
+                {
+                    <= 368_640 => "ibmpc",
+                    <= 737_280 => "tandy1000",
+                    _ => null
+                },
+            "MSX-DOS" => "msx",
+
+            // One whose boot sector is its own, as a game's can be: other machines' such images have other names.
+            "FAT12" when extension == "dsk" => "msx",
             "RS-DOS" => "coco2",
 
             // Level Two needs a Color Computer 3, which runs Level One too.
             "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
-            // Not "CP/M (Altair Minidisk)" too: the Altair's drives take only 8-inch disks.
-            "CP/M (Altair)" => "altair",
+            "CP/M (Altair)" or "CP/M (Altair Minidisk)" => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Adam)" => "adam",
             "CP/M (C128)" => "c128",
@@ -280,8 +302,11 @@ internal static class StartFile
             {
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
                 ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) or ("nib", NibImage.Length) => "apple2-iie-enhanced",
-                ("dsk", 337_568 or 337_664) => "altair",
+                ("dsk", 337_568 or 337_664 or 76_720 or 76_800) => "altair",
                 ("dsk", 256_256) => "imsai",
+
+                // MS-DOS 1's disks say nothing of themselves, and a game's may not either.
+                ("img" or "ima", 163_840 or 184_320 or 327_680 or 368_640) => "ibmpc",
                 _ => null,
             },
         };

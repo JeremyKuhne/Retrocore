@@ -6,6 +6,12 @@ loader (MBL, `$FE00`), 256 bytes each, which assemble byte-identically to the PR
 in capitals or in other words. Documents cited: DBL41, Martin Eberhard's disassembly of DBL, and MBLGH, Geoff
 Harrison's of MBL.
 
+`Mdbl.asm`, `Dbl33.asm` and `Hdbl.asm` were written in the style the same day: the Minidisk boot loader (MDBL, `$FF00`),
+an early DBL taken to be 3.3 (`$FF00`), and the hard disk boot loader and monitor (HDBL, `$FC00`, 512 bytes). They
+assemble to the PROMs' bytes (SHA-256 `544CB8F3...5A1C21`, `A0A12599...632717` and `98D92233...95672C`). Documents
+cited: MDBL14 and HDTBL13, Martin Eberhard's disassemblies, DBL17, Mike Douglas's, and MDS77, MITS's 88-MDS manual,
+which lists MDBL in octal.
+
 ## Decisions
 
 - D1. One file each. Each PROM is short, and a launch may take its source from a folder with only one of them
@@ -27,12 +33,21 @@ Harrison's of MBL.
   routine it builds, but unused.
 - D8. What MBL's `$04` to port `$27` does is not known, nor for certain what the port is. The comments say what is
   likely, and that it isn't known.
+- D9. MDBL and DBL 3.3 are DBL's relatives, and files of their own, as in D1. The ports they share with it have its
+  names. Their routines, buffers and constants have names of their own, by what each does.
+- D10. HDBL's two PROMs call each other, so they are one source. MITS's file leaves out the 28 bytes from `$FCE4`, after
+  the loader, which are 0 here.
+- D11. Each source's comment names the disassembly's names it leaves out: those of ports, bits and errors that the code
+  doesn't use, and those worked out in place.
+- D12. DBL 3.3's version is not certain: Mike Douglas's disassembly takes it from the version of the cassettes it loads.
 
 ## Checks
 
 - `AltairDiskTests.PromSourcesMatchThePromDigests` pins the digests, `PromSourcesMatchTheDumps` compares with the dumps
   when they are there, and `ListingNamesKeepTheirValues` checks that each name reaches its listing's value.
 - `DblsLoaderMapsToItsSourceInRam` checks the loader's lines in the debugger, `ATapeLoadsThroughMbl` loads a tape, and
-  `BootsThroughDbl` boots four disks when their images are there.
+  `AltairDiskSessionTests` boots eleven disks when their images are there.
+- `AltairPromSourceTests` does the first of these for MDBL, DBL 3.3 and HDBL, and runs HDBL's monitor.
+  `AltairMinidiskTests` boots Minidisks through MDBL.
 - The editor's lint is clean (`AltairDocumentationIsCleanInTheEditor`, `EveryRepositorySourceIsCleanInTheEditor`), and
   the code uses the current names (`ConvertedSourcesUseCurrentNames`).

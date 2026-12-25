@@ -92,6 +92,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case Apple3DebugTarget apple when !tape: apple.FastDisk = fast; break;
             case Trs80Model2DebugTarget trs when !tape: trs.FastDisk = fast; break;
             case KayproDebugTarget kaypro when !tape: kaypro.FastDisk = fast; break;
+            case PcDebugTarget pc when !tape: pc.FastDisk = fast; break;
+            case Tandy1000DebugTarget tandy when !tape: tandy.FastDisk = fast; break;
             case Apple1DebugTarget apple when tape: apple.FastCassette = fast; break;
             case CocoDebugTarget coco when tape: coco.FastCassette = fast; break;
             case PetDebugTarget pet when tape: pet.FastCassette = fast; break;
@@ -103,6 +105,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case BbcDebugTarget bbc when tape: bbc.FastCassette = fast; break;
             case AtariDebugTarget atari when tape: atari.FastCassette = fast; break;
             case Trs80Model100DebugTarget trs when tape: trs.FastCassette = fast; break;
+            case MsxDebugTarget msx when tape: msx.FastCassette = fast; break;
         }
     }
 

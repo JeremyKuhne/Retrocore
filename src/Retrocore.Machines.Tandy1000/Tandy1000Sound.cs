@@ -15,9 +15,10 @@ namespace Retrocore.Machines.Tandy1000;
 ///   From sheet 7 of the schematics in the <i>Tandy 1000 SX Technical Reference Manual</i>. Port <c>61h</c>'s bits 5
 ///   and 6 address both halves of a 14529 analog switch. The audio jack gets the timer's wave, nothing, the expansion
 ///   bus's audio line, or the sound generator. The internal speaker gets the sound generator for all but the third,
-///   when it too gets the bus's line; bit 4 turns it off. The timer's wave always enters the generator, so the speaker
-///   has PC beeps wherever it has the generator. On the first Tandy 1000 the speaker is wired straight to the generator
-///   (its <i>Service Manual</i>, "Sound Function"), so neither the switch nor bit 4 reaches it.
+///   when it too gets the bus's line; bit 4 turns it off. The timer's wave enters the generator too, while port
+///   <c>61h</c> bit 1 lets it out, so the speaker has PC beeps wherever it has the generator. On the first Tandy 1000
+///   the speaker is wired straight to the generator (its <i>Service Manual</i>, "Sound Function"), so neither the
+///   switch nor bit 4 reaches it.
 ///  </para>
 ///  <para>
 ///   <see cref="Level"/> is what a listener has: the speaker, or the jack's amplifier once a program has turned the

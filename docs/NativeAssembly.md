@@ -1,11 +1,11 @@
 # Native assembly language reference
 
 The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
-8080, 8085, 68000 and TMS 9900 sources, and the TI-99/4A's GPL byte code, share their directives, expressions,
+8080, 8085, 8086, 68000 and TMS 9900 sources, and the TI-99/4A's GPL byte code, share their directives, expressions,
 preprocessing and scopes, and differ only in their instructions. The SDK's ROM sources are written in it.
 
 Native borrows ca65's preprocessing (macros, `.define`, `.struct`, `.charmap` and its functions) but has its own
-expression syntax, and it writes Z80 and 68000 memory operands in brackets so that parentheses always group.
+expression syntax, and it writes Z80, 8086 and 68000 memory operands in brackets so that parentheses always group.
 
 Every example in an `asm` block on this page assembles; [`NativeAssemblyDocsTests`](../tests/Retrocore.Tests/NativeAssemblyDocsTests.cs)
 checks them.
@@ -464,6 +464,8 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `M50740` | Mitsubishi's MELPS 740, as in the M50740 and M50741: the 6502 with `BRA`, and [bit instructions and others of its own](#melps-740-operands). |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
+| `I8086` | The Intel 8086 and 8088, [with memory in brackets](#8086-operands) and 20-bit addresses. The opcodes that Intel lists as not used disassemble as what they do. |
+| `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
@@ -952,6 +954,94 @@ Loop:   DEC @$4A
         B Start
 Sub:    RTN
 Table:  .byte 1, 2
+```
+
+## 8086 operands
+
+The 8086's and 8088's instructions have Intel's names. Memory is in brackets, and what Intel's assembler learns from how
+a name was declared, its size or its distance, the instruction says itself:
+
+| Operand | Addressing |
+| --- | --- |
+| `AX` `BL` `ES` | A word, byte or segment register. |
+| `[e]` | The word or byte at an offset. |
+| `[BX]` `[BP]` `[SI]` `[DI]` `[BX+SI]` `[BX+DI]` `[BP+SI]` `[BP+DI]` | The word or byte that one or two registers address. |
+| `[BX+e]` `[BX-e]` `[e+BX+SI]` | The same with a displacement, before, after or between the registers. |
+| `BYTE [BX]` `WORD [BX]` | Memory with its size, which is needed only where no register gives it, as in `INC BYTE [BX]`. |
+| `$F000:$E05B` | A far address: a segment, from numbers and constants defined earlier, and an offset. |
+
+An immediate is a plain expression, as `MOV AX,5`. A displacement takes a byte when it is a number, or an expression of
+constants defined earlier, from -128 to 127. A number written in hexadecimal with more than two digits, as `[BX+$0005]`,
+takes a word, and so does a label's address. `ADD`, `SUB`, `CMP` and the other operations with a word and an immediate
+use the short form, which extends a byte's sign, in the same way but only for a number: a constant's name takes a word.
+With `AX` they always take a word, in an opcode of its own that makes the instruction the same length. For `AND`, `OR`
+and `XOR` Intel lists the short form as not used, though the processors run it. The disassembler writes the digits of the
+form it read.
+
+- `JMP` and `CALL` stay in the segment, `JMPS` is the two-byte jump, and `JMPF`, `CALLF` and `RETF` go to another segment.
+  Each jump takes the form that its name says, whatever the distance.
+- A jump's target is an address, and an address has 20 bits. An offset is a word, so a label above `$FFFF` needs its
+  segment's base subtracted, as `MOV BX,Table-$F0000`.
+- A prefix is an instruction on the line before the one it applies to: `REP`, `REPNE`, `LOCK`, and `ES`, `CS`, `SS` and
+  `DS` for a segment override.
+- `INT3` is the one-byte breakpoint, and `INT 3` takes two. `ESC n,rm` passes operation `n` (0 to 63) to an 8087.
+- Between two registers the assembler uses the opcode whose first operand is the register field, as IBM's listings do,
+  where there are two.
+- `XCHG` takes its register first and memory second, as `XCHG AX,[Flag]`, and `TEST` memory first, as `TEST [Flag],AX`.
+
+```asm
+.cpu I8086
+Start:  cld
+        mov si,Text
+        mov ah,$0E
+Next:   cs
+        lodsb
+        or al,al
+        jz Done
+        int $10
+        jmps Next
+Done:   inc word [Count]
+        jmpf $F000:$E05B
+Text:   .byte "HELLO", 0
+Count:  .word 0
+```
+
+## 80286 operands
+
+The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24 bits. Its own instructions have Intel's
+names:
+
+- Shifts and rotates take a count as well as `1` and `CL`, as `SHL AX,4`.
+- `PUSH` takes an immediate. `PUSHA` pushes every general word register, and `POPA` pops them, except `SP`.
+  `ENTER bytes,level` and `LEAVE` make and drop a stack frame.
+- `IMUL AX,[Width],10` multiplies by an immediate. Where the register is multiplied itself, both are written, as
+  `IMUL AX,AX,10`.
+- `PUSH` and `IMUL` use the short form, which extends a byte's sign, for a number from -128 to 127, as `ADD` does.
+- `INSB`, `INSW`, `OUTSB` and `OUTSW` are the string instructions for ports, and `BOUND BX,[Limits]` checks an index.
+- `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LMSW`, `SMSW` and `CLTS` run in either mode, and `LLDT`, `SLDT`, `LTR`, `STR`, `LAR`,
+  `LSL`, `VERR`, `VERW` and `ARPL` in protected mode only.
+- In protected mode a far address is a selector and an offset. The assembler writes both words as they are, so the
+  offset is a plain number or a label whose segment's base is subtracted.
+
+`MOV CS,AX` and `POP CS` are errors, since the processor refuses the one and has other instructions in the other's
+place.
+
+```asm
+.cpu I80286
+Start:  cli
+        lgdt [Table]
+        mov ax,1
+        lmsw ax
+        jmpf $0008:Inside
+Inside: push $10
+        pop ds
+        hlt
+
+; The table of descriptors: none, code and data, each 64K at address 0
+Table:  .word $0017, First, 0
+First:  .word 0, 0, 0, 0
+        .word $FFFF, 0, $9A00, 0
+        .word $FFFF, 0, $9200, 0
 ```
 
 ## Macros

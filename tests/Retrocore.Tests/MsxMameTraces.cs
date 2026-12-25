@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
 
@@ -25,7 +26,21 @@ namespace Retrocore.Tests;
 internal static class MsxMameTraces
 {
     /// <summary>
-    ///  Loads the SVI-728's ROM, or ends the test inconclusive without it.
+    ///  Loads the SVI-728's ROM: the dump, or without it the SDK's build.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    public static MsxRoms LoadRoms()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, "svi728", "728bios.rom");
+        return File.Exists(path)
+            ? new(File.ReadAllBytes(path))
+            : MsxSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"));
+    }
+
+    /// <summary>
+    ///  Loads the dump of the SVI-728's ROM, for a comparison with it or with MAME, or ends the test inconclusive without
+    ///  it.
     /// </summary>
     /// <returns>The ROM.</returns>
     public static MsxRoms LoadRomsOrSkip()
@@ -41,7 +56,8 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
-    ///  Loads the first image of a program from one of MAME's software lists, or ends the test inconclusive without it.
+    ///  Loads a program's image, its chips' one after another, from one of MAME's software lists, or ends the test
+    ///  inconclusive without it.
     /// </summary>
     /// <param name="list">The list, <c>msx1_cart</c> or <c>msx1_cass</c>.</param>
     /// <param name="name">The program's name, which is its zip's.</param>
@@ -55,22 +71,95 @@ internal static class MsxMameTraces
             Assert.Inconclusive($"Set RETROCORE_MSX_MEDIA to a folder with MAME's {list} software list.");
         }
 
-        // A clone's image is in a folder of its own.
+        // A clone's image is in a folder of its own. R-Type's is on two chips, the larger first.
         using ZipArchive zip = ZipFile.OpenRead(path);
-        using Stream stream = zip.Entries.First(entry => !entry.FullName.Contains('/')).Open();
+        using MemoryStream image = new();
+        foreach (ZipArchiveEntry chip in zip.Entries
+            .Where(entry => !entry.FullName.Contains('/'))
+            .OrderByDescending(entry => entry.Length))
+        {
+            using Stream stream = chip.Open();
+            stream.CopyTo(image);
+        }
+
+        return image.ToArray();
+    }
+
+    /// <summary>
+    ///  Loads the disk interface's ROM, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The interface, with no disks.</returns>
+    public static MsxDiskInterface LoadDiskInterfaceOrSkip()
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = folder is null ? null : Path.Join(folder, "fscf351", "fs_cf351.rom");
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's fscf351 set unzipped.");
+        }
+
+        return new(File.ReadAllBytes(path));
+    }
+
+    /// <summary>
+    ///  Loads an MSX-DOS disk from MAME's software list, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="version">Part of its image's name.</param>
+    /// <returns>The image.</returns>
+    public static byte[] LoadDosOrSkip(string version)
+    {
+        string? media = Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA");
+        string? path = media is null ? null : Path.Join(media, "msx1_flop", "msx1_flop", "msxdos.zip");
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_MEDIA to a folder with MAME's msx1_flop software list.");
+        }
+
+        using ZipArchive zip = ZipFile.OpenRead(path);
+        using Stream stream = zip.Entries.Single(entry => entry.Name.Contains(version)).Open();
         using MemoryStream image = new();
         stream.CopyTo(image);
         return image.ToArray();
     }
 
     /// <summary>
+    ///  Reads the <c>.cas</c> tapes of MAME's cassette software list, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The tapes.</returns>
+    public static IReadOnlyList<byte[]> TapesOrSkip()
+    {
+        string? media = Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA");
+        string? folder = media is null ? null : Path.Join(media, "msx1_cass", "msx1_cass");
+        if (folder is null || !Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_MEDIA to a folder with MAME's msx1_cass software list.");
+        }
+
+        List<byte[]> tapes = [];
+        foreach (string path in Directory.EnumerateFiles(folder, "*.zip").Order(StringComparer.Ordinal))
+        {
+            using ZipArchive zip = ZipFile.OpenRead(path);
+            foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.EndsWith(".cas", StringComparison.OrdinalIgnoreCase)))
+            {
+                using Stream stream = entry.Open();
+                using MemoryStream tape = new();
+                stream.CopyTo(tape);
+                tapes.Add(tape.ToArray());
+            }
+        }
+
+        return tapes;
+    }
+
+    /// <summary>
     ///  Makes a machine whose Z80's registers, which come up undefined, are MAME's at power-on.
     /// </summary>
     /// <param name="roms">The ROM.</param>
+    /// <param name="diskInterface">The disk interface, or null for none.</param>
     /// <returns>The machine, a PAL one, as MAME's is.</returns>
-    public static MsxMachine MameStart(MsxRoms roms)
+    public static MsxMachine MameStart(MsxRoms roms, MsxDiskInterface? diskInterface = null)
     {
-        MsxMachine machine = new(roms, Tms9918Model.Tms9929A);
+        MsxMachine machine = new(roms, Tms9918Model.Tms9929A, diskInterface);
         machine.Processor.Registers = machine.Processor.Registers with
         {
             A = 0x00,
@@ -93,19 +182,22 @@ internal static class MsxMameTraces
             seconds,
             snapshot: false,
             cartridge: null,
+            disk: null,
             work => ColecoMameTraces.Parse(File.ReadLines(Path.Join(work, "trace.log"))));
 
     /// <summary>
     ///  Runs MAME's SVI-728 from power-on and takes its screen.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
-    /// <param name="cartridge">The cartridge's image, or null for none.</param>
+    /// <param name="cartridge">The cartridge's name in MAME's <c>msx1_cart</c> list, or null for none.</param>
+    /// <param name="disk">The image of a disk for the cartridge's drive, or null for none.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds, byte[]? cartridge = null) =>
+    public static PngImage Screen(double seconds, string? cartridge = null, byte[]? disk = null) =>
         Run(
             seconds,
             snapshot: true,
             cartridge,
+            disk,
             work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()));
 
     /// <summary>
@@ -140,11 +232,36 @@ internal static class MsxMameTraces
         return rows;
     }
 
+    // The folder with MAME's software lists: beside its program, or where Linux packages keep it.
+    private static string HashFolder()
+    {
+        string? beside = Path.GetDirectoryName(ColecoMameTraces.Mame);
+        string[] folders = [Path.Join(beside, "hash"), "/usr/share/games/mame/hash"];
+        if (folders.FirstOrDefault(folder => File.Exists(Path.Join(folder, "msx1_cart.xml"))) is { } found)
+        {
+            return found;
+        }
+
+        Assert.Inconclusive("MAME's hash/msx1_cart.xml is missing.");
+        return "";
+    }
+
     // Runs MAME in a folder of its own and reads what it left there.
-    private static T Run<T>(double seconds, bool snapshot, byte[]? cartridge, Func<string, T> read)
+    private static T Run<T>(
+        double seconds,
+        bool snapshot,
+        string? cartridge,
+        byte[]? disk,
+        Func<string, T> read)
     {
         string roms = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS")
             ?? throw new InvalidOperationException("RETROCORE_MSX_ROMS is not set.");
+
+        // A list's name for a cartridge says which board it is on; MAME finds its image on the same path.
+        if (cartridge is not null)
+        {
+            roms += ";" + Path.Join(Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA"), "msx1_cart");
+        }
 
         string work = System.IO.Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -168,9 +285,17 @@ internal static class MsxMameTraces
             foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
             if (cartridge is not null)
             {
-                string image = Path.Join(work, "cartridge.rom");
-                File.WriteAllBytes(image, cartridge);
                 start.ArgumentList.Add("-cart");
+                start.ArgumentList.Add(cartridge);
+                start.ArgumentList.Add("-hashpath");
+                start.ArgumentList.Add(HashFolder());
+            }
+
+            if (disk is not null)
+            {
+                string image = Path.Join(work, "disk.dsk");
+                File.WriteAllBytes(image, disk);
+                start.ArgumentList.Add("-flop");
                 start.ArgumentList.Add(image);
             }
 

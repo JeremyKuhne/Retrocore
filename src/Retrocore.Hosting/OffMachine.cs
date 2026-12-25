@@ -5,6 +5,7 @@
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Altair;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -39,6 +40,11 @@ internal static class OffMachine
 {
     // Requests run on their own threads; one machine is built at a time.
     private static readonly Lock s_gate = new();
+
+    // Files' paths as the system tells them apart: in any case on Windows and macOS.
+    private static readonly StringComparer s_files = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
 
     // The snapshot each drive's kept disk came back from, by drive, for the request being answered under the gate:
     // its file, named afresh each time a run keeps the disk again.
@@ -449,7 +455,33 @@ internal static class OffMachine
             if (entry.Object("source")?.String("path") is { } path) { kept.Add(path); }
         }
 
-        return WithoutGoneImages(configuration, kept, problems);
+        JsonObject without = WithoutGoneImages(configuration, kept, problems);
+
+        // The size of an Altair's disks chose its controller, unless they are North Star's. The journal has that of an image that is gone.
+        if (!ReferenceEquals(without, configuration)
+            && DebugMachines.Require(configuration.String("machine")) == DebugMachines.Altair
+            && configuration["diskController"] is null
+            && configuration["disks"] is JsonArray disks
+            && AltairDebugTarget.ImpliedController(disks)?.ToJsonString() != $"\"{AltairDebugTarget.NorthStar}\""
+            && disks.Select(disk => Layout(disk, journal)).FirstOrDefault(layout => layout is not null) is { } layout)
+        {
+            without["diskController"] = AltairDebugTarget.ControllerFor(layout);
+        }
+
+        return without;
+    }
+
+    // An Altair's disk's layout, by its image's size, or by the size the journal has for one that is gone.
+    private static AltairDiskLayout? Layout(JsonNode? disk, RecoveryJournal journal)
+    {
+        if (disk is not JsonValue value || !value.TryGetValue(out string? path)) { return null; }
+        if (File.Exists(path)) { return AltairDiskLayout.Find(new FileInfo(path).Length); }
+        path = Path.GetFullPath(path);
+        JsonObject? source = journal.Named
+            .Select(entry => entry.Object("source"))
+            .FirstOrDefault(source => s_files.Equals(source?.String("path"), path));
+
+        return source?.Object("baseline")?["length"]?.GetValue<long>() is { } length ? AltairDiskLayout.Find(length) : null;
     }
 
     /// <summary>
@@ -465,7 +497,7 @@ internal static class OffMachine
     ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
     ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
     ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
-    ///  An Altair keeps the disk controller that its disks brought, the 88-DCDD or North Star's.
+    ///  An Altair keeps the disk controller that its disks brought.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -476,14 +508,13 @@ internal static class OffMachine
     /// </remarks>
     internal static JsonObject WithoutGoneImages(JsonObject configuration, IEnumerable<string> kept, List<string> problems)
     {
-        StringComparer files = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         List<string> missing = [];
         foreach (string path in kept)
         {
             if (Path.IsPathFullyQualified(path) && !File.Exists(path)) { missing.Add(Path.GetFullPath(path)); }
         }
 
-        HashSet<string> gone = new(missing, files);
+        HashSet<string> gone = new(missing, s_files);
         if (gone.Count == 0) { return configuration; }
 
         bool Gone(JsonNode? node, out string path)
@@ -529,7 +560,7 @@ internal static class OffMachine
                     // The controller that the disks brought stays, also when the one that said which is gone.
                     if (machine == DebugMachines.Altair && name == "disks" && configuration["diskController"] is null)
                     {
-                        without["diskController"] = AltairDebugTarget.ImpliedController(list);
+                        without["diskController"] = AltairDebugTarget.ImpliedController(list) ?? true;
                     }
                 }
 
@@ -747,14 +778,17 @@ internal static class OffMachine
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args, connects: false),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
+            DebugMachines.Msx => MsxDebugTarget.Launch(args),
+            DebugMachines.IbmPc => PcDebugTarget.Launch(args),
+            DebugMachines.Tandy1000 => Tandy1000DebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };
     }
 
     /// <summary>
     ///  Gets an off machine's hardware rows as the machine will have them when it runs: the game port, or the Apple
-    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's or the Atari ST's joysticks, read controllers then, unless
-    ///  the launch turns them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
+    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's, the MSX's, the Tandy 1000's or the Atari ST's joysticks, read
+    ///  controllers then, unless the launch turns them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
     /// </summary>
     /// <param name="rows">The rows of the machine built off.</param>
     /// <param name="configuration">The launch arguments.</param>

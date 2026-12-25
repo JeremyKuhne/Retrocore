@@ -5,12 +5,11 @@ the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the
 Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
-Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
-ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
-ROMs or debug session. Language features (errors as you type, go to definition,
-hover, completion and symbols) come from a language server in the .NET debug host,
-which starts when a `retrocore-asm` document opens; see
-[Language features](#language-features).
+Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and
+Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the IBM PC and the Tandy 1000 and 1000 SX in one extension. Highlighting is
+declarative and needs no C# process, ROMs or debug session. Language features (errors as you type, go to definition,
+hover, completion and symbols) come from a language server in the .NET debug host, which starts when a `retrocore-asm`
+document opens; see [Language features](#language-features).
 
 ## Select the assembly language
 
@@ -153,6 +152,19 @@ compiler, and a launch's `bcpl` builds and debugs one ([the guide](../docs/AltoB
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
+The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
+`msx-roms/extract`, or, when no folder is named and the cache has none, on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
+takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
+a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
+empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)).
+The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
+`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA or the EGA, and for the EGA `monitor` and
+`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, and a program or an 8086 source file,
+at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)).
+The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
+`RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
+They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, game controllers as the two
+joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)).
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
@@ -221,9 +233,10 @@ the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commo
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
-01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the ColecoVision, the Coleco
-Adam, the Xerox Alto II or I, and the TI-99/4A, 99/4QI and 99/4. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
-which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
+01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
+ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
+(MSX), the IBM PC, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+IBM PC and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -242,16 +255,19 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
-     which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
+     which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box;
+     on the MSX, a `.dsk` in drive A, which starts MSX-DOS or Disk BASIC; on the IBM PC and the Tandy 1000s, a DOS disk in drive A);
    - a tape, on the Model I, the Apple-1, the Color Computer, the Dragon, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
-     in CS1, which plays when the console first reads the tape input with CS1's motor running;
+     in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
+     `.wav`, which plays as BASIC loads it;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a `.rpk`
+     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the MSX, a `.rom` or
+     `.bin`, banked when over 64 KB, which the BIOS starts; on the TI-99/4A, a `.rpk`
      package or a ROM image, banked when over 8 KB, in its cartridge port;
    - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
@@ -260,8 +276,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
-   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A cartridge's
-   RAM, which `cartridgeRam` keeps.
+   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A or MSX
+   cartridge's RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
@@ -271,7 +287,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the IBM PC's memory, display adapter, diskette drives and sound, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.
@@ -1113,7 +1129,8 @@ option sets where a session starts; once you pick one in the panel, the panel ke
 for later sessions on machines that have it.
 
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
-sharp: on the Apple II family, the Color Computers (not on an RGB monitor) and NTSC Atari 400, 800, XL and XE.
+sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE and
+the IBM PC's CGA.
 **Color TV** shows those machines, and the NTSC VIC-20, 64 and 128 (its 40 columns), as a television of the time did: text
 is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.
@@ -1360,35 +1377,42 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `cassetteInterface`: the 88-ACR at ports `$06` and `$07` (on by default), and
   `cassette`, a `.tap` tape that plays at 300 baud from the start;
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
-- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD, or up to
-  three `.nsi` 5.25-inch ones for North Star's controller;
-- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
-  `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
-  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
-  ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
-- `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
-  `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
-  `linePrinter` fits the interface alone;
+- `disks`: up to four SIMH `.dsk` disk images, for drives 0 to 3: 8-inch ones on the
+  88-DCDD, or Minidisks on the 88-MDS; or up to three `.nsi` 5.25-inch ones for North Star's
+  controller;
+- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given),
+  `minidisk`, the 88-MDS in its place (the default when the first of the `disks` is a
+  Minidisk), or `northStar` for North Star's at `$E800` (the default when the first is an
+  `.nsi`), which needs its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are
+  looked for ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
+- `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings,
+  and `printerLineFeeds`, `computer` for CP/M
+  ([Printing](../docs/Altair8800.md#printing)); `linePrinter` fits the interface alone;
 - `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`, which loads tapes, fitted for a
-  `cassette` with no program and no controller);
-- `startProm`: the PROM to start at, `dbl` or `mbl`, fitted too; by default (`auto`) MBL, when
-  fitted, for a `cassette` with no program and no controller, otherwise the first fitted;
-- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
-  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
-  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
-  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
+  88-DCDD), `mdbl` (its Minidisk boot loader there, fitted with the 88-MDS), `dbl33` (an
+  early `dbl`), `hdbl` (a hard disk loader and monitor at `$FC00`) and `mbl` (the
+  multi-boot loader at `$FE00`, which loads tapes, fitted for a `cassette` with no program
+  and no controller);
+- `startProm`: the PROM to start at, by those names, fitted too; by default (`auto`) MBL,
+  when fitted, for a `cassette` with no program and no controller, otherwise the first
+  fitted;
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin`,
+  `mdbl.bin`, `dbl33.bin`, `mbl.bin` and `hdbl.bin`, from `romDirectory` or
+  `RETROCORE_ALTAIR_ROMS`, and without either, those in the cache's `altair-disk` folder
+  when they load; otherwise the SDK's build of the same PROMs. `roms` chooses, as on the
+  PET: `auto` (the default), `sdk` or `dumps`.
 
-The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
-starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port
-`$10`) and talks to the terminal through ports `$10` and `$11`. The panel shows the
+The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by
+default) starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to
+port `$10`) and talks to the terminal through ports `$10` and `$11`. The panel shows the
 80x24 terminal, which follows the ADM-3A's controls. **Ctrl** with a letter types its
 control character, the arrow keys send ^H, ^J, ^K and ^L, and **Ctrl+F12** or
-**Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**.
-The machine's front panel is under the terminal, with its lights and working switches; **Front Panel** hides and shows it.
-Tapes go in and out from the cassette's row in [Retro Devices](#retro-devices); a
-recording is a changed tape, which **Save** writes and an eject asks about when it is not saved.
+**Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**. The
+machine's front panel is under the terminal, with its lights and working switches; **Front
+Panel** hides and shows it. Tapes go in and out from the cassette's row in [Retro
+Devices](#retro-devices); a recording is a changed tape, which **Save** writes and an
+eject asks about when it is not saved.
 
 Altair BASIC runs from an image you supply: launch it as a `program` with
 `"loadAddress": 0`, `"entryAddress": 0` and `"upperCase": true`, and set the sense
@@ -1397,13 +1421,15 @@ switches for the terminal's board. A `basic` launch debugs a program in 4K, 8K o
 (`.altairdisk.bas`), with its disk first in `disks`. [The Altair guide](../docs/Altair8800.md) has the settings for each
 version, and covers the hardware.
 
-A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes, such
-as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
-needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
+A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes,
+such as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of
+BASIC 3.2 needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase":
+true`).
 
-A launch with `disks` starts at DBL's `$FF00`, or for an `.nsi` at North Star's `$E900`, which
-boots the disk in the first drive, such as CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
-and out and a disk CP/M has changed is saved back to its image.
+A launch with `disks` starts at DBL's `$FF00`, MDBL's for a Minidisk, or North Star's `$E900`
+for an `.nsi`, which boots the disk in the first drive, such as CP/M 2.2 (with
+`"upperCase": true`). The drives are in Retro Devices, where disks go in and out and a disk
+CP/M has changed is saved back to its image.
 
 ## Debugging on the IMSAI 8080
 
@@ -2010,7 +2036,7 @@ Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BAS
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
-with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, and MSX BASIC on the MSX. It is in three places besides the
 Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
@@ -2047,7 +2073,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC or MSX BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2137,9 +2163,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
@@ -2388,7 +2414,7 @@ Images can be changed, unless Retrocore only reads their format or file system:
   the files' menus.
 - **Move Earlier on the Tape** and **Move Later on the Tape** put a tape's files in another order.
 - **New Disk Image...**, in the view's `...` menu, makes an empty disk or tape, formatted or not, of the size you say where the
-  system has several, and with the system of another disk to start from where that can be copied.
+  system has several, with the partitions you say on a hard disk, and with the system of another disk to start from where that can be copied.
 
 On macOS these keys are Command's, with Return to rename, Command+Backspace to delete and Shift+Command+Z to redo.
 
@@ -2407,6 +2433,10 @@ four are in each volume's menu:
   with no file system that Retrocore reads. **List Sectors** says which there are.
 - **Convert to Another Format...** saves the disk as a new image, and says of each format what it would lose.
 - **Format...** empties the disk for the system you choose. Undo Last Change brings the files back.
+- **Partitions...**, of a hard disk, lists its [partitions](../docs/DiskImages.md#a-hard-disks-partitions) and free space.
+  Choose free space to add a partition, or a partition to resize, move, format, delete or rename it, change its type,
+  start the machine from it, or copy its volume out to an image or in from one. The list also changes the disk's size,
+  puts the Macintosh's driver on it and repairs its table. Of a blank disk it asks what machine the table is for.
 
 No change reaches the image's file until you **Save Image**, the button on its row, which says *not saved* until then.
 **Undo Last Change** (Ctrl+Z in the view) takes changes back one at a time, also after a save, and **Redo Change** (Ctrl+Y)

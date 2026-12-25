@@ -6,7 +6,7 @@ using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
-// Instructions of a set whose opcodes are 8- or 16-bit words given as bit patterns, as the 68000's are: operands go
+// Instructions of a set whose opcodes are words of 8 to 24 bits given as bit patterns, as the 68000's are: operands go
 // into the opcode word's bits and into extension words the set's codec parses and encodes.
 internal static partial class AssemblyCompiler
 {
@@ -18,8 +18,8 @@ internal static partial class AssemblyCompiler
     /// <param name="statement">The instruction, whose <see cref="LayoutStatement.Form"/> is set.</param>
     private static void ClassifyPattern(InstructionSet codes, OperandFormMatcher matcher, ref LayoutStatement statement)
     {
-        // SP is A7, and forms that take an address register by number write it as A{}.
-        statement.EncodingOperand = StackPointerAsA7(statement.EncodingOperand);
+        // The 68000's SP is A7, and forms that take an address register by number write it as A{}.
+        if (NamesStackPointerA7(codes)) { statement.EncodingOperand = StackPointerAsA7(statement.EncodingOperand); }
         statement.Form = TryMatchPattern(codes, matcher, statement.Mnemonic, statement.EncodingOperand, out int form, out _)
             ? (ushort)form
             : OperandFormMatcher.NoForm;
@@ -80,10 +80,13 @@ internal static partial class AssemblyCompiler
     /// <summary>
     ///  Gets whether a proposed operand symbol keeps its spelling during pattern normalization.
     /// </summary>
+    /// <param name="codes">The set.</param>
     /// <param name="symbol">The symbol to substitute for a numeric address.</param>
     /// <returns>Whether native pattern syntax preserves the symbol.</returns>
-    internal static bool PreservesPatternSymbol(ReadOnlyMemory<char> symbol) =>
-        StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
+    internal static bool PreservesPatternSymbol(InstructionSet codes, ReadOnlyMemory<char> symbol) =>
+        !NamesStackPointerA7(codes) || StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
+
+    private static bool NamesStackPointerA7(InstructionSet codes) => codes.Extensions?.IsRegister("A7") == true;
 
     // Rewrites each SP that stands alone, outside quotes, as A7.
     private static ReadOnlyMemory<char> StackPointerAsA7(ReadOnlyMemory<char> operand)
@@ -118,8 +121,9 @@ internal static partial class AssemblyCompiler
         OperandForm form,
         Span<ReadOnlyMemory<char>> holes)
     {
+        // A form without fields may still have text, as the 8086's POP CS.
         return form.FieldCount == 0
-            ? operand.IsEmpty
+            ? matcher.HasLiteral(form.Id, operand.Span)
             : !operand.IsEmpty && matcher.Expressions(operand, form.Id, holes) == form.FieldCount;
     }
 
@@ -303,14 +307,14 @@ internal static partial class AssemblyCompiler
         IsaEncoding opcode = codes.Encodings[encoding];
         OperandForm form = codes.Forms[opcode.Form];
         bool big = codes.Endianness == Endianness.Big;
-        // The encoding's opcode bytes, of which the set reads its one or two.
-        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1)];
+        // The encoding's opcode bytes, of which the set reads its one to three.
+        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1), opcode.OpcodeByte(2)];
         codes.TryReadOpcodeWord(opcodeBytes, out uint word);
 
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
         PatternHoles(matcher, statement.EncodingOperand, form, holes);
         int line = statement.Line;
-        int position = codes.OpcodeWordSize;
+        int position = opcode.OpcodeLength;
         IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
@@ -363,13 +367,25 @@ internal static partial class AssemblyCompiler
             }
         }
 
-        // Another pattern that fixes more of these bits would read the word back as a different instruction.
-        if (!codes.TryDecodeOpcodeWord(word, out int decoded) || decoded != encoding)
+        // Another pattern that fixes more of these bits would read the word back as a different instruction, and a
+        // longer one could take a shorter opcode with the operand after it. It is harmless where the name is the same,
+        // as with the 8086's AAM, whose usual base has an opcode of its own.
+        uint readBack = word;
+        for (int index = opcode.OpcodeLength; index < Math.Min(codes.OpcodeWordSize, destination.Length); index++)
+        {
+            int shift = (codes.OpcodeWordSize - 1 - index) * 8;
+            readBack = readBack & ~(0xFFu << shift) | (uint)destination[index] << shift;
+        }
+
+        if (!codes.TryDecodeOpcodeWord(readBack, out int decoded)
+            || (decoded != encoding
+                && (codes.Encodings[decoded].OpcodeLength <= opcode.OpcodeLength
+                    || codes.Encodings[decoded].Mnemonic != opcode.Mnemonic)))
         {
             throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
         }
 
-        codes.WriteOpcodeWord(destination, word);
+        codes.WriteOpcodeWord(encoding, destination, word);
     }
 
     private static void PutPatternWord(Span<byte> destination, uint value, bool big)

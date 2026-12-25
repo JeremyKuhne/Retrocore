@@ -51,6 +51,7 @@ public class TextConversionTests
     [DataRow("ldos", ".dmk", "HELLO/BAS", "level2", "NOTES/TXT")]
     [DataRow("trsdos6", ".dmk", "HELLO/BAS", null, "NOTES/TXT")]
     [DataRow("cpm-altair", ".dsk", "HELLO.BAS", "mbasic", "NOTES.TXT")]
+    [DataRow("msx", ".dsk", "HELLO.BAS", "msx", "NOTES.TXT")]
     [DataRow("pascal", ".po", "HELLO.BAS.TEXT", null, "NOTES.TEXT")]
     [DataRow("alto", ".dsk", "hello.bas", null, "notes.txt")]
     [DataRow("commodore", ".d64", "HELLO", "cbmbasic", "NOTES.TXT")]
@@ -99,6 +100,8 @@ public class TextConversionTests
     [DataRow("HFS", "410D42")]
     [DataRow("Commodore DOS 2", "410D42")]
     [DataRow("CP/M (SoftCard)", "410D0A421A1A1A")]
+    [DataRow("FAT12", "410D0A42")]
+    [DataRow("MSX-DOS", "410D0A421A")]
     public void TextIsTheSystemsOwn(string fileSystem, string stored)
     {
         byte[] contents = Converted(fileSystem, "a.txt", [0xEF, 0xBB, 0xBF, .. "A\nB"u8]).Contents;

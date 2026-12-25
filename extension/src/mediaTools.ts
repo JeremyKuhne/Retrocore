@@ -13,6 +13,7 @@ import {
     changeOfFormat, describeDeleted, fileUri, plain, reportTitle, volumesOf,
     type ChangeResult, type DeletedFile, type ImageFormat, type ImageKind, type MediaFault, type ReportQuery
 } from "./mediaImages";
+import { registerMediaPartitions } from "./mediaPartitions";
 import type { MediaNode } from "./mediaView";
 
 const reportScheme = "retrocore-image-report";
@@ -28,6 +29,8 @@ export interface MediaToolsHost {
     paths(): string[];
     /** Shows what a change did. */
     changed(result: ChangeResult): void;
+    /** Refuses a change that can give an image's volumes other numbers while an editor of something on it has changes. */
+    checkEditors(image: string): void;
     openImages(images: string[]): Promise<void>;
     /** Tells that images may have changed. */
     readonly onDidChange: vscode.Event<unknown>;
@@ -239,4 +242,5 @@ export function registerMediaTools(context: vscode.ExtensionContext, host: Media
     };
     register("moveEarlier", (node?: MediaNode) => along(node, "earlier"));
     register("moveLater", (node?: MediaNode) => along(node, "later"));
+    registerMediaPartitions(host, folder);
 }

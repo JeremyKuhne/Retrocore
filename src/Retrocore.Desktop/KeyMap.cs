@@ -352,6 +352,26 @@ internal static class KeyMap
             [Key.Delete] = 127
         },
 
+        // The IBM PC types through its keys too (PcTyping).
+        ["ibmpc"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127
+        },
+
+        // The Tandy 1000 types through its keys too (Tandy1000Typing).
+        ["tandy1000"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127
+        },
+
         // The Adam's keys that type no character are 128 plus their place in its matrix (AdamKey), as MAME maps a
         // PC's keys to them: F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET,
         // Page Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE and Caps Lock LOCK.
@@ -417,6 +437,34 @@ internal static class KeyMap
             [Key.Down] = 0x8A,
             [Key.Up] = 0x8B,
             [Key.Home] = 0x8E
+        },
+
+        // The MSX's codes are its BIOS's, SELECT's 24 among them, and MsxTyping's from $81 for F1 to F10 and STOP.
+        ["msx"] = new()
+        {
+            [Key.F1] = 0x81,
+            [Key.F2] = 0x82,
+            [Key.F3] = 0x83,
+            [Key.F4] = 0x84,
+            [Key.F5] = 0x85,
+            [Key.F6] = 0x86,
+            [Key.F7] = 0x87,
+            [Key.F8] = 0x88,
+            [Key.F9] = 0x89,
+            [Key.F10] = 0x8A,
+            [Key.Pause] = 0x8B,
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127,
+            [Key.Insert] = 18,
+            [Key.Home] = 11,
+            [Key.End] = 24,
+            [Key.Right] = 28,
+            [Key.Left] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
         },
     };
 

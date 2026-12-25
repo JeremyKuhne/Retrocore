@@ -479,6 +479,19 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The MSX's source, its BIOS and BASIC, passes the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void MsxDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Msx");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS, pass the lint as the editor runs it, and TOS
     ///  does as each of its versions.
     /// </summary>
@@ -606,14 +619,14 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Altair's boot PROMs, DBL and MBL, pass the lint as the editor runs it.
+    ///  The Altair's boot PROMs pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void AltairDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Altair");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo("Dbl.asm", "Mbl.asm");
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo("Dbl.asm", "Dbl33.asm", "Hdbl.asm", "Mbl.asm", "Mdbl.asm");
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

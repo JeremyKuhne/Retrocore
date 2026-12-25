@@ -16,7 +16,7 @@ import { mediaBytesViewType, registerMediaBytes, type RawFile, type RawFiles } f
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
 import { registerMediaTools } from "./mediaTools";
 import {
-    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, isBytes, kilobytesOf, onePerDisk, plain, volumesOf,
+    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, isBytes, areSizes, kilobytesOf, onePerDisk, plain, volumesOf,
     type ChangeResult, type CopyResult, type FileAddress, type ImageKind, type MediaFile, type MediaImage, type MediaVolume, type Shown
 } from "./mediaImages";
 
@@ -138,7 +138,7 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
             item.iconPath = new vscode.ThemeIcon(image === undefined || problems.length !== 0 ? "warning" : "save");
             item.contextValue = [
                 "image", image === undefined ? "unread" : volumes.length === 1 ? ImagesTree.words(image, volumes[0]) : "container",
-                image !== undefined && !volumes.some(volume => volume.tape) ? "disk" : undefined, image?.changed === true ? "unsaved" : undefined, image?.undo !== undefined ? "undo" : undefined, image?.redo !== undefined ? "redo" : undefined
+                image !== undefined && !volumes.some(volume => volume.tape) ? "disk" : undefined, image?.partitions === true ? "partitioned" : undefined, image?.changed === true ? "unsaved" : undefined, image?.undo !== undefined ? "undo" : undefined, image?.redo !== undefined ? "redo" : undefined
             ].filter(word => word !== undefined).join(" ");
             return item;
         }
@@ -314,6 +314,16 @@ function isOf(uri: vscode.Uri, image?: string): boolean {
 function tabsOf(image?: string): [vscode.Tab, vscode.Uri][] {
     return vscode.window.tabGroups.all.flatMap(group => group.tabs).flatMap((tab): [vscode.Tab, vscode.Uri][] =>
         (tab.input instanceof vscode.TabInputText || tab.input instanceof vscode.TabInputCustom) && isOf(tab.input.uri, image) ? [[tab, tab.input.uri]] : []);
+}
+
+/** Refuses a change that can give an image's volumes other numbers while an editor of something on it has changes. */
+function checkEditors(image: string): void {
+    const open = vscode.window.tabGroups.all.flatMap(group => group.tabs).find(({ input, isDirty }) => {
+        const uris = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? [input.uri]
+            : input instanceof vscode.TabInputTextDiff ? [input.original, input.modified] : [];
+        return isDirty && uris.some(uri => isOf(uri, image));
+    });
+    if (open !== undefined) throw new Error(`Save or close ${open.label} first: this can give ${path.basename(image)}'s volumes other numbers.`);
 }
 
 const treeMime = "application/vnd.code.tree.retrocore.images";
@@ -532,14 +542,15 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
     register("save", async (node?: Node, selected?: Node[]) => {
         for (const each of imagesOf(node, selected)) await save(each.path);
     });
-    register("undo", async (node?: Node) => {
+    const step = async (node: Node | undefined, undo: boolean): Promise<void> => {
         const place = imageOf(node ?? view.selection[0]);
-        if (place !== undefined) changed(await request("retrocore/media/step", { path: place, undo: true }));
-    });
-    register("redo", async (node?: Node) => {
-        const place = imageOf(node ?? view.selection[0]);
-        if (place !== undefined) changed(await request("retrocore/media/step", { path: place, undo: false }));
-    });
+        if (place === undefined) return;
+        // The change can be one to a hard disk's partitions.
+        if ((await request<MediaImage>("retrocore/media/open", { path: place })).partitions) checkEditors(place);
+        changed(await request("retrocore/media/step", { path: place, undo }));
+    };
+    register("undo", (node?: Node) => step(node, true));
+    register("redo", (node?: Node) => step(node, false));
 
     /** What to say of the images that an image's changes were made together with. */
     const others = (image: MediaImage | undefined): string => {
@@ -569,6 +580,7 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
             // One that files moved to or from can have gone with another.
             const now = await request<MediaImage>("retrocore/media/open", { path: each.path });
             if (now.changed !== true) continue;
+            if (now.partitions) checkEditors(each.path);
             const answer = await vscode.window.showWarningMessage(
                 plain(`Discard the changes to ${now.name}?`), { modal: true, detail: `They cannot be brought back.${others(now)}` }, "Discard");
             if (answer !== "Discard") return;
@@ -661,6 +673,11 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
             if (size === undefined) return;
             kilobytes = kilobytesOf(size, sizes);
         }
+        const partitions = !kind.partitions ? undefined : await vscode.window.showInputBox({
+            title, prompt: "The partitions' sizes with commas between them, such as 10M,5M,rest, or nothing for the usual ones",
+            validateInput: text => areSizes(text) ? undefined : "Enter sizes in K, or in MB with an M after each, such as 10M,5M,rest."
+        });
+        if (kind.partitions && partitions === undefined) return;
         const name = kind.longestName === 0 ? "" : await vscode.window.showInputBox({
             title, prompt: `The volume's name, up to ${kind.longestName} characters, or nothing for the usual one`
         });
@@ -684,7 +701,7 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
             filters: { [kind.system]: kind.extensions.map(extension => extension.replace(/^\./, "")) }
         });
         if (file === undefined) return;
-        await request("retrocore/media/create", { path: file.fsPath, kind: kind.id, name, kilobytes, system });
+        await request("retrocore/media/create", { path: file.fsPath, kind: kind.id, name, kilobytes, partitions: partitions?.trim(), system });
         await openImages([file.fsPath]);
     });
 
@@ -696,7 +713,7 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
         }
     });
 
-    registerMediaTools(context, { request, register, chosen, paths, changed, openImages, onDidChange: tree.onDidChangeTreeData, scheme: mediaScheme });
+    registerMediaTools(context, { request, register, chosen, paths, changed, checkEditors, openImages, onDidChange: tree.onDidChangeTreeData, scheme: mediaScheme });
 
     // The rows under one, or the images', for the tests.
     register("rows", async (node?: Node) => (await tree.getChildren(node)).map(each => {

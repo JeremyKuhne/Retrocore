@@ -3,9 +3,10 @@
 The shared contract is in [`Retrocore.Core`](../src/Retrocore.Core/Machines/Devices). It is separate from mutable
 media: a cartridge is ROM-only, always write-protected and never changed as media. It has no save or record formats,
 save-back, journal or Undo; it does not implement or require `IMedium`. A machine can still own volatile board state,
-but that state is not persisted by this contract.
+but that state is not persisted by this contract: the MSX host keeps a cartridge's battery-backed RAM in the launch's
+`cartridgeRam` file.
 
-`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, Atari ST, direct CoCo and
+`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, Atari ST, direct CoCo and
 the 8-bit Atari's left slot; `rightCartridge` for its right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's
 Multi-Pak. `CartridgeSlotIds` names these constants. The CoCo row describing the CTS-selected ROM is not a
 replacement target. The ID stays stable across mounts and rebuilt slots. `ICartridgeSlot.MountGeneration` is
@@ -27,10 +28,10 @@ source-hash metadata. A source can identify an in-memory overlay separately from
 or compute hashes. `IDevice.Media` reports the mount's label and format with `WriteProtected: true` and
 `Changed: false`.
 
-The CoCo, Dragon, ColecoVision and Atari ST wire this contract through the hosts, DAP, Desktop's Machine pane and VS
-Code's Drives view. Desktop's pane offers the change only while the machine is off, as the real cartridges were changed.
-`retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge
-also gives `media.generation`.
+The CoCo, Dragon, ColecoVision, MSX and Atari ST wire this contract through the hosts, DAP, Desktop's Machine pane and
+VS Code's Drives view. Desktop's pane offers the change only while the machine is off, as the real cartridges were
+changed. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge also gives
+`media.generation`.
 `retro/device` accepts `generation` (or `mountGeneration`) for insert and eject and refuses a stale mount before the
 machine acts. It returns `resetRequired` when a completed change still needs reset, and `resetOnChange` says whether a
 change now would need one. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`

@@ -31,6 +31,17 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
     internal int TakenPort { get; set; }
 
     /// <summary>
+    ///  Gets the game controllers read, for the Machine view: their names, or why there are none.
+    /// </summary>
+    internal string ControllersText => _monitor switch
+    {
+        null => "controllers off",
+        { Error: { } error } => "no controllers: " + error,
+        { Names.Count: 0 } => "no controller",
+        { } monitor => string.Join("; ", monitor.Names)
+    };
+
+    /// <summary>
     ///  Starts reading game controllers.
     /// </summary>
     internal void ReadControllers() => _monitor ??= new(Apply);

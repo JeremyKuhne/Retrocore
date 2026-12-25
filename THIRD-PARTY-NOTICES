@@ -45,8 +45,9 @@ in this repository.
 
 2. Microsoft GW-BASIC (https://github.com/microsoft/GW-BASIC)
 
-   Routine and variable names in src/Retrocore.Machines.Kaypro/Roms/Mbasic/ (MBASIC 5.21 for CP/M) follow
-   Microsoft's GW-BASIC source where GW-BASIC or Level2.asm gives them.
+   Routine and variable names in src/Retrocore.Machines.Kaypro/Roms/Mbasic/ (MBASIC 5.21 for CP/M) and
+   src/Retrocore.Machines.Msx/Roms/Basic/ (MSX BASIC 1.0) follow Microsoft's GW-BASIC source where GW-BASIC or
+   Level2.asm gives them.
 
    MIT License
 
@@ -1023,3 +1024,100 @@ in this repository.
    2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original
       software.
    3. This notice may not be removed or altered from any source distribution.
+
+-------------------------------------------------------------------------------
+
+32. SingleStepTests/8088 (https://github.com/SingleStepTests/8088)
+
+   src/Retrocore.Cpu.I8086 takes from the suite's docs/undefined_flags.md, docs/halt.md and docs/interrupts.md what the
+   8088 does with the flags Intel leaves undefined, and when it leaves HLT and takes an interrupt; the clock-by-clock
+   timing of both chips is measured from this suite's captures and those of SingleStepTests/8086
+   (https://github.com/SingleStepTests/8086, Copyright (c) 2025 Daniel Balsom, under the same license). The captures
+   are cached separately and are not distributed with Retrocore.
+
+   MIT License
+
+   Copyright (c) 2024 SingleStepTests
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+33. SingleStepTests/80286 (https://github.com/SingleStepTests/80286)
+
+   src/Retrocore.Cpu.I80286 takes from the suite's README.md and 286_DIVISION.md what the 80286 does with the flags Intel
+   leaves undefined and how IDIV finds an overflow; the clock-by-clock timing of the bus, the queues and the execution
+   unit in real mode is measured from the suite's captures. The captures are cached separately and are not distributed
+   with Retrocore.
+
+   MIT License
+
+   Copyright (c) 2025 Daniel Balsom
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+34. MAME — v9938.cpp, the V9938 video display processor (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Chips/V9938.cs and its other parts take from MAME 0.289's src/devices/video/v9938.cpp what
+   Yamaha's data book and ASCII's handbook leave open: the time the chip's commands take, how LINE steps, commands'
+   coordinates past the bitmap's edges, GRAPHIC 7's levels of blue, the halves of the memory that GRAPHIC 6 and 7 take
+   turns with, the line flag without its interrupt, the frame flag that doesn't come when the picture's height changes
+   in time, and the sprite number without a sprite too many.
+
+   BSD-3-Clause License
+
+   Copyright (c) Aaron Giles, Nathan Woods
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.

@@ -409,7 +409,11 @@ public readonly struct DisassembledInstruction
     private uint OpcodeBits(InstructionSet set, int index) =>
         (uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set));
 
-    private uint OpcodeWord(InstructionSet set) => set.OpcodeWordSize == 1 ? GetByte(0) : Word(set, 0);
+    private uint OpcodeWord(InstructionSet set)
+    {
+        set.TryReadOpcodeWord([GetByte(0), Size > 1 ? GetByte(1) : (byte)0, Size > 2 ? GetByte(2) : (byte)0], out uint word);
+        return word;
+    }
 
     // The whole instruction's bytes.
     private ReadOnlySpan<byte> CopyBytes(Span<byte> buffer)

@@ -414,6 +414,26 @@ internal sealed partial class OperandFormMatcher
     }
 
     /// <summary>
+    ///  Gets whether an operand is one of a form's texts without holes, the empty one included.
+    /// </summary>
+    /// <param name="form">The form.</param>
+    /// <param name="text">The compact operand.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool HasLiteral(int form, ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty) { return Array.IndexOf(_empty, (ushort)form) >= 0; }
+        foreach (Entry entry in Candidates(_literalsByFirst, _literals, text))
+        {
+            if (entry.Form == form && text.Equals(entry.Pattern.Text, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///  Splits an operand that matched a form into the expression of each hole.
     /// </summary>
     /// <param name="operand">The compact operand.</param>

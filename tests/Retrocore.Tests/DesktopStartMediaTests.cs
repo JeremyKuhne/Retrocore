@@ -478,7 +478,7 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("Altair", northStar, altairDisk, "northStar").Should().BeNull();
         JsonObject eightInch = MachineCatalog.Configuration(Machine("altair"), StartKind.Disk, "/disks/cpm.dsk");
         MachineCatalog.Value(altairDisk, eightInch).Should().Be(expected: true);
-        MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("keeps the 88-DCDD");
+        MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("a disk of MITS's");
 
         // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
         JsonObject dragon = MachineCatalog.Configuration(Machine("dragon64"));
@@ -551,6 +551,9 @@ public sealed partial class DesktopStartMediaTests
                 "dragon" => DragonDebugTargetTests.RomFolder(),
                 "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
+                "msx" => MsxDebugTargetTests.RomFolder(),
+                "ibmpc" => PcDebugTargetTests.RomFolder(),
+                "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };
@@ -564,6 +567,8 @@ public sealed partial class DesktopStartMediaTests
                     romFolder,
                     machine.Id == "macclassic" ? MacModel.MacClassic : MacModel.MacSEFdhd);
             }
+
+            if (family == "msx" && romFolder is not null) { MsxDebugTargetTests.WriteDiskRom(romFolder); }
 
             // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the
             // 99/4's ROMs.

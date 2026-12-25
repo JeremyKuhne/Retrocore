@@ -86,6 +86,7 @@ internal sealed class MachineHost : DisposableBase
     private int _frameHeight;
     private long _frameNumber;
     private volatile bool _frameColor;
+    private volatile int _frameLines;
 
     // How the picture lingers, as the window asks; the frames it is made of, used only by the run thread; and the
     // machine tick the next one is taken at.
@@ -475,6 +476,11 @@ internal sealed class MachineHost : DisposableBase
     internal bool ShowsColor => _frameColor;
 
     /// <summary>
+    ///  Gets the scan lines of the newest frame's picture, or 0 when the display doesn't say.
+    /// </summary>
+    internal int FrameLines => _frameLines;
+
+    /// <summary>
     ///  Gets whether a monitor shows color, as all but the monochrome ones and the Model 100's panel do.
     /// </summary>
     /// <param name="screen">The monitor, one of <see cref="Screens"/>.</param>
@@ -679,11 +685,11 @@ internal sealed class MachineHost : DisposableBase
     internal bool HoldsKeys => KeyRequest() is not null;
 
     /// <summary>
-    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's or the Atari ST's keyboard, or of the Alto's
-    ///  keyset; nothing on another machine.
+    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's or the Tandy 1000's
+    ///  keyboard, or of the Alto's keyset; nothing on another machine.
     /// </summary>
     /// <param name="code">
-    ///  The key's Apple Desktop Bus code, the ST's scan code, or the keyset key's place, 0 for the left-most.
+    ///  The key's Apple Desktop Bus code, the ST's, the PC's or the Tandy's scan code, or the keyset key's place, 0 for the left-most.
     /// </param>
     /// <param name="down">Whether it is down.</param>
     internal void HoldKey(byte code, bool down)
@@ -717,7 +723,7 @@ internal sealed class MachineHost : DisposableBase
         "vic20" => HasKoalaPad ? [] : [1],
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
-        "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => [1, 2],
+        "atari800" or "atarist" or "ti99-4a" or "msx" or "tandy1000" or "coco" or "dragon" => [1, 2],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []
     };
@@ -1967,10 +1973,17 @@ internal sealed class MachineHost : DisposableBase
     private const string StMouseRequest = "atarist/mouse";
     private const string StKeyRequest = "atarist/key";
 
+    // The IBM PC's keys, held too (PcDebugTarget).
+    private const string IbmPcKeyRequest = "ibmpc/key";
+
+    // The Tandy 1000's keys, held too (Tandy1000DebugTarget).
+    private const string Tandy1000KeyRequest = "tandy1000/key";
+
     // The Alto's keyset, whose keys are held; its keyboard's are typed.
     private const string AltoKeysetRequest = "alto/keyset";
 
-    private static readonly string[] s_keyRequests = [IigsKeyRequest, MacKeyRequest, StKeyRequest, AltoKeysetRequest];
+    private static readonly string[] s_keyRequests =
+        [IigsKeyRequest, MacKeyRequest, StKeyRequest, IbmPcKeyRequest, Tandy1000KeyRequest, AltoKeysetRequest];
 
     // The machine's request that holds a key down, or null for one without any.
     private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);
@@ -2206,6 +2219,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 (_frameWidth, _frameHeight) = (_afterglow.Width, _afterglow.Height);
                 _frameColor = IsColor(display.Monitor);
+                _frameLines = display.ScanLines;
                 int length = _frameWidth * _frameHeight * 4;
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
@@ -2227,6 +2241,7 @@ internal sealed class MachineHost : DisposableBase
             _frameWidth = width;
             _frameHeight = height;
             _frameColor = IsColor(display.Monitor);
+            _frameLines = display.ScanLines;
             _frameNumber++;
         }
     }

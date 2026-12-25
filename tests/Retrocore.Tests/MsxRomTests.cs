@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Trs80;
 
@@ -108,10 +109,34 @@ public class MsxRomTests
         Screen(machine).Should().Contain(" 2  7 -1  0  0 -1");
     }
 
-    // A machine at BASIC's prompt.
-    private static MsxMachine Basic()
+    /// <summary>
+    ///  BASIC prints on the parallel port, with a line feed after each carriage return.
+    /// </summary>
+    [TestMethod]
+    public void BasicPrints()
     {
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip());
+        MsxMachine machine = Basic();
+        Type(machine, "lprint \"hi\"\r");
+        Encoding.Latin1.GetString(machine.Bus.PrinterPort.Device.Held).Should().Be("hi\r\n");
+    }
+
+    /// <summary>
+    ///  BASIC is at its prompt after the six seconds a launch gives it, at 60 Hz and at 50.
+    /// </summary>
+    /// <param name="video">The video display processor.</param>
+    [TestMethod]
+    [DataRow(Tms9918Model.Tms9918A)]
+    [DataRow(Tms9918Model.Tms9929A)]
+    public void BasicIsReadyInSixSeconds(Tms9918Model video)
+    {
+        MsxMachine machine = Basic(video);
+        Screen(machine).Should().Contain("\nOk");
+    }
+
+    // A machine at BASIC's prompt.
+    private static MsxMachine Basic(Tms9918Model video = Tms9918Model.Tms9918A)
+    {
+        MsxMachine machine = new(MsxMameTraces.LoadRoms(), video);
         machine.Run(6UL * MsxTiming.ClockHertz);
         return machine;
     }

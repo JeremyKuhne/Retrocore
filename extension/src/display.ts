@@ -22,7 +22,8 @@ export function panelKeyCode(input: unknown): number | undefined {
 
 /**
  * A key the screen holds down or lets go: the Model II's by its name, for trs80m2/key, or the Apple IIgs's or the
- * Macintosh's by its Apple Desktop Bus code in decimal, for apple2gs/key or mac/key, or the ST's scan code, for atarist/key, or the Alto's
+ * Macintosh's by its Apple Desktop Bus code in decimal, for apple2gs/key or mac/key, or the ST's, the IBM PC's or the Tandy 1000's scan code, for atarist/key,
+ * ibmpc/key or tandy1000/key, or the Alto's
  * keyset key by its place, for alto/keyset; and whether it is down.
  */
 export interface PanelMatrixKey { key: string; pressed: boolean }
@@ -46,8 +47,9 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's, the Atari's or the TI-99/4A's joystick in a message from the display panel, as the numeric keypad holds it
- * while the Joystick button names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
+ * The 64's, the Ataris', the TI-99/4A's or the MSX's joystick in a message from the display panel, as the numeric
+ * keypad holds it while the Joystick button names a port, or undefined for another message: a port, 1 or 2,
+ * and each switch, held when true.
  */
 export function panelJoystick(input: unknown): PanelJoystick | undefined {
     if (typeof input !== "object" || input === null || !("joystick" in input)) return undefined;
@@ -231,6 +233,41 @@ ${frontPanelStyle}</style></head>
 <button id="ti99-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
 </span>
+<span class="keys" data-machine="msx">
+<button data-code="139" title="STOP, which pauses a BASIC program (Pause)">Stop</button>
+<button data-code="3" title="CTRL+STOP, which breaks a BASIC program (Ctrl+C)">Break</button>
+<button data-code="24" title="SELECT (End)">Select</button>
+<button data-code="12" title="CLS, which clears the screen">Cls</button>
+<button data-code="129" title="F1">F1</button><button data-code="130" title="F2">F2</button>
+<button data-code="131" title="F3">F3</button><button data-code="132" title="F4">F4</button>
+<button data-code="133" title="F5">F5</button><button data-code="134" title="F6">F6</button>
+<button data-code="135" title="F7">F7</button><button data-code="136" title="F8">F8</button>
+<button data-code="137" title="F9">F9</button><button data-code="138" title="F10">F10</button>
+<button id="msx-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="msx-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
+<span class="keys" data-machine="ibmpc">
+<button data-tap="70" title="Scroll Lock (Pause or Scroll Lock; with Ctrl it is Break)">Scroll Lock</button>
+<button data-tap="59" title="F1">F1</button><button data-tap="60" title="F2">F2</button>
+<button data-tap="61" title="F3">F3</button><button data-tap="62" title="F4">F4</button>
+<button data-tap="63" title="F5">F5</button><button data-tap="64" title="F6">F6</button>
+<button data-tap="65" title="F7">F7</button><button data-tap="66" title="F8">F8</button>
+<button data-tap="67" title="F9">F9</button><button data-tap="68" title="F10">F10</button>
+<button id="pc-reset" title="Reset (Ctrl+F12)">Reset</button>
+</span>
+<span class="keys" data-machine="tandy1000">
+<button data-tap="84" title="BREAK (Pause; Ctrl+Pause stops a program)">Break</button>
+<button data-tap="70" title="HOLD (Scroll Lock)">Hold</button>
+<button data-tap="55" title="PRINT (Print Screen)">Print</button>
+<button data-tap="59" title="F1">F1</button><button data-tap="60" title="F2">F2</button>
+<button data-tap="61" title="F3">F3</button><button data-tap="62" title="F4">F4</button>
+<button data-tap="63" title="F5">F5</button><button data-tap="64" title="F6">F6</button>
+<button data-tap="65" title="F7">F7</button><button data-tap="66" title="F8">F8</button>
+<button data-tap="67" title="F9">F9</button><button data-tap="68" title="F10">F10</button>
+<button data-tap="89" title="F11">F11</button><button data-tap="90" title="F12">F12</button>
+<button id="tandy-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="tandy-reset" title="Reset (Ctrl+F12)">Reset</button>
+</span>
 <span class="keys" data-machine="adam">
 <button data-code="27" title="Escape/WP (Esc)">Esc</button>
 <button data-code="129" title="Smart Key I">I</button><button data-code="130" title="Smart Key II">II</button>
@@ -345,7 +382,7 @@ ${frontPanelStyle}</style></head>
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a apple2gs alto-music">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx ibmpc tandy1000 apple2gs alto-music">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -379,7 +416,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
 // monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','ibmpc':'4/3','tandy1000':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -711,7 +748,7 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's, the Ataris' or the TI's joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// The 64's, the Ataris', the TI's or the MSX's joystick on the numeric keypad, by key code, while the Joystick button names a port:
 // the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
@@ -721,7 +758,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'||machine()==='msx'||machine()==='tandy1000'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -769,12 +806,32 @@ const stKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLe
 ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,i)=>{[...row].forEach((letter,j)=>{stKeys['Key'+letter]=String([16,30,44][i]+j);});});
 [11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{stKeys['Digit'+i]=String(code);});
 [112,109,110,111,106,107,108,103,104,105].forEach((code,i)=>{stKeys['Numpad'+i]=String(code);});
+// The Tandy 1000's keys by their names, as the scan codes its keyboard sends. Its backslash and accent are the keypad's 7
+// and 2, where NUM LOCK makes them digits; End and the Page keys are the keypad's 1, 9 and 3, Pause BREAK and Scroll Lock
+// HOLD. F1-F12 are the buttons, as VS Code keeps them.
+const tandyKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLeft:'26',BracketRight:'27',Enter:'28',
+    ControlLeft:'29',ControlRight:'29',Semicolon:'39',Quote:'40',ArrowUp:'41',ShiftLeft:'42',ArrowLeft:'43',Comma:'51',Period:'52',
+    Slash:'53',ShiftRight:'54',PrintScreen:'55',AltLeft:'56',AltRight:'56',Space:'57',CapsLock:'58',NumLock:'69',ScrollLock:'70',
+    ArrowDown:'74',ArrowRight:'78',Delete:'83',Pause:'84',Insert:'85',NumpadDecimal:'86',NumpadEnter:'87',Home:'88',
+    Backslash:'71',PageUp:'73',End:'79',Backquote:'80',PageDown:'81'};
+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,i)=>{[...row].forEach((letter,j)=>{tandyKeys['Key'+letter]=String([16,30,44][i]+j);});});
+[11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{tandyKeys['Digit'+i]=String(code);});
+[82,79,80,81,75,76,77,71,72,73].forEach((code,i)=>{tandyKeys['Numpad'+i]=String(code);});
+// The IBM PC's keys by their names, as the scan codes its keyboard sends. The cursor keys, Home, End, the Page keys, Insert
+// and Delete are the keypad's, where Num Lock makes them digits, and Pause is Scroll Lock, which is Break with Ctrl.
+const pcKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLeft:'26',BracketRight:'27',Enter:'28',
+    ControlLeft:'29',ControlRight:'29',Semicolon:'39',Quote:'40',Backquote:'41',ShiftLeft:'42',Backslash:'43',Comma:'51',
+    Period:'52',Slash:'53',ShiftRight:'54',PrintScreen:'55',AltLeft:'56',AltRight:'56',Space:'57',CapsLock:'58',NumLock:'69',
+    ScrollLock:'70',Pause:'70',Home:'71',ArrowUp:'72',PageUp:'73',ArrowLeft:'75',ArrowRight:'77',End:'79',ArrowDown:'80',
+    PageDown:'81',Insert:'82',Delete:'83',NumpadMultiply:'55',NumpadSubtract:'74',NumpadAdd:'78',NumpadDecimal:'83',
+    NumpadEnter:'28'};
+for(const code of Object.keys(tandyKeys))if(/^(Key|Digit|Numpad[0-9])/.test(code))pcKeys[code]=tandyKeys[code];
 // The Alto's keyset, five keys under the left hand, by place from the left, on keys that type nothing on the Alto: Home and
 // the arrows, which in Maze War turn around, turn left, go forward, turn right and back up. The keyboard's own are typed.
 const altoKeys={Home:'0',ArrowLeft:'1',ArrowUp:'2',ArrowRight:'3',ArrowDown:'4'};
 // The machines with keys that are held while they are down, rather than typed.
 const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys,'mac128k':macKeys,'mac512k':macKeys,'macplus':macPlusKeys,
-    'macse':macSEKeys,'atarist':stKeys,'alto':altoKeys};
+    'macse':macSEKeys,'atarist':stKeys,'ibmpc':pcKeys,'tandy1000':tandyKeys,'alto':altoKeys};
 // The machines whose Caps Lock is a switch at that code.
 const locksCaps=()=>machine()==='apple2gs'||isMac(machine());
 // The names of the keys held down now, by key code, and of those the buttons latch.
@@ -839,6 +896,8 @@ const keys={
     'macse':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
     // The Atari ST's are typed only when a key comes without its place.
     'atarist':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
+    'ibmpc':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
+    'tandy1000':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
@@ -850,6 +909,9 @@ const keys={
     // DEL, Insert INS, Backspace the left arrow and Home BEGIN.
     'ti99-4a':{Enter:13,Tab:129,Escape:130,Delete:131,Insert:132,Backspace:136,ArrowLeft:136,ArrowRight:137,ArrowDown:138,
         ArrowUp:139,Home:142},
+    // The MSX's are its BIOS's codes, SELECT's 24 among them, and 139 for STOP.
+    'msx':{Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:18,Home:11,End:24,Pause:139,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
+        ArrowDown:31},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -903,8 +965,11 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'atarist':'Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · Buttons: F1–F10 · Numpad: keypad or joystick · Ctrl+F12: Reset',
+    'ibmpc':'Ctrl+Pause: Break · Ctrl+Num Lock: Pause · Buttons: F1–F10 · Shift+Insert: paste · Ctrl+F12: Reset',
+    'tandy1000':'Pause: BREAK · Scroll Lock: HOLD · Backslash and accent: keypad 7 and 2 · Buttons: F1–F12 · Numpad: keypad or joystick · Ctrl+F12: Reset',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
     'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
+    'msx':'Pause: STOP · Ctrl+C: CTRL+STOP · End: SELECT · Home: HOME · Insert: INS · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Reset',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
@@ -927,13 +992,15 @@ const ctrl=document.getElementById('ctrl');
 // VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'ibmpc':[704,480],'tandy1000':[704,480]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
-    // The 128's VDC picture, 640 dots by 200 lines, shows each line twice.
+    // The 128's VDC picture, 640 dots by 200 lines, shows each line twice. The EGA's monochrome display has 752 dots by
+    // 382 lines, each dot 2 wide by 3 tall on its 4:3 screen.
     const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
+        :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]
         :machine==='c128'&&drawnDisplay!=='main'?[640,400]
         :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
@@ -1008,6 +1075,9 @@ function showKeys(){
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
+        :machine()==='msx'?'Audio output (AY-3-8910 sound and key click)'
+        :machine()==='ibmpc'?'Audio output (speaker)'
+        :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'
         :machine()==='atarist'?'Audio output (YM2149 and STE sampled sound)'
         :'Audio output';
     for(const button of [0,1]){
@@ -1056,15 +1126,17 @@ screen.addEventListener('keydown',event=>{
         }
     }
     // Ctrl+F12 for keyboards without Break, which some laptops lack or hide behind Fn.
-    // With Shift, the BBC Micro's SHIFT-BREAK.
-    if(event.key==='Cancel'||(event.ctrlKey&&(event.key==='Pause'||event.key==='F12'))){
+    // With Shift, the BBC Micro's SHIFT-BREAK. The IBM PC's and the Tandy 1000's own keyboards have
+    // Ctrl+Break, which stops a program.
+    const breaks=machine()!=='ibmpc'&&machine()!=='tandy1000'&&(event.key==='Cancel'||(event.ctrlKey&&event.key==='Pause'));
+    if(breaks||(event.ctrlKey&&event.key==='F12')){
         api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});event.preventDefault();return;
     }
     // Shift+Insert pastes, as the screen's Paste menu item does: the extension types the clipboard's text. Ctrl+V is
     // CONTROL-V, like any other Ctrl letter.
     if(event.shiftKey&&event.key==='Insert'){
         // The Shift held for it is not part of the text that the machine's keyboard types.
-        if(locksCaps()||machine()==='atarist')releaseAllHeld();
+        if(locksCaps()||machine()==='atarist'||machine()==='ibmpc'||machine()==='tandy1000')releaseAllHeld();
         api.postMessage({command:'paste'});event.preventDefault();return;
     }
     followCapsLock(event);
@@ -1140,9 +1212,9 @@ function tap(names){
 // Open Apple-Control-Esc, which the host's own shortcuts can take first.
 document.getElementById('iigs-panel').addEventListener('click',()=>tap(['55','54','53']));
 for(const button of document.querySelectorAll('[data-tap]'))button.addEventListener('click',()=>tap([button.dataset.tap]));
-// The 64's, the Ataris' and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
+// The 64's, the Ataris', the TI's and the MSX's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
 // others, then the other, which the ST names 0. Changing port lets go of the old one's switches.
-const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
+const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
 for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();
@@ -1162,7 +1234,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','tandy-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){

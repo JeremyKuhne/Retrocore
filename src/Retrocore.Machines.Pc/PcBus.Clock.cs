@@ -1,0 +1,245 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Pc;
+
+// The logic of sheet 2 of the 64/256K board's diagrams, which makes the processor wait and hands the bus to the 8237.
+// Its flip-flops change in the middle of the processor's clock, as CLK rises, but for HOLDA's, which changes as a clock
+// starts. The 8284 makes what they say READY for the clock after.
+public sealed partial class PcBus
+{
+    // U82 and the half of U98 that follows it, whose pair makes one wait state from a command's start.
+    private bool _wait;
+    private bool _waitSeen;
+
+    // The rest of U98 and U67: the bus is free, it is the 8237's (HOLDA), and AEN BRD and DMA WAIT that follow.
+    private bool _isBusFree;
+    private bool _holdAcknowledge;
+    private bool _addressEnable;
+    private bool _dmaWait;
+
+    // A port being written, with the byte above it, or -1. A chip takes the byte as the command ends, in T4.
+    private int _portWrite = -1;
+
+    // A register of the timer being written, with the byte above it, or -1.
+    private int _timerWrite = -1;
+
+    private bool _isCommandActive;
+    private IPcCard? _selected;
+    private bool _notReady;
+    private int _timerPhase;
+    private bool _refreshOutput = true;
+    private bool _refreshRequest;
+
+    /// <summary>
+    ///  Gets the lines the processor sees in its next clock.
+    /// </summary>
+    internal I8086Signals Signals =>
+        (_notReady ? I8086Signals.NotReady : 0) | (Interrupts.Interrupt ? I8086Signals.InterruptRequest : 0);
+
+    /// <summary>
+    ///  Runs one clock of the board, once the processor has run it.
+    /// </summary>
+    /// <param name="state">The processor's bus state.</param>
+    /// <param name="cycle">Its bus cycle.</param>
+    /// <param name="address">The cycle's address.</param>
+    /// <param name="data">The byte that a write drives.</param>
+    /// <param name="isLocked">Whether it asserts LOCK.</param>
+    internal void Clock(I8086BusState state, I8086BusCycle cycle, uint address, byte data, bool isLocked)
+    {
+        if (state == I8086BusState.T4 && _portWrite >= 0)
+        {
+            WritePort(_portWrite & 0x3FF, (byte)(_portWrite >> 16));
+            _portWrite = -1;
+        }
+
+        _holdAcknowledge = (_isBusFree || _holdAcknowledge) && Dma.HoldRequest;
+        UpdateCommand(state, cycle, address, data);
+
+        // The processor's status lines are passive from the last clock before T4 until the next cycle's T1.
+        bool isPassive = state is I8086BusState.Idle or I8086BusState.T4
+            || (!_notReady && state is I8086BusState.T3 or I8086BusState.Wait);
+
+        if (_selected is { IsReady: false })
+        {
+            _wait = true;
+        }
+        else if (_waitSeen)
+        {
+            _wait = false;
+        }
+
+        // The 8284 passes on DMA WAIT's start with the next clock, but sees its end only as CLK next rises, a clock later.
+        bool dmaWait = _dmaWait;
+        _dmaWait = _addressEnable;
+        _notReady = _wait || _dmaWait || dmaWait;
+        _waitSeen = _wait;
+        _addressEnable = _holdAcknowledge;
+        _isBusFree = isPassive && !isLocked && Dma.HoldRequest;
+
+        ClockDma();
+        if (++_timerPhase == PcTiming.ClocksPerTimerClock) { ClockTimer(); }
+        Keyboard.Clock();
+        Interrupts.SetRequest(1, Keyboard.Interrupt);
+        Typing.Clock();
+        Speaker.Clock();
+        bool isRequest = false;
+        foreach (IPcCard card in _cards)
+        {
+            card.Clock();
+            isRequest |= card.InterruptRequest;
+        }
+
+        Interrupts.SetRequest(2, isRequest);
+    }
+
+    /// <summary>
+    ///  Takes RESET.
+    /// </summary>
+    internal void Reset()
+    {
+        _wait = _waitSeen = _isBusFree = _holdAcknowledge = _addressEnable = _dmaWait = false;
+        _isCommandActive = _notReady = false;
+        _selected = null;
+        _portWrite = _timerWrite = -1;
+        Dma.Reset();
+        Parallel.Reset();
+        UpdatePortB();
+        IsNmiEnabled = false;
+        Diskettes.Reset();
+        foreach (IPcCard card in _cards) { card.Reset(); }
+    }
+
+    // The 8288 gives a cycle's command from T2 on, unless AEN BRD is on, and then once that has gone.
+    private void UpdateCommand(I8086BusState state, I8086BusCycle cycle, uint address, byte data)
+    {
+        bool isActive = !_addressEnable
+            && state is I8086BusState.T2 or I8086BusState.T3 or I8086BusState.Wait
+            && cycle is not (I8086BusCycle.InterruptAcknowledge or I8086BusCycle.Halt);
+
+        if (isActive && !_isCommandActive)
+        {
+            if (cycle is I8086BusCycle.IoRead or I8086BusCycle.IoWrite)
+            {
+                _wait = true;
+            }
+            else
+            {
+                Select(address, cycle == I8086BusCycle.MemoryWrite ? data : null);
+            }
+        }
+        else if (!isActive && _isCommandActive)
+        {
+            _selected = null;
+        }
+
+        _isCommandActive = isActive;
+    }
+
+    private void Select(uint address, byte? value)
+    {
+        _selected = address < _ram.Length || address >= RomStart ? null : CardAt(address);
+        _selected?.SelectMemory(address, value);
+    }
+
+    private void ClockDma()
+    {
+        Dma.HoldAcknowledge = _holdAcknowledge;
+        Dma.Ready = !_wait && !_waitSeen;
+        Dma.Clock();
+        switch (Dma.State)
+        {
+            case Dma8237State.S2:
+                if (Dma.AcknowledgedChannel == 0)
+                {
+                    _refreshRequest = false;
+                    Dma.SetRequest(0, level: false);
+                }
+
+                if (Dma.Transfer is Dma8237Transfer.MemoryToDevice or Dma8237Transfer.DeviceToMemory)
+                {
+                    // A command makes a wait state, but not a refresh's, on channel 0.
+                    if (Dma.AcknowledgedChannel != 0) { _wait = true; }
+                    Select(DmaAddress, value: null);
+                }
+
+                break;
+            case Dma8237State.S4:
+                Transfer();
+                _selected = null;
+                break;
+        }
+    }
+
+    // The page register's four bits: channel 2 has 81h, channel 3 82h, and the other two 83h.
+    private uint DmaAddress
+    {
+        get
+        {
+            int page = Dma.AcknowledgedChannel switch
+            {
+                2 => 1,
+                3 => 2,
+                _ => 3
+            };
+
+            return ((uint)_pages[page] << 16) | Dma.Address;
+        }
+    }
+
+    // Channel 2 is the diskette adapter's; no card has the others yet, so they read a bus that floats high.
+    private void Transfer()
+    {
+        Upd765 controller = Diskettes.Drives.Controller;
+        bool isDiskette = Dma.AcknowledgedChannel == 2;
+        switch (Dma.Transfer)
+        {
+            case Dma8237Transfer.DeviceToMemory:
+                WriteMemory(DmaAddress, isDiskette ? controller.AcknowledgeRead() : (byte)0xFF);
+                break;
+            case Dma8237Transfer.MemoryToDevice:
+                byte value = ReadMemory(DmaAddress);
+                if (isDiskette) { controller.AcknowledgeWrite(value); }
+                break;
+            case Dma8237Transfer.Verify when isDiskette:
+                controller.AcknowledgeRead();
+                break;
+        }
+
+        if (!isDiskette) { return; }
+        if (Dma.EndOfProcess) { controller.TerminalCount(); }
+        Dma.SetRequest(2, Diskettes.DataRequest);
+    }
+
+    private bool IsTimerClockHigh => _timerPhase >= PcTiming.ClocksPerTimerClock / 2;
+
+    private void WriteTimer()
+    {
+        Timer.Write(_timerWrite & 3, (byte)(_timerWrite >> 16));
+        _timerWrite = -1;
+    }
+
+    private void ClockTimer()
+    {
+        _timerPhase = 0;
+        for (int counter = 0; counter < Pit8253.CounterCount; counter++) { Timer.Clock(counter); }
+        if (_timerWrite >= 0) { WriteTimer(); }
+        Interrupts.SetRequest(0, Timer.Output(0));
+
+        // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
+        bool refresh = Timer.Output(1);
+        if (refresh && !_refreshOutput) { _refreshRequest = true; }
+        _refreshOutput = refresh;
+        Dma.SetRequest(0, _refreshRequest);
+
+        Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);
+
+        Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
+        Interrupts.SetRequest(6, Diskettes.Interrupt);
+        Dma.SetRequest(2, Diskettes.DataRequest);
+    }
+}

@@ -105,4 +105,16 @@ public static class AltairDiskTiming
     ///  How long after a head load, or a step, the head is loaded and settled for reading and writing: 50 ms.
     /// </summary>
     public const int HeadLoadCycles = 100_000;
+
+    /// <summary>
+    ///  Gets what the circuits both of MITS's controllers have run at.
+    /// </summary>
+    internal static AltairFloppyTiming Controller { get; } = new(
+        SectorCycles,
+        SectorTrueCycles,
+        ByteCycles,
+        DataCycles,
+        WriteClearCycles,
+        FirstWriteLoadCycles,
+        WriteRequestCycles);
 }

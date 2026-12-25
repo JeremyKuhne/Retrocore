@@ -18,7 +18,8 @@ namespace Retrocore.Machines.Msx;
 ///   (PDF pages 128 to 136), and the <i>MSX Technical Data Book</i> for the standard's names.
 ///  </para>
 ///  <para>
-///   Slots: 0 is the 32K ROM, 1 the 64K of RAM, 2 the cartridge, and 3 the expansion bus, with nothing on it here. The
+///   Slots: 0 is the 32K ROM, 1 the 64K of RAM, 2 the cartridge, and 3 the expansion bus, with a <see cref="MsxDiskInterface"/>
+///   or nothing. The
 ///   ROM is four 2764s that A13 and A14 choose between (STM-728-006), so it repeats at <c>$8000</c>-<c>$FFFF</c>; the
 ///   sheet also allows two 27128s in place of two of them, chosen with A15 too, which would leave that empty. The
 ///   8255's port A selects the slots, two bits a page from page 0 in bits 0 and 1. From a reset until the 8255 is
@@ -83,6 +84,11 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     public const int CartridgeSlotNumber = 2;
 
+    /// <summary>
+    ///  The expansion bus's slot.
+    /// </summary>
+    public const int ExpansionSlot = 3;
+
     private const byte OpenBus = 0xFF;
 
     private readonly byte[] _bios;
@@ -102,8 +108,10 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="roms">The ROM.</param>
     /// <param name="video">The video display processor's model.</param>
-    internal MsxBus(MsxRoms roms, Tms9918Model video)
+    /// <param name="diskInterface">The disk interface on the expansion bus, or null for none.</param>
+    internal MsxBus(MsxRoms roms, Tms9918Model video, MsxDiskInterface? diskInterface)
     {
+        DiskInterface = diskInterface;
         _bios = roms.Bios.ToArray();
         Video = new(video, MsxTiming.VideoClocksPerCycle);
         Typing = new(Keyboard, Video.CyclesPerFrame);
@@ -163,6 +171,11 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the cartridge slot as a device.
     /// </summary>
     public ICartridgeSlot<MsxCartridge> CartridgeSlot => _cartridgeSlot;
+
+    /// <summary>
+    ///  Gets the disk interface on the expansion bus, or null for none.
+    /// </summary>
+    public MsxDiskInterface? DiskInterface { get; }
 
     /// <summary>
     ///  Gets the ROM.
@@ -232,6 +245,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         RomSlot => MsxMemoryArea.Rom,
         RamSlot => MsxMemoryArea.Ram,
         CartridgeSlotNumber when Cartridge is { } cartridge && cartridge.Answers(address) => MsxMemoryArea.Cartridge,
+        ExpansionSlot when DiskInterface is not null && MsxDiskInterface.Answers(address) => MsxMemoryArea.DiskInterface,
         _ => MsxMemoryArea.Empty
     };
 
@@ -241,20 +255,32 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         RomSlot => _bios[address & (MsxRoms.BiosSize - 1)],
         RamSlot => _ram[address],
         CartridgeSlotNumber => Cartridge?.Read(address) ?? OpenBus,
-        _ => OpenBus
+        _ => DiskInterface?.Read(address) ?? OpenBus
     };
 
     /// <summary>
-    ///  Reads memory for a debugger; nothing here changes by being read.
+    ///  Reads memory for a debugger, changing nothing.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte.</returns>
-    public byte Peek(ushort address) => Read(address);
+    public byte Peek(ushort address) =>
+        SlotAt(address) == ExpansionSlot ? DiskInterface?.Peek(address) ?? OpenBus : Read(address);
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (SlotAt(address) == RamSlot) { _ram[address] = value; }
+        switch (SlotAt(address))
+        {
+            case RamSlot:
+                _ram[address] = value;
+                break;
+            case CartridgeSlotNumber:
+                Cartridge?.Write(address, value);
+                break;
+            case ExpansionSlot:
+                DiskInterface?.Write(address, value);
+                break;
+        }
     }
 
     /// <inheritdoc/>
@@ -318,15 +344,16 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Video.Run(MsxTiming.VideoClocksPerCycle);
         int portC = Ppi.PortC;
-        Audio.Tick((portC & 0x80) != 0);
+        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc);
         PrinterPort.Advance(1);
+        DiskInterface?.Chip.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
         if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
     }
 
     /// <summary>
-    ///  Resets what the board's reset line reaches; the RAM and the video display processor's memory keep what they
-    ///  hold.
+    ///  Resets what the board's reset line reaches, the cartridge's banks among it; the RAM and the video display
+    ///  processor's memory keep what they hold.
     /// </summary>
     internal void Reset()
     {
@@ -335,6 +362,8 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Audio.Chip.Reset();
         _slotsEnabled = false;
         _strobe = true;
+        Cartridge?.Reset();
+        DiskInterface?.Reset();
         _cartridgeSlot.AcknowledgeReset();
     }
 

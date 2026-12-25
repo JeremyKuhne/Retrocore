@@ -107,6 +107,25 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "ibmpc" =>
+        [
+            new("F1 to F10", "F1 to F10"),
+            new("Ctrl+Pause", "Break, which stops a program"),
+            new("Ctrl+Num Lock", "Pause"),
+            new("Shift+Print Screen", "PrtSc"),
+            new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on"),
+            new("Ctrl+F12", "Reset")
+        ],
+        "tandy1000" =>
+        [
+            new("F1 to F12", "F1 to F12"),
+            new("Pause", "BREAK, which stops a program with Ctrl"),
+            new("Scroll Lock", "HOLD"),
+            new("Backslash, `", "\\ and `, the keypad's 7 and 2"),
+            new("Shift+keypad 4, 8", "4 and 8; alone they are | and ~"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "alto" =>
         [
             new("Ctrl+Letter", "Control character"),
@@ -160,6 +179,17 @@ internal static class KeyShortcuts
             new("Ctrl+Letter", "CTRL"),
             .. s_joystick,
             new("Ctrl+F12", "Power cycle")
+        ],
+        "msx" =>
+        [
+            new("F1 to F10", "F1 to F10"),
+            new("Pause", "STOP"),
+            new("Ctrl+C", "CTRL+STOP, which breaks a program"),
+            new("Insert, Delete, Home", "INS, DEL, HOME"),
+            new("End", "SELECT"),
+            new("Ctrl+Letter", "CTRL"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
         ],
         "colecovision" =>
         [

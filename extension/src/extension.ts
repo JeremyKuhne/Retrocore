@@ -318,6 +318,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"
+                                : machine === "msx" ? `Spectravideo ${model ?? "SVI-728"}`
+                                : machine === "ibmpc" ? model ?? "IBM PC"
+                                : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's and IMSAI's terminals and the
@@ -328,7 +331,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
-                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "apple2gs"
+                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "apple2gs"
+                    || machine === "ibmpc" || machine === "tandy1000"
                     || machine === "atarist"
                     ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
@@ -370,7 +374,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
                     }
                 } else if (panelMatrixKey(input) !== undefined) {
-                    // The Model II's, the Apple IIgs's, the Macintosh's, the Atari ST's and the Alto's keyset's keys, held
+                    // The Model II's, the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's, the Tandy 1000's and the Alto's keyset's keys, held
                     // while the screen's are down. A key let go goes only to the session it went down on.
                     const key = panelMatrixKey(input);
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
@@ -379,7 +383,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void to.customRequest(request.command, request.args).then(undefined, showError);
                     }
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's, the Atari's or the TI-99/4A's joystick, from the numeric keypad, or the ColecoVision's first controller.
+                    // The 64's, the Atari's, the TI-99/4A's, the MSX's or the Tandy 1000's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }

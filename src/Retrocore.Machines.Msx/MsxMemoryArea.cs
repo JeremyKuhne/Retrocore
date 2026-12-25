@@ -26,7 +26,12 @@ public enum MsxMemoryArea
     Cartridge,
 
     /// <summary>
-    ///  Nothing: an address the cartridge doesn't answer, or the expansion bus, slot 3.
+    ///  The disk interface's ROM and registers, on the expansion bus, the SVI-728's slot 3.
+    /// </summary>
+    DiskInterface,
+
+    /// <summary>
+    ///  Nothing: an address the cartridge doesn't answer, or an empty expansion bus.
     /// </summary>
     Empty
 }

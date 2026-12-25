@@ -93,7 +93,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
-        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4"
+        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
+        "Spectravideo SVI-728 (MSX)", "IBM PC", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -119,6 +120,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("ti99-4")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("msx")?.basicDialects, ["msx"]);
     assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
     assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
@@ -131,7 +133,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(machineById("trs80-model100")?.diskOption, "tpdd");
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
-    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk", "nsi"], "the 88-DCDD's SIMH images and North Star's");
+    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk", "nsi"], "the 88-DCDD's and the 88-MDS's SIMH images, and North Star's");
     assert.deepEqual(machineById("altair")?.tapeFormats, ["tap"], "an Altair tape loads through MBL");
     assert.deepEqual(machineById("apple3")?.configuration, { machine: "apple3" });
     assert.deepEqual(machineById("apple3")?.basicDialects, ["business"]);
@@ -161,7 +163,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -335,6 +337,21 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
     assert.deepEqual(coleco?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["superGameModule", false], ["sound", "speaker"]], "as the launch defaults them");
+    const msx = machineById("msx");
+    assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], ["cas", "wav"], ["rom", "bin"]]);
+    assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["diskController", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.equal(catalogMachine({ machine: "msx", model: "svi728" })?.id, "msx", "the SVI-728, named");
+    const pc = machineById("ibmpc");
+    assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
+    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["floppyDrives", "auto"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.equal(catalogMachine({ machine: "ibmpc", model: "5150" })?.id, "ibmpc", "the 5150, named");
+    for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
+        const tandy = machineById(id);
+        assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+        assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
+    }
+    assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");
     const adam = machineById("adam");
     assert.deepEqual(adam?.choices.map(choice => [choice.option, choice.default]), [["memoryExpander", true], ["sound", "speaker"]], "as the launch defaults them");
 });

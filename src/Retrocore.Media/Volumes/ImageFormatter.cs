@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Lisa;
+using Retrocore.Media.Partitions;
 
 namespace Retrocore.Media.Volumes;
 
@@ -20,6 +22,11 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class ImageFormatter
 {
+    // What a match looks at in the empty disks, which take long to make for every kind there is.
+    private static readonly ConcurrentDictionary<
+        (string Kind, string Extension, int? Kilobytes, string ReadAs, bool HasSectors),
+        EmptyDisk> s_emptyDisks = new();
+
     /// <summary>
     ///  Gets the kinds of disk that an image can be formatted as.
     /// </summary>
@@ -34,10 +41,10 @@ public static class ImageFormatter
         // A Commodore 64's CP/M disk has the drive's own directory too, after CP/M's.
         List<string> systems = [.. target.Systems];
         return [.. from kind in NewImage.Kinds
-                   let made = Like(target, kind)
-                   where made is not null
-                   let place = systems.IndexOf(System(made.Value))
-                   orderby place < 0 ? int.MaxValue : place
+                   let own = SystemOf(target, kind)
+                   where own is not null
+                   let place = systems.IndexOf(own)
+                   orderby place < 0 ? int.MaxValue : place, IsOther(target, kind)
                    select kind];
     }
 
@@ -72,28 +79,36 @@ public static class ImageFormatter
             // The first of its systems that has a kind, as Kinds lists them: a Commodore 64's CP/M disk has the drive's own
             // directory too, and stays a CP/M disk.
             kind = target.Systems
-                .Select(own => NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && System(same) == own))
+                .Select(own => NewImage.Kinds.OrderBy(each => IsOther(target, each))
+                    .FirstOrDefault(each => IsOwn(each) && SystemOf(target, each) == own))
                 .FirstOrDefault(own => own is not null)
                 ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
 
         name ??= target.Names.FirstOrDefault(own => kind.LongestName != 0 && NewImage.NameProblem(kind, own) is null);
-        return Make(target, kind, name, system)?.Image
-            ?? throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
+        return Match(target, kind) is { } match
+            ? NewImage.Create(kind, match.Extension, name, match.Kilobytes, system)
+            : throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
+
+        // A SCSI disk with one volume, and not a Hard Disk 20's volume alone, or several partitions that would be one.
+        bool IsOwn(NewImageKind each) => each.Id != "mac-hd" || MediaRecognizer.Read(image, extension)
+            .Any(reading => reading.Partitions?.Partitions.Count(partition => partition.Role == PartitionRole.Volume) == 1);
     }
 
-    // An empty disk of the image's size and format, or null when the kind has none. In place of HFE, whose cells take long to
-    // lay out and read, it is a DMK, which has the same sectors.
-    private static (byte[] Image, string Extension)? Like(FormatTarget target, NewImageKind kind) => Make(
+    // The file system of a kind's empty disk of the image's size and format, or null when it has none. In place of HFE, whose
+    // cells take long to lay out and read, it is a DMK, which has the same sectors.
+    private static string? SystemOf(FormatTarget target, NewImageKind kind) => Match(
         target.Container == HfeFormat.Name && kind.Extensions.Contains(".hfe") && kind.Extensions.Contains(".dmk")
             ? target with { Container = "DMK", Extension = ".dmk" }
             : target,
-        kind,
-        name: null,
-        system: null);
+        kind)?.System;
 
-    // The empty disk in the image's own format and size, or null when the kind has none.
-    private static (byte[] Image, string Extension)? Make(FormatTarget target, NewImageKind kind, string? name, IMediaVolume? system)
+    // Whether a kind is an Atari ST's and the disk an IBM PC's, or the other way around: they have the same file system.
+    private static bool IsOther(FormatTarget target, NewImageKind kind) =>
+        kind.Id.StartsWith(target.IsPc ? "atarist" : "msdos", StringComparison.Ordinal);
+
+    // How a kind's empty disk is made in the image's own format and size, or null when it has none.
+    private static (string Extension, int? Kilobytes, string System)? Match(FormatTarget target, NewImageKind kind)
     {
         // Sectors alone are the system's that has their extension, as .st is the Atari ST's: one of the same size with another
         // would not be found where the image is used.
@@ -125,27 +140,30 @@ public static class ImageFormatter
             if (FormatTarget.ContainerOf(kind, extension) != target.Container) { continue; }
             if (extension is ".dsk" or ".do" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
             if (extension == ".woz" && kilobytes is { } size && !NewImage.IsWozSize(size)) { continue; }
-            byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);
+            EmptyDisk made = s_emptyDisks.GetOrAdd(
+                (kind.Id, extension, kilobytes, target.Extension, target.Disk is not null),
+                static (key, kind) => EmptyDisk.Of(kind, key.Extension, key.Kilobytes, key.ReadAs, key.HasSectors),
+                kind);
+
             if (target.Disk is { } old)
             {
-                RawDisk fresh = RawDisk.Open(made, extension);
-
                 // Bytes alone don't tell an Atari's sectors of 256 bytes, the first three of 128, from more of 128.
                 bool isOdd = capacity % 1024 > 0;
-                if (fresh.FullCapacity != capacity || (isOdd && Largest(fresh) != Largest(old))) { continue; }
+
+                // Two sides of 40 tracks hold what one of 80 does. In sectors alone nothing else says which it is.
+                // A WOZ or MOOF says its size itself, and shows only the sides that read.
+                bool hasTracks = target.Container is not ("" or "WOZ" or "MOOF");
+                if (hasTracks && old.Sectors.Count != 0 && made.Sides != EmptyDisk.SidesOf(old)) { continue; }
+                if (made.Capacity != capacity) { continue; }
+                if (isOdd && made.LargestSector != EmptyDisk.LargestSectorOf(old)) { continue; }
             }
 
             // Under the image's own name it has to read as that system too, which other names can keep it from.
-            if (System((made, target.Extension)) == System((made, extension))) { return (made, extension); }
+            if (made.IsReadAlike) { return (extension, kilobytes, made.System); }
         }
 
         return null;
-
-        static int Largest(RawDisk disk) => disk.Sectors.Max(sector => sector.Size);
     }
-
-    private static string System((byte[] Image, string Extension) made) =>
-        MediaRecognizer.Read(made.Image, made.Extension)[0].Volumes is [IMediaVolume volume, ..] ? volume.FileSystem : "";
 
     private static void CheckUnlocked(byte[] image, FormatTarget target)
     {

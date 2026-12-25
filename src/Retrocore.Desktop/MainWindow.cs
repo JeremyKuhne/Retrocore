@@ -1525,6 +1525,11 @@ internal sealed class MainWindow : Window
             case "atari800":
                 Code("System Reset", 0xF4, "System Reset (warm reset)");
                 break;
+            case "msx":
+                Code("Stop", 0x8B, "STOP, which pauses a BASIC program");
+                Code("Select", 24, "SELECT");
+                Code("Cls", 12, "CLS, which clears the screen");
+                break;
         }
 
         if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(host.KeyJoystickPorts)); }
@@ -1539,7 +1544,7 @@ internal sealed class MainWindow : Window
                 "ti99-4a" => "Power Cycle",
                 _ => "Reset",
             },
-            "Ctrl+F12 or Ctrl+Break",
+            machine is "ibmpc" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
             host.Reset);
 
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);

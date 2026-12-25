@@ -16,15 +16,18 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest images made are an Alto's T-300 pack, of 276 MB, and blank disks of 256 MB. A larger image isn't opened.
-    private const long Longest = 288 * 1024 * 1024;
+    /// <summary>
+    ///  The most bytes in an image that opens here. The largest that are made are an Alto's T-300 pack, of 276 MB, and
+    ///  blank disks of 256 MB.
+    /// </summary>
+    internal const long Longest = 288 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
         ".dsk80", ".dsk300",
         ".2mg", ".a2r", ".adf", ".adl", ".atr", ".atx", ".cas", ".chd", ".d13", ".d64", ".d67", ".d71", ".d80", ".d81", ".d82", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
-        ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".hfe", ".image", ".imd", ".img", ".ipf", ".jv1", ".jv3", ".jvc", ".moof", ".msa", ".nbz", ".nib", ".os9", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
+        ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".hfe", ".ima", ".image", ".imd", ".img", ".ipf", ".jv1", ".jv3", ".jvc", ".moof", ".msa", ".nbz", ".nib", ".os9", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
         ".tap", ".td0", ".uef", ".vdk", ".wav", ".woz", ".xfd"
     ];
 

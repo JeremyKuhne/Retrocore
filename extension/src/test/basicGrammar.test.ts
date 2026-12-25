@@ -35,7 +35,8 @@ before(async () => {
         "source.retrocore-altair4k": "altair4k.tmLanguage.json",
         "source.retrocore-altair8k": "altair8k.tmLanguage.json",
         "source.retrocore-altairextended": "altairextended.tmLanguage.json",
-        "source.retrocore-altairdisk": "altairdisk.tmLanguage.json"
+        "source.retrocore-altairdisk": "altairdisk.tmLanguage.json",
+        "source.retrocore-msx": "msx.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -460,6 +461,16 @@ test("TI Extended BASIC has statements between ::, ! remarks and subprograms", (
     assert.ok(has(scopes("tiextendedbasic", "30 A$=RPT$(\"*\",MAX(1,2))", "RPT$"), "support.function"));
     assert.ok(has(scopes("tiextendedbasic", "30 A$=RPT$(\"*\",MAX(1,2))", "MAX"), "support.function"));
     assert.ok(has(scopes("tiextendedbasic", "30 LIST=1", "LIST"), "keyword.other"), "a command is no name here");
+});
+
+test("MSX BASIC's words are found in names, as its ROM finds them", () => {
+    assert.ok(has(scopes("msx", "10 SCREEN 1:SPRITE$(0)=A$", "SCREEN"), "keyword.other"));
+    assert.ok(has(scopes("msx", "10 SCREEN 1:SPRITE$(0)=A$", "A$"), "variable.other"));
+    assert.ok(has(scopes("msx", "20 A$=STRING$(3,65)", "STRING$"), "support.function"), "not STRIG or TO");
+    assert.ok(has(scopes("msx", "20 A=STICK(0)", "STICK"), "support.function"));
+    assert.ok(has(scopes("msx", "20 SCORE=1", "OR"), "keyword.operator"));
+    assert.ok(has(scopes("msx", "20 A=&HDEF", "&HDEF"), "constant.numeric"), "not DEF");
+    assert.ok(has(scopes("msx", "20 GOTO 10 'NOTE", "'NOTE"), "comment"));
 });
 
 test("Altair BASIC's versions color the words and names each has", () => {

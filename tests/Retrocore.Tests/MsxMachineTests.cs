@@ -71,8 +71,8 @@ public class MsxMachineTests
     }
 
     /// <summary>
-    ///  An image whose header is 16K in starts at <c>$0000</c>, one without any at <c>$4000</c>, and one that is empty
-    ///  or over 64K is refused.
+    ///  An image whose header is 16K in starts at <c>$0000</c>, one without any at <c>$4000</c>, and one that is empty,
+    ///  doesn't fit where it is put or is over 64K but not whole banks is refused.
     /// </summary>
     [TestMethod]
     public void OtherImages()
@@ -83,7 +83,7 @@ public class MsxMachineTests
         new MsxCartridge(new byte[0x4000]).Start.Should().Be(0x4000);
         ((Action)(() => _ = new MsxCartridge([]))).Should().Throw<ArgumentException>();
         Action tooLong = () => _ = new MsxCartridge(new byte[0x10001]);
-        tooLong.Should().Throw<ArgumentException>().WithMessage("*64K*");
+        tooLong.Should().Throw<ArgumentException>().WithMessage("*whole 8K banks*");
         ((Action)(() => _ = new MsxCartridge(new byte[0x8001], 0x8000))).Should().Throw<ArgumentException>();
         ((Action)(() => _ = new MsxRoms(new byte[0x4000]))).Should().Throw<ArgumentException>();
         ((Action)(() => _ = new MsxMachine(new(new byte[MsxRoms.BiosSize]), Tms9918Model.Tms9928A))).Should()
@@ -188,6 +188,9 @@ public class MsxMachineTests
         MsxTyping.Key('C').Should().Be(((MsxKey, MsxKey?))(MsxKey.C, MsxKey.Shift));
         MsxTyping.Key('!').Should().Be(((MsxKey, MsxKey?))(MsxKey.D1, MsxKey.Shift));
         MsxTyping.Key('9').Should().Be(((MsxKey, MsxKey?))(MsxKey.D9, null));
+        MsxTyping.Key(11).Should().Be(((MsxKey, MsxKey?))(MsxKey.Home, null));
+        MsxTyping.Key(18).Should().Be(((MsxKey, MsxKey?))(MsxKey.Insert, null));
+        MsxTyping.Key(24).Should().Be(((MsxKey, MsxKey?))(MsxKey.Select, null));
         MsxTyping.Key(1).Should().Be(((MsxKey, MsxKey?))(MsxKey.A, MsxKey.Control));
         MsxTyping.Key(3).Should().Be(((MsxKey, MsxKey?))(MsxKey.Stop, MsxKey.Control));
         MsxTyping.Key(0x80).Should().BeNull();

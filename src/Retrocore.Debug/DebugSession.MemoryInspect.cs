@@ -534,8 +534,8 @@ internal sealed partial class DebugSession
 
     // The BASIC's floating point formats: AppleSoft's and Color BASIC's five bytes and Business BASIC's four,
     // exponent first; Level II's and MBASIC's single and double, and Altair BASIC's four bytes, exponent last. None for an integer
-    // BASIC, nor for Level I, whose four bytes keep the sign over the exponent, nor for the Model 100, whose numbers are
-    // BCD, which these readers do not decode.
+    // BASIC, nor for Level I, whose four bytes keep the sign over the exponent, nor for the Model 100 and MSX BASIC, whose
+    // numbers are BCD, which these readers do not decode.
     private IEnumerable<(string Label, int Length, bool ExponentFirst, int Digits)> FloatFormats()
     {
         BasicDialect? basic = BasicRuntime?.Dialect;
@@ -543,7 +543,8 @@ internal sealed partial class DebugSession
             || ReferenceEquals(basic, BasicDialect.Integer)
             || ReferenceEquals(basic, BasicDialect.Apple1)
             || ReferenceEquals(basic, BasicDialect.Level1)
-            || ReferenceEquals(basic, BasicDialect.Model100))
+            || ReferenceEquals(basic, BasicDialect.Model100)
+            || ReferenceEquals(basic, BasicDialect.Msx))
         {
             return [];
         }

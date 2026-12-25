@@ -116,6 +116,9 @@ internal static class RawDisks
             case StDiskFormat.Name:
                 StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
+            case PcDiskFormat.Name:
+                StGeometry pc = PcDiskFormat.Find(image) ?? throw new InvalidDataException("The image has no IBM PC disk's size.");
+                return Floppy(format, image, () => pc.Read(image), disk => pc.Write(disk, new()));
             case Ti99DiskFormat.Name:
                 return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
             case Ti99HardVolume.FileSystemName:
@@ -157,6 +160,8 @@ internal static class RawDisks
                 return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
+            case "IMG" or "IMA" when PcDiskFormat.IsImage(image):
+                return PcDiskFormat.Name;
             case AdfsDiskFormat.InterleavedName when length == AdfsDiskFormat.LargestSectors * AdfsDiskFormat.SectorSize:
                 return kind;
             case "PO" or "HDV" when IsApple(length):

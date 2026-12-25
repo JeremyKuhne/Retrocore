@@ -325,6 +325,80 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The MSX's video standard, disk drives and sound.
+    private static readonly MachineChoice s_msxVideo = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
+    private static readonly MachineChoice s_msxDisk = new("diskController", "Disk drives",
+    [
+        new("None", Value: false, "Tapes and cartridges"),
+        new("Two 3.5-inch drives", Value: true, "A disk interface with Disk BASIC, which starts MSX-DOS"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_msxSound = new("sound", "Sound",
+        [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
+
+    // The IBM PC's memory, display adapter, diskette drives and sound.
+    private static readonly MachineChoice s_pcRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most it takes"),
+        new("256 KB", 256, "The most that later system boards hold"),
+        new("64 KB", 64, "Enough for Cassette BASIC and the first PC DOS"),
+        new("128 KB", 128),
+        new("512 KB", 512),
+    ], 640);
+
+    /// <summary>
+    ///  The IBM PC's display adapters.
+    /// </summary>
+    internal static readonly MachineChoice s_pcAdapter = new("displayAdapter", "Display adapter",
+    [
+        new("CGA", "cga", "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output"),
+        new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
+    ], "cga");
+
+    private static readonly MachineChoice s_pcEgaMonitor = new("monitor", "EGA's monitor",
+    [
+        new("Enhanced color", "enhanced", "IBM's 5154, with 350 lines and 64 colors"),
+        new("Color", "color", "IBM's 5153, with 200 lines and 16 colors"),
+        new("Monochrome", "monochrome", "IBM's 5151, green"),
+    ], "enhanced");
+
+    private static readonly MachineChoice s_pcEgaMemory = new("egaKilobytes", "EGA's memory",
+        [new("256 KB", 256), new("128 KB", 128), new("64 KB", 64, "As it shipped: 4 colors at 640x350")], 256);
+
+    private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("Two", "auto", "360K each"),
+        new("One", "360", "360K"),
+        new("None", "none", "It starts Cassette BASIC"),
+        new("Four", "360,360,360,360", "360K each, two of them outside the machine"),
+    ], "auto");
+
+    private static readonly MachineChoice s_pcSound = new("sound", "Sound",
+        [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
+
+    // The Tandy 1000's memory, disk drives and sound.
+    private static readonly MachineChoice s_tandyRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most either model takes"),
+        new("384 KB", 384, "As the SX shipped"),
+        new("256 KB", 256),
+        new("128 KB", 128, "As the 1000 shipped; a 1000 then has no DMA chip"),
+        new("512 KB", 512),
+    ], 640);
+
+    private static readonly MachineChoice s_tandyDrives = new("floppyDrives", "Disk drives",
+    [
+        new("Two, for the disks", "auto", "5.25-inch 360K drives, or a 3.5-inch 720K one for a disk of 80 tracks"),
+        new("5.25-inch and 3.5-inch", "360,720", "A is a 360K drive and B a 720K one"),
+        new("Two 3.5-inch", "720,720", "720K each"),
+        new("One 5.25-inch", "360", "360K, as the 1000 shipped"),
+    ], "auto");
+
+    private static readonly MachineChoice s_tandySound = new("sound", "Sound",
+        [new("On", "speaker", "The sound chip's three tones and noise, and the timer's"), new("Off", "off")], "speaker");
+
     // The Adam's memory expander in the right expansion slot, and its sound.
     private static readonly MachineChoice s_adamExpander = new("memoryExpander", "Memory expander",
     [
@@ -357,9 +431,6 @@ internal static class MachineCatalog
 
     // The TI-99/4A's disk controller that takes hard disks.
     private const string HardDiskController = "myarc-hfdc";
-
-    // The Altair's disk controller that takes North Star's disks.
-    private const string NorthStar = "northStar";
 
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
     [
@@ -902,7 +973,7 @@ internal static class MachineCatalog
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, .. s_printing, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
             Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, .. s_printing, s_steSound]),
-        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or North Star 5.25-inch disks and 64 KB",
+        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or 88-MDS or North Star 5.25-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
                 new("ramKilobytes", "Memory",
@@ -923,13 +994,17 @@ internal static class MachineCatalog
                 [
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
-                    new("North Star MDS-A", NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
+                    new("88-MDS Minidisk", AltairDebugTarget.Minidisk, "Four 5.25-inch drives, with MDBL at $FF00 to boot drive 0"),
+                    new("North Star MDS-A", AltairDebugTarget.NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
                 ], Default: false),
                 new("startProm", "Starts at",
                 [
                     new("Automatic", "auto", "The disk controller's PROM, MBL with a tape alone, or empty RAM"),
-                    new("DBL", "dbl", "MITS's disk boot loader, at $FF00"),
+                    new("DBL", "dbl", "MITS's 8-inch disk boot loader, at $FF00"),
+                    new("DBL 3.3", "dbl33", "DBL's early version, at $FF00, which does not wait for a disk in drive 0"),
+                    new("MDBL", "mdbl", "MITS's Minidisk boot loader, at $FF00"),
                     new("MBL", "mbl", "MITS's tape loader, at $FE00, with the switches set for the 88-ACR"),
+                    new("HDBL's monitor", "hdbl", "The Turnkey Module's monitor in hexadecimal, at $FD00: M shows memory and J runs it"),
                 ], "auto"),
                 .. s_c700Printing,
             ]),
@@ -1048,6 +1123,18 @@ internal static class MachineCatalog
             "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
+        new("msx", "Spectravideo SVI-728 (MSX)",
+            "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
+            Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
+        new("ibmpc", "IBM PC",
+            "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
+            Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
+        new("tandy1000", "Tandy 1000",
+            "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+        new("tandy1000sx", "Tandy 1000 SX",
+            "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1057,7 +1144,9 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64", "a2r", "scp", "raw"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_msxDisks = ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stDisks = ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
 
@@ -1160,6 +1249,10 @@ internal static class MachineCatalog
         ["ti99-4a"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["ibmpc"] = new(s_pcDisks, [], [], []),
+        ["tandy1000"] = new(s_pcDisks, [], [], []),
+        ["tandy1000sx"] = new(s_pcDisks, [], [], []),
     };
 
     private static readonly string[] s_hardDisks = ["hda", "chd"];
@@ -1179,6 +1272,9 @@ internal static class MachineCatalog
         ["mac512k"] = new() { ["512k"] = "" },
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
+        ["msx"] = new() { ["svi728"] = "" },
+        ["ibmpc"] = new() { ["5150"] = "" },
+        ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()
@@ -1284,6 +1380,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
+                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
@@ -1438,19 +1535,34 @@ internal static class MachineCatalog
             return $"{name} starts with hard disks, so it keeps Myarc's hard disk controller.";
         }
 
+        if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "altair"
+            && configuration["disks"] is JsonArray altairDisks
+            && AltairDebugTarget.ImpliedController(altairDisks) is not null
+            && Implied(choice, configuration) is var altairController
+            && !Equals(value, altairController))
+        {
+            return altairController switch
+            {
+                AltairDebugTarget.Minidisk => $"{name} starts with a Minidisk, so it keeps the 88-MDS.",
+                AltairDebugTarget.NorthStar => $"{name} starts with a North Star disk, so it keeps the North Star MDS-A.",
+                _ => $"{name} starts with an 8-inch disk, so it keeps the 88-DCDD."
+            };
+        }
+
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
         }
 
+        // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
         if (choice.Option == "diskController"
-            && Text(configuration["machine"]) == "altair"
-            && StartsWithDisks(configuration)
-            && !Equals(value, Implied(choice, configuration)))
+            && Equals(value, AltairDebugTarget.NorthStar)
+            && configuration["disks"] is JsonArray named
+            && named.Any(disk => Text(disk) is not null)
+            && !StartsWithNorthStarDisk(configuration))
         {
-            return StartsWithNorthStarDisk(configuration)
-                ? $"{name} starts with a North Star disk, so it keeps the North Star MDS-A."
-                : $"{name} starts with an 88-DCDD's disk, so it keeps the 88-DCDD.";
+            return $"{name} starts with a disk of MITS's, which the North Star MDS-A doesn't take.";
         }
 
         if (choice.Option == "diskDrives" && value is int drives && Implied(choice, configuration) is int needed && drives < needed)
@@ -1521,7 +1633,8 @@ internal static class MachineCatalog
     ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
     ///  cartridge and executable, as Start Machine or a launch puts them there, given as full paths. A gone disk
     ///  leaves its drive empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a
-    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out.
+    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out,
+    ///  and with a gone cartridge the options for its board and RAM.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which files are gone.</param>
@@ -1546,6 +1659,15 @@ internal static class MachineCatalog
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
+        }
+
+        // A TI-99/4A's or MSX's options for the launch's own cartridge are for nothing without it.
+        if (configuration["cartridge"] is not null
+            && without["cartridge"] is null
+            && without[LaunchMedia.LaunchCartridge] is null)
+        {
+            without.Remove("cartridgeBoard");
+            without.Remove("cartridgeRam");
         }
 
         // A disk still named, as an Atari's first beside its executable, is the build's to refuse.
@@ -1753,7 +1875,7 @@ internal static class MachineCatalog
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which
-    ///  for an Altair's North Star disk is North Star's, a
+    ///  for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
@@ -1763,7 +1885,16 @@ internal static class MachineCatalog
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (BringsHardDiskController(choice, configuration)) { return HardDiskController; }
-        if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration)) { return NorthStar; }
+        if (choice.Option == "diskController" && StartsWithMinidisk(configuration))
+        {
+            return AltairDebugTarget.Minidisk;
+        }
+
+        if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration))
+        {
+            return AltairDebugTarget.NorthStar;
+        }
+
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
@@ -1797,6 +1928,11 @@ internal static class MachineCatalog
         choice.Option == "diskController"
             && choice.Values.Any(value => Equals(value.Value, HardDiskController))
             && configuration["hardDisks"] is JsonArray { Count: > 0 };
+
+    // Whether an Altair's first disk is one for the 88-MDS, which the debug host then fits.
+    private static bool StartsWithMinidisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
+        && configuration["disks"] is JsonArray disks
+        && Text(AltairDebugTarget.ImpliedController(disks)) == AltairDebugTarget.Minidisk;
 
     // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
     private static bool HasPcodeCard(JsonObject configuration) =>

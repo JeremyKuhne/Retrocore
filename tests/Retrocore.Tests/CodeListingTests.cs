@@ -22,6 +22,7 @@ public sealed class CodeListingTests
     /// <param name="address">Its address, or -1.</param>
     /// <param name="contents">Its contents, in hex.</param>
     /// <param name="expected">The listing.</param>
+    /// <param name="name">The file's name.</param>
     [TestMethod]
     [DataRow("DOS 3.3", "B", 4, 0x2000, "A900 4C0320 80", "2000  A9 00           LDA #$00\n2002  4C 03 20        JMP $2003\n2005  80              .byte $80\n")]
     [DataRow("ProDOS", "BIN", 6, 0x0300, "80FE", "0300  80 FE           BRA $0300\n")]
@@ -39,9 +40,11 @@ public sealed class CodeListingTests
     [DataRow("RS-DOS", "ML", 2, -1, "1239", "0000  12              NOP\n0001  39              RTS\n")]
     [DataRow("FAT12", "", 0, -1, "601A 00000006 00000002 00000000 00000000 00000000 00000000 0000 7001 FFFF 4E75 1234", "; Starts here\n000000  70 01                          MOVEQ #$01,D0\n000002  FF FF                          .word $FFFF\n000004  4E 75                          RTS\n")]
     [DataRow("FAT16", "", 0, -1, "4E71 13FC 0001 00FF 8260 60", "000000  4E 71                          NOP\n000002  13 FC 00 01 00 FF 82 60        MOVE.B #$01,[$FF8260]\n00000A  60                             .byte $60\n")]
-    public void InstructionsAreShown(string system, string type, int code, int address, string contents, string expected)
+    [DataRow("MSX-DOS", "", 0, -1, "C30001 1801", "0000  C3 00 01        JP $0100\n0003  18 01           JR $0006\n")]
+    [DataRow("MSX-DOS", "", 0, -1, "C30001 1801", "; Starts here\n0100  C3 00 01        JP $0100\n0103  18 01           JR $0106\n", "A.COM")]
+    public void InstructionsAreShown(string system, string type, int code, int address, string contents, string expected, string name = "A")
     {
-        MediaFile file = new("A", "A", type, Address: address < 0 ? null : address, TypeCode: code);
+        MediaFile file = new(name, name, type, Address: address < 0 ? null : address, TypeCode: code);
         FilePreview shown = CodeListing.Of(system, file, Convert.FromHexString(contents.Replace(" ", "")));
         shown.Text.Should().Be(expected);
         shown.Kind.Should().Be(FilePreviewKind.Code);

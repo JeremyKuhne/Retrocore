@@ -23,7 +23,8 @@ namespace Retrocore.Hosting;
 ///   line ends say how the file has them: an Apple's with the top bit set or clear, and a line's end as a carriage return,
 ///   a line feed or both. A byte that is not in that form shows as <c>\x</c> and its value in hex, and one can be typed
 ///   so. Zeros after the text are not shown, and are kept. A CP/M file's text ends at its first end mark: what a program
-///   left after that is not shown either, and end marks take its place when the text changes.
+///   left after that is not shown either, and end marks take its place when the text changes. An MSX-DOS file's ends there
+///   too, and keeps its mark and what is after it.
 ///  </para>
 ///  <para>
 ///   A program goes back to its BASIC's tokens, as that BASIC would save them. What its file has after the program is
@@ -116,7 +117,7 @@ internal sealed class FileText
         // An empty file is text where its type says so, or where files have no types.
         bool isText = contents.Length != 0
             ? FilePreview.IsPlainText(fileSystem, file, contents)
-            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.DragonDos or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Ti99 or TextFamily.Gemdos;
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6 or TextFamily.DragonDos or TextFamily.Alto or TextFamily.Acorn or TextFamily.Atari or TextFamily.Adam or TextFamily.Ti99 or TextFamily.Gemdos or TextFamily.MsxDos;
 
         if (!isText)
         {
@@ -152,7 +153,8 @@ internal sealed class FileText
         }
 
         ReadOnlySpan<byte> text = contents;
-        int end = _family == TextFamily.Cpm ? text.IndexOf(EndOfText) : text.LastIndexOfAnyExcept((byte)0) + 1;
+        int end = FilePreview.HasEndMark(fileSystem) ? text.IndexOf(EndOfText) : -1;
+        if (end < 0 && _family != TextFamily.Cpm) { end = text.LastIndexOfAnyExcept((byte)0) + 1; }
         if (end >= 0)
         {
             _tail = text[end..].ToArray();
@@ -268,7 +270,7 @@ internal sealed class FileText
                     bool isRefused = _family switch
                     {
                         // Each of these ends or packs the text there.
-                        TextFamily.Cpm or TextFamily.Model100 => value is 0 or EndOfText,
+                        TextFamily.Cpm or TextFamily.MsxDos or TextFamily.Model100 => value is 0 or EndOfText,
                         TextFamily.Pascal => value is 0 or 0x10 or (byte)'\n' or (byte)'\r' or >= 0x80,
                         TextFamily.Ti99 => value is 0 or (byte)'\n',
                         _ => value == 0
@@ -531,7 +533,11 @@ internal sealed class FileText
         int both = text.Count([carriageReturn, lineFeed]);
         int returns = text.Count(carriageReturn) - both;
         int feeds = text.Count(lineFeed) - both;
-        if (both + returns + feeds == 0) { return _family is TextFamily.Cpm or TextFamily.Model100 ? "\r\n" : "\r"; }
+        if (both + returns + feeds == 0)
+        {
+            return _family is TextFamily.Cpm or TextFamily.MsxDos or TextFamily.Model100 or TextFamily.Gemdos ? "\r\n" : "\r";
+        }
+
         return both >= Math.Max(returns, feeds) ? "\r\n" : returns >= feeds ? "\r" : "\n";
     }
 

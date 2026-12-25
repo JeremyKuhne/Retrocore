@@ -1,0 +1,308 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  MSX BASIC in the debugger: a launched program stops at its breakpoints, steps, errors, STOP and Ctrl-STOP, with its
+///  GOSUBs, events, loops and variables.
+/// </summary>
+/// <remarks>
+///  <para>
+///   They run the SVI-728's ROM, its dump or the SDK's build of it.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class MsxBasicDebuggingTests
+{
+    private const int BasicThread = 2;
+
+    private string _program = "";
+
+    /// <summary>
+    ///  Names a file for the program.
+    /// </summary>
+    [TestInitialize]
+    public void Create() => _program = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.msx.bas");
+
+    /// <summary>
+    ///  Deletes the file.
+    /// </summary>
+    [TestCleanup]
+    public void Delete() => File.Delete(_program);
+
+    /// <summary>
+    ///  A program launches and runs to its first statement; a breakpoint, steps, a GOSUB's frame, FOR loops of each type,
+    ///  the variables, an error that ON ERROR GOTO takes and STOP are BASIC's.
+    /// </summary>
+    [TestMethod]
+    public void ProgramsDebugByTheLine()
+    {
+        using DapTestClient client = Launch(
+            """
+            5 DEFINT K:DEF FNA(X)=X:DEF FNK(X)=X+.5:DEF FNB(K)=K*2:P=FNA(1/3):Q=FNK(2):R=FNB(2.7)
+            10 A=1:B%=2:DIM Q(3):N$="MSX"
+            20 FOR I%=1 TO 3:FOR S!=1 TO 1:FOR D=1234567 TO 1234567.5 STEP .5:GOSUB 100:NEXT D,S!,I%
+            30 ON ERROR GOTO 200
+            40 X=1/0
+            50 ON ERROR GOTO 0
+            60 STOP
+            100 A=A+I%
+            110 RETURN
+            200 RESUME NEXT
+
+            """);
+
+        JsonObject capabilities = client.Event("capabilities");
+        JsonArray offered = capabilities["capabilities"]?["exceptionBreakpointFilters"] as JsonArray ?? [];
+        offered.Select(filter => filter?["filter"]?.GetValue<string>()).Should().Contain(["basicErrors", "basicStop"]);
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Frames(client).Should().Equal("5: DEFINT K");
+        for (int step = 0; step < 7; step++) { Step(client, "next"); }
+        Frames(client).Should().Equal("10: A=1");
+        Evaluate(client, "FNA(1/3)").Should().Be(Evaluate(client, "P")).And.Be(".33333333333333");
+        Evaluate(client, "FNK(2)").Should().Be(Evaluate(client, "Q"));
+        Evaluate(client, "FNB(2.7)").Should().Be(Evaluate(client, "R")).And.Be("4");
+        FluentActions.Invoking(() => Evaluate(client, "TIME")).Should().Throw<Exception>().WithMessage("*TIME cannot be evaluated*");
+        Step(client, "next");
+        Frames(client).Should().Equal("10: B%=2");
+
+        SetBreakpoint(client, 8);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("100: A=A+I%", "20: GOSUB 100 (GOSUB)");
+        Evaluate(client, "A*10+B%").Should().Be("12");
+        Evaluate(client, "N$+\"!\"").Should().Be("\"MSX!\"");
+        List<string> scopes = Scopes(client);
+        scopes.Should().Contain(scope => scope.StartsWith("I%=1", StringComparison.Ordinal));
+        scopes.Should().Contain("D=1234567").And.Contain("A=1").And.Contain("B%=2");
+        scopes.Should().Contain(scope => scope.StartsWith("D=", StringComparison.Ordinal) && scope.Contains("TO 1234567.5 STEP .5"));
+
+        SetBreakpoint(client);
+        Step(client, "stepOut");
+        Frames(client).Should().Equal("20: NEXT D,S!,I%");
+        Step(client, "next");
+        Frames(client).Should().Equal("20: GOSUB 100");
+        Step(client, "next");
+        Frames(client).Should().Equal("20: NEXT D,S!,I%");
+        Evaluate(client, "A").Should().Be("3");
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors", "basicStop") });
+        Continue(client);
+        (Stop(client, "exception").String("description") ?? "").Should().StartWith("STOP");
+        Frames(client)[0].Should().Be("60: STOP");
+        Evaluate(client, "A").Should().Be("13");
+    }
+
+    /// <summary>
+    ///  An error with nothing to take it stops at its statement with its message.
+    /// </summary>
+    /// <param name="statement">A statement that fails.</param>
+    /// <param name="message">The error's message.</param>
+    [TestMethod]
+    [DataRow("PRINT FNA(1)", "Undefined user function")]
+    [DataRow("GOTO 999", "Undefined line number")]
+    [DataRow("RESUME", "RESUME without error")]
+    [DataRow("PRINT 1+", "Missing operand")]
+    [DataRow("PRINT 1/0", "Division by zero")]
+    [DataRow("PRINT \"A\"+1", "Type mismatch")]
+    [DataRow("ERROR 200", "Unprintable error")]
+    [DataRow("ERROR 59", "File not OPEN")]
+    public void ErrorsStopAtTheirStatement(string statement, string message)
+    {
+        using DapTestClient client = Launch($"10 A=1\n20 {statement}\n30 A=5\n40 A=A+1\n50 END\n");
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+
+        // To line 30, past the one that fails, and back.
+        Go(client, 3);
+        Step(client, "next");
+        Frames(client).Should().Equal("40: A=A+1");
+        Evaluate(client, "A").Should().Be("5");
+        Go(client, 2);
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain(message);
+        Frames(client).Should().Equal($"20: {statement}");
+    }
+
+    /// <summary>
+    ///  ON INTERVAL's subroutine is called from the statement the time ran out in, and Pause stops a running program, whose
+    ///  variables can be changed.
+    /// </summary>
+    [TestMethod]
+    public void AnEventsSubroutineHasItsCaller()
+    {
+        using DapTestClient client = Launch(
+            """
+            10 ON INTERVAL=10 GOSUB 100:INTERVAL ON
+            20 GOTO 20
+            100 T=T+1
+            110 RETURN
+
+            """);
+
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        SetBreakpoint(client, 3);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("100: T=T+1", "20: GOTO 20 (GOSUB)");
+        client.Request("setExpression", new()
+        {
+            ["expression"] = "T",
+            ["value"] = "41",
+            ["frameId"] = Frame(client)
+        });
+
+        Step(client, "next");
+        Evaluate(client, "T").Should().Be("42");
+        Step(client, "stepOut");
+        Frames(client).Should().Equal("20: GOTO 20");
+    }
+
+    /// <summary>
+    ///  A program written while another waits at INPUT leaves BASIC at its prompt, with the new one, which runs.
+    /// </summary>
+    [TestMethod]
+    public void AProgramAtInputIsReplaced()
+    {
+        using DapTestClient client = Launch("10 PRINT \"WAITING\":INPUT A\n", stopOnEntry: false);
+        client.Request("configurationDone", []);
+        WaitFor(client, "WAITING");
+        JsonObject written = client.Request("retro/basic/write", new() { ["text"] = "10 A=6*7\n20 PRINT \"=\";A\n" });
+        written.Bool("success").Should().BeTrue();
+        written.Bool("returnedToPrompt").Should().BeTrue();
+        client.Request("retro/basic/program", []).String("text").Should().Be("10 A=6*7\n20 PRINT \"=\";A\n");
+        foreach (char key in "RUN\r") { client.Request("retro/key", new() { ["code"] = (int)key }); }
+        WaitFor(client, "= 42");
+    }
+
+    /// <summary>
+    ///  With the disk interface the launch answers Disk BASIC's question for the date, and its errors have their messages.
+    /// </summary>
+    [TestMethod]
+    public void ProgramsRunInDiskBasic()
+    {
+        MsxMameTraces.LoadDiskInterfaceOrSkip();
+        using DapTestClient client = Launch(
+            "10 A=1\n20 OPEN \"NONE.TXT\" FOR INPUT AS #1\n",
+            options: new() { ["diskController"] = true });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Frames(client).Should().Equal("10: A=1");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Disk offline");
+        Frames(client).Should().Equal("20: OPEN \"NONE.TXT\" FOR INPUT AS #1");
+    }
+
+    private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
+    {
+        File.WriteAllText(_program, text);
+        options ??= [];
+        options["machine"] = DebugMachines.Msx;
+        options["basic"] = _program;
+        options["speed"] = "max";
+        options["stopOnEntry"] = stopOnEntry;
+        DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", options);
+        return client;
+    }
+
+    private void Go(DapTestClient client, int line)
+    {
+        JsonObject targets = client.Request("gotoTargets", new()
+        {
+            ["source"] = new JsonObject { ["path"] = _program },
+            ["line"] = line
+        });
+
+        int? target = (targets["targets"] as JsonArray)?.OfType<JsonObject>().First().Int("id");
+        client.Request("goto", new() { ["threadId"] = BasicThread, ["targetId"] = target });
+        Stop(client, "goto");
+    }
+
+    private void SetBreakpoint(DapTestClient client, params int[] lines)
+    {
+        JsonArray breakpoints = [];
+        foreach (int line in lines) { breakpoints.Add((JsonNode)new JsonObject { ["line"] = line }); }
+        client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = _program },
+            ["breakpoints"] = breakpoints
+        });
+    }
+
+    private static void WaitFor(DapTestClient client, string text)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (!client.Request("retro/text", []).ToJsonString().Contains(text, StringComparison.Ordinal))
+        {
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the screen shows {0}", text);
+            Thread.Sleep(20);
+        }
+    }
+
+    private static string[] Frames(DapTestClient client) =>
+    [
+        .. (client.Request("stackTrace", new() { ["threadId"] = BasicThread })["stackFrames"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Select(frame => frame.String("name") ?? "")
+    ];
+
+    private static int? Frame(DapTestClient client) =>
+        (client.Request("stackTrace", new() { ["threadId"] = BasicThread })["stackFrames"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .First()
+            .Int("id");
+
+    // Every scope's variables of the top frame, as name=value.
+    private static List<string> Scopes(DapTestClient client)
+    {
+        List<string> found = [];
+        JsonArray scopes = client.Request("scopes", new() { ["frameId"] = Frame(client) })["scopes"] as JsonArray ?? [];
+        foreach (JsonObject scope in scopes.OfType<JsonObject>())
+        {
+            JsonObject arguments = new() { ["variablesReference"] = scope.Int("variablesReference") };
+            JsonArray variables = client.Request("variables", arguments)["variables"] as JsonArray ?? [];
+            found.AddRange(variables.OfType<JsonObject>().Select(variable => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{variable.String("name")}={variable.String("value")}")));
+        }
+
+        return found;
+    }
+
+    private static string? Evaluate(DapTestClient client, string expression) => client.Request("evaluate", new()
+    {
+        ["expression"] = expression,
+        ["frameId"] = Frame(client),
+        ["context"] = "watch"
+    }).String("result");
+
+    private static void Continue(DapTestClient client) =>
+        client.Request("continue", new() { ["threadId"] = BasicThread });
+
+    private static void Step(DapTestClient client, string command)
+    {
+        client.Request(command, new() { ["threadId"] = BasicThread });
+        Stop(client, "step");
+    }
+
+    private static JsonObject Stop(DapTestClient client, string reason)
+    {
+        JsonObject stop = client.Event("stopped");
+        stop.String("reason").Should().Be(reason, stop.ToJsonString());
+        return stop;
+    }
+}

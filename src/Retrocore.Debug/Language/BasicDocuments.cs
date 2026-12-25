@@ -49,6 +49,7 @@ internal sealed class BasicDocuments
         LanguageHost.Altair8KId => BasicDialect.Altair8K,
         LanguageHost.AltairExtendedId => BasicDialect.AltairExtended,
         LanguageHost.AltairDiskId => BasicDialect.AltairDisk,
+        LanguageHost.MsxBasicId => BasicDialect.Msx,
         LanguageHost.TiBasicId => TiBasicDialect.Instance,
         LanguageHost.TiExtendedBasicId => TiExtendedBasicDialect.Instance,
         _ => null

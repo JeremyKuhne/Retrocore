@@ -24,8 +24,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   Text has the machine's line ends made line feeds, and shows a byte that is no character as <c>\x</c> and its code
-///   in hex. It ends at a CP/M file's first end mark, <c>$1A</c>. An Apple's text may have its top bits set, which are left
-///   out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
+///   in hex. It ends at a CP/M or MSX-DOS file's first end mark, <c>$1A</c>. An Apple's text may have its top bits set,
+///   which are left out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
 ///   and is in capitals otherwise.
 ///  </para>
 /// </remarks>
@@ -107,7 +107,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
         bool cased = commodore && PetsciiText.IsCased(contents);
         bool macintosh = IsMacintosh(fileSystem);
-        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        int end = HasEndMark(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0) { contents = contents[..end]; }
         using ValueStringBuilder text = new(stackalloc char[256]);
         for (int index = 0; index < contents.Length; index++)
@@ -397,6 +397,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
 
     /// <summary>
+    ///  Tells whether a file system's text files end at a mark, <c>$1A</c>: CP/M's, and MSX-DOS's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether they do.</returns>
+    internal static bool HasEndMark(string fileSystem) => fileSystem == "MSX-DOS" || IsCpm(fileSystem);
+
+    /// <summary>
     ///  Tells whether a file system is one of the Apple II's or III's, whose characters can have their top bits set.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -478,12 +485,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     };
 
     // Whether the bytes are characters and line ends, with no zero among them and no more than one in 50 anything else, as
-    // a printer's codes are. A CP/M text file ends at its mark, which is within its last block: a file with one before
+    // a printer's codes are. A CP/M or MSX-DOS text file ends at its mark, which is within its last block: a file with one before
     // that is a program, or has more to show than its text.
     private static bool LooksLikeText(string fileSystem, ReadOnlySpan<byte> contents)
     {
         bool commodore = IsCommodore(fileSystem);
-        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        int end = HasEndMark(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0)
         {
             if (end < contents.Length - 1024) { return false; }
@@ -521,7 +528,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         _ when IsDragonDos(fileSystem) => DragonDosProgram.HeaderLength,
 
         // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
-        _ when IsLevel2(fileSystem) || IsCpm(fileSystem) => 1,
+        _ when IsLevel2(fileSystem) || IsCpm(fileSystem) || fileSystem == "MSX-DOS" => 1,
         _ when IsCommodore(fileSystem) => 2,
         _ => 0
     };
@@ -561,6 +568,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             _ when IsLevel1Tape(fileSystem) && file.Type == "BASIC" => (BasicDialect.Level1, 0),
             _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 1),
             _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 1),
+            "MSX-DOS" when contents is [0xFF, ..] => (BasicDialect.Msx, 1),
             _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch
             {
                 0x0401 => BasicDialect.PetBasic4,
@@ -586,7 +594,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             }
 
             bool prg = IsCommodore(fileSystem);
-            if ((prg || IsLevel2(fileSystem)) && !IsLinked(program, contents[start..], prg ? file.Address : null))
+            if ((prg || IsLevel2(fileSystem) || fileSystem == "MSX-DOS") && !IsLinked(program, contents[start..], prg ? file.Address : null))
             {
                 return null;
             }
@@ -623,12 +631,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.
     private static bool IsLinked(BasicProgram program, ReadOnlySpan<byte> image, long? start)
     {
-        // No Model I or III program is below the end of the ROM's own memory, at $4000.
-        const int LowestTrs80 = 0x4000;
+        // No Model I or III program is below the end of the ROM's own memory, at $4000, nor an MSX's below $8000.
+        int lowestStart = program.Dialect is MsxBasicDialect ? 0x8000 : 0x4000;
         if (start is null && program.Lines.Count != 0)
         {
             start = (image[0] | (image[1] << 8)) - (4 + program.Lines[0].Tokens.Length + 1);
-            if (start < LowestTrs80 || program.Lines[^1].Number > program.Dialect.MaximumLineNumber) { return false; }
+            if (start < lowestStart || program.Lines[^1].Number > program.Dialect.MaximumLineNumber) { return false; }
         }
 
         int offset = 0;

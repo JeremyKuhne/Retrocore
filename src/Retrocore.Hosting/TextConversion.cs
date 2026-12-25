@@ -344,6 +344,7 @@ public static class TextConversion
         "Apple Pascal" or "UCSD p-System" or "Lisa" => TextFamily.Pascal,
         "Alto" or "OS-9" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
+        "MSX-DOS" => TextFamily.MsxDos,
         "MFS" or "HFS" => TextFamily.Macintosh,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
         _ when FilePreview.IsRsDos(fileSystem) => TextFamily.RsDos,
@@ -373,6 +374,7 @@ public static class TextConversion
         TextFamily.Ldos => [BasicDialect.Level2],
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
+        TextFamily.MsxDos => [BasicDialect.Msx],
         TextFamily.Model100 => [BasicDialect.Model100],
         TextFamily.Acorn => [BasicDialect.BbcBasic],
         TextFamily.Atari => [BasicDialect.AtariBasic],
@@ -441,7 +443,7 @@ public static class TextConversion
 
         // Its files leave out the zero link that ends the lines in memory.
         if (family == TextFamily.Model100) { return (image[..^2], null, null); }
-        return family is TextFamily.Ldos or TextFamily.Cpm
+        return family is TextFamily.Ldos or TextFamily.Cpm or TextFamily.MsxDos
             ? ([0xFF, .. image], null, null)
             : program.Dialect.Name switch
             {
@@ -468,7 +470,7 @@ public static class TextConversion
         // Pascal's pages end in zeros.
         // After a CP/M file's end is what its last records held before.
         ReadOnlySpan<byte> text = contents;
-        int end = FilePreview.IsCpm(fileSystem) ? text.IndexOf(EndOfText) : -1;
+        int end = FilePreview.HasEndMark(fileSystem) ? text.IndexOf(EndOfText) : -1;
         text = (end < 0 ? text : text[..end]).TrimEnd((byte)0);
         return text.Contains((byte)0) && !FilePreview.IsPascalText(fileSystem, file)
             ? null
@@ -486,7 +488,7 @@ public static class TextConversion
         }
 
         // The mark that ends a text there is not one of its characters.
-        bool hasEnd = family is TextFamily.Cpm or TextFamily.Model100;
+        bool hasEnd = family is TextFamily.Cpm or TextFamily.MsxDos or TextFamily.Model100;
         text = Lines(text);
         if (family == TextFamily.Acorn) { text = text.Replace(FilePreview.Pound, '`'); }
         bool commodore = family == TextFamily.Commodore;
@@ -556,7 +558,7 @@ public static class TextConversion
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
         if (!apple && family != TextFamily.Alto && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
         if (family == TextFamily.Model100) { name = Path.ChangeExtension(name, ".DO"); }
-        string lineEnd = family is TextFamily.Cpm or TextFamily.Model100 or TextFamily.Gemdos ? "\r\n" : "\r";
+        string lineEnd = family is TextFamily.Cpm or TextFamily.MsxDos or TextFamily.Model100 or TextFamily.Gemdos ? "\r\n" : "\r";
         text = text.Replace("\n", lineEnd, StringComparison.Ordinal);
         if (commodore)
         {
@@ -582,6 +584,8 @@ public static class TextConversion
             Array.Resize(ref stored, (length + CpmRecord - 1) / CpmRecord * CpmRecord);
             stored.AsSpan(length).Fill(EndOfText);
         }
+
+        if (family == TextFamily.MsxDos) { stored = [.. stored, EndOfText]; }
 
         string? type = apple ? "TXT" : family != TextFamily.RsDos ? null : EndsWith(name, ".BAS") ? "BASIC ASCII" : "TXT";
         return new(name, stored, type, Problem: problem);

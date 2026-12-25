@@ -1,0 +1,500 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The IBM PC: its board's ports and memory, the keyboard, and its BIOS and BASIC when there are ROM dumps.
+/// </summary>
+[TestClass]
+public class PcMachineTests
+{
+    /// <summary>
+    ///  Gets ROMs with nothing in them.
+    /// </summary>
+    internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
+
+    /// <summary>
+    ///  The switches tell the BIOS the memory and the drives as the manual's tables have it: a switch that is off reads as
+    ///  a one.
+    /// </summary>
+    /// <param name="ram">The RAM in kilobytes.</param>
+    /// <param name="drives">The drives.</param>
+    /// <param name="display">The display.</param>
+    /// <param name="first">The first block, read at 60h with port B's bit 7 set.</param>
+    /// <param name="second">The second block's switches 1 to 5.</param>
+    [TestMethod]
+    [DataRow(16, 0, PcDisplay.Color40, 0x10, 0)]
+    [DataRow(48, 1, PcDisplay.Color80, 0x29, 0)]
+    [DataRow(64, 2, PcDisplay.Color80, 0x6D, 0)]
+    [DataRow(256, 2, PcDisplay.Monochrome, 0x7D, 6)]
+    [DataRow(640, 4, PcDisplay.Color80, 0xED, 18)]
+    public void SwitchesDescribeTheMachine(int ram, int drives, PcDisplay display, int first, int second)
+    {
+        PcMachine machine = new(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives, Display = display });
+        Write(machine, 0x63, 0x99);
+        Write(machine, 0x61, 0x84);
+        Read(machine, 0x60).Should().Be((byte)first);
+        int low = Read(machine, 0x62) & 0x0F;
+        Write(machine, 0x61, 0x80);
+        ((Read(machine, 0x62) & 1) << 4 | low).Should().Be(second);
+        machine.Devices.Should().HaveCount(drives);
+    }
+
+    /// <summary>
+    ///  A machine that IBM's switches can't describe isn't made.
+    /// </summary>
+    /// <param name="ram">The RAM in kilobytes.</param>
+    /// <param name="drives">The drives.</param>
+    [TestMethod]
+    [DataRow(0, 2)]
+    [DataRow(80, 2)]
+    [DataRow(672, 2)]
+    [DataRow(64, 5)]
+    [DataRow(64, -1)]
+    public void ImpossibleMachinesAreRefused(int ram, int drives)
+    {
+        Action create = () => _ = new PcMachine(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives });
+        create.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    ///  RAM ends where the options say, the display's memory is in its place, and nothing answers in between.
+    /// </summary>
+    [TestMethod]
+    public void MemoryMap()
+    {
+        byte[] basic = new byte[PcRoms.BasicSize];
+        basic[0] = 0x12;
+        byte[] bios = new byte[PcRoms.BiosSize];
+        bios[^1] = 0x34;
+        PcMachine machine = new(new(bios, basic, new byte[PcRoms.CharacterSize]), new() { RamKilobytes = 64 });
+        machine.Bus.AreaAt(0x0FFFF).Should().Be(PcMemoryArea.Ram);
+        machine.Bus.AreaAt(0x10000).Should().Be(PcMemoryArea.Empty);
+        machine.Bus.Peek(0x10000).Should().Be(0xFF);
+        machine.Bus.AreaAt(0xB8000).Should().Be(PcMemoryArea.Video);
+        machine.Bus.AreaAt(0xF4000).Should().Be(PcMemoryArea.Empty);
+        machine.Bus.AreaAt(0xF6000).Should().Be(PcMemoryArea.Rom);
+        machine.Bus.Peek(0xF6000).Should().Be(0x12);
+        machine.Bus.Peek(0xFFFFF).Should().Be(0x34);
+
+        IMemoryInspection inspection = machine;
+        inspection.Poke(0x1234, 0x56);
+        machine.Bus.Ram[0x1234].Should().Be(0x56);
+        inspection.CanPoke(0xF6000).Should().BeFalse();
+        Action poke = () => inspection.Poke(0xF6000, 0);
+        poke.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  Each chip is at every address of its 32 ports, and nothing answers above them.
+    /// </summary>
+    [TestMethod]
+    public void PortsRepeat()
+    {
+        PcMachine machine = new(EmptyRoms);
+        Write(machine, 0x20, 0x13);
+        Write(machine, 0x21, 0x08);
+        Write(machine, 0x21, 0x09);
+        Write(machine, 0x3F, 0x5A);
+        machine.Bus.Interrupts.Mask.Should().Be(0x5A);
+        Read(machine, 0x21).Should().Be(0x5A);
+        Read(machine, 0x80).Should().Be(0xFF);
+        Read(machine, 0xC0).Should().Be(0xFF);
+        Read(machine, 0x201).Should().Be(0xFF);
+        Write(machine, 0xBF, 0x80);
+        machine.Bus.IsNmiEnabled.Should().BeTrue();
+        Write(machine, 0xA0, 0x00);
+        machine.Bus.IsNmiEnabled.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Holding the keyboard's clock low resets it, and it answers AAh; then its keys send their scan codes, one at a time
+    ///  as the board clears the last.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardResetsAndSends()
+    {
+        PcMachine machine = new(EmptyRoms);
+        Write(machine, 0x63, 0x99);
+        Write(machine, 0x61, 0x0C);
+        Idle(machine, PcTiming.ClockHertz / 40);
+        Write(machine, 0x61, 0xCC);
+        Write(machine, 0x61, 0x4C);
+        Idle(machine, PcTiming.ClockHertz);
+        NextCode(machine).Should().Be(0xAA);
+
+        IKeyMatrix keys = machine;
+        keys.Press(PcMachine.FirstMatrixKey + (int)PcKey.A).Should().BeTrue();
+        keys.Release(PcMachine.FirstMatrixKey + (int)PcKey.A);
+        Idle(machine, PcTiming.ClockHertz / 20);
+        NextCode(machine).Should().Be(0x1E);
+        Idle(machine, PcTiming.ClockHertz / 20);
+        NextCode(machine).Should().Be(0x9E);
+        Idle(machine, PcTiming.ClockHertz / 20);
+        machine.Bus.Keyboard.Interrupt.Should().BeFalse();
+        keys.Press(0x100).Should().BeFalse();
+        keys.Press(0x154).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Each character types the key that has it on the 83-key keyboard's top or its shifted place.
+    /// </summary>
+    [TestMethod]
+    public void CharactersHaveTheirKeys()
+    {
+        Dictionary<char, (int Key, PcKey? With)> expected = new()
+        {
+            ['1'] = (0x02, null),
+            ['!'] = (0x02, PcKey.LeftShift),
+            ['='] = (0x0D, null),
+            ['+'] = (0x0D, PcKey.LeftShift),
+            ['q'] = (0x10, null),
+            ['}'] = (0x1B, PcKey.LeftShift),
+            ['\r'] = (0x1C, null),
+            ['A'] = (0x1E, PcKey.LeftShift),
+            ['\''] = (0x28, null),
+            ['`'] = (0x29, null),
+            ['~'] = (0x29, PcKey.LeftShift),
+            ['\\'] = (0x2B, null),
+            ['|'] = (0x2B, PcKey.LeftShift),
+            ['z'] = (0x2C, null),
+            ['/'] = (0x35, null),
+            ['?'] = (0x35, PcKey.LeftShift),
+            [' '] = (0x39, null),
+            ['\x03'] = (0x2E, PcKey.Control),
+            ['\x81'] = (0x3B, null),
+            ['\x8A'] = (0x44, null)
+        };
+
+        foreach ((char character, (int key, PcKey? with)) in expected)
+        {
+            PcTyping.Key(character).Should().Be(((PcKey)key, with), $"of '{character}'");
+        }
+
+        Enumerable.Range(' ', '~' - ' ' + 1).Select(PcTyping.Key).Should().OnlyHaveUniqueItems().And.NotContainNulls();
+        PcTyping.Key(0x8B).Should().BeNull();
+        PcTyping.Key(0).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An access to the display's memory waits from four to nine clocks, as the 16 dots that it can find the adapter in
+    ///  have it, and a fetch from ROM not at all.
+    /// </summary>
+    [TestMethod]
+    public void DisplayMemoryWaits()
+    {
+        // MOV AX,B800h; MOV DS,AX; then MOV AL,[0] and an odd number of clocks of other work, over and over.
+        byte[] bios = new byte[PcRoms.BiosSize];
+        new byte[] { 0xB8, 0x00, 0xB8, 0x8E, 0xD8, 0xA0, 0x00, 0x00, 0xD2, 0xC0, 0xF8, 0xEB, 0xF8 }.CopyTo(bios, 0);
+        new byte[] { 0xEA, 0x00, 0x00, 0x00, 0xFE }.CopyTo(bios, 0x1FF0);
+        PcMachine machine = new(new(bios, [], new byte[PcRoms.CharacterSize]));
+        SortedSet<int> waits = [];
+        int wait = 0;
+        for (int clock = 0; clock < 100_000; clock++)
+        {
+            machine.StepCycle();
+            if (machine.Processor.BusState == I8086BusState.Wait) { wait++; }
+            if (machine.Processor.BusState != I8086BusState.T4) { continue; }
+            if (machine.Processor.BusCycle == I8086BusCycle.MemoryRead)
+            {
+                waits.Add(wait);
+            }
+            else
+            {
+                wait.Should().Be(0);
+            }
+
+            wait = 0;
+        }
+
+        waits.Should().OnlyContain(count => count >= 4 && count <= 9).And.HaveCountGreaterThan(2);
+    }
+
+    /// <summary>
+    ///  A step ends with the first instruction after a reset, not with its fetch. HLT waits until the timer's interrupt
+    ///  ends it, and the next step enters the handler.
+    /// </summary>
+    [TestMethod]
+    public void StepsAreInstructions()
+    {
+        // The reset's far jump; then the timer's counter 0 and the 8259 set up, STI and HLT. The handler is at 0.
+        byte[] bios = new byte[PcRoms.BiosSize];
+        new byte[]
+        {
+            0xB0, 0x34, 0xE6, 0x43, 0xB0, 0xFF, 0xE6, 0x40, 0xB0, 0x00, 0xE6, 0x40,
+            0xB0, 0x13, 0xE6, 0x20, 0xB0, 0x08, 0xE6, 0x21, 0xB0, 0x09, 0xE6, 0x21, 0xB0, 0xFE, 0xE6, 0x21, 0xFB, 0xF4
+        }.CopyTo(bios, 0);
+
+        new byte[] { 0xEA, 0x00, 0x00, 0x00, 0xFE }.CopyTo(bios, 0x1FF0);
+        PcMachine machine = new(new(bios, [], new byte[PcRoms.CharacterSize]));
+        ICpuDebugView view = machine.Processor;
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        view.ProgramCounter.Should().Be(0xFE000);
+        for (int step = 0; step < 15; step++)
+        {
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        }
+
+        view.ProgramCounter.Should().Be(0xFE01D);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
+        for (int clock = 0; clock < 2000 && machine.Processor.IsWaiting; clock++) { machine.StepCycle(); }
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired, "HLT ends");
+        machine.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+        view.ProgramCounter.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  IBM's BIOS starts Cassette BASIC, which runs a typed program.
+    /// </summary>
+    /// <param name="bios">The BIOS's file.</param>
+    /// <param name="basic">BASIC's four files.</param>
+    /// <param name="version">BASIC's version.</param>
+    [TestMethod]
+    [DataRow("5700051.u33", new[] { "5700019.u29", "5700027.u30", "5700035.u31", "5700043.u32" }, "Version C1.00")]
+    [DataRow("1501476.u33", new[] { "5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32" }, "Version C1.10")]
+    public void BiosStartsBasic(string bios, string[] basic, string version)
+    {
+        PcMachine machine = Start(Roms(bios, basic));
+        RunUntil(machine, "Ok");
+        Screen(machine).Should().Contain(line => line.StartsWith(version, StringComparison.Ordinal));
+        Type(machine, "10 PRINT \"HELLO, WORLD\";2^10\rRUN\r");
+        RunUntil(machine, "HELLO, WORLD 1024");
+    }
+
+    /// <summary>
+    ///  IBM's BIOS reads a disk's first sector with DMA and starts it, and the sector's program reads the rest of the
+    ///  track the same way.
+    /// </summary>
+    [TestMethod]
+    public void BiosStartsADisk()
+    {
+        // MOV AX,0207h; MOV BX,0600h; MOV CX,0002h; MOV DX,0; INT 13h; then the program there.
+        byte[] boot =
+        [
+            0xB8, 0x07, 0x02, 0xBB, 0x00, 0x06, 0xB9, 0x02, 0x00, 0xBA, 0x00, 0x00, 0xCD, 0x13, 0xEA, 0x00, 0x12, 0x00, 0x00
+        ];
+
+        // At the eighth sector: MOV SI,1220h; then LODSB, INT 10h's teletype and a loop until a zero.
+        byte[] program =
+        [
+            0xBE, 0x20, 0x12, 0xAC, 0x3C, 0x00, 0x74, 0x09, 0xB4, 0x0E, 0xBB, 0x07, 0x00, 0xCD, 0x10, 0xEB, 0xF2, 0xEB, 0xFE
+        ];
+
+        FloppyDisk disk = new();
+        for (int sector = 1; sector <= 8; sector++)
+        {
+            byte[] data = new byte[512];
+            if (sector == 1) { boot.CopyTo(data, 0); }
+            if (sector == 8)
+            {
+                program.CopyTo(data, 0);
+                "Started from the disk\0"u8.CopyTo(data.AsSpan(0x20));
+            }
+
+            disk.Add(0, 0, new(0, 0, (byte)sector, data, doubleDensity: true));
+        }
+
+        PcMachine machine = Start(Roms());
+        ((FloppyDrive)machine.Devices[0]).Insert(disk, "test", "img");
+        RunUntil(machine, "Started from the disk");
+    }
+
+    /// <summary>
+    ///  PC DOS starts from its disk and lists it.
+    /// </summary>
+    /// <param name="file">The disk.</param>
+    /// <param name="date">An answer to its question for the date, and one for the time where it has that.</param>
+    /// <param name="last">How the listing's last line starts.</param>
+    [TestMethod]
+    [DataRow("pcdos100.img", "1-1-81\r", "COMM      BAS")]
+    [DataRow("pcdos210-disk1.img", "\r\r", "       23 File(s)")]
+    public void DosStarts(string file, string date, string last)
+    {
+        PcMachine machine = Start(Roms());
+        Insert(machine, 0, file);
+        RunUntil(machine, "Enter ");
+        foreach (char answer in date)
+        {
+            Type(machine, answer.ToString());
+            if (answer == '\r') { machine.Run(PcTiming.ClockHertz); }
+        }
+
+        RunUntil(machine, "A>");
+        Type(machine, "DIR\r");
+        RunUntil(machine, last);
+    }
+
+    /// <summary>
+    ///  The demo 8088 MPH times the processor, its waits and its memory refresh before it starts, and takes this machine for
+    ///  a real one.
+    /// </summary>
+    [TestMethod]
+    public void DemoTakesItForARealMachine()
+    {
+        PcMachine machine = Start(Roms(), ram: 640);
+        Insert(machine, 0, "pcdos210-disk1.img");
+        Insert(machine, 1, "8088mph-final.img");
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        Type(machine, "B:8088MPH\r");
+        RunUntil(machine, "4.77 MHz 8088: ");
+        Screen(machine).Should().Contain(line => line.StartsWith("4.77 MHz 8088: TRUE", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  The Enhanced Graphics Adapter's BIOS finds its memory, its timing and its colors good, and starts BASIC on each
+    ///  monitor.
+    /// </summary>
+    /// <param name="monitor">The monitor.</param>
+    /// <param name="kilobytes">The adapter's memory.</param>
+    /// <param name="mode">The video mode.</param>
+    /// <param name="info">
+    ///  The BIOS's byte at 40:87: the memory in bits 5 and 6, and bit 1 for a monochrome monitor.
+    /// </param>
+    [TestMethod]
+    [DataRow(EgaMonitor.Enhanced, 256, 0x03, 0x60)]
+    [DataRow(EgaMonitor.Color, 64, 0x03, 0x00)]
+    [DataRow(EgaMonitor.Monochrome, 128, 0x07, 0x22)]
+    public void EnhancedGraphicsBiosStarts(EgaMonitor monitor, int kilobytes, int mode, int info)
+    {
+        PcOptions options = new()
+        {
+            RamKilobytes = 64,
+            DriveCount = 0,
+            Adapter = PcAdapter.Ega,
+            EgaMonitor = monitor,
+            EgaKilobytes = kilobytes
+        };
+
+        PcMachine machine = Start(Roms(), options);
+        RunUntil(machine, "The IBM Personal Computer Basic");
+        machine.Bus.Peek(0x449).Should().Be((byte)mode);
+        machine.Bus.Peek(0x487).Should().Be((byte)info);
+    }
+
+    // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
+    private static void Insert(PcMachine machine, int drive, string file)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_MEDIA");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_MEDIA isn't set."); }
+        byte[] image = File.ReadAllBytes(Path.Join(folder, file));
+        int tracks = image.Length >= 320 * 1024 ? 80 : 40;
+        int sectors = image.Length / tracks / 512;
+        FloppyDisk disk = new();
+        for (int index = 0; index < tracks * sectors; index++)
+        {
+            int track = index / sectors;
+            byte cylinder = (byte)(track * 40 / tracks);
+            byte side = (byte)(track % (tracks / 40));
+            byte[] data = image[(index * 512)..((index + 1) * 512)];
+            disk.Add(cylinder, side, new(cylinder, side, (byte)((index % sectors) + 1), data, doubleDensity: true));
+        }
+
+        ((FloppyDrive)machine.Devices[drive]).Insert(disk, file, "img");
+    }
+
+    private static PcRoms Roms() => Roms("1501476.u33", ["5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32"]);
+
+    private static PcRoms Roms(string bios, string[] basic)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        return new(
+            Read(bios),
+            basic.SelectMany(Read).ToArray(),
+            File.ReadAllBytes(Path.Join(folder, "cga", "5788005.u33")),
+            File.ReadAllBytes(Path.Join(folder, "ega", "6277356.u44")));
+
+        byte[] Read(string file) => File.ReadAllBytes(Path.Join(folder, "ibm5150", file));
+    }
+
+    // Starts a machine as Ctrl+Alt+Del does, which leaves the memory test out.
+    private static PcMachine Start(PcRoms roms, int ram = 64) => Start(roms, new PcOptions() { RamKilobytes = ram });
+
+    private static PcMachine Start(PcRoms roms, PcOptions options)
+    {
+        PcMachine machine = new(roms, options);
+        machine.Bus.Poke(0x472, 0x34);
+        machine.Bus.Poke(0x473, 0x12);
+        return machine;
+    }
+
+    private static void Type(PcMachine machine, string text)
+    {
+        IKeyboard keyboard = machine;
+        foreach (char character in text)
+        {
+            keyboard.Type(character).Should().BeTrue();
+            while (keyboard.Pending > 0) { machine.Run(10_000); }
+        }
+    }
+
+    private static void RunUntil(PcMachine machine, string start)
+    {
+        for (int step = 0; step < 300; step++)
+        {
+            if (Screen(machine).Any(line => line.StartsWith(start, StringComparison.Ordinal))) { return; }
+            machine.Run(PcTiming.ClockHertz / 10);
+        }
+
+        Assert.Fail($"No line starts with \"{start}\":\n{string.Join('\n', Screen(machine))}");
+    }
+
+    private static string[] Screen(PcMachine machine) =>
+    [
+        .. Enumerable.Range(0, 25).Select(row => new string(
+            [.. Enumerable.Range(0, 80).Select(column =>
+                (char)machine.Bus.Peek(TextAddress(machine) + (uint)(((row * 80) + column) * 2)))]))
+    ];
+
+    private static uint TextAddress(PcMachine machine) =>
+        machine.Bus.AreaAt(0xB8000) == PcMemoryArea.Video ? 0xB8000u : 0xB0000;
+
+    private static byte NextCode(PcMachine machine)
+    {
+        machine.Bus.Keyboard.Interrupt.Should().BeTrue();
+        byte code = Read(machine, 0x60);
+        Write(machine, 0x61, 0xCC);
+        Write(machine, 0x61, 0x4C);
+        return code;
+    }
+
+    private static void Idle(PcMachine machine, int clocks)
+    {
+        for (int clock = 0; clock < clocks; clock++)
+        {
+            machine.Bus.Clock(I8086BusState.Idle, I8086BusCycle.None, address: 0, data: 0, isLocked: false);
+        }
+    }
+
+    private static byte Read(PcMachine machine, uint port)
+    {
+        I8086BusAccess access = new() { Cycle = I8086BusCycle.IoRead };
+        ((ISignaledBus<uint, ushort, I8086BusAccess>)machine.Bus).Read(port, access, out ushort value);
+        return (byte)value;
+    }
+
+    /// <summary>
+    ///  Writes a port as the processor does.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="port">The port.</param>
+    /// <param name="value">The byte.</param>
+    internal static void Write(PcMachine machine, uint port, byte value)
+    {
+        I8086BusAccess access = new() { Cycle = I8086BusCycle.IoWrite };
+        ((ISignaledBus<uint, ushort, I8086BusAccess>)machine.Bus).Write(port, access, value);
+        machine.Bus.Clock(I8086BusState.T4, I8086BusCycle.IoWrite, port, data: 0, isLocked: false);
+    }
+}

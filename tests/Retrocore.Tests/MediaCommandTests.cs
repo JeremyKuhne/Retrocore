@@ -501,7 +501,7 @@ public class MediaCommandTests
 
         Run(0, "new").Should().Contain("dos33 ").And.Contain(".po .dsk .do .2mg .woz .hdv, 140K to 32767K, a name, --system");
         Run(0, "new").Should().Contain("cpm-altair-minidisk  CP/M (Altair Minidisk)  ");
-        Run(1, "new", Path.Join(_folder, "a.dsk"), "msdos").Should().Contain("'msdos' is no kind of disk");
+        Run(1, "new", Path.Join(_folder, "a.dsk"), "geos").Should().Contain("'geos' is no kind of disk");
         Run(1, "new", Path.Join(_folder, "a.dsk"), "dos33", "--system", start).Should().Contain("no system to copy");
         Run(1, "new", Path.Join(_folder, "a.dmk"), "dos33").Should().Contain("not '.dmk'");
         Run(2, "new", Path.Join(_folder, "a.dsk"));
@@ -630,6 +630,42 @@ public class MediaCommandTests
         Run(1, "check", disk).Should().Contain("Repair 1");
         Run(1, "repair", disk, "2").Should().Contain("none of the 1 faults");
         Run(0, "repair", disk, "1").Should().Contain("The partition table has no fault.");
+    }
+
+    /// <summary>
+    ///  New hard disks have the partitions asked for, and a Macintosh's its driver, also once it is formatted.
+    /// </summary>
+    [TestMethod]
+    public void MakesHardDisksWithPartitions()
+    {
+        string disk = Path.Join(_folder, "mac.hda");
+        Run(0, "new", disk, "mac-hd", "My Work", "--size", "10240").Should().Contain("Macintosh HFS (hard) disk");
+        Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"").And.NotContain("no driver");
+        byte[] made = File.ReadAllBytes(disk);
+        string file = Write("a.txt", [1]);
+        Run(0, "put", disk, file);
+        Run(0, "format", disk).Should().Contain("Formatted");
+        Run(0, "put", disk, file);
+        Run(0, "format", disk, "mac-hd").Should().Contain("Formatted");
+        Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"");
+        Run(0, "partition", "driver", disk).Should().Contain("Apple_Driver43");
+        Run(0, "new", disk, "mac-hd", "--size", "10240", "--partitions", "2M,rest", "--overwrite");
+        Run(0, "partitions", disk).Should().Contain("4  Apple_HFS").And.Contain("HFS \"BLANK\"").And.NotContain("  free ");
+        File.ReadAllBytes(disk).Should().HaveCount(made.Length);
+
+        // Neither several partitions nor a volume without any is made such a disk unasked.
+        Run(1, "format", disk).Should().Contain("Say what kind");
+        string volume = Path.Join(_folder, "hd20.hda");
+        Run(0, "partition", "get", disk, "4", volume);
+        Run(1, "format", volume).Should().Contain("Say what kind");
+
+        string atari = Path.Join(_folder, "atari.img");
+        Run(0, "new", atari, "atarist-hd", "--partitions", "1M,2M,1M,1M,rest");
+        Run(0, "partitions", atari).Should().Contain("G:").And.NotContain("H:");
+        Run(1, "partition", "driver", atari).Should().Contain("Only a disk with Apple's");
+        Run(1, "new", Path.Join(_folder, "b.hda"), "mac-hd", "--partitions", "90M").Should().Contain("no free run");
+        Run(1, "new", Path.Join(_folder, "b.po"), "prodos", "--partitions", "rest").Should().Contain("no partitions to choose");
+        Run(2, "ls", disk, "--partitions", "rest");
     }
 
     /// <summary>

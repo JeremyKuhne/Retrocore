@@ -83,14 +83,15 @@ public sealed class PcDebugTargetTests
             target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound", "joysticks");
+                "model", "rom", "memory", "drive0", "drive1", "printer", "serial", "video", "sound", "joysticks");
 
             hardware[1].Value.Should().Be("BIOS 10/27/82");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
             hardware[5].Value.Should().Be("none");
-            hardware[6].Value.Should().Be("Color/Graphics Monitor Adapter");
+            hardware[6].Value.Should().Be("COM1, to a ready device");
+            hardware[7].Value.Should().Be("Color/Graphics Monitor Adapter");
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("ibmpc");
@@ -117,10 +118,19 @@ public sealed class PcDebugTargetTests
             });
 
         IReadOnlyList<HardwareRow> rows = ega.Hardware();
-        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "printer", "video", "sound", "joysticks");
+        rows.Select(row => row.Id).Should().Equal(
+            "model",
+            "rom",
+            "memory",
+            "printer",
+            "serial",
+            "video",
+            "sound",
+            "joysticks");
+
         rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
-        rows[4].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
+        rows[5].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
         ega.ContractModel.Should().Be("IBM PC with EGA");
     }
 
@@ -412,8 +422,7 @@ public sealed class PcDebugTargetTests
     {
         using PcDebugTarget target = Launch(new() { ["displayAdapter"] = adapter, ["printer"] = "mx80" });
         target.Hardware().Single(row => row.Id == "printer").Value.Should().StartWith("Epson MX-80");
-        OutputDevice printer = target.Devices.Installed.OfType<OutputDevice>().Single();
-        printer.Id.Should().Be("printer");
+        OutputDevice printer = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == "printer");
 
         // MOV DX,port; MOV AL,'A'; OUT DX,AL; ADD DX,2; MOV AL,1; OUT DX,AL; NOP; JMP $.
         target.Load(
@@ -427,6 +436,42 @@ public sealed class PcDebugTargetTests
         while (target.ProgramCounter != 0x1_000D || !target.IsInstructionBoundary) { target.StepCycle(); }
         target.RunCycles(target.ClockHertz / 10);
         printer.Held.ToArray().Should().Equal((byte)'A');
+    }
+
+    /// <summary>
+    ///  The serial port takes what the host sends, and holds what a program sends there.
+    /// </summary>
+    [TestMethod]
+    public void TheSerialPortEchoes()
+    {
+        using PcDebugTarget target = Launch([]);
+        target.Boot(0.001);
+
+        // The divisor 12 and eight bits; then each character that comes is read, incremented and sent.
+        target.Load(
+            0x1_0000,
+            [
+                0xBA, 0xFB, 0x03,       // MOV DX,3FBh
+                0xB0, 0x83, 0xEE,       // MOV AL,83h; OUT DX,AL
+                0xBA, 0xF8, 0x03,       // MOV DX,3F8h
+                0xB8, 0x0C, 0x00, 0xEF, // MOV AX,12; OUT DX,AX
+                0xBA, 0xFB, 0x03,       // MOV DX,3FBh
+                0xB0, 0x03, 0xEE,       // MOV AL,3; OUT DX,AL
+                0xBA, 0xFD, 0x03,       // MOV DX,3FDh
+                0xEC, 0xA8, 0x01,       // IN AL,DX; TEST AL,1
+                0x74, 0xFB,             // JZ to the IN
+                0xBA, 0xF8, 0x03, 0xEC, // MOV DX,3F8h; IN AL,DX
+                0xFE, 0xC0, 0xEE,       // INC AL; OUT DX,AL
+                0xEB, 0xEF              // JMP to MOV DX,3FDh
+            ]);
+
+        target.ProgramCounter = 0x1_0000;
+        target.RunCycles(target.ClockHertz / 1000);
+        OutputDevice serial = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == "serial");
+        (serial.Input is not null).Should().BeTrue();
+        serial.Input?.Send("HAL"u8);
+        target.RunCycles(target.ClockHertz / 100);
+        serial.Held.ToArray().Should().Equal("IBM"u8.ToArray());
     }
 
     /// <summary>

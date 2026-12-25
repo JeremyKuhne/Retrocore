@@ -31,6 +31,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly Mda? _mda;
     private readonly PcPrinterPort? _printer;
     private readonly PcGameAdapter? _game;
+    private readonly PcSerialAdapter? _serial;
     private readonly JoystickPorts _joysticks;
     private readonly JoystickPosition[] _sticks = [JoystickPosition.Centered, JoystickPosition.Centered];
     private readonly bool[] _isPluggedIn = new bool[2];
@@ -47,6 +48,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <param name="video">Its display adapter.</param>
     /// <param name="printer">Its printer port, or null for none.</param>
     /// <param name="game">Its Game Control Adapter, or null for none.</param>
+    /// <param name="serial">Its serial port's card, or null for none.</param>
     /// <param name="diskettes">Its diskette drives.</param>
     /// <param name="hardDisks">Its places for fixed disks.</param>
     protected PcFamilyDebugTarget(
@@ -54,6 +56,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         IVideoSource video,
         PcPrinterPort? printer,
         PcGameAdapter? game,
+        PcSerialAdapter? serial,
         IReadOnlyList<FloppyDrive> diskettes,
         IReadOnlyList<IDevice> hardDisks)
         : base(machine)
@@ -64,11 +67,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _mda = video as Mda;
         _printer = printer;
         _game = game;
+        _serial = serial;
         _joysticks = new(count: 2, first: 1, SetJoystick);
         _isMonochrome = _mda is not null || _ega is { Monitor: EgaMonitor.Monochrome };
         _diskettes = diskettes;
         _hardDisks = hardDisks;
-        InstalledDevices = [.. diskettes, .. hardDisks, .. printer is null ? (IDevice[])[] : [printer.Port.Device]];
+        InstalledDevices =
+        [
+            .. diskettes,
+            .. hardDisks,
+            .. printer is null ? (IDevice[])[] : [printer.Port.Device],
+            .. serial is null ? (IDevice[])[] : [serial.Device]
+        ];
+
         _pixels = new byte[video.Width * video.Height * 4];
         Screens = video switch
         {
@@ -141,7 +152,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     };
 
     /// <summary>
-    ///  Gets the hardware rows of the drives, the printer port, the display adapter, the speaker and the joysticks.
+    ///  Gets the hardware rows of the drives, the printer and serial ports, the display adapter, the speaker and the
+    ///  joysticks.
     /// </summary>
     protected IReadOnlyList<HardwareRow> DeviceRows =>
     [
@@ -153,6 +165,18 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             [drive.Id])),
         .. HardDiskRows,
         .. _printer is { } printer ? (HardwareRow[])[LaunchPrinter.Row(printer.Port)] : [],
+        .. _serial is { } serial
+            ? (HardwareRow[])
+            [
+                new(
+                    "serial",
+                    "Serial port",
+                    "COM1, to a ready device",
+                    "An Asynchronous Communications Adapter at port 3F8h. It sends to a file named with Record, holding "
+                        + "what it sends until there is one, and takes what the host sends at its rate.",
+                    [serial.Device.Id])
+            ]
+            : [],
         VideoRow,
         new(
             "sound",

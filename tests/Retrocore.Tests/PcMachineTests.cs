@@ -451,6 +451,34 @@ public class PcMachineTests
         values[4..].Should().Equal([-1, 0], line);
     }
 
+    /// <summary>
+    ///  The BIOS finds the serial port, and Advanced BASIC sends and receives over it.
+    /// </summary>
+    [TestMethod]
+    public void BasicUsesTheSerialPort()
+    {
+        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true });
+        if (machine.Serial is not { } serial) { throw new AssertFailedException("There is no port."); }
+        machine.Devices.Should().Contain(serial.Device);
+        Insert(machine, 0, "pcdos210-disk1.img");
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        (machine.Bus.Peek(0x400) | (machine.Bus.Peek(0x401) << 8)).Should().Be(0x3F8);
+        ((machine.Bus.Peek(0x411) >> 1) & 7).Should().Be(1, "the equipment word counts one port");
+        Type(machine, "BASICA\r");
+        RunUntil(machine, "Ok");
+        Type(machine, "10 OPEN \"COM1:9600,N,8,1\" AS #1\r20 PRINT #1,\"HELLO, WORLD\"\r");
+        Type(machine, "30 INPUT #1,A$,B$\r40 PRINT \"GOT \";B$;A$\rRUN\r");
+        machine.Run(PcTiming.ClockHertz);
+        System.Text.Encoding.ASCII.GetString(serial.Device.Held).Should().Be("HELLO, WORLD\r");
+        serial.Uart.Divisor.Should().Be(12);
+        serial.Sender.Send("AS IT SAYS,THE FAR END ANSWERS \r"u8);
+        RunUntil(machine, "GOT THE FAR END ANSWERS AS IT SAYS");
+    }
+
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
     private static void Insert(PcMachine machine, int drive, string file)
     {

@@ -32,7 +32,15 @@ Autostart Monitor dropped.
 **Video.** The II and II Plus draw text from a 2 KB character generator (7341-0036) with 64 uppercase characters;
 the board inverts codes below $40 and flashes those from $40 to $7F. A revision 0 board ignores bit 7 of a hi-res
 byte, so it draws black, white, green and violet but not orange and blue (`"boardRevision": 0`). Its text's color
-fringes are not modeled: text is drawn white, as on later boards.
+fringes show on **Color TV** (below); other screens draw text without them, as on later boards.
+
+**Composite.** The machine's video is dots, four to a cycle of the color subcarrier, and a set makes color of the
+patterns they form. **Color**, the default, colors hi-res dots one at a time, so a filled area is colored stripes.
+**Color composite** (`"screen": "composite"`) is the same picture, text and all, but patterns that go on for three cycles
+or more are solid colors. **Color TV** (`"screen": "tv"`) decodes the whole signal as a television of the time did:
+edges are softer and have colored fringes. Text has them where the color burst is on, in mixed mode's four lines and on
+a revision 0 board, and none on a full screen of text, as the 1979 reference manual describes. Solid areas are the same
+colors on all three.
 
 **RGB.** A IIe can drive an RGB monitor through an RGB card in its auxiliary slot (`"screen": "rgb"`, or **Color
 RGB** in the panel's Screen menu). Without a composite signal there is no color fringing: in hi-res a dot lit beside
@@ -484,7 +492,7 @@ rest, in the [extension README](../extension/README.md)):
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
 | `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
 | `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
-| `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
+| `screen` | all | The monitor: `color` (the default), `composite` (patterns of dots as solid colors), `tv` (a television, with colored fringes), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |

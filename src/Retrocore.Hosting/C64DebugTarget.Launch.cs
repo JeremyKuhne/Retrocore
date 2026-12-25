@@ -108,6 +108,7 @@ internal sealed partial class C64DebugTarget
             CartridgeName = cartridgeName
         };
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
 
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC

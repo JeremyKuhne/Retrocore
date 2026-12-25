@@ -47,6 +47,26 @@ frame is 376 by 240, the picture and its overscan. That shows a little more than
 border beside a wide playfield (Dropzone's title has them), and at the right edge of a wide playfield the bytes ANTIC
 picks up from the CPU's bus once its fetches run too late to take it.
 
+**Composite color.** **Color**, the default, shows each pixel in its own color. An NTSC machine's **Screen** can also show
+the composite signal's false colors: high-resolution pixels (GRAPHICS 0 and 8) are half a color clock wide, so every
+other column lit shows as a solid color. **Color composite** (`"screen": "composite"`) does so only where six pixels or
+more alternate, as later sets' adaptive filters do, and leaves text sharp. **Color TV**
+(`"screen": "tv"`) takes all fine detail for color, as a set of the time did, so letters are softer and have colored
+fringes. [`AtariCompositeVideo`](../src/Retrocore.Machines.Atari/AtariCompositeVideo.cs) works it out
+from the signal with the burst levels and delays the Altirra Hardware Reference Manual measured, so the colors are the
+model's:
+
+| Model | Even columns | Odd columns |
+| --- | --- | --- |
+| 400, 800 | green | blue, leaning to violet |
+| 400, 800 with a CTIA | blue, leaning to violet | green |
+| 1200XL, 600XL, 800XL | purple | green |
+| 65XE, 130XE | orange-red | blue |
+
+The CTIA's swap follows what owners reported, not a measurement. Flat areas of a color look as they do on **Color**, as if
+the set's color and tint were turned to match, and the false colors are held to a strength that doesn't glare beside them.
+The manual measured stronger color on a 400 and 800. PAL has no composite choice yet, as its color works differently.
+
 ANTIC's playfield fetches come from its DMA clock, as the Altirra Hardware Reference Manual describes it (sections 4.7,
 4.11 and 4.12). A write to `DMACTL` or `HSCROL` in the middle of a line moves the playfield's ends, and one that moves
 the stop off the clock's rhythm leaves the fetches running into the next line, over the display list's and the players'

@@ -457,13 +457,23 @@ internal sealed partial class CocoDebugTarget
     public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens =>
+        _machine.Bus.HasArtifactColors ? DebugScreens.WithComposite : DebugScreens.WithColor;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
-        set => _screen = DebugScreens.Require(value, Screens);
+        set
+        {
+            _screen = DebugScreens.Require(value, Screens);
+            _machine.Bus.Monitor = _screen switch
+            {
+                DebugScreens.Composite => CocoMonitor.Composite,
+                DebugScreens.Television => CocoMonitor.Television,
+                _ => CocoMonitor.Color
+            };
+        }
     }
 
     // What has the cartridge slot's ROM space: the ROM CTS selects.

@@ -59,6 +59,7 @@ internal sealed partial class C128DebugTarget
             StartDisplayId = eighty ? "vdc" : "main"
         };
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         target.SetBasicSymbols(sdk);
         target.SetBasic64Symbols(sixtyFour);

@@ -68,6 +68,9 @@ internal sealed partial class AtariDebugTarget
     private readonly AtariControllerInput _input;
     private string _screen = DebugScreens.Color;
 
+    // The picture on a composite television, made when it is first shown on one.
+    private AtariCompositeVideo? _composite;
+
     // The cycle a held console key, BREAK or SYSTEM RESET is let go at, and which.
     private ulong _releaseAt;
     private int _held;
@@ -554,7 +557,14 @@ internal sealed partial class AtariDebugTarget
     public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    /// <remarks>
+    ///  <para>
+    ///   Only NTSC composite video is decoded: PAL's subcarrier is not in step with the pixels.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<string> Screens => _machine.Bus.Standard == AtariVideoStandard.Ntsc
+        ? DebugScreens.WithComposite
+        : DebugScreens.WithColor;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -566,9 +576,21 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
-        _machine.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        Draw(scanned: true);
         return _pixels;
+    }
+
+    private void Draw(bool scanned)
+    {
+        _machine.Render(_pixels, scanned);
+        if (_screen is DebugScreens.Composite or DebugScreens.Television)
+        {
+            _composite ??= new(_machine.Model, GraphicsChip);
+            _composite.Show(_pixels, adaptive: _screen == DebugScreens.Composite);
+            return;
+        }
+
+        DebugScreens.Show(_pixels, _screen);
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
@@ -790,8 +812,7 @@ internal sealed partial class AtariDebugTarget
 
     private JsonObject VideoFrame(bool scanned)
     {
-        _machine.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        Draw(scanned);
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;

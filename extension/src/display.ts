@@ -333,7 +333,7 @@ ${frontPanelStyle}</style></head>
 <span class="tools">
 <button id="scale" title="Sharp uses integer pixel scaling. Fit fills the panel width.">Scale: sharp</button>
 <label class="speed" id="screenChoice" hidden title="Monitor display mode">Screen <select id="screenType" aria-label="Screen">
-<option value="color">Color</option><option value="rgb">Color RGB</option><option value="white">Black and white</option><option value="green">Green</option><option value="amber">Amber</option>
+<option value="color">Color</option><option value="composite">Color composite</option><option value="tv">Color TV</option><option value="rgb">Color RGB</option><option value="white">Black and white</option><option value="green">Green</option><option value="amber">Amber</option>
 </select></label>
 <label class="speed" id="tapeSpeedChoice" hidden title="Accelerate or skip supported tape operations.">Tape speed <select id="tapeSpeed" aria-label="Tape speed">
 <option value="normal">Normal</option><option value="fast">Fast</option><option value="skip">Skip</option>
@@ -581,7 +581,7 @@ window.addEventListener('message',event=>{
 // The monitor: the panel's choice, kept with its state, wins over the launch's, and is sent again to each new session
 // whose machine has that monitor. The menu offers the machine's own monitors, so no color on a monochrome machine.
 const screenSelect=document.getElementById('screenType');
-const screenNames={color:'Color',rgb:'Color RGB',white:'Black and white',green:'Green',amber:'Amber'};
+const screenNames={color:'Color',composite:'Color composite',tv:'Color TV',rgb:'Color RGB',white:'Black and white',green:'Green',amber:'Amber'};
 let offeredScreens='';
 const chosenScreen=()=>api.getState?.()?.screen;
 if(typeof chosenScreen()==='string')screenSelect.value=chosenScreen();

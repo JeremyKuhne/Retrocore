@@ -43,16 +43,25 @@ internal static class DebugTargetExtensions
 
         /// <summary>
         ///  Shows the machine's video on another monitor: the main display's, and every other display's that offers
-        ///  it, as one monitor, such as the 128's 1902, shows both of its outputs.
+        ///  it, as one monitor, such as the 128's 1902, shows both of its outputs. A display that isn't composite video
+        ///  shows plain color where the main one is on a composite monitor or a television.
         /// </summary>
         /// <param name="monitor">The monitor, one of the main display's <see cref="IDisplay.Monitors"/>.</param>
         /// <exception cref="ArgumentException">The main display has no such monitor.</exception>
         public void ShowOn(string monitor)
         {
             target.MainDisplay.Monitor = monitor;
-            foreach (IDisplay display in target.Displays.Skip(1).Where(display => display.Monitors.Contains(monitor)))
+            string plain = monitor is DebugScreens.Composite or DebugScreens.Television ? DebugScreens.Color : monitor;
+            foreach (IDisplay display in target.Displays.Skip(1))
             {
-                display.Monitor = monitor;
+                if (display.Monitors.Contains(monitor))
+                {
+                    display.Monitor = monitor;
+                }
+                else if (display.Monitors.Contains(plain))
+                {
+                    display.Monitor = plain;
+                }
             }
         }
 

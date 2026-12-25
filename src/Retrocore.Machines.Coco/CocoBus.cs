@@ -202,6 +202,31 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public IVideoSource VideoOutput { get; }
 
     /// <summary>
+    ///  Gets whether the monitor is a composite one that shows artifact colors, and so <see cref="Monitor"/> can change.
+    /// </summary>
+    public bool HasArtifactColors => Configuration.ArtifactColors != CocoArtifactColors.None
+        && (_video3 is null ? Configuration.Board.ArtifactColors : !Configuration.RgbMonitor);
+
+    /// <summary>
+    ///  Gets or sets how the monitor shows the composite video.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The machine shows no artifact colors.</exception>
+    public CocoMonitor Monitor
+    {
+        get => _video3?.Monitor ?? _video?.Monitor ?? CocoMonitor.Color;
+        set
+        {
+            if (value != CocoMonitor.Color && !HasArtifactColors)
+            {
+                throw new InvalidOperationException("The machine's monitor shows no artifact colors.");
+            }
+
+            _video3?.Monitor = value;
+            _video?.Monitor = value;
+        }
+    }
+
+    /// <summary>
     ///  Gets the CoCo 3's GIME, or null for another machine.
     /// </summary>
     public CocoGime? Gime { get; }

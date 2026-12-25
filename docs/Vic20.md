@@ -40,6 +40,9 @@ registers' size, 22 columns by 23 rows at power-on, of 8 × 8 or 8 × 16 charact
 multicolour and reversed characters, the border and background, and MAME's palettes. The window's columns are taken at
 each line and its rows at each frame, as MAME takes them.
 [`Vic6560`](../src/Retrocore.Machines.Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
+On NTSC, the panel's **Color TV** (`"screen": "tv"`) shows colors running into their neighbors, as a television does. The
+dots are wide enough to stay sharp, and false colors are evened out from frame to frame, as on the
+[64](C64.md).
 
 **Sound.** Three square-wave voices and noise, with MAME's periods and noise generator, mixed in stereo.
 

@@ -125,8 +125,8 @@ public static class PcDiskFormat
         (image.Length >= StGeometry.SectorSize && image[0] is 0xEB or 0xE9 && image[510] == 0x55 && image[511] == 0xAA)
             || PcDiskShape.OfTables(image) is not null;
 
-    // The disk that holds another's tracks: the boot sector's own shape when that holds them, but for a disk that has all
-    // the tracks it says, and is another that FORMAT makes.
+    // The disk that holds another's tracks: the boot sector's own shape when that holds them. A disk with as many
+    // cylinders as its boot sector says keeps its own shape, though, if FORMAT makes that one too.
     private static StGeometry GeometryFor(FloppyDisk disk)
     {
         StGeometry own = StGeometry.Of(disk);

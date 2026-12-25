@@ -454,7 +454,7 @@ internal sealed partial class MediaImages
     {
         try
         {
-            new ImageEdit(image.Path, []).CheckWritable();
+            new ImageEdit(image.Path, image.Bytes).CheckWritable();
             return null;
         }
         catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException)

@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -148,7 +149,7 @@ internal static class StartFile
         return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
     }
 
-    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
+    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? KryoFluxImage.ReadFile(path) : [];
 
     /// <summary>
     ///  Gets a file's extension, in lowercase and without its dot.

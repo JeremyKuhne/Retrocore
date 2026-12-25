@@ -84,7 +84,7 @@ internal static class RawDisks
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
             case "TD0":
                 return Floppy(format, TelediskFormat.Read(image), make: null);
-            case "A2R" or ScpImage.Name:
+            case "A2R" or ScpImage.Name or KryoFluxImage.Name:
                 return Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);

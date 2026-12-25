@@ -108,6 +108,7 @@ public class FilePreviewTests
         Text("DOS 3.3", "T", [0xC8, 0xC9, 0x8D, 0xC1, 0x84]).Should().Be("HI\nA\\x04");
         Text("ProDOS", "TXT", "HI\rA"u8).Should().Be("HI\nA");
         Text("CP/M (SoftCard)", "TXT", "HI\r\nA\x1AJUNK\0"u8).Should().Be("HI\nA");
+        Text("MSX-DOS", "", "HI\r\nA\x1A"u8).Should().Be("HI\nA");
         Text("LDOS 5.3", "TXT", "HI\r\rA"u8).Should().Be("HI\n\nA");
         Text("Acorn DFS", "", "HI\n\rA"u8).Should().Be("HI\nA");
         Text("RS-DOS", "BASIC ASCII", "\r10 END\r"u8).Should().Be("\n10 END\n");

@@ -99,6 +99,8 @@ public class TextConversionTests
     [DataRow("HFS", "410D42")]
     [DataRow("Commodore DOS 2", "410D42")]
     [DataRow("CP/M (SoftCard)", "410D0A421A1A1A")]
+    [DataRow("FAT12", "410D0A42")]
+    [DataRow("MSX-DOS", "410D0A421A")]
     public void TextIsTheSystemsOwn(string fileSystem, string stored)
     {
         byte[] contents = Converted(fileSystem, "a.txt", [0xEF, 0xBB, 0xBF, .. "A\nB"u8]).Contents;

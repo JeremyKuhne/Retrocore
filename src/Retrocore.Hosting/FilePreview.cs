@@ -24,8 +24,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   Text has the machine's line ends made line feeds, and shows a byte that is no character as <c>\x</c> and its code
-///   in hex. It ends at a CP/M file's first end mark, <c>$1A</c>. An Apple's text may have its top bits set, which are left
-///   out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
+///   in hex. It ends at a CP/M or MSX-DOS file's first end mark, <c>$1A</c>. An Apple's text may have its top bits set,
+///   which are left out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
 ///   and is in capitals otherwise.
 ///  </para>
 /// </remarks>
@@ -107,7 +107,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         bool atascii = IsAtari(fileSystem) && !AtasciiText.IsAscii(contents);
         bool cased = commodore && PetsciiText.IsCased(contents);
         bool macintosh = IsMacintosh(fileSystem);
-        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        int end = HasEndMark(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0) { contents = contents[..end]; }
         using ValueStringBuilder text = new(stackalloc char[256]);
         for (int index = 0; index < contents.Length; index++)
@@ -397,6 +397,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
 
     /// <summary>
+    ///  Tells whether a file system's text files end at a mark, <c>$1A</c>: CP/M's, and MSX-DOS's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether they do.</returns>
+    internal static bool HasEndMark(string fileSystem) => fileSystem == "MSX-DOS" || IsCpm(fileSystem);
+
+    /// <summary>
     ///  Tells whether a file system is one of the Apple II's or III's, whose characters can have their top bits set.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -478,12 +485,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     };
 
     // Whether the bytes are characters and line ends, with no zero among them and no more than one in 50 anything else, as
-    // a printer's codes are. A CP/M text file ends at its mark, which is within its last block: a file with one before
+    // a printer's codes are. A CP/M or MSX-DOS text file ends at its mark, which is within its last block: a file with one before
     // that is a program, or has more to show than its text.
     private static bool LooksLikeText(string fileSystem, ReadOnlySpan<byte> contents)
     {
         bool commodore = IsCommodore(fileSystem);
-        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        int end = HasEndMark(fileSystem) ? contents.IndexOf(EndOfText) : -1;
         if (end >= 0)
         {
             if (end < contents.Length - 1024) { return false; }

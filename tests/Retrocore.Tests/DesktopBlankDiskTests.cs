@@ -62,6 +62,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("bbcb", null, null, "acorn")]
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
+    [DataRow("msx", "diskController true", null, "msx msx-360")]
     [DataRow("altair", "diskController true", null, "cpm-altair")]
     [DataRow("altair", "diskController \"minidisk\"", null, "cpm-altair-minidisk")]
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
@@ -170,6 +171,17 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
+        if (id == "msx")
+        {
+            // The SDK can't build its ROMs, so stand-ins are its dumps.
+            string folder = MsxDebugTargetTests.RomFolder();
+            MsxDebugTargetTests.WriteDiskRom(folder);
+            string roms = Path.Join(s_root, Path.GetFileName(folder));
+            Directory.Move(folder, roms);
+            configuration.Remove("roms");
+            configuration["romDirectory"] = roms;
+        }
+
         if (setting?.Split(' ') is [string option, string value]) { configuration[option] = JsonNode.Parse(value); }
         MachineSession session = new(user.Settings, user.Machines, named: configuration);
         session.Host.SoundOn = false;

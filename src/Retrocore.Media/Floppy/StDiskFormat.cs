@@ -17,6 +17,9 @@ namespace Retrocore.Media.Floppy;
 ///   high-density disk's 18.
 ///  </para>
 ///  <para>
+///   An MSX's <c>.dsk</c> files have their sectors in this order too, and the same fields in the boot sector.
+///  </para>
+///  <para>
 ///   A save lists what isn't such sectors as lost, in double density with the <c>$FB</c> mark, no CRC errors and IDs
 ///   naming their own track and side. It also lists a boot sector that would have the image's tracks read back in other
 ///   places, as an 80-track single-sided disk's does if it was copied from a 40-track double-sided one.

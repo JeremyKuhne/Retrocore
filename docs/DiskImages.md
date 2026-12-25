@@ -63,7 +63,7 @@ image with several volumes; the first is the default. `get` replaces a file only
 a byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
 file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
 TRSDOS 6 program, the address in a Model 100's `.CO` file, the address that a SOS interpreter starts with, `$2000` for a
-ProDOS system program, `$0100` for a CP/M `.COM` file, or else 0, as for an Atari ST program's code, whose place in
+ProDOS system program, `$0100` for a CP/M or MSX-DOS `.COM` file, or else 0, as for an Atari ST program's code, whose place in
 memory TOS chooses. It reads one instruction after another, so data shows
 as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text
 anywhere in a name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also
@@ -88,7 +88,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, MyDOS, OS-9, Acorn ADFS, Atari ST, Macintosh HFS, Lisa or TI-99/4A hard disk volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, MyDOS, OS-9, Acorn ADFS, Atari ST, MSX-DOS, Macintosh HFS, Lisa or TI-99/4A hard disk volume |
 
 [Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
@@ -123,7 +123,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Commodore 64 CP/M; C128 CP/M Plus on one side, two, or a 1581's disk | D64, G64; D71, G71; D81, DMK, IMD, HFE |
 | Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
-| Atari ST | ST, MSA, DMK, IMD, HFE; a hard disk's blocks |
+| Atari ST and MSX | ST, or an MSX's DSK, which is the same; MSA, DMK, IMD, HFE; an Atari's hard disk's blocks |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; DMK, IMD and HFE of a 720K or 1.4 MB disk, changed only when all its sectors are there |
 | Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
@@ -142,9 +142,9 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
-- On ProDOS, SOS, an Acorn ADFS's, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can
-  be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and time, but an ADFS
-  disk has none.
+- On ProDOS, SOS, an Acorn ADFS's, an Atari ST's, an MSX's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the
+  file can be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and time, but
+  an ADFS disk has none.
 - A ProDOS file of GS/OS's extended kind has a resource fork, whose length `ls` shows. New contents leave the fork as it
   is. A [copy](#copies) of such a file puts both forks back on a ProDOS volume, though not the Finder's information that
   GS/OS can keep beside them. ProDOS 8 lists such files, but does not open them. A volume with a Pascal area, which
@@ -271,10 +271,11 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   file has the computer's date and time, in Greenwich's. A Trident pack's files are the same, but the Alto does not start
   from one. A T-300's has up to three file systems, which are volumes named by the numbers that Xerox's `TFU` gives them,
   from 0.
-- On an Atari ST's disk a name is up to 8 characters and 3 more after a period, its letters in capitals. There are no
-  types or addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has
-  a fixed number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that has sectors
-  the disk lacks, is not changed.
+- On an Atari ST's or an MSX's disk a name is up to 8 characters and 3 more after a period, its letters in capitals.
+  There are no types or addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root
+  directory has a fixed number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or
+  that has sectors the disk lacks, is not changed. MSX-DOS 1 has no directories but the root, and does not see what
+  others hold.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on a
   TRS-80, RS-DOS, DragonDOS, OS-9 or Acorn disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops
   every change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose
@@ -494,6 +495,7 @@ format. `media new` alone lists the kinds:
 | `lisa-hd` | The same on a ProFile, 4,864K to 65,536K | IMAGE, DC42 | 32 characters | |
 | `mac-hd` | Macintosh SCSI hard disk, 1024K to 262,144K, HFS, with Apple's driver | HDA, IMG | 27 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD, HFE | | |
+| `msx`, `msx-360` | MSX, 720K, or 360K on one side | DSK, DMK, IMD, HFE | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
@@ -512,10 +514,11 @@ format. `media new` alone lists the kinds:
   `DOS.SYS` and `DUP.SYS`. The C128's goes from a disk of one side to one of two and back, but not to or from a 1581's.
   Retrocore has no system of its own to give. The TRS-80's disks that start their machine are made with the system's own
   `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
-  controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk
-  controller and P-Code card have their own, and an Alto's operating system is installed for its own pack, so another
-  that starts is a copy of the pack. A Lisa's system is put on a disk by its own installer. A disk with a damaged
-  sector, or in a format that is only read, such as Teledisk or A2R, is refused.
+  controller and TOS in the Atari ST's, MSX-DOS is two files copied to a disk that the [MSX](Msx.md#disks) formatted, a
+  Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk controller and P-Code card have their own,
+  and an Alto's operating system is installed for its own pack, so another that starts is a copy of the pack. A Lisa's
+  system is put on a disk by its own installer. A disk with a damaged sector, or in a format that is only read, such as
+  Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another. A CP/M disk's is always `65`, or `80` on a 1581's disk.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -668,7 +671,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, HFE, JV3, JVC; from [flux](#flux-captures) |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK, IMD and HFE for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images), and from [flux](#flux-captures) |
 | Atari 8-bit | ATR, XFD; from ATX; from [flux](#flux-captures) to those and ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
+| Atari ST and MSX, floppy | ST (which is what `.dsk` means for an MSX's), MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |
@@ -768,7 +771,7 @@ WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 
 An `.hfe` image holds each track as the bits that the drive's head reads, marks and gaps included. It is the format of
 the HxC floppy emulators, and a Gotek with FlashFloppy takes it too. These machines read and save it: the TRS-80s, Color
-Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A and Atari STs. HFE images of Commodore and Amiga disks,
+Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX and Atari STs. HFE images of Commodore and Amiga disks,
 which are recorded otherwise, show no sectors.
 
 - All three versions of the format read. Versions 2 and 3 can have weak bits, which here read the same each time.
@@ -902,7 +905,8 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 - Text shows every byte of the file. One that is no character, or that has not the form that the rest of the file has,
   such as a line end of another kind, is `\x8F` with its value, and can be typed so. New text has the top bits and the
   line ends that most of the file had. A CP/M file's text ends at its first end mark, `$1A`; when the text changes, end
-  marks fill its last record, and a warning says when whole records after that one are left out.
+  marks fill its last record, and a warning says when whole records after that one are left out. An MSX-DOS file's text
+  ends there too, and keeps its mark.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
   out of order; the programs of TRSDOS 6's BASIC and the Model II's; and Pascal's text with bytes that its Editor does
@@ -1109,7 +1113,7 @@ only first   NOTES  T, 600 bytes.
 | CP/M 2.2 of the Adam | 160K DSK, DDP |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume; and MSX-DOS 1, whose disks have the same 12-bit tables | ST, an MSX's DSK, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
@@ -1255,6 +1259,7 @@ systems:
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
+| MSX-DOS | ASCII, with a carriage return and a line feed after each line, and `$1A` after its end | Text |
 | Lisa | The Workshop Editor's pages, in a `.TEXT` file | Text |
 | Macintosh | Its own characters, in a `TEXT` file of TeachText's | Text |
 | Model 100 tape, Portable Disk Drive | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
@@ -1269,8 +1274,8 @@ systems:
   in capitals.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS, the Model II's TRSDOS, the Alto, the Atari ST, the Macintosh and for CP/M, where
-  CBASIC's source files are such.
+  dialect, for TRSDOS 6, LS-DOS, the Model II's TRSDOS, the Alto, the Atari ST, the MSX, the Macintosh and for CP/M,
+  where CBASIC's source files are such.
 - Text of an Atari's in inverse video comes out as plain text, with a warning. Text there with ASCII's line ends, as
   other computers write it, is taken for ASCII. In the editor a character that has no other form here, such as one in
   inverse video, is `\xC1` or the like, and stays as it was. A program with statements that Atari BASIC does not have,
@@ -1284,8 +1289,8 @@ systems:
   the file is made for longer ones. Spaces at the end of a `DIS/FIX` file's lines fill its records, and are left out.
 - A Macintosh's text file can have a resource fork, as one with styles does. Text to read here leaves that out, with a
   warning. Between two Macintosh volumes files keep both forks.
-- TRSDOS 6, LS-DOS, the Model II's TRSDOS, Pascal, the Alto, the Atari ST and the Macintosh have no BASIC that Retrocore
-  checks other listings against.
+- TRSDOS 6, LS-DOS, the Model II's TRSDOS, Pascal, the Alto, the Atari ST, the MSX and the Macintosh have no BASIC that
+  Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

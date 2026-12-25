@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -78,6 +79,28 @@ public class MsxOracleTests
         }
 
         differences.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The screen with a disk interface, after 16 seconds, is MAME's: MSX-DOS asking for the date, or without a disk
+    ///  Disk BASIC asking for it.
+    /// </summary>
+    /// <param name="version">Part of the MSX-DOS disk's name, or empty for no disk.</param>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("v1.8")]
+    [DataRow("v1.03")]
+    public void DiskScreenMatchesMame(string version)
+    {
+        MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        byte[]? image = version.Length == 0 ? null : MsxMameTraces.LoadDosOrSkip(version);
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = MsxMameTraces.Screen(16, "fscf351", image);
+        if (image is not null) { disks.Chip.Insert(0, StDiskFormat.Read(image)); }
+        MsxMachine machine = MsxMameTraces.MameStart(roms, disks);
+        machine.Run(16UL * MsxTiming.ClockHertz);
+        Differences(machine.Bus.Video, expected).Should().Be(0);
     }
 
     // The dots that differ from MAME's picture, which has the CAPS LOCK light beside the screen, on the left.

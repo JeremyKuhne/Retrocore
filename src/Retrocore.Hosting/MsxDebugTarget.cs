@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728: its Z80, the memory its slots show, its screen, cartridge, cassette,
+///  Debugs an MSX, the Spectravideo SVI-728: its Z80, the memory its slots show, its screen, cartridge, disks, cassette,
 ///  joysticks and printer.
 /// </summary>
 internal sealed partial class MsxDebugTarget
@@ -243,6 +243,14 @@ internal sealed partial class MsxDebugTarget
             CartridgeRamPath ?? "none",
             "The launch's cartridgeRam option: the file that keeps the cartridge's RAM between sessions, as its battery "
                 + "does; saved as the session ends, at checkpoints, and as the cartridge comes out."),
+        new(
+            "disks",
+            "Disks",
+            DisksText(),
+            "The disk interface at $4000 of slot 3, from the launch's diskController option or its disks (.dsk, IMD, DMK, HFE or "
+                + "flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The machine starts the "
+                + "MSX-DOS disk in drive A, or else Disk BASIC.",
+            [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
         new(
             "cassette",
             "Cassette",

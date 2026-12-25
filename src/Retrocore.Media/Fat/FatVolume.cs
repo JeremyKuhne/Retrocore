@@ -425,13 +425,20 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume, IResizableVol
         }
 
         // The tables stay as they are where they have room, or else what follows them moves by what they need.
+        byte[] image = new byte[length];
         FatShape shape = _shape with { Sectors = (int)(length / _shape.SectorSize) };
-        if (shape.TableSectors * shape.SectorSize < (shape.Clusters + FatShape.FirstCluster) * 2)
+        while (CanResize && shape.TableSectors * shape.SectorSize < (shape.Clusters + FatShape.FirstCluster) * 2)
         {
-            shape = shape with { TableSectors = FatFormatter.WideTable((int)length, shape.SectorSize) };
+            shape = shape with { TableSectors = shape.TableSectors + 1 };
         }
 
-        byte[] image = new byte[length];
+        // Where longer tables would take more than the volume grows by, it stays as it is, with room after it.
+        if (shape == _shape || (length > _shape.Length && shape.Clusters < _shape.Clusters))
+        {
+            _image.AsSpan(0, (int)_shape.Length).CopyTo(image);
+            return image;
+        }
+
         _image.AsSpan(0, _shape.Reserved * _shape.SectorSize).CopyTo(image);
         Span<byte> boot = image.AsSpan(0, DiskSector);
         bool isRun = AhdiPartitionTable.IsRun(boot);

@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Partitions;
 using Retrocore.Media.Volumes;
 
@@ -388,9 +389,167 @@ public sealed class PartitionedDiskTests
         BinaryPrimitives.WriteInt32BigEndian(changed.AsSpan(second + 4), int.MaxValue);
         Open(changed).Damage.Should().ContainSingle().Which.Should().Contain("past the disk's end");
 
+        // A partition that would be over its own root sector.
+        changed = [.. image];
+        BinaryPrimitives.WriteInt32BigEndian(changed.AsSpan(second - 12 + 4), 0);
+        Open(changed).Damage.Should().Contain(damage => damage.Contains("no place of its own"));
+
+        // An extended partition before the ordinary ones.
+        changed = [.. image];
+        byte[] slot = changed[(Slots + 36)..(Slots + 48)];
+        changed.AsSpan(Slots, 36).CopyTo(changed.AsSpan(Slots + 12));
+        slot.CopyTo(changed, Slots);
+        Open(changed).EditProblem.Should().Contain("before the ordinary ones");
+
         changed = [.. image];
         BinaryPrimitives.WriteInt32BigEndian(changed.AsSpan(Slots + 12 + 4), 100);
         Open(changed).Damage.Should().ContainSingle().Which.Should().Contain("Partition 2 is over another");
+    }
+
+    /// <summary>
+    ///  A new table leaves nothing of a volume that had all of the disk, and a 2MG takes no Atari's.
+    /// </summary>
+    [TestMethod]
+    public void ANewTableReplacesAWholeVolume()
+    {
+        byte[] macintosh = MacFormatter.Volume("Whole", 8 * Megabyte);
+        byte[] proDos = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "prodos"), ".po", "WHOLE", kilobytes: 8192);
+        foreach (byte[] image in (byte[][])[macintosh, proDos])
+        {
+            foreach (PartitionScheme scheme in (PartitionScheme[])[PartitionScheme.Apple, PartitionScheme.Atari])
+            {
+                Throws<IOException>(() => PartitionedDisk.CreateOn(image, "img", scheme), "*already*");
+                byte[] made = PartitionedDisk.CreateOn(image, "img", scheme, replace: true);
+                MediaReading reading = MediaRecognizer.Read(made, "img").Single();
+                reading.Volumes.Should().BeEmpty();
+                reading.Partitions?.Scheme.Should().Be(scheme);
+            }
+        }
+
+        byte[] container = NewImage.Create(NewImage.All.Single(kind => kind.Id == "blank-blocks"), ".2mg", kilobytes: 2048);
+        Throws<ArgumentException>(() => PartitionedDisk.CreateOn(container, "2mg", PartitionScheme.Atari), "*2MG*");
+        Open(PartitionedDisk.CreateOn(container, "2mg", PartitionScheme.Apple), "2mg").Partitions.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  An Atari's disk stays one when it has another system's partitions alone, or none and no list of bad sectors.
+    /// </summary>
+    [TestMethod]
+    public void AnAtariDiskStaysOne()
+    {
+        const int BadListAt = 0x1F6;
+        byte[] image = PartitionedDisk.Create(new byte[20 * Megabyte * BlockSize], PartitionScheme.Atari);
+        image = Open(image).Add(2 * Megabyte);
+        image = Open(image).Add(2 * Megabyte);
+        PartitionedDisk disk = Open(Open(Open(image).SetType(1, "LNX")).Delete(2));
+        disk.Partitions.Should().ContainSingle().Which.Type.Should().Be("LNX");
+
+        image.AsSpan(BadListAt, 8).Clear();
+        disk = Open(Open(Open(image).Delete(2)).Delete(1));
+        disk.Partitions.Should().BeEmpty();
+        Open(disk.Add(Megabyte)).Partitions.Should().ContainSingle();
+
+        // The list of bad sectors stays on the disk.
+        image = Open(image).SetSize(5 * Megabyte);
+        BinaryPrimitives.WriteInt32BigEndian(image.AsSpan(BadListAt), (5 * Megabyte) - 2);
+        BinaryPrimitives.WriteInt32BigEndian(image.AsSpan(BadListAt + 4), 2);
+        Throws<IOException>(() => Open(image).SetSize((5 * Megabyte) - 1), "*as small as 5,120K*");
+        Open(image).SetSize(6 * Megabyte).Should().HaveCount(6 * Megabyte * BlockSize);
+        Throws<IOException>(() => Open(image).Add(int.MaxValue), "*no free run*");
+        Throws<IOException>(() => Open(image).Add(length: null, start: -5), "*does not fit*");
+    }
+
+    /// <summary>
+    ///  Volumes that other programs made, with a label or with clusters of another size, are formatted and resized.
+    /// </summary>
+    /// <param name="clusterSectors">The sectors to a cluster.</param>
+    /// <param name="sectors">The volume's sectors.</param>
+    /// <param name="tableSectors">The sectors of a table.</param>
+    [TestMethod]
+    [DataRow(1, 8271, 32)]
+    [DataRow(4, 16425, 16)]
+    [DataRow(1, 1000, 4)]
+    public void OtherFatVolumesAreResized(int clusterSectors, int sectors, int tableSectors)
+    {
+        const int Label = 8;
+        const int Root = 256;
+        byte[] volume = new byte[sectors * BlockSize];
+        BinaryPrimitives.WriteInt16LittleEndian(volume.AsSpan(0x0B), BlockSize);
+        volume[0x0D] = (byte)clusterSectors;
+        volume[0x0E] = 1;
+        volume[0x10] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(volume.AsSpan(0x11), Root);
+        BinaryPrimitives.WriteInt16LittleEndian(volume.AsSpan(0x13), (short)sectors);
+        BinaryPrimitives.WriteInt16LittleEndian(volume.AsSpan(0x16), (short)tableSectors);
+        byte[] media = [0xF8, 0xFF, 0xFF, 0xFF];
+        media.CopyTo(volume, BlockSize);
+        media.CopyTo(volume, (1 + tableSectors) * BlockSize);
+        int root = (1 + (2 * tableSectors)) * BlockSize;
+        "BOOT       "u8.CopyTo(volume.AsSpan(root));
+        volume[root + 11] = Label;
+
+        byte[] image = PartitionedDisk.Create(new byte[20 * Megabyte * BlockSize], PartitionScheme.Atari);
+        image = Open(image).Add(sectors);
+        image = Open(image).Put(1, volume);
+        Volume(Open(image), 1).Name.Should().Be("BOOT");
+        Volume(Open(Open(image).Format(1)), 1).Name.Should().BeEmpty();
+
+        byte[] fill = new byte[(Volume(Open(image), 1).Space ?? throw new InvalidOperationException()).Free * clusterSectors * BlockSize];
+        new Random(7).NextBytes(fill);
+        image = ((IEditableVolume)Volume(Open(image), 1)).Write("FILL", fill);
+        foreach (int more in (int[])[1, 2, 3, 4, 5, 9, 100, 16000])
+        {
+            image = Open(image).Resize(1, sectors + more);
+            Volume(Open(image), 1).Read("FILL").Should().Equal(fill);
+            VolumeCheck.Check(Volume(Open(image), 1)).Should().BeEmpty();
+        }
+
+        Volume(Open(image), 1).Space?.Free.Should().BeGreaterThan(15000 / clusterSectors);
+    }
+
+    /// <summary>
+    ///  A volume that is much smaller than its partition gets as much of it as it can have when that is resized.
+    /// </summary>
+    [TestMethod]
+    public void SmallVolumesInLargePartitions()
+    {
+        byte[] image = PartitionedDisk.Create(new byte[150 * Megabyte * BlockSize], PartitionScheme.Apple);
+        image = Open(image).Add(100 * Megabyte);
+        image = Open(image).Put(2, MacFormatter.Floppy("Small", kilobytes: 800));
+        image = ((IEditableVolume)Volume(Open(image), 2)).Write("File", "Hi"u8);
+        image = Open(image).Resize(2, 80 * Megabyte);
+        Volume(Open(image), 2).Read("File").Should().Equal("Hi"u8.ToArray());
+        VolumeCheck.Check(Volume(Open(image), 2)).Should().BeEmpty();
+        Open(image).Partitions[1].Blocks.Length.Should().Be(80 * Megabyte);
+    }
+
+    /// <summary>
+    ///  What another system keeps in its entries stays, its partition doesn't hide which volume starts, and one that the
+    ///  image cuts off still lists.
+    /// </summary>
+    [TestMethod]
+    public void OtherSystemsEntriesStay()
+    {
+        const int NameAt = 16;
+        byte[] system = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img").Data.ToArray();
+        byte[] image = PartitionedDisk.Create(new byte[10 * Megabyte * BlockSize], PartitionScheme.Apple);
+        image = Open(image).Add(Megabyte, formatted: false);
+        image = Open(image).SetType(2, "Apple_UNIX_SVR2");
+        image = Open(image).Add(4 * Megabyte);
+        image = Open(image).Put(3, system);
+        "A\0BC"u8.CopyTo(image.AsSpan((2 * BlockSize) + NameAt));
+        byte[] entry = image.AsSpan(2 * BlockSize, BlockSize).ToArray();
+        Open(image).Partitions.Select(partition => partition.Starts).Should().Equal(false, false, true);
+        image = Open(image).Rename(3, "Other");
+        image.AsSpan(2 * BlockSize, BlockSize).SequenceEqual(entry).Should().BeTrue();
+        image = Open(image).Add(Megabyte);
+        image = Open(image).Put(4, MacFormatter.Volume("Last", Megabyte));
+        Throws<InvalidDataException>(() => Open(image).StartFrom(4), "*start code*");
+
+        PartitionedDisk disk = Open(image[..(int)((Open(image).Partitions[3].Blocks.End - 100L) * BlockSize)]);
+        disk.Damage.Should().Equal("Partition 4 runs past the disk's end.");
+        disk.Partitions[3].Volume?.Name.Should().Be("Last");
+        disk.EditProblem.Should().NotBeNull();
     }
 
     /// <summary>

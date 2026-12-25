@@ -236,7 +236,7 @@ internal static class MediaCommand
             case ["map", string image, string name] when !all && !overwrite && !json:
                 return Map(Open(image, number), name, output);
             case ["check", string image] when !all && !overwrite && !json:
-                return Check(Open(image, number), output);
+                return Check(image, number, output);
             case ["repair", string image, string fault] when !all && !overwrite && !json:
                 return Repair(image, fault, number, output, error);
             case ["deleted", string image] when !all && !overwrite && !json:
@@ -870,13 +870,14 @@ internal static class MediaCommand
     }
 
     // Lists what is wrong with a volume, numbered for the repair of each.
-    private static int Check((IMediaVolume Volume, MediaReading Reading) source, TextWriter output)
+    private static int Check(string image, int? number, TextWriter output)
     {
-        (IMediaVolume volume, MediaReading reading) = source;
-        output.WriteLine(Describe(volume));
+        IReadOnlyList<MediaReading> readings = Read(image);
+        (IMediaVolume? volume, MediaReading reading) = OfTable(readings, number) is { } table ? (null, table) : Open(image, readings, number);
+        output.WriteLine(volume is null ? $"{reading.Format}, no volume" : Describe(volume));
 
         // The disk's partition table has faults too, which are numbered after the volume's.
-        List<VolumeFault> faults = [.. VolumeCheck.Check(volume)];
+        List<VolumeFault> faults = volume is null ? [] : [.. VolumeCheck.Check(volume)];
         int own = faults.Count;
         faults.AddRange((reading.Partitions?.Damage ?? []).Select(text => new VolumeFault(text)));
         faults.AddRange((reading.Partitions?.Faults ?? []).Select(text => new VolumeFault(text)));
@@ -896,9 +897,12 @@ internal static class MediaCommand
         foreach (string note in reading.Notes.Except(reading.Partitions?.Damage ?? [])) { output.WriteLine(note); }
         if (faults.Count == 0)
         {
-            output.WriteLine(volume is ISectorVolume
-                ? "Every file reads, and each sector has one use."
-                : $"Every file reads. Retrocore has no map of this {volume.FileSystem} volume, so its sectors are not checked.");
+            output.WriteLine(volume switch
+            {
+                null => "The partition table has no fault.",
+                ISectorVolume => "Every file reads, and each sector has one use.",
+                _ => $"Every file reads. Retrocore has no map of this {volume.FileSystem} volume, so its sectors are not checked."
+            });
         }
 
         return faults.Count == 0 ? 0 : 1;
@@ -931,19 +935,32 @@ internal static class MediaCommand
         return comparison.IsSame ? 0 : 1;
     }
 
+    // The reading of a disk that has a partition table and no volume, when none is asked for.
+    private static MediaReading? OfTable(IReadOnlyList<MediaReading> readings, int? number) =>
+        number is null && readings.All(reading => reading.Volumes.Count == 0)
+            ? readings.FirstOrDefault(reading => reading.Partitions is not null)
+            : null;
+
     // Repairs what check numbered, and checks again, as what is left has other numbers.
     private static int Repair(string image, string fault, int? number, TextWriter output, TextWriter error)
     {
         string name = "";
-        PartitionedDisk? disk = Open(image, number).Reading.Partitions;
+        IReadOnlyList<MediaReading> readings = Read(image);
+        if (OfTable(readings, number)?.Partitions is { } table)
+        {
+            int count = table.Damage.Count + table.Faults.Count;
+            CheckFault(fault, count);
+            Save(Edit(image), table.Repair(), error);
+            output.WriteLine($"Repaired: {TableRepair}.");
+            return Repaired();
+        }
+
+        PartitionedDisk? disk = Open(image, readings, number).Reading.Partitions;
         Change(image, number, error, volume =>
         {
             IReadOnlyList<VolumeFault> faults = VolumeCheck.Check(volume);
             int all = faults.Count + (disk is null ? 0 : disk.Damage.Count + disk.Faults.Count);
-            if (!int.TryParse(fault, NumberStyles.None, CultureInfo.InvariantCulture, out int which) || which < 1 || which > all)
-            {
-                throw new ArgumentException($"'{fault}' is none of the {all} faults that check lists.");
-            }
+            int which = CheckFault(fault, all);
 
             // The partition table's are after the volume's.
             if (which > faults.Count && disk is not null)
@@ -958,9 +975,19 @@ internal static class MediaCommand
         });
 
         output.WriteLine($"Repaired: {Printable(name)}.");
-        _ = Check(Open(image, number), output);
-        return 0;
+        return Repaired();
+
+        int Repaired()
+        {
+            _ = Check(image, number, output);
+            return 0;
+        }
     }
+
+    private static int CheckFault(string fault, int all) =>
+        int.TryParse(fault, NumberStyles.None, CultureInfo.InvariantCulture, out int which) && which >= 1 && which <= all
+            ? which
+            : throw new ArgumentException($"'{fault}' is none of the {all} faults that check lists.");
 
     // Lists the deleted files that can be recovered, numbered for that.
     private static int Deleted((IMediaVolume Volume, MediaReading Reading) source, TextWriter output)

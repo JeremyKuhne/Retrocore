@@ -60,7 +60,7 @@ internal sealed class PartitionEntry
     internal byte[] Sector { get; init; } = new byte[PartitionTable.BlockSize];
 
     /// <summary>
-    ///  Gets or sets whether its blocks are not on the disk, or are another partition's.
+    ///  Gets or sets whether none of its blocks are on the disk, or some are another partition's.
     /// </summary>
     internal bool IsMisplaced { get; set; }
 }

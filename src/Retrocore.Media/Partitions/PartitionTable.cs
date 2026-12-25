@@ -76,7 +76,7 @@ internal abstract class PartitionTable
     /// <summary>
     ///  Gets the blocks that are the table's own and no partition's.
     /// </summary>
-    protected abstract IEnumerable<BlockRun> Reserved { get; }
+    internal abstract IEnumerable<BlockRun> Reserved { get; }
 
     /// <summary>
     ///  Gets what a partition is for.
@@ -256,7 +256,7 @@ internal abstract class PartitionTable
     }
 
     /// <summary>
-    ///  Finds the partitions that are past the disk's end or over another.
+    ///  Finds the partitions that run past the disk's end or are over another.
     /// </summary>
     protected void FindMisplaced()
     {
@@ -265,10 +265,12 @@ internal abstract class PartitionTable
             PartitionEntry entry = Entries[index];
             if (entry.End > Blocks)
             {
-                entry.IsMisplaced = true;
+                // What is there of one that was cut off still reads.
+                entry.IsMisplaced = entry.Start >= Blocks;
                 Damage.Add($"Partition {entry.Number} runs past the disk's end.");
             }
-            else if (Entries.Take(index).Any(other => !other.IsMisplaced && entry.First < other.End && other.First < entry.End))
+
+            if (!entry.IsMisplaced && Entries.Take(index).Any(other => !other.IsMisplaced && entry.First < other.End && other.First < entry.End))
             {
                 entry.IsMisplaced = true;
                 string over = $"Partition {entry.Number} is over another, so it is not read.";

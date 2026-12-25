@@ -581,22 +581,22 @@ edit that is refused changes nothing.
 | `media partition …` | What it does |
 | --- | --- |
 | `create <image> apple` or `atari` | Puts an empty table on a disk. One with a table or a volume takes `--overwrite`. |
-| `add <image> <size> [kind] [name]` | Makes a partition in the longest free space, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
+| `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
-| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. |
+| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS, and an Atari's has no name. |
 | `resize <image> <number> <size>` | Makes one larger or smaller with its files. |
 | `move <image> <number> <block>` | Moves one, with all that it has, to where it starts then. The two places can overlap. |
 | `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's have none. |
 | `type <image> <number> <type>` | Changes the type, such as `Apple_HFS`, or `GEM`. What is in the partition stays. |
 | `start <image> <number>` | Picks the one that the machine starts from. |
 | `get <image> <number> <file>` | Copies one to a file, as a volume alone. |
-| `put <image> <number> <file>` | Copies such a file into one of just its size. |
+| `put <image> <number> <file>` | Copies such a file, of its size or smaller, into one. |
 | `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. |
 
-- **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, or
-  for `resize` as large as the partition can get.
+- **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far
+  as a volume of the kind can have it, or for `resize` as large as the partition can get.
 - **Kinds** are `hfs` and `prodos` on Apple's disks, and `fat` on an Atari's.
-- **Resizing** works on HFS and on the Atari's FAT12 and FAT16. A volume grows into the free space right after it, and up
+- **Resizing** works on HFS and on the Atari's hard disk volumes, with their 16-bit tables. A volume grows into the free space right after it, and up
   to what its file system can have. It gets smaller down to its last file, wherever that is, as no file is moved. A
   damaged volume is not resized: [repair](#checking-and-repairing) it first. For ProDOS and MFS, make a partition of the
   size and copy the files to it.
@@ -605,7 +605,7 @@ edit that is refused changes nothing.
   Apple's 7.3.5 all of them, so the list says when the disk has more than its driver may show.
 - **An Apple II** needs no driver on the disk: its [SCSI card](Apple2.md) finds the ProDOS partitions in the map, and
   starts from the first.
-- **An Atari ST** takes 14 partitions, as `C` to `P`. Up to four are in the root sector, and more go in an extended one,
+- **An Atari ST** has drive letters for 14 partitions, `C` to `P`. Up to four are in the root sector, and more go in an extended one,
   which is made, or deleted, as they need it. One over 16 MB takes version 3 or later of Atari's driver. A disk that
   starts still does after an edit.
 - **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says

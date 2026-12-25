@@ -617,8 +617,18 @@ public class MediaCommandTests
         damaged[512 + 7]++;
         File.WriteAllBytes(disk, damaged);
         Run(1, "check", disk);
-        Run(0, "repair", disk);
+        Run(0, "repair", disk, "1").Should().Contain("Repaired");
         Run(0, "check", disk);
+
+        // A disk with no volume has its table checked alone.
+        Run(0, "partition", "rm", disk, "2");
+        Run(0, "check", disk).Should().Contain("no volume").And.Contain("The partition table has no fault.");
+        damaged = File.ReadAllBytes(disk);
+        damaged[512 + 7]++;
+        File.WriteAllBytes(disk, damaged);
+        Run(1, "check", disk).Should().Contain("Repair 1");
+        Run(1, "repair", disk, "2").Should().Contain("none of the 1 faults");
+        Run(0, "repair", disk, "1").Should().Contain("The partition table has no fault.");
     }
 
     /// <summary>
@@ -633,7 +643,7 @@ public class MediaCommandTests
         before.Should().Contain("Atari hard disk").And.Contain("C:").And.Contain("D:");
         Run(0, "partition", "rm", disk, "2").Should().NotContain("D:").And.Contain("free");
         Run(0, "partition", "add", disk, "2M").Should().Contain("GEM").And.Contain("D:");
-        Run(0, "partition", "add", disk, "rest", "--unformatted").Should().Contain("E:").And.NotContain("free");
+        Run(0, "partition", "add", disk, "rest", "--unformatted").Should().Contain("E:");
         Run(0, "put", disk, Write("a.txt", [1]), "--volume", "1");
         Run(0, "partition", "start", disk, "1").Should().Contain("(starts the machine)");
         Run(1, "partition", "rm", disk, "9").Should().NotContain("Atari hard disk");

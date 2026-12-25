@@ -23,8 +23,8 @@ namespace Retrocore.Media.Partitions;
 ///  </para>
 ///  <para>
 ///   An edit writes the descriptions and the whole chain anew, as every link's place is from the extended partition's
-///   start, which can change. Nothing else of the root sectors changes, but for the last word of one that TOS runs: it
-///   does when the sector's words add up to <c>$1234</c>, which that word keeps so.
+///   start, which can change. Nothing else of the root sectors changes but the disk's size in the first, and the last word
+///   of one that TOS runs: it does when the sector's words add up to <c>$1234</c>, which that word keeps so.
 ///  </para>
 /// </remarks>
 internal sealed class AhdiPartitionTable : PartitionTable
@@ -81,7 +81,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
     internal override int LongestType => 3;
 
     /// <inheritdoc/>
-    protected override IEnumerable<BlockRun> Reserved => _badList.Length == 0 ? [new(0, 1)] : [new(0, 1), _badList];
+    internal override IEnumerable<BlockRun> Reserved => _badList.Length == 0 ? [new(0, 1)] : [new(0, 1), _badList];
 
     /// <summary>
     ///  Reads a disk's root sector and the chain of its extended partition.
@@ -93,16 +93,11 @@ internal sealed class AhdiPartitionTable : PartitionTable
         if (disk.Length < 2 * BlockSize || disk.Length % BlockSize != 0) { return null; }
         AhdiPartitionTable table = new(disk.Length / BlockSize);
         List<PartitionEntry> root = DescriptionsOf(disk);
-        bool sound = root.Exists(IsVolume)
-            && root.TrueForAll(part => part.Start != 0 && part.Length != 0 && part.Type.All(char.IsAsciiLetterOrDigit));
 
-        // A disk whose last partition was deleted has its size and a list of bad sectors, and nothing else.
-        bool empty = root.Count == 0
-            && Long(disk, SizeAt) == table.Blocks
-            && Long(disk, BadListAt) is > 0 and uint list
-            && list < table.Blocks;
-
-        if (!sound && !empty) { return null; }
+        // A disk whose last partition was deleted has its size and nothing else, and one can have other systems' alone.
+        bool isAtaris = root.Exists(IsVolume) || (Long(disk, SizeAt) == table.Blocks && Long(disk, BadListAt) < table.Blocks);
+        bool isSound = root.TrueForAll(part => part.Start != 0 && part.Length != 0 && part.Type.All(char.IsAsciiLetterOrDigit));
+        if (!isAtaris || !isSound) { return null; }
         uint badStart = Long(disk, BadListAt);
         uint badCount = Long(disk, BadListAt + 4);
         if (badStart != 0 && badCount != 0 && badStart + (long)badCount <= table.Blocks)
@@ -140,6 +135,11 @@ internal sealed class AhdiPartitionTable : PartitionTable
             }
         }
 
+        if (chain.Count != 0 && table.Entries[0].Root is not null)
+        {
+            table.OnlyRead ??= "The extended partition is before the ordinary ones, so Retrocore does not change the table.";
+        }
+
         table.FindMisplaced();
         return table;
     }
@@ -147,7 +147,9 @@ internal sealed class AhdiPartitionTable : PartitionTable
     /// <summary>
     ///  Makes the root sector of a disk with no partitions.
     /// </summary>
-    /// <param name="disk">The disk, whose list of bad sectors it makes too, with none in it.</param>
+    /// <param name="disk">
+    ///  The disk, whose first two sectors are zeros. It makes the list of bad sectors too, with none in it.
+    /// </param>
     /// <returns>The table.</returns>
     internal static AhdiPartitionTable Create(Span<byte> disk)
     {
@@ -157,7 +159,6 @@ internal sealed class AhdiPartitionTable : PartitionTable
             _badList = new(1, 1)
         };
 
-        disk[..(2 * BlockSize)].Clear();
         BinaryPrimitives.WriteInt32BigEndian(disk[BadListAt..], 1);
         BinaryPrimitives.WriteInt32BigEndian(disk[(BadListAt + 4)..], 1);
         disk[BlockSize + 3] = BadListSum;
@@ -188,6 +189,11 @@ internal sealed class AhdiPartitionTable : PartitionTable
                 else if (IsVolume(part))
                 {
                     if (isTaken) { Damage.Add($"The root sector at {root} has more than one partition."); }
+                    if (part.Start == 0 || part.Length == 0)
+                    {
+                        Damage.Add($"The root sector at {root} has a partition with no place of its own.");
+                    }
+
                     isTaken = true;
                     Take(root + part.Start, part, root, sector);
                 }
@@ -329,8 +335,9 @@ internal sealed class AhdiPartitionTable : PartitionTable
     private static BlockRun? Fit(BlockRun run, int? length, int? start, int before)
     {
         int first = start ?? run.Start + before;
-        int blocks = length ?? run.End - first;
-        return blocks > 0 && run.Contains(new(first - before, blocks + before)) ? new(first, blocks) : null;
+        long room = run.End - (long)first;
+        long blocks = length ?? Math.Min(room, FatFormatter.MostPartition);
+        return blocks > 0 && blocks <= room && first >= run.Start + before ? new(first, (int)blocks) : null;
     }
 
     // The ordinary partition that an extended one would have inside it, if it had this place too.

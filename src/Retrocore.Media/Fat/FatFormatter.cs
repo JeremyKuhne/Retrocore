@@ -47,9 +47,13 @@ internal static class FatFormatter
     /// </summary>
     internal const int MostSectors = 32767;
 
-    // The sizes of a partition, whose sectors have 32K at most, and the size from which it is a big one.
+    /// <summary>
+    ///  The most 512-byte sectors that a partition can have, whose own sectors have 32K at most.
+    /// </summary>
+    internal const int MostPartition = MostSectors * (32768 / DiskSector);
+
+    // The size of the smallest partition, and the size from which one is a big one.
     private const int LeastPartition = 128;
-    private const int MostPartition = MostSectors * (32768 / DiskSector);
     private const int BigPartition = AhdiPartitionTable.BigPartition;
 
     // The root sector's fields: the disk's sectors, the partitions, and where the list of bad sectors is.
@@ -145,7 +149,7 @@ internal static class FatFormatter
     /// <param name="length">The volume's bytes.</param>
     /// <param name="sectorSize">The bytes in one of its sectors.</param>
     /// <returns>The table's sectors.</returns>
-    internal static int WideTable(int length, int sectorSize)
+    private static int WideTable(int length, int sectorSize)
     {
         int clusters = length / (ClusterSectors * sectorSize);
         return (((clusters + FatShape.FirstCluster) * 2) + sectorSize - 1) / sectorSize;

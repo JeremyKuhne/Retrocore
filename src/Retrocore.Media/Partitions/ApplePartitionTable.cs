@@ -88,7 +88,7 @@ internal sealed class ApplePartitionTable : PartitionTable
     internal override int LongestType => TextLength;
 
     /// <inheritdoc/>
-    protected override IEnumerable<BlockRun> Reserved => _isOld ? [new(0, 2)] : [new(0, 1)];
+    internal override IEnumerable<BlockRun> Reserved => _isOld ? [new(0, 2)] : [new(0, 1)];
 
     /// <summary>
     ///  Reads a disk's map.
@@ -344,7 +344,8 @@ internal sealed class ApplePartitionTable : PartitionTable
         }
         else if (start is { } first)
         {
-            int rest = free.Find(run => run.Contains(new(first, 1))).End - first;
+            BlockRun run = free.Find(run => run.Start <= first && first < run.End);
+            int rest = run.Length == 0 ? 0 : run.End - first;
             place = new(first, length ?? (kind == ProDosKind ? Math.Min(rest, ushort.MaxValue) : rest));
             if (rest <= 0 || rest < place.Length) { throw NoRoom(length, start); }
         }
@@ -382,17 +383,37 @@ internal sealed class ApplePartitionTable : PartitionTable
 
     /// <inheritdoc/>
     internal override bool Starts(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk) =>
-        entry == Entries.Find(each => RoleOf(each) == PartitionRole.Volume) && StartProblem(entry, volume, disk) is null;
+        StartProblem(entry, volume, disk) is null && entry == Entries[FirstLike(entry, disk)];
 
     /// <inheritdoc/>
     internal override void StartFrom(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk)
     {
         if (StartProblem(entry, volume, disk) is { } problem) { throw new InvalidDataException(problem); }
 
-        // The ROM and the driver take the volumes in the map's order.
+        // The machine takes its volumes in the map's order.
+        int first = FirstLike(entry, disk);
         Entries.Remove(entry);
-        int first = Entries.FindIndex(each => RoleOf(each) == PartitionRole.Volume);
-        Entries.Insert(first < 0 ? Entries.Count : first, entry);
+        Entries.Insert(first, entry);
+    }
+
+    // The first partition with a volume of the same machine's, a Macintosh's or an Apple II's. Others are passed over.
+    private int FirstLike(PartitionEntry entry, ReadOnlySpan<byte> disk)
+    {
+        for (int index = 0; index < Entries.Count; index++)
+        {
+            if (Entries[index] == entry || IsProDos(Entries[index], disk) == IsProDos(entry, disk)) { return index; }
+        }
+
+        return Entries.IndexOf(entry);
+    }
+
+    // Whether a partition's volume is a ProDOS one or a Macintosh one, or null when it has neither.
+    private bool? IsProDos(PartitionEntry entry, ReadOnlySpan<byte> disk)
+    {
+        if (entry.IsMisplaced || RoleOf(entry) != PartitionRole.Volume) { return null; }
+        int start = (int)entry.Start * BlockSize;
+        int end = (int)Math.Min(entry.End, Blocks) * BlockSize;
+        return KindOf(disk[start..end]) is { } kind ? kind == ProDosKind : null;
     }
 
     private static string? StartProblem(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk)
@@ -462,6 +483,8 @@ internal sealed class ApplePartitionTable : PartitionTable
             BinaryPrimitives.WriteInt32BigEndian(sector[CountAt..], all.Count);
             BinaryPrimitives.WriteUInt32BigEndian(sector[StartAt..], (uint)entry.Start);
             BinaryPrimitives.WriteUInt32BigEndian(sector[LengthAt..], (uint)entry.Length);
+
+            // Another system can have something after the zero that ends a text.
             Put(sector.Slice(NameAt, TextLength), entry.Name);
             Put(sector.Slice(TypeAt, TextLength), entry.Type);
         }
@@ -474,6 +497,7 @@ internal sealed class ApplePartitionTable : PartitionTable
 
         static void Put(Span<byte> field, string text)
         {
+            if (Text(field) == text) { return; }
             field.Clear();
             Encoding.Latin1.GetBytes(text, field);
         }

@@ -184,6 +184,11 @@ public sealed class PartitionedDisk
                 : throw new ArgumentException("The image is not of a hard disk's blocks alone. Such a one is .img, .hda, .hdv or .po.", nameof(image));
         }
 
+        if (scheme == PartitionScheme.Atari)
+        {
+            throw new ArgumentException("An Atari ST's hard disk is an image of its blocks alone, and this is a 2MG.", nameof(image));
+        }
+
         return TwoImgContainer.IsLocked(image)
             ? throw new IOException("The 2MG image is locked, so it is not changed.")
             : TwoImgContainer.Replace(image, Create(TwoImgContainer.Data(image, out _), scheme));
@@ -203,7 +208,9 @@ public sealed class PartitionedDisk
             throw new ArgumentException($"A hard disk's image has a whole number of {BlockSize}-byte blocks, and 1 MB or more.", nameof(disk));
         }
 
+        // Each partition that is made clears its own first blocks, and these are where a volume of all the disk has its own.
         byte[] made = disk.ToArray();
+        made.AsSpan(0, 64 * BlockSize).Clear();
         PartitionTable table = scheme switch
         {
             PartitionScheme.Apple => ApplePartitionTable.Create(made.Length / BlockSize),
@@ -211,8 +218,6 @@ public sealed class PartitionedDisk
             _ => throw new ArgumentException("The older form of Apple's partition map is only read.", nameof(scheme))
         };
 
-        // Each partition that is made clears its own first blocks, and these are where a volume of all the disk has its own.
-        if (scheme == PartitionScheme.Apple) { made.AsSpan(0, 64 * BlockSize).Clear(); }
         table.Write(made);
         return made;
     }
@@ -267,7 +272,9 @@ public sealed class PartitionedDisk
     /// </summary>
     /// <param name="number">Its number.</param>
     /// <param name="kind">One of <see cref="Kinds"/>, or null for the one that it has, or else the first.</param>
-    /// <param name="name">The volume's name, or null for the one it has, or else the usual.</param>
+    /// <param name="name">
+    ///  The volume's name, or null for the one it has, or else the usual. An Atari's has none.
+    /// </param>
     /// <returns>The new image.</returns>
     /// <exception cref="ArgumentException">
     ///  The disk has no such partition, or it is the table, a driver or another system's, or the kind takes no such name
@@ -281,7 +288,11 @@ public sealed class PartitionedDisk
         CheckOwn(table, entry, "format");
         string? had = table.KindOf(Slice(disk, entry.Start, entry.Length));
         kind = kind is null && had is not null && table.Kinds.Contains(had) ? had : Kind(kind);
-        if (name is null && kind == had && VolumeOf(number)?.Name is { Length: not 0 } old) { name = old; }
+        if (name is null && table.LongestName != 0 && kind == had && VolumeOf(number)?.Name is { Length: not 0 } old)
+        {
+            name = old;
+        }
+
         byte[] volume = table.Format(kind, name, (int)entry.Length, VolumeNames(number));
         volume.CopyTo(Slice(disk, entry.Start, entry.Length));
         table.SetKind(entry, kind);
@@ -331,6 +342,12 @@ public sealed class PartitionedDisk
         }
 
         (int least, int most) = Lengths(number);
+        if (length != least && resizable.LeastLength == resizable.MostLength)
+        {
+            throw new NotSupportedException(
+                "The volume's layout and files leave it no other size. Add a partition of the size and copy the files to it.");
+        }
+
         if (length < least)
         {
             throw new IOException($"Files are in the part to go: the partition can be made as small as {PartitionTable.Size(least)}.");
@@ -347,7 +364,12 @@ public sealed class PartitionedDisk
 
         table.SetLength(entry, length);
         table.CheckLayout();
-        resizable.Resize((long)length * BlockSize).CopyTo(Slice(disk, entry.Start, length));
+
+        // A volume can be smaller than its partition, and too small to have all of it.
+        Span<byte> blocks = Slice(disk, entry.Start, length);
+        byte[] resized = resizable.Resize(Math.Min((long)length * BlockSize, resizable.MostLength));
+        resized.CopyTo(blocks);
+        blocks[resized.Length..].Clear();
         if (table.KindOf(Slice(disk, entry.Start, length)) is { } kind) { table.SetKind(entry, kind); }
         return Finish(disk, table);
     }
@@ -525,10 +547,11 @@ public sealed class PartitionedDisk
         }
 
         (byte[] disk, PartitionTable table) = Work();
-        if (table.Entries.Where(entry => entry.Length != 0).Select(entry => entry.End).DefaultIfEmpty().Max() > blocks)
+        long least = table.Entries.Select(entry => entry.End).Concat(table.Reserved.Select(run => (long)run.End)).Max();
+        if (least > blocks)
         {
-            int last = Free.FirstOrDefault(run => run.End == Blocks).Length;
-            throw new IOException($"A partition is in the part to go: the disk can be made as small as {PartitionTable.Size(Blocks - last)}.");
+            throw new IOException(
+                $"A partition or the table is in the part to go: the disk can be made as small as {PartitionTable.Size(Math.Max(least, LeastBlocks))}.");
         }
 
         Array.Resize(ref disk, blocks * BlockSize);
@@ -551,7 +574,8 @@ public sealed class PartitionedDisk
     private static Span<byte> Slice(byte[] disk, long start, long length) =>
         disk.AsSpan((int)(start * BlockSize), (int)(length * BlockSize));
 
-    private ReadOnlySpan<byte> BlocksOf(PartitionEntry entry) => Slice(_disk, entry.Start, entry.Length);
+    private ReadOnlySpan<byte> BlocksOf(PartitionEntry entry) =>
+        Slice(_disk, entry.Start, Math.Min(entry.End, Blocks) - entry.Start);
 
     private byte[] Replace(int start, byte[] changed)
     {

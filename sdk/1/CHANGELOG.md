@@ -52,6 +52,9 @@ recorded on 2026-12-18 with:
   and 32 with the expansion. Its `cpu.inc` names the TMS 9900's vectors, and its `machine.inc` the scratchpad, the
   chips' ports and the console's keyboard scan. The maps were first named `ti99-4a` and `ti99-4a-32k`, and have the
   family's name since the 99/4QI shares them.
+- **Portable macros on the 8088:** `<rc.inc>` on the IBM PC, the Tandy 1000 and the 1000 SX, through the BIOS in `bare`
+  and through DOS in `msdos`.
+- **The `8088` template** of `retrocore new`, for the same machines and environments.
 - **MS-DOS:** the `msdos` environment (`RC_ENV_MSDOS`) on `ibmpc`, `tandy1000` and `tandy1000sx`: a `.COM` program on a
   disk that starts PC DOS 2.10 or 3.30, or Tandy's MS-DOS 3.20, and runs it. The `ibmpc` and `tandy1000` maps are of the
   program's segment, and `environment.inc` names DOS's functions, its interrupts and the program segment prefix.

@@ -417,6 +417,10 @@ public sealed partial class ProjectHeaderTests
     [DataRow("6809", "coco2", "diskbasic", "ColorBasic")]
     [DataRow("6809", "coco3", "colorbasic", "ColorBasic")]
     [DataRow("tms9900", "ti99-4a", "bare", "")]
+    [DataRow("8088", "ibmpc", "bare", "")]
+    [DataRow("8088", "ibmpc", "msdos", "")]
+    [DataRow("8088", "tandy1000", "bare", "")]
+    [DataRow("8088", "tandy1000", "msdos", "")]
     public void PortableMacrosAreCleanInTheEditor(string cpu, string machine, string environment, string modules)
     {
         Write("retrocore.json", $$"""
@@ -425,7 +429,7 @@ public sealed partial class ProjectHeaderTests
 
         const string Uses = ".include <rc.inc>\n.section CODE\n    rc_cls\n    rc_putchar\n    rc_getkey\n    rc_getline Line, 2\n";
         Write("main.s", $"{Uses}    rc_exit\n.section BSS\nLine:\n    .res 2\n");
-        Write("more.s", $"{Uses}    {(cpu == "z80" ? "RET" : cpu == "tms9900" ? "b *R11" : "rts")}\n");
+        Write("more.s", $"{Uses}    {(cpu == "z80" ? "RET" : cpu == "8088" ? "ret" : cpu == "tms9900" ? "b *R11" : "rts")}\n");
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         TargetBuild build = ProjectBuild.Assemble(target);
         build.Result.Symbols.Should().ContainKey("Rc::PutChar");
@@ -461,6 +465,7 @@ public sealed partial class ProjectHeaderTests
     [TestMethod]
     [DataRow("6502", "apple2-iiplus", "dos33")]
     [DataRow("z80", "trs80-model3", "level2")]
+    [DataRow("8088", "tandy1000", "msdos")]
     public void HeadersMayBeIncludedMoreThanOnce(string cpu, string machine, string environment)
     {
         Write("retrocore.json", $$"""

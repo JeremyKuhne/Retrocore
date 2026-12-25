@@ -1,0 +1,20 @@
+// The SDK's portable macros on the 8088: one program, which writes, reads a line and a key, and ends through <rc.inc>,
+// built for each machine and environment the macros serve. `retrocore test` plays the transcripts in tests/ on every
+// target. The machines' ROMs and the DOS disks are the user's own. Without them `retrocore test --allow-missing-media`
+// skips a target, and `retrocore build --allow-missing-media` still builds its program. The project isn't named echo, as
+// DOS has an ECHO of its own.
+{
+  "sdk": "1",
+  "name": "greet",
+  "cpu": "8088",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "pc": { "machine": "ibmpc", "environment": "bare" },
+    "pc-dos": { "machine": "ibmpc", "environment": "msdos" },
+    "tandy1000": { "machine": "tandy1000", "environment": "bare" },
+    "tandy1000-dos": { "machine": "tandy1000", "environment": "msdos" },
+    "tandy1000sx": { "machine": "tandy1000sx", "environment": "bare" },
+    "tandy1000sx-dos": { "machine": "tandy1000sx", "environment": "msdos" }
+  }
+}

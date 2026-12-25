@@ -2015,6 +2015,143 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  The portable macros edit a line, across the screen's rows too, keep to its room, and keep the registers they say
+    ///  they do, through the BIOS and through the DOS.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Without the machine's ROMs or its DOS's disk the test is inconclusive.
+    ///  </para>
+    /// </remarks>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="environment">The environment.</param>
+    /// <param name="roms">The variable that names its ROMs' folder.</param>
+    [TestMethod]
+    [DataRow("ibmpc", "bare", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("tandy1000", "bare", "RETROCORE_TANDY1000_ROMS")]
+    [DataRow("tandy1000sx", "msdos", "RETROCORE_TANDY1000_ROMS")]
+    public void The8088sPortableMacrosEditLines(string machine, string environment, string roms)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        {
+            Assert.Inconclusive($"{roms} isn't set.");
+        }
+
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "lines", "cpu": "8088", "sources": ["main.s"], "entry": "Main",
+              "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
+            """);
+
+        string main = Write("main.s", """
+            .include <rc.inc>
+            .section STARTUP
+                jmp  Main
+            .section CODE
+            Main:
+                mov  bx,$1111
+                mov  cx,$2222
+                mov  dx,$3333
+                mov  si,$4444
+                mov  di,$5555
+                mov  bp,$6666
+                rc_cls
+                call Check
+                rc_getkey
+                call Check
+                rc_putchar
+                call Check
+                mov  [Key],al
+                mov  al,RC_NEWLINE
+                rc_putchar
+            Again:
+                mov  al,'>'
+                rc_putchar
+                rc_getline Line, 101
+                call Check
+                mov  [Length],ax
+            Read:
+                nop
+                jmp  Again
+            Check:
+                cmp  bx,$1111
+                jne  Changed
+                cmp  cx,$2222
+                jne  Changed
+                cmp  dx,$3333
+                jne  Changed
+                cmp  si,$4444
+                jne  Changed
+                cmp  di,$5555
+                jne  Changed
+                cmp  bp,$6666
+                jne  Changed
+                ret
+            Changed:
+                jmps Changed
+            .section BSS
+            Key: .res 1
+            Length: .res 2
+            Line: .res 101
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        if (client.TryRequest("launch", Launch("t"), out string? failure) is null)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The DOS's disk was not found: {failure}");
+            return;
+        }
+
+        int read = Array.IndexOf(File.ReadAllLines(main), "Read:") + 2;
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = read })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+
+        // The PC's up arrow has no character, so the key is the one after it. The line goes past the row's end, and back. The
+        // DOS's editor takes the characters out of the line but does not go back to the row above on the screen.
+        string wide = new('w', 85);
+        Enter($"{(machine == "ibmpc" ? "\u001E" : "")}k{wide}{new string('\b', 10)}x", $"{wide[..75]}x");
+        Evaluate("[Key]").Should().Be("$6B (107)");
+        if (environment == "bare") { Rows()[..3].Should().Equal("k", $">{wide[..75]}x", ""); }
+        Enter("abc\u001Bq", "q");
+        Enter("\b\b", "");
+        Enter(new string('m', 105), new string('m', 100));
+
+        void Enter(string typed, string expected)
+        {
+            foreach (char key in typed + '\r')
+            {
+                client.Request("retro/key", new JsonObject { ["code"] = (int)key }).Int("delivered").Should().Be(1);
+            }
+
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            Evaluate("[Length]").Should().StartWith($"${expected.Length:X} ");
+            for (int index = 0; index <= expected.Length; index++)
+            {
+                int value = index < expected.Length ? expected[index] : 0;
+                Evaluate($"[Line+{index}]").Should().Be($"${value:X} ({value})", $"character {index} of '{expected}'");
+            }
+        }
+
+        string[] Rows()
+        {
+            JsonArray rows = client.Request("retro/text", [])["rows"] as JsonArray ?? [];
+            return [.. rows.Select(row => ((string?)row ?? "").TrimEnd())];
+        }
+
+        string? Evaluate(string expression) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+    }
+
+    /// <summary>
     ///  An Apple IIgs target's cards, a Disk II among them, are in before the firmware runs, with a saved machine's over
     ///  them, so the firmware gives each its slot.
     /// </summary>

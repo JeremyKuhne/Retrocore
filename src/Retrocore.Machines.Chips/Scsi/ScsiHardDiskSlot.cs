@@ -33,7 +33,7 @@ public sealed class ScsiHardDiskSlot : HardDiskSlot
         ulong clocksPerSecond,
         Func<ulong> now,
         params IEnumerable<string> alsoNamed)
-        : base(id, name, description, controller, commonSize, clocksPerSecond, now, alsoNamed)
+        : base(id, name, description, controller, Sizes(commonSize), clocksPerSecond, now, alsoNamed)
     {
         Drive = new(scsiId) { BlockMoved = Touch };
     }

@@ -1,0 +1,51 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Pc;
+
+/// <summary>
+///  What an IBM Personal Computer AT has.
+/// </summary>
+public sealed record AtOptions
+{
+    /// <summary>
+    ///  Gets the processor's clock in hertz: 6 MHz, or 8 MHz for the last model.
+    /// </summary>
+    public int ClockHertz { get; init; } = 6_000_000;
+
+    /// <summary>
+    ///  Gets the RAM below the display adapter in kilobytes: 256 or 512 on the board, or 640 with the 128 KB option.
+    /// </summary>
+    public int RamKilobytes { get; init; } = 640;
+
+    /// <summary>
+    ///  Gets the RAM from the first megabyte up in kilobytes: up to 15,360, in steps of 512.
+    /// </summary>
+    public int ExtendedKilobytes { get; init; }
+
+    /// <summary>
+    ///  Gets the diskette drives, one or two.
+    /// </summary>
+    public IReadOnlyList<AtDriveKind> Drives { get; init; } = [AtDriveKind.HighCapacity, AtDriveKind.DoubleSided];
+
+    /// <summary>
+    ///  Gets the display adapter.
+    /// </summary>
+    public PcAdapter Adapter { get; init; } = PcAdapter.Ega;
+
+    /// <summary>
+    ///  Gets the memory of an Enhanced Graphics Adapter in kilobytes: 64, 128 or 256.
+    /// </summary>
+    public int EgaKilobytes { get; init; } = 256;
+
+    /// <summary>
+    ///  Gets the monitor on an Enhanced Graphics Adapter.
+    /// </summary>
+    public EgaMonitor EgaMonitor { get; init; }
+
+    /// <summary>
+    ///  Gets the time that the battery's clock starts at, or null for the host's.
+    /// </summary>
+    public DateTime? StartTime { get; init; }
+}

@@ -18,15 +18,41 @@ public sealed partial class Upd765FloppyDrives
         // The data bytes that a turn at 300 rpm has room for in double density, at 250 kilobits a second.
         private const int DoubleDensityTurn = 6250;
 
+        // The most cylinders that a disk of 48 tracks to an inch has.
+        private const int FullPitchCylinders = 42;
+
+        private const int HighDensity = 500_000;
+
         // The position the disk had when the motor last started or stopped, and when the motor started.
         private double _turned;
         private long _started;
         private bool _motor;
+        private FloppyDisk? _disk;
+
+        // Whether the disk has 48 tracks to an inch, in a drive of 96.
+        private bool _isFullPitch;
 
         /// <summary>
         ///  Gets or sets the disk in the drive, or null.
         /// </summary>
-        internal FloppyDisk? Disk { get; set; }
+        internal FloppyDisk? Disk
+        {
+            get => _disk;
+            set
+            {
+                _disk = value;
+                _isFullPitch = kind.IsHalfPitch
+                    && value is { Cylinders: > 0 and <= FullPitchCylinders }
+                    && RateOf(value.Track(cylinder: 0, side: 0)) != HighDensity;
+
+                IsDiskChanged = true;
+            }
+        }
+
+        /// <summary>
+        ///  Gets whether the door has been open since the heads last moved.
+        /// </summary>
+        internal bool IsDiskChanged { get; private set; } = true;
 
         /// <summary>
         ///  Gets the cylinder the heads are on.
@@ -73,7 +99,11 @@ public sealed partial class Upd765FloppyDrives
         }
 
         /// <inheritdoc/>
-        public void Step(bool inward) => Cylinder = Math.Clamp(Cylinder + (inward ? 1 : -1), 0, kind.LastCylinder);
+        public void Step(bool inward)
+        {
+            Cylinder = Math.Clamp(Cylinder + (inward ? 1 : -1), 0, kind.LastCylinder);
+            IsDiskChanged &= Disk is null;
+        }
 
         /// <inheritdoc/>
         public IReadOnlyList<FloppySector> Sectors(int head, int dataRate)
@@ -92,11 +122,32 @@ public sealed partial class Upd765FloppyDrives
         /// <inheritdoc/>
         public void Format(int head, IReadOnlyList<FloppySector> sectors)
         {
-            if (head < kind.Sides) { Disk?.Format(Cylinder, head, sectors); }
+            if (head >= kind.Sides || Disk is not { } disk) { return; }
+            if (kind.IsHalfPitch) { Pitch(disk, sectors); }
+            disk.Format(_isFullPitch ? Cylinder / 2 : Cylinder, head, sectors);
         }
 
-        private IReadOnlyList<FloppySector> Track(int head) =>
-            head < kind.Sides && Disk is { } disk ? disk.Track(Cylinder, head) : [];
+        // A format makes the disk's pitch: the second cylinder that it goes to is two steps from the first for 48 tracks
+        // to an inch, and one for 96, which is also high density's.
+        private void Pitch(FloppyDisk disk, IReadOnlyList<FloppySector> sectors)
+        {
+            if (RateOf(sectors) == HighDensity || (Cylinder & 1) != 0)
+            {
+                _isFullPitch = false;
+            }
+            else if (Cylinder == 2 && disk.Track(cylinder: 1, side: 0).Count == 0)
+            {
+                _isFullPitch = true;
+            }
+        }
+
+        // The heads of a drive of 96 tracks to an inch are between two of a disk of 48 at their odd steps.
+        private IReadOnlyList<FloppySector> Track(int head)
+        {
+            if (head >= kind.Sides || Disk is not { } disk) { return []; }
+            if (!_isFullPitch) { return disk.Track(Cylinder, head); }
+            return (Cylinder & 1) == 0 ? disk.Track(Cylinder / 2, head) : [];
+        }
 
         // The rate the drive gives a track's bits at: 500 kilobits a second for high density, and for double density 250,
         // or more in a drive that turns the disk faster than the 300 rpm it was written at. A disk doesn't record which it
@@ -109,7 +160,7 @@ public sealed partial class Upd765FloppyDrives
                 length += sector.DoubleDensity ? sector.Data.Length : 2 * sector.Data.Length;
             }
 
-            return length > DoubleDensityTurn ? 500_000 : 250_000 * kind.RotationsPerMinute / 300;
+            return length > DoubleDensityTurn ? HighDensity : 250_000 * kind.RotationsPerMinute / 300;
         }
     }
 }

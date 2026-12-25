@@ -10,4 +10,11 @@ namespace Retrocore.Machines.Chips;
 /// <param name="LastCylinder">The last cylinder its heads step to.</param>
 /// <param name="Sides">The heads it has, 1 or 2.</param>
 /// <param name="RotationsPerMinute">The speed it turns the disk at.</param>
-public readonly record struct Upd765DriveKind(int LastCylinder, int Sides = 2, int RotationsPerMinute = 300);
+/// <param name="IsHalfPitch">
+///  Whether it is a 5¼-inch drive of 96 tracks to an inch, whose heads step twice for each track of a disk of 48.
+/// </param>
+public readonly record struct Upd765DriveKind(
+    int LastCylinder,
+    int Sides = 2,
+    int RotationsPerMinute = 300,
+    bool IsHalfPitch = false);

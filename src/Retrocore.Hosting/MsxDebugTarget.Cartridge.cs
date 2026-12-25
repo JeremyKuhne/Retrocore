@@ -10,6 +10,9 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class MsxDebugTarget
 {
+    // The options that each name a file for memory with a battery.
+    private static readonly string[] s_memoryFiles = ["cartridgeRam", "cartridge2Ram", "batteryRam"];
+
     private readonly LaunchCartridge _launchCartridge;
     private readonly LaunchCartridge? _secondLaunchCartridge;
 
@@ -17,11 +20,6 @@ internal sealed partial class MsxDebugTarget
     ///  Gets the file the launch's cartridge keeps its RAM in between sessions, or null when the launch named none.
     /// </summary>
     internal string? CartridgeRamPath => _launchCartridge.RamPath;
-
-    /// <summary>
-    ///  Gets the file the launch's second cartridge keeps its RAM in, or null when the launch named none.
-    /// </summary>
-    internal string? SecondCartridgeRamPath => _secondLaunchCartridge?.RamPath;
 
     /// <inheritdoc/>
     public string RecordingName => IsNms ? "A cartridge's or the clock's memory file" : "The cartridge RAM file";
@@ -65,9 +63,28 @@ internal sealed partial class MsxDebugTarget
         {
             if (second.Mount(args) is { } secondMount) { bus.MountSecondCartridgeAtLaunch(secondMount); }
         }
-        else if (args.String("cartridge2") is not null || args.String("cartridge2Ram") is not null)
+        else if (args.String("cartridge2") is not null
+            || args.String("cartridge2Board") is not null
+            || args.String("cartridge2Ram") is not null)
         {
             throw new ArgumentException($"The {ModelName} has one cartridge slot: cartridge2 is for model {NmsSetName}.");
+        }
+    }
+
+    // Each file is written whole, so two in one would lose the first.
+    private static void RequireOwnFiles(JsonObject args)
+    {
+        string[] options = [.. s_memoryFiles.Where(option => args.FullPath(option) is not null)];
+        for (int index = 1; index < options.Length; index++)
+        {
+            string path = args.FullPath(options[index]) ?? "";
+            string? same = options[..index]
+                .FirstOrDefault(option => string.Equals(args.FullPath(option), path, LaunchMedia.PathComparison));
+
+            if (same is not null)
+            {
+                throw new ArgumentException($"{same} and {options[index]} need a file each, not {path} for both.");
+            }
         }
     }
 

@@ -6,13 +6,13 @@ save-back, journal or Undo; it does not implement or require `IMedium`. A machin
 but that state is not persisted by this contract: the MSX host keeps a cartridge's battery-backed RAM in the launch's
 `cartridgeRam` file, and a second slot's in `cartridge2Ram`.
 
-`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, Atari ST, direct CoCo and
-the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's NMS 8250; `rightCartridge` for the Atari's
-right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's Multi-Pak. `CartridgeSlotIds` names these constants. The CoCo row describing the CTS-selected ROM is not a
-replacement target. The ID stays stable across mounts and rebuilt slots. `ICartridgeSlot.MountGeneration` is
-process-wide, shared with writable media drives, and changes once on a successful insert, replacement or nonempty
-eject; failed changes and empty ejects leave it alone. An insert replaces directly, without an intervening empty
-mount.
+`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, Atari ST, direct
+CoCo and the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's NMS 8250; `rightCartridge` for the
+Atari's right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's Multi-Pak. `CartridgeSlotIds` names these
+constants. The CoCo row describing the CTS-selected ROM is not a replacement target. The ID stays stable across mounts
+and rebuilt slots. `ICartridgeSlot.MountGeneration` is process-wide, shared with writable media drives, and changes
+once on a successful insert, replacement or nonempty eject; failed changes and empty ejects leave it alone. An insert
+replaces directly, without an intervening empty mount.
 
 `CartridgeSlotCapabilities` advertises `Insert` and `Eject` independently. `LaunchOnly` excludes both runtime actions;
 an initial cartridge can still be supplied at launch. `ResetRequired` can be fixed or conditional on the slot's

@@ -73,6 +73,7 @@ internal sealed partial class MsxDebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
+        RequireOwnFiles(args);
         string? clockMemory = args.FullPath("batteryRam");
         if (clockMemory is not null && !nms)
         {

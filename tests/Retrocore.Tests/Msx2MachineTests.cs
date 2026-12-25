@@ -308,7 +308,7 @@ public class Msx2MachineTests
     }
 
     /// <summary>
-    ///  Slot 2 has a cartridge of its own, whose banks only writes to it switch and a reset starts again.
+    ///  Slot 2 has a cartridge of its own: writes to it switch its banks alone, and a reset starts them again.
     /// </summary>
     [TestMethod]
     public void SecondCartridgeIsInSlot2()

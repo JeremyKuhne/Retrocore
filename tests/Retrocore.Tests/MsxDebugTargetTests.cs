@@ -670,6 +670,12 @@ public sealed class MsxDebugTargetTests
                 target.Machine.Bus.SecondCartridge?.Ram[0].Should().Be(0x22);
             }
 
+            foreach (string option in (string[])["cartridgeRam", "batteryRam"])
+            {
+                Action shared = () => Launch(folder, [.. options.Where(it => it.Item1 != option), (option, secondRam)]);
+                shared.Should().Throw<ArgumentException>().WithMessage($"*{option}*need a file each*for both.");
+            }
+
             File.Delete(second);
             List<string> problems = [];
             using (MsxDebugTarget target = MsxDebugTarget.Launch(MachineCatalog.WithoutGoneMedia(launch, problems)))
@@ -679,7 +685,7 @@ public sealed class MsxDebugTargetTests
                 target.Machine.Bus.Cartridge.Should().NotBeNull();
             }
 
-            foreach ((string, JsonNode) option in (ReadOnlySpan<(string, JsonNode)>)[("cartridge2", first), ("cartridge2Ram", firstRam)])
+            foreach ((string, JsonNode) option in (ReadOnlySpan<(string, JsonNode)>)[("cartridge2", first), ("cartridge2Board", "ascii8"), ("cartridge2Ram", firstRam)])
             {
                 Action single = () => Launch(folder, option);
                 single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*nms8250.");

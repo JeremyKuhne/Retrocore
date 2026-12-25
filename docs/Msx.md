@@ -123,10 +123,10 @@ usually write, and looks for the values that select RAM. If a game stops at a bl
 board. A smaller image is taken as `standard`, so one of 64 KB or less that switches banks needs its board named.
 Boards that only one or two games used, such as Cross Blaim's and the Konami Synthesizer's, aren't here.
 
-The RAM holds saved games. Name a file with `cartridgeRam` to keep it: the file is read as the cartridge goes in, if it
-exists, and written as the session ends, at the recovery journal's checkpoints and as the cartridge comes out. It is the
-launch's cartridge's alone. Another one put in while the machine runs has RAM only until it comes out or the machine
-stops.
+The RAM holds saved games. Name a file with `cartridgeRam` to keep it, and another with `cartridge2Ram` for the second
+slot's: the file is read as the cartridge goes in, if it exists, and written as the session ends, at the recovery
+journal's checkpoints and as the cartridge comes out. It is the launch's cartridge's alone. Another one put in while
+the machine runs has RAM only until it comes out or the machine stops.
 
 The banks' addresses are the ones that the games of each board write. The SCC's test register and the effects of
 changing its registers in the middle of a sample aren't modeled, and nothing says how loud a cartridge is beside the

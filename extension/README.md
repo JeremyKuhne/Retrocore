@@ -280,7 +280,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
    Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A or MSX
-   cartridge's RAM, which `cartridgeRam` keeps.
+   cartridge's RAM, which `cartridgeRam` keeps (`cartridge2Ram` for an MSX2's second slot).
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the

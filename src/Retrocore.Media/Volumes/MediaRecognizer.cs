@@ -526,7 +526,7 @@ public static class MediaRecognizer
     private static MediaReading ProFileDisk(byte[] image, string format) =>
         LisaFiles.Read(ProFileImage.Load(image), format, changed => ProFileImage.Replace(image, changed)) ?? new(format, [], []);
 
-    // The volumes in a disk's blocks that has a Macintosh one or Apple's partition map, or null for another disk.
+    // The volumes of a disk that has a Macintosh one or Apple's partition map, or null for another disk.
     // The container is null when the blocks are the image.
     private static MediaReading? MacDisk(
         byte[] blocks,

@@ -206,7 +206,7 @@ internal sealed class ApplePartitionTable : PartitionTable
         }
     }
 
-    // Whether a block after those of the map as it says has an entry that counts itself, of more than free space.
+    // Whether the block after the last entry that the map says it has is one too, whose own count has it, and not free space.
     private static bool IsAnother(ReadOnlySpan<byte> disk, int number)
     {
         if ((number + 1) * BlockSize > disk.Length) { return false; }

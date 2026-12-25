@@ -646,7 +646,7 @@ public class MediaCommandTests
         Run(0, "partition", "add", disk, "2M").Should().Contain("GEM").And.Contain("D:");
         Run(0, "partition", "add", disk, "rest", "--unformatted").Should().Contain("E:");
         Run(0, "put", disk, Write("a.txt", [1]), "--volume", "1");
-        Run(0, "partition", "start", disk, "1").Should().Contain("(starts the machine)");
+        Run(1, "partition", "start", disk, "1").Should().Contain("no start code");
         Run(1, "partition", "rm", disk, "9").Should().NotContain("Atari hard disk");
         Run(1, "partition", "resize", disk, "1", "big").Should().Contain("'big' is no size");
     }

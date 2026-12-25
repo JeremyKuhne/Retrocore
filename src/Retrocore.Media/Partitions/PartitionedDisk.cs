@@ -357,7 +357,7 @@ public sealed class PartitionedDisk
         if ((length < least || length > most) && resizable.LeastLength == resizable.MostLength)
         {
             throw new NotSupportedException(
-                "Retrocore does not resize this kind of volume. Add a partition of the size and copy the files to it.");
+                "Retrocore cannot give this volume another size. Add a partition of the size and copy the files to it.");
         }
 
         if (length < least)
@@ -378,6 +378,7 @@ public sealed class PartitionedDisk
         long size = Math.Min((long)length * BlockSize, resizable.MostLength);
         if (size < resizable.LeastLength)
         {
+            if (length == entry.Length) { return Finish(disk, table); }
             throw new IOException($"The volume needs {PartitionTable.Size(resizable.LeastLength / BlockSize)} to be resized.");
         }
 

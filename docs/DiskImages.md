@@ -601,7 +601,7 @@ edit that is refused changes nothing.
 | `create <image> apple` or `atari` | Puts an empty table on a disk. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
-| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS with a new name, and an Atari's has no name. |
+| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS with a new name, as does one whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name. |
 | `resize <image> <number> <size>` | Makes one larger or smaller with its files. |
 | `move <image> <number> <block>` | Moves one, with all that it has, to where it starts then. The two places can overlap. |
 | `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's have none. |

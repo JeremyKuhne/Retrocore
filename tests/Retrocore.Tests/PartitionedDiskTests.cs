@@ -524,7 +524,8 @@ public sealed class PartitionedDiskTests
         int cluster = BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(entry + 26));
         image.AsSpan(boot + BlockSize + (cluster * 2), 2).Clear();
         image.AsSpan(boot + BlockSize + tables + (cluster * 2), 2).Clear();
-        Throws<InvalidDataException>(() => Open(image).Resize(1, disk.Lengths(1).Least - 8), "*'LAST' does not read*");
+        int smaller = disk.Lengths(1).Least - 8;
+        Throws<InvalidDataException>(() => Open(image).Resize(1, smaller), "*'LAST' does not read*");
     }
 
     /// <summary>
@@ -538,7 +539,7 @@ public sealed class PartitionedDiskTests
         image = Open(image).Add(2 * Megabyte);
         image = Open(image).Put(1, floppy);
         Open(image).Lengths(1).Should().Be((floppy.Length / BlockSize, 2 * Megabyte));
-        Throws<NotSupportedException>(() => Open(image).Resize(1, 3 * Megabyte), "*does not resize*");
+        Throws<NotSupportedException>(() => Open(image).Resize(1, 3 * Megabyte), "*another size*");
         Open(image).Resize(1, 2 * Megabyte).Should().Equal(image);
         image = Open(image).Resize(1, floppy.Length / BlockSize);
         Open(image).Get(1).Should().Equal(floppy);
@@ -556,8 +557,29 @@ public sealed class PartitionedDiskTests
         image = Open(image).Add(Megabyte, name: "Backup");
         int start = Open(image).Partitions[1].Blocks.Start * BlockSize;
         "\u0004A/90"u8.CopyTo(image.AsSpan(start + NameAt));
-        Open(image).Partitions[1].Volume?.Name.Should().Contain("90");
+        PartitionedDisk disk = Open(image);
+        disk.Partitions[1].Volume?.Name.Should().Contain("90");
         Volume(Open(Open(image).Format(2)), 2).Name.Should().Be("Untitled");
+
+        // Less data than the partition has room for is never more than it has room for.
+        const int DataLengthAt = (2 * BlockSize) + 84;
+        BinaryPrimitives.WriteInt32BigEndian(image.AsSpan(DataLengthAt), Megabyte - 2);
+        image = Open(image).Resize(2, Megabyte / 2);
+        BinaryPrimitives.ReadInt32BigEndian(image.AsSpan(DataLengthAt)).Should().Be(Megabyte / 2);
+
+        // A volume without the two blocks after its last, which has a file.
+        byte[] volume = MacFormatter.Volume("Full", Megabyte);
+        IEditableVolume full = (IEditableVolume)MediaRecognizer.Read(volume, "img").Single().Volumes.Single();
+        VolumeSpace space = full.Space ?? throw new InvalidOperationException();
+        volume = full.Write("ALL", new byte[space.Free * space.UnitBytes]);
+        int blocks = (volume.Length / BlockSize) - 2;
+        image = Open(image).Add(blocks, start: 5 * Megabyte);
+        image = Open(image).Put(3, volume.AsSpan(0, blocks * BlockSize));
+        disk = Open(image);
+        disk.Lengths(3).Least.Should().Be(blocks);
+        disk.Resize(3, blocks).Should().Equal(image);
+        Throws<IOException>(() => disk.Resize(3, blocks + 1), "*to be resized*");
+        Volume(Open(disk.Resize(3, blocks + 2)), 3).Read("ALL").Should().HaveCount((int)(space.Free * space.UnitBytes));
     }
 
     /// <summary>

@@ -369,7 +369,7 @@ public sealed partial class Upd765
     {
         if (_phase == Phase.Formatting)
         {
-            CommitFormat();
+            if (_formatted.Count > 0) { CommitFormat(); }
             return;
         }
 

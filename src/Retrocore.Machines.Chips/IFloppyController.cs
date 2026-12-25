@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Chips;
 public interface IFloppyController
 {
     /// <summary>
-    ///  Gets whether a drive's motor is turning; on most boards they run together.
+    ///  Gets whether any drive's motor is turning; on most boards they run together.
     /// </summary>
     bool MotorOn { get; }
 

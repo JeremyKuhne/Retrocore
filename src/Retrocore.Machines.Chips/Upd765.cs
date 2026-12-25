@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   All this is from NEC's <i>µPD765 Single/Double Density Floppy Disk Controller</i> (December 1978) and Intel's
 ///   8272A data sheet in the <i>Microprocessor and Peripheral Handbook</i> (1989). These readings are where they leave
-///   something open:
+///   something open or differ, and the last but one is where the controller is more lenient than they are:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>

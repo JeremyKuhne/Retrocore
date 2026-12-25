@@ -19,8 +19,9 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   The first count after a control word reaches the counter on the clock after its last byte is written, or in modes 1
-///   and 5 on the clock after the gate rises, and only the clocks after that count. A later one does the same in modes 0,
-///   1, 4 and 5; in mode 2 it waits for the end of the period and in mode 3 of the half, unless the gate rises first.
+///   and 5 on the clock after the gate next rises, and only the clocks after that count. In modes 0, 1, 4 and 5 a later
+///   one does the same; in mode 2 it waits for the end of the period and in mode 3 of the half, unless the gate rises
+///   first.
 ///   All this is from Intel's data sheets, <i>8253/8253-5 Programmable Interval Timer</i> (November 1986) and the 8254's
 ///   in the <i>Microprocessor and Peripheral Handbook</i> (1989), whose fuller account of the modes stands for the
 ///   8253's too where that one is silent. They differ in mode 3's odd counts, which read differently but give the same

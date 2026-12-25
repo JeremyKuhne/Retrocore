@@ -382,15 +382,17 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  An IBM PC's disk that a Tandy 1000 reads starts one: MS-DOS's by its file system, and one that says nothing of itself
-    ///  by its length.
+    ///  A disk of up to 360K starts an IBM PC and one of 720K a Tandy 1000: MS-DOS's by its file system, and one that says
+    ///  nothing of itself by its length.
     /// </summary>
     [TestMethod]
-    public void ATandyTakesIbmPcDisks()
+    public void MsDosDisksStartTheMachineThatReadsThem()
     {
         byte[] dos = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-720"), ".img");
         StartFile.Best(Write("dos.img", dos))?.Machine.Id.Should().Be("tandy1000");
-        StartFile.Best(Write("booter.img", new byte[360 * 1024]))?.Machine.Id.Should().Be("tandy1000");
+        byte[] small = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos"), ".img");
+        StartFile.Best(Write("small.img", small))?.Machine.Id.Should().Be("ibmpc");
+        StartFile.Best(Write("booter.img", new byte[360 * 1024]))?.Machine.Id.Should().Be("ibmpc");
         byte[] high = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1440"), ".img");
         StartFile.Best(Write("high.img", high))?.Machine.Id.Should().NotBe("tandy1000");
         StartFile.Best(Write("dos.td0", TelediskTests.PackedDisk(dos)))?.Machine.Id.Should().Be("tandy1000");

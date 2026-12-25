@@ -319,6 +319,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"
                                 : machine === "msx" ? `Spectravideo ${model ?? "SVI-728"}`
+                                : machine === "ibmpc" ? model ?? "IBM PC"
                                 : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
@@ -331,7 +332,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "apple2gs"
-                    || machine === "tandy1000"
+                    || machine === "ibmpc" || machine === "tandy1000"
                     || machine === "atarist"
                     ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
@@ -373,7 +374,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
                     }
                 } else if (panelMatrixKey(input) !== undefined) {
-                    // The Model II's, the Apple IIgs's, the Macintosh's, the Atari ST's, the Tandy 1000's and the Alto's keyset's keys, held
+                    // The Model II's, the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's, the Tandy 1000's and the Alto's keyset's keys, held
                     // while the screen's are down. A key let go goes only to the session it went down on.
                     const key = panelMatrixKey(input);
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);

@@ -238,3 +238,10 @@ test("saved media for drives a machine lacks, as Level I lacks disks, is left ou
     assert.deepEqual(fitting(changes, { media: { cassette: null, drive0: null } }), changes, "a machine with the drive keeps it");
     assert.deepEqual(fitting(changes, undefined), changes, "a machine not described leaves them as they are");
 });
+
+test("a changed display adapter or drives of an IBM PC start its saved machine afresh", () => {
+    const pc = { machine: "ibmpc" };
+    for (const change of [{ displayAdapter: "ega" }, { egaKilobytes: 64 }, { floppyDrives: "360" }]) {
+        assert.notEqual(fingerprint({ ...pc, ...change }), fingerprint(pc), JSON.stringify(change));
+    }
+});

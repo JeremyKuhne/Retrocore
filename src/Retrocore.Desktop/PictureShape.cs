@@ -70,7 +70,8 @@ internal static class PictureShape
     private const double WholeDotTolerance = 0.02;
 
     /// <summary>
-    ///  Gets the scan lines a machine's frame shows, as some frames have two rows to a line.
+    ///  Gets the scan lines a machine's frame shows, as some frames have two rows to a line, for a machine whose display
+    ///  doesn't say.
     /// </summary>
     /// <param name="machine">The machine's key map name.</param>
     /// <param name="height">The frame's rows.</param>

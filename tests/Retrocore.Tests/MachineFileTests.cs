@@ -335,6 +335,7 @@ public sealed partial class MachineFileTests
     [DataRow("colecovision", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "colecovision", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("msx", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "msx", "stopOnEntry": false, "cartridge": "a.rom" }""")]
     [DataRow("msx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
+    [DataRow("ibmpc", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("tandy1000sx", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "tandy1000", "model": "1000sx", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("msx", """{ "kind": "tape", "path": "a.cas" }""", """{ "machine": "msx", "stopOnEntry": false, "cassette": "a.cas" }""")]
     [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]

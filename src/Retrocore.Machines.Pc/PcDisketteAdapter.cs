@@ -42,8 +42,14 @@ public sealed class PcDisketteAdapter
                 Description = "5¼-inch double-sided floppy drive, 40 tracks",
                 Controller = "µPD765 on the diskette drive adapter",
                 FloppySize = FloppySize.Inch525,
-                Formats = ["img", "ima", "imd", "td0", "dmk"],
-                SaveFormats = ["ima", "imd", "dmk"]
+                Formats = ["img", "ima", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"],
+                SaveFormats = ["img", "ima", "dmk", "imd", "hfe"],
+                Operations = MediaOperations.Insert
+                    | MediaOperations.Eject
+                    | MediaOperations.WriteProtect
+                    | MediaOperations.Save,
+                Tracks = 40,
+                Sides = 2
             });
         }
 

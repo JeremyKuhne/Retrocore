@@ -552,6 +552,7 @@ public sealed partial class DesktopStartMediaTests
                 "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "msx" => MsxDebugTargetTests.RomFolder(),
+                "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null

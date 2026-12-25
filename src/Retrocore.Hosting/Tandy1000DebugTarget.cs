@@ -31,7 +31,7 @@ internal sealed partial class Tandy1000DebugTarget
     private const int DefaultAddress = 0x1_0000;
 
     // The longest instruction is a repeated one of CX elements, each of two words at the most: REP CMPSW's 30 clocks and
-    // the wait states of its eight bytes of bus cycles, with DMA between them.
+    // the wait states of its four bytes of bus cycles, with DMA between them.
     private const int LongestInstruction = 0xFFFF * 128;
 
     private static readonly DebugRegisters s_registers = new(I8086Isa.Description);

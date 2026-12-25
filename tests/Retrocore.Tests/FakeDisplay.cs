@@ -54,6 +54,9 @@ internal sealed class FakeDisplay(string id, DisplayKind kind, byte shade) : IDi
     public DebugTextSurface? ReadTextSurface(string surface) => null;
 
     /// <inheritdoc/>
+    public int ScanLines => 0;
+
+    /// <inheritdoc/>
     public bool HasBeam => false;
 
     /// <inheritdoc/>

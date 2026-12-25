@@ -31,7 +31,7 @@ namespace Retrocore.Hosting.Project;
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
 ///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
-///  the Tandy 1000, whose 8088 a project cannot name yet, and the TI-99/4, whose ROMs a project's headers don't describe.
+///  the IBM PC and the Tandy 1000, whose 8088 a project cannot name yet, and the TI-99/4, whose ROMs a project's headers don't describe.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
@@ -179,13 +179,14 @@ internal sealed record CatalogMachine(
         Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         // A project cannot name the 8088 yet, so none targets these.
+        Of("ibmpc", "ibmpc", "ibmpc", cpu: null, 0x1_0000, ram: 640, screen: (80, 25)),
         Of("tandy1000", "tandy1000", "tandy1000", cpu: null, 0x1_0000, ram: 640, screen: (80, 25)),
         Of("tandy1000sx", "tandy1000", "tandy1000", cpu: null, 0x1_0000, model: "1000sx", ram: 640, screen: (80, 25))
     ];
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari ST and
-    ///  the MSX do when the launch asks for them, the MSX's disk drives always, and the Tandy 1000 always.
+    ///  the MSX do when the launch asks for them, the MSX's disk drives always, and the IBM PC and the Tandy 1000 always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
@@ -195,6 +196,7 @@ internal sealed record CatalogMachine(
         or DebugMachines.Dragon
         or DebugMachines.AtariSt
         or DebugMachines.Msx
+        or DebugMachines.IbmPc
         or DebugMachines.Tandy1000;
 
     /// <summary>

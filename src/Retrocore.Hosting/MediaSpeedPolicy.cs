@@ -92,6 +92,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case Apple3DebugTarget apple when !tape: apple.FastDisk = fast; break;
             case Trs80Model2DebugTarget trs when !tape: trs.FastDisk = fast; break;
             case KayproDebugTarget kaypro when !tape: kaypro.FastDisk = fast; break;
+            case PcDebugTarget pc when !tape: pc.FastDisk = fast; break;
             case Tandy1000DebugTarget tandy when !tape: tandy.FastDisk = fast; break;
             case Apple1DebugTarget apple when tape: apple.FastCassette = fast; break;
             case CocoDebugTarget coco when tape: coco.FastCassette = fast; break;

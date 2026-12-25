@@ -42,6 +42,8 @@ internal sealed class ScreenView : Control
 
     // Whether the frame in the bitmap was on a color monitor. A stopped machine has a new host, but keeps its picture.
     private bool _color;
+    // The scan lines of that frame, or 0 when its machine's display does not say.
+    private int _lines;
 
     // The frame as the shaders' drawing has it, null once the machine's has changed.
     private PictureFrame? _frame;
@@ -181,11 +183,14 @@ internal sealed class ScreenView : Control
     // Whether to show the gaps between a liquid crystal's dots with a picture of a size.
     private bool Gaps(PixelSize frame, PixelSize size) => _onCrystal && PictureDrawing.Available && PictureDrawing.ShowsGaps(frame, size);
 
+    // The scan lines of the frame's picture, which some machines change without changing its size.
+    private int FrameLines(PixelSize frame) => _lines != 0 ? _lines : PictureShape.Lines(_host.KeyMapName, frame.Height);
+
     // The scan lines to show with a picture of a size, or 0 to show none.
     private int ScanLines(PixelSize frame, PixelSize size)
     {
         if (!PictureDrawing.Available || !HasBeam || !ScanLineMachines.Contains(_host.KeyMapName)) { return 0; }
-        int lines = PictureShape.Lines(_host.KeyMapName, frame.Height);
+        int lines = FrameLines(frame);
         return PictureDrawing.ShowsLines(lines, size) ? lines : 0;
     }
 
@@ -326,6 +331,7 @@ internal sealed class ScreenView : Control
     private void Copy(ReadOnlySpan<byte> pixels, int width, int height)
     {
         _color = _host.ShowsColor;
+        _lines = _host.FrameLines;
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
         {
             _bitmap?.Dispose();
@@ -452,7 +458,7 @@ internal sealed class ScreenView : Control
         double device = Device;
         bool other = _host.ShownDisplay != 0;
         double aspect = PictureShape.Of(_host.KeyMapName, other, pixels.Height) ?? Aspect(_host.KeyMapName, other, pixels.Height);
-        int lines = PictureShape.Lines(_host.KeyMapName, pixels.Height);
+        int lines = FrameLines(pixels);
         PixelSize size = PictureShape.Fit(Bounds.Size * device, aspect, pixels.Width, lines);
         double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
         double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
@@ -554,7 +560,8 @@ internal sealed class ScreenView : Control
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
-    // line twice; the Atari ST's frame, which has every dot and line in full already, is as it is.
+    // line twice; the dots of the EGA's monochrome display, 752 by 382, are 2 wide by 3 tall on its 4:3 screen; the Atari
+    // ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -576,7 +583,8 @@ internal sealed class ScreenView : Control
         "apple2gs" => (704, 480),
         "mac128k" or "mac512k" or "macplus" or "macse" => (512, 342),
         "colecovision" or "adam" or "ti99-4a" or "msx" => (560, 432),
-        "tandy1000" => (704, 480),
+        "ibmpc" when width == 752 => (1504, 1146),
+        "ibmpc" or "tandy1000" => (704, 480),
         "alto" => (606, 808),
         _ => (560, 384),
     };
@@ -606,6 +614,7 @@ internal sealed class ScreenView : Control
             or "apple2gs"
             or "ti99-4a"
             or "msx"
+            or "ibmpc"
             or "tandy1000" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "atarist" => height == 400 ? 640.0 / 400.0 : 832.0 / 552.0,
@@ -979,8 +988,8 @@ internal sealed class ScreenView : Control
         }
 
         // Ctrl+F12 for keyboards without Break, which some laptops lack or hide behind Fn; with Shift, the BBC Micro's
-        // SHIFT-BREAK. The Tandy 1000's own keyboard has Ctrl+Break, which stops a program.
-        bool isBreak = _host.KeyMapName != "tandy1000"
+        // SHIFT-BREAK. The IBM PC's and the Tandy 1000's own keyboards have Ctrl+Break, which stops a program.
+        bool isBreak = _host.KeyMapName is not ("ibmpc" or "tandy1000")
             && (e.Key == Key.Cancel || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.Pause));
 
         if (isBreak || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.F12))

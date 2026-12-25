@@ -331,6 +331,46 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
 
+    // The IBM PC's memory, display adapter, diskette drives and sound.
+    private static readonly MachineChoice s_pcRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most it takes"),
+        new("256 KB", 256, "The most that later system boards hold"),
+        new("64 KB", 64, "Enough for Cassette BASIC and the first PC DOS"),
+        new("128 KB", 128),
+        new("512 KB", 512),
+    ], 640);
+
+    /// <summary>
+    ///  The IBM PC's display adapters.
+    /// </summary>
+    internal static readonly MachineChoice s_pcAdapter = new("displayAdapter", "Display adapter",
+    [
+        new("CGA", "cga", "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output"),
+        new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
+    ], "cga");
+
+    private static readonly MachineChoice s_pcEgaMonitor = new("monitor", "EGA's monitor",
+    [
+        new("Enhanced color", "enhanced", "IBM's 5154, with 350 lines and 64 colors"),
+        new("Color", "color", "IBM's 5153, with 200 lines and 16 colors"),
+        new("Monochrome", "monochrome", "IBM's 5151, green"),
+    ], "enhanced");
+
+    private static readonly MachineChoice s_pcEgaMemory = new("egaKilobytes", "EGA's memory",
+        [new("256 KB", 256), new("128 KB", 128), new("64 KB", 64, "As it shipped: 4 colors at 640x350")], 256);
+
+    private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("Two", "auto", "360K each"),
+        new("One", "360", "360K"),
+        new("None", "none", "It starts Cassette BASIC"),
+        new("Four", "360,360,360,360", "360K each, two of them outside the machine"),
+    ], "auto");
+
+    private static readonly MachineChoice s_pcSound = new("sound", "Sound",
+        [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
+
     // The Tandy 1000's memory, disk drives and sound.
     private static readonly MachineChoice s_tandyRam = new("ramKilobytes", "Memory",
     [
@@ -1079,6 +1119,9 @@ internal static class MachineCatalog
         new("msx", "Spectravideo SVI-728 (MSX)",
             "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
             Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
+        new("ibmpc", "IBM PC",
+            "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
+            Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
@@ -1200,6 +1243,7 @@ internal static class MachineCatalog
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["ibmpc"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
     };
@@ -1222,6 +1266,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["msx"] = new() { ["svi728"] = "" },
+        ["ibmpc"] = new() { ["5150"] = "" },
         ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["alto"] = new() { ["alto2"] = "" },

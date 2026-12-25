@@ -1543,7 +1543,7 @@ internal sealed class MainWindow : Window
                 "ti99-4a" => "Power Cycle",
                 _ => "Reset",
             },
-            machine == "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
+            machine is "ibmpc" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
             host.Reset);
 
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);

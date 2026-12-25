@@ -248,6 +248,8 @@ internal sealed partial class Apple2gsDebugTarget
             case (RetrocoreBlockController storage, "writeProtect"):
                 storage.SetWriteProtected(WriteProtected());
                 break;
+            case (IHardDiskSlot place, _) when HardDiskMedia.Act(place, action, args):
+                break;
             case (IMediumSlot slot, "eject"):
                 slot.Unmount();
                 break;

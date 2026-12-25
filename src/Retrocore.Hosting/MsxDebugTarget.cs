@@ -126,7 +126,8 @@ internal sealed partial class MsxDebugTarget
     ///   The FS-A1ST's PAUSE key holds the Z80 until it is pressed again.
     ///  </para>
     /// </remarks>
-    public override bool IsHeld => _machine.Bus.SystemIc?.HoldsZ80 == true && !_machine.Processor.IsInstructionBoundary;
+    public override bool IsHeld => _machine.Bus.SystemIc?.HoldsZ80 == true
+        && _machine.Processor is { Model: Z80Model.Z80, IsInstructionBoundary: false };
 
     /// <inheritdoc/>
     public override int LineCycles => _machine.LastTicks;

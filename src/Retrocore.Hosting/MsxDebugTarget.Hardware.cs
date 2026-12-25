@@ -109,6 +109,8 @@ internal sealed partial class MsxDebugTarget
         _ => new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000.")
     };
 
+    private bool HasDisks => _machine.Bus.DiskInterface is not null;
+
     private HardwareRow RomRow() => _machine.Bus.Model switch
     {
         MsxModel.Nms8250 => new(
@@ -126,10 +128,10 @@ internal sealed partial class MsxDebugTarget
         MsxModel.FsA1st => new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 4.0 (48K), MSX-DOS2, Kanji, FM music and programs",
+            $"BIOS and MSX BASIC 4.0 (48K), {(HasDisks ? "MSX-DOS2, " : "")}Kanji, FM music and programs",
             "MAME's fsa1st set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
-                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, MSX-DOS2's in 3-2 and the programs in "
-                + "3-3."),
+                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, "
+                + $"{(HasDisks ? "MSX-DOS2's in 3-2 " : "")}and the programs in 3-3."),
         _ => new(
             "rom",
             "ROM",

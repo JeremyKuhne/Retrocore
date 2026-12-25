@@ -325,8 +325,10 @@ public sealed class MsxDebugTargetTests
                 target.Hardware()[0].Name.Should().Be("FS-A1ST");
                 Hardware(target, "model").Should().Be("Z80A at 3.58 MHz");
                 Hardware(target, "video").Should().Be("V9958");
+                Hardware(target, "rom").Should().Contain("MSX-DOS2");
                 Hardware(target, "disks").Should().Be("A: empty");
                 Hardware(target, "sound").Should().Be("AY-3-8910, YM2413 and PCM");
+                target.MaximumKey.Should().Be(MsxTyping.PauseKey);
                 Hardware(target, "programSwitch").Should().Be("on");
                 target.ThreadName.Should().Be("MSX Z80 and R800");
 
@@ -352,6 +354,7 @@ public sealed class MsxDebugTargetTests
             Refused("disks go in the disk interface's*", model, ("diskController", false), ("disks", new JsonArray("a.dsk")));
             using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false));
             driveless.Machine.Bus.DiskInterface.Should().BeNull();
+            Hardware(driveless, "rom").Should().NotContain("MSX-DOS2");
             Hardware(driveless, "programSwitch").Should().Be("off");
             using MsxDebugTarget older = Launch(folder);
             ((IKeyboard)older.Machine).Type(MsxTyping.PauseKey).Should().BeFalse("it has no such key");

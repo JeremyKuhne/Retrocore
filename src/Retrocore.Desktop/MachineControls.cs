@@ -147,8 +147,9 @@ internal sealed class MachineControls : StackPanel
         MachineHost host = _session.Host;
         _power.Show(host.Running, host.Paused);
 
-        // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
-        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";
+        // Built again for another machine, or when what this one offers changes, as adding a
+        // Mockingboard does, or its first frame showing it is drawn on liquid crystals.
+        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}|{_window.Screen.HasBeam}";
         if (_builtFor != builtFor)
         {
             _builtFor = builtFor;

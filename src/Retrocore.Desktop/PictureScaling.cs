@@ -21,7 +21,7 @@ internal enum PictureScaling
 
     /// <summary>
     ///  The picture has the shape a monitor of its time gave it (<see cref="PictureShape"/>), as large as fits with each
-    ///  scan line a whole number of screen pixels, and every dot the same size (<see cref="PictureScaler"/>).
+    ///  scan line a whole number of screen pixels, and dots even to within half a pixel (<see cref="PictureScaler"/>).
     /// </summary>
     Authentic
 }

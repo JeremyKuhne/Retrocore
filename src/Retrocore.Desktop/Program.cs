@@ -159,7 +159,7 @@ internal static class Program
 
         if (speed is { } times) { session.Host.Speed = times; }
 
-        // For the machine shown as the app starts, which is not one a game's file starts once the window opens.
+        // For the machine shown first; a game's file on the command line can start another once the window opens.
         if (scanLines) { settings.ScanLines.Add(session.Host.KeyMapName); }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.

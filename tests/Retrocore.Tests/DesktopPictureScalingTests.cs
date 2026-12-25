@@ -277,14 +277,14 @@ public sealed class DesktopPictureScalingTests
     ///  Pictures drawn on liquid crystals have no scan lines: the Model 100's, and the STacy's on its own panel.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="model">Its model.</param>
+    /// <param name="model">Its model's name, as the host has it.</param>
     /// <param name="height">The frame's rows.</param>
     /// <param name="beam">Whether a beam draws it.</param>
     [TestMethod]
     [DataRow("trs80-model100", null, 64, false)]
-    [DataRow("atarist", "stacy", 400, false)]
-    [DataRow("atarist", "stacy", 552, true)]
-    [DataRow("atarist", "st", 400, true)]
+    [DataRow("atarist", "Atari STacy", 400, false)]
+    [DataRow("atarist", "Atari STacy", 552, true)]
+    [DataRow("atarist", "Atari ST", 400, true)]
     [DataRow("c64", null, 235, true)]
     public void LiquidCrystalsHaveNoBeam(string machine, string? model, int height, bool beam) =>
         PictureShape.HasBeam(machine, model, height).Should().Be(beam);
@@ -295,8 +295,10 @@ public sealed class DesktopPictureScalingTests
     [TestMethod]
     public void VerySmallPicturesAreLeftToTheScaler()
     {
-        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 100)).Should().BeTrue();
-        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 99)).Should().BeFalse();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 100), hard: false).Should().BeTrue();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 99), hard: false).Should().BeFalse();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(320, 200), hard: true).Should().BeTrue();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(319, 200), hard: true).Should().BeFalse();
         PictureDrawing.ShowsLines(200, new PixelSize(640, 400)).Should().BeTrue();
         PictureDrawing.ShowsLines(200, new PixelSize(640, 399)).Should().BeFalse();
         PictureDrawing.ShowsLines(0, new PixelSize(640, 400)).Should().BeFalse();
@@ -312,17 +314,21 @@ public sealed class DesktopPictureScalingTests
     /// <summary>
     ///  With hard edges each pixel shows the one dot its middle is on, as Sharp and Fit draw theirs.
     /// </summary>
+    /// <param name="width">The pixels three dots are drawn over, half as many or more.</param>
     [TestMethod]
-    public void HardEdgesMixNothing()
+    [DataRow(8)]
+    [DataRow(3)]
+    [DataRow(2)]
+    public void HardEdgesMixNothing(int width)
     {
         uint[] source = [Black | 0x10_2030u, Black | 0xF0_E0D0u, Black | 0x40_8040u];
         using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(3, 1, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(8, 3, SKColorType.Rgba8888, SKAlphaType.Opaque));
-        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(8, 3), opacity: 1, lines: 0, hard: true).Should().BeTrue();
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(width, 3, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(width, 3), opacity: 1, lines: 0, hard: true).Should().BeTrue();
         using SKPixmap pixels = surface.PeekPixels();
-        for (int x = 0; x < 8; x++)
+        for (int x = 0; x < width; x++)
         {
-            byte expected = (byte)(source[(int)((x + 0.5) * 3 / 8)] >> 8);
+            byte expected = (byte)(source[(int)((x + 0.5) * 3 / width)] >> 8);
             ((int)pixels.GetPixelColor(x, 1).Green).Should().BeInRange(expected - 1, expected + 1);
         }
     }

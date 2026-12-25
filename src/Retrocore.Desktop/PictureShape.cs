@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Desktop;
 
@@ -91,7 +92,7 @@ internal static class PictureShape
     ///  panels, which are liquid crystals.
     /// </summary>
     /// <param name="machine">The machine's key map name.</param>
-    /// <param name="model">The machine's model.</param>
+    /// <param name="model">The name of the machine's model.</param>
     /// <param name="height">The frame's rows, or 0 before there is one.</param>
     /// <returns>True when it has scan lines to show.</returns>
     /// <remarks>
@@ -101,7 +102,7 @@ internal static class PictureShape
     ///  </para>
     /// </remarks>
     internal static bool HasBeam(string machine, string? model, int height) =>
-        machine != "trs80-model100" && !(machine == "atarist" && height == 400 && model == "stacy");
+        machine != "trs80-model100" && !(machine == "atarist" && height == 400 && model == StModel.Stacy.Name);
 
     /// <summary>
     ///  Gets the largest size for a picture of a shape: each scan line a whole number of pixels tall once there is room

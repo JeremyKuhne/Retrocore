@@ -11,8 +11,8 @@ using SkiaSharp;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Draws a frame on the GPU as <see cref="PictureScaler"/> scales it, or with each pixel one dot, and with or without scan
-///  lines.
+///  Draws a frame on the GPU, with or without its scan lines: as <see cref="PictureScaler"/> scales it for Authentic, or
+///  with each pixel the one dot its middle is on for Sharp and Fit.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -68,9 +68,13 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// </summary>
     /// <param name="frame">The frame's size.</param>
     /// <param name="size">The picture's size.</param>
+    /// <param name="hard">Whether each pixel shows one dot, which the shader finds among two.</param>
     /// <returns>True when it can.</returns>
-    internal static bool Takes(PixelSize frame, PixelSize size) =>
-        frame.Width <= (long)size.Width * PictureShaders.MostReduction && frame.Height <= (long)size.Height * PictureShaders.MostReduction;
+    internal static bool Takes(PixelSize frame, PixelSize size, bool hard)
+    {
+        int most = hard ? 2 : PictureShaders.MostReduction;
+        return frame.Width <= (long)size.Width * most && frame.Height <= (long)size.Height * most;
+    }
 
     /// <summary>
     ///  Gets whether scan lines can be shown at a size: ones less than two pixels apart can't be told from each other.

@@ -149,7 +149,7 @@ internal sealed class ScreenView : Control
 
     // Whether a shader draws the picture at a size.
     private bool Shaded(PixelSize frame, PixelSize size, int lines) =>
-        (lines != 0 || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size);
+        (lines != 0 || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.

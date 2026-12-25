@@ -107,7 +107,8 @@ public static class TzxFormat
         return image;
     }
 
-    // Whether a generalized data block has the tables and data it says, and pulses in each symbol that it repeats.
+    // Whether a generalized data block has the tables and data it says, no symbol
+    // but those, and pulses in each that it repeats.
     private static bool IsGeneralizedData(ReadOnlySpan<byte> body)
     {
         const int Tables = 0x12;
@@ -139,7 +140,19 @@ public static class TzxFormat
             if (offset + (size * symbols) + (((bits * count) + 7) / 8) > body.Length) { return false; }
 
             // One symbol alone takes no data, so nothing but its pulses would end a long run of it.
-            if (symbols == 1 && !HasPulse(body.Slice((int)offset, size))) { return false; }
+            if (symbols == 1) { return HasPulse(body.Slice((int)offset, size)); }
+
+            ReadOnlySpan<byte> stream = body[(int)(offset + (size * symbols))..];
+            for (long bit = 0; bit < bits * count; bit += bits)
+            {
+                int symbol = 0;
+                for (long at = bit; at < bit + bits; at++)
+                {
+                    symbol = (symbol << 1) | ((stream[(int)(at >> 3)] >> (7 - (int)(at & 7))) & 1);
+                }
+
+                if (symbol >= symbols) { return false; }
+            }
         }
 
         return true;

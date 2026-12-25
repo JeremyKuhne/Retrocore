@@ -20,8 +20,8 @@ namespace Retrocore.Machines.Spectrum;
 ///   The ULA answers every port whose address has A0 clear (5.4.2). Written: bits 0 to 2 are the border's colour, bit 3
 ///   the tape output and bit 4 the loudspeaker. Read: bits 0 to 4 are the keys of the half-rows that A8 to A15 select
 ///   and bit 6 the tape input (<i>ZX Spectrum BASIC Programming</i>, chapter 23); bits 5 and 7 are 1. A Kempston
-///   interface answers reads of the ports with A5 to A7 clear, the ULA's too. A port nothing answers has what the
-///   ULA's reads leave on the bus (<see cref="SpectrumUla.ReadFloatingBus"/>).
+///   interface answers instead where A5 to A7 are clear. A port nothing answers has what the ULA's reads leave on the
+///   bus (<see cref="SpectrumUla.ReadFloatingBus"/>).
 ///  </para>
 /// </remarks>
 public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>

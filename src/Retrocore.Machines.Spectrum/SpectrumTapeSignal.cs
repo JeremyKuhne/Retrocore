@@ -262,7 +262,6 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
                     symbol = (symbol << 1) | (Bit(data, (index * bits) + bit) ? 1 : 0);
                 }
 
-                if (symbol >= dataSymbols) { continue; }
                 foreach ((bool, int) pulse in Symbol(alphabet, symbol, dataPulses)) { yield return pulse; }
             }
         }

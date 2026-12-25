@@ -101,6 +101,12 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public bool IsInstructionBoundary => _state.AtBoundary;
 
     /// <summary>
+    ///  Gets whether the next instruction is still to be fetched, after RESET or a move of the program. When it has
+    ///  come there is another boundary, before it runs.
+    /// </summary>
+    public bool IsStarting => _state.IsStarting;
+
+    /// <summary>
     ///  Gets whether a hardware interrupt is being taken, or the trap after an instruction.
     /// </summary>
     public bool IsTakingInterrupt => _state.HardwareInterrupt;
@@ -120,12 +126,6 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     /// </summary>
     public bool IsWaiting =>
         (_state.SampledSignals & I8086Signals.Reset) != 0 || (IsHalted && !IsWaking);
-
-    /// <summary>
-    ///  Gets whether the first instruction after RESET, or after a move to another address, is still to be fetched. The
-    ///  boundary that taking it makes is no instruction's end.
-    /// </summary>
-    public bool IsStarting => _state.IsStarting;
 
     /// <summary>
     ///  Gets whether LOCK is asserted: in an instruction with the prefix, and between an interrupt's two acknowledges.

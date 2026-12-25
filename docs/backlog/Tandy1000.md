@@ -1,8 +1,7 @@
 # Backlog: the Tandy 1000 and 1000 SX
 
-Status: **started, 2026-12-25.** Jeremy asked for the Tandy 1000, the 1000 SX and their SN76489. The sound chip was
-already here for the TI-99/4A, the ColecoVision and the BBC Micro. The Tandy's own parts come first; the machines
-follow on the 8088, the 8237, 8253 and 8259, the floppy controller and the PC board that the IBM PC work adds.
+Status: **started, 2026-12-25.** Jeremy asked for the Tandy 1000, the 1000 SX and their SN76489. Both machines start
+their BIOS and MS-DOS 3.20 and run GW-BASIC's 16-color modes. Nothing launches them yet.
 
 The Tandy 1000 (1984) is an IBM PC compatible with the graphics and sound of IBM's PCjr: the CGA's modes plus 16-color
 ones in system RAM, and a four-voice sound chip. The 1000 SX (1986) is the same design with a faster CPU, DMA built in
@@ -43,9 +42,16 @@ and five slots.
 | `200h` | Joysticks |
 | `378h` | Printer |
 | `3D4h`-`3DFh` | Video: 6845, mode `3D8h`, color `3D9h`, array address and status `3DAh`, array data `3DEh`, pages `3DFh` |
-| `3F0h`-`3F7h` | Floppy controller: NEC 765 and its output register |
+| `3F0h`-`3F7h` | Floppy controller: NEC 765 and its output register; on the SX `3F1h` swaps drives A and B |
 
 Interrupts: 0 timer, 1 keyboard, 2 hard disk, 3 and 4 serial, 5 vertical sync, 6 floppy, 7 printer.
+
+### DMA
+
+The 1000 has it on the board that brings its memory past 128 KB. Channel 0 reads memory every 15 µs to refresh it,
+as timer counter 1 asks, and channel 2 is the floppy controller's. The BIOS looks for the 8237 as it starts, and moves
+the disk's bytes itself only without one. The 8237 runs at 4.77 MHz at either speed of the SX, and every transfer has a
+wait state. The 1000's 8088 has HOLD and HLDA. The SX's is in maximum mode, and its timing chip makes the two from RQ/GT.
 
 ### Video
 
@@ -83,8 +89,9 @@ bus's line from 2 and the sound chip from the rest, and bit 4 turns the speaker 
 1. **Tandy's own parts**: video, keyboard, sound switching, joysticks, with tests written from the manual. Done, in
    [`Retrocore.Machines.Tandy1000`](../../src/Retrocore.Machines.Tandy1000).
 2. **The Tandy 1000**: on the shared 8088, chips and floppy controller; its BIOS and MS-DOS 3.20 to a prompt, checked
-   against MAME.
-3. **The 1000 SX**: the CPU speed switch, DMA on the board.
+   against MAME. Done: the 1000's screens are MAME's.
+3. **The 1000 SX**: the CPU speed switch, and the 8237 on its board and on the 1000's expansion board, done; its screens
+   compared with MAME's.
 4. **Launch and debug**: VS Code, the Desktop, printer, `docs/Tandy1000.md`.
 
 ## Documents

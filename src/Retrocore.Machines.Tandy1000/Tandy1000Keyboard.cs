@@ -51,6 +51,11 @@ public sealed class Tandy1000Keyboard
     public bool Interrupt { get; private set; }
 
     /// <summary>
+    ///  Gets whether NUM LOCK has been pressed on, so the keypad has its digits.
+    /// </summary>
+    public bool NumLocked => _numLocked;
+
+    /// <summary>
     ///  Gets the codes the keyboard has still to send.
     /// </summary>
     public int Pending => _codes.Count;

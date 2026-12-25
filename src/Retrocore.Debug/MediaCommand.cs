@@ -342,11 +342,13 @@ internal static class MediaCommand
     // The disks and tapes that new makes, with the formats of each and what else it takes.
     private static void ListKinds(TextWriter output)
     {
+        int ids = NewImage.All.Max(kind => kind.Id.Length) + 2;
+        int systems = NewImage.All.Max(kind => kind.System.Length) + 2;
         foreach (NewImageKind kind in NewImage.All)
         {
             string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
             string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
-            output.WriteLine($"{kind.Id,-16}{kind.System,-34}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+            output.WriteLine($"{kind.Id.PadRight(ids)}{kind.System.PadRight(systems)}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
         }
     }
 
@@ -514,7 +516,7 @@ internal static class MediaCommand
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
             }
 
-            if (!text && FilePreview.IsMacintosh(volume.FileSystem))
+            if (!text && (FilePreview.IsMacintosh(volume.FileSystem) || (type is null && MacBinaryFile.Read(contents)?.IsFor(volume) == true)))
             {
                 MacBinaryFile kept = MacBinaryFile.FromLocal(Path.GetFileName(file), contents);
                 own = kept.Name;
@@ -576,7 +578,11 @@ internal static class MediaCommand
             }
 
             MediaFile? there = Seek(volume, name);
-            if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
+            if (volume.HasAppleTypes)
+            {
+                options = options with { Type = options.Type ?? type, Address = options.Address ?? address };
+            }
+
             if (FilePreview.IsLevel1Tape(volume.FileSystem))
             {
                 options = options with { Address = options.Address ?? address };
@@ -761,7 +767,7 @@ internal static class MediaCommand
         string unit = volume.Space?.Unit ?? "units";
         int type = Math.Max(4, files.Select(file => file.Type.Length).DefaultIfEmpty().Max());
 
-        // A Macintosh file has no address, and a second fork.
+        // A Macintosh file has no address, and a second fork, as some of GS/OS's have too.
         bool forks = volume.FileSystem is "MFS" or "HFS";
         output.WriteLine($"  {"type".PadRight(type)}  {unit,8}  {"bytes",9}  {(forks ? "resources" : "address"),9}  name");
         foreach (MediaFile file in files)
@@ -772,6 +778,11 @@ internal static class MediaCommand
             string locked = file.Locked ? "*" : " ";
             string problem = file.Problem is null ? "" : $"  ({file.Problem})";
             string hidden = file.Hidden ? "  (hidden)" : "";
+            if (!forks && file.ResourceLength is not null)
+            {
+                hidden = $"  (and a resource fork of {file.ResourceLength} bytes){hidden}";
+            }
+
             output.WriteLine($"{locked} {file.Type.PadRight(type)}  {file.Sectors,8}  {file.Length,9}  {second,9}  {Printable(file.Path)}{hidden}{problem}");
         }
 

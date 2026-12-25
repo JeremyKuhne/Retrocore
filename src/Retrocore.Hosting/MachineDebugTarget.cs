@@ -74,6 +74,10 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugTarget.CycleCount"/>
     public override ulong CycleCount => _stepper.CycleCount;
 
+    /// <inheritdoc cref="IDisplay.FramesPerSecond"/>
+    public override double FramesPerSecond =>
+        _machine.Video is { CyclesPerFrame: > 0 } video ? (double)ClockHertz / video.CyclesPerFrame : 0;
+
     /// <inheritdoc cref="IDebugProcessor.IsInstructionBoundary"/>
     public override bool IsInstructionBoundary => _stepper.IsInstructionBoundary;
 

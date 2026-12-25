@@ -44,6 +44,7 @@
   <Project Path="src/Retrocore.Machines.Coco/Retrocore.Machines.Coco.csproj" />
   <Project Path="src/Retrocore.Machines.Commodore/Retrocore.Machines.Commodore.csproj" />
   <Project Path="src/Retrocore.Machines.Coleco/Retrocore.Machines.Coleco.csproj" />
+  <Project Path="src/Retrocore.Machines.Msx/Retrocore.Machines.Msx.csproj" />
   <Project Path="src/Retrocore.Machines.Imsai/Retrocore.Machines.Imsai.csproj" />
   <Project Path="src/Retrocore.Machines.Kaypro/Retrocore.Machines.Kaypro.csproj" />
   <Project Path="src/Retrocore.Machines.Lisa/Retrocore.Machines.Lisa.csproj" />

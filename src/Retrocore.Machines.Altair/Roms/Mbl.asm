@@ -1,241 +1,415 @@
-;; ALTAIR MULTI-BOOT LOADER (MBL) PROM ($FE00-$FEFF)
+; retrocore: style=strict
+;; Altair Multi-Boot Loader (MBL), the PROM at $FE00-$FEFF.
 ;;
-;; MITS's MBL loads a MITS paper tape or cassette from any of the terminal boards, without the bootstrap an operator
-;; would otherwise key in: it skips the tape's leader and its checksum loader, and reads the load records that follow
-;; itself, which is why one loader serves every version of BASIC. The operator sets the sense switches A11-A8 to the
-;; device the tape is on, and, for BASIC 4.0 and later, A15-A12 to the terminal's, then starts at $FE00.
+;; MITS's MBL loads a MITS paper tape or cassette from any of the terminal boards, without the bootstrap that an
+;; operator would otherwise key in. The operator sets the sense switches A11 to A8 to the device the tape is on, which
+;; <TapeDevices> lists, then starts at $FE00. MBL doesn't read A15 to A12, but BASIC 4.0 and later does, for the board
+;; the terminal is on.
 ;;
-;; The loader first sets up the boards it might read from, then finds the top of RAM, puts its stack under it and builds
-;; a routine below the stack that reads a byte from the chosen device and adds it to a checksum in B: a status IN, an
-;; ANI and a JZ or JNZ back, then the data IN. DEVICE_TABLE gives each device's data port, the jump and the mask; the
-;; status port is the one below the data port.
+;; A tape is a leader of bytes that each give the length of the checksum loader after it, the checksum loader, then load
+;; records, each $3C, a byte count, a load address, that many bytes and a checksum of the address and the bytes, and an
+;; end record, $78 and the program's start address. The key-in bootstraps load the checksum loader, which loads the
+;; rest, and differ from one version to another. MBL skips it and reads the records itself, so it loads every version.
 ;;
-;; A tape is a leader of bytes that each give the length of the checksum loader after it, the checksum loader, then
-;; load records, each $3C, a byte count, a load address and that many bytes, then their checksum (which includes the
-;; address), and an end record, $78 and the program's start address, where the loader jumps.
+;; <LoadTape> sets up the boards that the tape might be on, finds the top of RAM, and builds a routine near it that
+;; reads a byte from the device, with the stack below. The routine has to be in RAM because an 8080's IN has its port in
+;; the instruction, and PROM can't be changed to suit the device.
 ;;
-;; On an error the loader stores a code at $0000 and HL at $0001 (for 'M' the address that failed, otherwise the
-;; reading routine's), lights INTE with EI, and sends the code to every terminal board forever: 'I' for a device
-;; number above 6, 'M' for RAM that did not keep a byte or ended off a page, 'O' for a load that would overwrite the
-;; reading routine, and 'C' for a checksum that did not match.
+;; On an error <DeviceError> stores a code at $0000 and HL after it, lights the front panel's INTE lamp by enabling
+;; interrupts, and sends the code to every terminal board forever: 'I' for a device number above 6, 'M' for RAM that did
+;; not keep a byte or that ended other than at a page's start, 'O' for a load that would overwrite the reading routine,
+;; and 'C' for a checksum that did not match. HL is the address that failed for 'M', and otherwise the reading
+;; routine's.
 ;;
-;; The labels follow Geoff Harrison's disassembly of a dump Grant Stockly provided.
+;; The old names are those of Geoff Harrison's disassembly (MBLGH), of a dump that Grant Stockly provided.
 ;;
-;; Maintained by hand. AltairDiskTests check that it assembles byte-identically to the PROM.
+;; Maintained by hand. It assembles byte-identically to the PROM, which AltairDiskTests checks.
 
 .cpu I8080
 
-SENSE_SWITCHES = $FF                ;; the front panel's sense switches: A11-A8 the device the tape is on
+; The front panel.
 
-; The terminal boards the loader sets up, and sends an error code to.
-SIO_DATA = $01                      ;; the 88-SIO's data port
-PIO_DATA = $05                      ;; the 88-PIO's data port
-SIO2_CONTROL = $10                  ;; the 88-2SIO's first port's control register
-SIO2_DATA = $11                     ;; the 88-2SIO's first port's data register
-PIO4_DATA_B0 = $23                  ;; the 88-4PIO's first port's section B data register
+;; The sense switches, A15 to A8.
+SenseSwitches = $FF
 
-; Tape record tokens.
-LOAD_RECORD = $3C                   ;; starts a load record
-END_RECORD = $78                    ;; starts the end record, with the program's start address
+;; The switches that say which device the tape is on, A11 to A8.
+SENSE_DEVICE = $0F
 
-DEVICES = 7                         ;; the devices DEVICE_TABLE has
+; The boards the tape might be on, and that an error code is sent to.
 
-; The instructions the reading routine is built from.
-OP_IN = $DB                         ;; IN port
-OP_ANI = $E6                        ;; ANI mask
-OP_PUSH_PSW = $F5                   ;; PUSH PSW
-OP_ADD_B = $80                      ;; ADD B
-OP_MOV_B_A = $47                    ;; MOV B,A
-OP_POP_PSW = $F1                    ;; POP PSW
-OP_RET = $C9                        ;; RET
+;; The 88-SIO's data.
+SioData = $01
 
-        .org $FE00
+;; The 88-PIO's data.
+PioData = $05
 
-;; Sets up the boards, finds the top of RAM, builds the reading routine for the device the sense switches name, then
-;; loads the tape and runs it.
-MBL:    di
+;; The data of the 88-ACR, the cassette interface.
+AcrData = $07
 
-        ; The 88-4PIO's ports ($20-$27) and the 88-2SIO's first port, whichever are there.
-        xra a
-        out $20
-        out $21
-        out $24
-        out $25
-        out $26
-        out $22
-        cma
-        out $23
-        out $27
-        mvi a,$0C
-        out $24
-        mvi a,$2C
-        out $20
-        out $22
-        out $26
-        mvi a,$03
-        out $27
-        out SIO2_CONTROL
-        mvi a,$11
-        out SIO2_CONTROL
+;; The 88-2SIO's first port's control register, an MC6850 ACIA's.
+Sio2Control = $10
 
-        ; The first byte from $0000 that does not keep its complement is the top of RAM, which must be a page's start.
-        lxi h,$FFFF
-SCAN_RAM:
-        inx h
-        mov a,m
-        mov b,a
-        cma
-        mov m,a
-        cmp m
-        mov m,b
-        jz SCAN_RAM
-        xra a
-        cmp l
-        jnz MEMORY_ERROR
+;; The 88-2SIO's first port's data.
+Sio2Data = $11
 
-        ; The stack 14 bytes under the top of RAM, and the reading routine 14 bytes under that.
-        lxi b,$FFF2
-        dad b
-        sphl
-        dad b
-        push h
+; The 88-4PIO's first two ports, each an MC6820 PIA with a section A and a section B. A section's data register says
+; which of its bits are outputs while bit 2 of its control register is 0.
 
-        ; The device's entry in DEVICE_TABLE.
-        in SENSE_SWITCHES
-        ani $0F
-        cpi DEVICES
-        jp DEVICE_ERROR
-        lxi h,DEVICE_TABLE
-        inr b
-        mov c,a
-        add a
-        add c
-        mov c,a
-        dad b
+;; Port 0's section A's control register, and its status when read.
+Pio4ControlA0 = $20
 
-        ; Builds the reading routine on the stack, from its end: IN status, ANI mask, JZ or JNZ back to the IN,
-        ; IN data, PUSH PSW, ADD B, MOV B,A, POP PSW, RET.
-        pop d
-        lxi b,(OP_RET << 8) | OP_POP_PSW
-        push b
-        lxi b,(OP_MOV_B_A << 8) | OP_ADD_B
-        push b
-        mvi b,OP_PUSH_PSW
-        mov c,m
-        mov a,c
-        push b
-        mvi b,OP_IN
-        mov c,d
-        push b
-        mov b,e
-        inx h
-        mov c,m
-        push b
-        inx h
-        mov b,m
-        mvi c,OP_ANI
-        push b
-        dcr a
-        mov b,a
-        mvi c,OP_IN
-        push b
-        xchg
+;; Port 0's section A's data, where a tape reader is.
+Pio4DataA0 = $21
 
-        mvi a,$04
-        out $27
+;; Port 0's section B's control register.
+Pio4ControlB0 = $22
 
-        ; The leader: its first byte, read after one thrown away, is the checksum loader's length.
-        call READ_BYTE
-        call READ_BYTE
-        mov c,a
-SKIP_LEADER:
-        call READ_BYTE
-        cmp c
-        jz SKIP_LEADER
+;; Port 0's section B's data, where a terminal's output goes.
+Pio4DataB0 = $23
 
-        ; The checksum loader, the rest of its bytes.
-        dcr c
-SKIP_LOADER:
-        call READ_BYTE
-        dcr c
-        jnz SKIP_LOADER
+;; Port 1's section A's control register, and its status when read.
+Pio4ControlA1 = $24
 
-        ; The records, until the end record.
-FIND_RECORD:
-        call READ_BYTE
-        cpi LOAD_RECORD
-        jz LOAD
-        cpi END_RECORD
-        jnz FIND_RECORD
-        call READ_BYTE
-        mov c,a
-        call READ_BYTE
-        mov l,c
-        mov h,a
+;; Port 1's section A's data, where the high-speed paper tape reader's bytes come.
+Pio4DataA1 = $25
 
-;; Reads a byte from the device, with the routine built under the stack; at the end of the tape, jumps to the program
-;; loaded.
+;; Port 1's section B's control register.
+Pio4ControlB1 = $26
+
+;; Port 1's section B's data. It probably takes commands to the high-speed paper tape reader, whose bytes come in the
+;; port's section A.
+Pio4DataB1 = $27
+
+;; Resets an MC6850.
+ACIA_RESET = %00000011
+
+;; Sets up an MC6850 for 8 bits, no parity and two stop bits, with its clock divided by 16.
+ACIA_8_BITS_CLOCK_16 = %00010001
+
+;; Sets up a section of an MC6820 to pulse its strobe line, C2, as its data is read (A) or written (B).
+PIA_STROBE = %00101100
+
+;; Sets up a section of an MC6820 with its line C2 as an input, which sets a status bit, and asks for an interrupt, as
+;; it falls.
+PIA_INPUT = %00001100
+
+; The tape.
+
+;; Starts a load record.
+LOAD_RECORD = $3C
+
+;; Starts the end record.
+END_RECORD = $78
+
+; The 8080's instructions that the reading routine is built from, or that wait in it.
+
+;; IN, before its port.
+OPCODE_IN = $DB
+
+;; ANI, before its mask.
+OPCODE_ANI = $E6
+
+;; JZ, before its address.
+OPCODE_JZ = $CA
+
+;; JNZ, before its address.
+OPCODE_JNZ = $C2
+
+;; PUSH PSW.
+OPCODE_PUSH_PSW = $F5
+
+;; ADD B.
+OPCODE_ADD_B = $80
+
+;; MOV B,A.
+OPCODE_MOV_B_A = $47
+
+;; POP PSW.
+OPCODE_POP_PSW = $F1
+
+;; RET.
+OPCODE_RET = $C9
+
+;; The bytes of the reading routine, and of the room left between it and the top of RAM, which nothing uses.
+READER_BYTES = 14
+
+;; An entry of <TapeDevices>.
+.struct TapeDevice
+    ;; The port of its data. Its status is at the port below.
+    DATA_PORT .byte
+    ;; The jump that goes on waiting, <OPCODE_JZ> where the status bit is 1 when a byte has come, or <OPCODE_JNZ> where
+    ;; it is 0.
+    WAIT_JUMP .byte
+    ;; The status bit.
+    READY_MASK .byte
+.endstruct
+
+;; Makes an entry of <TapeDevices>, a <TapeDevice>.
+;; Parameters:
+;;   dataPort = the port of its data
+;;   waitJump = the jump that goes on waiting
+;;   readyMask = the status bit
+.macro DefineDevice dataPort, waitJump, readyMask
+    .byte dataPort, waitJump, readyMask
+.endmacro
+
+.org $FE00
+
+;; Sets up the boards, finds the top of RAM, builds the reading routine for the device that the sense switches say, then
+;; loads the tape and runs the program.
+;;
+;; The routine is built by pushing it, so its last bytes go first. It adds each byte to a checksum in B:
+;;
+;;     Wait:
+;;         in status
+;;         ani mask
+;;         jz Wait         ; or jnz
+;;         in data
+;;         push psw
+;;         add b
+;;         mov b,a
+;;         pop psw
+;;         ret
+.proc LoadTape
+    di                              ; the INTE lamp off: no error yet
+
+    ; The 88-4PIO's sections A as inputs and B as outputs, whether or not it is there.
+    xra a
+    out Pio4ControlA0
+    out Pio4DataA0
+    out Pio4ControlA1
+    out Pio4DataA1
+    out Pio4ControlB1
+    out Pio4ControlB0
+    cma
+    out Pio4DataB0
+    out Pio4DataB1
+    mvi a,PIA_INPUT
+    out Pio4ControlA1
+    mvi a,PIA_STROBE
+    out Pio4ControlA0
+    out Pio4ControlB0
+    out Pio4ControlB1
+
+    ; The 88-2SIO. Its reset also goes to the high-speed reader's port.
+    mvi a,ACIA_RESET
+    out Pio4DataB1
+    out Sio2Control
+    mvi a,ACIA_8_BITS_CLOCK_16
+    out Sio2Control
+
+    lxi h,$FFFF
+
+    ;; Looks for the top of RAM: the first byte, from $0000, that doesn't keep its complement.
+    ;; Also: SCANRAM (MBLGH)
+    ScanRam:
+    inx h
+    mov a,m
+    mov b,a
+    cma
+    mov m,a
+    cmp m
+    mov m,b
+    jz ScanRam
+
+    ; It must be a page's start.
+    xra a
+    cmp l
+    jnz LoadRecord::CheckStored
+
+    ; The stack starts where the reading routine will end, so that pushing the routine puts it there and the calls'
+    ; return addresses go below it. HL is where the routine will start.
+    lxi b,$10000 - READER_BYTES
+    dad b
+    sphl
+    dad b
+    push h
+
+    ; The device's entry in TapeDevices.
+    in SenseSwitches
+    ani SENSE_DEVICE
+    cpi TAPE_DEVICES
+    jp DeviceError
+    lxi h,TapeDevices
+    inr b                           ; from $FF to 0
+    mov c,a
+    .assert .sizeof(TapeDevice) = 3, "A device's number is multiplied by 3."
+    add a
+    add c
+    mov c,a
+    dad b
+
+    ; The reading routine, from its end. DE is its start, for the jump.
+    pop d
+    lxi b,(OPCODE_RET << 8) | OPCODE_POP_PSW
+    push b
+    lxi b,(OPCODE_MOV_B_A << 8) | OPCODE_ADD_B
+    push b
+    mvi b,OPCODE_PUSH_PSW
+    mov c,m                         ; TapeDevice::DATA_PORT
+    mov a,c
+    push b
+    mvi b,OPCODE_IN
+    mov c,d
+    push b
+    mov b,e
+    inx h
+    mov c,m                         ; TapeDevice::WAIT_JUMP
+    push b
+    inx h
+    mov b,m                         ; TapeDevice::READY_MASK
+    mvi c,OPCODE_ANI
+    push b
+    dcr a                           ; the status port
+    mov b,a
+    mvi c,OPCODE_IN
+    push b
+    xchg
+
+    ; What this does isn't known, to the disassembly either. As the last byte sent before the tape is read, and to the
+    ; port the high-speed paper tape reader is on, it may start the reader.
+    mvi a,$04
+    out Pio4DataB1
+
+    ; The leader. Its first byte, after one thrown away, is the checksum loader's length.
+    call ReadByte
+    call ReadByte
+    mov c,a
+
+    ;; Skips the rest of the leader, to the first byte that differs, which is the checksum loader's first.
+    ;; Also: LEADINSKIP (MBLGH)
+    SkipLeader:
+    call ReadByte
+    cmp c
+    jz SkipLeader
+
+    dcr c
+
+    ;; Skips the rest of the checksum loader.
+    ;; Also: STAGE2SKIP (MBLGH)
+    SkipLoader:
+    call ReadByte
+    dcr c
+    jnz SkipLoader
+
+    ;; Looks for the next record. What comes between records is skipped.
+    ;; Also: FINDTOKEN (MBLGH)
+    FindRecord:
+    call ReadByte
+    cpi LOAD_RECORD
+    jz LoadRecord
+    cpi END_RECORD
+    jnz FindRecord
+
+    ;; Reads the program's start address into HL, for <ReadByte> to jump to.
+    ;; Also: EOF (MBLGH)
+    EndOfTape:
+    call ReadByte
+    mov c,a
+    call ReadByte
+    mov l,c
+    mov h,a
+    ; Falls into ReadByte.
+.endproc
+
+;; Reads a byte from the tape, by jumping to the routine that <LoadTape> built. At the end of the tape, where HL is the
+;; program's start address, this runs the program.
 ;; In: HL = the reading routine, B = the checksum so far
 ;; Out: A = the byte, B = the checksum with it added
-;; Uses: A, B
 ;; Keeps: C, D, E, H, L
-READ_BYTE:
-        pchl
+;; Also: LINK (MBLGH)
+.proc ReadByte
+    pchl
+.endproc
 
-        ; A load record: its byte count, its load address in DE, then its bytes.
-LOAD:   call READ_BYTE
-        mov c,a
-        mvi b,0
-        call READ_BYTE
-        mov e,a
-        call READ_BYTE
-        mov d,a
-LOAD_1: mov a,d
-        cmp h
-        mvi a,'O'
-        jz ERROR
-        call READ_BYTE
-        xchg
-        mov m,a
-        cmp m
-MEMORY_ERROR:
-        mvi a,'M'
-        jnz ERROR
-        inx h
-        xchg
-        dcr c
-        jnz LOAD_1
+;; Reads a load record after its first byte, and goes back to <LoadTape::FindRecord> for the next.
+;; In: HL = the reading routine
+;; Entry:
+;;   CheckStored = where zero is clear, gives up with 'M', for the address in HL
+;; Also: LOADRECORD (MBLGH)
+.proc LoadRecord
+    ; The count, then the address, in DE. The checksum starts after the count.
+    call ReadByte
+    mov c,a
+    mvi b,0
+    call ReadByte
+    mov e,a
+    call ReadByte
+    mov d,a
 
-        ; The record's checksum.
-        mov c,b
-        call READ_BYTE
-        cmp c
-        jz FIND_RECORD
-        mvi a,'C'
-        .byte $01                   ; LXI B over the next instruction
-DEVICE_ERROR:
-        mvi a,'I'
+    ;; Loads the next byte, unless it would go in the reading routine's page.
+    ;; Also: LOADREC2 (MBLGH)
+    NextByte:
+    mov a,d
+    cmp h
+    mvi a,'O'
+    jz DeviceError::GiveUp
+    call ReadByte
+    xchg
+    mov m,a
+    cmp m
 
-;; Gives up: stores the code at $0000 and HL at $0001, lights INTE and sends the code to every terminal board, forever.
-;; In: A = the code, HL = the address involved
-ERROR:  sta $0000
-        shld $0001
-        ei
-ERROR_1:
-        out SIO_DATA
-        out SIO2_DATA
-        out PIO_DATA
-        out PIO4_DATA_B0
-        jmp ERROR_1
+    ;; Gives up if memory did not keep the byte.
+    ;; Also: MERROR (MBLGH)
+    CheckStored:
+    mvi a,'M'
+    jnz DeviceError::GiveUp
+    inx h
+    xchg
+    dcr c
+    jnz NextByte
 
-;; Each device's data port, the jump that waits for a byte (JZ or JNZ) and the status mask, by its sense switch number.
-DEVICE_TABLE:
-        .byte SIO2_DATA, $CA, $01   ; 0: the 88-2SIO, two stop bits
-        .byte SIO2_DATA, $CA, $01   ; 1: the 88-2SIO, one stop bit
-        .byte SIO_DATA, $C2, $01    ; 2: the 88-SIO
-        .byte $07, $C2, $01         ; 3: the 88-ACR
-        .byte $21, $CA, $80         ; 4: the 88-4PIO
-        .byte PIO_DATA, $CA, $02    ; 5: the 88-PIO
-        .byte $25, $CA, $40         ; 6: the high-speed paper tape reader
+    ; The record's checksum, against the one before it was added.
+    mov c,b
+    call ReadByte
+    cmp c
+    jz LoadTape::FindRecord
+    mvi a,'C'
+    .assert * + 1 = DeviceError, "The LXI B must skip DeviceError's first instruction."
+    .byte $01                       ; LXI B, over the next instruction
+    ; Falls into DeviceError, after its first instruction.
+.endproc
 
-        .assert * = $FF00, "The PROM is 256 bytes."
+;; Gives up on a device number that <TapeDevices> doesn't have: stores 'I' at $0000 and HL after it, lights the INTE
+;; lamp and sends the code to every terminal board, forever.
+;; In: HL = the address to store
+;; Entry:
+;;   GiveUp = does so with the code in A
+;; Also: IERROR (MBLGH)
+.proc DeviceError
+    mvi a,'I'
+
+    ;; Stores the code in A, and HL.
+    ;; Also: ERREXIT (MBLGH)
+    GiveUp:
+    sta $0000
+    shld $0001
+    ei                              ; the INTE lamp on
+
+    ;; Sends the code.
+    ;; Also: FOREVER (MBLGH)
+    SendForever:
+    out SioData
+    out Sio2Data
+    out PioData
+    out Pio4DataB0
+    jmp SendForever
+.endproc
+
+;; The devices a tape can be on, by the number in the sense switches: each a <TapeDevice>.
+;;
+;; Numbers 0 and 1 are the same here, as <LoadTape> sets the 88-2SIO for two stop bits either way.
+;; Also: TABLE1 (MBLGH)
+TapeDevices:
+    DefineDevice Sio2Data, OPCODE_JZ, $01       ; 0: the 88-2SIO, for a terminal with two stop bits
+    DefineDevice Sio2Data, OPCODE_JZ, $01       ; 1: the 88-2SIO, for one with one stop bit
+    DefineDevice SioData, OPCODE_JNZ, $01       ; 2: the 88-SIO
+    DefineDevice AcrData, OPCODE_JNZ, $01       ; 3: the 88-ACR
+    DefineDevice Pio4DataA0, OPCODE_JZ, $80     ; 4: the 88-4PIO
+    DefineDevice PioData, OPCODE_JZ, $02        ; 5: the 88-PIO
+    DefineDevice Pio4DataA1, OPCODE_JZ, $40     ; 6: the high-speed paper tape reader
+
+;; The number of <TapeDevices>.
+TAPE_DEVICES = (* - TapeDevices) / .sizeof(TapeDevice)
+
+.assert * = $FF00, "The PROM is 256 bytes."

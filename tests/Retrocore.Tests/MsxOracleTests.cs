@@ -1,0 +1,82 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Msx;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The MSX against MAME's <c>svi728</c>, a PAL machine there: the BIOS run from power-on, instruction by instruction
+///  with each one's T-state count and registers, and the screens that it and cartridges come to.
+/// </summary>
+[TestClass]
+public class MsxOracleTests
+{
+    /// <summary>
+    ///  The BIOS runs as MAME runs it for its first 1.6 seconds: its search for RAM and for cartridges, its tables,
+    ///  the start of BASIC and the frame interrupts from then on.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's screen runs at the video display processor's clock halved in whole hertz, 5,369,317 Hz for 5,369,317.5,
+    ///   so its frames drift later against the Z80's clock, about a clock of the processor's crystal a second. After 82
+    ///   frames it takes an interrupt an instruction later than here; 1.6 seconds end before that.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    public void BiosMatchesMame()
+    {
+        MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
+        ColecoMameTraces.SkipWithoutMame();
+        List<ColecoTraceRow> expected = MsxMameTraces.Trace(1.6);
+        expected.Count(row => row.PC == 0x0038).Should().BeGreaterThan(20, "the frame interrupt runs");
+        ColecoMameTraces.ShouldMatch(expected, MsxMameTraces.Trace(MsxMameTraces.MameStart(roms), expected.Count));
+    }
+
+    /// <summary>
+    ///  The screen after 7.9 seconds is MAME's, dot for dot: BASIC's prompt with no cartridge, else the game's.
+    ///  At 8 seconds the Antarctic starts to scroll, a dot a frame, and the frames' clocks have drifted apart.
+    /// </summary>
+    /// <param name="name">The game's name in MAME's list, or empty for none.</param>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("antarct")]
+    [DataRow("goonies")]
+    [DataRow("doordoor")]
+    [DataRow("kingval")]
+    [DataRow("yiear")]
+    [DataRow("pacman")]
+    public void ScreenMatchesMame(string name)
+    {
+        MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
+        byte[]? cartridge = name.Length == 0 ? null : MsxMameTraces.LoadMediaOrSkip("msx1_cart", name);
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = MsxMameTraces.Screen(7.9, cartridge);
+        MsxMachine machine = MsxMameTraces.MameStart(roms);
+        if (cartridge is not null) { machine.Bus.Cartridge = new(cartridge); }
+        machine.Run((ulong)(7.9 * MsxTiming.ClockHertz));
+
+        // MAME's picture has the CAPS LOCK light beside the screen, on the left.
+        Tms9918 video = machine.Bus.Video;
+        int left = expected.Width - video.Width;
+        byte[] pixels = new byte[video.Width * video.Height * 4];
+        video.Render(pixels, scanned: true);
+        int differences = 0;
+        HashSet<int> colours = [];
+        for (int y = 0; y < video.Height; y++)
+        {
+            for (int x = 0; x < video.Width; x++)
+            {
+                int offset = ((y * video.Width) + x) * 4;
+                int colour = (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
+                colours.Add(colour);
+                if (colour != expected[left + x, y]) { differences++; }
+            }
+        }
+
+        differences.Should().Be(0);
+        colours.Count.Should().BeGreaterThan(1, "something shows");
+    }
+}

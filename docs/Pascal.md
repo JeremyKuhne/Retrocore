@@ -201,7 +201,7 @@ size of another processor's. The commands that read an Apple Pascal code file, s
 refuse one of IV.0. A file on a TI disk whose dictionary or segments don't make sense, as in a damaged dump, is
 refused too.
 
-The libraries behind them are `PSystemVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
+The libraries behind them are `PascalVolume` and `PSystemCodeFile` in `Retrocore.Media`, and `PSystemDisassembler` in
 `Retrocore.Pascal`, from the p-System's Internal Architecture guide.
 
 ### The libraries
@@ -653,7 +653,7 @@ They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple 
 ## What is not done yet
 
 - **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
-  command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
+  command that puts a file on a Pascal volume; [`media put`](DiskImages.md) has.
 - **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is
   the program's own (`LDE`, `LAE`, `STE`), but for a unit inferred from its calls; a jump whose target is not where a
   statement starts, as LIBRARY's and the Linker's code has; and a condition's jump that leaves its statement, as

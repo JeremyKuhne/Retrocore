@@ -500,6 +500,7 @@ public class MediaCommandTests
         Run(0, "info", start).Should().Contain("DOS 3.3").And.NotContain("BLANK");
 
         Run(0, "new").Should().Contain("dos33 ").And.Contain(".po .dsk .do .2mg .woz .hdv, 140K to 32767K, a name, --system");
+        Run(0, "new").Should().Contain("cpm-altair-minidisk  CP/M (Altair Minidisk)  ");
         Run(1, "new", Path.Join(_folder, "a.dsk"), "msdos").Should().Contain("'msdos' is no kind of disk");
         Run(1, "new", Path.Join(_folder, "a.dsk"), "dos33", "--system", start).Should().Contain("no system to copy");
         Run(1, "new", Path.Join(_folder, "a.dmk"), "dos33").Should().Contain("not '.dmk'");

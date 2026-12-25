@@ -51,4 +51,7 @@ internal sealed class TargetDisplay(DebugTargetBase target) : IDisplay
 
     /// <inheritdoc/>
     public int BeamLines => target.BeamLines;
+
+    /// <inheritdoc/>
+    public double FramesPerSecond => target.FramesPerSecond;
 }

@@ -6,6 +6,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -88,6 +89,46 @@ public class AdamDiskTests
         {
             File.Delete(image);
         }
+    }
+
+    /// <summary>
+    ///  A new disk with the CP/M disk's system and a file starts CP/M, which lists the file and shows its text.
+    /// </summary>
+    [TestMethod]
+    public void CpmStartsFromANewDisk()
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true, disk: true);
+        string path = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
+        try
+        {
+            IMediaVolume system = MediaRecognizer.Read(File.ReadAllBytes(path), ".dsk")[0].Volumes[0];
+            byte[] image = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "cpm-adam"), ".dsk", system: system);
+            image = ((IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0]).Write("BIG.BIN", new byte[40_000]);
+            image = ((IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0]).Write("HELLO.TXT", "FROM OUTSIDE\r\n"u8);
+
+            AdamMachine machine = new(roms);
+            AdamDiskController drive = machine.Bus.Disk ?? throw new InvalidOperationException("No drive.");
+            drive.Insert(AdamDiskFormat.Read(image));
+            RunUntil(machine, "A0>");
+            foreach (char key in "DIR\rTYPE HELLO.TXT\r") { machine.Bus.Typing.Type(key).Should().BeTrue(); }
+            RunUntil(machine, "FROM OUTSIDE");
+            string.Join('\n', Lines(machine.Bus.Video)).Should().Contain("BIG     .BIN  40k");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static void RunUntil(AdamMachine machine, string line)
+    {
+        for (int second = 0; second < 30; second++)
+        {
+            machine.Run((ulong)ColecoTiming.ClockHertz);
+            if (Lines(machine.Bus.Video).Contains(line)) { return; }
+        }
+
+        Assert.Fail($"No {line}:\n" + string.Join('\n', Lines(machine.Bus.Video)));
     }
 
     // The screen's lines that aren't blank, trimmed, from the name table; codes that aren't printable ASCII show as

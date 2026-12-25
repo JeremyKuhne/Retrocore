@@ -186,7 +186,7 @@ public static class DiskIIImage
         int length = block[6];
         int blocks = BinaryPrimitives.ReadUInt16LittleEndian(block[14..]);
         if (BinaryPrimitives.ReadUInt16LittleEndian(block) != 0
-            || BinaryPrimitives.ReadUInt16LittleEndian(block[2..]) != 6
+            || BinaryPrimitives.ReadUInt16LittleEndian(block[2..]) is not (6 or 10)
             || length is < 1 or > 7
             || blocks != image.Length / 512)
         {

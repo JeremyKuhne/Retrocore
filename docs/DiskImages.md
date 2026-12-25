@@ -104,6 +104,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | DragonDOS | VDK, JVC (`.dsk`), DMK, IMD |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
+| Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD |
+| Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Acorn ADFS, 160K, 320K and 640K | ADF, ADL, DMK, IMD; a hard disk's sectors |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
@@ -165,7 +167,10 @@ not given to a new file.
   in the copies that `get` makes; and else it is `SEQ` when all of it is text, or `PRG`. A program's address is the
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
-  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files.
+  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files. A 1581's partition is a
+  file of type `CBM` on the disk that it is in, with all of its sectors: it is renamed, locked, deleted and copied to
+  the computer, but not replaced or copied to another Commodore disk. One that was formatted with a directory is a
+  volume too, whose files change as the disk's do. Making a partition is left to the drive.
 - On an Acorn DFS disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a
   period before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its
   extension first. There are no types. The address and the execution address, which is the same unless something says
@@ -374,7 +379,7 @@ a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the ext
 
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
-and one that a D64's or D71's error codes mark damaged is good again.
+and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
 ATX, Teledisk, STX, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read.
 
@@ -408,6 +413,9 @@ format. `media new` alone lists the kinds:
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
 | `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
 | `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
+| `commodore-1581` | Commodore 1581, 3.5-inch | D81, DMK, IMD | 16 characters | |
+| `commodore-8050` | Commodore 8050 | D80 | 16 characters | |
+| `commodore-8250` | Commodore 8250 or SFD-1001, both sides | D82 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
 | `adfs`, `adfs-320`, `adfs-160` | Acorn ADFS: 80 tracks on two sides, 80 on one, or 40 on one | ADL, or ADF for one side; DMK, IMD | 19 characters | |
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
@@ -511,7 +519,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and [flux](#flux-captures) |
 | Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from [flux](#flux-captures) |
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from [flux](#flux-captures) |
-| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
+| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK and IMD for the 1581's |
 | Atari 8-bit | ATR, XFD; from ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD; from STX and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
@@ -532,8 +540,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's,
-  an Acorn ADFS's and a TI-99/4A's hard disks have no other format here.
+- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, an Atari ST's, an Acorn
+  ADFS's and a TI-99/4A's hard disks, and the disks of Commodore's 8050 and 8250 have no other format here.
 
 ### Apple NIB images
 
@@ -850,6 +858,8 @@ only first   NOTES  T, 600 bytes.
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
+| Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, [flux](#flux-captures); a hard disk's sectors, whatever their extension; CHD, which is only read |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
@@ -873,6 +883,10 @@ The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `T
 sectors and granules NEWDOS/80's `PDRIVE` gave them. Those with two sides, with sectors numbered from 1, or whose first
 track has another density than the rest do not read. A disk of another system whose directory has LDOS's form lists as
 `TRS-80 DOS`, without its free space, and is only read.
+
+A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose directory is damaged is read as sectors
+only under its own extension. In a DMK or IMD of a 1581's disk the two sides are the drive mechanism's, which the 1581
+numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
 
 An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
 disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
@@ -965,7 +979,7 @@ systems:
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
-| Commodore DOS 1 and 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
+| Commodore | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |

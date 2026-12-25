@@ -88,7 +88,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Acorn ADFS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, MyDOS, OS-9, Acorn ADFS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
 
 [Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
@@ -100,8 +100,10 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
+| TRSDOS 1.2 and 2.0 of the Model II | IMD, DMK |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | DragonDOS | VDK, JVC (`.dsk`), DMK, IMD |
+| OS-9 of the Color Computer and Dragon, with directories | JVC (`.dsk`, `.os9`), VDK, DMK, IMD; a hard disk's sectors |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD |
@@ -123,11 +125,10 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, or a WOZ whose tracks
-are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB or NBZ is only read,
-so convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks
-stay as they were read, and a D64's error codes are kept. On a TRS-80,
-RS-DOS, DragonDOS or Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is
-not given to a new file.
+are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB or NBZ is only read, so
+convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
+as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9 or Commodore disk a sector
+that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
 
 - `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
   name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
@@ -151,7 +152,12 @@ not given to a new file.
 - On a disk of the TRS-80's systems a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
   password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
   own files are not changed. A new file has no date, as the systems' dates end before today's, and one that is replaced
-  keeps its date only on TRSDOS 1.3, which has the month that a file was made. TRSDOS 2 and NEWDOS/80 have no dates.
+  keeps its date only on TRSDOS 1.3, which has the month that a file was made, and on the Model II's TRSDOS. The Model
+  I's TRSDOS 2 and NEWDOS/80 have no dates.
+- On a Model II's disk a new file has records of one byte, so that it ends where its bytes do, unless it fills whole
+  sectors and is not text: BASIC takes those for its own programs. A machine-language program, in the form that TRSDOS's
+  `DUMP` writes, is marked as one, which TRSDOS needs to run it, and its last sector is filled out with zeros. A file
+  with records of variable length has the byte before each that says how long it is.
 - On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
   it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
   all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
@@ -162,6 +168,11 @@ not given to a new file.
   and any other file is data. A locked file is one that `PROTECT ON` protects. Only the directory's first 128 entries
   are used, as DragonDOS [goes wrong](Dragon.md#sources) past them, and the sectors that its own `KILL` cannot free are
   used last. A file in more than four pieces takes more than one entry.
+- On an OS-9 disk a name is up to 29 letters, digits, periods and underscores, a letter first, and small letters stay
+  so. There are no types or addresses: a module, such as a program, says that it is one in its first bytes, and a new
+  one gets the attributes that let it run. A locked file is one that its owner may not write. The file that the disk
+  starts from, `OS9Boot`, is replaced only where it goes in one piece, and the disk's first sector then says where. A
+  new or replaced file has the computer's date and time.
 - On a Commodore disk a name is up to 16 of the characters from a space to `_`, but none of `, : * ? = "`, and no `@` at
   its start. A shifted character, as many names have, shows as the one here with its code, and can be typed so. `--type`
   is `PRG`, `SEQ` or `USR`. Without it a new file has the type of its extension, which is then not part of its name, as
@@ -244,14 +255,15 @@ not given to a new file.
   file has the computer's date and time, in Greenwich's. A Trident pack's files are the same, but the Alto does not start
   from one. A T-300's has up to three file systems, which are volumes named by the numbers that Xerox's `TFU` gives them,
   from 0.
-- On an Atari ST's disk a name is up to 8 characters and 3 more after a period, its letters in capitals. There are no types or
-  addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has a fixed
-  number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that
-  has sectors the disk lacks, is not changed.
+- On an Atari ST's disk a name is up to 8 characters and 3 more after a period, its letters in capitals. There are no
+  types or addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root directory has
+  a fixed number of entries, 112 on a floppy disk. A volume whose two file allocation tables differ, or that has sectors
+  the disk lacks, is not changed.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on a
-  TRS-80, RS-DOS, DragonDOS or Acorn disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
-  change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
-  alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
+  TRS-80, RS-DOS, DragonDOS, OS-9 or Acorn disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops
+  every change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose
+  directory alone says what is free, a sector that a file uses is never given to another, though the disk says that it
+  is free.
 
 ### Tapes
 
@@ -430,8 +442,10 @@ format. `media new` alone lists the kinds:
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
 | `ldos-360`, `trsdos6-360`, `lsdos-360` | The same with two sides | DMK, JV3, IMD | 8 characters | |
 | `ldos-720`, `trsdos6-720`, `lsdos-720` | The same with two sides of 80 tracks | DMK, JV3, IMD | 8 characters | |
+| `trsdos-model2`, `trsdos-model2-12` | TRSDOS 2.0 or 1.2 of the Model II, 8-inch | IMD, DMK | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `dragondos`, `dragondos-360`, `dragondos-720` | DragonDOS: 40 tracks on one side, or on two, or 80 on two | VDK, DSK, DMK | | |
+| `os9`, `os9-180`, `os9-360`, `os9-720` | OS-9: 35 tracks on one side, 40 on one or two, or 80 on two | DSK, VDK, DMK | Up to 32 letters and digits | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
 | `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
 | `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
@@ -468,12 +482,12 @@ format. `media new` alone lists the kinds:
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
   of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
-  and `DUP.SYS`. Retrocore has no system of its own to give. LDOS, TRSDOS 6 and LS-DOS disks that start their machine
-  are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
-  controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk
-  controller have their own, and an Alto's operating system is installed for its own pack, so another that starts is a
-  copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
-  refused.
+  and `DUP.SYS`. Retrocore has no system of its own to give. The TRS-80's disks that start their machine are made with
+  the system's own `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS
+  in the Dragon's controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a
+  TI-99/4A's disk controller have their own, and an Alto's operating system is installed for its own pack, so another
+  that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or
+  A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -697,10 +711,10 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
-  changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk meanwhile, Save asks
-  before it replaces that, and then offers to put the machine's back. A disk with changes that are not in the drive yet
-  stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is saved once it is put
-  back.
+  changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk
+  meanwhile, Save asks before it replaces that, and then offers to put the machine's back. A disk with changes that are
+  not in the drive yet stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is
+  saved once it is put back.
   - A program that has a file open, or a system that keeps the directory in memory, can write old data over the change,
     so leave it to a moment when the machine does nothing with the disk.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
@@ -752,8 +766,8 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
   marks fill its last record, and a warning says when whole records after that one are left out.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
-  out of order; the programs of TRSDOS 6's BASIC; and Pascal's text with bytes that its Editor does not write. With
-  **Hex** or **Code** chosen over the preview, F4 opens any file so.
+  out of order; the programs of TRSDOS 6's BASIC and the Model II's; and Pascal's text with bytes that its Editor does
+  not write. With **Hex** or **Code** chosen over the preview, F4 opens any file so.
 - Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
   CP/M's own, are not edited; the preview shows their bytes.
 
@@ -820,10 +834,10 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, DragonDOS, Acorn ADFS, Portable
-  Disk Drive and Macintosh disks and the TRS-80's systems, so that no new file is written over them. MFS has where a
-  file goes on in the same table, so there this is only for a file's last block: one that is lost before that doesn't
-  read.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, DragonDOS, OS-9, Acorn ADFS,
+  Portable Disk Drive and Macintosh disks and the TRS-80's systems, so that no new file is written over them. MFS has
+  where a file goes on in the same table, so there this is only for a file's last block: one that is lost before that
+  doesn't read.
 - **Mark what no file has as free**, on those, RS-DOS and DragonDOS. It is not offered while anything else is wrong, or
   while a DOS, ProDOS, SOS, Commodore, Atari, Portable Disk Drive or Macintosh file's sectors are not just as many as
   the directory counts for it, as what a file lost can be there. For the same reason, look at the files that another
@@ -859,6 +873,9 @@ What deleting leaves differs, so this works on:
 - **Atari disks**, but for DOS 1's.
 - **DragonDOS disks.** A file in four pieces or more can have a doubt, as the disk no longer says
   where it went on.
+- **OS-9 disks**, but for directories. The first letter of the name is lost, so the file comes back with an `X` there,
+  or with the name you give. OS-9's own `del` clears how long the file was and where, so a file that it deleted does not
+  come back, and one that Retrocore deleted does.
 - **Adam disks and Data Packs**, and **TI-99/4A disks.** A file comes back whole, with its type and lock.
 - **CP/M.** The file comes back as user 0's, as CP/M does not keep whose it was. Of deleted files with the same name,
   only those of one directory entry are listed, unless what is left makes up just one file.
@@ -873,12 +890,12 @@ What deleting leaves differs, so this works on:
   This is all that an MFS disk keeps, and a raw image of one has nothing to go by.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
-list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal, Acorn's DFS and ADFS and the
-Portable Disk Drive close up their directories. An empty file is not listed. A file can also have a doubt, which is
-shown with it: another deleted file had some of the same sectors, so one was written over the other; a CP/M file may
-have gone on past what is left, or its entries may be from two files with its name; or a file's list of blocks on a
-large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not.
-Look at such a file before you rely on it.
+list of a deleted file's granules, TRSDOS 1.3 and the Model II's clear its whole entry, and Apple Pascal, Acorn's DFS
+and ADFS and the Portable Disk Drive close up their directories. An empty file is not listed. A file can also have a
+doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over the other; a
+CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a file's list of
+blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS
+does not. Look at such a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -925,8 +942,10 @@ only first   NOTES  T, 600 bytes.
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| TRSDOS 1.2 and 2.0 of the Model II, one side of 77 tracks | IMD, DMK, Teledisk, [flux](#flux-captures) |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
+| OS-9 of the Color Computer and Dragon, with directories | JVC (DSK, OS9), VDK, DMK, IMD, Teledisk, [flux](#flux-captures); a hard disk's sectors |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71; NIB and NBZ, which are only read |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD, Teledisk, [flux](#flux-captures) |
@@ -954,10 +973,19 @@ only first   NOTES  T, 600 bytes.
 | [Tapes](#tapes) of the Apple-1 | WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
+An OS-9 disk's first sector says its size, sides and tracks, so an image needs no header for them. Its files are those
+of OS-9's Random Block File Manager for the 6809, on the 18-sector disks of the Color Computer and the Dragon 64, and in
+images that are a hard disk's sectors alone. Names that other programs gave with other characters show them, or `?` for
+those that are not characters. Directories more than 32 deep are not followed.
+
 The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `TRSDOS 2 or NEWDOS/80`, whatever tracks,
 sectors and granules NEWDOS/80's `PDRIVE` gave them. Those with two sides, with sectors numbered from 1, or whose first
 track has another density than the rest do not read. A disk of another system whose directory has LDOS's form lists as
 `TRS-80 DOS`, without its free space, and is only read.
+
+The Model II's list as `TRSDOS 1.2 (Model II)` and `TRSDOS 2.0 (Model II)`. TRSDOS 2.0 keeps a copy of the directory on
+another track, and Retrocore writes both. The disks of TRSDOS-II, which have two sides and a directory of another
+form, do not read.
 
 A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose directory is damaged is read as sectors
 only under its own extension. In a DMK or IMD of a 1581's disk the two sides are the drive mechanism's, which the 1581
@@ -1051,8 +1079,9 @@ systems:
 | Apple Pascal | The Editor's pages, in a `.TEXT` file | Text |
 | RS-DOS | ASCII | Color BASIC |
 | DragonDOS | ASCII, with a carriage return after each line | Dragon BASIC |
+| OS-9 | ASCII, with a carriage return after each line | Text, as BASIC09 takes its programs |
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
-| TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
+| TRSDOS 6, LS-DOS 6, the Model II's TRSDOS | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
@@ -1074,8 +1103,8 @@ systems:
   in capitals.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS, the Alto, the Atari ST, the Macintosh and for CP/M, where CBASIC's source files are
-  such.
+  dialect, for TRSDOS 6, LS-DOS, the Model II's TRSDOS, the Alto, the Atari ST, the Macintosh and for CP/M, where
+  CBASIC's source files are such.
 - Text of an Atari's in inverse video comes out as plain text, with a warning. Text there with ASCII's line ends, as
   other computers write it, is taken for ASCII. In the editor a character that has no other form here, such as one in
   inverse video, is `\xC1` or the like, and stays as it was. A program with statements that Atari BASIC does not have,
@@ -1089,8 +1118,8 @@ systems:
   the file is made for longer ones. Spaces at the end of a `DIS/FIX` file's lines fill its records, and are left out.
 - A Macintosh's text file can have a resource fork, as one with styles does. Text to read here leaves that out, with a
   warning. Between two Macintosh volumes files keep both forks.
-- TRSDOS 6, LS-DOS, Pascal, the Alto, the Atari ST and the Macintosh have no BASIC that Retrocore checks other listings
-  against.
+- TRSDOS 6, LS-DOS, the Model II's TRSDOS, Pascal, the Alto, the Atari ST and the Macintosh have no BASIC that Retrocore
+  checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

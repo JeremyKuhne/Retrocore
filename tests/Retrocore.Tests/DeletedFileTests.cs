@@ -46,15 +46,19 @@ public sealed class DeletedFileTests
             IRecoverableVolume after = Recoverable(before.Delete(gone), extension);
             DeletedFile file = after.Deleted().Should().ContainSingle(kind.Id).Subject;
             MediaFile listed = before.List().Single(other => other.Path == gone);
-            (file.Path, file.Name, file.Type).Should().Be((gone, gone, listed.Type));
+
+            // OS-9 takes away the first letter of the name.
+            bool hasName = !kind.Id.StartsWith("os9", StringComparison.Ordinal);
+            string path = hasName ? gone : $"?{gone[1..]}";
+            (file.Path, file.Name, file.Type).Should().Be((path, hasName ? gone : $"X{gone[1..]}", listed.Type));
 
             // A CP/M file this long has several entries, and a Commodore's type is lost.
             bool hasDoubt = kind.Id.StartsWith("commodore", StringComparison.Ordinal) || kind.Id.StartsWith("cpm", StringComparison.Ordinal);
-            (file.Doubt is not null).Should().Be(hasDoubt, kind.Id);
+            (file.Doubt is not null).Should().Be(hasDoubt || !hasName, kind.Id);
             (file.Length ?? listed.Length).Should().Be(listed.Length);
             file.Sectors.Should().Be(before.Map().Sectors.Count(use => use.Files.Contains(gone)));
 
-            IRecoverableVolume back = Recoverable(after.Recover(file), extension);
+            IRecoverableVolume back = Recoverable(after.Recover(file, hasName ? null : gone), extension);
             back.Read(gone).Should().Equal(before.Read(gone), kind.Id);
             VolumeCheck.Check(back).Should().BeEmpty(kind.Id);
             back.Deleted().Should().BeEmpty();

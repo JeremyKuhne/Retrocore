@@ -161,6 +161,9 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
 
+        // An OS-9 disk of a floppy's size is read as one above.
+        if (readings.Count == 0 && Os9Files.Read(image) is { } os9) { readings.Add(new("OS-9 sectors", [os9], [])); }
+
         // A Lisa's hard disk has no file system that is read here.
         if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
 
@@ -560,9 +563,9 @@ public static class MediaRecognizer
         // An ADFS disk says what it is in several places.
         if (AdfsVolumes.Read(disk, make) is { } adfs) { return [adfs]; }
 
-        // DragonDOS's disk says what it is, and what is on it can look like another's.
-        IMediaVolume?[] volumes = DragonDosFiles.Read(disk, make) is { } dragon
-            ? [dragon]
+        // OS-9's, DragonDOS's and the Model II's disks say what they are, and what is on one can look like another's.
+        IMediaVolume?[] volumes = (Os9Files.Read(disk, make) ?? DragonDosFiles.Read(disk, make) ?? Model2Files.Read(disk, make)) is { } own
+            ? [own]
             : [Trs80Volumes.Ldos(disk, make), Trs80Volumes.Trsdos13(disk, make), Trs80Volumes.RsDos(disk, make)];
 
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];

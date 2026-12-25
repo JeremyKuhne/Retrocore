@@ -18,6 +18,13 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     /// </summary>
     protected abstract (int Count, int Size) Shape { get; }
 
+    /// <summary>
+    ///  Gets the bytes in one sector, which are fewer than the rest's in some systems' first track.
+    /// </summary>
+    /// <param name="index">Its place in the map.</param>
+    /// <returns>How many it has.</returns>
+    protected virtual int SizeOf(int index) => Shape.Size;
+
     /// <inheritdoc/>
     public byte[] ReadSector(int index)
     {
@@ -36,7 +43,7 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     public byte[] WriteSector(int index, ReadOnlySpan<byte> contents)
     {
         CheckSector(index, Shape.Count);
-        CheckSize(contents.Length, Shape.Size);
+        CheckSize(contents.Length, SizeOf(index));
         return WithSector(index, contents.ToArray());
     }
 

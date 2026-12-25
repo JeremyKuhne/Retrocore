@@ -226,7 +226,9 @@ public sealed class RawDiskTests
     [TestMethod]
     public void DoesNotFormatWhatItDoesNotMake()
     {
-        byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 1, 0, 0, .. NewImage.Create(Kind("rsdos"), ".dsk")];
+        // 35 tracks on both sides.
+        byte[] disk = [.. NewImage.Create(Kind("rsdos"), ".dsk"), .. new byte[35 * 18 * 256]];
+        byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 2, 0, 0, .. disk];
         ImageFormatter.Kinds(vdk, ".vdk").Should().BeEmpty();
     }
 

@@ -22,6 +22,7 @@ public sealed class ScsiHardDiskSlot : HardDiskSlot
     /// <param name="commonSize">What a blank 20 MB disk is, for a host's menu.</param>
     /// <param name="clocksPerSecond">The rate of <paramref name="now"/>'s clock.</param>
     /// <param name="now">Gets the machine's clock.</param>
+    /// <param name="alsoNamed">The other extensions that images for the machine have, such as <c>po</c>.</param>
     public ScsiHardDiskSlot(
         int scsiId,
         string id,
@@ -30,8 +31,9 @@ public sealed class ScsiHardDiskSlot : HardDiskSlot
         string controller,
         string commonSize,
         ulong clocksPerSecond,
-        Func<ulong> now)
-        : base(id, name, description, controller, commonSize, clocksPerSecond, now)
+        Func<ulong> now,
+        params IEnumerable<string> alsoNamed)
+        : base(id, name, description, controller, commonSize, clocksPerSecond, now, alsoNamed)
     {
         Drive = new(scsiId) { BlockMoved = Touch };
     }

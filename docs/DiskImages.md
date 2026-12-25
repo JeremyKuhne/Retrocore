@@ -370,7 +370,7 @@ out. Where a track has two sectors of one number, the second is `17/0#2`.
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's or D71's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read.
+ATX, Teledisk, STX, IPF, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read.
 
 ## A new image
 
@@ -502,7 +502,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from [flux](#flux-captures) |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari 8-bit | ATR, XFD; from ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD; from STX and [flux](#flux-captures) |
+| Atari ST, floppy | ST, MSA, DMK, IMD, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |
@@ -568,6 +568,16 @@ saved to a new image of its blocks, never to the CHD.
 - CHDs of CDs, DVDs, GD-ROMs and LaserDiscs are refused. So is a hard disk of more than 2 GB.
 - A damaged one is refused when it does not decompress or a checksum is wrong. Versions 1 and 2, and version 5 without
   compression, have no checksums of their hunks, so damage there can pass.
+
+### IPF images
+
+An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
+track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
+an [Atari ST's drive](AtariST.md) takes it. It is only read: `convert` writes it as an STX, which keeps the protection,
+or as the formats that hold its sectors alone.
+
+- Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.
+- An image is refused when a checksum of its tracks or their descriptions is wrong, or a track it lists has no data.
 
 ## The media window
 
@@ -850,7 +860,7 @@ only first   NOTES  T, 600 bytes.
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks; CHD, which is only read |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |

@@ -221,6 +221,7 @@ public class SdkDocumentationTests
         ["iie"] = "Retrocore.Machines.Apple2",
         ["portable"] = "Retrocore.Machines.Apple2",
         ["portable-6809"] = "Retrocore.Machines.Coco",
+        ["portable-8088"] = "Retrocore.Machines.Pc",
         ["portable-tms9900"] = "Retrocore.Machines.Ti99",
         ["portable-z80"] = "Retrocore.Machines.Trs80",
         ["project"] = "Retrocore.Machines.Apple2",
@@ -234,6 +235,7 @@ public class SdkDocumentationTests
     {
         ["6502"] = "Retrocore.Machines.Apple2",
         ["6809"] = "Retrocore.Machines.Coco",
+        ["8088"] = "Retrocore.Machines.Pc",
         ["tms9900"] = "Retrocore.Machines.Ti99",
         ["z80"] = "Retrocore.Machines.Trs80"
     };

@@ -5,12 +5,13 @@
 // The projects `retrocore new` makes, built and run. The 6502 template, with a machine of each of its families, the
 // enhanced IIe and the business PET, which show lowercase where their families' first machines do not, and the Apple
 // II under ProDOS; the Z80 template, with the TRS-80 under each of its environments, the Kaypro II and the SoftCard;
-// and the 6809 template, with the Color Computer under each of its, each write a project that
+// the 6809 template, with the Color Computer under each of its, and the 8088 template, with the IBM PC and the Tandy
+// 1000 under each of its, each write a project that
 // `retrocore build --all --allow-missing-media` builds for every target. Then each target, launched as F5 launches it,
-// boots its environment from the disk, tape or hex the build wrote, runs the program to its environment's Exit, and
-// shows the greeting on the machine's screen: in capitals where the machine has no lowercase, and in lowercase where the
-// target's LOWERCASE switch is 1. A target whose boot disk is the user's own (ProDOS, LDOS and CP/M) is skipped without
-// it, and said to be.
+// boots its environment from the disk, tape or hex the build wrote, or its ROM alone on a bare machine, runs the program
+// to its environment's Exit, and shows the greeting on the machine's screen: in capitals where the machine has no
+// lowercase, and in lowercase where it has. A target whose boot disk or ROMs are the user's own (ProDOS, LDOS, CP/M and DOS;
+// the IBM PC and the Tandy 1000) is skipped without them, and said to be.
 //
 //   node tools/Test-NewProjectDap.mjs              # every target
 //   node tools/Test-NewProjectDap.mjs apple3-sos   # one, or several
@@ -31,10 +32,10 @@ const retrocore = (cwd, ...args) => process.env.RETROCORE_DAP_HOST
 // Each template's project, by the machines it is made for, and each of its targets, with the greeting its screen
 // shows and what shows that its environment has the machine again once the program has ended: a line below the
 // greeting that is the prompt AppleSoft, BASIC, BBC BASIC, Level II and Color BASIC show, ], READY. (ready. in the
-// business PET's lowercase set), >, READY and OK, or that matches LDOS's prompt and CP/M's, with the cursor after it;
-// the Woz Monitor running in its ROM, at $FF00-$FFFF, where its command line waits with no prompt; nothing under SOS,
-// where the program waits; and ProDOS's quit code, Bitsy Bye, whose menu replaces the screen, by its keys line
-// (RETURN:SELECT).
+// business PET's lowercase set), >, READY and OK, or that matches LDOS's prompt, CP/M's and DOS's, with the cursor
+// after it; the Woz Monitor running in its ROM, at $FF00-$FFFF, where its command line waits with no prompt; nothing
+// under SOS and on a bare machine, where the program waits; and ProDOS's quit code, Bitsy Bye, whose menu
+// replaces the screen, by its keys line (RETURN:SELECT).
 const capitals = "HELLO, WORLD!";
 const lowercase = "Hello, world!";
 const cpm = /^A>.?$/;
@@ -70,6 +71,15 @@ const projects = {
             "coco-colorbasic": [capitals, "OK"],
             "coco-diskbasic": [capitals, "OK"]
         }
+    },
+    "8088": {
+        machines: "ibmpc,ibmpc:msdos,tandy1000,tandy1000:msdos",
+        greetings: {
+            "ibmpc-bare": [lowercase, null],
+            "ibmpc-dos": [lowercase, cpm],
+            "tandy1000-bare": [lowercase, null],
+            "tandy1000-dos": [lowercase, cpm]
+        }
     }
 };
 // What a target needs that is the user's own, without which it is skipped.
@@ -78,7 +88,11 @@ const needs = {
     "trs80-trsdos": "LDOS 5.3.1's disk",
     "trs80-cpm": "the Model 4's CP/M disk",
     "kaypro-cpm": "the Kaypro II's CP/M disk",
-    "apple2-cpm": "the SoftCard's CP/M disk"
+    "apple2-cpm": "the SoftCard's CP/M disk",
+    "ibmpc-bare": "the IBM PC's ROMs",
+    "ibmpc-dos": "the IBM PC's ROMs and PC DOS's disk",
+    "tandy1000-bare": "the Tandy 1000's ROMs",
+    "tandy1000-dos": "the Tandy 1000's ROMs and MS-DOS's disk"
 };
 // Exit's name where the machine's own CPU does not run the program: the SoftCard's Z80, whose addresses a bare name
 // would give the 6502.
@@ -116,7 +130,7 @@ try {
         try {
             await request("launch", { project, target, stopOnEntry: false, speed: "max", sound: "off", checkContracts: "stop", memoryGuard: "stop" });
         } catch (error) {
-            if (!needs[target] || !/was not found by its hash/.test(error.message)) throw error;
+            if (!needs[target] || !/was not found by its hash|needs its ROMs/.test(error.message)) throw error;
             console.log(`SKIPPED ${target}, which needs ${needs[target]}: ${error.message}`);
             skipped.push(target);
             continue;
@@ -128,7 +142,7 @@ try {
 
         const stop = await event("stopped");
         assert.equal(stop.reason, "function breakpoint", `${target}: the program reaches Exit: ${JSON.stringify(stop)}`);
-        const screen = async () => (await request("retro/display")).rows.join("\n");
+        const screen = async () => ((await request("retro/display")).rows ?? (await request("retro/text")).rows).join("\n");
         const shown = await screen();
         assert.ok(shown.includes(greeting), `${target}: the screen shows "${greeting}":\n${shown}`);
 
@@ -173,8 +187,8 @@ try {
 
     await request("disconnect");
     const ran = targets.filter(target => !skipped.includes(target));
-    if (ran.length !== 0) console.log(`New project DAP passed: retrocore new's 6502, Z80 and 6809 projects build every target, and ${ran.join(", ")} each boot, run to Exit and show the greeting, and all but apple3-sos, which waits, go back to their environments (apple2-prodos to ProDOS's quit code).`);
-    if (skipped.length !== 0) console.log(`New project DAP skipped ${skipped.join(", ")}: not run, so not passed, as the disks they need were not found.`);
+    if (ran.length !== 0) console.log(`New project DAP passed: retrocore new's 6502, Z80, 6809 and 8088 projects build every target, and ${ran.join(", ")} each boot, run to Exit and show the greeting, and all but apple3-sos and the bare ones, which wait, go back to their environments (apple2-prodos to ProDOS's quit code).`);
+    if (skipped.length !== 0) console.log(`New project DAP skipped ${skipped.join(", ")}: not run, so not passed, as the disks or ROMs they need were not found.`);
 } finally {
     clearTimeout(timeout);
     close();

@@ -135,9 +135,11 @@ internal static class ProjectScaffold
         bool atRoot = relative == ".";
 
         // The workflow is build.yml in a new repository; beside the repository's own workflows, it has a name of its own.
-        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there.
+        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there, and one
+        // whose machine needs dumps of its ROMs is not played.
         bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
-        string buildOptions = usersMedia ? " --allow-missing-media" : "";
+        bool usersRoms = targets.Any(target => target.Machine.NeedsDumps);
+        string buildOptions = usersMedia || usersRoms ? " --allow-missing-media" : "";
         bool ownWorkflow = atRoot && !File.Exists(Path.Join(repository, ".github", "workflows", "build.yml"));
         string workflowName = atRoot ? name : relative.Replace('/', '-');
         string workflow = ownWorkflow ? ".github/workflows/build.yml" : $".github/workflows/retrocore-{workflowName}.yml";
@@ -152,7 +154,7 @@ internal static class ProjectScaffold
             ["buildOptions"] = buildOptions,
             ["notes"] = string.Concat(template.Notes.Select(line => (line.StartsWith(' ') ? "" : "- ") + line + "\n")),
             ["example"] = template.Example,
-            ["media"] = usersMedia ? MediaText(targets) : "",
+            ["media"] = (usersRoms ? RomsText(targets) : "") + (usersMedia ? MediaText(targets) : ""),
             ["projectOption"] = atRoot ? "" : $" --project {relative}",
             ["workflow"] = workflow,
             ["projectFolder"] = atRoot ? "" : relative + "/"
@@ -249,19 +251,30 @@ internal static class ProjectScaffold
         _ => "a program the debugger loads"
     };
 
+    // The README's paragraph on the targets whose machine runs only on dumps of its ROMs.
+    private static string RomsText(IReadOnlyList<ScaffoldTarget> targets)
+    {
+        (string list, int count) = Named(targets.Where(target => target.Machine.NeedsDumps));
+        return $"\n{list} {(count == 1 ? "needs its machine's ROMs" : "need their machines' ROMs")} to run, which the SDK has no source for: "
+            + "a launch and `retrocore test` say which files they are and where they look. Without them the program builds, and "
+            + "`--allow-missing-media` skips its play, as in the workflow, which has none.\n";
+    }
+
     // The README's paragraph on the targets whose image is built on the user's own boot media.
     private static string MediaText(IReadOnlyList<ScaffoldTarget> targets)
     {
-        List<string> names =
-        [
-            .. targets.Where(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true).Select(target => $"`{target.Name}`")
-        ];
-
-        string list = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
-        return $"\n{list} {(names.Count == 1 ? "boots a disk" : "boot disks")} that the SDK does not carry, as {(names.Count == 1 ? "it is" : "they are")} not among its sources: "
+        (string list, int count) = Named(targets.Where(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true));
+        return $"\n{list} {(count == 1 ? "boots a disk" : "boot disks")} that the SDK does not carry, as {(count == 1 ? "it is" : "they are")} not among its sources: "
             + "`retrocore build` finds each by its hash in the target's `bootImage` folder or in `RETROCORE_CACHE`, and adds the "
             + "program to a copy of it; the SDK's README names each disk. Without it the build fails, so these commands, and the "
             + "workflow, which has no such disk, give `--allow-missing-media`, which builds the program alone and skips its play.\n";
+    }
+
+    // The targets' names as a phrase, and how many they are.
+    private static (string List, int Count) Named(IEnumerable<ScaffoldTarget> targets)
+    {
+        List<string> names = [.. targets.Select(target => $"`{target.Name}`")];
+        return (names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}", names.Count);
     }
 
     // The project's retrocore.json, written as the samples' are: one line per target.

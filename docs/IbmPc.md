@@ -66,6 +66,10 @@ Done:   jmps Done
 Text:   .byte "HELLO", 0
 ```
 
+`retrocore new 8088 hello --machines ibmpc,ibmpc:msdos` makes a project for both environments. `<rc.inc>`'s
+[portable macros](../sdk/1/README.md#portable-macros) write, and read keys and lines, with the same source in
+both, which the template does not use but [`sample/portable-8088`](../sample/portable-8088) does.
+
 With `"environment": "msdos"` the program is a `.COM` file under PC DOS. The build makes a disk with your own PC DOS 2.10
 or 3.30 disk's DOS, the program, the target's `files` and an `AUTOEXEC.BAT` that runs it
 ([the SDK's environments](../sdk/1/README.md#environments)). The launch boots the disk and stops where the DOS starts the

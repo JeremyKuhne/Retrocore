@@ -145,11 +145,13 @@ can restore from. Its README lists what else changes on the move.
 In phase 7 a template's family gained environments beyond its first: `--machines apple2:prodos` (or
 `apple2-iie:prodos`) gives a target under ProDOS, whose `Exit` is its QUIT call, and a machine named alone gets the
 family's first environment that builds for it. A project with a target built on the user's own boot media
-(`prodos`, `trsdos`, `cpm`) gets a workflow and README that build with `--allow-missing-media`, as CI has no such disk.
+(`prodos`, `trsdos`, `cpm`, `msdos`), or for a machine that needs dumps of its ROMs, gets a workflow and README that build
+with `--allow-missing-media`, as CI has neither.
 The `z80` template builds the TRS-80 under Level II (`level2`, the Model I), TRSDOS (`trsdos`, the Model III) and
 CP/M (`cpm`, the Model 4), the Kaypro II and the Apple II's SoftCard under CP/M, and the `6809` template the Color
 Computer under Color BASIC and Disk BASIC (`colorbasic`, `diskbasic`). Their sources are the Z80 and 6809 samples',
-which `ProjectScaffoldTests` keeps them equal to; a template gives the README's layout notes and its example target.
+which `ProjectScaffoldTests` keeps them equal to. The `8088` template builds the IBM PC and the Tandy 1000 and 1000 SX
+in `bare` and `msdos`. A template gives the README's layout notes and its example target.
 
 In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`;
 a family's other environments follow its first, unticked.
@@ -806,7 +808,7 @@ Apple Pascal, which has its own [guide](../Pascal.md), comes after BASIC.
 | What | How |
 | --- | --- |
 | The manifest | Schema tests: every field, root files with projects, bad targets, CPU lowering, unknown machines and environments. |
-| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone` and `EachEnvironmentBuilds`, those on the user's own disk without it), and a target of each template's environments boots, shows its greeting and goes back to its environment: the II Plus under ProDOS to Bitsy Bye, the TRS-80 to Level II's, LDOS's and CP/M's prompts, the Kaypro and the SoftCard to CP/M's, and the Color Computer to BASIC's (`Test-NewProjectDap.mjs`, each on the user's own disk skipped without it). |
+| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone` and `EachEnvironmentBuilds`, those on the user's own disk without it), and a target of each template's environments boots, shows its greeting and goes back to its environment: the II Plus under ProDOS to Bitsy Bye, the TRS-80 to Level II's, LDOS's and CP/M's prompts, the Kaypro and the SoftCard to CP/M's, the Color Computer to BASIC's, and the IBM PC and the Tandy 1000 to DOS's (`Test-NewProjectDap.mjs`, each on the user's own disk or ROMs skipped without them). |
 | Platform folders | A model's file replaces its family's; a target's own sources add after both. |
 | Steps | A step reruns only when its inputs or tool change, and its output feeds `.incbin` and `files`. |
 | Generated headers | Regenerating them changes nothing (checked by digest), and every entry point matches its ROM source's address. |
@@ -854,11 +856,11 @@ media writers can go alongside them, each in its own change.
    `Deprecated:` section (rule `deprecated`, which `ignore=` turns off), through the editor's own check. The
    previous-major support waits for a second major: until one exists there is nothing to build against.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
-   relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
+   relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, `trsdos` on the
    Model III, 4 and 4P, and `cpm` on the Model 4, the Altair, the IMSAI and the Apple II's SoftCard (as built under
    [media writers](#media-writers)), and `msdos` on the IBM PC and the Tandy 1000 and 1000 SX. `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
-   template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
-   `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).
+   template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), its 6809 template
+   `colorbasic` and `diskbasic`, and its 8088 template `msdos` ([setting up a repository](#setting-up-a-repository)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory
@@ -872,7 +874,7 @@ media writers can go alongside them, each in its own change.
    building and testing one program on thirteen targets; on the Z80 machines, the TRS-80 under Level II, LDOS and
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`. Since 2026-12-22, on the TI-99/4A with the memory expansion too, with
-   `sample/portable-tms9900`.
+   `sample/portable-tms9900`, and since 2026-12-25 on the IBM PC and the Tandy 1000 and 1000 SX, with `sample/portable-8088`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
    under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
    ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,

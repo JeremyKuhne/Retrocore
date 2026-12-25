@@ -42,14 +42,15 @@ public sealed class ProjectScaffoldTests
     /// <summary>
     ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the 64 and the
     ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under
-    ///  Color BASIC and Disk BASIC; the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80
+    ///  Color BASIC and Disk BASIC; the 8088 template for the IBM PC and the Tandy 1000, bare
+    ///  and under DOS; the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80
     ///  under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
     [TestMethod]
     public void TheTemplatesShipBesideTheHost()
     {
         List<ProjectTemplate> templates = ProjectTemplate.LoadAll(ProjectTemplate.DefaultRoot);
-        templates.Select(template => template.Name).Should().Equal("6502", "6809", "tms9900", "z80");
+        templates.Select(template => template.Name).Should().Equal("6502", "6809", "8088", "tms9900", "z80");
         string[] Families(ProjectTemplate template) =>
         [
             .. template.Families.Select(family => $"{family.Name}:{family.Machine}:{string.Join(",", family.Environments.Select(environment => $"{environment.Name}@{environment.Machine}"))}")
@@ -66,7 +67,11 @@ public sealed class ProjectScaffoldTests
 
         Families(templates[1]).Should().Equal("coco:coco2:colorbasic@coco2,diskbasic@coco2");
 
-        Families(templates[3]).Should().Equal(
+        Families(templates[2]).Should().Equal(
+            "ibmpc:ibmpc:bare@ibmpc,msdos@ibmpc",
+            "tandy1000:tandy1000:bare@tandy1000,msdos@tandy1000");
+
+        Families(templates[4]).Should().Equal(
             "trs80:trs80-model1-level2:level2@trs80-model1-level2,trsdos@trs80-model3,cpm@trs80-model4",
             "kaypro:kaypro2:cpm@kaypro2",
             "apple2:apple2-iiplus:cpm@apple2-iie-enhanced");
@@ -224,6 +229,42 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
+    ///  The 8088 template builds for each machine, bare and under its DOS, with its environment's console and no family's,
+    ///  and its transcript plays on each whose ROMs and disk are found. As the SDK has neither, the project's commands say
+    ///  what to do without them.
+    /// </summary>
+    /// <param name="machines">The names to give <c>--machines</c>.</param>
+    /// <param name="media">Whether a target boots the user's own disk.</param>
+    [TestMethod]
+    [DataRow("ibmpc,ibmpc:msdos", true)]
+    [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true)]
+    [DataRow("ibmpc", false)]
+    public void The8088TemplateBuildsForEachMachine(string machines, bool media)
+    {
+        string project = Path.Join(_folder, "pc");
+        (int code, _, string error) = Run(init: false, "8088", "greet", "--machines", machines, "--output", project);
+        code.Should().Be(0, error);
+        string[] platforms = [.. Directory.EnumerateDirectories(Path.Join(project, "src", "platform")).Select(folder => Path.GetFileName(folder)).Order()];
+        platforms.Should().Equal(media ? ["bare", "msdos"] : ["bare"]);
+        string readme = File.ReadAllText(Path.Join(project, "README.md"));
+        readme.Should().NotContain(Placeholder, "every placeholder is filled");
+        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
+        readme.Should().Contain(media ? "need their machines' ROMs to run" : "needs its machine's ROMs to run");
+        readme.Contains("that the SDK does not carry").Should().Be(media);
+        foreach (ProjectTarget target in RetrocoreProject.Load(project).Targets)
+        {
+            TargetBuild build = ProjectBuild.Build(target);
+            File.Exists(build.Binary).Should().BeTrue(target.Name);
+        }
+
+        using StringWriter played = new();
+        using StringWriter failures = new();
+        code = TestCommand.Run(["--project", project, "--allow-missing-media"], played, failures);
+        code.Should().Be(0, failures.ToString());
+        played.ToString().Should().Contain(" 0 failed, ");
+    }
+
+    /// <summary>
     ///  Every environment of the 6809 and Z80 templates builds, for each family's machine and another of its machines:
     ///  a target gets its family's console where the template has one and its environment's folder, and builds its
     ///  program alone where its boot disk is the user's own and not found.
@@ -314,7 +355,7 @@ public sealed class ProjectScaffoldTests
 
         Refusal("6502", "my game", "--output", other).Should().Contain("'my game' cannot name a project");
         Refusal("pdp11", "game", "--output", other).Should().Contain(
-            "There is no template 'pdp11'; the templates are 6502, 6809, tms9900, z80.");
+            "There is no template 'pdp11'; the templates are 6502, 6809, 8088, tms9900, z80.");
 
         Run(init: false, "6502").Code.Should().Be(2);
 

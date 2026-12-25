@@ -12,7 +12,7 @@ dotnet retrocore init 6502 --machines apple2,bbc          # in a folder of a rep
 dotnet retrocore new --list                               # the templates and their machines (--json for tools)
 ```
 
-There are four templates, each a hello world:
+There are five templates, each a hello world:
 
 - `6502`: the Apple-1 (`wozmon`), the Apple II (`dos33`, or `prodos`), the Apple III (`sos`), the PET, the
   Commodore 64 and the VIC-20 (`basic`), and the BBC Micro (`dfs`).
@@ -21,6 +21,7 @@ There are four templates, each a hello world:
 - `6809`: the Color Computer 1, 2 and 3 (`colorbasic`, or `diskbasic`). Its sources are the
   [6809 sample](../../../sample/6809/)'s.
 - `tms9900`: the TI-99/4A with the 32K memory expansion (`bare`).
+- `8088`: the IBM PC and the Tandy 1000 and 1000 SX (`bare`, or `msdos`).
 
 `ProjectScaffoldTests` checks that the `z80` and `6809` templates' sources are their samples', which
 `ProjectLaunchTests` boots on each target.
@@ -76,8 +77,9 @@ starts with:
   there (`Exit`): back to the Woz Monitor, to BASIC through DOS's warm start, to `SYS`'s or `*RUN`'s caller, to
   ProDOS's quit code through its QUIT call, or a wait under SOS and on a bare machine. Where an environment starts a
   program at its first byte, as ProDOS does, its folder's `start.s` puts a `JMP` to the entry in the `STARTUP` section,
-  which the build links there. Where the environment owns the screen, as SOS, TRSDOS and CP/M do, the console is
-  the environment's: the family has no folder, as the Apple III has none, or the environment's `console.s` replaces
+  which the build links there. Where the environment owns the screen, as SOS, TRSDOS, CP/M and DOS do, the console is
+  the environment's: the family has no folder, as the Apple III has none and the 8088 template's machines, which share
+  a BIOS, have none, or the environment's `console.s` replaces
   the family's, as TRSDOS's and CP/M's replace the TRS-80's. The generated README's layout says this of no family
   or environment by name; each template's `notes` do, for its own. `LOWERCASE` is a build switch in the style of the adventure's
   `GAME_LINKED`: the project gives it 0, a target whose machine shows lowercase sets it to 1, and `main.s` asserts it is
@@ -85,11 +87,12 @@ starts with:
 - A template's sources pass the editor's lint (`SdkDocumentationTests`), and every machine of every family builds
   (`ProjectScaffoldTests`). Under the debugger, `tools/Test-NewProjectDap.mjs` runs one machine of each family, and
   the enhanced IIe and the business PET for the `LOWERCASE` switch, to its greeting and back to its environment (under
-  SOS, where the program waits, to its greeting), and the II Plus under ProDOS to its greeting and Bitsy Bye, where
+  SOS and on a bare machine, where the program waits, to its greeting), and the II Plus under ProDOS to its greeting and Bitsy Bye, where
   its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
   the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
-  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`). `ProjectScaffoldTests` plays the `tms9900` template's
-  transcript.
+  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`), and the `8088` template's (`ibmpc-bare`, `ibmpc-dos`,
+  `tandy1000-bare`, `tandy1000-dos`) when their ROMs and disks are. `ProjectScaffoldTests` plays the `tms9900` template's
+  transcript, and the `8088` template's where the machines' ROMs and the DOS's disk are found.
 
 ## The repository's files
 
@@ -99,8 +102,9 @@ These placeholders in the text files are filled in: `{{name}}`, `{{cpu}}`, `{{ve
 (the README's rows), `{{firstTarget}}`, `{{workflow}}` (the workflow's path in the repository), `{{projectOption}}`
 (` --project <folder>` when the project is below the repository's root), `{{projectFolder}}` (that folder and a
 `/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target needs
-files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos` or `cpm` image is built on) and
-`{{media}}` (the README's paragraph naming those targets, or nothing).
+files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos`, `cpm` or `msdos` image is built
+on, or a machine's ROMs) and
+`{{media}}` (the README's paragraphs naming those targets, or nothing).
 
 | File | `retrocore new` | `retrocore init` |
 | --- | --- | --- |
@@ -117,7 +121,7 @@ folder when there is none; `retrocore new` makes a repository of its own, so its
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
 The workflow restores the pinned tool, runs `dotnet retrocore build --all` and `dotnet retrocore test`, each with
-`--allow-missing-media` where a target needs the user's own boot media, then keeps `artifacts/`. Until
+`--allow-missing-media` where a target needs the user's own boot media or ROMs, then keeps `artifacts/`. Until
 the tool is
 published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the folder
 feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a folder

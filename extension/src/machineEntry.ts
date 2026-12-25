@@ -18,7 +18,7 @@ const currentFormat = 1;
 export const lastMachineKey = "retrocore.lastMachineFile";
 
 /** What a machine file runs, as it keeps it. */
-export interface MachineRun { kind: RunKind; path?: string; basicDisk?: string; basicTape?: string; basicModule?: string; dos?: "3.2" }
+export interface MachineRun { kind: RunKind; path?: string; basicDisk?: string; basicTape?: string; basicModule?: string; basicImage?: string; dos?: "3.2" }
 
 /**
  * A machine as retrocore/machines/list gives it: its file's own keys but its format, with its path, whether it is
@@ -70,6 +70,7 @@ export function entrySetup(entry: MachineEntry): Setup | undefined {
     if (entry.run?.basicDisk !== undefined) setup.basicDisk = entry.run.basicDisk;
     if (entry.run?.basicTape !== undefined) setup.basicTape = entry.run.basicTape;
     if (entry.run?.basicModule !== undefined) setup.basicModule = entry.run.basicModule;
+    if (entry.run?.basicImage !== undefined) setup.basicImage = entry.run.basicImage;
     if (entry.run?.dos === "3.2") setup.dos = "3.2";
     return setup;
 }
@@ -83,6 +84,7 @@ export function setupFields(setup: Setup): { machine: string; options: Record<st
         if (setup.basicDisk !== undefined) run.basicDisk = setup.basicDisk;
         if (setup.basicTape !== undefined) run.basicTape = setup.basicTape;
         if (setup.basicModule !== undefined) run.basicModule = setup.basicModule;
+        if (setup.basicImage !== undefined) run.basicImage = setup.basicImage;
         if (setup.dos !== undefined) run.dos = setup.dos;
     }
     return { machine: setup.machineId, options: { ...setup.options }, run };

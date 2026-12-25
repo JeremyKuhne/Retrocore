@@ -39,6 +39,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Coco\Retrocore.Machines.Coco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Tandy1000\Retrocore.Machines.Tandy1000.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Msx\Retrocore.Machines.Msx.csproj" />
@@ -109,6 +110,7 @@
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\Disk35\*.asm" Link="Inputs\Disk35\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\SuperSerial\*.asm" Link="Inputs\SuperSerial\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\Grappler\*.asm" Link="Inputs\Grappler\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\Scsi\*.asm" Link="Inputs\Scsi\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\Dos\*.asm" Link="Inputs\Dos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\SoftCard\*.asm" Link="Inputs\SoftCard\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\IntegerBasic\*.asm" Link="Inputs\IntegerBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -27,5 +27,15 @@ public enum AltairMemoryArea
     /// <summary>
     ///  The multi-boot loader PROM, MBL, at $FE00.
     /// </summary>
-    Mbl
+    Mbl,
+
+    /// <summary>
+    ///  ROM on the card in the machine's slot, such as the North Star disk controller's boot PROM at $E900.
+    /// </summary>
+    CardRom,
+
+    /// <summary>
+    ///  The card's registers, whose reads do something, such as the North Star disk controller's at $EA00 and $EB00.
+    /// </summary>
+    CardIo
 }

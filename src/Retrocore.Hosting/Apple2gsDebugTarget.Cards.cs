@@ -44,6 +44,9 @@ internal sealed partial class Apple2gsDebugTarget
     // The SDK's firmware for the Grappler+, the same way.
     private byte[]? _grapplerRom;
 
+    // The SCSI card's ROM, the same way.
+    private byte[]? _scsiRom;
+
     // Builds another machine with this one's ROMs, or null when the target has none to build it from.
     private Func<Apple2gsMachine>? _another;
 
@@ -96,7 +99,8 @@ internal sealed partial class Apple2gsDebugTarget
                 GrapplerCards.Set(grappler, args);
                 return;
             case ScsiCards.Add when Slots.IsFree(slot):
-                Slots.InstallScsi(slot, ScsiCards.Rom(args), ScsiCards.Places(args));
+                byte[] scsiRom = ScsiCards.Dump(args) ?? (_scsiRom ??= SdkModules.ScsiRom(SdkModules.AssembleScsi()));
+                Slots.InstallScsi(slot, scsiRom, ScsiCards.Places(args));
                 break;
             case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
                 Slots.Remove(slot);
@@ -148,12 +152,6 @@ internal sealed partial class Apple2gsDebugTarget
             // The Retrocore Block Controller is the launch's to give.
             string current = CardIn(slot);
             if (card == current || BlockControllerCard == current || BlockControllerCard == card) { continue; }
-            if (card == ScsiCards.Saved)
-            {
-                problems.Add(ScsiCards.NotRestored(slot));
-                continue;
-            }
-
             string id = $"slot{slot}";
             if (current != EmptySlot) { HardwareAction(id, "removeCard", []); }
             if (action.Length == 0) { continue; }
@@ -189,8 +187,8 @@ internal sealed partial class Apple2gsDebugTarget
         {
             null => HardwareRow.Empty(
                 slot,
-                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card "
-                    + $"or a Grappler+ here, in place of {BuiltIn(slot)}.",
+                "Add Card puts a Disk II controller, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, "
+                    + $"a Grappler+ or a SCSI card here, in place of {BuiltIn(slot)}.",
                 free: true),
             RetrocoreBlockController storage => new(
                 id,

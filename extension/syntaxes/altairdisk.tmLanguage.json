@@ -1,0 +1,525 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Altair Disk Extended BASIC",
+  "scopeName": "source.retrocore-altairdisk",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-altairdisk"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-altairdisk"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-altairdisk"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-altairdisk"
+        },
+        {
+          "match": "(?i:(AND)|(ABS)|(ATN)|(ASC)|(AUTO)|(CONSOLE)|(CLOSE)|(CONT)|(CLEAR)|(CLOAD)|(CSAVE)|(CINT)|(CSNG)|(CDBL)|(CVI)|(CVS)|(CVD)|(COS)|(CHR\\$)|(DIM)|(DEFSTR)|(DEFINT)|(DEFSNG)|(DEFDBL)|(DSKO\\$)|(DEF)|(DELETE)|(DSKI\\$)|(DSKF)|(DSKINI)|(END)|(ELSE)|(ERASE)|(EDIT)|(ERROR)|(ERL)|(ERR)|(EXP)|(EOF)|(EQV)|(FOR)|(FIELD)|(FILES)|(FN)|(FRE)|(FIX)|(G\\s*O\\s*T\\s*O)|(GOSUB)|(GET)|(HEX\\$)|(INPUT)|(IF)|(INSTR)|(INT)|(INP)|(IMP)|(KILL)|(LET)|(LINE)|(LOAD)|(LSET)|(LPRINT)|(LIST)|(LLIST)|(LPOS)|(LOG)|(LOC)|(LEN)|(LEFT\\$)|(LOF)|(MOUNT)|(MERGE)|(MOD)|(MKI\\$)|(MKS\\$)|(MKD\\$)|(MID\\$)|(NEXT)|(NULL)|(NAME)|(NEW)|(NOT)|(OUT)|(ON)|(OPEN)|(OR)|(OCT\\$)|(PUT)|(POKE)|(PRINT)|(POS)|(PEEK)|(READ)|(RUN)|(RESTORE)|(RETURN)|(RESUME)|(RSET)|(RIGHT\\$)|(RND)|(RENUM)|(STOP)|(SWAP)|(SAVE)|(SPC\\()|(STEP)|(SGN)|(SQR)|(SIN)|(STR\\$)|(STRING\\$)|(SPACE\\$)|(TRON)|(TROFF)|(TAB\\()|(TO)|(THEN)|(TAN)|(UNLOAD)|(USING)|(USR)|(VAL)|(VARPTR)|(WIDTH)|(WAIT)|(XOR)|(>)|(=)|(<)|(\\+)|(-)|(\\*)|(/)|(\\^)|(\\\\))",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "2": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "3": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "4": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "5": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "8": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "9": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "10": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "11": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "12": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "13": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "14": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "15": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "16": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "17": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "18": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "19": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "20": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "21": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "25": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "27": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "28": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "29": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "31": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "32": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "34": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "35": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "36": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "37": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "38": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "39": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "40": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "41": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "42": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "43": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "44": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "45": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "46": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "47": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "48": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "49": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "50": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "51": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "52": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "53": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "54": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "55": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "56": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "57": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "58": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "59": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "60": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "61": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "62": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "63": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "64": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "65": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "66": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "67": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "68": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "69": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "70": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "71": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "72": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "73": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "74": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "75": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "76": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "77": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "78": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "79": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "80": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "81": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "82": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "83": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "84": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "85": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "86": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "87": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "88": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "89": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "90": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "91": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "92": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "93": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "94": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "95": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "96": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "97": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "98": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "99": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "100": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "101": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "102": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "103": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "104": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "105": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "106": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "107": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "108": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "109": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "110": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "111": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "112": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "113": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "114": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "115": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "116": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "117": {
+              "name": "keyword.control.retrocore-altairdisk"
+            },
+            "118": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "119": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "120": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "121": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "122": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "123": {
+              "name": "support.function.retrocore-altairdisk"
+            },
+            "124": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "125": {
+              "name": "keyword.other.retrocore-altairdisk"
+            },
+            "126": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "127": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "128": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "129": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "130": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "131": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "132": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "133": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "134": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            },
+            "135": {
+              "name": "keyword.operator.retrocore-altairdisk"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-altairdisk"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-altairdisk"
+        },
+        {
+          "match": "[A-Za-z][0-9]*[$%!#]?",
+          "name": "variable.other.retrocore-altairdisk"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-altairdisk"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-altairdisk"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(REM)|(')).*$",
+      "name": "comment.line.retrocore-altairdisk",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-altairdisk"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-altairdisk"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(DATA))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-altairdisk"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-altairdisk",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-altairdisk",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-altairdisk"
+    }
+  }
+}

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Partitions;
 
 namespace Retrocore.Media.Fat;
 
@@ -41,9 +42,19 @@ internal static class FatFormatter
     // The first partition follows the root sector and the list of bad sectors.
     private const int FirstPartition = 2;
 
-    // GEMDOS's most sectors in a partition, and the size from which it is a big one.
-    private const int MostSectors = 32767;
-    private const int BigPartition = 16 * 1024 * 1024 / DiskSector;
+    /// <summary>
+    ///  GEMDOS's most sectors in a partition.
+    /// </summary>
+    internal const int MostSectors = 32767;
+
+    /// <summary>
+    ///  The most 512-byte sectors that a partition can have, whose own sectors have 32K at most.
+    /// </summary>
+    internal const int MostPartition = MostSectors * (32768 / DiskSector);
+
+    // The size of the smallest partition, and the size from which one is a big one.
+    private const int LeastPartition = 128;
+    private const int BigPartition = AhdiPartitionTable.BigPartition;
 
     // The root sector's fields: the disk's sectors, the partitions, and where the list of bad sectors is.
     private const int DiskSize = 0x1C2;
@@ -103,18 +114,41 @@ internal static class FatFormatter
             BinaryPrimitives.WriteInt32BigEndian(part[4..], start);
             BinaryPrimitives.WriteInt32BigEndian(part[8..], size);
 
-            Span<byte> volume = image.AsSpan(start * DiskSector, size * DiskSector);
-            int sectorSize = DiskSector;
-            while (volume.Length / sectorSize > MostSectors) { sectorSize *= 2; }
-            Volume(volume, sectorSize, PartitionRoot, PartitionMedia, WideTable(volume.Length, sectorSize));
-            Seal(volume);
+            Partition(size).CopyTo(image.AsSpan(start * DiskSector));
         }
 
         Seal(image);
         return image;
     }
 
-    // The sectors of a table of 16-bit entries, as if the whole volume were clusters, which is a little more than it needs.
+    /// <summary>
+    ///  Makes a hard disk's partition with no files.
+    /// </summary>
+    /// <param name="blocks">Its 512-byte sectors.</param>
+    /// <returns>Its bytes.</returns>
+    /// <exception cref="ArgumentException">No partition has the size.</exception>
+    internal static byte[] Partition(int blocks)
+    {
+        if (blocks is < LeastPartition or > MostPartition)
+        {
+            throw new ArgumentException($"An Atari ST's partition has {LeastPartition / 2}K to {MostPartition / 2:N0}K.", nameof(blocks));
+        }
+
+        byte[] volume = new byte[blocks * DiskSector];
+        int sectorSize = DiskSector;
+        while (volume.Length / sectorSize > MostSectors) { sectorSize *= 2; }
+        Volume(volume, sectorSize, PartitionRoot, PartitionMedia, WideTable(volume.Length, sectorSize));
+        Seal(volume);
+        return volume;
+    }
+
+    /// <summary>
+    ///  Gets how many sectors a table of 16-bit entries takes, as if the whole volume were clusters, which is a little
+    ///  more than it needs.
+    /// </summary>
+    /// <param name="length">The volume's bytes.</param>
+    /// <param name="sectorSize">The bytes in one of its sectors.</param>
+    /// <returns>The table's sectors.</returns>
     private static int WideTable(int length, int sectorSize)
     {
         int clusters = length / (ClusterSectors * sectorSize);

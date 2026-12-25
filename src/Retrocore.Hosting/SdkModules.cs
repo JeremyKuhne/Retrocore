@@ -80,6 +80,20 @@ internal static class SdkModules
     private const int GrapplerBankSize = 0x800;
 
     /// <summary>
+    ///  Where each bank of the Apple II SCSI Card's firmware is assembled, the upper half of the slots' shared ROM space.
+    /// </summary>
+    internal const int ScsiOrigin = 0xCC00;
+
+    // The size of one of them.
+    private const int ScsiBankSize = 0x400;
+
+    // The sources of the ROM's banks, in their order. The first is there twice: the card's page comes from bank 0 or 8.
+    private static readonly string[] s_scsiBanks = [
+        "ScsiProDos", "ScsiTransfer", "ScsiSmartPort", "ScsiCommands", "ScsiStatus", "ScsiVolumes", "ScsiFormat",
+        "ScsiPartitions", "ScsiProDos", "ScsiReadWrite", "ScsiDeviceStatus", "ScsiDeviceControl", "ScsiBlocks",
+        "ScsiDeviceEntry", "ScsiCdControl", "ScsiBus"];
+
+    /// <summary>
     ///  Gets the size of each Disk II ROM: the boot ROM and the sequencer.
     /// </summary>
     internal const int DiskIIRomSize = 0x100;
@@ -607,6 +621,71 @@ internal static class SdkModules
                 relocation: (0xC000 | (slot << 8)) - GrapplerOrigin,
                 wholeImage: true,
                 range: (GrapplerOrigin, GrapplerOrigin + 0xFF)));
+        }
+    }
+
+    /// <summary>
+    ///  Builds the firmware of Apple's Apple II SCSI Card, revision C (341-0437-A).
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The assembly of each of the ROM's sixteen banks, which run at the same addresses.</returns>
+    internal static IReadOnlyList<AssemblyResult> AssembleScsi(string? directory = null)
+    {
+        FileAssemblySourceResolver resolver = new();
+        return [.. s_scsiBanks.Select((name, bank) =>
+        {
+            string path = Path.Join(directory ?? RomDirectory, "Scsi", $"{name}.asm");
+            AssemblyOptions options = new("W65C816", ScsiOrigin, ScsiBankSize)
+            {
+                SourceResolver = resolver,
+                PredefinedSymbols = new Dictionary<string, long> { ["SECOND_COPY"] = bank == 8 ? 1 : 0 }
+            };
+
+            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            return result.Success
+                ? result
+                : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        })];
+    }
+
+    /// <summary>
+    ///  Gets the Apple II SCSI Card's 16K ROM, its banks one after the other.
+    /// </summary>
+    /// <param name="firmware">What <see cref="AssembleScsi"/> built.</param>
+    /// <returns>The ROM.</returns>
+    internal static byte[] ScsiRom(IReadOnlyList<AssemblyResult> firmware) =>
+        [.. firmware.SelectMany(bank => bank.Sections[0].Bytes.ToArray())];
+
+    /// <summary>
+    ///  Adds the source of the Apple II SCSI Card's firmware: each of its banks in the shared space while the card shows
+    ///  that one there, and the first 256 bytes of bank 0 as the card's page in every slot.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="firmware">What <see cref="AssembleScsi"/> built.</param>
+    internal static void AddScsi(DebugInfo debug, IReadOnlyList<AssemblyResult> firmware)
+    {
+        const int Page = 0xC700;
+        const int RestOfBank0 = 0xCD00;
+        debug.Add(new SourceMapModule(
+            firmware[0],
+            Apple2MemoryArea.CardRom,
+            wholeImage: true,
+            range: (RestOfBank0, ScsiOrigin + ScsiBankSize - 1)));
+
+        // Bank 8, bank 0's second copy, has only the page to give.
+        foreach (AssemblyResult bank in firmware.Skip(1).Where((_, index) => index != 7))
+        {
+            debug.Add(new SourceMapModule(bank, Apple2MemoryArea.CardRom, wholeImage: true));
+        }
+
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            debug.Add(new SourceMapModule(
+                firmware[0],
+                Apple2MemoryArea.Slot1Rom + (slot - 1),
+                relocation: (0xC000 | (slot << 8)) - Page,
+                wholeImage: true,
+                range: (Page, Page + 0xFF)));
         }
     }
 

@@ -172,8 +172,11 @@ public static partial class BasicNumbers
     /// </summary>
     /// <param name="value">The number.</param>
     /// <param name="digits">The significant digits: 9 for AppleSoft, 6 for Level II single, 16 for double.</param>
+    /// <param name="smallestExponent">
+    ///  The least power of ten written without an exponent: <c>.01</c>'s, but <c>.1</c>'s in the first BASICs.
+    /// </param>
     /// <returns>The text, such as <c>.25</c>, <c>-3</c> or <c>1E+10</c>.</returns>
-    public static string Format(double value, int digits)
+    public static string Format(double value, int digits, int smallestExponent = -2)
     {
         if (value == 0) { return "0"; }
 
@@ -185,7 +188,7 @@ public static partial class BasicNumbers
         double magnitude = Math.Abs(rounded);
         int exponent = (int)Math.Floor(Math.Log10(magnitude));
         string sign = rounded < 0 ? "-" : "";
-        if (exponent >= digits || exponent < -2)
+        if (exponent >= digits || exponent < smallestExponent)
         {
             double mantissa = magnitude / Math.Pow(10, exponent);
             string fraction = Trim(mantissa.ToString($"F{digits - 1}", CultureInfo.InvariantCulture));

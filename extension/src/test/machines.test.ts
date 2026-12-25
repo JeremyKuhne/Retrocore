@@ -120,6 +120,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("ti99-4")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
+    assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
@@ -130,7 +132,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(machineById("trs80-model100")?.diskOption, "tpdd");
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
-    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk"], "the 88-DCDD's SIMH images");
+    assert.deepEqual(machineById("altair")?.diskFormats, ["dsk", "nsi"], "the 88-DCDD's SIMH images and North Star's");
     assert.deepEqual(machineById("altair")?.tapeFormats, ["tap"], "an Altair tape loads through MBL");
     assert.deepEqual(machineById("apple3")?.configuration, { machine: "apple3" });
     assert.deepEqual(machineById("apple3")?.basicDialects, ["business"]);

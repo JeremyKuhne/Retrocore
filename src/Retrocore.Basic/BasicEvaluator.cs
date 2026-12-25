@@ -68,15 +68,21 @@ public sealed partial class BasicEvaluator
     // MBASIC has Level II's types and suffixes, with ^ for powers.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 
+    // Altair Extended and Disk BASIC have MBASIC's types, operators and constants, without the dots in names.
+    private bool Extended => _dialect is AltairExtendedDialect;
+
     // The Model 100 has Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14 digits.
     private bool Model100 => _dialect == BasicDialect.Model100;
 
-    // Whether ! and # are suffixes, for single and double precision.
-    private bool Typed => LevelTwo || Mbasic || Model100;
+    // Altair BASIC has only single precision, with no suffix, and in 8K BASIC strings.
+    private AltairBasicDialect? Altair => _dialect as AltairBasicDialect;
 
-    // Level II, MBASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on 16-bit
-    // integers.
-    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect;
+    // Whether ! and # are suffixes, for single and double precision.
+    private bool Typed => LevelTwo || Mbasic || Extended || Model100;
+
+    // Level II, MBASIC, Altair BASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on
+    // 16-bit integers.
+    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect or AltairBasicDialect;
 
     private double True => Bitwise ? -1 : 1;
 
@@ -196,12 +202,14 @@ public sealed partial class BasicEvaluator
         }
 
         if (_dialect is BbcBasicDialect) { return BbcBasicExpression.Format(result.Value.Number); }
-        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9;
-        return BasicNumbers.Format(result.Value.Number, digits);
+        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic || Extended ? (result.Double ? 16 : 6) : Altair is null ? 9 : 6;
+
+        // 4K BASIC writes a number under .1 with an exponent; the others go down to .01 without one.
+        return BasicNumbers.Format(result.Value.Number, digits, Altair is { EightK: false } ? -1 : -2);
     }
 
     // MBASIC's and the Model 100's logical operators below OR, at their precedences: IMP, then EQV, then XOR.
-    private BasicResult Or() => Mbasic || Model100 ? Imp() : Disjunction();
+    private BasicResult Or() => Mbasic || Extended || Model100 ? Imp() : Disjunction();
 
     private BasicResult Imp()
     {
@@ -294,7 +302,7 @@ public sealed partial class BasicEvaluator
     }
 
     // MBASIC's and the Model 100's MOD and \ bind between + and *, MOD the looser.
-    private BasicResult AdditiveOperand() => Mbasic || Model100 ? Modulus() : Term();
+    private BasicResult AdditiveOperand() => Mbasic || Extended || Model100 ? Modulus() : Term();
 
     private BasicResult Modulus()
     {
@@ -403,7 +411,7 @@ public sealed partial class BasicEvaluator
         if (value == '"') { return StringLiteral(); }
 
         // MBASIC crunches numbers into binary constants, which are read whole.
-        if (Mbasic && value < ' ' && MbasicDialect.TryReadConstant(_bytes, ref _at, out double constant, out bool isDouble))
+        if ((Mbasic || Extended) && value < ' ' && MbasicDialect.TryReadConstant(_bytes, ref _at, out double constant, out bool isDouble))
         {
             return new(new(constant), isDouble);
         }
@@ -511,9 +519,11 @@ public sealed partial class BasicEvaluator
         return Encoding.ASCII.GetString(_bytes, start, _at - start);
     }
 
-    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too.
-    private bool IsSuffix(byte value) =>
-        value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
+    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too; Altair 8K BASIC has only $, and 4K
+    // BASIC none.
+    private bool IsSuffix(byte value) => Altair is { } altair
+        ? altair.EightK && value == '$'
+        : value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
 
     private BasicResult Variable(string name, List<int>? subscripts)
     {
@@ -621,10 +631,11 @@ public sealed partial class BasicEvaluator
             "ATN" => Transcendental(Math.Atan(First())),
             "FIX" => Like(arguments[0], Math.Truncate(First())),
 
-            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through FACINT).
+            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through FACINT), and Altair
+            // Extended BASIC's goes down.
             "CINT" => Whole(ToInteger(Model100
                 ? Math.Truncate(First())
-                : Math.Round(First(), MidpointRounding.AwayFromZero))),
+                : Extended ? Math.Floor(First()) : Math.Round(First(), MidpointRounding.AwayFromZero))),
             "CSNG" => Numeric(First()),
             "CDBL" => new(new(First()), Double: true),
             "PEEK" => Whole(_memory.Read(Count(0) & 0xFFFF)),
@@ -691,11 +702,12 @@ public sealed partial class BasicEvaluator
             ? new(new(bits(LogicInteger(Number(left)), LogicInteger(Number(right)))))
             : new(new(logic(Number(left) != 0, Number(right) != 0) ? 1 : 0));
 
-    // AND, OR and NOT's operand as an integer. The PET's BASIC converts it as AYINT and QINT do, down to the integer
-    // below; MBASIC as CINT does, rounding a half away from zero; Level II and Color BASIC truncate toward zero.
+    // AND, OR and NOT's operand as an integer. The PET's BASIC, as AYINT and QINT do, and Altair BASIC go down to the
+    // integer below; MBASIC, as CINT does, rounds a half away from zero; Level II and Color BASIC truncate toward zero.
     private int LogicInteger(double value)
     {
-        if (_dialect is PetBasicDialect) { return ToInteger(Math.Floor(value)); }
+        bool floors = Extended || _dialect is PetBasicDialect or AltairBasicDialect;
+        if (floors) { return ToInteger(Math.Floor(value)); }
         return ToInteger(Mbasic ? Math.Round(value, MidpointRounding.AwayFromZero) : value);
     }
 

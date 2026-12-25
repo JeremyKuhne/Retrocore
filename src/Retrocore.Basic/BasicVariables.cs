@@ -13,6 +13,8 @@ namespace Retrocore.Basic;
 ///   AppleSoft keeps each simple variable in seven bytes: two name characters, whose high bits give the type, and
 ///   five value bytes. Level II keeps a type byte that is also the value's size (2 integer, 3 string, 4 single,
 ///   8 double), the second name character, the first, and the value. A string's value is its length and address.
+///   Altair BASIC's variables are six bytes, the second name character, the first, and a value in Level II's single
+///   format; its high bits mark an 8K BASIC string, on the second character, and a function, on the first.
 ///   Arrays follow the simple variables, each with its name, its size, its number of subscripts and the count of
 ///   each, last subscript first, then its elements with the first subscript varying fastest.
 ///  </para>
@@ -20,6 +22,7 @@ namespace Retrocore.Basic;
 public sealed partial class BasicVariables
 {
     private const int AppleSoftEntry = 7;
+    private const int AltairEntry = 6;
     private const int MaximumEntries = 0x4000;
     private const byte High = 0x80;
     private const int Model100ForSize = 25;
@@ -51,7 +54,11 @@ public sealed partial class BasicVariables
         _stack = memory;
     }
 
-    private bool LevelTwo => _dialect == BasicDialect.Level2;
+    // Whether variables have Level II's layout: its own, and Altair Extended and Disk BASIC's, which it came from.
+    private bool LevelTwo => _dialect == BasicDialect.Level2 || Extended is not null;
+
+    // Altair Extended and Disk BASIC: Level II's layout, with their own addresses, and integers rounded down.
+    private AltairExtendedDialect? Extended => _dialect as AltairExtendedDialect;
 
     // MBASIC keeps Level II's types and number formats, but a name's characters past its second follow a count of
     // them, each with bit 7 set, and a FOR entry has a text pointer after its variable.
@@ -66,12 +73,23 @@ public sealed partial class BasicVariables
     // 100's are BCD, with it first), and each letter's type set by DEFINT and the others.
     private bool Typed => LevelTwo || Mbasic || Model100;
 
+    // Whether the stack's top is at StackTop, rather than where the dialect says.
+    private bool FixedStackTop => (LevelTwo && Extended is null) || Model100;
+
     // Level II's and the Model 100's: where the stack, and so string space's floor, starts.
     private int StackTop => Model100 ? Model100Dialect.StackTop : Level2Dialect.StackTop;
 
     // Color BASIC keeps AppleSoft's layout, but a string's descriptor has a spare byte before its address, and a
     // string array's elements are five bytes.
     private bool ColorBasic => _dialect is ColorBasicDialect;
+
+    // Altair BASIC keeps a name's second character first, and its numbers in Level II's single format. A string's
+    // descriptor, like Color BASIC's, has a spare byte before its address, but is four bytes, a number's size.
+    private AltairBasicDialect? Altair => _dialect as AltairBasicDialect;
+
+    // Whether a word in an array's header or an integer is high byte first and a float's exponent comes first, as in the
+    // 6502's and the 6809's BASICs, rather than low byte first and last, as in the 8080 family's.
+    private bool HighFirst => !Typed && Altair is null;
 
     private BasicPointers Pointers => _dialect.Pointers;
 
@@ -108,12 +126,21 @@ public sealed partial class BasicVariables
             {
                 int type = _memory.Read(at);
                 if (KindOfType(type) is not { } kind) { break; }
+
+                // Extended BASIC marks a DEF FN's first character with bit 7, as MBASIC does.
+                bool function = Extended is not null && (_memory.Read(at + 2) & High) != 0;
                 string name = Model100
                     ? Name((char)_memory.Read(at + 1), (char)_memory.Read(at + 2), kind)
-                    : Name((char)_memory.Read(at + 2), (char)_memory.Read(at + 1), kind);
+                    : Name((char)(_memory.Read(at + 2) & (function ? 0x7F : 0xFF)), (char)_memory.Read(at + 1), kind);
 
-                variables.Add(new(name, kind, at, at + 3));
+                variables.Add(new(name, function ? BasicVariableKind.Function : kind, at, at + 3));
                 at += 3 + type;
+            }
+            else if (Altair is not null)
+            {
+                (char first, char second, BasicVariableKind kind) = AltairName(at);
+                variables.Add(new(Name(first, second, kind), kind, at, at + 2));
+                at += AltairEntry;
             }
             else
             {
@@ -165,9 +192,22 @@ public sealed partial class BasicVariables
                     ? (type, (char)_memory.Read(at + 1), (char)_memory.Read(at + 2), 3)
                     : (type, (char)_memory.Read(at + 2), (char)_memory.Read(at + 1), 3);
             }
+            else if (Altair is { EightK: false })
+            {
+                // 4K BASIC's arrays have one dimension: the name, the elements' size in bytes, and the elements.
+                (first, second, kind) = AltairName(at);
+                int bytes = Word(at + 2);
+                if (bytes < ValueSize(kind)) { break; }
+                arrays.Add(new(Name(first, second, kind), kind, at, [bytes / ValueSize(kind)], at + 4, ValueSize(kind), 0));
+                at += 4 + bytes;
+                continue;
+            }
             else
             {
-                (first, second, kind) = AppleSoftName(_memory.Read(at), _memory.Read(at + 1));
+                (first, second, kind) = Altair is null
+                    ? AppleSoftName(_memory.Read(at), _memory.Read(at + 1))
+                    : AltairName(at);
+
                 header = 2;
             }
 
@@ -178,7 +218,7 @@ public sealed partial class BasicVariables
             for (int index = 0; index < count; index++)
             {
                 int field = at + header + 3 + (index * 2);
-                int elements = Typed ? Word(field) : (_memory.Read(field) << 8) | _memory.Read(field + 1);
+                int elements = !HighFirst ? Word(field) : (_memory.Read(field) << 8) | _memory.Read(field + 1);
 
                 // The last subscript's count is stored first.
                 dimensions[count - 1 - index] = elements;
@@ -189,8 +229,9 @@ public sealed partial class BasicVariables
             int lowerBound = Mbasic ? _memory.Read(MbasicMemory.OPTVAL) : 0;
             arrays.Add(new(full ?? Name(first, second, kind), kind, at, dimensions, elementsAt, ValueSize(kind), lowerBound));
 
-            // AppleSoft's size counts from the array's start; Level II's and MBASIC's from just past the size.
-            at += Typed ? header + 2 + size : size;
+            // AppleSoft's size counts from the array's start; Level II's, MBASIC's and Altair BASIC's from just past the
+            // size.
+            at += !HighFirst ? header + 2 + size : size;
         }
 
         return arrays;
@@ -215,7 +256,7 @@ public sealed partial class BasicVariables
         {
             case BasicVariableKind.String:
                 int length = _memory.Read(address);
-                int text = Word(address + (ColorBasic ? 2 : 1));
+                int text = Word(address + (ColorBasic || Altair is not null ? 2 : 1));
                 byte[] bytes = new byte[length];
                 for (int index = 0; index < length; index++) { bytes[index] = _memory.Read((text + index) & 0xFFFF); }
                 return BasicValue.Of(bytes);
@@ -227,7 +268,7 @@ public sealed partial class BasicVariables
             default:
                 byte[] value = new byte[ValueSize(kind)];
                 for (int index = 0; index < value.Length; index++) { value[index] = _memory.Read(address + index); }
-                return new(Model100 ? Model100Numbers.Read(value) : BasicNumbers.ReadFloat(value, exponentFirst: !Typed));
+                return new(Model100 ? Model100Numbers.Read(value) : BasicNumbers.ReadFloat(value, exponentFirst: HighFirst));
         }
     }
 
@@ -296,8 +337,12 @@ public sealed partial class BasicVariables
                 WriteString(address, value.Text ?? []);
                 break;
             case BasicVariableKind.Integer:
-                // MBASIC converts through CINT, which rounds a half away from zero; the others truncate.
-                double truncated = Mbasic ? Math.Round(value.Number, MidpointRounding.AwayFromZero) : Math.Truncate(value.Number);
+                // MBASIC converts through CINT, which rounds a half away from zero, and Altair Extended BASIC's goes
+                // down; the others truncate.
+                double truncated = Mbasic
+                    ? Math.Round(value.Number, MidpointRounding.AwayFromZero)
+                    : Extended is null ? Math.Truncate(value.Number) : Math.Floor(value.Number);
+
                 if (truncated is < short.MinValue or > short.MaxValue)
                 {
                     throw new OverflowException("?ILLEGAL QUANTITY: integers are -32768 to 32767.");
@@ -313,7 +358,7 @@ public sealed partial class BasicVariables
             default:
                 byte[] number = Model100
                     ? Model100Numbers.Write(value.Number, ValueSize(kind))
-                    : BasicNumbers.WriteFloat(value.Number, ValueSize(kind), exponentFirst: !Typed);
+                    : BasicNumbers.WriteFloat(value.Number, ValueSize(kind), exponentFirst: HighFirst);
 
                 Store(address, number);
                 break;
@@ -419,10 +464,10 @@ public sealed partial class BasicVariables
         (char first, char second, BasicVariableKind kind) = Parse(name);
         byte[] rest = Mbasic ? MbasicRest(name) : [];
         int header = Mbasic ? 4 + rest.Length : LevelTwo || Model100 ? 3 : 2;
-        int size = Typed ? header + ValueSize(kind) : AppleSoftEntry;
+        int size = Typed ? header + ValueSize(kind) : Altair is null ? AppleSoftEntry : AltairEntry;
         int start = Word(Pointers.Arrays);
         int end = Word(Pointers.FreeStart);
-        int limit = LevelTwo || Model100 ? Word(StackTop) - StackRoom : _dialect.VariableLimit(_memory);
+        int limit = FixedStackTop ? Word(StackTop) - StackRoom : _dialect.VariableLimit(_memory);
         if (end + size > limit)
         {
             throw new InvalidOperationException("?OUT OF MEMORY: there is no room for another variable.");
@@ -441,6 +486,10 @@ public sealed partial class BasicVariables
         else if (Model100)
         {
             Store(start, [(byte)ValueSize(kind), (byte)first, (byte)second]);
+        }
+        else if (Altair is not null)
+        {
+            Store(start, [(byte)(second | (kind == BasicVariableKind.String ? High : 0)), (byte)first]);
         }
         else
         {
@@ -501,7 +550,7 @@ public sealed partial class BasicVariables
             }
 
             if (token != forToken) { break; }
-            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : Model100 ? Model100Loop(at) : AppleSoftLoop(at));
+            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : Model100 ? Model100Loop(at) : Altair is null ? AppleSoftLoop(at) : AltairLoop(at));
             at += Model100 ? Model100ForSize : forSize;
         }
 
@@ -523,11 +572,11 @@ public sealed partial class BasicVariables
         BasicVariableKind.Real when Level1Basic => Level1Dialect.NumberSize,
         BasicVariableKind.String when Level1Basic => Level1Dialect.StringSize,
         BasicVariableKind.Integer => 2,
-        BasicVariableKind.String => ColorBasic ? 5 : 3,
+        BasicVariableKind.String => ColorBasic ? 5 : Altair is null ? 3 : 4,
         BasicVariableKind.Single => 4,
         BasicVariableKind.Double or BasicVariableKind.Long => 8,
         BasicVariableKind.Function when BusinessBasic => 6,
-        _ => Typed || BusinessBasic ? 4 : 5
+        _ => !HighFirst || BusinessBasic ? 4 : 5
     };
 
     // AppleSoft's FOR entry: the token, the variable, the step unpacked (its top bit set, its sign after it), the
@@ -567,6 +616,22 @@ public sealed partial class BasicVariables
 
         double increment = BasicNumbers.ReadFloat(step, exponentFirst: false);
         return new(variable, increment, BasicNumbers.ReadFloat(limit, exponentFirst: false), line);
+    }
+
+    // Altair BASIC's FOR entry: the token, the address of the variable's value, the step's sign, the step, the limit, the
+    // line and the text pointer.
+    private BasicLoop AltairLoop(int at)
+    {
+        byte[] step = new byte[4];
+        byte[] limit = new byte[4];
+        for (int index = 0; index < 4; index++)
+        {
+            step[index] = _memory.Read(at + 4 + index);
+            limit[index] = _memory.Read(at + 8 + index);
+        }
+
+        double increment = BasicNumbers.ReadFloat(step, exponentFirst: false);
+        return new(Word(at + 1), increment, BasicNumbers.ReadFloat(limit, exponentFirst: false), Word(at + 12));
     }
 
     // MBASIC's FOR entry: the token, the variable, a text pointer, the step's sign, $FF for an integer loop, then a
@@ -679,6 +744,18 @@ public sealed partial class BasicVariables
         return ((char)(first & 0x7F), (char)(second & 0x7F), kind);
     }
 
+    // Altair BASIC's two name bytes, the second character first: its high bit marks a string, and the first's a DEF FN.
+    private (char First, char Second, BasicVariableKind Kind) AltairName(int at)
+    {
+        byte second = _memory.Read(at);
+        byte first = _memory.Read(at + 1);
+        BasicVariableKind kind = (first & High) != 0
+            ? BasicVariableKind.Function
+            : (second & High) != 0 ? BasicVariableKind.String : BasicVariableKind.Real;
+
+        return ((char)(first & 0x7F), (char)(second & 0x7F), kind);
+    }
+
     // A name as BASIC stores it, with its suffix unless its type is the default for its first letter.
     private string Name(char first, char second, BasicVariableKind kind) =>
         Suffixed(second == '\0' ? first.ToString() : $"{first}{second}", first, kind);
@@ -717,6 +794,14 @@ public sealed partial class BasicVariables
             throw new ArgumentException($"'{name}' {BadName}");
         }
 
+        // 4K BASIC's names are a letter, or a letter and a digit, and 8K BASIC's have no suffix but $.
+        if (Altair is { } altair
+            && (suffix is '%' or '!' or '#'
+                || (!altair.EightK && (suffix == '$' || letters.Length > 2 || letters[1..].Any(char.IsAsciiLetter)))))
+        {
+            throw new ArgumentException($"'{name}' {BadName}");
+        }
+
         BasicVariableKind kind = suffix switch
         {
             '$' => BasicVariableKind.String,
@@ -735,8 +820,8 @@ public sealed partial class BasicVariables
         KindOfType(_memory.Read(DefaultTypes + (first - 'A'))) ?? BasicVariableKind.Single;
 
     // Where each letter's default type is.
-    private int DefaultTypes => Mbasic
-        ? MbasicMemory.DEFTBL
+    private int DefaultTypes => _dialect is MbasicDialect mbasic
+        ? mbasic.DefaultTypes
         : Model100 ? Model100Dialect.DefaultTypes : Level2Dialect.DefaultTypes;
 
     private void WriteString(int address, byte[] text)
@@ -753,19 +838,19 @@ public sealed partial class BasicVariables
         if (text.Length > 0)
         {
             int top = Word(Pointers.StringBottom);
-            int bottom = LevelTwo || Model100 ? Word(StackTop) : _dialect.StringFloorOf(_memory);
+            int bottom = FixedStackTop ? Word(StackTop) : _dialect.StringFloorOf(_memory);
             place = top - text.Length - (linked ? 2 : 0);
 
-            // The 8080 family's GETSPA (Level II's, MBASIC's and the Model 100's) moves FRETOP down by the length and
-            // puts the string a byte above it, so FRETOP stays a byte below the lowest string; it fails below STKTOP,
-            // or MBASIC's STREND. Color BASIC's does the same with STRTAB. The 6502's leaves FRETOP on the string.
+            // The 8080 family's GETSPA (Level II's, MBASIC's, Altair BASIC's and the Model 100's) moves FRETOP down by the
+            // length and puts the string a byte above it, so FRETOP stays a byte below the lowest string; it fails below
+            // STKTOP, or MBASIC's STREND. Color BASIC's does the same with STRTAB. The 6502's leaves FRETOP on the string.
             int lowest = place;
-            if (Typed || ColorBasic) { place++; }
+            if (!HighFirst || ColorBasic) { place++; }
 
             if (lowest < bottom)
             {
                 string full = Mbasic ? "Out of string space" : "?OUT OF MEMORY: string space is full.";
-                throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
+                throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic || Altair is not null
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
                     : full);
             }
@@ -782,7 +867,9 @@ public sealed partial class BasicVariables
 
         Store(address, ColorBasic
             ? [(byte)text.Length, 0, (byte)(place >> 8), (byte)place]
-            : [(byte)text.Length, (byte)place, (byte)(place >> 8)]);
+            : Altair is not null
+                ? [(byte)text.Length, 0, (byte)place, (byte)(place >> 8)]
+                : [(byte)text.Length, (byte)place, (byte)(place >> 8)]);
     }
 
     // BASIC 4 and 7.0: whether strings carry links back to their descriptors.

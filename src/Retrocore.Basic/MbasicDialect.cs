@@ -12,6 +12,10 @@ namespace Retrocore.Basic;
 /// </summary>
 /// <remarks>
 ///  <para>
+///   <see cref="AltairExtendedDialect"/> is the earlier BASIC it grew from, which crunches and lists the same way but for
+///   what <see cref="Basic80"/> says.
+///  </para>
+///  <para>
 ///   Statements and operators are one-byte tokens from <c>$81</c>, and functions two bytes, <c>$FF</c> then the
 ///   function's number with bit 7 set. A reserved word followed by a letter or digit is part of a variable's name, so
 ///   words must be set apart (<c>FOR I</c>, not <c>FORI</c>), except <c>FN</c>, <c>USR</c>, <c>TAB(</c> and
@@ -28,7 +32,7 @@ namespace Retrocore.Basic;
 ///   with <c>#</c> when nothing else in it says its type.
 ///  </para>
 /// </remarks>
-internal sealed class MbasicDialect : BasicDialect
+internal class MbasicDialect : BasicDialect
 {
     private const byte OctalConstant = 0x0B;
     private const byte HexConstant = 0x0C;
@@ -42,6 +46,7 @@ internal sealed class MbasicDialect : BasicDialect
     private const byte FunctionPrefixByte = 0xFF;
     private const byte DataTokenByte = 0x84;
     private const byte GotoToken = 0x89;
+    private const byte RunToken = 0x8A;
     private const byte GosubToken = 0x8D;
     private const byte RemTokenByte = 0x8F;
     private const byte PrintToken = 0x91;
@@ -139,7 +144,10 @@ internal sealed class MbasicDialect : BasicDialect
     private static readonly byte[] s_lineWords =
         [0x8C, 0xAB, 0xAC, 0xAA, 0xA7, 0xA9, 0xD6, ElseToken, 0x8A, 0x93, 0x9F, GotoToken, 0x8E, 0xCF, GosubToken];
 
-    private MbasicDialect()
+    /// <summary>
+    ///  Creates the dialect, or one that crunches and lists as it does.
+    /// </summary>
+    private protected MbasicDialect()
     {
     }
 
@@ -147,6 +155,49 @@ internal sealed class MbasicDialect : BasicDialect
     ///  Gets the dialect.
     /// </summary>
     internal static MbasicDialect Instance { get; } = new();
+
+    /// <summary>
+    ///  Gets the reserved word tables, by each word's first letter.
+    /// </summary>
+    private protected virtual (string Word, byte Token)[][] Words => s_letters;
+
+    /// <summary>
+    ///  Gets the words a line number follows.
+    /// </summary>
+    private protected virtual ReadOnlySpan<byte> LineWords => s_lineWords;
+
+    /// <summary>
+    ///  Gets whether a line number is read after RUN only right after it, so not after a file's name.
+    /// </summary>
+    private protected virtual bool RunNeedsDigit => false;
+
+    /// <summary>
+    ///  Gets whether this is BASIC-80 5.0 or later, rather than the Altair's BASICs it came from.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Those find a reserved word anywhere in a name, where these need it set apart from what follows, and list words as
+    ///   they were typed, without the spaces that set them apart. They also have no <c>GO SUB</c>, make a number with an
+    ///   <c>E</c> a single however many digits it has, take only a whole number up to 32767 with <c>%</c>, divide a
+    ///   double by ten exactly, and list every number under .01 with an exponent.
+    ///  </para>
+    /// </remarks>
+    private protected virtual bool Basic80 => true;
+
+    /// <summary>
+    ///  Gets where DEFTBL, each letter's default type, is.
+    /// </summary>
+    internal virtual int DefaultTypes => MbasicMemory.DEFTBL;
+
+    /// <summary>
+    ///  Gets where ONELIN, the address of the line <c>ON ERROR GOTO</c> names, is.
+    /// </summary>
+    internal virtual int ErrorLine => MbasicMemory.ONELIN;
+
+    /// <summary>
+    ///  Gets where ONEFLG, which is not zero while an error is being handled, is.
+    /// </summary>
+    internal virtual int ErrorFlag => MbasicMemory.ONEFLG;
 
     /// <inheritdoc/>
     public override string Name => "mbasic";
@@ -229,8 +280,9 @@ internal sealed class MbasicDialect : BasicDialect
 
     // LIST's PLOOP: expands a line, spacing words as LIST does, or null for a constant cut short or a line pointer,
     // which only memory can turn back into a number.
-    private static string? List(ReadOnlySpan<byte> line, bool escapes)
+    private string? List(ReadOnlySpan<byte> line, bool escapes)
     {
+        IReadOnlyList<string> functions = Functions;
         StringBuilder builder = new(line.Length * 2);
 
         // What came last: 0 a special character, 1 a name or number, -1 a reserved word.
@@ -258,7 +310,7 @@ internal sealed class MbasicDialect : BasicDialect
             {
                 string? number = Constant(line, ref index);
                 if (number is null) { return null; }
-                if (last == -1) { builder.Append(' '); }
+                if (last == -1 && Basic80) { builder.Append(' '); }
                 builder.Append(number);
                 last = 1;
                 continue;
@@ -267,7 +319,7 @@ internal sealed class MbasicDialect : BasicDialect
             if (value < 0x80)
             {
                 bool named = value == '.' || char.IsAsciiLetterOrDigit((char)value);
-                if (named && last == -1) { builder.Append(' '); }
+                if (named && last == -1 && Basic80) { builder.Append(' '); }
                 last = named ? 1 : 0;
                 if (value == ':' && index + 1 < line.Length && line[index + 1] == ElseToken) { continue; }
                 if (value == ':' && index + 2 < line.Length && line[index + 1] == RemTokenByte && line[index + 2] == ApostropheToken)
@@ -283,8 +335,8 @@ internal sealed class MbasicDialect : BasicDialect
             }
 
             string? word = value == FunctionPrefixByte && index + 1 < line.Length
-                ? (line[index + 1] - FirstToken is >= 0 and var function && function < s_functions.Length ? s_functions[function] : null)
-                : s_keywords[value - FirstToken];
+                ? (line[index + 1] - FirstToken is >= 0 and var function && function < functions.Count ? functions[function] : null)
+                : Keywords[value - FirstToken];
 
             if (string.IsNullOrEmpty(word))
             {
@@ -295,7 +347,7 @@ internal sealed class MbasicDialect : BasicDialect
 
             if (value == FunctionPrefixByte) { index++; }
 
-            if (value >= FirstOperator && value != FunctionPrefixByte)
+            if (!Basic80 || (value >= FirstOperator && value != FunctionPrefixByte))
             {
                 last = 0;
             }
@@ -401,7 +453,7 @@ internal sealed class MbasicDialect : BasicDialect
     }
 
     // A constant's text, as LIST writes it, moving the index to its last byte; null for one cut short or a pointer.
-    private static string? Constant(ReadOnlySpan<byte> line, ref int index)
+    private string? Constant(ReadOnlySpan<byte> line, ref int index)
     {
         byte type = line[index];
         int length = type switch
@@ -433,24 +485,27 @@ internal sealed class MbasicDialect : BasicDialect
 
     // A single as LIST writes it, in six digits, or when that does not crunch back to its bytes, in others that do: LIST
     // writes 1234567 as 1.23457E+06.
-    private static string Single(ReadOnlySpan<byte> bytes)
+    private string Single(ReadOnlySpan<byte> bytes)
     {
-        string listed = Typed(Sign(bytes) + MbasicSingle.Read(bytes).Format(), '!', isDouble: false);
-        return CrunchesTo(listed, SingleConstant, bytes) ? listed : Constant(bytes, SingleConstant) ?? listed;
+        string listed = Typed(Sign(bytes) + MbasicSingle.Read(bytes).Format(basic80: Basic80), '!', isDouble: false);
+        return IsZero(bytes) || CrunchesTo(listed, SingleConstant, bytes) ? listed : Constant(bytes, SingleConstant) ?? listed;
     }
 
     // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in others that do.
-    private static string Double(ReadOnlySpan<byte> bytes)
+    private string Double(ReadOnlySpan<byte> bytes)
     {
-        string listed = Typed(Sign(bytes) + MbasicDouble.Read(bytes).Format(), '#', isDouble: true);
-        return CrunchesTo(listed, DoubleConstant, bytes) ? listed : Constant(bytes, DoubleConstant) ?? listed;
+        string listed = Typed(Sign(bytes) + MbasicDouble.Read(bytes).Format(basic80: Basic80), '#', isDouble: true);
+        return IsZero(bytes) || CrunchesTo(listed, DoubleConstant, bytes) ? listed : Constant(bytes, DoubleConstant) ?? listed;
     }
+
+    // A zero's exponent alone says it is one.
+    private static bool IsZero(ReadOnlySpan<byte> bytes) => bytes[^1] == 0;
 
     // No typed constant is negative, but bytes can be.
     private static string Sign(ReadOnlySpan<byte> bytes) => bytes[^1] != 0 && (bytes[^2] & 0x80) != 0 ? "-" : "";
 
     // Finds a constant that crunches to a single's or double's bytes, in few digits if it can.
-    private static string? Constant(ReadOnlySpan<byte> bytes, byte type)
+    private string? Constant(ReadOnlySpan<byte> bytes, byte type)
     {
         if (Sign(bytes).Length != 0) { return null; }
         int mostDigits = type == SingleConstant ? 12 : 20;
@@ -502,13 +557,13 @@ internal sealed class MbasicDialect : BasicDialect
         }
     }
 
-    private static bool CrunchesTo(string text, byte type, ReadOnlySpan<byte> bytes)
+    private bool CrunchesTo(string text, byte type, ReadOnlySpan<byte> bytes)
     {
         int[] units = [.. text.Select(character => (int)character)];
         int x = 0;
         try
         {
-            byte[] crunched = MbasicNumbers.Crunch(units, ref x);
+            byte[] crunched = MbasicNumbers.Crunch(units, ref x, Basic80);
             return x == units.Length && crunched[0] == type && crunched.AsSpan(1).SequenceEqual(bytes);
         }
         catch (FormatException)
@@ -519,9 +574,9 @@ internal sealed class MbasicDialect : BasicDialect
     }
 
     // A single's or double's value from its bytes, exactly, written with some significant digits (rounded half up) as LIST
-    // writes numbers: plainly from .001 to the digits' reach or if asked to, else with an E or D exponent. The value can be
+    // writes numbers: plainly from .001, or .01 before BASIC-80, to the digits' reach or if asked to, else with an E or D exponent. The value can be
     // moved by some quarters of the mantissa's last bit, and the zeros at the digits' end kept.
-    private static string Exact(
+    private string Exact(
         ReadOnlySpan<byte> bytes,
         int digits,
         int quarters = 0,
@@ -549,7 +604,7 @@ internal sealed class MbasicDialect : BasicDialect
         if (!zeros) { significant = significant.TrimEnd('0'); }
         if (significant.Length == 0) { significant = "0"; }
         string text;
-        if (!plain && (exponent >= digits || exponent < -3))
+        if (!plain && (exponent >= digits || exponent < (Basic80 ? -3 : -2)))
         {
             string fraction = significant.Length > 1 ? "." + significant[1..] : "";
             text = $"{significant[0]}{fraction}{(isDouble ? 'D' : 'E')}{(exponent < 0 ? "-" : "+")}{Math.Abs(exponent):D2}";
@@ -693,21 +748,57 @@ internal sealed class MbasicDialect : BasicDialect
     internal override void Clear(IBasicMemory memory)
     {
         base.Clear(memory);
-        for (int letter = 0; letter < 26; letter++) { memory.Write(MbasicMemory.DEFTBL + letter, 4); }
-        memory.Write(MbasicMemory.ONEFLG, 0);
-        BasicProgram.WriteWord(memory, MbasicMemory.ONELIN, 0);
+        for (int letter = 0; letter < 26; letter++) { memory.Write(DefaultTypes + letter, 4); }
+        memory.Write(ErrorFlag, 0);
+        BasicProgram.WriteWord(memory, ErrorLine, 0);
     }
 
-    private static bool TokenizesTo(string text, ReadOnlySpan<byte> line)
+    private bool TokenizesTo(string text, ReadOnlySpan<byte> line)
     {
         try
         {
-            return Instance.Tokenize(text).AsSpan().SequenceEqual(line);
+            return Tokenize(text).AsSpan().SequenceEqual(Basic80 ? line : ZerosCleared(line));
         }
         catch (FormatException)
         {
             return false;
         }
+    }
+
+    // A line with the mantissas of its floating point zeros cleared. The Altair's FIN leaves what was there before, as 0#
+    // often has 10's.
+    private static byte[] ZerosCleared(ReadOnlySpan<byte> line)
+    {
+        byte[] cleared = line.ToArray();
+        bool quoted = false, data = false;
+        for (int index = 0; index < cleared.Length; index++)
+        {
+            byte value = cleared[index];
+            if (value == '"') { quoted = !quoted; }
+            if (quoted) { continue; }
+            if (data)
+            {
+                data = value != ':';
+                continue;
+            }
+
+            if (value is RemTokenByte or ApostropheToken) { break; }
+            if (value == DataTokenByte)
+            {
+                data = true;
+                continue;
+            }
+
+            int length = Following(value);
+            if (value is SingleConstant or DoubleConstant && index + length < cleared.Length && cleared[index + length] == 0)
+            {
+                cleared.AsSpan(index + 1, length).Clear();
+            }
+
+            index += length;
+        }
+
+        return cleared;
     }
 
     /// <inheritdoc/>
@@ -766,7 +857,7 @@ internal sealed class MbasicDialect : BasicDialect
             int upper = Fold(unit);
             if (upper is >= 'A' and <= 'Z')
             {
-                if (GoSpaces(line, x) is int goEnd)
+                if (Basic80 && GoSpaces(line, x) is int goEnd)
                 {
                     Word(GosubToken, x, output, ref data, ref numbers);
                     x = goEnd;
@@ -784,6 +875,7 @@ internal sealed class MbasicDialect : BasicDialect
                     else
                     {
                         Word((byte)token, x, output, ref data, ref numbers);
+                        if (token == RunToken && RunNeedsDigit && !DigitFollows(line, end)) { numbers = 0; }
                         if (token == RemTokenByte)
                         {
                             CopyTo(line, ref end, output, -1);
@@ -801,6 +893,7 @@ internal sealed class MbasicDialect : BasicDialect
                 {
                     output.Add(Fold(line[x]), x);
                     x++;
+                    if (!Basic80) { break; }
                 }
 
                 continue;
@@ -824,7 +917,7 @@ internal sealed class MbasicDialect : BasicDialect
                 else
                 {
                     int at = x;
-                    byte[] constant = MbasicNumbers.Crunch(line, ref x);
+                    byte[] constant = MbasicNumbers.Crunch(line, ref x, Basic80);
                     foreach (byte value in constant) { output.Add(value, at); }
                 }
 
@@ -854,9 +947,12 @@ internal sealed class MbasicDialect : BasicDialect
                 int at = x;
                 int next = x + 1;
                 while (At(line, next) == ' ') { next++; }
-                bool hex = Fold(At(line, next)) == 'H';
-                x = hex ? next + 1 : x + (Fold(At(line, next)) == 'O' ? next - x + 1 : 1);
-                int value = MbasicNumbers.Radix(line, ref x, hex ? 16 : 8);
+
+                // The Altair's BASICs take the H, the O and the digits only in capitals.
+                int radix = Basic80 ? Fold(At(line, next)) : At(line, next);
+                bool hex = radix == 'H';
+                x = hex ? next + 1 : x + (radix == 'O' ? next - x + 1 : 1);
+                int value = MbasicNumbers.Radix(line, ref x, hex ? 16 : 8, Basic80);
                 output.Add(hex ? HexConstant : OctalConstant, at);
                 output.Add(value & 0xFF, at);
                 output.Add((value >> 8) & 0xFF, at);
@@ -890,14 +986,20 @@ internal sealed class MbasicDialect : BasicDialect
     }
 
     // A statement word: a line number may follow the words in LINRES, ELSE has a colon before it.
-    private static void Word(byte token, int at, CrunchOutput output, ref bool data, ref int numbers)
+    private void Word(byte token, int at, CrunchOutput output, ref bool data, ref int numbers)
     {
-        numbers = s_lineWords.Contains(token) ? 1 : 0;
+        numbers = LineWords.Contains(token) ? 1 : 0;
         if (token == ElseToken) { output.Add(':', at); }
         Stuff(token, at, output, ref data, ref numbers);
 
         // WHILE's condition starts with a plus, so a number after it is not read as a line number's.
         if (token == WhileToken) { output.Add(PlusToken, at); }
+    }
+
+    private static bool DigitFollows(int[] line, int x)
+    {
+        while (At(line, x) == ' ') { x++; }
+        return At(line, x) is >= '0' and <= '9';
     }
 
     private static byte? Operator(int unit)
@@ -929,9 +1031,9 @@ internal sealed class MbasicDialect : BasicDialect
     }
 
     // The reserved word at x, and the index after it, if one is there and set apart from what follows.
-    private static (int Token, int End)? Search(int[] line, int x, int first)
+    private (int Token, int End)? Search(int[] line, int x, int first)
     {
-        foreach ((string word, byte token) in s_letters[first - 'A'])
+        foreach ((string word, byte token) in Words[first - 'A'])
         {
             int at = x + 1;
             bool matched = true;
@@ -950,7 +1052,7 @@ internal sealed class MbasicDialect : BasicDialect
             // A word followed by a letter, digit or dot is a name's start, unless it is FN, USR, TAB( or SPC(.
             int next = Fold(At(line, at));
             bool named = next is >= 'A' and <= 'Z' or >= '0' and <= '9' or '.';
-            bool apart = word[^1] == '(' || token is FnToken or UsrToken || !named;
+            bool apart = !Basic80 || word[^1] == '(' || token is FnToken or UsrToken || !named;
             return apart ? (token, at) : null;
         }
 

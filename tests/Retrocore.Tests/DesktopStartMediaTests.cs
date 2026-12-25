@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media.Tpdd;
@@ -470,6 +471,15 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
             .Should().BeNull();
 
+        JsonObject northStar = MachineCatalog.Configuration(Machine("altair"), StartKind.Disk, "/disks/dos.nsi");
+        MachineChoice altairDisk = Machine("altair").Choices.Single(choice => choice.Option == "diskController");
+        MachineCatalog.Value(altairDisk, northStar).Should().Be("northStar", "a North Star disk brings its controller");
+        MachineCatalog.Refusal("Altair", northStar, altairDisk, value: true).Should().Contain("keeps the North Star MDS-A");
+        MachineCatalog.Refusal("Altair", northStar, altairDisk, "northStar").Should().BeNull();
+        JsonObject eightInch = MachineCatalog.Configuration(Machine("altair"), StartKind.Disk, "/disks/cpm.dsk");
+        MachineCatalog.Value(altairDisk, eightInch).Should().Be(expected: true);
+        MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("keeps the 88-DCDD");
+
         // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
         JsonObject dragon = MachineCatalog.Configuration(Machine("dragon64"));
         MachineChoice dragonDisk = Machine("dragon64").Choices.Single(choice => choice.Option == "diskController");
@@ -583,6 +593,24 @@ public sealed partial class DesktopStartMediaTests
             {
                 configuration["diskController"] = "blockController";
                 disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));
+            }
+
+            // An Altair's .nsi images go in North Star's drives, which such an image brings, with the controller's PROM.
+            if (family == "altair")
+            {
+                string prom = Path.Join(Path.GetTempPath(), $"retrocore-north-star-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(prom);
+                File.WriteAllBytes(Path.Join(prom, AltairDebugTarget.NorthStarDump), new byte[256]);
+                try
+                {
+                    configuration["diskController"] = "northStar";
+                    configuration["romDirectory"] = prom;
+                    disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
+                }
+                finally
+                {
+                    Directory.Delete(prom, recursive: true);
+                }
             }
 
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");

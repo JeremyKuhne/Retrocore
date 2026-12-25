@@ -109,6 +109,10 @@ blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know be
    The Sol-20 makes a small card interface (memory and ports claimed, wait states, reset, PHANTOM) in the shared S-100
    parts that the [IMSAI](../Imsai8080.md) uses too, and North Star's controller is a card on it, so the IMSAI
    and Altair can take the card. The Altair moves onto it only if that costs its speed nothing.
+   The interface, [`IS100Card`](../../src/Retrocore.Machines.S100/IS100Card.cs), was built for the Altair first, which
+   has one slot for such a card and is as fast as before; its own boards stay as they were. It has memory pages, the
+   card's clock and READY, which North Star's card uses. Ports, reset and PHANTOM are for the Sol-20 to add with the first card
+   that needs them.
 5. **North Star MDS-A first, then MDS-A-D, then Helios II.**
 6. **ROMs are the user's**, from the plans repository in development, as for the other machines.
 7. **Designed from documents.** The manual [1] covers every part of the board, with schematics (section X). MAME's
@@ -134,7 +138,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 2. Ports and tapes | Both UARTs, with framing and parity errors; the parallel port as a printer; the CUTS modem to and from WAV at both speeds; both recorders | SOLOS saves a file and reads it back; a tape MAME wrote loads here, and the reverse; the recordings of TREK80 and BASIC in [10] load and run on the Sol-20 |
 | 3. Launch and debugger | The `sol` launch and its debug target, SOLOS's names in the disassembly, the extension, Start Machine, the Desktop with both keyboards, and `docs/Sol.md` | F5 starts each model, stops at a breakpoint in the ROM, and shows the screen, ports and tapes |
 | 4. Text tapes | `.ENT` files, the text of SOLOS's own `ENTR` commands [2], and `.SVT` virtual tapes, by their form in the TOSEC set | Each `.ENT` and `.SVT` in the set opens, or is refused by an error that names the line: `util.b` and `tassm.s` have damaged lines, and `dutil-com` starts with another command; on the Sol-20, BASIC/5, TREK80 and an `.SVT` program run |
-| 5. North Star | The S-100 card interface; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
+| 5. North Star | The [MDS-A card](../Altair8800.md#the-machine), its drives and `.nsi` images, built and tested on the Altair, in the Sol-20's slot: `$E800-$EBFF`, with the card's `cpuHertz` the Sol's clock | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
 | 6. Double density | The MDS-A-D card, with its 512-byte sectors | Its CP/M 2.2 disk for the Sol boots, and passes the checks that the Altair's CP/M does |
 | 7. ROM sources and projects | `Solos.asm` in the packaged SDK, for a launch without a dump; the `sol` SDK target; projects, which build to a tape | A launch without a dump runs the source; a project runs from F5 on both models |
 | 8. Helios II | The controller, with the 8080's HOLD, a codec for its disks, and PTDOS, from the manual [12] | PTDOS boots from the disk in [10] and lists that disk's files |
@@ -153,7 +157,8 @@ Sol's relative and would give an Altair a screen.
 3. What the Sol reads from an address or port that nothing answers. An Altair reads `$FF`.
 4. How North Star's DOS gets its console on a Sol. The DOS has the user write those routines, and its disks in hand are
    not set up for a Sol. The software manual [6] says how to add them, and PROTEUS's library had some for the Sol [9].
-   Whether Retrocore ships such routines or patches a disk is part of it.
+   Whether Retrocore ships such routines or patches a disk is part of it. DOS 5.1 for the Altair, from deramp.com, has
+   its routines from `$2900` on, with the jumps to them from `$200D`, and `NSDOSIO.ASM` beside it is their source.
 5. How the Helios II's controller reports a read shorter than its block. BOOTLOAD asks for 832 bytes, but the first
    block of the disk in hand holds 896. The theory of operation and the schematics [12] should say what the status bits
    do.

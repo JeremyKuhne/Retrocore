@@ -449,6 +449,15 @@ const tiExtendedBasic = tiWords("TiExtendedBasicDialect.cs", 0);
 // as P. for PRINT, is the first word with those letters, as in a program: L. is LET, though typed it is LIST.
 const level1 = ["s_statements", "s_commands", "s_ifWords", "s_forWords", "s_printWords", "s_functions"]
     .flatMap(table => keywords("Level1Dialect.cs", table));
+const altair4K = keywords("AltairBasicDialect.cs", "s_words4K");
+const altair8K = keywords("AltairBasicDialect.cs", "s_words8K");
+// Extended BASIC's and Disk BASIC's words as their tables try them, a letter at a time, so STRING$ is found before TO;
+// the symbols after them.
+const altairWords = keywords("AltairExtendedDialect.cs", "s_diskWords").filter(word => word !== "GO TO");
+const altairDiskOnly = new Set([...keywords("AltairExtendedDialect.cs", "s_diskKeywords"), ...keywords("AltairExtendedDialect.cs", "s_diskFunctions")]);
+const altairSymbols = keywords("AltairExtendedDialect.cs", "s_extendedKeywords").filter(word => !/^[A-Z]/.test(word));
+const altairDisk = [...altairWords, ...altairSymbols];
+const altairExtended = altairDisk.filter(word => !altairDiskOnly.has(word));
 const union = [...appleSoft, ...level2.filter(word => !appleSoft.includes(word))];
 const outputs = [
     ["applesoft.tmLanguage.json", grammar("applesoft", "AppleSoft BASIC", appleSoft)],
@@ -467,6 +476,10 @@ const outputs = [
     ["smartbasic.tmLanguage.json", grammar("smartbasic", "SmartBASIC", smartBasic, { names: "[A-Za-z][A-Za-z0-9]*[$%]?", separate: true, literal: smartWord, ampersandRemark: true, ownFunctions: new Set(["SPC", "TAB", "ERRNUM"]) })],
     ["tibasic.tmLanguage.json", grammar("tibasic", "TI BASIC", tiBasic, { names: `${tiName}\\$?`, separate: true, literal: tiWord, tiNames: true, wholeLineData: true, ownOperators: new Set(["&"]), ownFunctions: new Set(["TAB"]) })],
     ["tiextendedbasic.tmLanguage.json", grammar("tiextendedbasic", "TI Extended BASIC", tiExtendedBasic, { names: `${tiName}\\$?`, separate: true, literal: tiWord, tiNames: true, tiExtended: true, wholeLineData: true, control: new Set(["SUBEND", "SUBEXIT"]), ownOperators: new Set(["&"]), ownFunctions: new Set(["TAB", "PI", "MAX", "MIN", "REC"]) })],
+    ["altair4k.tmLanguage.json", grammar("altair4k", "Altair 4K BASIC", altair4K, { names: "[A-Za-z][0-9]?" })],
+    ["altair8k.tmLanguage.json", grammar("altair8k", "Altair 8K BASIC", altair8K, { names: "[A-Za-z][0-9]*\\$?" })],
+    ["altairextended.tmLanguage.json", grammar("altairextended", "Altair Extended BASIC", altairExtended)],
+    ["altairdisk.tmLanguage.json", grammar("altairdisk", "Altair Disk Extended BASIC", altairDisk, { ownFunctions: new Set(["DSKF"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];
 for (const [file, content] of outputs) {
@@ -474,4 +487,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC and ${tiExtendedBasic.length} TI Extended BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC and ${altairDisk.length} Altair Disk Extended BASIC reserved words.`);

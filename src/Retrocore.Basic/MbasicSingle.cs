@@ -66,8 +66,12 @@ internal readonly record struct MbasicSingle(uint Mantissa, int Exponent)
     ///  Writes the number as PRINT and LIST do, without the space before it or a type character (<c>FormatShortest</c>):
     ///  up to six digits, with an E exponent when the point is too far from them.
     /// </summary>
+    /// <param name="basic80">
+    ///  Whether to write a number under .01 whose digits fit without an exponent, as BASIC-80 does and the Altair's
+    ///  Extended BASIC does not.
+    /// </param>
     /// <returns>The text.</returns>
-    public string Format()
+    public string Format(bool basic80 = true)
     {
         if (Exponent == 0) { return "0"; }
 
@@ -89,7 +93,7 @@ internal readonly record struct MbasicSingle(uint Mantissa, int Exponent)
         // Rounded, a half up.
         int fraction = 128 + MantissaBits - value.Exponent;
         ulong whole = (value.Mantissa + (1u << (fraction - 1))) >> fraction;
-        return MbasicNumbers.Text(whole, scale, Digits, Places, 'E');
+        return MbasicNumbers.Text(whole, scale, Digits, basic80 ? Places : 0, 'E');
     }
 
     // Four times the number, plus the number, doubled (MultiplyByTen).

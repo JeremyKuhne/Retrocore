@@ -257,10 +257,16 @@ These 8-inch images, from deramp.com's Altair software archive, boot this way:
 
 | Disk | What it does |
 | --- | --- |
-| Mike Douglas's CP/M 2.2b, 56K | Boots to `A>` with its console on the 88-2SIO. |
-| Burcon's CP/M 2.2, 56K | Boots to its sign-on. |
-| MITS Disk BASIC 5.0 | Asks `MEMORY SIZE?`. |
-| Altair DOS | Asks `MEMORY SIZE?`. |
+| Mike Douglas's CP/M 2.2b, 24K and 56K | Boots to `A>` with its console on the 88-2SIO. |
+| Burcon's CP/M 2.2, 48K and 56K | Signs on and boots to `A>`. |
+| MITS Disk BASIC 4.0, 4.1, 5.0, 300-5-C and 300-5-F | Asks its start-up questions, then `OK`. |
+| Altair DOS 1.0, and the same with Fortran | Asks its start-up questions, then `.`. |
+
+Return takes the default for BASIC's and DOS's start-up questions, except that every BASIC but 4.0 needs `C`, `O` or `Q`
+for `LINEPRINTER?`. The highest disk number is 0 unless you give more, and DOS needs disk files (`2`, say) to run its
+editor. Both then use a disk only once it is mounted: `MOUNT 0` and `FILES` in BASIC, `MNT 0` and `DIR 0` in DOS; before
+taking the disk out, `UNLOAD 0` or `DSM 0`. Altair DOS loses keys that come faster than typing does, so text
+pasted into it loses characters.
 
 The drives are `disk0`-`disk3` in the **Drives** view, where disks go in and come out, and a disk the machine has changed
 can be saved to its image, saved as another, reverted or undone, as for the other machines' disks. Drive 0 is A: to
@@ -341,9 +347,12 @@ Screen**.
   protection. They check the images' sizes and trailer, the drives' mounts, and that DBL's and MBL's sources assemble
   to the PROMs' digests. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
   when it is set), the sources match the dumps byte for byte,
-  and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
-  which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with
-  its own boot ROM, which was checked by hand rather than by a test.
+  and CP/M 2.2b lists its disk, saves a file, which changes the disk, lists it with STAT and erases it.
+- [`AltairDiskSessionTests`](../tests/Retrocore.Tests/AltairDiskSessionTests.cs) boot all eleven disks above through DBL
+  and work them, as the same sessions on SIMH's `altairz80` (open-simh `87eb7d5`) did: each Disk BASIC saves a program and
+  loads it back, Disk BASIC 5.0 does so on two drives, Altair DOS writes a file with its editor, and CP/M copies a file
+  and erases another. The text matches SIMH's, and the disks end up byte for byte as SIMH leaves them. They need the
+  images in the same folder.
 - [`RecoveryJournalTests`](../tests/Retrocore.Tests/RecoveryJournalTests.cs) keep a changed Altair disk, bring it
   back into a new machine's drive with its codec, and save it with the change and its trailer.
 - The same programs, a greeting, an echo and a table of squares in decimal, print identically on SIMH's

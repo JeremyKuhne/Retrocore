@@ -538,7 +538,7 @@
     SUB 2                               ; A = the exponent to print, zero for fixed notation
     POP HL
     PUSH AF                             ; save the exponent for after the digits
-    CALL PunctuateFirstDigit            ; the point and a zero of a number below 0.1 in fixed notation
+    CALL PunctuateFirstDigit            ; the point of a number below 0.1 in fixed notation
     LD [HL],'0'                         ; a leading 0
     CALL Z,LoadBcde::IncrementHl        ; kept only if the point was just written
     CALL WriteFloatDigits
@@ -961,8 +961,8 @@
     RET
 .endproc
 
-;; Counts a digit off B like <PunctuateDigit>, but for a B of zero or less writes the decimal point and the zeros of a
-;; number below 0.01 in fixed notation, all but the last, which <FormatFree> writes.
+;; Counts a digit off B like <PunctuateDigit>, but for a B of zero or less writes the decimal point and the zeros a
+;; negative B counts.
 ;;
 ;; <FormatFree> calls it before the first digit.
 ;;

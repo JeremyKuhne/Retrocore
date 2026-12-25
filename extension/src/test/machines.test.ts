@@ -94,7 +94,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)"
+        "Spectravideo SVI-728 (MSX)", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -341,6 +341,13 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], ["cas", "wav"], ["rom", "bin"]]);
     assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["diskController", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "msx", model: "svi728" })?.id, "msx", "the SVI-728, named");
+    for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
+        const tandy = machineById(id);
+        assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+        assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
+    }
+    assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");
     const adam = machineById("adam");
     assert.deepEqual(adam?.choices.map(choice => [choice.option, choice.default]), [["memoryExpander", true], ["sound", "speaker"]], "as the launch defaults them");
 });

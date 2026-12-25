@@ -1,0 +1,231 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Pc;
+
+/// <summary>
+///  The color/graphics adapter's composite output, and what a color monitor makes of it.
+/// </summary>
+/// <remarks>
+///  <para>
+///   From sheets 3 and 5 of the adapter's diagrams in the <i>IBM Personal Computer Technical Reference</i> (April
+///   1983). They are the first adapter's; a later one gives each color a brightness of its own.
+///  </para>
+///  <para>
+///   Red, green and blue choose one of eight signals (U45): low for black, high for white, and for the other six a
+///   square wave of the color subcarrier, whose phase is the hue. Yellow is the burst's; red comes a dot after it and
+///   magenta a dot and a half, and blue, cyan and green are the opposites of those three. The signal goes into the
+///   output through 2.2K ohms and the intensity through 5.6K, so the six hues are equally bright. In black and white
+///   the flip-flops that make the waves are held, so that each color but black is as bright as white, and there is
+///   no burst.
+///  </para>
+///  <para>
+///   A shift register times the burst from the 6845's horizontal sync, which holds it clear once it ends (U64). It
+///   takes seven clocks of 16 dots, and the BIOS's sync with 80 columns lasts for five, so that text is in black and
+///   white. A program can make the sync longer, or give the border a color: a monitor takes that for the burst, and
+///   shows every hue turned by as much as that color is from yellow.
+///  </para>
+///  <para>
+///   A cycle of the subcarrier is four dots of the counter that starts every character, so a dot's place in the frame
+///   gives its phase. The gates between the 14 MHz clock and the output move it on: a dot of white goes through an
+///   inverter that makes the clock's other half (U6), the latch of the colors (U101), U68 and U45's selection, and a
+///   wave through its flip-flop and U45's data, with the inverter first for magenta and green. The typical delays are
+///   in <i>The TTL Data Book</i> (Texas Instruments, volume 2, 1985).
+///  </para>
+///  <para>
+///   The monitor's color and tint are set for the hues to come as near to the RGB monitor's colors as they can.
+///  </para>
+/// </remarks>
+internal sealed class CgaComposite
+{
+    /// <summary>
+    ///  Goes with a dot's color where the adapter is in black and white.
+    /// </summary>
+    internal const byte Monochrome = 0x10;
+
+    /// <summary>
+    ///  Goes with a dot's color in the text modes.
+    /// </summary>
+    internal const byte Text = 0x20;
+
+    private const int CycleDots = 4;
+    private const int Colors = 0x20;
+    private const double DotHertz = CycleDots * CompositeDecoder.SubcarrierHertz;
+
+    // How bright the signal and the intensity make a dot, by the conductances of their resistors.
+    private const float Signal = (float)(5.6 / (5.6 + 2.2));
+    private const float Intensity = 1 - Signal;
+
+    // The delays of the gates in dots: an LS04, an S174, an LS86, and an LS151 from its selection, against an S74 and
+    // the LS151 from its data.
+    private const double InverterDelay = 9.5e-9 * DotHertz;
+    private const double ColorDelay = InverterDelay + ((9.75e-9 + 11e-9 + 22.5e-9) * DotHertz);
+    private const double WaveDelay = (6e-9 + 18e-9) * DotHertz;
+
+    // The decoder for each color of the burst, and what it shows for much of each color.
+    private readonly CompositeDecoder?[] _decoders = new CompositeDecoder?[7];
+    private readonly uint[][] _solids = new uint[7][];
+
+    // The signal of each color at each of a cycle's dots.
+    private readonly float[] _levels = new float[Colors * CycleDots];
+    private readonly CompositeDecoder _yellow;
+    private readonly uint[] _gray = new uint[Colors];
+
+    // A line, with the decoder's margins, and its colors as what the decoder looks for patterns in.
+    private readonly float[] _line;
+    private readonly float[] _none;
+    private readonly float[] _dots = new float[Cga.FrameWidth];
+
+    /// <summary>
+    ///  Creates the output.
+    /// </summary>
+    /// <param name="colors">The RGB monitor's 16 colors, <c>0xAABBGGRR</c>.</param>
+    public CgaComposite(ReadOnlySpan<uint> colors)
+    {
+        for (int index = 0; index < _levels.Length; index++)
+        {
+            int color = index / CycleDots;
+            float intensity = (color & 8) != 0 ? Intensity : 0;
+            _levels[index] = intensity + (Signal * Wave(color, index % CycleDots));
+        }
+
+        // The six hues, dark and bright.
+        float[] cycles = [.. _levels.AsSpan(1 * CycleDots, 6 * CycleDots), .. _levels.AsSpan(9 * CycleDots, 6 * CycleDots)];
+        CompositeDecoder decoder = CompositeDecoder.Matching(DotHertz, cycles, [.. colors.Slice(1, 6), .. colors.Slice(9, 6)]);
+        _line = new float[Cga.FrameWidth + (2 * decoder.Margin)];
+        _none = new float[_line.Length];
+        for (int color = 0; color < Colors; color++)
+        {
+            _gray[color] = CompositeDecoder.Rgba(Mean(_levels.AsSpan(color * CycleDots, CycleDots)), 0, 0);
+        }
+
+        _yellow = decoder;
+    }
+
+    /// <summary>
+    ///  Shows a line.
+    /// </summary>
+    /// <param name="dots">The dots' colors, 0 to 15, with <see cref="Monochrome"/> and <see cref="Text"/>.</param>
+    /// <param name="burst">The burst's color, 1 to 6, or 0 for none.</param>
+    /// <param name="monitor">The monitor, one of the composite ones.</param>
+    /// <param name="output">The line's pixels.</param>
+    public void Show(ReadOnlySpan<byte> dots, int burst, CgaMonitor monitor, Span<uint> output)
+    {
+        if (burst == 0)
+        {
+            for (int x = 0; x < output.Length; x++) { output[x] = _gray[dots[x] & (Colors - 1)]; }
+            return;
+        }
+
+        CompositeDecoder decoder = _decoders[burst] ??= Turned(burst);
+        uint[] solid = _solids[burst] ??= Solid(decoder);
+        if (monitor == CgaMonitor.Television)
+        {
+            ShowAll(decoder, dots, output);
+        }
+        else if ((dots[0] & Text) != 0)
+        {
+            for (int x = 0; x < output.Length; x++) { output[x] = solid[dots[x] & (Colors - 1)]; }
+        }
+        else
+        {
+            ShowPatterns(decoder, solid, dots, output);
+        }
+    }
+
+    private void ShowAll(CompositeDecoder decoder, ReadOnlySpan<byte> dots, Span<uint> output)
+    {
+        // The border goes on past the ends of the frame.
+        int margin = decoder.Margin;
+        for (int index = 0; index < _line.Length; index++)
+        {
+            int x = index - margin;
+            _line[index] = Level(dots[Math.Clamp(x, 0, dots.Length - 1)], x);
+        }
+
+        decoder.Decode(
+            _line,
+            _none,
+            _none,
+            output.Length,
+            out ReadOnlySpan<float> y,
+            out ReadOnlySpan<float> u,
+            out ReadOnlySpan<float> v);
+
+        for (int x = 0; x < output.Length; x++) { output[x] = CompositeDecoder.Rgba(y[x], u[x], v[x]); }
+    }
+
+    private void ShowPatterns(CompositeDecoder decoder, uint[] solid, ReadOnlySpan<byte> dots, Span<uint> output)
+    {
+        for (int x = 0; x < dots.Length; x++) { _dots[x] = dots[x]; }
+        Span<float> cycle = stackalloc float[CycleDots];
+        int dot = 0;
+        while (dot < dots.Length)
+        {
+            if (!CompositeDecoder.FindPattern(_dots, dot, CycleDots, out int first, out int last))
+            {
+                output[dot] = solid[dots[dot] & (Colors - 1)];
+                dot++;
+                continue;
+            }
+
+            for (; dot < first; dot++) { output[dot] = solid[dots[dot] & (Colors - 1)]; }
+            for (int x = first; x < first + CycleDots; x++) { cycle[x % CycleDots] = Level(dots[x], x); }
+
+            output[first..(last + 1)].Fill(Show(decoder, cycle));
+            dot = last + 1;
+        }
+    }
+
+    // A color's signal at a dot of the line.
+    private float Level(byte color, int dot) => _levels[((color & (Colors - 1)) * CycleDots) + (dot & (CycleDots - 1))];
+
+    // The decoder for a burst of another color, which it takes for yellow's.
+    private CompositeDecoder Turned(int burst) =>
+        burst == 6 ? _yellow : new(DotHertz, _yellow.Phase + (Peak(burst) * 360 / CycleDots), _yellow.Gain);
+
+    private uint[] Solid(CompositeDecoder decoder)
+    {
+        uint[] solid = new uint[Colors];
+        for (int color = 0; color < Colors; color++)
+        {
+            solid[color] = Show(decoder, _levels.AsSpan(color * CycleDots, CycleDots));
+        }
+
+        return solid;
+    }
+
+    // What the monitor shows for a cycle that goes on.
+    private static uint Show(CompositeDecoder decoder, ReadOnlySpan<float> cycle)
+    {
+        (float u, float v) = decoder.FalseColor(cycle);
+        return CompositeDecoder.Rgba(Mean(cycle), u, v);
+    }
+
+    private static float Mean(ReadOnlySpan<float> cycle) => (cycle[0] + cycle[1] + cycle[2] + cycle[3]) / CycleDots;
+
+    // A color's signal at a dot, 0 to 1 on average. The waves' edges don't come between dots, so this is what has the
+    // same mean and the same part at the subcarrier's frequency as the wave, once the dots have made steps of it: for
+    // one that is high for exactly two dots, 1, 1, 0 and 0.
+    private static double Step(double peak, int dot) =>
+        0.5 + (Math.Sqrt(0.5) * Math.Cos(2 * Math.PI * (dot - peak) / CycleDots));
+
+    private static float Wave(int color, int dot) => (color & 7) switch
+    {
+        0 => 0,
+        7 => 1,
+        _ => (color & Monochrome) != 0 ? 1 : (float)Step(Peak(color & 7) + WaveDelay - ColorDelay, dot)
+    };
+
+    // The dot whose middle is the middle of a wave's high half, but for the delays that all the waves have.
+    private static double Peak(int color) => color switch
+    {
+        1 => 2,
+        2 => 3.5 + InverterDelay,
+        3 => 3,
+        4 => 1,
+        5 => 1.5 + InverterDelay,
+        _ => 0
+    };
+}

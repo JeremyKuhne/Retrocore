@@ -208,6 +208,9 @@ internal sealed partial class DebugSession
             // The Z80 has no break instruction.
             DebugMachines.Msx => [reset, .. checks, .. BasicFilters],
 
+            // The debugger reads neither GW-BASIC's lines nor the 8088's INT 3 as a stop.
+            DebugMachines.Tandy1000 => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

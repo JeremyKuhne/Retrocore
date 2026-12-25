@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  IBM's Color/Graphics Monitor Adapter: a 6845, 16K of memory at <c>B8000h</c> that the processor shares with it, and
-///  an RGB monitor.
+///  a monitor.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,10 +19,10 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   A counter of 16 dots of the 14.31818 MHz clock makes all the timing (U4 and U5, sheet 3). The 6845's character is
-///   all 16, or 8 with the mode register's bit 0 set. The processor's memory cycle waits for the counter to come to 6,
-///   which gives it the memory for the next 8 dots, and I/O CH RDY ends the cycle after them (U2, sheet 4). The
-///   command reaches the adapter a dot after T2 starts and must be there before the counter's step, so a cycle has from
-///   four to nine wait states.
+///   all 16 from step 8 on, or 8 with the mode register's bit 0 set. The processor's memory cycle waits for the counter
+///   to come to 6, which gives it the memory for the next 8 dots, and I/O CH RDY ends the cycle after them (U2, sheet
+///   4). The command reaches the adapter a dot after T2 starts and must be there before the counter's step, so a cycle
+///   has from four to nine wait states.
 ///  </para>
 ///  <para>
 ///   With 8-dot characters both halves of the counter fetch for the picture, and the processor takes the second one's
@@ -36,9 +36,6 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   The 6845's start address reads back, as it does from Hitachi's; IBM's table says that it is only written.
-///  </para>
-///  <para>
-///   The composite output isn't here yet: the picture is always the RGB monitor's.
 ///  </para>
 /// </remarks>
 public sealed class Cga : IPcCard, IVideoSource
@@ -81,6 +78,9 @@ public sealed class Cga : IPcCard, IVideoSource
     private const int GrantDots = 8;
     private const int SelectDots = 2;
 
+    // The step that LCLK, the clock of the 16-dot characters, rises with.
+    private const int LowClockStep = 8;
+
     // The character generator's third font of 2K is the one that the adapter's jumper P3 leaves in use: 7 dots wide,
     // with strokes two dots wide. The 5-dot font is before it.
     private const int FontOffset = 0x1800;
@@ -93,7 +93,11 @@ public sealed class Cga : IPcCard, IVideoSource
     ]);
 
     private readonly byte[] _font;
-    private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
+
+    // The frame that the beam draws, and one drawn whole.
+    private readonly CgaFrame _scanned = new();
+    private readonly CgaFrame _whole = new();
+    private CgaComposite? _composite;
     private CgaBeam _beam;
     private int _counter;
     private bool _lightPen;
@@ -116,7 +120,6 @@ public sealed class Cga : IPcCard, IVideoSource
         }
 
         _font = characters[FontOffset..].ToArray();
-        _scanned.AsSpan().Fill(s_colors[0]);
     }
 
     /// <summary>
@@ -138,6 +141,11 @@ public sealed class Cga : IPcCard, IVideoSource
     ///  Gets the color select register, port <c>3D9h</c>.
     /// </summary>
     public byte ColorSelect { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets the monitor that <see cref="Render"/> shows the picture on. The adapter drives both kinds at once.
+    /// </summary>
+    public CgaMonitor Monitor { get; set; }
 
     /// <inheritdoc/>
     public int Width => FrameWidth;
@@ -224,11 +232,12 @@ public sealed class Cga : IPcCard, IVideoSource
     public void Clock()
     {
         int width = CharacterDots;
-        int left = width - (_counter & (width - 1));
+        int left = width - ((_counter - LowClockStep) & (width - 1));
         if (left <= PcTiming.DotsPerClock)
         {
             Crtc.Tick();
-            Draw(ref _beam, _scanned, Crtc, isSnow: _snowDots == left && width == 8);
+            bool isLowClock = ((_counter + left) & 0x0F) == LowClockStep;
+            Draw(ref _beam, _scanned, Crtc, isLowClock, isSnow: _snowDots == left && width == 8);
         }
 
         _counter = (_counter + PcTiming.DotsPerClock) & 0x0F;
@@ -248,24 +257,41 @@ public sealed class Cga : IPcCard, IVideoSource
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
-        if (scanned)
-        {
-            MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
-            return;
-        }
-
-        // Draw from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
+        if (!scanned) { DrawWhole(); }
+        CgaFrame frame = scanned ? _scanned : _whole;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        output.Fill(s_colors[0]);
+        CgaComposite? composite = Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors);
+        for (int line = 0; line < CgaFrame.Lines; line++)
+        {
+            ReadOnlySpan<byte> from = frame.Dots.AsSpan(line * FrameWidth, FrameWidth);
+            Span<uint> row = output.Slice(line * 2 * FrameWidth, FrameWidth);
+            if (composite is null)
+            {
+                for (int x = 0; x < FrameWidth; x++) { row[x] = s_colors[from[x] & 0x0F]; }
+            }
+            else
+            {
+                composite.Show(from, frame.Bursts[line], Monitor, row);
+            }
+
+            row.CopyTo(output[(((line * 2) + 1) * FrameWidth)..]);
+        }
+    }
+
+    // Draws from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
+    private void DrawWhole()
+    {
+        _whole.Clear();
         Crtc6845 crtc = Crtc.Clone();
         CgaBeam beam = default;
         int frames = 0;
         bool sync = crtc.VerticalSync;
         int width = CharacterDots;
+        int step = (_counter & 8) + 8;
         for (int dot = 0; dot < DotsPerLine * LinesPerFrame * 3 && frames < 2; dot += width)
         {
             crtc.Tick();
-            Draw(ref beam, output, crtc, isSnow: false);
+            Draw(ref beam, _whole, crtc, isLowClock: width == 16 || ((step + dot) & 0x0F) == LowClockStep, isSnow: false);
             if (crtc.VerticalSync && !sync) { frames++; }
             sync = crtc.VerticalSync;
         }
@@ -294,17 +320,20 @@ public sealed class Cga : IPcCard, IVideoSource
         Crtc.StrobeLightPen();
     }
 
-    private void Draw(ref CgaBeam beam, Span<uint> frame, Crtc6845 crtc, bool isSnow)
+    private void Draw(ref CgaBeam beam, CgaFrame frame, Crtc6845 crtc, bool isLowClock, bool isSnow)
     {
-        Span<uint> dots = beam.Advance(frame, CharacterDots, crtc.HorizontalSync, crtc.VerticalSync);
+        Span<byte> dots = beam.Advance(frame, CharacterDots, isLowClock, crtc.HorizontalSync, crtc.VerticalSync);
+        if (beam.IsBurst && beam.IsInFrame) { SetBurst(in beam, frame, crtc); }
         if (dots.IsEmpty) { return; }
         bool isGraphics = (Mode & Graphics) != 0;
+        int kind = ((Mode & BlackAndWhite) != 0 ? CgaComposite.Monochrome : 0) | (isGraphics ? 0 : CgaComposite.Text);
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
             // The register is the 640-dot modes' foreground, and outside the picture they are black. With the video off
-            // the shift registers and the attribute are held at zero (sheet 2), so the picture is color 0, black in text.
+            // the shift registers and the attribute are held at zero (sheet 2), so the picture is color 0, black in
+            // text.
             bool isRegister = (Mode & WideGraphics) == 0 && (isGraphics || !crtc.DisplayEnable);
-            dots.Fill(s_colors[isRegister ? ColorSelect & 0x0F : 0]);
+            dots.Fill((byte)(kind | (isRegister ? ColorSelect & 0x0F : 0)));
             return;
         }
 
@@ -316,15 +345,26 @@ public sealed class Cga : IPcCard, IVideoSource
         int second = isSnow ? _processorData : Memory[address + 1];
         if (isGraphics)
         {
-            DrawPixels(dots, (first << 8) | second);
+            DrawPixels(dots, (first << 8) | second, kind);
         }
         else
         {
-            DrawCharacter(dots, first, second, crtc);
+            DrawCharacter(dots, first, second, kind, crtc);
         }
     }
 
-    private void DrawCharacter(Span<uint> dots, int character, int attribute, Crtc6845 crtc)
+    // The adapter's burst is yellow. With 8-dot characters the BIOS's sync ends too soon for one, and a monitor finds
+    // the border's color where it looks for it, which can stand in for a burst.
+    private void SetBurst(in CgaBeam beam, CgaFrame frame, Crtc6845 crtc)
+    {
+        const int yellow = 6;
+        bool isBorder = !crtc.DisplayEnable && (Mode & WideGraphics) == 0;
+        int color = (Mode & BlackAndWhite) != 0 ? 0 : beam.HasBurst ? yellow : isBorder ? ColorSelect & 7 : 0;
+        ref byte burst = ref frame.Bursts[beam.Line];
+        if (beam.IsBurstStart || burst == 0) { burst = (byte)(color == 7 ? 0 : color); }
+    }
+
+    private void DrawCharacter(Span<byte> dots, int character, int attribute, int kind, Crtc6845 crtc)
     {
         int shape = _font[(character << 3) | (crtc.RowAddress & 7)];
         int background = attribute >> 4;
@@ -341,8 +381,8 @@ public sealed class Cga : IPcCard, IVideoSource
             if ((attribute & 0x80) != 0 && (Crtc.Fields & 0x10) != 0) { shape = 0; }
         }
 
-        uint on = s_colors[attribute & 0x0F];
-        uint off = s_colors[background];
+        byte on = (byte)(kind | (attribute & 0x0F));
+        byte off = (byte)(kind | background);
         int shift = dots.Length >> 4;
         for (int dot = 0; dot < dots.Length; dot++)
         {
@@ -350,16 +390,16 @@ public sealed class Cga : IPcCard, IVideoSource
         }
     }
 
-    private void DrawPixels(Span<uint> dots, int data)
+    private void DrawPixels(Span<byte> dots, int data, int kind)
     {
         if ((Mode & WideGraphics) != 0)
         {
             // With 8-dot characters a dot is two pixels long, of which the first shows here.
             int step = 16 / dots.Length;
-            uint on = s_colors[ColorSelect & 0x0F];
+            byte on = (byte)(kind | (ColorSelect & 0x0F));
             for (int dot = 0; dot < dots.Length; dot++)
             {
-                dots[dot] = (data & (0x8000 >> (dot * step))) != 0 ? on : s_colors[0];
+                dots[dot] = (data & (0x8000 >> (dot * step))) != 0 ? on : (byte)kind;
             }
 
             return;
@@ -368,7 +408,7 @@ public sealed class Cga : IPcCard, IVideoSource
         int width = dots.Length / 8;
         for (int pixel = 0; pixel < 8; pixel++)
         {
-            dots.Slice(pixel * width, width).Fill(s_colors[FourColor((data >> (14 - (pixel * 2))) & 3)]);
+            dots.Slice(pixel * width, width).Fill((byte)(kind | FourColor((data >> (14 - (pixel * 2))) & 3)));
         }
     }
 

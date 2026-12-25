@@ -323,6 +323,27 @@ public sealed class TelediskTests
     private static byte[] Runs() =>
         [1, 2, 3, .. Pattern(20, 4, 5), .. Enumerable.Repeat<byte[]>([6, 7, 8, 9, 10, 11, 12, 13], 29).SelectMany(bytes => bytes), 10];
 
+    /// <summary>
+    ///  Packs a disk of 512-byte sectors, two sides and 80 cylinders in a Teledisk image.
+    /// </summary>
+    /// <param name="sectors">The disk's sectors in order.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] PackedDisk(byte[] sectors)
+    {
+        int perTrack = sectors.Length / (512 * 160);
+        return Image(compressed: true, rate: 2, comment: null,
+        [
+            .. Enumerable.Range(0, 160).Select(track => Track((byte)(track / 2), (byte)(track % 2),
+            [
+                .. Enumerable.Range(0, perTrack).Select(sector => Raw(
+                    (byte)(track / 2),
+                    (byte)(track % 2),
+                    (byte)(sector + 1),
+                    sectors.AsSpan(((track * perTrack) + sector) * 512, 512).ToArray()))
+            ]))
+        ]);
+    }
+
     // An image: its header, packed or not, with a comment dated 14 August 1995 21:16:46 when it has one, then its
     // tracks and the end.
     private static byte[] Image(bool compressed, byte rate, string? comment, byte[][] tracks)

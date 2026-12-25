@@ -331,6 +331,27 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
 
+    // The Tandy 1000's memory, disk drives and sound.
+    private static readonly MachineChoice s_tandyRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most either model takes"),
+        new("384 KB", 384, "As the SX shipped"),
+        new("256 KB", 256),
+        new("128 KB", 128, "As the 1000 shipped; a 1000 then has no DMA chip"),
+        new("512 KB", 512),
+    ], 640);
+
+    private static readonly MachineChoice s_tandyDrives = new("floppyDrives", "Disk drives",
+    [
+        new("Two, for the disks", "auto", "5.25-inch 360K drives, or a 3.5-inch 720K one for a disk of 80 tracks"),
+        new("5.25-inch and 3.5-inch", "360,720", "A is a 360K drive and B a 720K one"),
+        new("Two 3.5-inch", "720,720", "720K each"),
+        new("One 5.25-inch", "360", "360K, as the 1000 shipped"),
+    ], "auto");
+
+    private static readonly MachineChoice s_tandySound = new("sound", "Sound",
+        [new("On", "speaker", "The sound chip's three tones and noise, and the timer's"), new("Off", "off")], "speaker");
+
     // The Adam's memory expander in the right expansion slot, and its sound.
     private static readonly MachineChoice s_adamExpander = new("memoryExpander", "Memory expander",
     [
@@ -1058,6 +1079,12 @@ internal static class MachineCatalog
         new("msx", "Spectravideo SVI-728 (MSX)",
             "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
             Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
+        new("tandy1000", "Tandy 1000",
+            "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+        new("tandy1000sx", "Tandy 1000 SX",
+            "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1069,6 +1096,7 @@ internal static class MachineCatalog
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
     private static readonly string[] s_msxDisks = ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stDisks = ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
 
@@ -1172,6 +1200,8 @@ internal static class MachineCatalog
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["tandy1000"] = new(s_pcDisks, [], [], []),
+        ["tandy1000sx"] = new(s_pcDisks, [], [], []),
     };
 
     private static readonly string[] s_hardDisks = ["hda", "chd"];
@@ -1192,6 +1222,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["msx"] = new() { ["svi728"] = "" },
+        ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()

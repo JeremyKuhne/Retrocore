@@ -47,16 +47,28 @@ The CGA gives the processor one turn at its memory in every 16 dots, for four to
 from the gates' delays in the schematics, and no capture has checked it. 8088 MPH's own test of a machine's speed, which
 called a first version without all of the above 2% off, passes: "4.77 MHz 8088: TRUE".
 
+### Composite color
+
+The CGA drives an RGB monitor and a composite one at once, and `Cga.Monitor` chooses which is shown. On the composite
+output each color is a phase of the color subcarrier, so fine patterns of dots turn into other colors, which many games
+draw with. `CgaMonitor.Television` shows all of them, and `CgaMonitor.Composite` only those that go on for three cycles
+of the subcarrier, outside the text modes. `CgaComposite` works both out from the adapter's gates and resistors, for the
+first version of the adapter.
+
+With 80 columns the BIOS's horizontal sync ends before the adapter's burst would start, so the picture has no color. 8088
+MPH's calibration screen is for this: it makes the sync longer or colors the border until the monitor finds a burst.
+Its two color gradients come out without a seam.
+
 ## Phases
 
-1. **The PC with the CGA's RGB output.** Done: see above.
+1. **The PC with the CGA.** Done: see above.
 2. **Launch and debug**: a debug target with the 8086's call stacks, VS Code, the Desktop, the `.img` disk formats, and
    `docs/IbmPc.md`.
-3. **The CGA's composite output**, with its artifact colors, which many games and 8088 MPH are made for.
-4. **The EGA**, with its BIOS in ROM, 64 to 256 KB of memory and the enhanced color display.
-5. **The PC AT (5170)**: two 8237s and two 8259s, the 8254, the clock with its CMOS memory, the 8042 keyboard
+3. **The EGA**, with its BIOS in ROM, 64 to 256 KB of memory and the enhanced color display.
+4. **The PC AT (5170)**: two 8237s and two 8259s, the 8254, the clock with its CMOS memory, the 8042 keyboard
    controller, the 1.2 MB drives and the hard disk, on the 80286 (`Retrocore.Cpu.I80286`, which has its own thread).
-6. **Cards and devices**: the monochrome adapter and printer port, serial port, joysticks, and the cassette recorder.
+5. **Cards and devices**: the monochrome adapter and printer port, the CGA's later version, serial port, joysticks, and
+   the cassette recorder.
 
 ## Documents
 
@@ -67,5 +79,7 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
 - *IBM Options and Adapters Technical Reference*: the CGA, the EGA, the diskette adapters and drives
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`
+- Texas Instruments' [*The TTL Data Book*, volume 2, 1985](https://archive.org/details/bitsavers_tidataBook1985_45945352),
+  for the delays of the adapters' gates
 
 The ROMs are in `RetroCore/assets/ibmpc-roms/extract` (`RETROCORE_IBMPC_ROMS`).

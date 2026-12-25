@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 ///  manual.
 /// </summary>
 [TestClass]
-public class CgaTests
+public partial class CgaTests
 {
     private const int ClocksPerFrame = 912 * 262 / 3;
     private const int Black = 0x000000;
@@ -116,7 +116,8 @@ public class CgaTests
     }
 
     /// <summary>
-    ///  The 320 by 200 mode has two palettes, each in two intensities, a third in black and white, and a background color.
+    ///  The 320 by 200 mode has two palettes, each in two intensities, a third in black and white, and a background
+    ///  color.
     /// </summary>
     /// <param name="mode">The mode register.</param>
     /// <param name="colors">The color select register.</param>
@@ -157,7 +158,8 @@ public class CgaTests
     }
 
     /// <summary>
-    ///  With the video signal off, text is black inside its border, and 320 by 200 graphics have the background's color.
+    ///  With the video signal off, text is black inside its border, and 320 by 200 graphics have the background's
+    ///  color.
     /// </summary>
     [TestMethod]
     public void DisabledVideoIsBlank()
@@ -246,8 +248,8 @@ public class CgaTests
     }
 
     /// <summary>
-    ///  The processor's bytes take the place of every other character with 80 columns, always the even ones or always the
-    ///  odd ones, and never show with 40.
+    ///  The processor's bytes take the place of every other character with 80 columns, always the even ones or always
+    ///  the odd ones, and never show with 40.
     /// </summary>
     [TestMethod]
     public void EightyColumnTextSnows()
@@ -256,7 +258,8 @@ public class CgaTests
         Snow(s_text40, 0x28).Should().Be(0);
         Snow(s_graphics, 0x2A).Should().Be(0);
 
-        // Counts the dots that a loop writing gray on gray, or pixels of which some are gray, outside the picture puts in it.
+        // Counts the dots that a loop writing gray on gray, or pixels of which some are gray, outside the picture puts
+        // in it.
         static int Snow(byte[] crtc, byte mode)
         {
             Cga video = Create(crtc, mode);
@@ -310,8 +313,13 @@ public class CgaTests
         SetRegister(video, 10, 0x20);       // No cursor, which blinks.
         byte[] scanned = Frame(video, frames: 3);
         byte[] rendered = new byte[scanned.Length];
-        video.Render(rendered, scanned: false);
-        rendered.AsSpan().SequenceEqual(scanned).Should().BeTrue();
+        foreach (CgaMonitor monitor in Enum.GetValues<CgaMonitor>())
+        {
+            video.Monitor = monitor;
+            video.Render(scanned, scanned: true);
+            video.Render(rendered, scanned: false);
+            rendered.AsSpan().SequenceEqual(scanned).Should().BeTrue();
+        }
     }
 
     private static Cga Create(byte[] crtc, byte mode, byte[]? characters = null)

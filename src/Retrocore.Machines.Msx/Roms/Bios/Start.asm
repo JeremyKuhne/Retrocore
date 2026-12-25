@@ -349,7 +349,7 @@
     LD A,7                              ; the mixer: port A in, port B out
     LD E,$80
     CALL WritePsg
-    LD A,$0F                            ; port B: the buttons' lines of both plugs high
+    LD A,$0F                            ; port B: pins 6 and 7 of both plugs high, pins 8 low
     LD E,$CF
     CALL WritePsg
     LD A,$0B                            ; the envelope's period

@@ -63,6 +63,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
     [DataRow("msx", "diskController true", null, "msx msx-360")]
+    [DataRow("tandy1000", null, null, "msdos msdos-160 msdos-180 msdos-320")]
+    [DataRow("tandy1000sx", "floppyDrives \"720\"", null, "msdos-720")]
     [DataRow("altair", "diskController true", null, "cpm-altair")]
     [DataRow("altair", "diskController \"minidisk\"", null, "cpm-altair-minidisk")]
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
@@ -171,11 +173,11 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id == "msx")
+        if (id is "msx" or "tandy1000" or "tandy1000sx")
         {
-            // The SDK can't build its ROMs, so stand-ins are its dumps.
-            string folder = MsxDebugTargetTests.RomFolder();
-            MsxDebugTargetTests.WriteDiskRom(folder);
+            // The SDK can't build their ROMs, so stand-ins are their dumps.
+            string folder = id == "msx" ? MsxDebugTargetTests.RomFolder() : Tandy1000DebugTargetTests.RomFolder();
+            if (id == "msx") { MsxDebugTargetTests.WriteDiskRom(folder); }
             string roms = Path.Join(s_root, Path.GetFileName(folder));
             Directory.Move(folder, roms);
             configuration.Remove("roms");

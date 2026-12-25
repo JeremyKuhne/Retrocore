@@ -53,7 +53,8 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-ColecoDap.mjs",
     "tools/Test-AppleIIgsDap.mjs",
     "tools/Test-AdamDap.mjs",
-    "tools/Test-MsxDap.mjs"
+    "tools/Test-MsxDap.mjs",
+    "tools/Test-Tandy1000Dap.mjs"
 ];
 
 export const ALL_SAMPLES = [
@@ -218,6 +219,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-MsxDap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Tandy1000": {
+        prefixes: ["Tandy1000"],
+        dap: ["tools/Test-Tandy1000Dap.mjs"],
+        samples: []
+    },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
         dap: ["tools/Test-Osi400Dap.mjs"],
@@ -231,11 +237,6 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
         dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs"],
-        samples: []
-    },
-    "Retrocore.Machines.Tandy1000": {
-        prefixes: ["Tandy1000"],
-        dap: [],
         samples: []
     },
     "Retrocore.Machines.Ti99": {
@@ -262,6 +263,7 @@ const DOMAIN_MAP = {
     "Retrocore.Cpu.Alto": { prefixes: ["Alto"], dap: [], samples: [] },
     "Retrocore.Cpu.Cop400": { prefixes: ["Cop400"], dap: [], samples: [] },
     "Retrocore.Cpu.I8080": { prefixes: ["I8080", "Cpu8080", "Z80"], dap: [], samples: [] },
+    "Retrocore.Cpu.I80286": { prefixes: ["I80286"], dap: [], samples: [] },
     "Retrocore.Cpu.I8086": { prefixes: ["I8086", "Cpu8086"], dap: [], samples: [] },
     "Retrocore.Cpu.M6502": { prefixes: ["M6502", "Cpu6502", "Opcode", "Processor"], dap: [], samples: [] },
     "Retrocore.Cpu.M6800": { prefixes: ["M6800", "Cpu6800", "Hd6301"], dap: [], samples: [] },

@@ -42,5 +42,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  An MSX's: raw <c>.dsk</c> images, IMD and DMK.
     /// </summary>
-    Msx
+    Msx,
+
+    /// <summary>
+    ///  An IBM PC's or a compatible's: raw images (<c>.img</c>, <c>.ima</c>), DMK, IMD and Teledisk.
+    /// </summary>
+    Pc
 }

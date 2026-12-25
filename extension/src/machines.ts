@@ -1045,6 +1045,42 @@ const msxSound: MachineChoice = {
     default: "speaker"
 };
 
+// The Tandy 1000's memory, disk drives and sound.
+const tandyRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most either model takes", value: 640 },
+        { label: "384 KB", detail: "As the SX shipped", value: 384 },
+        { label: "256 KB", value: 256 },
+        { label: "128 KB", detail: "As the 1000 shipped; a 1000 then has no DMA chip", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 640
+};
+
+const tandyDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Disk drives",
+    values: [
+        { label: "Two, for the disks", detail: "5.25-inch 360K drives, or a 3.5-inch 720K one for a disk of 80 tracks", value: "auto" },
+        { label: "5.25-inch and 3.5-inch", detail: "A is a 360K drive and B a 720K one", value: "360,720" },
+        { label: "Two 3.5-inch", detail: "720K each", value: "720,720" },
+        { label: "One 5.25-inch", detail: "360K, as the 1000 shipped", value: "360" }
+    ],
+    default: "auto"
+};
+
+const tandySound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The sound chip's three tones and noise, and the timer's", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The TI-99/4A's and 99/4QI's video standard, which the MSX has too, and theirs and the 99/4's choices: the expansion box with its 32K memory
 // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
 const ti99Video: MachineChoice = {
@@ -2585,6 +2621,31 @@ export const machines: readonly Machine[] = [
         basicDialects: ["msx"],
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
+    },
+    // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
+    {
+        id: "tandy1000",
+        label: "Tandy 1000",
+        detail: "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
+        configuration: { machine: "tandy1000" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+    },
+    {
+        id: "tandy1000sx",
+        label: "Tandy 1000 SX",
+        detail: "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
+        configuration: { machine: "tandy1000", model: "1000sx" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [tandyRam, tandyDrives, ...printing, tandySound]
     }
 ];
 
@@ -2615,6 +2676,7 @@ const models: Record<string, Record<string, string>> = {
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
+    tandy1000: { "1000": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     alto: { alto2: "" },

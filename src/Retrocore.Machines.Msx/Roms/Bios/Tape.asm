@@ -254,7 +254,7 @@
     CCF
     RR D
     LD A,C
-    RRCA                                ; one more half after an odd number of changes, two after an even one
+    RRCA                                ; an odd number of changes: one half more to pass; an even one: two
     CALL NC,MeasureHalf
     CALL MeasureHalfOrBreak
     DEC L

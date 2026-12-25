@@ -492,7 +492,7 @@ NegatedPowersOfTen:
 ;; Multiplies the integers DE and HL into the <Accumulator>, as a double on overflow.
 ;;
 ;; In: DE = the first operand, HL = the second
-;; Out: Accumulator = DE * HL, an integer, or double precision if it does not fit
+;; Out: Accumulator = DE * HL, an integer, 32768 in single precision, or double precision if larger
 ;; Also: IMULT (GWBAS, MSX2TH)
 .proc MultiplyIntegers
     LD A,H

@@ -5,8 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  Where the color/graphics adapter's beam is, and the part of the frame it draws: <see cref="Cga.FrameWidth"/> by
-///  <see cref="Cga.FrameHeight"/>, two pixel rows to a line.
+///  Where the color/graphics adapter's beam is, and the part of the frame that it draws.
 /// </summary>
 internal struct CgaBeam
 {
@@ -16,6 +15,10 @@ internal struct CgaBeam
     public const int FirstLine = 20;
 
     private const int FirstDot = 160;
+
+    // The low clocks after the sync between which a monitor looks for the burst.
+    private const int BurstStart = 7;
+    private const int BurstEnd = 9;
 
     /// <summary>
     ///  The dots since the horizontal sync started.
@@ -37,39 +40,65 @@ internal struct CgaBeam
     /// </summary>
     public bool VerticalSync;
 
+    // The low clocks since the horizontal sync came through its latch.
+    private int _lowClocks;
+    private bool _isGateOpen;
+
+    /// <summary>
+    ///  Gets whether the beam is on a line of the frame.
+    /// </summary>
+    public readonly bool IsInFrame => Line is >= 0 and < CgaFrame.Lines;
+
+    /// <summary>
+    ///  Gets whether a monitor takes its burst now.
+    /// </summary>
+    public readonly bool IsBurst => _lowClocks is >= BurstStart and < BurstEnd;
+
+    /// <summary>
+    ///  Gets whether this is the first character of <see cref="IsBurst"/>.
+    /// </summary>
+    public bool IsBurstStart { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the adapter makes a burst now, which it does only until the 6845's sync has gone through its
+    ///  latch.
+    /// </summary>
+    public readonly bool HasBurst => IsBurst && _isGateOpen;
+
     /// <summary>
     ///  Goes on by a character.
     /// </summary>
     /// <param name="frame">The frame.</param>
     /// <param name="width">The character's width in dots.</param>
+    /// <param name="isLowClock">
+    ///  Whether the character starts with the low clock, the adapter's clock for characters of 16 dots.
+    /// </param>
     /// <param name="horizontal">The 6845's horizontal sync.</param>
     /// <param name="vertical">The 6845's vertical sync.</param>
     /// <returns>The character's dots, or none when it is outside the frame.</returns>
-    public Span<uint> Advance(Span<uint> frame, int width, bool horizontal, bool vertical)
+    public Span<byte> Advance(CgaFrame frame, int width, bool isLowClock, bool horizontal, bool vertical)
     {
         Dot += width;
         if (horizontal && !HorizontalSync)
         {
-            EndLine(frame);
             Dot = 0;
             Line++;
+            _lowClocks = 0;
         }
+
+        // A latch passes the sync on 8 dots later.
+        bool wasBurst = IsBurst;
+        if (isLowClock && Dot > 8 && _lowClocks < BurstEnd) { _lowClocks++; }
+        IsBurstStart = IsBurst && !wasBurst;
+        _isGateOpen = horizontal || (HorizontalSync && width == 8);
 
         if (vertical && !VerticalSync) { Line = -FirstLine; }
         HorizontalSync = horizontal;
         VerticalSync = vertical;
 
         int x = Dot - FirstDot;
-        return Line is < 0 or >= Cga.FrameHeight / 2 || x < 0 || x + width > Cga.FrameWidth
+        return !IsInFrame || x < 0 || x + width > Cga.FrameWidth
             ? []
-            : frame.Slice((Line * 2 * Cga.FrameWidth) + x, width);
-    }
-
-    // Repeats a line on the pixel row under it.
-    private readonly void EndLine(Span<uint> frame)
-    {
-        if (Line is < 0 or >= Cga.FrameHeight / 2) { return; }
-        Span<uint> rows = frame.Slice(Line * 2 * Cga.FrameWidth, Cga.FrameWidth * 2);
-        rows[..Cga.FrameWidth].CopyTo(rows[Cga.FrameWidth..]);
+            : frame.Dots.AsSpan((Line * Cga.FrameWidth) + x, width);
     }
 }

@@ -154,6 +154,17 @@ public class SpectrumTapeTests
     }
 
     /// <summary>
+    ///  A symbol without a pulse only sets the level of the next.
+    /// </summary>
+    [TestMethod]
+    public void SymbolWithoutPulse()
+    {
+        // Two symbols, high with no pulse and one pulse as usual, played as the first, the second and the first.
+        byte[] block = [0x19, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 2, 3, 0, 0, 0, 9, 0, 0b0100_0000];
+        Play(block, [0x12, 5, 0, 1, 0]).Should().Equal((true, 9), (true, 5), (false, Millisecond));
+    }
+
+    /// <summary>
     ///  Blocks too short for what they say they have, or that would repeat no pulse, are refused as the file is read.
     /// </summary>
     [TestMethod]

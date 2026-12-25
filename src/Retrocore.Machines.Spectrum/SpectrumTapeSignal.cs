@@ -113,6 +113,7 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
                     break;
 
                 case 0x2A when is48K:
+                    silent = 0;
                     yield return (_level, Millisecond);
                     yield return (_level, 0);
                     break;
@@ -285,6 +286,13 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
             2 => false,
             _ => true
         };
+
+        // A symbol can be no more than a level. Play counts what has no length.
+        if (pulses == 0 || Word(alphabet, offset + 1) == 0)
+        {
+            yield return (_level, 0);
+            yield break;
+        }
 
         for (int i = 0; i < pulses && Word(alphabet, offset + 1 + (i * 2)) is var length && length != 0; i++)
         {

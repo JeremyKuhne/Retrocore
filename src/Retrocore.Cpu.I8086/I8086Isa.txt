@@ -261,10 +261,10 @@ Escape              "{},{}"      fields=bits,ext
 1000_1011_MM_RRR_mmm  MOV    OperandToWord         $1=R:reg16 $2=Mm:rm16
 1000_1100_MM_0SS_mmm  MOV    SegmentToOperand      $1=Mm:rm16 $2=S:segment
 1000_1110_MM_0SS_mmm  MOV    OperandToSegment      $1=S:segment $2=Mm:rm16
-1010_0000             MOV    AddressToAl           $1=:address
-1010_0001             MOV    AddressToAx           $1=:address
-1010_0010             MOV    AlToAddress           $1=:address
-1010_0011             MOV    AxToAddress           $1=:address
+1010_0000             MOV    AddressToAl           $1=:address8
+1010_0001             MOV    AddressToAx           $1=:address16
+1010_0010             MOV    AlToAddress           $1=:address8
+1010_0011             MOV    AxToAddress           $1=:address16
 1011_0RRR             MOV    ImmediateToByte       $1=R:reg8 $2=:imm8
 1011_1RRR             MOV    ImmediateToWord       $1=R:reg16 $2=:imm16
 1100_0110_MM_000_mmm  MOV    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8

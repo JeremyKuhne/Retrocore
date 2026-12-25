@@ -23,7 +23,7 @@ namespace Retrocore.Cpu.I8086;
 ///   <c>LOCK</c> prefix, an interrupt acknowledge or a word's two bytes. <see cref="IsHoldAcknowledged"/> follows two
 ///   clocks later. The execution unit goes on until it needs the bus, which comes back four clocks after HOLD goes low
 ///   at the soonest. This is the timing of the iAPX 86/88, 186/188 User's Manual (Intel, 1985, 210912-001), figure 1-94
-///   and "Latency of HLDA to HOLD", for the 8086's minimum mode; a maximum mode board uses RQ/GT, or READY as the IBM PC.
+///   and "Latency of HLDA to HOLD", for minimum mode. In maximum mode the pin is RQ/GT, whose pulses this core doesn't have.
 ///  </para>
 ///  <para>
 ///   Intel's 8086 Family User's Manual (9800722-03) gives the instructions, the bus and the queue. What it leaves
@@ -281,7 +281,12 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.RequestIsNew = false;
         _state.LockLine = _state.Locked;
         SampleSignals();
-        if ((_state.SampledSignals & I8086Signals.Reset) != 0) { return; }
+        if ((_state.SampledSignals & I8086Signals.Reset) != 0)
+        {
+            ResetHold();
+            return;
+        }
+
         if (_state.HoldDelay != 0 && --_state.HoldDelay == 0) { _state.HoldAcknowledged = _state.Held; }
         AdvanceBus();
         RunExecution();
@@ -388,6 +393,15 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.Segments[DS] = 0;
         _state.Flags = I8086Flags.None;
         BeginAt(0);
+        ResetHold();
+    }
+
+    // RESET ends HLDA, and a HOLD that is there when it goes away has the bus before the first fetch.
+    private void ResetHold()
+    {
+        _state.HoldAcknowledged = false;
+        _state.Held = (_state.Signals & I8086Signals.Hold) != 0;
+        _state.HoldDelay = (byte)(_state.Held ? 2 : 0);
     }
 
     // Whether only a change of the inputs, or an interrupt already asked for, gets the processor going.

@@ -39,8 +39,8 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
     // The class names, in I8086OperandClass's order.
     private static readonly string[] s_classes =
     [
-        "reg8", "reg16", "segment", "rm8", "rm16", "byte-rm", "word-rm", "memory", "address", "imm8", "signed8",
-        "imm16", "short", "near", "far", "other16"
+        "reg8", "reg16", "segment", "rm8", "rm16", "byte-rm", "word-rm", "memory", "address8", "address16", "imm8",
+        "signed8", "imm16", "short", "near", "far", "other16"
     ];
 
     private static readonly string[] s_byteRegisters = ["AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH"];
@@ -91,7 +91,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
         {
             ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory => DisplacementSize(bits),
             Immediate8 or SignedImmediate8 or Short => 1,
-            Address or Immediate16 or Near => 2,
+            ByteAddress or WordAddress or Immediate16 or Near => 2,
             Far => 4,
             _ => 0
         };
@@ -112,7 +112,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
         {
             Immediate8 => extension[0],
             SignedImmediate8 => (ushort)(sbyte)extension[0],
-            Address or Immediate16 => Word(extension),
+            ByteAddress or WordAddress or Immediate16 => Word(extension),
             Short => (extensionAddress + 1 + (uint)(sbyte)extension[0]) & AddressMask,
             Near => (extensionAddress + 2 + (uint)(short)Word(extension)) & AddressMask,
             Far => (((uint)Word(extension[2..]) << 4) + Word(extension)) & AddressMask,
@@ -167,7 +167,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
             case Segment:
                 Append(buffer, ref length, s_segments[bits]);
                 break;
-            case Address:
+            case ByteAddress or WordAddress:
                 buffer[length++] = '[';
                 AppendHex(buffer, ref length, Word(extension), 4);
                 buffer[length++] = ']';

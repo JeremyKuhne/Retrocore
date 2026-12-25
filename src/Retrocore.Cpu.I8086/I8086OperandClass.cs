@@ -50,9 +50,14 @@ internal enum I8086OperandClass : byte
     Memory,
 
     /// <summary>
-    ///  Memory at an offset with no mod reg r/m byte (<c>address</c>).
+    ///  A byte at an offset with no mod reg r/m byte (<c>address8</c>).
     /// </summary>
-    Address,
+    ByteAddress,
+
+    /// <summary>
+    ///  A word at an offset with no mod reg r/m byte (<c>address16</c>).
+    /// </summary>
+    WordAddress,
 
     /// <summary>
     ///  A byte (<c>imm8</c>).

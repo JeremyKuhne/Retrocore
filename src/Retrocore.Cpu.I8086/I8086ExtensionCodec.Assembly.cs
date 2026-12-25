@@ -30,7 +30,7 @@ public sealed partial class I8086ExtensionCodec
     /// <remarks>
     ///  <para>
     ///   Memory is <c>[e]</c>, or a base register, an index register or both, joined by <c>+</c>, with an optional
-    ///   displacement before or after them, as <c>[BX+SI]</c>, <c>[BP-4]</c> and <c>[Table+DI]</c>. <c>BYTE</c> or
+    ///   displacement before, after or between them, as <c>[BX+SI]</c>, <c>[BP-4]</c> and <c>[Table+DI]</c>. <c>BYTE</c> or
     ///   <c>WORD</c> before it gives its size, and is needed only where no register does.
     ///  </para>
     ///  <para>
@@ -72,8 +72,13 @@ public sealed partial class I8086ExtensionCodec
                 return TryParseRegister(fieldClass, s_segments, "a segment register", text, out operand, out error);
             case ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory:
                 return TryParseOperand(kind, text, out operand, out error);
-            case Address:
-                if (!TryParseMemory(text, out _, out uint bits, out Range offset, out error)) { return false; }
+            case ByteAddress or WordAddress:
+                if (!TryParseMemory(text, out string? size, out uint bits, out Range offset, out error)
+                    || !IsSize(size, isByte: kind == ByteAddress, text, out error))
+                {
+                    return false;
+                }
+
                 if (bits != DirectAddress)
                 {
                     error = $"Expected an offset alone in brackets, not '{text}'.";
@@ -161,7 +166,8 @@ public sealed partial class I8086ExtensionCodec
     /// <remarks>
     ///  <para>
     ///   A byte is -<c>$80</c> to <c>$FF</c>, and a word, an offset included, -<c>$8000</c> to <c>$FFFF</c>. A near target
-    ///   is any address less than 64K away, since IP wraps within its segment.
+    ///   is any address less than 64K away, since IP wraps within its segment; where the segment starts is not known
+    ///   here, so a target outside it is not an error.
     ///  </para>
     /// </remarks>
     public override bool TryEncode(
@@ -187,7 +193,7 @@ public sealed partial class I8086ExtensionCodec
                 return true;
             case SignedImmediate8:
                 return TryPutSignedByte(value, destination, out error);
-            case Address or Immediate16:
+            case ByteAddress or WordAddress or Immediate16:
                 return TryPutWord(value, destination, out error);
             case Short:
                 if (!TryGetDistance(value, extensionAddress + 1, out long distance, out error)) { return false; }
@@ -294,14 +300,28 @@ public sealed partial class I8086ExtensionCodec
             return false;
         }
 
-        if (size is not null && (kind == Memory || (size == BytePrefix) != isByte))
+        if (kind == Memory && size is not null)
         {
-            error = $"The instruction cannot take a {size.ToLowerInvariant()} here, '{text}'.";
+            error = $"'{text}' takes no size here.";
             return false;
         }
 
+        if (!IsSize(size, isByte, text, out error)) { return false; }
         operand = new() { FieldClass = (byte)kind, Bits = bits, Expression = text[displacement] };
         return true;
+    }
+
+    private static bool IsSize(
+        string? size,
+        bool isByte,
+        ReadOnlyMemory<char> text,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        error = size is null || (size == BytePrefix) == isByte
+            ? null
+            : $"The instruction cannot take a {size.ToLowerInvariant()} here, '{text}'.";
+
+        return error is null;
     }
 
     // Whether text is memory's: a bracket, after BYTE or WORD or not.
@@ -339,7 +359,7 @@ public sealed partial class I8086ExtensionCodec
         string? first = null;
         string? second = null;
 
-        // The registers are all before the displacement or all after it.
+        // The registers are at either end, and what is left is the displacement.
         while (TryTakeRegister(span, ref start, ref end, out string? name))
         {
             if (second is not null) { return false; }

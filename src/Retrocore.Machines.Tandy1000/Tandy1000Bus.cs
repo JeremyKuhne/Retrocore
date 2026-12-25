@@ -379,7 +379,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 MemoryControl = value;
                 break;
             case 0xC0 >> 3:
-                Sound.Chip.Write(value);
+                Sound.Write(value);
                 break;
             case 0x200 >> 3:
                 Joysticks.Write();

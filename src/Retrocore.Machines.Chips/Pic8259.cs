@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   From Intel's <i>8259A Programmable Interrupt Controller</i> data sheet (December 1988, order 231468-003). What it
 ///   leaves open is read this way: the chip asks for nothing until it has all its initialization words; the first of
-///   those leaves the rotation at each automatic end of interrupt as it was; in the special mask mode only the
+///   those clears the interrupts in service, and leaves the rotation at each automatic end of interrupt as it was; in the special mask mode only the
 ///   interrupts in service whose lines are masked stop holding lower ones back; a poll that finds no request reads
 ///   <c>$07</c>, and a command to register 0 with bit 3 set and no poll in it calls off one that has not been read; and
 ///   the slave programmed as number 0 does not answer when the master takes a line that has no slave, although the

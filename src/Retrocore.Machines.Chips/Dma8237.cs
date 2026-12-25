@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   All this is from the data sheet in Intel's <i>Microprocessors and Peripherals Handbook</i> (1983), pages 2-88 to
-///   2-101, the clocks from figures 11 to 14. A channel ends when its count goes from 0 to <c>$FFFF</c>, after one more
+///   2-102, the clocks from figures 11 to 14. A channel ends when its count goes from 0 to <c>$FFFF</c>, after one more
 ///   transfer than the number written. Four things are readings of it, where it is silent: the status shows a request
 ///   that is masked, a request that goes away before the bus comes gives the bus back, a memory-to-memory transfer's end
 ///   reloads channel 0 as well if that autoinitializes, and an unassigned register reads as <c>$FF</c>.

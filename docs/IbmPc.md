@@ -18,6 +18,9 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | The characters, for a CGA or an MDA, which have the same part | `cga` | `5788005.u33` |
 | The EGA's BIOS, for an EGA | `ega` | `6277356.u44` |
 
+The two older BIOSes, of April and October 1981, are not looked for. They run on the board, but they don't look for an
+adapter's ROM, which the EGA has.
+
 ## Launching
 
 `"machine": "ibmpc"`, with `"model": "5150"` or none, starts it, as Start Machine and the Desktop's machine list do.
@@ -193,9 +196,10 @@ count only on a whole pulse of its clock.
 SingleStepTests' capture in each of its 6,725 clocks. That is a capture of an 8088 whose READY was driven as an IBM
 XT's board does, and it takes as long as a trace of an XT.
 
-The CGA gives the processor one turn at its memory in every 16 dots, for four to nine wait states. That number is read
-from the gates' delays in the schematics, and no capture has checked it. 8088 MPH's own test of a machine's speed, which
-called a first version without all of the above 2% off, passes: "4.77 MHz 8088: TRUE".
+The CGA is IBM's own first card, with its snow in text of 80 columns. It gives the processor one turn at its memory in
+every 16 dots, for four to nine wait states. That number is read from the gates' delays in the schematics, and no capture
+has checked it. 8088 MPH's own test of a machine's speed, which called a first version without all of the above 2% off,
+passes: "4.77 MHz 8088: TRUE".
 
 ### Composite color
 

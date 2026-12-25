@@ -33,6 +33,11 @@ internal sealed record TapeRecording(int Start, int End, int? NameAt, MediaFile 
     internal bool HasOthers { get; init; }
 
     /// <summary>
+    ///  Gets the description that a copy of an Acorn's file has beside it, or null.
+    /// </summary>
+    internal string? Inf { get; init; }
+
+    /// <summary>
     ///  Counts the bytes of a stretch of tape that a leader does not have.
     /// </summary>
     /// <param name="tape">The stretch.</param>

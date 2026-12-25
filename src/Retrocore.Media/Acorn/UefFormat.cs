@@ -33,6 +33,16 @@ public static class UefFormat
     // The longest silence a &0116 chunk may hold: 30 days, a few int-sized silences.
     private const float MaximumGapSeconds = 30 * 24 * 60 * 60;
 
+    /// <summary>
+    ///  The length of a file's header: its signature and version.
+    /// </summary>
+    internal const int HeaderLength = 12;
+
+    /// <summary>
+    ///  The chunk that sets the rate.
+    /// </summary>
+    internal const int BaudChunk = 0x0117;
+
     private static ReadOnlySpan<byte> Magic => "UEF File!\0"u8;
 
     /// <summary>
@@ -60,18 +70,78 @@ public static class UefFormat
     /// <param name="image">The file's bytes, plain or gzip-compressed.</param>
     /// <returns>The tape.</returns>
     /// <exception cref="InvalidDataException">The file is not a UEF file.</exception>
-    public static AcornTape Read(ReadOnlySpan<byte> image)
-    {
-        byte[] plain = image.Length >= 2 && image[0] == 0x1F && image[1] == 0x8B ? Decompress(image) : image.ToArray();
-        ReadOnlySpan<byte> file = plain;
-        if (!file.StartsWith(Magic) || file.Length < 12) { throw new InvalidDataException("This is not a UEF file."); }
+    public static AcornTape Read(ReadOnlySpan<byte> image) => new(Chunks(Plain(image).AsSpan(HeaderLength), chunk: null));
 
+    /// <summary>
+    ///  Gets whether a file is compressed.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCompressed(ReadOnlySpan<byte> image) => image is [0x1F, 0x8B, ..];
+
+    /// <summary>
+    ///  Gives a file's bytes without compression.
+    /// </summary>
+    /// <param name="image">The file's bytes, plain or gzip-compressed.</param>
+    /// <returns>The plain bytes, with a whole header.</returns>
+    /// <exception cref="InvalidDataException">The file is not a UEF file.</exception>
+    internal static byte[] Plain(ReadOnlySpan<byte> image)
+    {
+        byte[] plain = IsCompressed(image) ? Decompress(image) : image.ToArray();
+        return plain.AsSpan().StartsWith(Magic) && plain.Length >= HeaderLength
+            ? plain
+            : throw new InvalidDataException("This is not a UEF file.");
+    }
+
+    /// <summary>
+    ///  Gives where the first chunk is that is part of the tape, after those that only describe it.
+    /// </summary>
+    /// <param name="plain">The file's plain bytes, with a whole header.</param>
+    /// <returns>The place, or the file's end.</returns>
+    internal static int TapeStart(ReadOnlySpan<byte> plain)
+    {
+        // Chunks from &0100 are the tape's.
+        int position = HeaderLength;
+        while (position + 6 <= plain.Length && plain[position + 1] == 0)
+        {
+            int length = BinaryPrimitives.ReadInt32LittleEndian(plain[(position + 2)..]);
+            if (length < 0 || length > plain.Length - position - 6) { break; }
+            position += 6 + length;
+        }
+
+        return position;
+    }
+
+    /// <summary>
+    ///  Compresses a file.
+    /// </summary>
+    /// <param name="plain">The file's bytes.</param>
+    /// <returns>The compressed file.</returns>
+    internal static byte[] Compress(byte[] plain)
+    {
+        using MemoryStream output = new();
+        using (GZipStream gzip = new(output, CompressionLevel.Optimal)) { gzip.Write(plain); }
+        return output.ToArray();
+    }
+
+    /// <summary>
+    ///  Reads the half-cycles of a file's chunks.
+    /// </summary>
+    /// <param name="file">The chunks, without the file's header.</param>
+    /// <param name="chunk">Is given each chunk, or null.</param>
+    /// <param name="most">The most half-cycles to read.</param>
+    /// <returns>The half-cycles.</returns>
+    /// <exception cref="InvalidDataException">A chunk is damaged, or the tape is too long.</exception>
+    internal static List<int> Chunks(ReadOnlySpan<byte> file, Action<UefChunk>? chunk, int most = int.MaxValue)
+    {
         AcornTones tape = new();
-        int position = 12;
+        int position = 0;
         while (position + 6 <= file.Length)
         {
             int id = BinaryPrimitives.ReadUInt16LittleEndian(file[position..]);
             int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(file[(position + 2)..]);
+            if (tape.HalfCycles.Count > most) { throw new InvalidDataException("The UEF file's tape is too long."); }
+            chunk?.Invoke(new(position, id, tape.HalfCycles.Count, tape.Baud));
             position += 6;
             if (length < 0 || length > file.Length - position)
             {
@@ -132,7 +202,7 @@ public static class UefFormat
         // Bytes after the last chunk too few for a chunk's header are a header cut short.
         if (position != file.Length) { throw new InvalidDataException("The UEF file ends inside a chunk's header."); }
 
-        return new AcornTape(tape.HalfCycles);
+        return tape.HalfCycles;
     }
 
     /// <summary>

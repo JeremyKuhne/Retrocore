@@ -72,6 +72,7 @@ public class Ti99TapeVolumeTests
         Mute(771 + (5 * 74) + 40, 10);
         volume = Open(wave);
         volume.List().Should().ContainSingle().Which.Problem.Should().StartWith("2 of its 3 ");
+        volume.Problems.Should().BeEmpty();
 
         // Zeros after a lost copy are no leader of another file.
         wave = Open(Blank(44_100, 16)).Write("X", [.. new byte[64], .. s_data[64..]]);

@@ -106,7 +106,7 @@ internal static class Ti99TapeSound
         // What did not read of it is still its own.
         int after = end;
         double rest = last + ((records * 2) - place + 0.5) * CopyBits * bit * signal.Rate / 1e6;
-        while (place < records * 2 && after < signal.Count && signal.FrameAt(after) < rest && signal[after] < bit * 1.5)
+        while (place < records * 2 && after < signal.Count && signal.FrameAt(after + 1) < rest)
         {
             after++;
         }

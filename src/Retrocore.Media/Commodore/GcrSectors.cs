@@ -10,7 +10,7 @@ namespace Retrocore.Media.Commodore;
 /// <param name="Layout">How they are numbered.</param>
 /// <param name="Sectors">Their bytes in order, those that did not read as zeros.</param>
 /// <param name="Unreadable">Those that did not read, as "track 18, sector 0".</param>
-internal sealed record GcrSectors(CommodoreLayout Layout, byte[] Sectors, IReadOnlyList<string> Unreadable)
+internal sealed record GcrSectors(GcrDiskLayout Layout, byte[] Sectors, IReadOnlyList<string> Unreadable)
 {
     /// <summary>
     ///  Reads an image's sectors, as the DOS that formatted the disk numbers them.
@@ -24,15 +24,15 @@ internal sealed record GcrSectors(CommodoreLayout Layout, byte[] Sectors, IReadO
         if (disk.Back is { HasWriting: true })
         {
             (byte[] both, IReadOnlyList<string> lost) = D71Format.Write(disk);
-            return new(new(CommodoreDos.Dos2, Sides: 2), both, lost);
+            return new(GcrDiskLayout.Drive1571, both, lost);
         }
 
         // The disk's header says which DOS it has. Without one, DOS 1 has a twentieth sector on tracks 18 to 24.
         (byte[] sectors, IReadOnlyList<string> unreadable) = D64Format.Write(disk);
-        CommodoreDos dos = CbmDosDisk.HeaderDos(sectors) ?? Guess();
+        CommodoreDos dos = GcrDiskLayout.DosOf(sectors) ?? Guess();
         if (dos == CommodoreDos.Dos1) { (sectors, unreadable) = D67Format.Write(disk); }
 
-        return new(new(dos), sectors, unreadable);
+        return new(dos == CommodoreDos.Dos1 ? GcrDiskLayout.Dos1 : GcrDiskLayout.Dos2, sectors, unreadable);
 
         CommodoreDos Guess()
         {
@@ -49,7 +49,7 @@ internal sealed record GcrSectors(CommodoreLayout Layout, byte[] Sectors, IReadO
     internal bool[] Lost()
     {
         HashSet<string> lost = [.. Unreadable];
-        CommodoreLayout layout = Layout;
+        GcrDiskLayout layout = Layout;
         return
         [
             .. from track in Enumerable.Range(1, layout.Tracks)

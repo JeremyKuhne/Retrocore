@@ -20,7 +20,7 @@ public static class FluxImage
     /// </summary>
     /// <param name="format">The name, such as <c>SCP</c>.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsFormat(string format) => format is "A2R" or ScpImage.Name;
+    public static bool IsFormat(string format) => format is "A2R" or ScpImage.Name or KryoFluxImage.Name;
 
     /// <summary>
     ///  Finds the flux format of an image, by its signature or else its extension.
@@ -32,6 +32,7 @@ public static class FluxImage
     {
         if (A2rImage.IsA2r(image)) { return "A2R"; }
         if (ScpImage.IsScp(image)) { return ScpImage.Name; }
+        if (KryoFluxImage.IsKryoFlux(image) || KryoFluxStream.IsStream(image)) { return KryoFluxImage.Name; }
         string named = (extension ?? "").TrimStart('.').ToUpperInvariant();
         return IsFormat(named) ? named : null;
     }
@@ -61,6 +62,16 @@ public static class FluxImage
         {
             (FloppyDisk read, IReadOnlyList<FluxTrack> held) = A2rFormat.Decode(image);
             return (read, held, []);
+        }
+
+        if (format == KryoFluxImage.Name)
+        {
+            KryoFluxImage streams = KryoFluxImage.Read(image);
+            (FloppyDisk captured, IReadOnlyList<FluxTrack> places) = FluxDisk.Decode(streams.Captures(), FluxDisk.Revolution300);
+            return (
+                captured,
+                places,
+                [.. streams.Failed.Select(track => $"The KryoFlux says that it lost some of track {track.Cylinder}, side {track.Side}, or found no index.")]);
         }
 
         ScpImage scp = ScpImage.Read(image);

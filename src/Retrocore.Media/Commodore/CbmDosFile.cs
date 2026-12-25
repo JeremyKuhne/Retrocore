@@ -21,9 +21,14 @@ public sealed record CbmDosFile(string Name, CbmDosFileType Type, bool IsClosed,
     public bool IsLocked { get; init; }
 
     /// <summary>
-    ///  Gets where its entry is: its directory sector on track 18, times eight, and its place there.
+    ///  Gets where its entry is: its directory sector, times eight, and its place there.
     /// </summary>
     internal int Place { get; init; }
+
+    /// <summary>
+    ///  Gets whether it is a 1581's partition: a run of <see cref="Blocks"/> sectors from its first.
+    /// </summary>
+    internal bool IsPartition { get; init; }
 
     /// <summary>
     ///  Gets the first of a relative file's side sectors, or on track 0 none.
@@ -45,5 +50,5 @@ public sealed record CbmDosFile(string Name, CbmDosFileType Type, bool IsClosed,
     ///  Gets whether a file that is not relative has what only a relative one's entry should: sectors, or a kind of its
     ///  own, that another system than the DOS gave it.
     /// </summary>
-    internal bool HasMore => Type != CbmDosFileType.Relative && (Side.Track != 0 || RecordLength != 0);
+    internal bool HasMore => Type != CbmDosFileType.Relative && !IsPartition && (Side.Track != 0 || RecordLength != 0);
 }

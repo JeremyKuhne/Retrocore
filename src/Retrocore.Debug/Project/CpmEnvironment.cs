@@ -271,7 +271,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
                 BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
         }
 
-        byte[] original = File.ReadAllBytes(system);
+        byte[] original = KryoFluxImage.ReadFile(system);
         byte[] image = machine.Records(original);
         string where = $"{target.Project.File}: target {target.Name}";
         try

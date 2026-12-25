@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Chd;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -16,7 +17,7 @@ namespace Retrocore.Media.Volumes;
 /// </param>
 /// <param name="Disk">Its sectors, or null when it has none, as an unformatted disk does not.</param>
 /// <param name="Systems">The file systems on it now.</param>
-/// <param name="Names">Its volumes' names.</param>
+/// <param name="Names">Its name, in each way that it reads. A partition's is not the disk's.</param>
 internal sealed record FormatTarget(
     string Extension,
     string Container,
@@ -28,7 +29,7 @@ internal sealed record FormatTarget(
     private static readonly string[] s_containers =
     [
         "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX",
-        NibImage.Name, ChdImage.Name
+        NibImage.Name, KryoFluxImage.Name, ChdImage.Name
     ];
 
     /// <summary>
@@ -54,7 +55,7 @@ internal sealed record FormatTarget(
             s_containers.Contains(format) ? format : "",
             disk.Sectors.Count == 0 ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
-            [.. volumes.Select(volume => volume.Name)]);
+            [.. readings.Where(reading => reading.Volumes.Count != 0).Select(reading => reading.Volumes[0].Name)]);
     }
 
     /// <summary>

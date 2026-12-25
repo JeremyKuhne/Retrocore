@@ -71,7 +71,7 @@ internal static class CpmCommand
         }
     }
 
-    private static CpmVolume Read(string disk) => CpmVolume.Read(File.ReadAllBytes(disk), Path.GetExtension(disk));
+    private static CpmVolume Read(string disk) => CpmVolume.Read(KryoFluxImage.ReadFile(disk), Path.GetExtension(disk));
 
     private static int List(string disk, bool json)
     {

@@ -40,9 +40,9 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Clock mode ends when bit 0 is written 0 or a bit above 15 is accessed. The select lines see the address bus on
 ///   memory cycles too, when the chip is not enabled, and one above 15 then makes only the timer "think" that it is out
-///   of clock mode, and a decrement then updates the clock read register (§2.5). The control bit stays, as the TI-99/4A's own cassette
-///   routine reads the clock with <c>SBO 0</c> and <c>STCR</c>, whose memory cycles have such values. A machine passes
-///   its memory addresses to <see cref="Select"/>.
+///   of clock mode, and a decrement in the clocks counted next updates the clock read register (§2.5). The control bit
+///   stays, as the TI-99/4A's own cassette routine reads the clock with <c>SBO 0</c> and <c>STCR</c>, whose memory
+///   cycles have such values. A machine passes its memory addresses to <see cref="Select"/>.
 ///  </para>
 /// </remarks>
 public sealed class Tms9901
@@ -68,7 +68,7 @@ public sealed class Tms9901
     private ushort _outputLatch;
     private bool _clockMode;
 
-    // Whether the select lines had more than 15 since the last count of clocks.
+    // Whether the select lines had more than 15 since the last count of clocks. Writing the control bit clears it.
     private bool _isSelectedPast;
     private int _clockRegister;
     private int _decrementer;

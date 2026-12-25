@@ -330,8 +330,8 @@ public class Ti99BusTests
     }
 
     /// <summary>
-    ///  The 9901's select lines see memory cycles' A10-A14 too, so a memory cycle selecting a bit above 15 updates its
-    ///  clock read register, and leaves it in clock mode [2 §2.5].
+    ///  The 9901's select lines see memory cycles' A10-A14 too, so after a memory cycle selecting a bit above 15 a
+    ///  decrement in the clocks counted next updates its clock read register, and it stays in clock mode [2 §2.5].
     /// </summary>
     [TestMethod]
     public void MemoryCyclesReachThe9901SelectLines()
@@ -346,7 +346,7 @@ public class Ti99BusTests
         Read(bus, 0x8320);
         bus.Psi.Advance(Tms9901.ClocksPerDecrement);
         bus.Psi.IsClockMode.Should().BeTrue();
-        bus.ReadCru(1).Should().BeTrue("A10-A14 select bit 16, and the clock went from >3FFF to >3FFD");
+        bus.ReadCru(1).Should().BeTrue("A10-A14 select bit 16, and the clock counted from >3FFE to >3FFD");
         bus.ReadCru(2).Should().BeFalse();
     }
 

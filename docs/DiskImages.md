@@ -104,6 +104,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | DragonDOS | VDK, JVC (`.dsk`), DMK, IMD |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
+| Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD |
+| Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Acorn ADFS, 160K, 320K and 640K | ADF, ADL, DMK, IMD; a hard disk's sectors |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
@@ -165,7 +167,10 @@ not given to a new file.
   in the copies that `get` makes; and else it is `SEQ` when all of it is text, or `PRG`. A program's address is the
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
-  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files.
+  followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files. A 1581's partition is a
+  file of type `CBM` on the disk that it is in, with all of its sectors: it is renamed, locked, deleted and copied to
+  the computer, but not replaced or copied to another Commodore disk. One that was formatted with a directory is a
+  volume too, whose files change as the disk's do. Making a partition is left to the drive.
 - On an Acorn DFS disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a
   period before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its
   extension first. There are no types. The address and the execution address, which is the same unless something says
@@ -344,8 +349,9 @@ file copied from a tape gets the extension that a disk needs:
 - A TAP image of a C16 or Plus/4, version 2, is not read.
 - A TI-99/4A's and an Apple-1's files have no names on the tape either. A TI-99/4A's has at most 255 records of 64 bytes,
   each on the tape twice. One that reads from neither copy is zeros here, and the file says so. The tape takes no file of
-  records from a disk, and it fills the last record of data with zeros, which are then in the file. What a file is
-  comes from its contents, whatever type it is given, and a program with more after it than its header says is refused.
+  records from a disk, and it fills the last record of data with zeros, which are then in the file. Its
+  contents say whether a file is a program. `--type PROGRAM` for one that is not is refused, and so is a program with
+  more after it than its header says.
 - An Apple-1's recording has no checksum, so nothing says when a byte is wrong. A new one starts with as long a tone as
   the cassette card's own. The card's `R` command wants the range that the bytes are for, such as `E000.EFFFR`.
 - A program's name on an Altair's tape is one character, the first of the name given. A `.tap` image that is none of a
@@ -382,9 +388,9 @@ out. Where a track has two sectors of one number, the second is `17/0#2`.
 
 `write` takes a file exactly as long as the sector, and keeps the image it replaces as its [backup](Devices.md#saving).
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
-and one that a D64's or D71's error codes mark damaged is good again.
+and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, A2R, SCP, STX and NIB images, and WOZ images with 13 sectors a track, are only read.
+ATX, Teledisk, STX, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read.
 
 ## A new image
 
@@ -416,6 +422,9 @@ format. `media new` alone lists the kinds:
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
 | `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
 | `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
+| `commodore-1581` | Commodore 1581, 3.5-inch | D81, DMK, IMD | 16 characters | |
+| `commodore-8050` | Commodore 8050 | D80 | 16 characters | |
+| `commodore-8250` | Commodore 8250 or SFD-1001, both sides | D82 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
 | `adfs`, `adfs-320`, `adfs-160` | Acorn ADFS: 80 tracks on two sides, 80 on one, or 40 on one | ADL, or ADF for one side; DMK, IMD | 19 characters | |
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
@@ -443,8 +452,8 @@ format. `media new` alone lists the kinds:
   are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
   controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk
   controller have their own, and an Alto's operating system is installed for its own pack, so another that starts is a
-  copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk, A2R or
-  SCP, is refused.
+  copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or A2R, is
+  refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -469,8 +478,8 @@ A blank tape has no files. It has no name of its own, and `--system` is refused:
 | `tape-model100` | Model 100 and 102 | WAV |
 
 A blank CAS image of a TRS-80 or a Color Computer has only the leader that its files start with. A blank WAV file has a
-comment that says which machine it is for. Nothing says that a CAS or a TAP is a tape but its extension, so a blank one
-keeps it.
+comment that says which machine it is for. A blank CAS image of those two and any TAP image of an Altair are known as
+tapes only by their extension, so keep it.
 
 Four more kinds have no file system, for a machine to format as it would a disk from the box:
 
@@ -521,18 +530,18 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | A hard disk of any machine, from [CHD](#chd-images) | HDA, IMG, HDV |
-| TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk, A2R and SCP |
-| Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
-| Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from A2R and SCP |
-| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
+| TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and [flux](#flux-captures) |
+| Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from [flux](#flux-captures) |
+| Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from [flux](#flux-captures) |
+| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK and IMD for the 1581's |
 | Atari 8-bit | ATR, XFD; from ATX |
-| Atari ST, floppy | ST, MSA, DMK, IMD; from STX, A2R and SCP |
+| Atari ST, floppy | ST, MSA, DMK, IMD; from STX and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
-  in a PO, and the recording itself in anything made from an A2R or SCP or in a CAS made from a WAV.
+  in a PO, and the recording itself in anything made from a flux capture or in a CAS made from a WAV.
 - The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has
   only the ID of is lost in every format.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
@@ -545,8 +554,9 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's, a BBC Micro's, an Altair's, a TI-99/4A's, an Apple-1's and a blank TRS-80 or Color Computer tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's,
-  an Acorn ADFS's and a TI-99/4A's hard disks have no other format here.
+- A Model 100's, a BBC Micro's, an Altair's, a TI-99/4A's, an Apple-1's and a blank TRS-80 or Color Computer tape, the
+  Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, the hard disks of an Atari ST, an
+  Acorn ADFS and a TI-99/4A, and the disks of Commodore's 8050 and 8250 have no other format here.
 
 ### Apple NIB images
 
@@ -556,6 +566,27 @@ changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.
+
+### Flux captures
+
+A2R, SCP and KryoFlux images hold the times between a disk's flux transitions, as a device that reads real disks found
+them over several revolutions. Retrocore reads the sectors in them that a TRS-80's, Color Computer's, Acorn's or another
+machine's FM and MFM disk controller would, from the best of the revolutions, and lists those that no revolution read
+whole. Flux of Apple II, Commodore, Atari 8-bit and Macintosh disks, which their own controllers record otherwise, is
+not read yet.
+
+| Image | Made by |
+| --- | --- |
+| A2R 2 and 3 (`.a2r`) | Applesauce |
+| SCP (`.scp`) | SuperCard Pro, and other programs that write its format |
+| KryoFlux streams (`track00.0.raw`, `track00.1.raw` and so on) | KryoFlux, and other programs that write its format |
+
+A KryoFlux disk is a file for each track, named for its cylinder and side. Give any one of them, and the others of its
+name in the folder are read with it; or a ZIP file with one disk's. In a folder, the media window and `media find` take
+the first of its files for the disk.
+
+These images are only read. A disk from one saves or [converts](#another-format) to another format, such as DMK or IMD.
+[Trs80Model3And2.md](Trs80Model3And2.md#disk-images) tells how the flux is decoded.
 
 ### CHD images
 
@@ -837,24 +868,26 @@ only first   NOTES  T, 600 bytes.
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB and CHD, which are only read |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R, SCP |
-| TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R, SCP |
-| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, A2R, SCP |
-| DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, A2R, SCP |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
-| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R, SCP |
-| Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, A2R, SCP; a hard disk's sectors, whatever their extension; CHD, which is only read |
+| Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
+| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
+| Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, [flux](#flux-captures); a hard disk's sectors, whatever their extension; CHD, which is only read |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
-| TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R, SCP |
+| TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk, A2R and SCP |
+| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and [flux](#flux-captures) |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks; CHD, which is only read |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, A2R, SCP, a hard disk's blocks; CHD, which is only read |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
@@ -869,6 +902,10 @@ The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `T
 sectors and granules NEWDOS/80's `PDRIVE` gave them. Those with two sides, with sectors numbered from 1, or whose first
 track has another density than the rest do not read. A disk of another system whose directory has LDOS's form lists as
 `TRS-80 DOS`, without its free space, and is only read.
+
+A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose directory is damaged is read as sectors
+only under its own extension. In a DMK or IMD of a 1581's disk the two sides are the drive mechanism's, which the 1581
+numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
 
 An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
 disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
@@ -901,7 +938,7 @@ first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, a
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not
-decode from a WOZ, G64, A2R or SCP image's tracks, are reported for the whole image, not for the files that use them.
+decode from a WOZ, G64 or flux image's tracks, are reported for the whole image, not for the files that use them.
 
 ## Copies
 
@@ -961,7 +998,7 @@ systems:
 | LDOS 5, TRSDOS 1.3 and 2, NEWDOS/80 | ASCII | Level II and Disk BASIC |
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
-| Commodore DOS 1 and 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
+| Commodore | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |

@@ -129,7 +129,7 @@ public static class ImageConverter
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
-            "A2R" or ScpImage.Name => Flux(image, reading.Format),
+            "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
@@ -140,6 +140,7 @@ public static class ImageConverter
                     RestNote(image, AdfsDiskFormat.Sectors(image) * AdfsDiskFormat.SectorSize)),
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
+            D81Format.Name when D81Format.IsD81(image) => Floppy(D81Format.Read(image), []),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(image),
             "CAS" or "WAV" when reading.Volumes is [AtariTapeFiles tape] => AtariCassette(tape),
@@ -152,7 +153,8 @@ public static class ImageConverter
             "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "WAV" => Recording(image, reading),
-            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or AdfsVolumes.HardDisk => [],
+            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or "D80" or "D82" => [],
+            Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or AdfsVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 
@@ -233,7 +235,7 @@ public static class ImageConverter
                 format switch
                 {
                     "Unknown" or "DSK" or "IMG" => "Retrocore cannot tell what kind of disk this is, so it is not converted.",
-                    "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" =>
+                    "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" or D81Format.Name =>
                         $"This does not read as a {format} image, because of its size or damage, so it is not converted.",
                     StDiskFormat.Name => "This does not read as an Atari ST image, because of its size, so it is not converted.",
                     _ => $"Retrocore does not convert {format} images."
@@ -405,10 +407,21 @@ public static class ImageConverter
         List<ConversionTarget> targets =
         [
             new("DMK", "dmk", () => Encode("DMK")),
-            new("IMD", "imd", () => Encode("IMD")),
+            new("IMD", "imd", () => Encode("IMD"))
+        ];
+
+        // A 1581's sectors would be out of order in the formats that have the sides as other computers do.
+        if (D81Format.IsDisk(disk))
+        {
+            targets.Add(new(D81Format.Name, "d81", () => Lose(D81Format.Encode(disk), D81Format.Name, keepsLock: false)));
+            return targets;
+        }
+
+        targets.AddRange(
+        [
             new("JV3", "jv3", () => Encode("JV3")),
             new("JVC", "dsk", () => Encode("JVC"))
-        ];
+        ]);
 
         // These have one shape of track each, so a disk with none of it would come out empty.
         List<FloppySector> sectors = [.. disk.Tracks().SelectMany(track => track.Sectors)];

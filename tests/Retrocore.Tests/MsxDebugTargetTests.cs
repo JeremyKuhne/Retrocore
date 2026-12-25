@@ -288,8 +288,9 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  <c>model</c> <c>fsa1st</c> launches the MSX turbo R from its set's two ROMs, with its drive, its front switch and its
-    ///  battery's memory as the FS-A1WX has them, but no cassette, and with a PAUSE key; the rows say which processor runs.
+    ///  <c>model</c> <c>fsa1st</c> launches the MSX turbo R from its set's two ROMs, with its drive, its front switch
+    ///  and its battery's memory as the FS-A1WX has them, but no cassette, and with a PAUSE key; the rows say which
+    ///  processor runs.
     /// </summary>
     [TestMethod]
     public void TheFsA1stLaunchesFromItsSet()
@@ -375,8 +376,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  Steps over, into and out of a routine that changes the FS-A1ST's processor follow it to the other and keep its call,
-    ///  and a line's cycles are the clock's on either.
+    ///  Steps over, into and out of a routine that changes the FS-A1ST's processor follow it to the other and keep
+    ///  its call, and a line's cycles are the clock's on either.
     /// </summary>
     [TestMethod]
     [Timeout(30000)]
@@ -425,8 +426,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  The FS-A1ST's PAUSE key holds the Z80 as a device does: a step waits for it a while and pauses, and goes on once the
-    ///  key is pressed again.
+    ///  The FS-A1ST's PAUSE key holds the Z80 as a device does: a step waits for it a while and pauses, and goes on
+    ///  once the key is pressed again.
     /// </summary>
     [TestMethod]
     [Timeout(60000)]
@@ -450,8 +451,8 @@ public sealed class MsxDebugTargetTests
         }
     }
 
-    // A BIOS that calls a routine at $0030 to change to the R800, which starts from 0 and returns for it from $0028, and again
-    // to change back. It then lets PAUSE hold the Z80, and loops.
+    // A BIOS that calls a routine at $0030 to change to the R800, which starts from 0 and returns for it from $0028,
+    // and again to change back. It then lets PAUSE hold the Z80, and loops.
     private static readonly byte[] s_changes =
     [
         0x3E, 0x06, 0xD3, 0xE4,             // 0000 LD A,6: OUT ($E4),A
@@ -1111,8 +1112,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  Puts stand-ins for the FS-A1ST's ROMs where MAME's are looked for: a BIOS that chooses the R800, which loops, and
-    ///  nothing else.
+    ///  Puts stand-ins for the FS-A1ST's ROMs where MAME's are looked for: a BIOS that chooses the R800, which loops,
+    ///  and nothing else.
     /// </summary>
     /// <param name="folder">The folder, which can have the others' too.</param>
     /// <param name="bios">Another BIOS, or null.</param>

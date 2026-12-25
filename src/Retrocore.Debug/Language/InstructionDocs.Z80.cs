@@ -125,8 +125,8 @@ internal static partial class InstructionDocs
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
     }
 
-    // An encoding's cycles as the description has them; the R800's, which it doesn't have, are those of the instruction with
-    // operands of zero.
+    // An encoding's cycles as the description has them; the R800's, which it doesn't have, are those of the
+    // instruction with operands of zero.
     private static (int Cycles, int Taken) CyclesOf(InstructionSet set, in IsaEncoding encoding)
     {
         (int, int) described = (encoding.Cycles, encoding.CyclesTaken);

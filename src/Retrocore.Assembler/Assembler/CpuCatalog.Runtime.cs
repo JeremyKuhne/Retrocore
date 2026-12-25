@@ -25,9 +25,9 @@ public static class CpuCatalog
     private static readonly Dictionary<string, InstructionSet> s_sets = Create();
 
     /// <summary>
-    ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>R800</c>, <c>M6800</c>, <c>M6809</c>,
-    ///  <c>I8080</c>, <c>I8086</c>, <c>I80286</c>, <c>M68000</c>, <c>TMS9900</c>, <c>GPL</c>, <c>W65C816</c>, <c>M50740</c>, <c>Pcode</c>,
-    ///  <c>Cop421</c> or <c>Pic1654</c>; names ignore case.
+    ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>R800</c>,
+    ///  <c>M6800</c>, <c>M6809</c>, <c>I8080</c>, <c>I8086</c>, <c>I80286</c>, <c>M68000</c>, <c>TMS9900</c>,
+    ///  <c>GPL</c>, <c>W65C816</c>, <c>M50740</c>, <c>Pcode</c>, <c>Cop421</c> or <c>Pic1654</c>; names ignore case.
     /// </summary>
     public static IReadOnlyDictionary<string, InstructionSet> InstructionSets => s_sets;
 

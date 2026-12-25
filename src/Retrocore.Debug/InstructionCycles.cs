@@ -140,7 +140,7 @@ internal static class InstructionCycles
     }
 
     // An R800 instruction's fewest and most clocks, which only a condition on the flags changes: DJNZ and the repeating
-    // instructions take as long the last time. HALT doesn't finish.
+    // instructions take as long the last time. HALT's are those before it waits.
     private static (int Cycles, int Taken)? OfR800(in DisassembledInstruction instruction)
     {
         byte[] bytes = BytesOf(instruction);
@@ -152,7 +152,7 @@ internal static class InstructionCycles
             Z80Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address), Z80Model.R800);
             processor.Registers = new() { PC = address, SP = (ushort)(address + 0x8000), F = flags };
             ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-            if (result.Stop != StepStop.InstructionRetired || processor.IsWaiting) { return null; }
+            if (result.Stop != StepStop.InstructionRetired ) { return null; }
             fewest = Math.Min(fewest, (int)result.Cycles);
             most = Math.Max(most, (int)result.Cycles);
         }

@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 public class Z80AssemblerTests
 {
     /// <summary>
-    ///  The R800 has the Z80's instructions and MULUB and MULUW, with their encodings in the MSX turbo R Technical Handbook, which
-    ///  the Z80 lacks.
+    ///  The R800 has the Z80's instructions and MULUB and MULUW, with their encodings in the MSX turbo R Technical
+    ///  Handbook, which the Z80 lacks.
     /// </summary>
     /// <param name="source">The instruction.</param>
     /// <param name="expected">The bytes.</param>
@@ -28,6 +28,7 @@ public class Z80AssemblerTests
     [DataRow("MULUB A,D", "EDD1", false)]
     [DataRow("MULUB A,E", "EDD9", false)]
     [DataRow("MULUB A,H", "EDE1", true)]
+    [DataRow("MULUB A,A", "EDF9", true)]
     [DataRow("MULUW HL,BC", "EDC3", false)]
     [DataRow("MULUW HL,SP", "EDF3", false)]
     [DataRow("MULUW HL,DE", "EDD3", true)]

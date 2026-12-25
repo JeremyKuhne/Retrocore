@@ -40,7 +40,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `cpus/6809/cpu.inc` | every 6809 and 6309 target | the seven vectors at the top of memory, and the 6309's trap vector |
 | `cpus/tms9900/cpu.inc` | every TMS 9900 target | the vectors for reset, the interrupt levels, `XOP` and LOAD |
 | `cpus/8088/cpu.inc` | every 8088 target | where the 8088 starts at reset, its interrupt vectors, and the interrupts it makes itself |
-| `cpus/z80/cpu.inc` | every Z80 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
+| `cpus/z80/cpu.inc` | every Z80 and R800 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
 | `environments/bare/environment.inc` | `bare` | nothing yet: a bare program calls its ROM |
 | `environments/wozmon/environment.inc` | `wozmon` | nothing yet: the program calls the Woz Monitor, as the Apple-1's `<machine.inc>` names it |
 | `environments/basic/environment.inc` | `basic` | `BASIC_START`, where the PRG loads (`$0401` on a PET, `$0801` on the 64, and on a VIC-20 `$1001`, `$0401` with the 3K expansion alone or `$1201` with RAM in block 1), and `SYS_TOKEN`, the token of its BASIC line's `SYS` |

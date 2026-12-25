@@ -64,11 +64,11 @@ public sealed class InstructionCyclesTests
     }
 
     /// <summary>
-    ///  The R800's clocks are counted on an R800, as the handbook's table has them; a condition changes some, and a repetition
-    ///  none.
+    ///  The R800's clocks are counted on an R800, as the handbook's table has them; a condition changes some, and a
+    ///  repetition none.
     /// </summary>
     /// <param name="code">The instruction.</param>
-    /// <param name="fewest">Its clocks, or -1 where it doesn't finish.</param>
+    /// <param name="fewest">Its clocks.</param>
     /// <param name="most">Its clocks when a branch is taken.</param>
     [TestMethod]
     [DataRow("F3", 2, 2)]
@@ -81,11 +81,10 @@ public sealed class InstructionCyclesTests
     [DataRow("CC0080", 3, 5)]
     [DataRow("DDCB0006", 7, 7)]
     [DataRow("DB00", 3, 3)]
-    [DataRow("76", -1, -1)]
+    [DataRow("76", 2, 2)]
     public void R800(string code, int fewest, int most)
     {
-        (int, int)? expected = fewest < 0 ? null : (fewest, most);
-        Of(Convert.FromHexString(code), 0x4000, Z80Isa.InstructionSetR800).Should().Be(expected);
+        Of(Convert.FromHexString(code), 0x4000, Z80Isa.InstructionSetR800).Should().Be((fewest, most));
     }
 
     private static (int Cycles, int Taken)? Of(byte[] bytes, ushort address, InstructionSet set)

@@ -1559,6 +1559,7 @@ ED D9       MULUB A,E             t=14
 ED E1       MULUB A,H             t=14      undocumented
 ED E3       MULUW HL,HL           t=36      undocumented
 ED E9       MULUB A,L             t=14      undocumented
-ED F1       MULUB A,A             t=14      undocumented
 ED F3       MULUW HL,SP           t=36
 ED F9       MULUB A,A             t=14      undocumented
+# The register field's 6 is no register, and Z80Processor takes A for it; the assembler writes the form above.
+ED F1       MULUB A,A             t=14      undocumented

@@ -181,6 +181,22 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  An MSX turbo R target whose CPU is the R800 builds its multiplications, finds the Z80's header and defines both CPUs.
+    /// </summary>
+    [TestMethod]
+    public void MsxTurboRTargetFindsTheZ80sHeader()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "r800", "sources": ["main.s"], "targets": {
+                "turbo": { "machine": "fsa1st", "environment": "bare" } } }
+            """);
+
+        Write("main.s", ".include <cpu.inc>\n.if .defined(RC_CPU_R800) && .defined(RC_CPU_Z80)\nmulub a,b\ncall NmiAddress\n.endif\nret");
+        byte[] built = File.ReadAllBytes(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("turbo")).Binary);
+        built.Should().Equal(0xED, 0xC1, 0xCD, 0x66, 0x00, 0xC9);
+    }
+
+    /// <summary>
     ///  A source's <c>.cpu</c> may switch to another CPU its machine has, but one the machine lacks is an error
     ///  naming the target and the machine.
     /// </summary>

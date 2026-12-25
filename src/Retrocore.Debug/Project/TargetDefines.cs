@@ -221,11 +221,12 @@ internal static class TargetDefines
     }
 
     // The CPU whose folder holds the family's shared header: the NMOS 6502 for every 65C02 and the 65C816, the 6809
-    // for the 6309, the 8080 for the 8085.
+    // for the 6309, the Z80 for the R800, the 8080 for the 8085.
     private static ProjectCpu CpuFamily(ProjectCpu cpu)
     {
         if (cpu.Runs(ProjectCpu.Mos6502)) { return ProjectCpu.Mos6502; }
         if (cpu.Runs(ProjectCpu.M6809)) { return ProjectCpu.M6809; }
-        return cpu.Runs(ProjectCpu.I8080) && cpu != ProjectCpu.Z80 ? ProjectCpu.I8080 : cpu;
+        if (cpu.Runs(ProjectCpu.Z80)) { return ProjectCpu.Z80; }
+        return cpu.Runs(ProjectCpu.I8080) ? ProjectCpu.I8080 : cpu;
     }
 }

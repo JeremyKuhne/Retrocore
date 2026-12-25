@@ -27,7 +27,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     // So steep that the edge between two dots is never inside a pixel.
     private const float HardEdge = 10_000;
 
-    // The part of a pixel by which one whose middle is where two dots meet is taken to be on the second.
+    // How far before the edge between two dots a pixel's middle can be, in pixels, and still count as on the second.
     private const float HardTie = 0.002f;
 
     private static volatile bool s_unavailable;

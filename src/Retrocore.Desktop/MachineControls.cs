@@ -148,7 +148,7 @@ internal sealed class MachineControls : StackPanel
         _power.Show(host.Running, host.Paused);
 
         // Built again for another machine, or when what this one offers changes, as adding a
-        // Mockingboard does, or its first frame does by showing whether a beam draws it.
+        // Mockingboard does, or as the machine's first frame shows whether a beam draws its picture.
         string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}|{_window.Screen.HasBeam}";
         if (_builtFor != builtFor)
         {

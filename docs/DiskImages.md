@@ -97,6 +97,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | System | Images |
 | --- | --- |
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
+| Apple Pascal, 3.5-inch | PO, 2MG, WOZ, DiskCopy 4.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | DMK, JV1, JV3, IMD, HFE |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD, HFE |
@@ -113,20 +114,23 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Atari DOS 2.0 and 2.5, and MyDOS with its directories, to 16 MB | ATR, XFD |
 | Adam EOS, on 160K and 320K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, HFE, JV3; the sectors of a hard disk of Myarc's controller |
+| TI-99/4A's UCSD p-System | DSK, DMK, IMD, HFE, JV3 |
 | Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
-| Altair (8-inch) CP/M | Raw sectors |
+| Altair CP/M, 8-inch and Minidisk | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD, HFE |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD, HFE |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE |
+| Commodore 64 CP/M; C128 CP/M Plus on one side, two, or a 1581's disk | D64, G64; D71, G71; D81, DMK, IMD, HFE |
+| Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST | ST, MSA, DMK, IMD, HFE; a hard disk's blocks |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; DMK, IMD and HFE of a 720K or 1.4 MB disk, changed only when all its sectors are there |
 | Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
-WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, or a WOZ whose tracks
-are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB or NBZ is only read, so
+WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
+a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
 as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9 or Commodore disk a sector
 that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
@@ -140,11 +144,17 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
 - On ProDOS, SOS, an Acorn ADFS's, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can
   be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and time, but an ADFS
-  disk has none. A ProDOS volume with a file of GS/OS's extended kind, with a resource fork, takes renames and locks, but
-  no other change yet.
+  disk has none.
+- A ProDOS file of GS/OS's extended kind has a resource fork, whose length `ls` shows. New contents leave the fork as it
+  is. A [copy](#copies) of such a file puts both forks back on a ProDOS volume, though not the Finder's information that
+  GS/OS can keep beside them. ProDOS 8 lists such files, but does not open them. A volume with a Pascal area, which
+  Apple's Pascal ProFile Manager made, takes renames and locks, but no other change.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
-  name says another kind. There are no locks.
+  name says another kind. There are no locks. A volume with a duplicate of its directory keeps the two alike.
+- The TI-99/4A's p-System has the same disks as Apple Pascal, but for the order of its words. Such a disk is also one
+  of TI's own, whose one file, `PASCAL`, has every sector, so it has two volumes: the p-System's first, and TI's as the
+  second. A name is up to 15 letters, digits, and the marks `-`, `/`, `\`, `_` and `.`.
 - On a CP/M disk the user number goes before a name, as in `3:NAME.TYP`, and `mv` with another one gives the file to
   that user. A name's end is its only type, and there is no address. A file fills whole 128-byte records, the last with
   `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
@@ -418,7 +428,7 @@ a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the ext
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read. So
+ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images are only read. So
 is a track that a WOZ or MOOF of a 3.5-inch disk keeps as the times of its transitions.
 
 ## A new image
@@ -440,11 +450,16 @@ format. `media new` alone lists the kinds:
 | `dos32` | DOS 3.2 | D13 | | Yes |
 | `prodos` | ProDOS or SOS, 140K to 32,767K | PO, DSK, DO, 2MG, WOZ, HDV | 15 characters | Yes |
 | `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
+| `pascal-35` | Apple Pascal, 800K on a 3.5-inch disk | PO, 2MG, WOZ | 7 characters | Yes |
 | `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
-| `cpm-altair` | Altair (8-inch) CP/M | DSK | | Yes |
+| `cpm-altair`, `cpm-altair-minidisk` | Altair CP/M, 8-inch and Minidisk | DSK | | Yes |
 | `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD, HFE | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD, HFE | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE | | Yes |
+| `cpm-adam` | Adam CP/M, a 160K disk or a 256K Data Pack | DSK, DDP | | Yes |
+| `cpm-c64` | Commodore 64 CP/M | D64, G64 | | Yes |
+| `cpm-c128`, `cpm-c128-ds` | C128 CP/M Plus, on one side, or both of a 1571's disk | D64, G64; D71, G71 | | Yes |
+| `cpm-c128-1581` | C128 CP/M Plus, on a 1581's disk | D81, DMK, IMD, HFE | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD, HFE | 8 characters | |
 | `ldos-360`, `trsdos6-360`, `lsdos-360` | The same with two sides | DMK, JV3, IMD, HFE | 8 characters | |
 | `ldos-720`, `trsdos6-720`, `lsdos-720` | The same with two sides of 80 tracks | DMK, JV3, IMD, HFE | 8 characters | |
@@ -469,6 +484,7 @@ format. `media new` alone lists the kinds:
 | `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
 | `adam-320` | Adam EOS, a 320K disk | DSK | 11 characters | |
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK, HFE | 10 characters | |
+| `ti99-pascal`, `ti99-pascal-ds` | The TI-99/4A's UCSD p-System, 90K on one side or 180K on two | DSK, HFE | 7 characters | |
 | `ti99-hd` | TI-99/4A hard disk for Myarc's controller, 64K to 32,768K | IMG, HDA | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
@@ -489,16 +505,18 @@ format. `media new` alone lists the kinds:
   `TFU`, as `tfu drive 1000 | erase` makes a third one there.
 - A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
-  tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM` file
-  of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
-  and `DUP.SYS`. Retrocore has no system of its own to give. The TRS-80's disks that start their machine are made with
-  the system's own `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS
-  in the Dragon's controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a
-  TI-99/4A's disk controller have their own, and an Alto's operating system is installed for its own pack, so another
+  tracks; on Apple Pascal the `SYSTEM.` files, from a disk of the same size; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or
+  the first other `.SYSTEM` file of type `SYS`; for SOS its kernel, interpreter and driver files; for the C128's CP/M
+  `CPM+.SYS` and `CCP.COM`, and for the C64's the drive's directory too; and for an 8-bit Atari the boot sectors,
+  `DOS.SYS` and `DUP.SYS`. The C128's goes from a disk of one side to one of two and back, but not to or from a 1581's.
+  Retrocore has no system of its own to give. The TRS-80's disks that start their machine are made with the system's own
+  `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
+  controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk
+  controller and P-Code card have their own, and an Alto's operating system is installed for its own pack, so another
   that starts is a copy of the pack. A Lisa's system is put on a disk by its own installer. A disk with a damaged
   sector, or in a format that is only read, such as Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
-  changed for another.
+  changed for another. A CP/M disk's is always `65`, or `80` on a 1581's disk.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
   slash. It is empty as the Macintosh's own initialization leaves one: Apple's Installer makes it a disk that starts. A
   hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
@@ -648,7 +666,6 @@ or an Apple III's drive, the IIgs's own drives of either size, or a Macintosh's,
 read differently each time or in a track's exact length in time. Tracks between the whole ones are kept when they are the
 disk's own. A Lisa's drive takes a 400K disk when all its sectors read, and an SE FDHD's or a Classic's the 720K and
 1.4 MB disks too.
-The files of a 720K or 1.4 MB Macintosh disk are not listed from its capture, only read in the machine.
 
 A 5.25-inch disk of a Commodore 2040, 4040, 1541 or 1571 reads as bits too, as a G64 or G71 image holds them, with each
 track's speed and the half tracks that have data of their own. The second side is read when it is a 1571's. The back of
@@ -969,7 +986,7 @@ both images.
 Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
 same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and locks are compared
 only between disks of one system. Dates are not compared, nor are the directories and tables of free pages that LDOS
-and the Alto list as files, and of a Macintosh file's resource fork only the length is. Between two disks of one
+and the Alto list as files, and of a resource fork only the length is. Between two disks of one
 system and size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
@@ -990,7 +1007,8 @@ only first   NOTES  T, 600 bytes.
 | --- | --- |
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB and [flux](#flux-captures), which are only read |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, MOOF, 2MG, DiskCopy 4.2, HDV and other block images; NIB, CHD and [flux](#flux-captures), which are only read |
-| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
+| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read; 800K PO, 2MG, WOZ and DiskCopy 4.2 |
+| UCSD p-System of the TI-99/4A | DSK, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | JV1, JV3, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.2 and 2.0 of the Model II, one side of 77 tracks | IMD, DMK, HFE, Teledisk, [flux](#flux-captures) |
@@ -1009,9 +1027,12 @@ only first   NOTES  T, 600 bytes.
 | TI-99/4A | DSK, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
-| CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K and 800K disks, which are only read |
+| CP/M of the Altair's 8-inch disk and Minidisk, the standard (IBM 3740) 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's, 8-inch disk's and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K, 720K, 800K and 1.4 MB disks, which are only read |
 | Lisa Office System and Workshop, with catalogs, in version 17 of the file system | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks or DiskCopy image |
+| CP/M 2.2 of the Commodore 64's cartridge | D64, G64; NIB, NBZ and [flux](#flux-captures), which are only read |
+| CP/M Plus of the C128, on one side or two, or a 1581's disk | D64, G64; D71, G71; NIB, NBZ and [flux](#flux-captures), which are only read; D81, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
+| CP/M 2.2 of the Adam | 160K DSK, DDP |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
@@ -1041,14 +1062,18 @@ form, do not read.
 
 A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose directory is damaged is read as sectors
 only under its own extension. In a DMK, IMD or HFE of a 1581's disk the two sides are the drive mechanism's, which the
-1581 numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
+1581 numbers the other way round.
+
+A CP/M disk of the Commodore 64, and one of the C128's on a 1581's disk, shows as two volumes: CP/M's, and then the
+drive's own, whose directory has only the program that starts the disk, or a mark of Commodore's, and no room.
 
 An Atari disk of another DOS that keeps to DOS 2's form, or to MyDOS's, reads as one. Those of DOS 3, DOS XE and
 SpartaDOS do not read. Lines of text that a disk has among its files list as files with no bytes.
 
-An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
-CP/M disks do not read. The blocks of a 320K disk are taken to go through the first side and then the second, as its
-image does. No disk that a 320K drive wrote was found to check that with.
+An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. The
+blocks of a 320K disk are taken to go through the first side and then the second, as its image does. No disk that a 320K
+drive wrote was found to check that with. Nor was a Data Pack of CP/M's, whose size is the one that its disks' BIOS
+gives.
 
 A Lisa's files are read by the tags of the blocks, 12 bytes on a floppy and 20 on a ProFile, so an image without them
 shows none. Retrocore reads version 17 of the file system, which all of Apple's Office System, Workshop and application
@@ -1072,12 +1097,16 @@ An image is recognized by its contents, and `info` shows every way it reads. The
 for a Lisa's ProFile (see [Sectors](#sectors)) and Acorn images: `.dsd` says that an Acorn one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
-Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
-directory could be CP/M's. A file of a user other than 0 has the user's number before its name, as in `3:NAME.TYP`.
-The directory of a SoftCard disk with files can read in both sector orders, and then `info` shows both, the extension's
-first; only one gives the files' contents. A SoftCard III's disk without the system can have up to 12 more free blocks
-than are shown, as the image does not say which it is. Files are whole 128-byte records, so a text file ends at its
-first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, and converts text.
+Nothing on most CP/M disks says that they are, so an image reads as CP/M only when it reads as nothing else, but for a
+Commodore's, and its whole directory could be CP/M's. A file of a user other than 0 has the user's number before its
+name, as in `3:NAME.TYP`. The directory of a SoftCard disk with files can read in both sector orders, and then `info`
+shows both, the extension's first; only one gives the files' contents. A SoftCard III's disk without the system can have
+up to 12 more free blocks than are shown, as the image does not say which it is. Files are whole 128-byte records, so a
+text file ends at its first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes a CP/M disk's files, and converts text.
+
+CP/M Plus can keep when a file was last written, which is shown. A file that Retrocore writes has no times, as if the
+system's stamping was off. A file's password is kept when the file is changed or renamed, and goes when it is deleted; Retrocore does not
+ask for it.
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not
@@ -1088,13 +1117,16 @@ decode from a WOZ, G64 or flux image's tracks, are reported for the whole image,
 A copy holds the file's contents, without what the file system stores among them, such as the address and length that
 start a DOS 3.3 binary file. Its name keeps the type and address:
 
-- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files. A Pascal
-  file that is not code, text or data has only its name. [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and
-  binary files named so back on a disk.
+- An Apple II or p-System file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names
+  files. A Pascal file that is not code, text or data has only its name. [`tools/DosDisk`](Dos.md#building-disks) puts
+  text, BASIC and binary files named so back on a disk.
 - An Acorn file has an `.inf` file beside it with its addresses and lock.
 - A Macintosh file is `NAME.bin`, a MacBinary II file, which has its two forks, its type and creator, the Finder's flags
   and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under
   its own name.
+- A GS/OS file with a resource fork is `NAME.bin` too, a MacBinary II file with the creator `pdos` and a type that has the
+  ProDOS types, as AppleShare gives a Macintosh. So it can go to a Macintosh's volume and back. `--text`
+  converts the data fork of one that is text or BASIC.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - An Adam file ends in its type: `.A` or `.H`, or `.x` and the code in hex for any other, such as `.x02`.
 - A TI-99/4A file is `NAME.tfi`, a [TIFILES](https://ninerpedia.org/wiki/TIFILE_format) file, whose first 128 bytes have
@@ -1135,7 +1167,7 @@ systems:
 | DOS 3.3 and 3.2 | High-bit ASCII | AppleSoft, or Integer BASIC |
 | ProDOS | ASCII | AppleSoft, Integer BASIC or Business BASIC |
 | SOS | ASCII | Business BASIC, AppleSoft or Integer BASIC |
-| Apple Pascal | The Editor's pages, in a `.TEXT` file | Text |
+| Apple Pascal and the TI-99/4A's p-System | The Editor's pages, in a `.TEXT` file | Text |
 | RS-DOS | ASCII | Color BASIC |
 | DragonDOS | ASCII, with a carriage return after each line | Dragon BASIC |
 | OS-9 | ASCII, with a carriage return after each line | Text, as BASIC09 takes its programs |

@@ -7,11 +7,11 @@ using ScanPosition = (ushort HiresOffset, short Cell, bool MixedText);
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  IIe NTSC memory scanning and lookup-colour video. Output is 560 by 192 RGBA pixels.
+///  IIe NTSC memory scanning and video. Output is 560 by 192 RGBA pixels.
 ///  Scanner rules are cross-checked against Clock Signal's AppleII/Video.hpp, which documents
 ///  Sather's Understanding the Apple II/IIe blanking fetches. The DHGR palette and four-bit
 ///  grouping match Apple2TS ca16c7f487d5980003a2fa87ffc60bbbf3fc8ee3, ui/graphics.ts.
-///  This is not a composite NTSC signal decoder.
+///  Colours are looked up, except on <see cref="Apple2Monitor.Television"/>, which decodes the composite signal.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,12 +21,14 @@ namespace Retrocore.Machines.Apple2;
 ///  </para>
 ///  <para>
 ///   Scanned frames are rolling raster histories: completed cells retain their last fetch until
-///   scanned again. HGR uses a six-colour lookup with half-dot delay, not analog colour fringing.
+///   scanned again. On <see cref="Apple2Monitor.Color"/>, HGR uses a six-colour lookup with half-dot delay, not analog
+///   colour fringing, which only <see cref="Apple2Monitor.Television"/> has.
 ///   Mode changes are sampled at CPU-clock boundaries; sub-cycle propagation is not modeled.
 ///  </para>
 ///  <para>
 ///   On <see cref="Apple2Monitor.ColorRgb"/>, an RGB card's monitor, hi-res has no fringing: white runs stay white to
-///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on a composite monitor.
+///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on
+///   <see cref="Apple2Monitor.Color"/>.
 ///  </para>
 /// </remarks>
 public sealed partial class Apple2Video : IVideoSource, ICharacterSet

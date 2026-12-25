@@ -367,7 +367,7 @@ with no disk controller, so the ROM starts in BASIC rather than waiting for a di
 `cartridge` or `multiPak`: its launch fits the controller in the cartridge port and puts its own disk in drive 0, and
 Disk BASIC loads the program from the disk; nor, on a CoCo 1 or 2, `extendedBasic` none. A `cpm` target cannot give
 `disks` or `command`, as its launch puts its own disk in drive A and types the program's name, nor on the Model 4, the
-Altair and the IMSAI `diskController`, which the launch fits, nor on the Altair `proms`, as it boots through
+Altair and the IMSAI `diskController`, which the launch fits, nor on the Altair `proms` or `startProm`, as it boots through
 DBL, or `console`, as CP/M 2.2b's console is the 2SIO, nor on the Apple II `softCard` or the Disk II's options, as the
 launch fits the card in slot 4 and the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller or
 ProFile in slot 4, nor on the II Plus a `slot0` other than `languageCard`. On

@@ -107,6 +107,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly CocoGime _gime;
     private readonly bool _rgb;
     private readonly CocoArtifactColors _artifacts;
+    private CocoCompositeDecoder? _composite;
+    private uint[]? _artifactLine;
     private readonly uint[] _artifactColors = new uint[128];
     private uint _artifactOff;
     private uint _artifactOn;
@@ -153,6 +155,11 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _linePalettes.AsSpan().Fill(0xFF000000);
         _scan = StartField();
     }
+
+    /// <summary>
+    ///  Gets or sets how the composite video is shown.
+    /// </summary>
+    internal CocoMonitor Monitor { get; set; }
 
     /// <inheritdoc/>
     public int Width => 640 + (2 * BorderX);
@@ -352,12 +359,16 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
                 bool scannedBody = _body[line];
                 ReadOnlySpan<byte> lineBytes = _lineBytes.AsSpan(line * MaximumBytes, MaximumBytes);
                 ReadOnlySpan<uint> linePalette = _linePalettes.AsSpan(line * 16, 16);
-                DrawLine(row, scannedState, lineBytes, linePalette, _lineBorders[line], scannedBody);
-                if (_writeCounts[line] != 0)
+                bool plain = Monitor == CocoMonitor.Color;
+                DrawScannedLine(row, line, scannedState, lineBytes, linePalette, scannedBody, plain);
+                if (plain) { continue; }
+                Span<uint> scannedArtifacts = ArtifactLine();
+                if (!scannedArtifacts.IsEmpty)
                 {
-                    DrawWrites(row, line, scannedState, lineBytes, linePalette, scannedBody);
+                    DrawScannedLine(scannedArtifacts, line, scannedState, lineBytes, linePalette, scannedBody, artifacts: true);
                 }
 
+                Decode(row, scannedArtifacts, scannedState);
                 continue;
             }
 
@@ -366,18 +377,48 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             LineState state = body ? Capture(ref scan, bytes) : default;
             uint border = BorderColor(scan.Legacy);
             CapturePalette(palette);
-            DrawLine(row, state, bytes, palette, border, body);
+            DrawLine(row, state, bytes, palette, border, body, artifacts: Monitor == CocoMonitor.Color);
+            if (Monitor == CocoMonitor.Color) { continue; }
+            Span<uint> artifacts = ArtifactLine();
+            if (!artifacts.IsEmpty) { DrawLine(artifacts, state, bytes, palette, border, body, artifacts: true); }
+            Decode(row, artifacts, state);
         }
     }
 
-    // Draws a line: its border, and in the body its picture, with artifacts on composite.
+    // The line to draw with artifact colors beside the plain one, which only the composite monitor needs.
+    private Span<uint> ArtifactLine() => Monitor == CocoMonitor.Composite ? _artifactLine ??= new uint[Width] : default;
+
+    // Draws a line as it was scanned, with what was written during it.
+    private void DrawScannedLine(
+        Span<uint> row,
+        int line,
+        LineState state,
+        ReadOnlySpan<byte> bytes,
+        ReadOnlySpan<uint> palette,
+        bool body,
+        bool artifacts)
+    {
+        DrawLine(row, state, bytes, palette, _lineBorders[line], body, artifacts);
+        if (_writeCounts[line] != 0) { DrawWrites(row, line, state, bytes, palette, body, artifacts); }
+    }
+
+    // Shows a drawn line as a composite monitor or television does, unless the monochrome bit leaves the burst out.
+    private void Decode(Span<uint> row, ReadOnlySpan<uint> artifacts, LineState state)
+    {
+        if ((state.Mode & 0x10) != 0) { return; }
+        _composite ??= new(cycleDots: 4, dark: 0xFF000000, lit: 0xFFFFFFFF, blue: 0xFFFF8000, red: 0xFF0080FF);
+        _composite.Decode(row, artifacts, Reverse(state));
+    }
+
+    // Draws a line: its border, and in the body its picture, with artifacts, if asked for, on composite.
     private void DrawLine(
         Span<uint> row,
         LineState state,
         ReadOnlySpan<byte> bytes,
         ReadOnlySpan<uint> palette,
         uint border,
-        bool body)
+        bool body,
+        bool artifacts)
     {
         row.Fill(border);
         if (!body) { return; }
@@ -385,7 +426,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         if (state.Legacy) { RenderLegacy(picture.Slice(64, 512), state, bytes, palette); }
         else if ((state.Mode & 0x80) != 0) { RenderGraphics(Active(picture, state), state, bytes, palette); }
         else { RenderText(Active(picture, state), state, bytes, palette); }
-        if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, bytes, palette, border); }
+        if (artifacts && !_rgb && _artifacts != CocoArtifactColors.None)
+        {
+            RenderArtifacts(picture, state, bytes, palette, border);
+        }
     }
 
     // Draws, from each write's dot to the line's end, the line as the writes so far leave it: a palette entry, the
@@ -396,7 +440,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         LineState state,
         ReadOnlySpan<byte> bytes,
         ReadOnlySpan<uint> initialPalette,
-        bool body)
+        bool body,
+        bool artifacts)
     {
         Span<uint> palette = stackalloc uint[16];
         if (body)
@@ -435,7 +480,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             }
 
             uint border = BorderColor(state.Legacy, state.VdgMode, state.Border, state.Mode);
-            DrawLine(segment, state, bytes, palette, border, body);
+            DrawLine(segment, state, bytes, palette, border, body, artifacts);
             segment[x..].CopyTo(row[x..]);
         }
     }

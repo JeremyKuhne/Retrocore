@@ -77,6 +77,7 @@ internal sealed partial class Vic20DebugTarget
             CartridgeName = cartridgeName
         };
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
 

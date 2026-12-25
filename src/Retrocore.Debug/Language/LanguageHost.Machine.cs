@@ -44,6 +44,13 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/media/step", parameters => images.Step(parameters ?? []));
         server.OnRequest("retrocore/media/save", parameters => images.Save(parameters ?? []));
         server.OnRequest("retrocore/media/kinds", (JsonObject? _) => (JsonNode?)MediaImages.Kinds());
+        server.OnRequest("retrocore/media/report", parameters => images.Report(parameters ?? []));
+        server.OnRequest("retrocore/media/faults", parameters => images.Faults(parameters ?? []));
+        server.OnRequest("retrocore/media/deleted", parameters => images.Deleted(parameters ?? []));
+        server.OnRequest("retrocore/media/formats", parameters => images.Formats(parameters ?? []));
+        server.OnRequest("retrocore/media/convert", parameters => images.ConvertTo(parameters ?? []));
+        server.OnRequest("retrocore/media/formatKinds", parameters => images.FormatKinds(parameters ?? []));
+        server.OnRequest("retrocore/media/tool", parameters => images.Tool(parameters ?? []));
         server.OnRequest("retrocore/media/create", parameters => images.Create(parameters ?? []));
 
         // The roaming settings, which own the media history's settings; the extension's Drives view writes them here.

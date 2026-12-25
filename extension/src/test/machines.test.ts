@@ -119,6 +119,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("ti99-4")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
+    assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
@@ -130,7 +132,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
     assert.deepEqual(machineById("altair")?.diskFormats, ["dsk"], "the 88-DCDD's SIMH images");
-    assert.deepEqual(machineById("altair")?.tapeFormats, [], "an Altair tape needs a bootstrap, so it cannot start the machine");
+    assert.deepEqual(machineById("altair")?.tapeFormats, ["tap"], "an Altair tape loads through MBL");
     assert.deepEqual(machineById("apple3")?.configuration, { machine: "apple3" });
     assert.deepEqual(machineById("apple3")?.basicDialects, ["business"]);
     assert.equal(machineById("apple3")?.basicDisk, "The Business BASIC disk");
@@ -176,7 +178,7 @@ test("a machine's launch configuration boots it with the packaged debug host", (
 test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes, the Apple-1's tapes, and each BASIC", () => {
     for (const machine of machines) {
         if (machine.configuration.machine === "apple2") {
-            assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"]);
+            assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"]);
             assert.equal(machine.diskOption, "diskImage");
             assert.equal(machine.dos, true);
         }
@@ -193,11 +195,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("trs80-model3-level1")?.configuration,
         { machine: "trs80-model3", model: "3", rom: "level1" });
     assert.deepEqual(machineById("trs80-model4p")?.basicDialects, [], "the 4P boots from disk");
-    assert.deepEqual(machineById("trs80-model2")?.diskFormats, ["imd", "dmk", "jv3", "dsk", "td0", "a2r"]);
-    assert.deepEqual(machineById("kaypro2")?.diskFormats, ["img", "dsk", "imd", "dmk"]);
+    assert.deepEqual(machineById("trs80-model2")?.diskFormats, ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"]);
+    assert.deepEqual(machineById("kaypro2")?.diskFormats, ["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(machineById("kaypro2")?.basicDialects, ["mbasic"], "CP/M's MBASIC");
     assert.equal(machineById("kaypro2")?.basicDisk, "A CP/M system disk with MBASIC.COM", "a BASIC file needs CP/M and MBASIC");
-    assert.deepEqual(machineById("lisa")?.diskFormats, ["image", "dc42"], "DiskCopy 4.2 images, as .image or .dc42");
+    assert.deepEqual(machineById("lisa")?.diskFormats, ["image", "dc42", "a2r", "scp", "raw"], "DiskCopy 4.2 images, as .image or .dc42, and flux");
     assert.deepEqual(machineById("lisa")?.basicDialects, [], "the Lisa has no BASIC");
     assert.deepEqual(machineById("apple2gs")?.basicDialects, ["applesoft"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("apple2gs-rom03")?.basicDialects, ["applesoft"]);
@@ -211,7 +213,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         const coco = machineById(id);
         assert.equal(coco?.configuration.machine, "coco");
         assert.equal(coco?.configuration.model, id);
-        assert.deepEqual(coco?.diskFormats, ["dsk"]);
+        assert.deepEqual(coco?.diskFormats, ["dsk", "jvc", "vdk", "dmk", "hfe", "a2r", "scp", "raw"]);
         assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
         assert.deepEqual(coco?.cartridgeFormats, ["ccc", "rom"], "every CoCo takes a ROM pack");
     }
@@ -231,7 +233,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const id of ["pet4032", "pet4032-business"]) {
         const pet = machineById(id);
         assert.deepEqual(pet?.configuration, { machine: "pet", model: id });
-        assert.deepEqual(pet?.diskFormats, ["d64", "d67", "g64"], "the 4032's 4040 reads D67, though it saves D64");
+        assert.deepEqual(pet?.diskFormats, ["d64", "d67", "g64", "a2r", "scp", "raw"], "the 4032's 4040 reads D67, though it saves D64");
         assert.deepEqual(pet?.tapeFormats, ["tap", "wav", "prg", "t64"]);
         assert.deepEqual(pet?.basicDialects, ["cbmbasic"]);
         assert.deepEqual(pet?.choices.map(choice => choice.option), ["ramKilobytes", "sound"], "the 4032's board has no snow");
@@ -245,7 +247,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     }
     const vic20 = machineById("vic20");
     assert.deepEqual(vic20?.configuration, { machine: "vic20" }, "no model: NTSC or PAL is the video choice");
-    assert.deepEqual(vic20?.diskFormats, ["d64", "g64"], "a disk brings a 1541 as device 8");
+    assert.deepEqual(vic20?.diskFormats, ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"], "a disk brings a 1541 as device 8");
     assert.deepEqual(vic20?.tapeFormats, ["tap", "wav", "prg", "t64"]);
     assert.equal(vic20?.tapeOption, undefined, "its one Datasette is cassette");
     assert.deepEqual(vic20?.programFormats, ["prg", "bin"]);
@@ -255,26 +257,26 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", ...busPrinting.map(([, value]) => value), "joystick", "speaker"], "as the launch defaults them");
     const c64 = machineById("c64");
     assert.deepEqual(c64?.configuration, { machine: "c64" }, "no model: NTSC or PAL is the video choice");
-    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [["d64", "g64"], ["tap", "wav", "prg", "t64"], ["crt", "bin"]]);
+    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"], ["tap", "wav", "prg", "t64"], ["crt", "bin"]]);
     assert.deepEqual(c64?.programFormats, ["prg", "bin"]);
     assert.deepEqual(c64?.basicDialects, ["cbmbasic"]);
     assert.deepEqual(c64?.choices.map(choice => choice.option), ["video", "sid", ...busPrinting.map(([option]) => option), "controllerType", "sound"]);
     assert.deepEqual(c64?.choices.map(choice => choice.default), ["ntsc", "6581", ...busPrinting.map(([, value]) => value), "joystick", "speaker"], "as the launch defaults them");
     const c128 = machineById("c128");
     assert.deepEqual(c128?.configuration, { machine: "c128" });
-    assert.deepEqual([c128?.diskFormats, c128?.tapeFormats], [["d64", "g64", "d71", "g71"], ["tap", "wav", "prg", "t64"]]);
+    assert.deepEqual([c128?.diskFormats, c128?.tapeFormats], [["d64", "g64", "d71", "g71", "nib", "nbz", "a2r", "scp", "raw"], ["tap", "wav", "prg", "t64"]]);
     assert.deepEqual(c128?.basicDialects, ["basic7"]);
     assert.deepEqual(c128?.choices.map(choice => choice.option), ["romYear", "display", "diskModel", ...busPrinting.map(([option]) => option), "controllerType", "sound"]);
     assert.deepEqual(c128?.choices.map(choice => choice.default), [1986, "40", "1571", ...busPrinting.map(([, value]) => value), "joystick", "speaker"], "as the launch defaults them");
     assert.deepEqual(machineById("bbcb")?.configuration, { machine: "bbc", model: "bbcb" });
-    assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd"]);
+    assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);
     assert.deepEqual(machineById("bbca")?.diskFormats, [], "the Model A has no disk interface");
     assert.deepEqual(machineById("bbca")?.tapeFormats, ["uef"]);
     for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         const atari = machineById(id);
         assert.deepEqual(atari?.configuration, { machine: "atari800", model: id });
-        assert.deepEqual(atari?.diskFormats, ["atr", "xfd", "atx"]);
+        assert.deepEqual(atari?.diskFormats, ["atr", "xfd", "atx", "a2r", "scp", "raw"]);
         assert.deepEqual(atari?.tapeFormats, ["cas", "wav"]);
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);
@@ -290,7 +292,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
     for (const id of ["mac128k", "mac512k", "mac512ke", "macplus", "macse", "macsefdhd", "macclassic"]) {
         const mac = machineById(id);
-        assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
+        assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk", "moof", "a2r", "scp", "raw"], "DiskCopy 4.2, raw, MOOF and flux images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
             ...id === "macplus" || id.startsWith("macse") || id === "macclassic" ? [["ramKilobytes", 1024]] : [], ...id.startsWith("macse") ? [["upperDrive", false]] : [],
             ["externalDrive", false], ...printing.filter(([option]) => option !== "printerDensity"), ["localTalk", "none"], ["sound", "speaker"]
@@ -310,7 +312,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(withSetting(three, upper, false), { machine: "macse", disks: ["a.img", "b.img"] }, "and leaves with it");
     assert.deepEqual(withSetting(three, external, false), { machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false });
     const st = machineById("atarist");
-    assert.deepEqual(st?.diskFormats, ["st", "msa", "stx", "dmk", "imd"]);
+    assert.deepEqual(st?.diskFormats, ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(st?.choices.map(choice => [choice.option, choice.default]),
         [["tos", "1.04"], ["ramKilobytes", 1024], ["monitor", "color"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     const mega = machineById("megast");

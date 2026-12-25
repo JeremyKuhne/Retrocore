@@ -5,6 +5,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
@@ -26,20 +27,23 @@ internal static class ZipImages
     ///  Gets the images in an archive that a machine takes.
     /// </summary>
     /// <param name="path">The archive.</param>
-    /// <returns>Their names in it, folders included, in its order.</returns>
+    /// <returns>
+    ///  Their names in it, folders included, in its order. A KryoFlux capture has a file for each track, of which one is
+    ///  its disk's.
+    /// </returns>
     /// <exception cref="InvalidDataException">It is not a .zip file.</exception>
     /// <exception cref="IOException">It cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal static IReadOnlyList<string> List(string path)
     {
         using ZipArchive archive = ZipFile.OpenRead(path);
-        return [.. archive.Entries
+        return [.. KryoFluxImage.OnePerDisk(archive.Entries
             .Where(entry => entry.Length is > 0 and <= Longest && IsImage(entry.FullName))
-            .Select(entry => entry.FullName)];
+            .Select(entry => entry.FullName))];
     }
 
     /// <summary>
-    ///  Copies an image out of an archive, unless it is there from before.
+    ///  Copies an image out of an archive, unless it is there from before: for a track of a KryoFlux capture all of them.
     /// </summary>
     /// <param name="path">The archive.</param>
     /// <param name="name">The image's name in it.</param>
@@ -60,14 +64,33 @@ internal static class ZipImages
         string copy = Path.Join(folder, $"{Safe(Path.GetFileNameWithoutExtension(path))}-{key}", Safe(FileName(name)));
         if (File.Exists(copy)) { return copy; }
         Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? folder);
+        using ZipArchive archive = ZipFile.OpenRead(path);
+        ZipArchiveEntry image = archive.GetEntry(name) ?? throw new InvalidDataException($"{file.Name} no longer has {name}.");
+        if (KryoFluxImage.IsTrack(name))
+        {
+            // Those of the same disk are the ones that the first leaves out of a list.
+            foreach (ZipArchiveEntry track in archive.Entries.Where(entry => entry.FullName != name && KryoFluxImage.IsTrack(entry.FullName)))
+            {
+                if (KryoFluxImage.OnePerDisk([name, track.FullName]).Count() == 1)
+                {
+                    CopyOut(track, Path.Join(Path.GetDirectoryName(copy), Safe(FileName(track.FullName))));
+                }
+            }
+        }
+
+        // Last, as its being there says that all of it is.
+        CopyOut(image, copy);
+        return copy;
+    }
+
+    private static void CopyOut(ZipArchiveEntry entry, string copy)
+    {
         string partial = $"{copy}.{Guid.NewGuid():N}.partial";
         try
         {
-            using (ZipArchive archive = ZipFile.OpenRead(path))
+            using (Stream from = entry.Open())
+            using (FileStream to = File.Create(partial))
             {
-                ZipArchiveEntry entry = archive.GetEntry(name) ?? throw new InvalidDataException($"{file.Name} no longer has {name}.");
-                using Stream from = entry.Open();
-                using FileStream to = File.Create(partial);
                 byte[] buffer = new byte[81920];
                 long total = 0;
                 for (int read; (read = from.Read(buffer)) > 0;)
@@ -77,21 +100,19 @@ internal static class ZipImages
                     // What the archive says of its size need not be so.
                     if (total > Longest)
                     {
-                        throw new InvalidDataException($"{name} is too large to be a disk, tape or cartridge image.");
+                        throw new InvalidDataException($"{entry.FullName} is too large to be a disk, tape or cartridge image.");
                     }
 
                     to.Write(buffer, 0, read);
                 }
             }
 
-            File.Move(partial, copy);
+            File.Move(partial, copy, overwrite: true);
         }
         finally
         {
             File.Delete(partial);
         }
-
-        return copy;
     }
 
     /// <summary>
@@ -104,7 +125,8 @@ internal static class ZipImages
     // A Macintosh's archives have a second, hidden file for each, which only holds its Finder information.
     private static bool IsImage(string name) => !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
         && !FileName(name).StartsWith("._", StringComparison.Ordinal)
-        && StartFile.Choices(FileName(name)).Count != 0;
+        && StartFile.Choices(FileName(name)).Count != 0
+        && (StartFile.Extension(name) != "raw" || KryoFluxImage.IsTrack(name));
 
     private static string Safe(string name)
     {

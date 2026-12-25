@@ -57,15 +57,14 @@ internal sealed class DriveBar : StackPanel
     ///  Gets a drive's icon: the disk or tape it takes.
     /// </summary>
     /// <param name="device">The drive.</param>
-    /// <returns>
-    ///  The icon's name, or null for a device that takes neither. An 8-inch disk looks as a 5¼-inch one does.
-    /// </returns>
+    /// <returns>The icon's name, or null for a device that takes neither.</returns>
     internal static string? IconOf(DeviceState device) => device.Kind == DeviceKind.TapeDrive
         ? "cassette"
         : device.Info.FloppySize switch
         {
             FloppySize.Inch35 => "floppy-35",
-            FloppySize.Inch525 or FloppySize.Inch8 => "floppy-525",
+            FloppySize.Inch525 => "floppy-525",
+            FloppySize.Inch8 => "floppy-8",
             _ => null,
         };
 

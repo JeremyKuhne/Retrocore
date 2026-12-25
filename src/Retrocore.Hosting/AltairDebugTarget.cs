@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Altair;
@@ -16,7 +17,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The Altair has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM. Its
+///   The Altair has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM, or at
+///   the boot PROM that <c>startProm</c> names, that <c>disks</c> need (DBL) or that a <c>cassette</c> alone does (MBL). Its
 ///   options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
 ///   are the sense switches) and <c>baudRate</c> (the 88-2SIO's, default 9600).
 ///  </para>
@@ -25,7 +27,7 @@ namespace Retrocore.Hosting;
 ///   <c>printerLayout</c>, <c>printerPaper</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set the printer up.
 ///  </para>
 ///  <para>
-///   The boot PROMs <c>proms</c> fits, DBL and MBL, are MITS's dumps or the SDK's build of the same PROMs, by
+///   The boot PROMs, each an <see cref="AltairProm"/>, are MITS's dumps or the SDK's build of the same PROMs, by
 ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ALTAIR_ROMS</c> or the cache's
 ///   <c>altair-disk</c>, holding <c>dbl.bin</c> and <c>mbl.bin</c>.
 ///  </para>
@@ -76,8 +78,9 @@ internal sealed partial class AltairDebugTarget
     ///  Builds a target from a launch configuration.
     /// </summary>
     /// <param name="args">The launch arguments.</param>
+    /// <param name="loads">Whether a program loads once the machine is built, which starts in place of a PROM.</param>
     /// <returns>The target.</returns>
-    internal static AltairDebugTarget Launch(JsonObject args)
+    internal static AltairDebugTarget Launch(JsonObject args, bool loads = false)
     {
         AltairConfiguration configuration = new()
         {
@@ -92,7 +95,7 @@ internal sealed partial class AltairDebugTarget
             },
             CassetteInterface = args.Bool("cassetteInterface") ?? true,
             LinePrinter = args.Bool("linePrinter") ?? LaunchPrinter.IsWanted(args),
-            UpperCase = args.Bool("upperCase") ?? false
+            UpperCase = args.Bool("upperCase") ?? (args.String("basic") is not null)
         };
 
         // The 88-DCDD, with four drives, is fitted when the launch gives disks or asks for it.
@@ -111,7 +114,13 @@ internal sealed partial class AltairDebugTarget
         configuration.DiskDrives = controller ? DiskDrives : 0;
 
         string? sdkRoms = args.FullPath("sdkRoms");
-        (AltairRoms proms, bool sdkProms) = Proms(args, controller, sdkRoms);
+        (AltairProm[] fitted, AltairProm? start) = PromsToFit(args, controller, loads);
+        if (start == AltairProm.Mbl && args["switches"] is null)
+        {
+            configuration.Switches = MblSwitches(configuration.Console, args.String("cassette"));
+        }
+
+        (AltairRoms proms, bool sdkProms) = Proms(args, fitted, sdkRoms);
         AltairMachine machine = new(configuration, proms);
         ConnectPrinter(args, machine);
         AltairDebugTarget target = new(machine)
@@ -125,11 +134,11 @@ internal sealed partial class AltairDebugTarget
             if (disks[drive] is { } path) { InsertDisk(target.Drives[drive], path); }
         }
 
-        // With DBL, the machine starts as an operator boots it, from the PROM at $FF00, which waits for a disk in drive 0.
-        if (!machine.Roms.Dbl.IsEmpty)
+        // The machine starts as an operator boots it, from the PROM: DBL waits for a disk in drive 0, MBL for a tape.
+        if (start is not null)
         {
             I8080Registers registers = machine.Processor.Registers;
-            registers.PC = AltairBus.DblAddress;
+            registers.PC = start.Address;
             machine.Processor.Registers = registers;
         }
 
@@ -372,33 +381,27 @@ internal sealed partial class AltairDebugTarget
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
-    ///  DBL's loader runs in RAM at $2C00 once it has copied itself there, which has no source map; the PROM's copy
-    ///  loop and all of MBL map to their sources. A PROM maps to its source only when the source assembles to its
-    ///  bytes, as MITS's dumps do, so other dumps get no map.
+    ///  A PROM maps to its source only when the source assembles to its bytes, as MITS's dumps do, so other dumps get no
+    ///  map. DBL's loader runs in RAM at $2C00 once it has copied itself there, so its source maps to RAM as well, for as
+    ///  long as the RAM holds it.
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string folder = directory ?? AltairSdkModules.RomDirectory;
-        AltairRoms roms = _machine.Roms;
-        string dbl = Path.Join(folder, AltairSdkModules.DblSource);
-        string mbl = Path.Join(folder, AltairSdkModules.MblSource);
-        AddModule(debug, dbl, roms.Dbl, AltairSdkModules.AssembleDbl, AltairMemoryArea.Dbl);
-        AddModule(debug, mbl, roms.Mbl, AltairSdkModules.AssembleMbl, AltairMemoryArea.Mbl);
-    }
-
-    // A fitted PROM's source, mapped when the source assembles to its bytes.
-    private static void AddModule(
-        DebugInfo debug,
-        string source,
-        ReadOnlyMemory<byte> prom,
-        Func<string, Assembler.AssemblyResult> assemble,
-        AltairMemoryArea area)
-    {
-        if (prom.IsEmpty || !File.Exists(source)) { return; }
-        Assembler.AssemblyResult assembly = assemble(source);
-        if (assembly.Sections[0].Bytes.Span.SequenceEqual(prom.Span))
+        foreach (AltairProm prom in AltairProm.All)
         {
-            debug.Add(new SourceMapModule(assembly, area));
+            ReadOnlyMemory<byte> bytes = prom.Bytes(_machine.Roms);
+            string source = prom.SourceIn(directory);
+            if (bytes.IsEmpty || !File.Exists(source)) { continue; }
+            AssemblyResult assembly = prom.Assemble(source);
+            if (!assembly.Sections[0].Bytes.Span.SequenceEqual(bytes.Span)) { continue; }
+            int end = prom.Address + AltairRoms.PromSize - 1;
+            debug.Add(new SourceMapModule(assembly, prom.Area, range: (prom.Address, end)));
+
+            // Code assembled for below the PROM runs from RAM.
+            if (assembly.SourceMap.Any(entry => entry.Size > 0 && entry.RunRanges.First.Address < prom.Address))
+            {
+                debug.Add(new SourceMapModule(assembly, AltairMemoryArea.Ram, range: (0, prom.Address - 1)));
+            }
         }
     }
 
@@ -466,7 +469,7 @@ internal sealed partial class AltairDebugTarget
                 "model",
                 "Altair 8800",
                 "8080 at 2 MHz",
-                "MITS's S-100 computer; it has no ROM, so it starts at $0000 in RAM, or at DBL's $FF00 to boot a disk."),
+                "MITS's S-100 computer; it has no ROM, so it starts at $0000 in RAM, or in a boot PROM."),
             new("memory", "Memory", $"{configuration.RamKilobytes} KB at $0000", "The launch's ramKilobytes option: 1 to 64."),
             new(
                 "serial",
@@ -502,7 +505,7 @@ internal sealed partial class AltairDebugTarget
                 "proms",
                 "Boot PROMs",
                 PromsValue(),
-                "The launch's proms option: DBL boots drive 0 from $FF00, MBL loads a tape from $FE00; MITS's dumps "
+                "The launch's proms and startProm options: DBL boots drive 0 from $FF00, MBL loads a tape from $FE00; MITS's dumps "
                     + "(romDirectory, RETROCORE_ALTAIR_ROMS or the cache's altair-disk), or built from the SDK's sources, "
                     + "as roms chooses."),
             new(
@@ -514,7 +517,8 @@ internal sealed partial class AltairDebugTarget
                 "panel",
                 "Front panel",
                 $"Switches ${_machine.FrontPanel.Switches:X4}",
-                "The launch's switches option; IN $FF reads the high 8, the sense switches.")
+                "The launch's switches option, or MBL's for the 88-ACR when it starts at MBL; IN $FF reads the high 8, the sense "
+                    + "switches.")
         ];
     }
 
@@ -585,28 +589,65 @@ internal sealed partial class AltairDebugTarget
         return MediaState();
     }
 
-    // The PROMs a launch fits: its proms option, or DBL with the 88-DCDD and none without. They are MITS's dumps or
-    // the SDK's build by LaunchRoms' rule, built from the SDK's sources or from sdkRoms, the folder AddSdkModules maps
-    // them from too; with none fitted there is nothing to load. True when the SDK built them.
-    private static (AltairRoms Roms, bool Sdk) Proms(JsonObject args, bool controller, string? directory)
+    // The PROMs a launch fits, and the one it starts at, which is none when a program loads. Beside the one startProm
+    // names, it fits its proms option's, or without one DBL with the 88-DCDD, or MBL for a tape. With the 88-DCDD a
+    // tape does not choose MBL, as a disk to boot can go in its drives after this. It starts at startProm's, or by default (auto) at MBL for such a tape, and
+    // otherwise at the first fitted.
+    private static (AltairProm[] Fitted, AltairProm? Start) PromsToFit(JsonObject args, bool controller, bool loads)
     {
-        string[] proms = args["proms"] switch
+        string listed = $"proms lists {AltairProm.Names("and")}.";
+        AltairProm[]? proms = args["proms"] switch
         {
-            null => controller ? ["dbl"] : [],
-            JsonArray list => [.. list.Select(entry => entry is JsonValue value && value.TryGetValue(out string? name)
-                ? name
-                : throw new ArgumentException("proms lists dbl and mbl."))],
-            _ => throw new ArgumentException("proms lists dbl and mbl.")
+            null => null,
+            JsonArray list =>
+            [
+                .. list.Select(entry => entry is JsonValue value && value.TryGetValue(out string? name)
+                    ? AltairProm.ById(name) ?? throw new ArgumentException(listed)
+                    : throw new ArgumentException(listed))
+            ],
+            _ => throw new ArgumentException(listed)
         };
 
-        if (proms.Any(prom => prom is not ("dbl" or "mbl")))
-        {
-            throw new ArgumentException("proms lists dbl and mbl.");
-        }
+        string boot = args.String("startProm") ?? "auto";
+        AltairProm? named = boot == "auto"
+            ? null
+            : AltairProm.ById(boot) ?? throw new ArgumentException($"startProm must be auto, {AltairProm.Names("or")}.");
 
-        bool dbl = proms.Contains("dbl");
-        bool mbl = proms.Contains("mbl");
-        if (proms.Length == 0)
+        bool tape = named is null && !loads && !controller && args.String("cassette") is not null;
+        AltairProm? preferred = tape ? AltairProm.Mbl : named;
+        AltairProm[] fitted =
+        [
+            .. AltairProm.All.Where(prom => prom == named
+                || (proms?.Contains(prom) ?? ((controller && prom == AltairProm.Dbl) || (tape && prom == AltairProm.Mbl))))
+        ];
+
+        return (fitted, loads ? null : fitted.FirstOrDefault(prom => prom == preferred) ?? fitted.FirstOrDefault());
+    }
+
+    // The switches MBL's manual gives for a tape in the 88-ACR, A9 and A8 up. The terminal's code beside them, as MITS's
+    // software reads it from BASIC 4.0 on, is none up for the 88-2SIO and A13 for the 88-SIO; before 4.0 the 88-SIO had
+    // none up.
+    private static ushort MblSwitches(AltairConsole console, string? tape)
+    {
+        const ushort Acr = 0x0300;
+        const ushort SioTerminal = 0x2000;
+        bool early = tape is not null && IsBefore4(File.ReadAllBytes(tape));
+        return console == AltairConsole.Sio && !early ? (ushort)(Acr | SioTerminal) : Acr;
+    }
+
+    /// <summary>
+    ///  Gets whether a tape holds MITS's software from before BASIC 4.0, such as BASIC 3.2 or Package II 3.0, which reads
+    ///  the terminal from the sense switches another way.
+    /// </summary>
+    /// <param name="tape">The tape's bytes.</param>
+    /// <returns>True when its leader is of $AE, and not 4.0's $C2, as MBL's manual gives them.</returns>
+    internal static bool IsBefore4(ReadOnlySpan<byte> tape) => tape.TrimStart((byte)0) is [0xAE, ..];
+
+    // The PROMs' bytes: MITS's dumps or the SDK's build by LaunchRoms' rule, built from the SDK's sources or from sdkRoms,
+    // the folder AddSdkModules maps them from too; with none fitted there is nothing to load. True when the SDK built them.
+    private static (AltairRoms Roms, bool Sdk) Proms(JsonObject args, AltairProm[] fitted, string? directory)
+    {
+        if (fitted.Length == 0)
         {
             return args.String("roms") is null or "auto" or "sdk" or "dumps"
                 ? (new(), false)
@@ -618,24 +659,11 @@ internal sealed partial class AltairDebugTarget
             RomVariable,
             "altair-disk",
             folder => LaunchRoms.Load(
-                () => new AltairRoms
-                {
-                    Dbl = dbl ? Prom(folder, DblDump) : null,
-                    Mbl = mbl ? Prom(folder, MblDump) : null
-                },
-                $"MITS's PROMs as {(dbl && mbl ? $"{DblDump} and {MblDump}" : dbl ? DblDump : MblDump)}"),
-            () => AltairSdkModules.Build(directory, dbl, mbl));
+                () => fitted.Aggregate(new AltairRoms(), (roms, prom) => prom.Fit(roms, prom.ReadDump(folder))),
+                $"MITS's PROMs as {string.Join(" and ", fitted.Select(prom => prom.Dump))}"),
+            () => AltairSdkModules.Build(fitted, directory));
 
         return (roms, dumps is null);
-    }
-
-    // A PROM's dump, which must be the whole PROM: AltairRoms takes an empty one as no PROM at all.
-    private static byte[] Prom(string folder, string name)
-    {
-        byte[] bytes = File.ReadAllBytes(Path.Join(folder, name));
-        return bytes.Length == AltairRoms.PromSize
-            ? bytes
-            : throw new InvalidDataException($"{name} is {bytes.Length} bytes, not {AltairRoms.PromSize}.");
     }
 
     /// <summary>
@@ -643,22 +671,16 @@ internal sealed partial class AltairDebugTarget
     /// </summary>
     internal const string RomVariable = "RETROCORE_ALTAIR_ROMS";
 
-    /// <summary>
-    ///  DBL's dump, from deramp.com's <c>DBL.HEX</c>.
-    /// </summary>
-    internal const string DblDump = "dbl.bin";
-
-    /// <summary>
-    ///  MBL's dump, from deramp.com's <c>MBL.HEX</c>.
-    /// </summary>
-    internal const string MblDump = "mbl.bin";
-
     private string PromsValue()
     {
-        List<string> fitted = [];
-        if (!_machine.Roms.Dbl.IsEmpty) { fitted.Add("DBL at $FF00"); }
-        if (!_machine.Roms.Mbl.IsEmpty) { fitted.Add("MBL at $FE00"); }
-        return fitted.Count == 0 ? "none" : string.Join(", ", fitted) + (SdkProms ? ", from the SDK's sources" : "");
+        string[] fitted =
+        [
+            .. AltairProm.All
+                .Where(prom => !prom.Bytes(_machine.Roms).IsEmpty)
+                .Select(prom => $"{prom.Name} at ${prom.Address:X4}")
+        ];
+
+        return fitted.Length == 0 ? "none" : string.Join(", ", fitted) + (SdkProms ? ", from the SDK's sources" : "");
     }
 
     // Puts a disk in a drive, a SIMH .dsk image, which saves back to its file. The image is read before the disk in the

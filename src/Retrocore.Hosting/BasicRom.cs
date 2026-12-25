@@ -67,6 +67,12 @@ internal sealed record BasicRom(
     internal const string StopOrBreak = "STOPBREAK";
 
     /// <summary>
+    ///  The stop Altair 8K BASIC 3.2's STOP, END and Control-C share with a Return alone typed at INPUT, which stops the
+    ///  program too.
+    /// </summary>
+    internal const string StopOrInput = "STOPINPUT";
+
+    /// <summary>
     ///  The stop TI BASIC's BREAK statement shares with the CLEAR key and the breakpoints that <c>BREAK 100</c> sets:
     ///  each prints BREAKPOINT AT and the line.
     /// </summary>

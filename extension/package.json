@@ -331,6 +331,66 @@
         }
       },
       {
+        "id": "retrocore-altair4k",
+        "aliases": [
+          "Altair 4K BASIC",
+          "altair4k"
+        ],
+        "extensions": [
+          ".altair4k.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
+        "id": "retrocore-altair8k",
+        "aliases": [
+          "Altair 8K BASIC",
+          "altair8k"
+        ],
+        "extensions": [
+          ".altair8k.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
+        "id": "retrocore-altairextended",
+        "aliases": [
+          "Altair Extended BASIC",
+          "altairextended"
+        ],
+        "extensions": [
+          ".altairextended.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
+        "id": "retrocore-altairdisk",
+        "aliases": [
+          "Altair Disk Extended BASIC",
+          "altairdisk"
+        ],
+        "extensions": [
+          ".altairdisk.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-tiextendedbasic",
         "aliases": [
           "TI Extended BASIC",
@@ -482,6 +542,26 @@
         "path": "./syntaxes/tibasic.tmLanguage.json"
       },
       {
+        "language": "retrocore-altair4k",
+        "scopeName": "source.retrocore-altair4k",
+        "path": "./syntaxes/altair4k.tmLanguage.json"
+      },
+      {
+        "language": "retrocore-altair8k",
+        "scopeName": "source.retrocore-altair8k",
+        "path": "./syntaxes/altair8k.tmLanguage.json"
+      },
+      {
+        "language": "retrocore-altairextended",
+        "scopeName": "source.retrocore-altairextended",
+        "path": "./syntaxes/altairextended.tmLanguage.json"
+      },
+      {
+        "language": "retrocore-altairdisk",
+        "scopeName": "source.retrocore-altairdisk",
+        "path": "./syntaxes/altairdisk.tmLanguage.json"
+      },
+      {
         "language": "retrocore-tiextendedbasic",
         "scopeName": "source.retrocore-tiextendedbasic",
         "path": "./syntaxes/tiextendedbasic.tmLanguage.json"
@@ -565,7 +645,11 @@
             "atari",
             "smartbasic",
             "tibasic",
-            "tiextendedbasic"
+            "tiextendedbasic",
+            "altair4k",
+            "altair8k",
+            "altairextended",
+            "altairdisk"
           ],
           "default": "",
           "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
@@ -642,6 +726,18 @@
       },
       {
         "language": "retrocore-tibasic"
+      },
+      {
+        "language": "retrocore-altair4k"
+      },
+      {
+        "language": "retrocore-altair8k"
+      },
+      {
+        "language": "retrocore-altairextended"
+      },
+      {
+        "language": "retrocore-altairdisk"
       },
       {
         "language": "retrocore-tiextendedbasic"
@@ -1329,6 +1425,56 @@
           "command": "retrocore.images.delete",
           "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/",
           "group": "4_change@4"
+        },
+        {
+          "command": "retrocore.images.map",
+          "when": "view == retrocore.images && viewItem =~ /\\bmapped\\b/",
+          "group": "6_disk@1"
+        },
+        {
+          "command": "retrocore.images.check",
+          "when": "view == retrocore.images && viewItem =~ /\\b(image files|volume)\\b/",
+          "group": "6_disk@2"
+        },
+        {
+          "command": "retrocore.images.recover",
+          "when": "view == retrocore.images && viewItem =~ /\\brecoverable\\b/",
+          "group": "6_disk@3"
+        },
+        {
+          "command": "retrocore.images.compare",
+          "when": "view == retrocore.images && viewItem =~ /\\b(image files|volume)\\b/",
+          "group": "6_disk@4"
+        },
+        {
+          "command": "retrocore.images.openSector",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "7_sectors@1"
+        },
+        {
+          "command": "retrocore.images.sectors",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "7_sectors@2"
+        },
+        {
+          "command": "retrocore.images.convert",
+          "when": "view == retrocore.images && viewItem =~ /\\bimage\\b/ && viewItem =~ /\\b(files|container)\\b/",
+          "group": "8_whole@1"
+        },
+        {
+          "command": "retrocore.images.format",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "8_whole@2"
+        },
+        {
+          "command": "retrocore.images.moveEarlier",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b.*\\beditable\\b.*\\btape\\b/",
+          "group": "4_change@5"
+        },
+        {
+          "command": "retrocore.images.moveLater",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b.*\\beditable\\b.*\\btape\\b/",
+          "group": "4_change@6"
         }
       ],
       "webview/context": [
@@ -1605,7 +1751,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|altair4k|altair8k|altairextended|altairdisk|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -1750,6 +1896,46 @@
         {
           "command": "retrocore.images.delete",
           "when": "false"
+        },
+        {
+          "command": "retrocore.images.map",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.check",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.recover",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.compare",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.openSector",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.sectors",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.convert",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.format",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.moveEarlier",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.moveLater",
+          "when": "false"
         }
       ],
       "editor/title": [
@@ -1772,7 +1958,7 @@
         },
         {
           "command": "retrocore.images.open",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|atr|atx|cas|d13|d64|d67|d71|d81|dc42|ddp|dmk|do|dsd|dsk|dsk44|g64|g71|hda|hdv|image|imd|img|jv1|jv3|jvc|msa|nib|os9|pdd1|pdd2|po|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|adl|atr|atx|cas|chd|d13|d64|d67|d71|d80|d81|d82|dc42|ddp|dmk|do|dsd|dsk|dsk300|dsk44|dsk80|g64|g71|hda|hdv|hfe|image|imd|img|ipf|jv1|jv3|jvc|moof|msa|nbz|nib|os9|pdd1|pdd2|po|scp|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i || resourceScheme == file && resourceFilename =~ /\\d\\d\\.[01]\\.raw$/i",
           "group": "navigation@10"
         }
       ],
@@ -2368,6 +2554,46 @@
       {
         "command": "retrocore.images.delete",
         "title": "Delete"
+      },
+      {
+        "command": "retrocore.images.map",
+        "title": "Show Map"
+      },
+      {
+        "command": "retrocore.images.check",
+        "title": "Check and Repair..."
+      },
+      {
+        "command": "retrocore.images.recover",
+        "title": "Recover Deleted Files..."
+      },
+      {
+        "command": "retrocore.images.compare",
+        "title": "Compare with..."
+      },
+      {
+        "command": "retrocore.images.openSector",
+        "title": "Open Sector..."
+      },
+      {
+        "command": "retrocore.images.sectors",
+        "title": "List Sectors"
+      },
+      {
+        "command": "retrocore.images.convert",
+        "title": "Convert to Another Format..."
+      },
+      {
+        "command": "retrocore.images.format",
+        "title": "Format..."
+      },
+      {
+        "command": "retrocore.images.moveEarlier",
+        "title": "Move Earlier on the Tape"
+      },
+      {
+        "command": "retrocore.images.moveLater",
+        "title": "Move Later on the Tape"
       }
     ],
     "debuggers": [
@@ -2517,7 +2743,18 @@
                   ]
                 },
                 "uniqueItems": true,
-                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); DBL by default with the 88-DCDD, none without it."
+                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); by default DBL with the 88-DCDD, or MBL for a cassette with no program and no 88-DCDD."
+              },
+              "startProm": {
+                "type": "string",
+                "enum": ["auto", "dbl", "mbl"],
+                "enumDescriptions": [
+                  "Altair 8800: for a cassette with no program and no 88-DCDD, MBL when it is fitted; otherwise the first PROM fitted, DBL before MBL. With no PROM the machine starts at $0000 in RAM.",
+                  "Altair 8800: DBL at $FF00, which boots the 88-DCDD's drive 0.",
+                  "Altair 8800: MBL at $FE00, which loads a MITS tape."
+                ],
+                "default": "auto",
+                "description": "Altair 8800: the boot PROM to start at, fitted beside those proms lists. A launch that starts at MBL without switches sets them for a tape in the 88-ACR and the terminal on console's board. A source or program starts at its own address instead."
               },
               "cassetteInterface": {
                 "type": "boolean",
@@ -2614,7 +2851,7 @@
                 "minimum": 0,
                 "maximum": 65535,
                 "default": 0,
-                "description": "Altair 8800 and IMSAI 8080: the front panel's 16 address/data switches; IN $FF reads the high 8, which MITS calls the sense switches."
+                "description": "Altair 8800 and IMSAI 8080: the front panel's 16 address/data switches; IN $FF reads the high 8, which MITS calls the sense switches. An Altair that starts at MBL has them set for a tape in the 88-ACR when this is left out (see startProm)."
               },
               "baudRate": {
                 "type": "number",
@@ -2647,7 +2884,7 @@
               "upperCase": {
                 "type": "boolean",
                 "default": false,
-                "description": "Altair 8800 and IMSAI 8080: caps lock, so typed letters go out as capitals, as their BASICs need. An IMSAI's software turns it on by default."
+                "description": "Altair 8800 and IMSAI 8080: caps lock, so typed letters go out as capitals, as their BASICs need. An IMSAI's software turns it on by default, as basic does on the Altair."
               },
               "pia": {
                 "type": "boolean",
@@ -3062,6 +3299,8 @@
                 "type": "string",
                 "enum": [
                   "color",
+                  "composite",
+                  "tv",
                   "rgb",
                   "white",
                   "green",
@@ -3069,6 +3308,8 @@
                 ],
                 "enumDescriptions": [
                   "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor and the Apple IIgs).",
+                  "Apple II family, Color Computer and NTSC Atari 400, 800, XL and XE: a composite monitor that shows patterns of fine dots as the model's false (artifact) colors and leaves text sharp.",
+                  "The same machines and the NTSC VIC-20, 64 and 128: a color television of the time, which takes all fine detail for color, so text is softer, with colored fringes or colors that run into their neighbors.",
                   "Apple IIe: an RGB card and color monitor, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",
                   "A green-phosphor monochrome monitor.",
@@ -4253,7 +4494,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), .altair4k.bas, .altair8k.bas or .altairextended.bas (the Altair, with BASIC's memory image in program), .altairdisk.bas (the Altair, with a Disk BASIC disk first in disks), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program, but for the Altair's program."
               },
               "run": {
                 "type": "boolean",

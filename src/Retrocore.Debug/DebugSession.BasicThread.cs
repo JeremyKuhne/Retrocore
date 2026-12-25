@@ -303,6 +303,12 @@ internal sealed partial class DebugSession
             // Extended BASIC's main program ends at a SUB too, where it does what STOP does.
             "STOP" when StatementWord() == "SUB" => "the end of the program",
             "STOP" => StatementWord() is "STOP" or "END" ? StatementWord() : "Ctrl-C",
+            BasicRom.StopOrInput => StatementWord() switch
+            {
+                "STOP" or "END" => StatementWord(),
+                "INPUT" => "Ctrl-C or an empty INPUT",
+                _ => "Ctrl-C"
+            },
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
             BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
                 ? "BREAK"
@@ -312,7 +318,7 @@ internal sealed partial class DebugSession
             _ => StatementWord() is "STOP" or "END" ? StatementWord() : "BREAK"
         };
 
-        _basicEnded = kind is "STOP" or "END" or BasicRom.StopOrBreak;
+        _basicEnded = kind is "STOP" or "END" or BasicRom.StopOrBreak or BasicRom.StopOrInput;
         if (what is null)
         {
             _basicEnded = false;
@@ -604,9 +610,13 @@ internal sealed partial class DebugSession
 
             string note = Interpreter.InRom(Target.Processor.ProgramCounter) ? "" : $" (in machine code at ${Target.Processor.ProgramCounter:X4})";
             frames.Add(BasicFrame(view, file, frames.Count, line, address, note));
+
+            // A pointer is to the character before one in the calling statement, but for MBASIC's and the BASICs' it grew
+            // from, which is past the line number, at the end of the statement.
+            int into = Basic is MbasicDialect ? 0 : 1;
             foreach ((int caller, int pointer, string kind) in BasicCallEntries())
             {
-                frames.Add(BasicFrame(view, file, frames.Count, caller, pointer + 1, $" ({kind})"));
+                frames.Add(BasicFrame(view, file, frames.Count, caller, pointer + into, $" ({kind})"));
             }
         }
 

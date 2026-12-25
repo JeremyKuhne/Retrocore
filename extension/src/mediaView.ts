@@ -14,8 +14,9 @@ import * as vscode from "vscode";
 import { basicLanguageOf } from "./basicLanguage";
 import { mediaBytesViewType, registerMediaBytes, type RawFile, type RawFiles } from "./mediaBytes";
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
+import { registerMediaTools } from "./mediaTools";
 import {
-    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, plain, volumesOf,
+    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, isBytes, kilobytesOf, onePerDisk, plain, volumesOf,
     type ChangeResult, type CopyResult, type FileAddress, type ImageKind, type MediaFile, type MediaImage, type MediaVolume, type Shown
 } from "./mediaImages";
 
@@ -25,9 +26,14 @@ const startedKey = "retrocore.images.started";
 
 interface ImageNode { kind: "image"; path: string; image?: MediaImage; problem?: string }
 interface VolumeNode { kind: "volume"; image: MediaImage; volume: MediaVolume }
-interface FileNode { kind: "file"; address: FileAddress; file: MediaFile; editable: boolean; makesDirectories: boolean }
+interface FileNode { kind: "file"; address: FileAddress; file: MediaFile; on: Traits }
 interface NoteNode { kind: "note"; under: string; text: string }
 type Node = ImageNode | VolumeNode | FileNode | NoteNode;
+/** A row of the view. */
+export type MediaNode = Node;
+
+/** What can be done on a volume: change its files, make directories, and see its map; and whether it is a tape. */
+type Traits = Pick<MediaVolume, "editable" | "makesDirectories" | "mapped" | "tape">;
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const samePath = (left: string, right: string): boolean =>
@@ -68,12 +74,12 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
             if (node.image === undefined) return [];
             const volumes = volumesOf(node.image);
             // One volume's files are the image's, with no row between.
-            if (volumes.length === 1) return ImagesTree.list(node.image.path, 1, "", ...ImagesTree.can(node.image, volumes[0]));
+            if (volumes.length === 1) return ImagesTree.list(node.image.path, 1, "", ImagesTree.can(node.image, volumes[0]));
             return volumes.map((volume): Node => ({ kind: "volume", image: node.image as MediaImage, volume }));
         }
-        if (node.kind === "volume") return ImagesTree.list(node.image.path, node.volume.number, "", ...ImagesTree.can(node.image, node.volume));
+        if (node.kind === "volume") return ImagesTree.list(node.image.path, node.volume.number, "", ImagesTree.can(node.image, node.volume));
         if (node.kind === "file" && node.file.directory) {
-            return ImagesTree.list(node.address.image, node.address.volume, node.file.path, node.editable, node.makesDirectories);
+            return ImagesTree.list(node.address.image, node.address.volume, node.file.path, node.on);
         }
         return [];
     }
@@ -86,18 +92,24 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
         }
     }
 
-    /** Whether a volume's files can be changed, and directories made in it. */
-    static can(image: MediaImage, volume: MediaVolume): [editable: boolean, makesDirectories: boolean] {
+    private static can(image: MediaImage, volume: MediaVolume): Traits {
         const editable = volume.editable && image.readOnly === undefined;
-        return [editable, editable && volume.makesDirectories];
+        return { editable, makesDirectories: editable && volume.makesDirectories, mapped: volume.mapped, tape: volume.tape };
     }
 
-    private static async list(image: string, volume: number, directory: string, editable: boolean, makesDirectories: boolean): Promise<Node[]> {
+    /** The words of a volume's row, for its menu. */
+    private static words(image: MediaImage, volume: MediaVolume): string {
+        const { editable, makesDirectories, mapped, tape } = ImagesTree.can(image, volume);
+        return ["files", editable ? "takes" : "", makesDirectories ? "makes" : "", mapped ? "mapped" : "", volume.recoverable ? "recoverable" : "", tape ? "tape" : ""]
+            .filter(word => word.length !== 0).join(" ");
+    }
+
+    private static async list(image: string, volume: number, directory: string, on: Traits): Promise<Node[]> {
         const under = JSON.stringify([image, volume, directory]);
         try {
             const { files } = await request<{ files: MediaFile[] }>("retrocore/media/list", { path: image, volume, directory });
             if (files.length === 0) return [{ kind: "note", under, text: "No files" }];
-            return files.map(file => ({ kind: "file", address: { image, volume, directory, file: file.path }, file, editable, makesDirectories }));
+            return files.map(file => ({ kind: "file", address: { image, volume, directory, file: file.path }, file, on }));
         } catch (error) {
             return [{ kind: "note", under, text: message(error) }];
         }
@@ -124,10 +136,9 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
                     image.readOnly ?? "", image.undo === undefined ? "" : `Last change: ${image.undo}`])
                     .filter(line => line.length !== 0));
             item.iconPath = new vscode.ThemeIcon(image === undefined || problems.length !== 0 ? "warning" : "save");
-            const [editable, makesDirectories] = image !== undefined && volumes.length === 1 ? ImagesTree.can(image, volumes[0]) : [false, false];
             item.contextValue = [
-                "image", volumes.length === 1 ? "files" : "container", editable ? "takes" : undefined, makesDirectories ? "makes" : undefined,
-                image?.changed === true ? "unsaved" : undefined, image?.undo !== undefined ? "undo" : undefined, image?.redo !== undefined ? "redo" : undefined
+                "image", image === undefined ? "unread" : volumes.length === 1 ? ImagesTree.words(image, volumes[0]) : "container",
+                image !== undefined && !volumes.some(volume => volume.tape) ? "disk" : undefined, image?.changed === true ? "unsaved" : undefined, image?.undo !== undefined ? "undo" : undefined, image?.redo !== undefined ? "redo" : undefined
             ].filter(word => word !== undefined).join(" ");
             return item;
         }
@@ -138,19 +149,18 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
             item.description = describeVolume({ ...volume, name: "" });
             item.tooltip = tooltip(describeVolume(volume), ...volume.problems);
             item.iconPath = new vscode.ThemeIcon(volume.problems.length !== 0 ? "warning" : "database");
-            const [editable, makesDirectories] = ImagesTree.can(node.image, volume);
-            item.contextValue = `volume files${editable ? " takes" : ""}${makesDirectories ? " makes" : ""}`;
+            item.contextValue = `volume ${ImagesTree.words(node.image, volume)}`;
             return item;
         }
-        const { file } = node;
+        const { file, on } = node;
         const item = new vscode.TreeItem(file.name, file.directory ? Collapsed : None);
         item.id = `file/${JSON.stringify(Object.values(node.address))}`;
         item.description = describeFile(file);
         item.tooltip = tooltip(file.path, ...fileDetails(file));
         item.iconPath = new vscode.ThemeIcon(file.problem !== undefined ? "warning" : file.directory ? "folder" : "file");
         item.contextValue = [
-            file.directory ? "directory" : "file", "files", node.editable ? "editable" : undefined, node.editable && file.directory ? "takes" : undefined,
-            node.makesDirectories && file.directory ? "makes" : undefined, !node.editable ? undefined : file.locked ? "locked" : "unlocked"
+            file.directory ? "directory" : "file", "files", on.editable ? "editable" : undefined, on.editable && file.directory ? "takes" : undefined,
+            on.makesDirectories && file.directory ? "makes" : undefined, on.mapped && !file.directory ? "mapped" : undefined, on.tape ? "tape" : undefined, !on.editable ? undefined : file.locked ? "locked" : "unlocked"
         ].filter(word => word !== undefined).join(" ");
         if (!file.directory) item.command = { command: "retrocore.images.openFile", title: "Open", arguments: [node] };
         return item;
@@ -247,24 +257,29 @@ class MediaFileSystem implements vscode.FileSystemProvider, RawFiles {
 
     async writeFile(uri: vscode.Uri, content: Uint8Array): Promise<void> {
         const named = MediaFileSystem.named(uri);
+        const show = fromQuery(uri.query)?.show;
         const bytes = Buffer.from(content);
         const started = this.started(uri);
         const { bytes: now } = await this.view(uri);
         // For a text document VS Code itself asks when the contents have another length now, so this asks when they have the
         // same, and always for the bytes' editor, for which VS Code does not.
-        if (started !== undefined && started !== hashOf(now) && (named.show === "raw" || started.startsWith(`${now.length}:`))) {
+        if (started !== undefined && started !== hashOf(now) && (isBytes(show) || started.startsWith(`${now.length}:`))) {
             const answer = await vscode.window.showWarningMessage(
                 plain(`${path.posix.basename(uri.path)} changed in its image since it was opened here. Replace it with yours?`), { modal: true }, "Replace");
             if (answer !== "Replace") throw vscode.FileSystemError.Unavailable("The file changed in its image, and is left as it is.");
         }
         let result: ChangeResult;
         try {
-            result = await request("retrocore/media/write", { ...named, ...named.show === "raw" ? { data: bytes.toString("base64") } : { text: bytes.toString("utf8") } });
+            result = await request("retrocore/media/write", { ...named, ...isBytes(show) ? { data: bytes.toString("base64") } : { text: bytes.toString("utf8") } });
         } catch (error) {
             throw vscode.FileSystemError.Unavailable(message(error));
         }
-        await this.start(uri, (await this.view(uri)).bytes);
-        this.changed(result);
+        try {
+            await this.start(uri, (await this.view(uri)).bytes);
+        } finally {
+            // Whether or not what was written still reads.
+            this.changed(result);
+        }
     }
 
     readDirectory(uri: vscode.Uri): [string, vscode.FileType][] {
@@ -425,7 +440,8 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
     };
 
     const openImages = async (images: string[]): Promise<void> => {
-        await list(images);
+        const open = paths();
+        await list(onePerDisk([...open, ...images]).filter(file => !open.includes(file)));
         await vscode.commands.executeCommand("retrocore.images.focus");
     };
 
@@ -630,21 +646,45 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
         if (name !== undefined && name.length !== 0) changed(await request("retrocore/media/change", { ...place, action: "makeDirectory", name }));
     });
     register("newImage", async () => {
+        const title = "New Disk Image";
         const { kinds } = await request<{ kinds: ImageKind[] }>("retrocore/media/kinds", {});
         const kind = (await vscode.window.showQuickPick(
-            kinds.map(each => ({ label: each.system, description: each.extensions.join(" "), made: each })), { title: "New Disk Image", placeHolder: "The system it is for" }))?.made;
+            kinds.map(each => ({ label: each.system, description: each.extensions.join(" "), made: each })), { title, placeHolder: "The kind of disk or tape" }))?.made;
         if (kind === undefined) return;
+        const sizes = kind.kilobytes;
+        let kilobytes: number | undefined;
+        if (sizes !== undefined) {
+            const size = await vscode.window.showInputBox({
+                title, prompt: `What the disk holds, ${sizes.least} to ${sizes.most} K.`, value: `${sizes.usual}`,
+                validateInput: text => kilobytesOf(text, sizes) === undefined ? `Enter a whole number from ${sizes.least} to ${sizes.most}.` : undefined
+            });
+            if (size === undefined) return;
+            kilobytes = kilobytesOf(size, sizes);
+        }
         const name = kind.longestName === 0 ? "" : await vscode.window.showInputBox({
-            title: "New Disk Image", prompt: `The volume's name, up to ${kind.longestName} characters, or nothing for the usual one`
+            title, prompt: `The volume's name, up to ${kind.longestName} characters, or nothing for the usual one`
         });
         if (name === undefined) return;
+        let system: string | undefined;
+        if (kind.boots) {
+            const copy = "Copy the System From...";
+            const starts = await vscode.window.showQuickPick([
+                { label: "No System", detail: "The disk only holds files." },
+                { label: copy, detail: "The disk starts its machine, with the system of a disk that does." }
+            ], { title, placeHolder: "Whether the disk starts its machine" });
+            if (starts === undefined) return;
+            if (starts.label === copy) {
+                system = (await vscode.window.showOpenDialog({ title: `Copy the System From a Disk of ${kind.system}`, openLabel: "Copy" }))?.[0]?.fsPath;
+                if (system === undefined) return;
+            }
+        }
         const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
         const file = await vscode.window.showSaveDialog({
-            title: "New Disk Image", defaultUri: vscode.Uri.joinPath(folder, `blank${kind.extensions[0]}`),
+            title, defaultUri: vscode.Uri.joinPath(folder, `blank${kind.extensions[0]}`),
             filters: { [kind.system]: kind.extensions.map(extension => extension.replace(/^\./, "")) }
         });
         if (file === undefined) return;
-        await request("retrocore/media/create", { path: file.fsPath, kind: kind.id, name });
+        await request("retrocore/media/create", { path: file.fsPath, kind: kind.id, name, kilobytes, system });
         await openImages([file.fsPath]);
     });
 
@@ -655,6 +695,8 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
             await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.from({ scheme: mediaScheme, ...fileUri(each.address, each.file.name, "raw") }), mediaBytesViewType);
         }
     });
+
+    registerMediaTools(context, { request, register, chosen, paths, changed, openImages, onDidChange: tree.onDidChangeTreeData, scheme: mediaScheme });
 
     // The rows under one, or the images', for the tests.
     register("rows", async (node?: Node) => (await tree.getChildren(node)).map(each => {

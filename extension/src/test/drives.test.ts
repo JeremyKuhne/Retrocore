@@ -45,6 +45,10 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
     assert.equal(iconName(drive(false, {}, true)), "floppy525-locked-writing");
     assert.equal(iconName({ ...drive(false), media: null }), "floppy525-empty");
     assert.equal(form({ ...drive(false), formats: ["po", "2mg", "hdv", "img", "dsk"] }), "floppy35");
+    assert.equal(form({ ...drive(false), floppySize: "inch8" }), "floppy8");
+    assert.equal(iconName({ ...drive(false), floppySize: "inch8" }), "floppy8-unlocked-writing");
+    assert.equal(form({ ...drive(false), floppySize: "inch35" }), "floppy35", "the size comes before the formats");
+    assert.equal(form({ ...drive(false), formats: ["2mg"], floppySize: "inch525" }), "floppy525");
     assert.equal(form({ ...drive(false), kind: "blockStorage" }), "hardDisk");
     assert.equal(iconName({ ...drive(false), kind: "tapeDrive", activity: "reading" }), "tape-reading", "a tape has no badge");
 
@@ -56,6 +60,7 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
         }
     }
     assert.notEqual(iconSvg("floppy525-locked-idle", false), iconSvg("floppy525-unlocked-idle", false), "the shackle opens");
+    assert.notEqual(iconSvg("floppy8-locked-idle", false), iconSvg("floppy525-locked-idle", false), "an 8-inch disk is its own shape");
     assert.match(iconSvg("floppy525-locked-reading", true), /#89D185/, "reading is green");
     assert.match(iconSvg("floppy525-locked-writing", false), /#E51400/, "writing is red");
 });

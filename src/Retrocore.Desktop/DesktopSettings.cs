@@ -168,6 +168,16 @@ internal sealed class DesktopSettings
     internal HashSet<string> ScanLines { get; } = [];
 
     /// <summary>
+    ///  Gets the machines, by key map name, whose pictures look as their liquid crystals did.
+    /// </summary>
+    internal HashSet<string> Crystals { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the contrast of the pictures in <see cref="Crystals"/>, from 0 to 100.
+    /// </summary>
+    internal int CrystalContrast { get; set; } = LiquidCrystal.DefaultContrast;
+
+    /// <summary>
     ///  Gets the masks of the machines, by key map name, whose pictures show one.
     /// </summary>
     internal Dictionary<string, PictureMask> Masks { get; } = [];
@@ -181,6 +191,25 @@ internal sealed class DesktopSettings
     {
         "grille" => PictureMask.Grille,
         "shadow" => PictureMask.Shadow,
+        _ => null
+    };
+
+    /// <summary>
+    ///  Gets how the pictures of machines, by key map name, linger; a machine without one has none.
+    /// </summary>
+    internal Dictionary<string, PicturePersistence> Persistence { get; } = [];
+
+    /// <summary>
+    ///  Reads a persistence's name, as the settings and the command line have it.
+    /// </summary>
+    /// <param name="name">The name: <c>none</c>, <c>steady</c>, <c>short</c> or <c>long</c>.</param>
+    /// <returns>The persistence, or null for another name.</returns>
+    internal static PicturePersistence? ReadPersistence(string? name) => name switch
+    {
+        "none" => PicturePersistence.None,
+        "steady" => PicturePersistence.Steady,
+        "short" => PicturePersistence.Short,
+        "long" => PicturePersistence.Long,
         _ => null
     };
 
@@ -218,7 +247,10 @@ internal sealed class DesktopSettings
         bool tractorEdges = false;
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
+        string[] crystals = [];
+        int contrast = LiquidCrystal.DefaultContrast;
         Dictionary<string, PictureMask> masks = [];
+        Dictionary<string, PicturePersistence> persistence = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -256,9 +288,11 @@ internal sealed class DesktopSettings
                 scaling = ReadScaling(scalingName) ?? scaling;
             }
 
-            if (desktop["scanLines"] is JsonArray machines)
+            if (desktop["scanLines"] is JsonArray machines) { scanLines = Names(machines); }
+            if (desktop["lcd"] is JsonArray panels) { crystals = Names(panels); }
+            if (desktop["lcdContrast"] is JsonValue contrastValue && contrastValue.TryGetValue(out int dial))
             {
-                scanLines = [.. machines.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
+                contrast = dial;
             }
 
             if (desktop["masks"] is JsonObject masked)
@@ -268,6 +302,17 @@ internal sealed class DesktopSettings
                     if (node is JsonValue value && value.TryGetValue(out string? maskName) && ReadMask(maskName) is { } mask)
                     {
                         masks[machine] = mask;
+                    }
+                }
+            }
+
+            if (desktop["persistence"] is JsonObject lingering)
+            {
+                foreach ((string machine, JsonNode? node) in lingering)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out string? name) && ReadPersistence(name) is { } kind and not PicturePersistence.None)
+                    {
+                        persistence[machine] = kind;
                     }
                 }
             }
@@ -301,13 +346,20 @@ internal sealed class DesktopSettings
             Controllers = controllers,
             TractorEdges = tractorEdges,
             Scaling = scaling,
+            CrystalContrast = Math.Clamp(contrast, 0, 100),
         };
 
         settings.ScanLines.UnionWith(scanLines);
+        settings.Crystals.UnionWith(crystals);
         foreach ((string machine, PictureMask mask) in masks) { settings.Masks[machine] = mask; }
+        foreach ((string name, PicturePersistence lingers) in persistence) { settings.Persistence[name] = lingers; }
 
         return settings;
     }
+
+    // The strings in a list, which are all it should have.
+    private static string[] Names(JsonArray list) =>
+        [.. list.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
 
     /// <summary>
     ///  Writes the settings, keeping everything else in the file as it was.
@@ -355,6 +407,13 @@ internal sealed class DesktopSettings
                 desktop["scanLines"] = new JsonArray([.. ScanLines.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
             }
 
+            if (Crystals.Count != 0)
+            {
+                desktop["lcd"] = new JsonArray([.. Crystals.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
+            }
+
+            if (CrystalContrast != LiquidCrystal.DefaultContrast) { desktop["lcdContrast"] = CrystalContrast; }
+
             if (Masks.Count != 0)
             {
                 JsonObject masks = [];
@@ -364,6 +423,19 @@ internal sealed class DesktopSettings
                 }
 
                 desktop["masks"] = masks;
+            }
+
+            if (Persistence.Count != 0)
+            {
+                desktop["persistence"] = new JsonObject(Persistence.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => KeyValuePair.Create(
+                    entry.Key,
+                    (JsonNode?)(entry.Value switch
+                    {
+                        PicturePersistence.Steady => "steady",
+                        PicturePersistence.Short => "short",
+                        PicturePersistence.Long => "long",
+                        _ => "none"
+                    }))));
             }
 
             root["desktop"] = desktop;

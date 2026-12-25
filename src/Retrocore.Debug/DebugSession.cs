@@ -1349,9 +1349,18 @@ internal sealed partial class DebugSession
         string? sourceFile = args.String("source");
         string? program = args.String("program");
         string? basicFile = args.String("basic");
-        if (new[] { sourceFile, program, basicFile }.Count(given => given is not null) > 1)
+
+        // The Altair's BASIC is itself a program in RAM, so there a BASIC file runs in the program given with it, or in
+        // the Disk BASIC its first disk boots.
+        bool basicImage = machine == DebugMachines.Altair && basicFile is not null;
+        if (new[] { sourceFile, basicImage ? null : program, basicFile }.Count(given => given is not null) > 1)
         {
             throw new ArgumentException("Give one of source, program and basic.");
+        }
+
+        if (basicImage && program is null && args["disks"] is null)
+        {
+            throw new ArgumentException("basic on the Altair needs program too, the memory image of the BASIC to run it in, or disks, with a Disk BASIC disk first.");
         }
 
         // A target whose environment boots its image loads nothing as the machine is built: the machine boots the image
@@ -1393,7 +1402,7 @@ internal sealed partial class DebugSession
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.C128 => LaunchC128(args, loads),
-            DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Altair => AltairDebugTarget.Launch(args, loads),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
@@ -1584,7 +1593,7 @@ internal sealed partial class DebugSession
         }
         else if (program is not null)
         {
-            int address = args.Int("loadAddress") ?? Target.Program.DefaultLoadAddress;
+            int address = args.Int("loadAddress") ?? (basicImage ? 0 : Target.Program.DefaultLoadAddress);
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);

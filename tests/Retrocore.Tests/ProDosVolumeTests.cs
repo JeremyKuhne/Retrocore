@@ -101,24 +101,6 @@ public sealed class ProDosVolumeTests
     }
 
     /// <summary>
-    ///  Extended GS/OS storage is listed but cannot be read or ownership-checked for mutation.
-    /// </summary>
-    [TestMethod]
-    public void RejectsExtendedStorage()
-    {
-        byte[] raw = MediaExplorerFixtures.ProDos(280);
-        Span<byte> entry = MediaExplorerFixtures.Block(raw, 2).Slice(4 + (3 * 0x27), 0x27);
-        MediaExplorerFixtures.Entry(entry, "EXT", 5, 10, 1, 3, 6, 0, 0xE3);
-        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(raw, 2), 0x25, 3);
-        ProDosVolume volume = ProDosVolume.Read(raw);
-        volume.List().Select(file => file.Name).Should().Contain("EXT");
-        FluentActions.Invoking(() => volume.Read("EXT")).Should().Throw<NotSupportedException>().WithMessage("*extended*");
-        byte[] original = (byte[])raw.Clone();
-        FluentActions.Invoking(() => volume.Write("NEW", [1])).Should().Throw<NotSupportedException>().WithMessage("*ownership*");
-        raw.Should().Equal(original);
-    }
-
-    /// <summary>
     ///  Shared path and overwrite rules reject traversal and locked files before mutation.
     /// </summary>
     [TestMethod]

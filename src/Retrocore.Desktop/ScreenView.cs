@@ -18,7 +18,7 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled as <see cref="Scaling"/>
 ///  says, with its scan lines where <see cref="ScanLineMachines"/> has it and a tube's mask where <see cref="Masks"/>
-///  has it, and types
+///  has it, or as on its liquid crystal where <see cref="CrystalMachines"/> does, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
 ///  over the picture as the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse (the Alto's middle and
@@ -55,6 +55,11 @@ internal sealed class ScreenView : Control
     private TopLevel? _topLevel;
     private IBrush _surroundBrush = Brushes.Black;
     private long _frameSeen;
+
+    // The machine's liquid crystal, whether the picture is on it, and when it last moved on.
+    private readonly LiquidCrystal _crystal = new();
+    private bool _onCrystal;
+    private TimeSpan _stepped;
     private bool _animating;
 
     // The Apple keys or game-port buttons: held by an Alt key.
@@ -145,9 +150,36 @@ internal sealed class ScreenView : Control
     internal IReadOnlyDictionary<string, PictureMask> Masks { get; init; } = new Dictionary<string, PictureMask>();
 
     /// <summary>
+    ///  Gets how the pictures of machines, by key map name, linger, which the machine's host draws them with.
+    /// </summary>
+    internal Dictionary<string, PicturePersistence> Persistence { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether the machine's picture is drawn by a beam, and so has scan lines to show.
     /// </summary>
     internal bool HasBeam => PictureShape.HasBeam(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
+
+    /// <summary>
+    ///  Gets the machines, by key map name, whose pictures look as their liquid crystals did.
+    /// </summary>
+    internal IReadOnlySet<string> CrystalMachines { get; init; } = new HashSet<string>();
+
+    /// <summary>
+    ///  Gets or sets the liquid crystal's contrast, from 0 to 100.
+    /// </summary>
+    internal int CrystalContrast
+    {
+        get => _crystal.Contrast;
+        set => _crystal.Contrast = value;
+    }
+
+    /// <summary>
+    ///  Gets the liquid crystal panel the machine's picture is on, or null for a picture a beam draws.
+    /// </summary>
+    internal CrystalPanel? Panel => CrystalPanel.Of(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
+
+    // Whether to show the gaps between a liquid crystal's dots with a picture of a size.
+    private bool Gaps(PixelSize frame, PixelSize size) => _onCrystal && PictureDrawing.Available && PictureDrawing.ShowsGaps(frame, size);
 
     // The scan lines to show with a picture of a size, or 0 to show none.
     private int ScanLines(PixelSize frame, PixelSize size)
@@ -167,7 +199,7 @@ internal sealed class ScreenView : Control
 
     // Whether a shader draws the picture at a size.
     private bool Shaded(PixelSize frame, PixelSize size, int lines, PictureMask mask) =>
-        (lines != 0 || mask != PictureMask.None || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
+        (lines != 0 || mask != PictureMask.None || Gaps(frame, size) || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
@@ -200,6 +232,7 @@ internal sealed class ScreenView : Control
         _bitmap = null;
         _scaled?.Dispose();
         _scaled = null;
+        _crystal.Forget();
         ForgetFrame();
         InvalidateVisual();
     }
@@ -259,9 +292,30 @@ internal sealed class ScreenView : Control
     private void OnFrame(TimeSpan time)
     {
         if (!_animating) { return; }
+        _host.Persistence = HasBeam ? Persistence.GetValueOrDefault(_host.KeyMapName) : PicturePersistence.None;
+        CrystalPanel? panel = CrystalMachines.Contains(_host.KeyMapName) ? Panel : null;
+        bool onCrystal = panel is not null;
+        if (panel is not null) { _crystal.Panel = panel; }
+        if (onCrystal != _onCrystal)
+        {
+            // The last frame is taken again, for the look just chosen.
+            _onCrystal = onCrystal;
+            _crystal.Forget();
+            _frameSeen = 0;
+        }
+
         long seen = _frameSeen;
         _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);
+
+        // The dots go on darkening and clearing between the machine's frames, and after its last one.
+        if (_onCrystal && _bitmap is { } bitmap && _crystal.Step(time - _stepped))
+        {
+            Put(bitmap, _crystal.Pixels);
+            InvalidateVisual();
+        }
+
+        _stepped = time;
 
         // A new frame with the same pixels as the last is drawn too: the low-latency swap chain keeps the display's pace
         // only while it is drawn to.
@@ -279,7 +333,14 @@ internal sealed class ScreenView : Control
             FrameChanged();
         }
 
-        using ILockedFramebuffer buffer = _bitmap.Lock();
+        if (_onCrystal) { _crystal.Drive(pixels[..(width * height * 4)]); }
+        else { Put(_bitmap, pixels); }
+    }
+
+    private void Put(WriteableBitmap bitmap, ReadOnlySpan<byte> pixels)
+    {
+        (int width, int height) = (bitmap.PixelSize.Width, bitmap.PixelSize.Height);
+        using ILockedFramebuffer buffer = bitmap.Lock();
         int rowBytes = width * 4;
         if (buffer.RowBytes == rowBytes)
         {
@@ -365,7 +426,7 @@ internal sealed class ScreenView : Control
             _frame = new PictureFrame(buffer);
         }
 
-        return new PictureDrawing(_frame, destination, size, lines, mask, hard: Scaling != PictureScaling.Authentic, _drawingFailed);
+        return new PictureDrawing(_frame, destination, size, lines, mask, hard: Scaling != PictureScaling.Authentic, _drawingFailed, Gaps(bitmap.PixelSize, size) ? _crystal : null);
     }
 
     private PixelSize InPixels(Rect picture) => new(
@@ -444,7 +505,7 @@ internal sealed class ScreenView : Control
         using DrawingContext context = picture.CreateDrawingContext();
         int lines = ScanLines(bitmap.PixelSize, size);
         PictureMask mask = Mask(bitmap.PixelSize, size);
-        if ((lines != 0 || mask != PictureMask.None) && Shaded(bitmap.PixelSize, size, lines, mask))
+        if ((lines != 0 || mask != PictureMask.None || Gaps(bitmap.PixelSize, size)) && Shaded(bitmap.PixelSize, size, lines, mask))
         {
             // A bitmap's context draws at once and, unlike the window's, leaves the drawing to its maker to dispose.
             using PictureDrawing drawing = Shade(bitmap, new Rect(0, 0, size.Width, size.Height), size, lines, mask);
@@ -620,6 +681,9 @@ internal sealed class ScreenView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+
+        // A quick move's last place over the picture can be well short of the edge it left by.
+        if (!_mouseDown && _lastPointer is not null && _host.HasSteppingMouse) { PlaceMouse(e); }
         if (!_mouseDown) { ForgetSteps(); }
         if (_host.HasKoalaPad) { _host.TouchPad(place: null); }
         else if (_host.HasLightPen) { _host.PointPen(place: null); }
@@ -695,7 +759,7 @@ internal sealed class ScreenView : Control
     // half of the Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot of
     // the picture each way on the others. The ST's target counts its mouse's steps from those dots itself. The machine
     // draws its own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's
-    // stops at the screen's edge.
+    // stops at the screen's edge, but for the ST's, whose target steers TOS's to the place it is given.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
         double dotsPerStepAcross = _host.KeyMapName == "lisa" ? LisaDotsPerStepAcross : 1;
@@ -708,12 +772,20 @@ internal sealed class ScreenView : Control
             _stepsDown += (at.Y - last.Y) / Math.Max(1, picture.Height) * bitmap.PixelSize.Height;
         }
 
+        bool entered = _lastPointer is null && over;
         _lastPointer = over || _mouseDown || pressed == true ? at : null;
         int right = (int)Math.Truncate(_stepsRight);
         int down = (int)Math.Truncate(_stepsDown);
         _stepsRight -= right;
         _stepsDown -= down;
-        if (right != 0 || down != 0 || pressed is not null) { _host.StepMouse(right, down, pressed, button); }
+        if (right != 0 || down != 0 || pressed is not null || entered)
+        {
+            double x = (at.X - picture.X) / Math.Max(1, picture.Width) * bitmap.PixelSize.Width;
+            double y = (at.Y - picture.Y) / Math.Max(1, picture.Height) * bitmap.PixelSize.Height;
+            (int X, int Y) place = ((int)Math.Floor(x), (int)Math.Floor(y));
+            _host.StepMouse(right, down, pressed, button, place);
+        }
+
         HidePointer(over);
         return true;
     }

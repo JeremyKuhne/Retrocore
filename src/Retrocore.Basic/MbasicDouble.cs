@@ -28,10 +28,12 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     private const int MantissaBits = 56;
     private const ulong MantissaMask = (1UL << MantissaBits) - 1;
 
-    // The constants' bytes in the source, DoubleOneTenth, DoubleTenBillion, DigitsLowerBound and DigitsUpperBound.
+    // The constants' bytes in the source, DoubleOneTenth, DoubleTenBillion, DigitsLowerBound and DigitsUpperBound;
+    // the Altair's Extended BASIC has another lower bound.
     private static readonly MbasicDouble s_oneTenth = new(0xCCCCCCCCCCCCCD, 0x7D);
     private static readonly MbasicDouble s_tenBillion = new(0x9502F900000000, 0xA2);
     private static readonly MbasicDouble s_lowerBound = new(0xE35FA9319FFFE1, 0xB2);
+    private static readonly MbasicDouble s_extendedLowerBound = new(0xE35FA9319FFFFD, 0xB2);
     private static readonly MbasicDouble s_upperBound = new(0x8E1BC9BF03FFFE, 0xB6);
     private static readonly MbasicDouble s_half = new(1UL << (MantissaBits - 1), 0x80);
 
@@ -97,13 +99,14 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     ///  Multiplies by a power of ten as FIN does, one ten at a time.
     /// </summary>
     /// <param name="power">The power, negative to divide.</param>
+    /// <param name="basic80">Whether to divide as BASIC-80 does, rather than the Altair's Extended BASIC.</param>
     /// <returns>The product.</returns>
     /// <exception cref="FormatException">It is too large.</exception>
-    public MbasicDouble Scale(int power)
+    public MbasicDouble Scale(int power, bool basic80 = true)
     {
         MbasicDouble value = this;
         for (; power > 0; power--) { value = value.TimesTen(); }
-        for (; power < 0; power++) { value = value.OverTen(); }
+        for (; power < 0; power++) { value = basic80 ? value.OverTen() : value.DividedByTen(); }
         return value;
     }
 
@@ -172,25 +175,45 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     }
 
     /// <summary>
+    ///  Divides by ten as the Altair's Extended BASIC does: a bit at a time, with one bit more than the mantissa's, which
+    ///  rounds it.
+    /// </summary>
+    /// <returns>The quotient.</returns>
+    public MbasicDouble DividedByTen()
+    {
+        if (Exponent <= 5) { return default; }
+        int shift = (UInt128)Mantissa * 16 / 10 >> MantissaBits == 0 ? 4 : 3;
+        ulong rounded = (ulong)(((((UInt128)Mantissa) << (shift + 1)) / 10) + 1) >> 1;
+        return rounded >> MantissaBits == 0
+            ? new(rounded, Exponent - shift)
+            : new(rounded >> 1, Exponent - shift + 1);
+    }
+
+    /// <summary>
     ///  Writes the number as PRINT and LIST do, without the space before it or a type character (<c>FormatShortest</c>):
     ///  up to 16 digits, with a D exponent when the point is too far from them.
     /// </summary>
+    /// <param name="basic80">
+    ///  Whether to write as BASIC-80 does, with no exponent for a number under .01 whose digits fit, and to divide as it
+    ///  does, rather than as the Altair's Extended BASIC.
+    /// </param>
     /// <returns>The text.</returns>
-    public string Format()
+    public string Format(bool basic80 = true)
     {
         if (IsZero) { return "0"; }
-        MbasicDouble value = ToDigits(out int scale);
+        MbasicDouble value = ToDigits(basic80, out int scale);
 
         // Half more, and the fraction dropped.
         MbasicDouble rounded = value.Add(s_half);
         ulong whole = rounded.Mantissa >> (128 + MantissaBits - rounded.Exponent);
-        return MbasicNumbers.Text(whole, scale, Digits, places: Digits, 'D');
+        return MbasicNumbers.Text(whole, scale, Digits, places: basic80 ? Digits : 0, 'D');
     }
 
     // Scales the number to 16 digits before the point (ScaleToDigits), with the powers of ten divided out of it.
-    private MbasicDouble ToDigits(out int scale)
+    private MbasicDouble ToDigits(bool basic80, out int scale)
     {
         MbasicDouble value = this;
+        MbasicDouble lowerBound = basic80 ? s_lowerBound : s_extendedLowerBound;
         scale = 0;
         while (value.Exponent < 0x91)
         {
@@ -200,11 +223,11 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
 
         while (value.CompareTo(s_upperBound) >= 0)
         {
-            value = value.OverTen();
+            value = basic80 ? value.OverTen() : value.DividedByTen();
             scale++;
         }
 
-        while (value.CompareTo(s_lowerBound) < 0)
+        while (value.CompareTo(lowerBound) < 0)
         {
             value = value.TimesTen();
             scale--;

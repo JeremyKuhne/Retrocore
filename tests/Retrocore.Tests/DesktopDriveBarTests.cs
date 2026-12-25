@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -151,6 +152,28 @@ public sealed class DesktopDriveBarTests
         IReadOnlyList<DeviceState> shown = DriveBar.Shown(host.DeviceStates());
         shown.Select(DriveBar.IconOf).Should().Equal("floppy-525", "cassette");
         shown[1].Info.ShortName.Should().Be("1");
+    }
+
+    /// <summary>
+    ///  The Altair's and the IMSAI's 8-inch drives say so, to the drive bar and to the editor.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [DataRow("altair")]
+    [DataRow("imsai")]
+    public void AnEightInchDriveHasItsOwnPicture(string id)
+    {
+        using DebugTargetBase target = id == "altair"
+            ? AltairDebugTarget.Launch(new JsonObject { ["diskController"] = true, ["roms"] = "sdk" })
+            : ImsaiDebugTarget.Launch(new JsonObject { ["diskController"] = true });
+
+        IDevice[] drives = [.. target.Devices.Installed.Where(device => device.Kind == DeviceKind.FloppyDrive)];
+        drives.Should().HaveCount(4);
+        foreach (IDevice drive in drives)
+        {
+            DriveBar.IconOf(DeviceState.Of(drive)).Should().Be("floppy-8");
+            DeviceJson.Write(drive)["floppySize"]?.GetValue<string>().Should().Be("inch8");
+        }
     }
 
     /// <summary>

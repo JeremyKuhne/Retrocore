@@ -685,6 +685,7 @@ internal sealed class MachineSession : DisposableBase
                     BasicDisk = Named(run.BasicDisk) ?? run.BasicDisk,
                     BasicTape = Named(run.BasicTape) ?? run.BasicTape,
                     BasicModule = Named(run.BasicModule) ?? run.BasicModule,
+                    BasicImage = Named(run.BasicImage) ?? run.BasicImage,
                 };
             }
 

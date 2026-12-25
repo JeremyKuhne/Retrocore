@@ -32,6 +32,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
 | TIPCODE82 | P-Code Card (PHP1270) | 1982 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Texas%20Instruments/PHP1270%20P-Code%20Card/> |
+| TIFILER81 | UCSD p-System: Editor, Filer, Utilities. Part Two: UCSD p-System Filer | 1981 | Texas Instruments | <https://ftp.whtech.com/programming/Pascal/UCSD_p_system_Editor_Files_Utilities_Part_2_Filer.pdf> |
 | PSYSIA83 | p-System Internal Architecture Reference Manual | 1983 | SofTech Microsystems | <https://ftp.whtech.com/datasheets%20and%20manuals/SofTech%20Microsystems/Internal%20Architecture.pdf> |
 | CC9900 | 9900 Disk Controller Card reference manual | | CorComp | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/CorComp/corcomp%20floppy%20controller%20manual.pdf> |
 | MYDDCC1 | Disk Memory System manual, model DDCC-1 | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/myarc%20floppy%20disk%20card%20manual.pdf> |
@@ -66,6 +67,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
 | DRICPM22 | CP/M 2.2 source: the CCP (os2ccp.asm), BDOS (os3bdos.asm), MDS-800 BIOS (os4bios.asm), skeletal BIOS (cbios.asm) and blocking example (deblock.asm) | 1980 | Digital Research | <https://www.seasip.info/Cpm/software/dri.html> |
+| DRICPM3 | CP/M 3 (CP/M Plus) source: the BDOS (bdos30.asm) and the utilities, in John Elliott's build | 1982 | Digital Research | <https://www.seasip.info/Cpm/software/dri.html> |
 | SOFTCARD80 | SoftCard: A Peripheral for the Apple II, with CP/M and Microsoft BASIC on diskette, Volume I | 1980 | Microsoft Consumer Products | <https://mirrors.apple2.org.za/ftp.apple.asimov.net/documentation/hardware/processors/> |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
@@ -124,6 +126,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | VIOD77 | IMSAI VDP-80 manual, section III: the VIO-D, with the VIO Rev. 1's schematic of June 1977 and the character set in appendix 1 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/10-Imsai%20S100%20Boards/Imsai%20VIO-D%20Video/> |
 | ADOS86 | ADOS: An Enhanced, EPROM-able Disk Basic | about 1986 | SpectroSystems | <https://colorcomputerarchive.com/repo/Documents/Manuals/Operating%20Systems/ADOS%20(SpectroSystems).pdf> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
+| DBL41 | Altair Disk Boot Loader, version 4.1 (`DBL.PRN`), disassembled by Martin Eberhard from an EPROM on a MITS turnkey board | 2012 | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
+| MBLGH | MBL, Multi Boot Loader for the Altair 8800 (`MBL.PRN`), disassembled by Geoff Harrison from a dump that Grant Stockly provided | | | <https://deramp.com/downloads/altair/software/roms/orginal_roms/> |
 
 ## How the Apple Pascal documents were checked
 

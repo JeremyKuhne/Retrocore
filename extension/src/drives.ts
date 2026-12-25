@@ -102,6 +102,8 @@ export interface Device {
     mountGeneration?: number;
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
     operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder" | "nextPage")[];
+    /** A floppy drive's disks; null for another device, or a drive that doesn't say. */
+    floppySize?: "inch35" | "inch525" | "inch8" | null;
     tracks: number;
     sides: number;
     media: Media | null;
@@ -192,15 +194,18 @@ export function keptSummary(kept: KeptDisk, now: Date = new Date()): string {
 }
 
 /** The picture a drive is drawn with. */
-export type Form = "floppy525" | "floppy35" | "hardDisk" | "tape" | "printer" | "serial" | "cartridge";
+export type Form = "floppy525" | "floppy35" | "floppy8" | "hardDisk" | "tape" | "printer" | "serial" | "cartridge";
 
-/** The picture for a kind of drive: a 3.5-inch drive is a floppy drive that takes 3.5-inch images. */
+/** The picture for a kind of drive. A floppy drive that doesn't say its size is a 3.5-inch one if it takes 3.5-inch images. */
 export function form(device: Device): Form {
     if (device.kind === "tapeDrive") return "tape";
     if (device.kind === "blockStorage") return "hardDisk";
     if (device.kind === "printer") return "printer";
     if (device.kind === "serialPort") return "serial";
     if (device.kind === "cartridge") return "cartridge";
+    if (device.floppySize === "inch8") return "floppy8";
+    if (device.floppySize === "inch35") return "floppy35";
+    if (device.floppySize === "inch525") return "floppy525";
     return device.formats.includes("2mg") || device.formats.includes("hdv") ? "floppy35" : "floppy525";
 }
 
@@ -494,11 +499,11 @@ export function contextWords(device: Device, running: boolean): string[] {
     return words;
 }
 
-/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, DMK or 2MG, or STX for an STX's. */
+/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, MOOF, DMK or 2MG, or STX for one read from an STX or IPF. */
 export function lossless(device: Device | undefined): string | undefined {
     const formats = device?.saveFormats ?? [];
-    const own = device?.media?.format === "STX" ? ["stx"] : [];
-    return [...own, "woz", "dmk", "2mg"].find(format => formats.includes(format));
+    const own = device?.media?.format === "STX" || device?.media?.format === "IPF" ? ["stx"] : [];
+    return [...own, "woz", "moof", "dmk", "2mg"].find(format => formats.includes(format));
 }
 
 /** A question a save asks: its message, the detail under it, and its buttons, the first the one most asked for. */
@@ -816,6 +821,8 @@ export function iconSvg(name: string, dark: boolean): string {
     const shapes: Record<string, string> = {
         // A 5.25-inch disk: its jacket, hub hole and head window.
         floppy525: `<rect x="1.5" y="1.5" width="11" height="11" rx="0.5"/><circle cx="7" cy="7" r="2"/><path d="M6 10v2.5M8 10v2.5"/>`,
+        // An 8-inch disk: a bigger jacket, its label across the top, a small hub hole and the head slot.
+        floppy8: `<rect x="0.5" y="0.5" width="13" height="13" rx="0.5"/><path d="M2.5 0.5v2.5h9v-2.5"/><circle cx="7" cy="7" r="1.5"/><path d="M7 10v2.5"/>`,
         // A 3.5-inch disk: its case with a cut corner, shutter and label.
         floppy35: `<path d="M1.5 1.5h9l2 2v9h-11z"/><path d="M4 1.5v3.5h5v-3.5M3.5 12.5v-4h7v4"/>`,
         // A hard disk: a stack of platters.
@@ -847,7 +854,7 @@ export function iconSvg(name: string, dark: boolean): string {
 export function iconNames(): string[] {
     const activities = ["idle", "seeking", "reading", "writing"];
     const names: string[] = [];
-    for (const picture of ["floppy525", "floppy35", "hardDisk"]) {
+    for (const picture of ["floppy525", "floppy35", "floppy8", "hardDisk"]) {
         names.push(`${picture}-empty`);
         for (const lock of ["locked", "unlocked"]) for (const activity of activities) names.push(`${picture}-${lock}-${activity}`);
     }

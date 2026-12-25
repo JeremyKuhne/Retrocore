@@ -135,6 +135,11 @@ public sealed class StShifter : IVideoSource
     /// <inheritdoc/>
     public int Height => _isMonochrome ? MonochromeHeight : 2 * ColorLines;
 
+    /// <summary>
+    ///  Gets where in the frame the screen's first dot is, past the color picture's border.
+    /// </summary>
+    public (int X, int Y) Origin => _isMonochrome ? (0, 0) : (2 * SideBorder, 2 * TopBorder);
+
     /// <inheritdoc/>
     public int CyclesPerFrame => _glue.FrameClocks;
 

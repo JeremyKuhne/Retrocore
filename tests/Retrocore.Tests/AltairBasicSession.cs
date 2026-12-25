@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.S100;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -23,22 +25,33 @@ internal sealed class AltairBasicSession
     /// <param name="console">The board the terminal is on.</param>
     /// <param name="switches">The front panel's switches, whose high 8 BASIC reads to pick its terminal.</param>
     internal AltairBasicSession(string name, AltairConsole console, ushort switches)
+        : this(AltairBasicTests.Image(name), console, switches)
+    {
+    }
+
+    /// <inheritdoc cref="AltairBasicSession(string, AltairConsole, ushort)"/>
+    /// <param name="image">The image's bytes.</param>
+    internal AltairBasicSession(byte[] image, AltairConsole console, ushort switches)
         : this(console, switches)
     {
-        byte[] image = AltairBasicTests.Image(name);
         for (int index = 0; index < image.Length; index++) { Machine.Bus.Write((ushort)index, image[index]); }
     }
 
     private AltairBasicSession(AltairConsole console, ushort switches)
-    {
-        Machine = new(new AltairConfiguration
+        : this(new AltairMachine(new AltairConfiguration
         {
             RamKilobytes = 32,
             Console = console,
             Switches = switches,
             UpperCase = true
-        });
+        }))
+    {
+    }
 
+    private AltairBasicSession(AltairMachine machine)
+    {
+        Machine = machine;
+        AltairConsole console = machine.Configuration.Console;
         ISerialLine line = console == AltairConsole.Sio
             ? Machine.Bus.Sio ?? throw new InvalidOperationException("The 88-SIO is missing.")
             : Machine.Bus.SerialA;
@@ -118,10 +131,43 @@ internal sealed class AltairBasicSession
             ?? throw new InvalidOperationException("The 88-ACR is missing.");
 
         cassette.Play(tape, "tape");
-        int character = AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate);
-        session.Machine.Run((ulong)(((long)tape.Length * character) + AltairTiming.ClockHertz));
+        session.RunTape(tape.Length);
         return session;
     }
+
+    /// <summary>
+    ///  Boots a disk in drive 0 of a 64 KB Altair with its terminal on the 88-2SIO.
+    /// </summary>
+    /// <param name="disk">The disk's image.</param>
+    /// <param name="label">Its label.</param>
+    /// <returns>The session, with Disk BASIC asking its first question.</returns>
+    internal static AltairBasicSession FromDisk(byte[] disk, string label) =>
+        new(AltairDiskTests.Booted(disk, label));
+
+    /// <summary>
+    ///  Loads a MITS tape as a launch with only the tape does, through MBL, and runs until it has played.
+    /// </summary>
+    /// <param name="path">The tape.</param>
+    /// <param name="console">The launch's <c>console</c>.</param>
+    /// <returns>The session, with BASIC asking its first question.</returns>
+    internal static AltairBasicSession FromTapeLaunch(string path, string console)
+    {
+        AltairBasicSession session = new(AltairDebugTarget.Launch(new JsonObject
+        {
+            ["cassette"] = path,
+            ["console"] = console,
+            ["ramKilobytes"] = 32,
+            ["upperCase"] = true,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Altair")
+        }).Machine);
+
+        session.RunTape((int)new FileInfo(path).Length);
+        return session;
+    }
+
+    private void RunTape(int length) => Machine.Run(
+        (ulong)(((long)length * AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate)) + AltairTiming.ClockHertz));
 
     /// <summary>
     ///  Gets the machine.

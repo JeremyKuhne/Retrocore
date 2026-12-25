@@ -168,6 +168,35 @@ public sealed class CpmSystemDiskTests
     }
 
     /// <summary>
+    ///  On the Altair's Minidisk of CP/M 2.2b, read in CP/M's order, every directory entry is CP/M's; a sector written
+    ///  back is the bytes the BIOS wrote there; and a program added reads back from the image while every other file reads
+    ///  as it did.
+    /// </summary>
+    [TestMethod]
+    public void AltairMinidiskTakesAProgram()
+    {
+        byte[] image = AltairDiskTests.Fixture("minidisk-cpm22b-56k.dsk");
+        byte[] records = CpmSectorOrder.Altair(image);
+        Dictionary<string, byte[]> before = Files(records, CpmGeometry.AltairMinidisk);
+        before.Keys.Should().Contain("STAT.COM");
+
+        // The records of blocks 1 and 2 are changed and put back, so that their sectors' headers and checksums are made again.
+        byte[] original = [.. image];
+        byte[] emptied = [.. records];
+        emptied.AsSpan(CpmGeometry.AltairMinidisk.BlockOffset(1), 16 * CpmDisk.RecordSize).Fill(0xA5);
+        CpmSectorOrder.Altair(image, emptied);
+        image.Should().NotEqual(original);
+        CpmSectorOrder.Altair(image, records);
+        image.Should().Equal(original);
+
+        CpmDisk.Add(records, CpmGeometry.AltairMinidisk, "SDKTEST", "COM", s_program);
+        CpmSectorOrder.Altair(image, records);
+        byte[] reread = CpmSectorOrder.Altair(image);
+        CpmDisk.Read(reread, CpmGeometry.AltairMinidisk, "SDKTEST", "COM")[..s_program.Length].Should().Equal(s_program);
+        Unchanged(before, reread, CpmGeometry.AltairMinidisk);
+    }
+
+    /// <summary>
     ///  The orders refuse an image of the wrong size, the 8-inch one a disk missing a sector, and the Model
     ///  4's one short of its 40 tracks or missing a sector.
     /// </summary>
@@ -177,7 +206,7 @@ public sealed class CpmSystemDiskTests
         Action softCard = () => CpmSectorOrder.SoftCard(new byte[1000]);
         softCard.Should().Throw<ArgumentException>().WithMessage("A SoftCard CP/M disk is 143,360 bytes*");
         Action altair = () => CpmSectorOrder.Altair(new byte[1000]);
-        altair.Should().Throw<ArgumentException>().WithMessage("An Altair 8-inch disk image is 337,568 bytes, or with SIMH's trailer*");
+        altair.Should().Throw<ArgumentException>().WithMessage("An Altair disk image is 337,568 bytes for an 8-inch disk and 76,720 for a Minidisk, or with its trailer; this is 1,000.");
         Action eightInch = () => CpmSectorOrder.Ibm3740(new byte[1000]);
         eightInch.Should().Throw<ArgumentException>().WithMessage("An 8-inch CP/M disk is 256,256 bytes*this is 1,000.");
         FloppyDisk bare = new();

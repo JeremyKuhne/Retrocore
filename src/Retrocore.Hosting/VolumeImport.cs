@@ -194,8 +194,14 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             return File(path, kept.Name, kept.Contents, MacintoshOptions(kept), directory);
         }
 
+        // One whose name has an Apple's type is the bytes of a file there.
+        if (type is null && MacBinaryFile.Read(contents) is { } forked && forked.IsFor(editor.Volume))
+        {
+            return File(path, forked.Name, forked.Contents, MacintoshOptions(forked), directory);
+        }
+
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
-        if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
+        if (apple && type is null && text && !FilePreview.IsPascal(editor.Volume.FileSystem)) { type = "TXT"; }
 
         // A type in the name says that the file came from an Apple, with its name in the case it had there.
         return File(
@@ -269,15 +275,21 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             copy = copy with { Contents = from.Read(file.Path) };
         }
 
-        // A Macintosh's file is whole between two of its volumes. Elsewhere it is text, or a MacBinary file.
+        // A Macintosh's file is whole between two of its volumes, and an extended one of GS/OS's between those and ProDOS's.
+        // Elsewhere it is text, or a MacBinary file.
         MacBinaryFile? whole = MacBinaryFile.From(from, file.Path);
-        if (toMacintosh && (whole ?? MacBinaryFile.Read(copy.Contents)) is { } macintosh)
+        MacBinaryFile? kept = whole ?? (toMacintosh ? MacBinaryFile.Read(copy.Contents) : null);
+        if (kept is { } macintosh && macintosh.IsFor(editor.Volume))
         {
             if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
             return File(file.Path, name, macintosh.Contents, MacintoshOptions(macintosh), directory) && copy.Problem is null;
         }
 
-        byte[] text = whole is not null && FilePreview.IsPlainText(from.FileSystem, file, whole.Contents) ? whole.Contents : copy.Contents;
+        // Whether the data fork is what may convert: a Macintosh's only when it is text.
+        bool isData = whole is not null
+            && (!FilePreview.IsMacintosh(from.FileSystem) || FilePreview.IsPlainText(from.FileSystem, file, whole.Contents));
+
+        byte[] text = isData && whole is not null ? whole.Contents : copy.Contents;
 
         ConvertedFile? converted = null;
         string? refused = null;

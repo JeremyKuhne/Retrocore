@@ -89,6 +89,7 @@ internal static class DeviceJson
             ["recordFormats"] = info.RecordFormats.Count > 0 ? info.RecordFormats.ToJsonArray() : null,
             ["blanks"] = info.Blanks.Count > 0 ? Blanks(info) : null,
             ["operations"] = Operations(info.Operations),
+            ["floppySize"] = info.FloppySize == FloppySize.None ? null : Camel(info.FloppySize.ToString()),
             ["tracks"] = info.Tracks,
             ["sides"] = info.Sides,
             ["media"] = device.Media is { } media ? Media(device, media) : null,

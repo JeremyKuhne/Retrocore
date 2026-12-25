@@ -43,9 +43,9 @@ internal static class RawDisks
             case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
                 return Recorded(format, RecordedDisk35.Load(image, writable: true), (before, changed, _) => RecordedSectors35.Replace(image, before, changed));
             case "WOZ":
-                return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
+                return Woz(format, WozDisk.Load(image), image);
             case NibImage.Name:
-                return Woz(format, NibImage.Read(image), save: null);
+                return Woz(format, NibImage.Read(image), image: null);
             case "2MG":
                 return TwoMg(image);
             case ChdImage.Name:
@@ -98,7 +98,7 @@ internal static class RawDisks
                 return Floppy(format, TelediskFormat.Read(image), make: null);
             case "A2R" or ScpImage.Name or KryoFluxImage.Name:
                 (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format);
-                if (diskII is not null) { return Woz(format, diskII, save: null); }
+                if (diskII is not null) { return Woz(format, diskII, image: null); }
                 if (disk35 is not null) { return Recorded(format, disk35, save: null); }
                 if (CommodoreFlux.Read(image, format) is { } commodore)
                 {
@@ -120,8 +120,9 @@ internal static class RawDisks
                 return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
             case Ti99HardVolume.FileSystemName:
                 return Blocks(format, image, changed => changed, Ti99HardDisk.SectorSize, "sector");
-            case "Altair 8-inch":
-                return Flat(format, image, Tracks(AltairDisk.Tracks, AltairDisk.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
+            case "Altair 8-inch" or "Altair Minidisk":
+                AltairDiskLayout altair = AltairDiskLayout.Find(image.Length) ?? throw Size("disk for the Altair");
+                return Flat(format, image, Tracks(altair.Tracks, altair.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
             case MediaRecognizer.Ibm3740Sectors:
                 return Floppy(format, image, () => Ibm3740Format.Read(image), disk => Ibm3740Format.Encode(disk).Bytes);
             case "Kaypro sectors":
@@ -171,7 +172,14 @@ internal static class RawDisks
         if (length == Drive8050Layout.Drive8050.Size) { return "D80"; }
         if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
-        if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
+        if (AltairDiskLayout.EightInch.IsImage(length)) { return "Altair 8-inch"; }
+
+        // With its trailer, a Minidisk's image is whole 256-byte sectors too, so it needs its extension.
+        if (length == AltairDiskLayout.Minidisk.ImageBytes || (kind == "DSK" && AltairDiskLayout.Minidisk.IsImage(length)))
+        {
+            return "Altair Minidisk";
+        }
+
         if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
         if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }
@@ -281,7 +289,8 @@ internal static class RawDisks
         (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(0x40)), (uint)(image.Length - DiskCopyImage.HeaderSize));
 
     // A WOZ's or NIB's sectors are read from its tracks. A track with none is not formatted, or a protected disk's own.
-    private static RawDisk Woz(string format, WozDisk disk, Func<byte[], byte[], int, byte[]>? save)
+    // Its sectors are written in the WOZ image, or are only read when that is null.
+    private static RawDisk Woz(string format, WozDisk disk, byte[]? image)
     {
         SectorImage sixteen = SectorDiskReader.Decode(disk, proDosOrder: false);
         SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
@@ -298,7 +307,7 @@ internal static class RawDisks
             Tracks(read.Tracks, perTrack, DosDisk.SectorSize)
                 .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
-            isThirteen ? null : save,
+            image is null ? null : (before, changed, _) => WozSectors.Replace(image, before, changed, perTrack),
             full: tracks * AppleSectors * DosDisk.SectorSize);
     }
 

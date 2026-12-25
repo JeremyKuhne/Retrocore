@@ -537,7 +537,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   The IIe adds an RGB monitor, through an RGB card in its auxiliary slot.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithComposite;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     /// <remarks>
@@ -550,6 +550,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         get => _machine.Bus.Video.Monitor switch
         {
             Apple2Monitor.ColorRgb => DebugScreens.Rgb,
+            Apple2Monitor.Composite => DebugScreens.Composite,
+            Apple2Monitor.Television => DebugScreens.Television,
             Apple2Monitor.Green => DebugScreens.Green,
             Apple2Monitor.Amber => DebugScreens.Amber,
             Apple2Monitor.White => DebugScreens.White,
@@ -564,10 +566,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         DebugScreens.Color => Apple2Monitor.Color,
         DebugScreens.Rgb => Apple2Monitor.ColorRgb,
+        DebugScreens.Composite => Apple2Monitor.Composite,
+        DebugScreens.Television => Apple2Monitor.Television,
         DebugScreens.Green => Apple2Monitor.Green,
         DebugScreens.Amber => Apple2Monitor.Amber,
         DebugScreens.White => Apple2Monitor.White,
-        _ => throw new ArgumentException("screen must be color, rgb, white, green or amber.")
+        _ => throw new ArgumentException("screen must be color, composite, tv, rgb, white, green or amber.")
     };
 
     // apple2/sound: changes what the panel hears while running, as the launch's sound option does.
@@ -989,6 +993,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <inheritdoc/>
     public override int BeamLines => 262;
+
+    /// <inheritdoc/>
+    public override double FramesPerSecond => (double)ClockHertz / Apple2Video.CyclesPerFrame;
 
     /// <inheritdoc/>
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)

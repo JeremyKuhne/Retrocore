@@ -40,6 +40,9 @@ registers' size, 22 columns by 23 rows at power-on, of 8 × 8 or 8 × 16 charact
 multicolour and reversed characters, the border and background, and MAME's palettes. The window's columns are taken at
 each line and its rows at each frame, as MAME takes them.
 [`Vic6560`](../src/Retrocore.Machines.Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
+On NTSC, the panel's **Color TV** (`"screen": "tv"`) shows colors running into their neighbors, as a television does. The
+dots are wide enough to stay sharp, and false colors are evened out from frame to frame, as on the
+[64](C64.md), whose page gives the limits.
 
 **Sound.** Three square-wave voices and noise, with MAME's periods and noise generator, mixed in stereo.
 
@@ -126,7 +129,7 @@ The options are:
 - `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout`, `printerPaper` and `printerUnit`
   ([Printers.md](Printers.md));
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
-- `screen`: `color` (the default), `white`, `green` or `amber`;
+- `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`;
 - `speed`: `1` (the default) runs at the machine's clock, `2`, `4` or `8` that many times as fast, and `"max"` as fast
   as possible.
 

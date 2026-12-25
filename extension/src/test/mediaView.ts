@@ -49,10 +49,10 @@ export async function testMediaView(): Promise<void> {
         fs.writeFileSync(disk, colorDisk("HELLO\r"));
         await run("open", disk);
         const image = await until("the image", async () =>
-            (await rows()).find(row => row.label === "work.dsk" && row.contextValue === "image files takes"));
+            (await rows()).find(row => row.label === "work.dsk" && row.contextValue === "image files takes mapped disk"));
         assert.match(image.description ?? "", /67 of 68 granules free/);
         const [notes, ...others] = await rows(image.node);
-        assert.deepEqual([notes.label, notes.contextValue, others.length], ["NOTES.TXT", "file files editable unlocked", 0]);
+        assert.deepEqual([notes.label, notes.contextValue, others.length], ["NOTES.TXT", "file files editable mapped unlocked", 0]);
 
         await run("openFile", notes.node);
         const text = vscode.window.activeTextEditor?.document;
@@ -168,5 +168,55 @@ async function testChanges(folder: string): Promise<void> {
     await run("delete", await file("NOTES.TXT"));
     assert.deepEqual(await names(), [""], "only the note that there are none");
     await run("close", (await image("second.dsk")).node, undefined, "Don't Save");
+    await run("undo", (await image()).node);
+    await testTools(folder, () => image(), names);
     await run("close", (await image()).node, undefined, "Don't Save");
+}
+
+/** Shows a disk's map, edits a sector of it, checks, compares, formats and converts it. */
+async function testTools(folder: string, image: () => Promise<Row>, names: (name?: string) => Promise<string[]>): Promise<void> {
+    const active = (): vscode.TextDocument | undefined => vscode.window.activeTextEditor?.document;
+    await run("map", (await image()).node);
+    const map = active();
+    assert.equal(map?.uri.scheme, "retrocore-image-report");
+    const before = map?.getText();
+    await vscode.commands.executeCommand("workbench.action.keepEditor");
+
+    // The map follows the image.
+    await run("delete", (await rows((await image()).node)).find(row => row.label === "NOTES.TXT")?.node);
+    await until("the map again", async () => map?.getText() === before ? undefined : true);
+    await run("undo", (await image()).node);
+    await until("the map as it was", async () => map?.getText() === before ? true : undefined);
+
+    // Track 0, sector 1 is the file's text.
+    await run("openSector", (await image()).node, undefined, "0/1");
+    const input = await until("the sector's editor", async () => {
+        const each = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        return each instanceof vscode.TabInputCustom ? each : undefined;
+    });
+    const page = (...actions: unknown[]): Thenable<{ hex: string[] }> => run("testBytes", input.uri.toString(), actions);
+    await until("the sector", async () => (await page()).hex.join("").startsWith("48454C4C4F0D") ? true : undefined);
+    await page({ type: "4A" });
+    await vscode.commands.executeCommand("workbench.action.files.save");
+    await until("the sector's save", async () => vscode.window.tabGroups.activeTabGroup.activeTab?.isDirty === false ? true : undefined);
+    assert.match((await image()).contextValue, /\bunsaved\b/);
+    await run("openFile", (await rows((await image()).node))[0].node);
+    assert.match(active()?.getText() ?? "", /^JELLO\n/);
+
+    const other = path.join(folder, "compared.dsk");
+    fs.writeFileSync(other, colorDisk("OTHER\r"));
+    await run("compare", (await image()).node, undefined, other);
+    assert.match(active()?.getText() ?? "", /NOTES\.TXT/);
+
+    // Of a disk with nothing wrong, it only says so.
+    await run("check", (await image()).node);
+
+    const converted = path.join(folder, "converted.dmk");
+    await run("convert", (await image()).node, undefined, { format: ".dmk", target: converted });
+    assert.deepEqual(await names("converted.dmk"), ["NOTES.TXT"]);
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await run("format", (await image()).node, undefined, { kind: "rsdos", name: "" });
+    assert.deepEqual(await names(), [""]);
+    await run("undo", (await image()).node);
+    assert.deepEqual(await names(), ["NOTES.TXT"]);
 }

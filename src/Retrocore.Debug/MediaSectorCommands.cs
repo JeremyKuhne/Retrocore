@@ -25,7 +25,17 @@ internal static class MediaSectorCommands
     /// <returns>The exit code.</returns>
     internal static int List(string image, int? number, TextWriter output, TextWriter error)
     {
-        RawDisk disk = Open(image, KryoFluxImage.ReadFile(image), number, error);
+        return List(Open(image, KryoFluxImage.ReadFile(image), number, error), output);
+    }
+
+    /// <summary>
+    ///  Lists a disk's sectors, as the other does.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="output">Where the list goes.</param>
+    /// <returns>The exit code.</returns>
+    internal static int List(RawDisk disk, TextWriter output)
+    {
         string only = disk.CanWrite ? "" : ", only read";
         output.WriteLine($"{disk.Format}, {disk.Sectors.Count:N0} {disk.Unit}s, {disk.Capacity:N0} bytes{only}");
         if (disk.Sectors.Count == 0)
@@ -148,7 +158,15 @@ internal static class MediaSectorCommands
         return RawDisk.Open(bytes, extension, MediaCommand.Reading(image, MediaRecognizer.Read(bytes, extension), number, error));
     }
 
-    private static int Find(RawDisk disk, string sector)
+    /// <summary>
+    ///  Finds a sector by its address, as the commands take it.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="sector">The address.</param>
+    /// <returns>The sector's index.</returns>
+    /// <exception cref="ArgumentException">The disk has no such sector.</exception>
+    /// <exception cref="InvalidDataException">The disk is not formatted.</exception>
+    internal static int Find(RawDisk disk, string sector)
     {
         int index = disk.Find(sector);
         if (index >= 0) { return index; }

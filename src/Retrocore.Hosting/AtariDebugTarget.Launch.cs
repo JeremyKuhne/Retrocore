@@ -225,6 +225,7 @@ internal sealed partial class AtariDebugTarget
             BootsTape = args.Bool("boot") ?? false
         };
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.String("cassette") is { } cassette) { target.InsertTape(cassette); }
         target.HoldAtPowerOn();

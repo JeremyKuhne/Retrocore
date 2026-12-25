@@ -68,6 +68,9 @@ public sealed class DesktopOpenFileTests
     /// <param name="machine">The machine, or null to ask.</param>
     [TestMethod]
     [DataRow("game.g64", 1000, "c64")]
+    [DataRow("game.nbz", 1000, "c64")]
+    [DataRow("game.nib", 1000, "c64")]
+    [DataRow("game.nib", 232960, "apple2-iie-enhanced")]
     [DataRow("game.D64", 174_848, "c64")]
     [DataRow("game.t64", 1000, "c64")]
     [DataRow("game.d71", 349_696, "c128")]
@@ -91,6 +94,30 @@ public sealed class DesktopOpenFileTests
         string path = Write(name, new byte[length]);
         StartFile.Best(path)?.Machine.Id.Should().Be(machine);
         (StartFile.Best(path) is null).Should().Be(machine is null);
+    }
+
+    /// <summary>
+    ///  A <c>.tap</c> tape in MITS's loaders' format goes to the Altair, with the terminal on the board its software
+    ///  uses; one that BASIC saved starts nothing, so it is asked about, and any other is a Commodore's.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairTapeGoesToTheAltair()
+    {
+        foreach ((byte leader, string? console) in new (byte, string?)[] { (0xC2, null), (0xAE, "sio") })
+        {
+            byte[] tape = [.. Enumerable.Repeat(leader, 40), 0x3C, 0x01, 0x00, 0x01, 0x76, 0x77, 0x78, 0x00, 0x01];
+            string path = Write("mits.tap", tape);
+            StartFileChoice best = StartFile.Best(path) ?? throw new AssertFailedException("No machine.");
+            best.Should().Be(new StartFileChoice(Machine("altair"), StartKind.Tape));
+            JsonObject configuration = StartFile.Configuration(best, path);
+            ((string?)configuration["cassette"]).Should().Be(path);
+            ((bool?)configuration["upperCase"]).Should().BeTrue();
+            ((string?)configuration["console"] ?? "2sio").Should().Be(console ?? "2sio");
+        }
+
+        byte[] saved = [0xD3, 0xD3, 0xD3, (byte)'P', 0x07, 0x19, 0x0A, 0x00, 0x80, 0x00, 0x00, 0x00];
+        StartFile.Best(Write("basic.tap", saved)).Should().BeNull();
+        StartFile.Best(Write("game.tap", [.. "C64-TAPE-RAW"u8, .. new byte[100]]))?.Machine.Id.Should().Be("c64");
     }
 
     /// <summary>
@@ -152,6 +179,16 @@ public sealed class DesktopOpenFileTests
     {
         string path = Write($"{kind}.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == kind), ".dsk"));
         (StartFile.Best(path)?.Machine.Id).Should().Be(machine);
+    }
+
+    /// <summary>
+    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairMinidiskGoesToNoMachine()
+    {
+        string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
+        StartFile.Best(path).Should().BeNull();
     }
 
     /// <summary>
@@ -376,6 +413,31 @@ public sealed class DesktopOpenFileTests
         ZipImages.Extract(archive, "../../two.d64", folder).Should().Be(copy);
         File.ReadAllBytes(copy).Should().Equal([1, 2, 3], "what was saved to it stays");
         FluentActions.Invoking(() => ZipImages.List(Write("bad.zip", [1, 2, 3]))).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A KryoFlux capture, a file for each track, is one image of a .zip file's, and is copied out with all its tracks.
+    /// </summary>
+    [TestMethod]
+    public void AKryoFluxCaptureIsOneImage()
+    {
+        string archive = Path.Join(s_root, "capture.zip");
+        using (ZipArchive zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            string[] names = ["one/track00.0.raw", "one/track01.0.raw", "two/track00.0.raw", "photo.raw"];
+            foreach (string name in names)
+            {
+                using Stream entry = zip.CreateEntry(name).Open();
+                entry.WriteByte((byte)name[0]);
+            }
+        }
+
+        ZipImages.List(archive).Should().Equal("one/track00.0.raw", "two/track00.0.raw");
+        string copy = ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures"));
+        string folder = Path.GetDirectoryName(copy) ?? "";
+        Directory.EnumerateFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo("track00.0.raw", "track01.0.raw");
+        File.ReadAllBytes(copy).Should().Equal((byte)'o');
+        ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures")).Should().Be(copy);
     }
 
     /// <summary>

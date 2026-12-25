@@ -32,12 +32,14 @@ export interface Setup {
     kind: RunKind;
     /** The file run, for every kind but the bare machine. */
     path?: string;
-    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM. */
+    /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM, as the Altair's Disk BASIC. */
     basicDisk?: string;
     /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
     basicTape?: string;
     /** For a basic launch, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is. */
     basicModule?: string;
+    /** For a basic launch, the memory image that is the machine's BASIC, when it is a program in RAM, as the Altair's is. */
+    basicImage?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -141,7 +143,12 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail: "Puts it in the first Data Pack drive, which EOS boots",
                 extensions: machine.tapeFormats
             }
-            : { kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
+            : {
+                kind: "tape",
+                label: "A tape",
+                detail: machine.configuration.machine === "altair" ? "Loads it with MBL, MITS's tape loader" : `Puts it in ${player}`,
+                extensions: machine.tapeFormats
+            });
     }
 
     if (machine.dos) {
@@ -184,6 +191,10 @@ function dialectName(dialect: string, machine: Machine): string {
         case "smartbasic": return "SmartBASIC";
         case "tibasic": return "TI BASIC";
         case "tiextendedbasic": return "TI Extended BASIC";
+        case "altair4k": return "Altair 4K BASIC";
+        case "altair8k": return "Altair 8K BASIC";
+        case "altairextended": return "Altair Extended BASIC";
+        case "altairdisk": return "Altair Disk Extended BASIC";
         default: return dialect;
     }
 }
@@ -255,6 +266,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
             if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
+            if (setup.basicImage !== undefined) configuration.program = setup.basicImage;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -491,8 +503,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (text("dos") === undefined) return { machineId: machine.id, kind: "source", path: source, options };
         return { machineId: machine.id, kind: "dosSource", path: source, options, ...text("dos") === "3.2" ? { dos: "3.2" as const } : {} };
     }
+    // On the Altair, a program with a BASIC file is the BASIC the file runs in, and without one the first disk has it.
     const program = text("program");
-    if (program !== undefined) return { machineId: machine.id, kind: "program", path: program, options };
+    const image = machine.basicImage !== undefined && text("basic") !== undefined;
+    if (program !== undefined && !image) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
@@ -502,7 +516,9 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         return {
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},
-            ...module !== undefined ? { basicModule: module } : {}
+            ...module !== undefined ? { basicModule: module } : {},
+            ...image && program !== undefined ? { basicImage: program } : {},
+            ...image && program === undefined && firstDisk !== undefined ? { basicDisk: firstDisk } : {}
         };
     }
     const executable = text("executable");

@@ -94,6 +94,10 @@ internal static class Codicon
         ["floppy-525"] = "M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 "
             + "A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M8,11.3 V12.8",
 
+        // The jacket, larger than the grid's others, with its label, a smaller hub, and the head slot.
+        ["floppy-8"] = "M1.5,0.5 H14.5 A1,1 0 0 1 15.5,1.5 V14.5 A1,1 0 0 1 14.5,15.5 H1.5 A1,1 0 0 1 0.5,14.5 V1.5 A1,1 0 0 1 1.5,0.5 Z "
+            + "M3.5,0.5 V3.5 H12.5 V0.5 M6.5,8 A1.5,1.5 0 1 0 9.5,8 A1.5,1.5 0 1 0 6.5,8 Z M8,11.3 V13.8",
+
         // The shell with its cut corner, the label, and the shutter with its window.
         ["floppy-35"] = "M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V13.5 A1,1 0 0 1 13.5,14.5 H3.5 L1.5,12.5 V2.5 A1,1 0 0 1 2.5,1.5 Z "
             + "M3.5,1.5 V7.5 H12.5 V1.5 M4.5,14.5 V10.5 H11.5 V14.5 M6.5,12 V13",

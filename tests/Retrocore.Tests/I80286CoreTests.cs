@@ -585,7 +585,10 @@ public class I80286CoreTests
             while (!cpu.IsHalted) { cpu.StepCycle(); }
             cpu.Registers.CX.Should().Be(0);
             cpu.Registers.DI.Should().Be(20);
-            if (cpu.Bus.Cycles.Any(cycle => cycle.Access.Cycle == I80286BusCycle.InterruptAcknowledge)) { interrupts++; }
+            if (cpu.Bus.Cycles.Any(cycle => cycle.Access.Cycle == I80286BusCycle.InterruptAcknowledge))
+            {
+                interrupts++;
+            }
         }
 
         interrupts.Should().BeInRange(1, 39, "only some clocks end an element");

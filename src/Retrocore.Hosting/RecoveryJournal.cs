@@ -570,6 +570,7 @@ internal sealed partial class RecoveryJournal
         TwoImgContainer.SnapshotKind => "2mg",
         Media.Commodore.CommodoreDisk.SnapshotKind => "g64",
         Media.Altair.AltairTape.SnapshotKind => "tap",
+        Media.Sinclair.SpectrumTape.SnapshotKind => "tzx",
         _ => kind,
     };
 

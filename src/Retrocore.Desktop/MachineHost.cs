@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Spectrum;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
@@ -724,6 +725,12 @@ internal sealed class MachineHost : DisposableBase
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
         "atari800" or "atarist" or "ti99-4a" or "msx" or "tandy1000" or "coco" or "dragon" => [1, 2],
+        "spectrum" when _target is SpectrumDebugTarget { Machine.Bus.JoystickInterface: var plugged } => plugged switch
+        {
+            SpectrumJoystickInterface.None => [],
+            SpectrumJoystickInterface.Sinclair => [1, 2],
+            _ => [1]
+        },
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []
     };

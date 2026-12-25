@@ -338,6 +338,18 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
 
+    // The Spectrum's joystick interface and sound.
+    private static readonly MachineChoice s_spectrumJoystick = new("joystickInterface", "Joystick",
+    [
+        new("Kempston", "kempston", "One joystick, which most games take"),
+        new("Sinclair", "sinclair", "Two, on the ZX Interface 2, as the keys 6 to 0 and 1 to 5"),
+        new("Cursor", "cursor", "One, as the cursor keys and 0"),
+        new("None", "none"),
+    ], "kempston");
+
+    private static readonly MachineChoice s_spectrumSound = new("sound", "Sound",
+        [new("On", "speaker", "The loudspeaker, as the ULA drives it"), new("Off", "off")], "speaker");
+
     // The IBM PC's memory, display adapter, diskette drives and sound.
     private static readonly MachineChoice s_pcRam = new("ramKilobytes", "Memory",
     [
@@ -1129,6 +1141,12 @@ internal static class MachineCatalog
         new("nms8250", "Philips NMS 8250 (MSX2)",
             "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",
             Options(("machine", "msx"), ("model", "nms8250")), [.. s_printing, s_msxSound]),
+        new("spectrum", "ZX Spectrum 48K",
+            "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
+            Options(("machine", "spectrum")), [s_spectrumJoystick, s_spectrumSound]),
+        new("spectrum16", "ZX Spectrum 16K",
+            "The first one's smaller model, with 16 KB",
+            Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_spectrumSound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
@@ -1152,6 +1170,9 @@ internal static class MachineCatalog
     private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
+    private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
+    private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
+    private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];
 
     // What the Color Computers and their clones take.
     private static readonly MachineMedia s_cocoMedia = new(
@@ -1254,6 +1275,8 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
+        ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["ibmpc"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
@@ -1277,6 +1300,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
         ["msx"] = new() { ["svi728"] = "" },
+        ["spectrum"] = new() { ["48k"] = "" },
         ["ibmpc"] = new() { ["5150"] = "" },
         ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
@@ -1368,7 +1392,9 @@ internal static class MachineCatalog
         List<StartChoice> choices = [new(StartKind.Machine, "Just the machine", "Boots it as it is", [])];
         if (media.Executables.Count != 0)
         {
-            choices.Add(new(StartKind.Executable, "An executable", "Boots it from the first drive, on a disk built for it", media.Executables));
+            choices.Add(kind == "spectrum"
+                ? new(StartKind.Executable, "A snapshot", "Goes on from the moment it was saved", media.Executables)
+                : new(StartKind.Executable, "An executable", "Boots it from the first drive, on a disk built for it", media.Executables));
         }
 
         if (media.Cartridges.Count != 0)
@@ -1385,6 +1411,7 @@ internal static class MachineCatalog
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
                 "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects",
+                "spectrum" => "Plugs it into the ZX Interface 2, in place of the Spectrum's own ROM",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };

@@ -16,6 +16,7 @@ using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.NorthStar;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 using System.Globalization;
@@ -303,6 +304,7 @@ internal static partial class MediaActions
     [
         nameof(CassetteImage), nameof(AltairTape), nameof(Apple1Tape), nameof(Trs80Model100Tape),
         nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape), nameof(Ti99Tape),
+        nameof(SpectrumTape)
     ];
 
     // Reads a kept disk's snapshot as the medium it was.
@@ -328,6 +330,7 @@ internal static partial class MediaActions
             (nameof(TpddDisk), TpddDisk.Tpdd1SnapshotKind or TpddDisk.Tpdd2SnapshotKind) => TpddDisk.Load(image),
             (nameof(AtariTape), AtariTape.SnapshotKind) => AtariTape.Load(image),
             (nameof(CassetteImage), CassetteImage.SnapshotKind) => new CassetteImage(image),
+            (nameof(SpectrumTape), SpectrumTape.SnapshotKind) => SpectrumTape.FromTzx(image),
             (nameof(AltairTape), AltairTape.SnapshotKind) => new AltairTape(image),
             (nameof(Apple1Tape), Apple1Tape.SnapshotKind) => Apple1Tape.FromSnapshot(image),
             (nameof(Ti99Tape), Ti99Tape.SnapshotKind) => Ti99Tape.FromSnapshot(image),
@@ -387,6 +390,7 @@ internal static partial class MediaActions
         AtariTapeCodec atariTape => new() { ["kind"] = "atariTape", ["format"] = atariTape.Format },
         CassetteCodec => new() { ["kind"] = "cassette" },
         AltairTapeCodec => new() { ["kind"] = "altairTape" },
+        SpectrumTapeCodec spectrum => new() { ["kind"] = "spectrumTape", ["format"] = spectrum.Format },
         Apple1TapeCodec => new() { ["kind"] = "apple1Tape" },
         Ti99TapeCodec => new() { ["kind"] = "ti99Tape" },
         Trs80Model100TapeCodec => new() { ["kind"] = "model100Tape" },
@@ -435,6 +439,7 @@ internal static partial class MediaActions
             "atariTape" => new AtariTapeCodec(format.Length == 0 ? "CAS" : format),
             "cassette" => new CassetteCodec(),
             "altairTape" => new AltairTapeCodec(),
+            "spectrumTape" => new SpectrumTapeCodec(format == SpectrumTapeCodec.Tap ? format : SpectrumTapeCodec.Tzx),
             "apple1Tape" => new Apple1TapeCodec(),
             "ti99Tape" => new Ti99TapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),

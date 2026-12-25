@@ -466,6 +466,23 @@ internal static class KeyMap
             [Key.Up] = 30,
             [Key.Down] = 31
         },
+
+        // The Spectrum's are SpectrumTyping's, whose keys without a character start at $80.
+        ["spectrum"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Delete] = 8,
+            [Key.Escape] = 3,
+            [Key.Home] = 27,
+            [Key.Tab] = 0x8B,
+            [Key.Insert] = 0x88,
+            [Key.End] = 0x81,
+            [Key.Right] = 28,
+            [Key.Left] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
     };
 
     /// <summary>

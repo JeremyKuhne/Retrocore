@@ -63,7 +63,7 @@ export interface Machine {
     basicImage?: string;
     /** The files that image can be, as extensions without the dot; bin unless it says. One of its disk formats is booted instead. */
     basicImageFormats?: string[];
-    /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
+    /** The executables it boots from a disk built for them (executable), such as the Atari's .xex, or a Spectrum's snapshots; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
     cartridgeFormats?: string[];
@@ -1050,6 +1050,29 @@ const msxSound: MachineChoice = {
     label: "Sound",
     values: [
         { label: "Speaker", detail: "The AY-3-8910's three tones and noise, and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The Spectrum's joystick interface and sound.
+const spectrumJoystick: MachineChoice = {
+    option: "joystickInterface",
+    label: "Joystick",
+    values: [
+        { label: "Kempston", detail: "One joystick, which most games take", value: "kempston" },
+        { label: "Sinclair", detail: "Two, on the ZX Interface 2, as the keys 6 to 0 and 1 to 5", value: "sinclair" },
+        { label: "Cursor", detail: "One, as the cursor keys and 0", value: "cursor" },
+        { label: "None", value: "none" }
+    ],
+    default: "kempston"
+};
+
+const spectrumSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The loudspeaker, as the ULA drives it", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -2713,6 +2736,33 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, msxSound]
     },
+    // The Spectrum: MAME's spectrum set, which the SDK can't build. Its tapes load at BASIC's prompt.
+    {
+        id: "spectrum",
+        label: "ZX Spectrum 48K",
+        detail: "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
+        configuration: { machine: "spectrum" },
+        diskFormats: [],
+        tapeFormats: ["tzx", "tap", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [spectrumJoystick, spectrumSound]
+    },
+    {
+        id: "spectrum16",
+        label: "ZX Spectrum 16K",
+        detail: "The first one's smaller model, with 16 KB",
+        configuration: { machine: "spectrum", model: "16k" },
+        diskFormats: [],
+        tapeFormats: ["tzx", "tap", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [spectrumJoystick, spectrumSound]
+    },
     // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
     {
         id: "ibmpc",
@@ -2780,6 +2830,7 @@ const models: Record<string, Record<string, string>> = {
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
+    spectrum: { "48k": "" },
     ibmpc: { "5150": "" },
     tandy1000: { "1000": "" },
     atarist: { st: "" },

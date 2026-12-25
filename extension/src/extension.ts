@@ -319,6 +319,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"
                                 : machine === "msx" ? (model === "NMS 8250" ? "Philips NMS 8250" : `Spectravideo ${model ?? "SVI-728"}`)
+                                : machine === "spectrum" ? model ?? "ZX Spectrum"
                                 : machine === "ibmpc" ? model ?? "IBM PC"
                                 : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
@@ -331,7 +332,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
-                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "apple2gs"
+                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "spectrum" || machine === "apple2gs"
                     || machine === "ibmpc" || machine === "tandy1000"
                     || machine === "atarist"
                     ? "coco" : "apple2";
@@ -383,7 +384,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void to.customRequest(request.command, request.args).then(undefined, showError);
                     }
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's, the Atari's, the TI-99/4A's, the MSX's or the Tandy 1000's joystick, from the numeric keypad, or the ColecoVision's first controller.
+                    // The 64's, the Atari's, the TI-99/4A's, the MSX's, the Spectrum's or the Tandy 1000's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }

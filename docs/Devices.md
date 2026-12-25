@@ -46,7 +46,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 
 | Machine | Device | Id | Notes |
 | --- | --- | --- | --- |
-| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair, IMSAI, MSX | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s, `.cas` or a `.wav` recording on the Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR and the IMSAI's MIO, `.cas` or a `.wav` recording on the MSX). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
+| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair, IMSAI, MSX, ZX Spectrum | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s, `.cas` or a `.wav` recording on the Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR and the IMSAI's MIO, `.cas` or a `.wav` recording on the MSX, `.tzx`, `.tap` or a `.wav` recording on the ZX Spectrum, whose tape starts when a program listens). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
 | Adam | Data Pack drives | `dataPack1`, `dataPack2` | Present with MAME's `adam_ddp` set, or with the SDK's build (`roms: sdk`, or no folder named and no whole set in the cache). Takes `.ddp` images (256 blocks of 1K), laid on the tape's two tracks as flux; the drive's 6801 firmware reads and records them. Supports insert, eject, a lock (the drive records nothing on a locked pack; the image doesn't keep it), and saving a changed pack to its image or as another `.ddp`, its changed blocks named. The drive moves the tape at 20 or 80 inches a second as its firmware selects; the host's tape speed setting applies while a pack moves. |
 | Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set, or with the SDK's build: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD, DMK or HFE, and reads [flux captures](DiskImages.md#flux-captures); reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD, DMK or HFE. EOS boots it at power-on. |
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, or with the SDK's build, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
@@ -102,7 +102,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Dragon 64, Tano Dragon 64, Dragon 200, Dragon 200-E | Serial port | `serial` | What the 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). It takes what the host **sends**, text or a file, while the program has DTR on ([Dragon.md](Dragon.md)). |
 
 Cartridges are ROM inputs, whose image is never written back. The CoCo's and Dragon's cartridge ports, the
-ColecoVision's and the MSX's slots and the Atari ST's port take a change of ROM while the machine runs, which mostly
+ColecoVision's, the MSX's and the ZX Spectrum's slots and the Atari ST's port take a change of ROM while the machine runs, which mostly
 asks for a reset ([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC-20's and C64's expansion ports, the
 8-bit Atari's slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported
 cartridge hardware it is refused, and cartridges with volatile RAM or other runtime state remain launch-only, except the
@@ -337,7 +337,7 @@ inserted manually; Retrocore does not delete a file another process may have rep
 
 Every tape drive but the Adam's Data Pack drives, which don't yet, makes a blank tape (`tape`), with nothing recorded on it.
 A recorder whose `record` with a `path` names a new tape (the TRS-80's, CoCo's, Apple-1's, Altair's, IMSAI's, Model 100's,
-BBC's, Atari's and MSX's) takes it as that `record`, with `new` set so the blank file is written only where none is, and
+BBC's, Atari's, MSX's and ZX Spectrum's) takes it as that `record`, with `new` set so the blank file is written only where none is, and
 records onto it at once. The Datasette (PET, VIC-20, C64) inserts it as a TAP to play, for its RECORD key to record
 onto in place; a WAV holds the pulses only to the nearest sample, so a blank is not made as one. Only the blanks whose
 `creation` is `record` need a running machine; an inserted blank, such as a Datasette TAP, can be made while off and
@@ -381,9 +381,9 @@ bytes are left out of the events, not the file. `watching` false stops them. Any
 or not it has an input.
 
 A recording to a file is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the
-Color Computer's, the Altair's, the IMSAI's and the MSX's) write the recording's file blank when `record` starts, so the
+Color Computer's, the Altair's, the IMSAI's, the MSX's and the ZX Spectrum's) write the recording's file blank when `record` starts, so the
 file is the tape's image: the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the
-TRS-80s and the MSX, CAS or WAV on the Color Computer as the path's extension says, TAP on the Altair and the IMSAI, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
+TRS-80s and the MSX, CAS or WAV on the Color Computer as the path's extension says, TAP on the Altair and the IMSAI, TZX or TAP on the ZX Spectrum, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
 file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
 since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
 answers `changed` first. Recording to an occupied destination asks whether to replace it with a new recording before

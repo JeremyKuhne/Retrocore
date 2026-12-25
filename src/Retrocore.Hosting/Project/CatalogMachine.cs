@@ -180,6 +180,8 @@ internal sealed record CatalogMachine(
         Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         Of("nms8250", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "nms8250", ram: 128, screen: (40, 24)),
+        Of("spectrum", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, ram: 48, screen: (32, 24)),
+        Of("spectrum16", "spectrum", "spectrum", ProjectCpu.Z80, 0x6000, model: "16k", ram: 16, screen: (32, 24)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
@@ -187,8 +189,8 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari ST and
-    ///  the MSX do when the launch asks for them, and the MSX's disk drives, the NMS 8250, the IBM PC and the Tandy 1000
-    ///  always.
+    ///  the MSX do when the launch asks for them, and the MSX's disk drives, the NMS 8250, the ZX Spectrum, the IBM PC and
+    ///  the Tandy 1000 always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
@@ -198,6 +200,7 @@ internal sealed record CatalogMachine(
         or DebugMachines.Dragon
         or DebugMachines.AtariSt
         or DebugMachines.Msx
+        or DebugMachines.Spectrum
         or DebugMachines.IbmPc
         or DebugMachines.Tandy1000;
 

@@ -76,8 +76,9 @@ export function runChoices(machine: Machine): RunChoice[] {
     if (machine.executableFormats !== undefined && machine.executableFormats.length !== 0) {
         choices.push({
             kind: "executable",
-            label: "An executable",
-            detail: "Boots it from the first drive, on a disk built for it",
+            ...machine.configuration.machine === "spectrum"
+                ? { label: "A snapshot", detail: "Goes on from the moment it was saved" }
+                : { label: "An executable", detail: "Boots it from the first drive, on a disk built for it" },
             extensions: machine.executableFormats
         });
     }
@@ -112,6 +113,9 @@ export function runChoices(machine: Machine): RunChoice[] {
                 break;
             case "msx":
                 detail = "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects";
+                break;
+            case "spectrum":
+                detail = "Plugs it into the ZX Interface 2, in place of the Spectrum's own ROM";
                 break;
             case "ti99-4a":
                 detail = "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB";

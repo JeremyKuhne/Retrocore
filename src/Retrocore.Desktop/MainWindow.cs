@@ -1530,6 +1530,12 @@ internal sealed class MainWindow : Window
                 Code("Select", 24, "SELECT");
                 Code("Cls", 12, "CLS, which clears the screen");
                 break;
+            case "spectrum":
+                Code("Break", 3, "BREAK, which stops a BASIC program");
+                Code("Edit", 27, "EDIT, which brings a line down to change");
+                Code("Extend Mode", 0x8B, "EXTEND MODE, for the words above and below the keys");
+                Code("Graphics", 0x88, "GRAPHICS, for the shapes on the digits, on and off");
+                break;
         }
 
         if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(host.KeyJoystickPorts)); }

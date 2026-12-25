@@ -50,7 +50,7 @@ internal sealed class MachineHost : DisposableBase
     private volatile bool _stopping;
 
     // Hardware properties cached atomically on build and hardware/restore changes so UI frames and pointer moves need no gate.
-    private volatile MachineHardwareCache _hardwareCache = new("Machine", Model: null, MouseSlot: 0, SteppingMouseButtons: 0, LightPen: false, ["off", "speaker"], []);
+    private volatile MachineHardwareCache _hardwareCache = new("Machine", Model: null, MouseSlot: 0, SteppingMouseButtons: 0, LightPen: false, KoalaPad: false, ["off", "speaker"], []);
 
     // The display the window shows, an index into the target's displays.
     private int _shown;
@@ -660,14 +660,23 @@ internal sealed class MachineHost : DisposableBase
     internal bool HasKeyJoystick => JoystickPorts != 0;
 
     /// <summary>
-    ///  Gets how many ports the keys can be a joystick in: a VIC-20 has one, and a BBC Micro Model A none.
+    ///  Gets how many ports the keys can be a joystick in.
     /// </summary>
-    internal int JoystickPorts => KeyMapName switch
+    internal int JoystickPorts => KeyJoystickPorts.Count;
+
+    /// <summary>
+    ///  Gets the ports the keys can be a joystick in, the one most games read first: the 64's and 128's second, which
+    ///  the keyboard does not share lines with, and the others' first. A VIC-20 has one, a BBC Micro Model A none, and
+    ///  a KoalaPad takes the first of any.
+    /// </summary>
+    internal IReadOnlyList<int> KeyJoystickPorts => KeyMapName switch
     {
-        "c64" or "c128" or "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => 2,
-        "vic20" => 1,
-        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => 2,
-        _ => 0
+        "vic20" => HasKoalaPad ? [] : [1],
+        "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
+        "c64" or "c128" => [2, 1],
+        "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => [1, 2],
+        "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
+        _ => []
     };
 
     /// <summary>
@@ -691,6 +700,36 @@ internal sealed class MachineHost : DisposableBase
 
             if (pressed is { } button) { args["pressed"] = button; }
             pen(args);
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a KoalaPad is connected, whose stylus the pointer over the picture is.
+    /// </summary>
+    internal bool HasKoalaPad => _hardwareCache.KoalaPad;
+
+    /// <summary>
+    ///  Touches the KoalaPad with its stylus, or lifts it, and presses or lets go of one of its buttons when given.
+    /// </summary>
+    /// <param name="place">How far across and down the pad it is, each 0 to 1, or null to lift it.</param>
+    /// <param name="left">The left button, or null to leave it.</param>
+    /// <param name="right">The right button, or null to leave it.</param>
+    internal void TouchPad((double Across, double Down)? place, bool? left = null, bool? right = null)
+    {
+        using (Gate())
+        {
+            if (!_target.Devices.Requests.TryGetValue(KoalaPad.RequestName, out Func<JsonObject, JsonObject>? pad))
+            {
+                return;
+            }
+
+            JsonObject args = place is { } at
+                ? new() { ["x"] = at.Across, ["y"] = at.Down }
+                : new() { ["lifted"] = true };
+
+            if (left is { } first) { args["left"] = first; }
+            if (right is { } second) { args["right"] = second; }
+            pad(args);
         }
     }
 
@@ -787,12 +826,14 @@ internal sealed class MachineHost : DisposableBase
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
     /// <summary>
-    ///  Gets whether the machine's mouse that moves by steps has a button.
+    ///  Gets whether the machine's mouse that moves by steps has a button, or the KoalaPad, whose two are the left and
+    ///  right.
     /// </summary>
     /// <param name="button">The button: 0 the left, 1 the middle and 2 the right.</param>
     /// <returns><see langword="true"/> if it does.</returns>
     internal bool HasMouseButton(int button) => button switch
     {
+        _ when HasKoalaPad => button is 0 or 2,
         0 => SteppingMouseButtons > 0,
         1 => SteppingMouseButtons > 2,
         2 => SteppingMouseButtons > 1,
@@ -1728,12 +1769,14 @@ internal sealed class MachineHost : DisposableBase
                 : ["off", "speaker"];
 
         bool lightPen = state["lightPen"] is JsonValue pen && pen.TryGetValue(out bool there) && there;
+        bool koalaPad = state["koalaPad"] is JsonValue pad && pad.TryGetValue(out bool connected) && connected;
         _hardwareCache = new(
             name,
             _target.MachineModel,
             mouseSlot,
             steppingButtons,
             lightPen,
+            koalaPad,
             soundModes,
             _target.MainDisplay.Monitors);
     }

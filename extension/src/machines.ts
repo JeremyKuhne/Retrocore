@@ -77,6 +77,26 @@ const appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
 
+// The KoalaPad, for the machines Koala and Radio Shack sold one for, in place of a joystick.
+const controllerType = (label: string, joysticks: string, pad: string, detail: string): MachineChoice => ({
+    option: "controllerType",
+    label,
+    values: [
+        { label: "Joysticks", detail: joysticks, value: "joystick" },
+        { label: pad, detail, value: "koalaPad" }
+    ],
+    default: "joystick"
+});
+
+const gamePort = controllerType("Game port", "Game controllers", "KoalaPad",
+    "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own");
+
+const controlPort = (joysticks: string, port: string): MachineChoice => controllerType("Controllers", joysticks, "KoalaPad",
+    `In ${port}: the pointer over the picture is the pad's stylus, and the left and right mouse buttons its own`);
+
+const touchPad = controllerType("Controllers", "A joystick in each port", "TRS-80 Touch Pad",
+    "Koala's KoalaPad, as the right joystick: the pointer over the picture is its stylus, and the mouse buttons press the joystick's");
+
 const sound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1196,7 +1216,8 @@ const atariChoices: MachineChoice[] = [
         values: [
             { label: "Joysticks", detail: "Game controllers, or the numeric keypad, are the joysticks", value: "joystick" },
             { label: "Paddles", detail: "Each game controller's two sticks are a port's pair of paddles", value: "paddles" },
-            { label: "Light pen", detail: "The pointer over the picture is the pen, in port 1", value: "lightPen" }
+            { label: "Light pen", detail: "The pointer over the picture is the pen, in port 1", value: "lightPen" },
+            { label: "KoalaPad", detail: "In port 1: the pointer over the picture is its stylus, and the left and right mouse buttons its own", value: "koalaPad" }
         ],
         default: "joystick"
     },
@@ -1268,7 +1289,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
-        choices: [sound]
+        choices: [gamePort, sound]
     },
     {
         id: "apple2-iie",
@@ -1280,7 +1301,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
-        choices: [sound]
+        choices: [gamePort, sound]
     },
     {
         id: "apple2-iiplus",
@@ -1292,7 +1313,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
-        choices: [slot0("languageCard"), ram, sound]
+        choices: [slot0("languageCard"), ram, gamePort, sound]
     },
     {
         id: "apple2-ii",
@@ -1334,6 +1355,7 @@ export const machines: readonly Machine[] = [
                 ],
                 default: false
             },
+            gamePort,
             sound
         ]
     },
@@ -1574,7 +1596,7 @@ export const machines: readonly Machine[] = [
             },
             cocoCpu,
             cocoDisk,
-            ...serialPrinting, cocoSound
+            ...serialPrinting, touchPad, cocoSound
         ]
     },
     {
@@ -1599,7 +1621,7 @@ export const machines: readonly Machine[] = [
             },
             cocoCpu,
             cocoDisk,
-            ...serialPrinting, cocoSound
+            ...serialPrinting, touchPad, cocoSound
         ]
     },
     {
@@ -1618,7 +1640,7 @@ export const machines: readonly Machine[] = [
             coco3Gime,
             cocoCpu,
             cocoDisk,
-            ...serialPrinting, cocoSound
+            ...serialPrinting, touchPad, cocoSound
         ]
     },
     // The Micro-SEP 1600's BASIC has Spanish words, which the editor's Color BASIC does not know.
@@ -1832,7 +1854,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
-        choices: [vic20Video, vic20Ram, ...serialBusPrinting, vic20Sound]
+        choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort("A joystick", "the control port"), vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
@@ -1847,7 +1869,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, ...serialBusPrinting, c64Sound]
+        choices: [c64Video, c64Sid, ...serialBusPrinting, controlPort("Game controllers, or the numeric keypad", "port 1"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -1861,7 +1883,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, c128Sound]
+        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, controlPort("A joystick in each port", "port 1"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.
@@ -2286,7 +2308,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(256), ...iigsPrinting, iigsSound]
+        choices: [iigsRam(256), ...iigsPrinting, gamePort, iigsSound]
     },
     {
         id: "apple2gs-rom03",
@@ -2298,7 +2320,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(1152), ...iigsPrinting, iigsSound]
+        choices: [iigsRam(1152), ...iigsPrinting, gamePort, iigsSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.

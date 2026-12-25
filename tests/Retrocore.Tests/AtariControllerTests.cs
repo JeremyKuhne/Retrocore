@@ -210,7 +210,7 @@ public sealed class AtariControllerTests
         joysticks.Machine.Bus.Pia.PortAInput.Should().Be(0xFF);
 
         Action wrong = () => Launch(("controllerType", "mouse")).Dispose();
-        wrong.Should().Throw<ArgumentException>().WithMessage("controllerType must be joystick, paddles or lightPen.");
+        wrong.Should().Throw<ArgumentException>().WithMessage("controllerType must be joystick, paddles, lightPen or koalaPad.");
     }
 
     /// <summary>

@@ -88,7 +88,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, MyDOS, OS-9, Acorn ADFS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, MyDOS, OS-9, Acorn ADFS, Atari ST, Macintosh HFS, Lisa or TI-99/4A hard disk volume |
 
 [Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
@@ -121,6 +121,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST | ST, MSA, DMK, IMD, HFE; a hard disk's blocks |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks |
+| Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -173,6 +174,11 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   one gets the attributes that let it run. A locked file is one that its owner may not write. The file that the disk
   starts from, `OS9Boot`, is replaced only where it goes in one piece, and the disk's first sector then says where. A
   new or replaced file has the computer's date and time.
+- On a Lisa's disk a name is up to 32 of the Lisa's characters, but no hyphen, which parts the names of a path there.
+  Small and capital letters are the same but stay as they are given. There are no types but the end of the name, such
+  as `.TEXT` or `.OBJ`, and no addresses. A locked file is one with the Workshop's safety switch on. A new or replaced
+  file has the computer's date and time. The catalogs that `mkdir` makes are for the systems from release 3.0 on, which
+  brought catalogs in catalogs.
 - On a Commodore disk a name is up to 16 of the characters from a space to `_`, but none of `, : * ? = "`, and no `@` at
   its start. A shifted character, as many names have, shows as the one here with its code, and can be typed so. `--type`
   is `PRG`, `SEQ` or `USR`. Without it a new file has the type of its extension, which is then not part of its name, as
@@ -468,12 +474,15 @@ format. `media new` alone lists the kinds:
 | `alto` | Xerox Alto, Diablo 31 or 44 | DSK, DSK44 | | |
 | `alto-trident` | Xerox Alto, Trident T-80 or T-300 | DSK80, DSK300 | | |
 | `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42, MOOF | 27 characters | |
+| `lisa` | Lisa Office System and Workshop, 400K | DC42, IMAGE | 32 characters | |
+| `lisa-hd` | The same on a ProFile, 4,864K to 65,536K | IMAGE, DC42 | 32 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD, HFE | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K, and WOZ, of 400K and 800K. For an Atari ST's hard disk it is
-  the whole disk, 20,480 unless it is given, and for a TI-99/4A's 19,680, or whole cylinders of 32K that hold as much.
+  the whole disk, 20,480 unless it is given, for a Lisa's ProFile 4,864, and for a TI-99/4A's 19,680, or whole cylinders
+  of 32K that hold as much.
 - An Atari ST's hard disk has the fewest partitions that are each under 16 MB, up to four, and four larger ones past
   64 MB, which take version 3 or later of Atari's driver. TOS sees them once [the driver runs](AtariST.md#hard-disks).
 - A new T-300 pack has its two large file systems, of 383 cylinders each. The last 49 cylinders are left for the Alto's
@@ -486,8 +495,8 @@ format. `media new` alone lists the kinds:
   the system's own `BACKUP`, OS-9's with its `COBBLER` or `OS9GEN`, Disk BASIC is in the Color Computer's ROM, DragonDOS
   in the Dragon's controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a
   TI-99/4A's disk controller have their own, and an Alto's operating system is installed for its own pack, so another
-  that starts is a copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk or
-  A2R, is refused.
+  that starts is a copy of the pack. A Lisa's system is put on a disk by its own installer. A disk with a damaged
+  sector, or in a format that is only read, such as Teledisk or A2R, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -839,8 +848,8 @@ left from a longer version or read by the program itself: a change leaves them o
 ### The disk map
 
 **Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
-track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam or Macintosh one. The selected file's sectors have a colour
-of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
+track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa one. The selected file's sectors have a
+colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
 outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
 more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
 sector and what has it, and beside it are its bytes.
@@ -874,8 +883,8 @@ change to undo and is not saved until you save it. There are three:
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
 - **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, DragonDOS, OS-9, Acorn ADFS,
-  Portable Disk Drive and Macintosh disks and the TRS-80's systems, so that no new file is written over them. MFS has
-  where a file goes on in the same table, so there this is only for a file's last block: one that is lost before that
+  Portable Disk Drive, Macintosh and Lisa disks and the TRS-80's systems, so that no new file is written over them. MFS
+  has where a file goes on in the same table, so there this is only for a file's last block: one that is lost before that
   doesn't read.
 - **Mark what no file has as free**, on those, RS-DOS and DragonDOS. It is not offered while anything else is wrong, or
   while a DOS, ProDOS, SOS, Commodore, Atari, Portable Disk Drive or Macintosh file's sectors are not just as many as
@@ -928,13 +937,16 @@ What deleting leaves differs, so this works on:
   `Deleted 37`, by its number, with a doubt that says so.
   This is all that an MFS disk keeps, and a raw image of one has nothing to go by.
 
+- **Lisa disks**, by the tags of the blocks, whoever deleted the file. The file comes back with its name, to the catalog
+  it was in, or to the main one when that is gone.
+
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
 list of a deleted file's granules, TRSDOS 1.3 and the Model II's clear its whole entry, and Apple Pascal, Acorn's DFS
-and ADFS and the Portable Disk Drive close up their directories. An empty file is not listed. A file can also have a
-doubt, which is shown with it: another deleted file had some of the same sectors, so one was written over the other; a
-CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a file's list of
-blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS
-does not. Look at such a file before you rely on it.
+and ADFS and the Portable Disk Drive close up their directories. An empty file is listed only on a Lisa's disk. A file
+can also have a doubt, which is shown with it: another deleted file had some of the same sectors, so one was written
+over the other; a CP/M file may have gone on past what is left, or its entries may be from two files with its name; or a
+file's list of blocks on a large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted
+file's list and SOS does not. Look at such a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -999,6 +1011,7 @@ only first   NOTES  T, 600 bytes.
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K and 800K disks, which are only read |
+| Lisa Office System and Workshop, with catalogs, in version 17 of the file system | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks or DiskCopy image |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
@@ -1036,6 +1049,13 @@ SpartaDOS do not read. Lines of text that a disk has among its files list as fil
 An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
 CP/M disks do not read. The blocks of a 320K disk are taken to go through the first side and then the second, as its
 image does. No disk that a 320K drive wrote was found to check that with.
+
+A Lisa's files are read by the tags of the blocks, 12 bytes on a floppy and 20 on a ProFile, so an image without them
+shows none. Retrocore reads version 17 of the file system, which all of Apple's Office System, Workshop and application
+disks of 1984 that were found have; `info` names another. Documents list under the names that the Workshop shows, such
+as `{D3}Obj`, and not under those on the Desktop. A file's label, where programs keep a few bytes about it, stays on the
+disk but is not copied off it. The Workshop's own listing shows garbage beside a file dated 2000 or later, as its date
+is too long there; the file is unharmed. MacWorks and Xenix disks are not in this file system.
 
 The TI-99/4A's disks are those of TI's own controller, with nine sectors of single density on a track, and the later
 controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors do not read. The files of a disk with
@@ -1129,6 +1149,7 @@ systems:
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
+| Lisa | The Workshop Editor's pages, in a `.TEXT` file | Text |
 | Macintosh | Its own characters, in a `TEXT` file of TeachText's | Text |
 | Model 100 tape, Portable Disk Drive | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
 

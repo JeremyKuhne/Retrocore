@@ -16,12 +16,13 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest blank disk made is of 256 MB, and a 2MG image has a header too. A larger image isn't opened.
-    private const long Longest = (256 * 1024 * 1024) + 64;
+    // The largest images made are an Alto's T-300 pack, of 276 MB, and blank disks of 256 MB. A larger image isn't opened.
+    private const long Longest = 288 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
+        ".dsk80", ".dsk300",
         ".2mg", ".a2r", ".adf", ".adl", ".atr", ".atx", ".cas", ".chd", ".d13", ".d64", ".d67", ".d71", ".d80", ".d81", ".d82", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
         ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".ipf", ".jv1", ".jv3", ".jvc", ".moof", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
         ".tap", ".td0", ".uef", ".vdk", ".wav", ".woz", ".xfd"
@@ -163,7 +164,7 @@ internal sealed class MediaImage
         if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
         if (file.Length > Longest)
         {
-            throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
+            throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
         return Of(KryoFluxImage.ReadFile(path));

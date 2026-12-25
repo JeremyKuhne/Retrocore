@@ -20,8 +20,10 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
 ///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
-///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
-///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
+///   directory in both sector orders. An Acorn image needs it: <c>.dsd</c> says that it has two sides, which nothing in
+///   it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size. A Lisa's
+///   ProFile, whose files are not read here, is known by <see cref="ProFileImage.IsRaw"/>, which can need its
+///   <c>.image</c>.
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
@@ -31,6 +33,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class MediaRecognizer
 {
+    /// <summary>
+    ///  The format of a Lisa's hard disk, a ProFile, of raw blocks: each one's 20 tag bytes and then its data.
+    /// </summary>
+    internal const string ProFile = "ProFile";
+
+    /// <summary>
+    ///  The format of a ProFile in a DiskCopy 4.2 image, as LisaEm writes it.
+    /// </summary>
+    internal const string ProFileDiskCopy = "ProFile in DiskCopy 4.2";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
@@ -87,8 +99,9 @@ public static class MediaRecognizer
 
         if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
 
-        // Only an Alto pack has its size and a directory's label on its second sector.
+        // Only an Alto pack has its size and a directory's label on a file system's page 1.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
+        if (AltoVolume.ReadTrident(image) is [{ } first, ..] tridents) { readings.Add(new(first.Pack, tridents, [])); }
 
         foreach ((string format, CommodoreLayout layout, bool hasCodes) in s_commodore)
         {
@@ -139,6 +152,9 @@ public static class MediaRecognizer
         }
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
+
+        // A Lisa's hard disk has no file system that is read here.
+        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
 
         if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
 
@@ -205,6 +221,8 @@ public static class MediaRecognizer
             if (MacDisk(data, "2MG", Replace) is { } blocks) { return [blocks]; }
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
+
+        if (ProFileImage.IsDiskCopy(image)) { return [new(ProFileDiskCopy, [], [])]; }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {

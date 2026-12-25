@@ -52,6 +52,10 @@ internal static class RawDisks
                 return Blocks(format, ChdImage.Read(image), save: null);
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
+            case MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy:
+                // The Lisa moves a block's tags and data as one, the tags first.
+                byte[] blocks = ProFileImage.ToRawImage(ProFileImage.Load(image));
+                return Blocks(format, blocks, changed => ProFileImage.Replace(image, ProFileImage.LoadRaw(changed)), ProFileImage.RawBlockSize);
             case "D64":
                 return D64Format.IsD64(image) ? Commodore(format, image, GcrDiskLayout.Dos2) : throw Size(format);
             case "D71":
@@ -110,7 +114,9 @@ internal static class RawDisks
             case "Kaypro sectors":
                 return Floppy(format, image, () => KayproFormat.Read(image), disk => KayproFormat.Encode(disk).Bytes);
             case "Diablo 31" or "Diablo 44":
-                return Alto(format, image);
+                return Alto(format, image, bytes => new DiabloPages(bytes));
+            case "Trident T-80" or "Trident T-300":
+                return Alto(format, image, TridentPages.Whole);
             case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk:
                 return Blocks(format, image, changed => changed);
             case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
@@ -153,11 +159,8 @@ internal static class RawDisks
         if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
         if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
-        if (AltoPages.IsPack(length))
-        {
-            return new AltoPages(image).Count > AltoPages.Model31Cylinders * AltoPages.CylinderPages ? "Diablo 44" : "Diablo 31";
-        }
-
+        if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
+        if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }
         if (kind != "XFD" && Ibm3740Format.IsImage(length)) { return MediaRecognizer.Ibm3740Sectors; }
         if (length == AdamDiskFormat.SingleSidedLength) { return "ADAM"; }
@@ -404,26 +407,26 @@ internal static class RawDisks
     }
 
     // A pack's pages have their data, with the bytes of each word as the Alto counts them.
-    private static RawDisk Alto(string format, byte[] image)
+    private static RawDisk Alto(string format, byte[] image, Func<byte[], AltoPages> read)
     {
-        AltoPages pages = new(image);
+        AltoPages pages = read(image);
         return new(
             format,
             "page",
-            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, AltoPages.PageBytes))],
+            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, pages.PageBytes))],
             Read,
             Write);
 
         byte[] Read(int page)
         {
-            byte[] data = new byte[AltoPages.PageBytes];
+            byte[] data = new byte[pages.PageBytes];
             pages.Read(page, data);
             return data;
         }
 
         byte[] Write(int page, byte[] contents)
         {
-            AltoPages changed = new([.. image]);
+            AltoPages changed = read([.. image]);
             changed.Write(page, contents);
             return changed.Image;
         }

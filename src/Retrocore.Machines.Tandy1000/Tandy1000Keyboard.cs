@@ -128,6 +128,11 @@ public sealed class Tandy1000Keyboard
     }
 
     /// <summary>
+    ///  Gets whether a key code is waiting to be sent or repeated.
+    /// </summary>
+    internal bool IsActive => _repeat.HasValue || _codes.Count != 0;
+
+    /// <summary>
     ///  Runs some dots of the 14.31818 MHz clock.
     /// </summary>
     /// <param name="dots">The dots.</param>

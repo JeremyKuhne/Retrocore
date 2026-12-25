@@ -519,8 +519,8 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Video.Advance(dots);
         Sound.Advance(dots);
         Joysticks.Advance(dots);
-        Typing.Advance(dots);
-        Keyboard.Advance(dots);
+        if (Typing.IsActive) { Typing.Advance(dots); }
+        if (Keyboard.IsActive) { Keyboard.Advance(dots); }
         Floppy.Controller.Advance(dots);
         AdvancePrinter(dots);
         AdvanceDma(dots);

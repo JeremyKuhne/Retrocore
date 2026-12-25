@@ -83,9 +83,9 @@ public sealed partial class PcBus
 
         ClockDma();
         if (++_timerPhase == PcTiming.ClocksPerTimerClock) { ClockTimer(); }
-        Keyboard.Clock();
+        if (Keyboard.IsActive) { Keyboard.Clock(); }
         Interrupts.SetRequest(1, Keyboard.Interrupt);
-        Typing.Clock();
+        if (Typing.Pending != 0) { Typing.Clock(); }
         Speaker.Clock();
         Cassette.Clock(Timer.Output(2));
         int requests = 0;

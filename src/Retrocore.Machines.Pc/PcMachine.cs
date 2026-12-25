@@ -155,7 +155,8 @@ public sealed class PcMachine
     /// </summary>
     public void StepCycle()
     {
-        Processor.Signals = Bus.Signals;
+        I8086Signals signals = Bus.Signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         Bus.Clock(
             Processor.BusState,

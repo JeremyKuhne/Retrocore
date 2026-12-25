@@ -31,7 +31,7 @@ public enum ProcessorExecutionStatus : byte
     /// <summary>
     ///  Stopped until reset: the 6502's STP (65C02 and later), or an NMOS 6502's JAM (also <c>KIL</c>,
     ///  <c>HLT</c>), which the 6502 core's <c>IsJammed</c> tells apart, or the 68000 halted by a double bus fault.
-    ///  The Z80, 8080 and 6809 never stop.
+    ///  The 80286's shutdown is here too, though a nonmaskable interrupt can also end it. The Z80, 8080 and 6809 never stop.
     /// </summary>
     Stopped
 }

@@ -6,7 +6,7 @@ using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
-// Instructions of a set whose opcodes are 8- or 16-bit words given as bit patterns, as the 68000's are: operands go
+// Instructions of a set whose opcodes are words of 8 to 24 bits given as bit patterns, as the 68000's are: operands go
 // into the opcode word's bits and into extension words the set's codec parses and encodes.
 internal static partial class AssemblyCompiler
 {
@@ -367,9 +367,9 @@ internal static partial class AssemblyCompiler
             }
         }
 
-        // Another pattern that fixes more of these bits would read the word back as a different instruction, and a longer
-        // one could take a shorter opcode with the operand after it. It is harmless where the name is the same, as with
-        // the 8086's AAM, whose usual base has an opcode of its own.
+        // Another pattern that fixes more of these bits would read the word back as a different instruction, and a
+        // longer one could take a shorter opcode with the operand after it. It is harmless where the name is the same,
+        // as with the 8086's AAM, whose usual base has an opcode of its own.
         uint readBack = word;
         for (int index = opcode.OpcodeLength; index < Math.Min(codes.OpcodeWordSize, destination.Length); index++)
         {

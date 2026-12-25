@@ -8,14 +8,14 @@
 # The 80286 runs the 8086's instructions, and I8086Isa.txt has their description. What that file says of patterns,
 # operands, native syntax and prefixes is so here too. What differs:
 #
-# - The 8086's unused opcodes 60 to 6F, C0, C1, C8 and C9 have instructions, and 0F, its POP CS, begins an opcode of two
-#   bytes. After 0F 00 and 0F 01 the reg field of a third selects the instruction.
-# - Addresses have 24 bits. A jump or call within the segment names its target's address, which is right in both modes. The
-#   address of a far one is right in real mode only: in protected mode the first word selects a descriptor.
+# - The 8086's unused opcodes 60 to 63, 68 to 6F, C0, C1, C8 and C9 have instructions, and 0F, its POP CS, begins an
+#   opcode of two bytes. After 0F 00 and 0F 01 the reg field of a third selects the instruction.
+# - Addresses have 24 bits. A jump or call within the segment names its target's address, which is right in both modes.
+#   The address of a far one is right in real mode only: in protected mode the first word selects a descriptor.
 # - MOV can't load CS.
 #
-# The opcodes that the manual doesn't list and the processor runs all the same are at the end, as undocumented. The others
-# take interrupt 6, and don't decode.
+# The opcodes that the manual doesn't list and the processor runs all the same are at the end, as undocumented. F1, which
+# does nothing, is left out. The others take interrupt 6, and don't decode.
 
 [isa]
 endian little

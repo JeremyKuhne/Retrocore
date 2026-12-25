@@ -1012,13 +1012,13 @@ The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24
 names:
 
 - Shifts and rotates take a count as well as `1` and `CL`, as `SHL AX,4`.
-- `PUSH` takes an immediate. `PUSHA` and `POPA` move every word register, and `ENTER bytes,level` and `LEAVE` make and
+- `PUSH` takes an immediate. `PUSHA` pushes every general word register, `POPA` pops them, except `SP`, and `ENTER bytes,level` and `LEAVE` make and
   drop a stack frame.
 - `IMUL AX,[Width],10` multiplies by an immediate. Where the register is multiplied itself, both are written, as
   `IMUL AX,AX,10`.
 - `PUSH` and `IMUL` use the short form, which extends a byte's sign, for a number from -128 to 127, as `ADD` does.
 - `INSB`, `INSW`, `OUTSB` and `OUTSW` are the string instructions for ports, and `BOUND BX,[Limits]` checks an index.
-- Protected mode has `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LLDT`, `SLDT`, `LTR`, `STR`, `LMSW`, `SMSW`, `CLTS`, `LAR`, `LSL`,
+- Protected mode, and going to it, has `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LLDT`, `SLDT`, `LTR`, `STR`, `LMSW`, `SMSW`, `CLTS`, `LAR`, `LSL`,
   `VERR`, `VERW` and `ARPL`.
 - In protected mode a far address is a selector and an offset. The assembler writes both words as they are, so the
   offset is a plain number or a label whose segment's base is subtracted.
@@ -1036,7 +1036,12 @@ Start:  cli
 Inside: push $10
         pop ds
         hlt
-Table:  .word $0017, 0, 0
+
+; The table of descriptors: none, code and data, each 64K at address 0
+Table:  .word $0017, First, 0
+First:  .word 0, 0, 0, 0
+        .word $FFFF, 0, $9A00, 0
+        .word $FFFF, 0, $9200, 0
 ```
 
 ## Macros

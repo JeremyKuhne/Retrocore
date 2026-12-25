@@ -97,7 +97,7 @@ public sealed partial class I80286Processor<TBus> : ICpuDebugView
     ///  <para>
     ///   Only the register changes, as when setting <see cref="Registers"/>: another CS or IP empties the instruction
     ///   queue and fetches from there, and an interrupt that is pending stays so. A segment register can't be given
-    ///   another selector in protected mode, since its descriptor would be wrong. <c>MSW</c> changes as <c>LMSW</c>
+    ///   another selector in protected mode, since its descriptor would be wrong: that throws, as between boundaries. <c>MSW</c> changes as <c>LMSW</c>
     ///   changes it, so only a reset leaves protected mode.
     ///  </para>
     /// </remarks>

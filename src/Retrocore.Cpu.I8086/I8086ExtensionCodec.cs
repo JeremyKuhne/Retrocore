@@ -8,8 +8,8 @@ using static Retrocore.Cpu.I8086.I8086OperandClass;
 namespace Retrocore.Cpu.I8086;
 
 /// <summary>
-///  Reads the operands of the 8086 and the 80286: registers, the r/m operand and its displacement, immediates, jump targets and far
-///  pointers (The 8086 Family User's Manual, October 1979, Tables 4-8 to 4-12).
+///  Reads the operands of the 8086 and the 80286: registers, the r/m operand and its displacement, immediates, jump
+///  targets and far pointers (The 8086 Family User's Manual, October 1979, Tables 4-8 to 4-12).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,10 +19,10 @@ namespace Retrocore.Cpu.I8086;
 ///   <see cref="I8086OperandClass"/> lists them.
 ///  </para>
 ///  <para>
-///   The set's addresses are the ones on the bus, of 20 bits, or of 24 for the 80286. A jump within the segment adds its displacement to the address
-///   after it, so its target is right unless IP wraps around the segment's 64K, where the processor stays in the
-///   segment and the target shown is 64K away. A far target is its segment's paragraph and its offset, which isn't so in
-///   the 80286's protected mode, where the first word selects a descriptor.
+///   The set's addresses are the ones on the bus, of 20 bits, or of 24 for the 80286. A jump within the segment adds
+///   its displacement to the address after it, so its target is right unless IP wraps around the segment's 64K, where
+///   the processor stays in the segment and the target shown is 64K away. A far target is its segment's paragraph and
+///   its offset, which isn't so in the 80286's protected mode, where the first word selects a descriptor.
 ///  </para>
 /// </remarks>
 public sealed partial class I8086ExtensionCodec : ExtensionWordCodec

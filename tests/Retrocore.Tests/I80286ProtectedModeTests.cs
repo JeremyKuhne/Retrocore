@@ -1060,7 +1060,7 @@ public class I80286ProtectedModeTests
 
     /// <summary>
     ///  The clocks add up to those of the manual's appendix B, where a transfer takes one more for each byte of the
-    ///  instruction it goes to, here a NOP.
+    ///  instruction it goes to: one, since that is a NOP.
     /// </summary>
     /// <param name="name">The case.</param>
     /// <param name="clocks">The manual's clocks.</param>

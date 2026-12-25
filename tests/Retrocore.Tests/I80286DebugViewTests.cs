@@ -72,8 +72,8 @@ public class I80286DebugViewTests
     }
 
     /// <summary>
-    ///  The program counter and the stack are the addresses on the bus, which go past 1M in real mode, and a new CS or IP is where the
-    ///  processor goes on.
+    ///  The program counter and the stack are the addresses on the bus, which go past 1M in real mode, and a new CS or IP
+    ///  is where the processor goes on.
     /// </summary>
     [TestMethod]
     public void AddressesComeFromTheSegments()
@@ -139,6 +139,11 @@ public class I80286DebugViewTests
         view.TryGetRegister("MSW", out uint status).Should().BeTrue();
         status.Should().Be(9u);
         machine.Cpu.IsProtected.Should().BeTrue();
+
+        // From real mode MSW turns protected mode on, as LMSW does.
+        I80286Processor<I80286TestBus> real = Create(0x90);
+        ((ICpuDebugView)real).TrySetRegister("MSW", 1).Should().BeTrue();
+        real.IsProtected.Should().BeTrue();
     }
 
     /// <summary>
@@ -147,7 +152,7 @@ public class I80286DebugViewTests
     [TestMethod]
     public void ShutdownStops()
     {
-        // LIDT [$0100], of a table with no vectors / INT3
+        // LIDT [$0100], which loads a limit of 0, too short for any vector / INT3
         I80286Processor<I80286TestBus> cpu = Create(0x0F, 0x01, 0x1E, 0x00, 0x01, 0xCC);
         ICpuDebugView view = cpu;
         for (int clock = 0; clock < 500 && !cpu.IsShutDown; clock++) { cpu.StepCycle(); }

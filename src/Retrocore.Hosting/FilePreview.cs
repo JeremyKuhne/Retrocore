@@ -297,7 +297,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsTi99(string fileSystem) => fileSystem is "TI-99/4A disk" or "TI-99/4A hard disk";
+    internal static bool IsTi99(string fileSystem) => fileSystem is "TI-99/4A disk" or "TI-99/4A hard disk" or "TI-99/4A tape";
 
     /// <summary>
     ///  Tells whether a file system is a Macintosh's.
@@ -462,6 +462,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
         _ when IsDragonDos(fileSystem) && file.Type is "BASIC" or "machine" => false,
+        "OS-9" when file.Type == "module" => false,
         _ when IsTi99(fileSystem) && !file.Type.StartsWith("DIS/", StringComparison.Ordinal) => false,
         _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
         _ when IsMacintosh(fileSystem) && file.Type.StartsWith("TEXT", StringComparison.Ordinal) => true,

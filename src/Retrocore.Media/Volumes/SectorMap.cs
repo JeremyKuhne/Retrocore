@@ -15,7 +15,7 @@ namespace Retrocore.Media.Volumes;
 ///  How many there are on a track, the most when not all have as many, or in a row when it has no tracks.
 /// </param>
 /// <param name="First">The first one's number, on its track or of all of them.</param>
-/// <param name="Size">The bytes in each.</param>
+/// <param name="Size">The bytes in each, the most when they are not all alike.</param>
 /// <param name="Sectors">What has each of them.</param>
 public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int First, int Size, IReadOnlyList<SectorUse> Sectors)
 {

@@ -87,7 +87,7 @@ public class Model100TapeVolumeTests
         Names(volume).Should().Equal("FIRST.BA", "BEEP.CO");
         volume.Read("FIRST.BA").Should().Equal(Program("10 PRINT 6*7\n"));
         volume = Open(volume.Delete("FIRST.BA"));
-        ((Action)(() => volume.Delete("BEEP.CO"))).Should().Throw<IOException>();
+        Open(volume.Delete("BEEP.CO")).List().Should().BeEmpty();
     }
 
     /// <summary>

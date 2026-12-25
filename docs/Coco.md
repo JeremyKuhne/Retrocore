@@ -282,10 +282,10 @@ it loads the boot from track 34. Either processor runs them. OS-9 reads the keyb
 disk transfers mask, so keys typed during one are lost; wait for the prompt.
 
 OS-9 disks may have 40 or 80 tracks and two sides, and their images usually have no header. Some archives name them
-`.os9`; rename one to `.dsk` for a file picker to offer it. The disk's first sector, the identification sector the *OS-9
-Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track
-(`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
-saves back without a header.
+`.os9`; rename one to `.dsk` for a drive's file picker to offer it. The disk's first sector, the identification sector
+the *OS-9 Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per
+track (`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
+saves back without a header. The [media commands and window](DiskImages.md) make OS-9 disks and change their files.
 
 [`CocoOs9Tests`](../tests/Retrocore.Tests/CocoOs9Tests.cs) boots Level One 2.00.00, Level Two 2.00.01 and
 Multi-Vue's disk, and lists, writes, formats and opens a window; it needs the disks. The screens of Level One's
@@ -384,6 +384,12 @@ Tandy's addresses, apart from their messages and a few patches. Their BASIC debu
 What two-color graphics show on a PAL-M set is not known, so `artifacts` is `none` by default on the Brazilian machines;
 `blue-red` or `red-blue` gives them NTSC's. The Color 64's manual does not name its standard, which is taken to be PAL-M.
 
+**The CD-6809's Disk BASIC** is ADOS as A. J. Flexser made it in 1984, from Disk BASIC 1.0, with Codimex's messages. Its
+disks have 40 tracks, so 78 granules, `VERIFY` starts on, every drive steps at the slowest rate and the printer runs at 9600
+baud. Random files still stop at 612 sectors, a 35-track disk's. In direct mode a slash edits the last line again, the down
+arrow held with a letter types a command, which `Ados.asm` lists as they are not the ones in SpectroSystems' manual, and a
+file's name may be in small letters.
+
 **The Micro-SEP 1600's Spanish BASIC** is a third ROM, at `$F000-$FEFF`, whose place a cartridge's ROM does not get. Extended
 BASIC's start-up jumps to it, and it puts Spanish words in place of BASIC's for the same tokens (`DESDE` for `FOR`, `IMPRIM`
 for `PRINT`, `CORRER` for `RUN`), adds `MIENTRAS`, `REPETIR`, `MFIN`, `HASTA`, `HACER`, `REL`, `CJUNTAR`, `EVAL` and
@@ -398,16 +404,16 @@ character under it. On a graphics page, printing `CHR$(27)` draws the text after
 They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets, with `cp450_fdc` and `cd6809_fdc` for
 the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
 the folder itself or one of its name. Without them the SDK's sources build their BASIC, by the launch's
-`roms` as for the Color Computers. They build the CP 450's Disk BASIC too. Codimex's has no source: without its dump Tandy's
-runs in its place. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
+`roms` as for the Color Computers, and the CP 450's and Codimex's Disk BASIC. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
 
 ## ROMs
 
 Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM. So are the
-clones', but for Codimex's Disk BASIC: they are
+clones': they are
 [conditions](../src/Retrocore.Machines.Coco/Roms/CloneEquates.asm) in the same sources, and
 [`SpanishBasic.asm`](../src/Retrocore.Machines.Coco/Roms/SpanishBasic.asm) for the Micro-SEP 1600's third ROM and
-[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) for what the CP 450 adds. The
+[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) and [`Ados.asm`](../src/Retrocore.Machines.Coco/Roms/Ados.asm)
+for what the CP 450's and the CD-6809's Disk BASIC add. The
 versions are Color BASIC 1.0 to 1.3,
 Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
 4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),

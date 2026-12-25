@@ -437,7 +437,14 @@ public sealed class Apple1MachineTests
     private static string[] Screen(Apple1Machine machine) =>
         [.. Enumerable.Range(0, Apple1Terminal.Rows).Select(row => machine.Terminal.Line(row).TrimEnd())];
 
-    private static byte[] Bytes(Apple1Machine machine, ushort address, int count) =>
+    /// <summary>
+    ///  Reads memory.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="address">The first address.</param>
+    /// <param name="count">How many bytes.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] Bytes(Apple1Machine machine, ushort address, int count) =>
         [.. Enumerable.Range(address, count).Select(at => machine.Bus.Peek((ushort)at))];
 
     private static bool Lit(byte[] pixels, int width, int x, int y) => pixels[((y * width) + x) * 4] > 0x80;

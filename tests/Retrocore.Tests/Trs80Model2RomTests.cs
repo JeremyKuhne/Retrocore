@@ -7,6 +7,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -296,6 +297,136 @@ public class Trs80Model2RomTests
 
         return new(new Trs80Model2Configuration { RamKilobytes = ramKilobytes }, new Trs80Model2Roms(boot, characters));
     }
+
+    /// <summary>
+    ///  TRSDOS formats a disk as Retrocore makes one: the directory, its copy and the empty tracks are the same bytes.
+    /// </summary>
+    /// <param name="image">The system's image.</param>
+    /// <param name="kind">The kind of new disk that is the same.</param>
+    [TestMethod]
+    [DataRow("M2TRSDOS12.imd", "trsdos-model2-12")]
+    [DataRow("M2TRSDOS20A.imd", "trsdos-model2")]
+    public void FormatMakesTheSameDisk(string image, string kind)
+    {
+        FloppyDisk formatted = new();
+        Trs80Model2Machine machine = WithSystem(image, formatted);
+        Type(machine, "FORMAT 1 {ID=MADE,PW=PASSWORD}\r");
+        ShowsWithin(machine, "continue", seconds: 20);
+        Type(machine, "Y\r");
+        machine.Run(Trs80Model2Timing.ClockHertz * 4UL);
+        Trs80Model2DebugTarget target = new(machine);
+        MediaRun.Until(
+            target,
+            () => LastLine(machine) == "TRSDOS READY",
+            (ulong)target.ClockHertz * 180UL,
+            "TRSDOS READY after FORMAT",
+            disk: MediaSpeed.Normal);
+
+        FloppyDisk made = ImdFormat.Read(NewImage.Create(NewImage.Kinds.Single(candidate => candidate.Id == kind), ".imd", "MADE"));
+        for (int track = 0; track < 77; track++)
+        {
+            IReadOnlyList<FloppySector> theirs = formatted.Track(track, 0);
+            IReadOnlyList<FloppySector> ours = made.Track(track, 0);
+            ours.Select(sector => (sector.Sector, sector.Data.Length, sector.DoubleDensity))
+                .Should().Equal(theirs.Select(sector => (sector.Sector, sector.Data.Length, sector.DoubleDensity)));
+
+            // Tandy's programs are on track 0, and its notice in every last sector of 2.0's.
+            foreach ((FloppySector mine, FloppySector real) in ours.Zip(theirs))
+            {
+                if (track == 0 || mine.Sector == 26) { continue; }
+                mine.Data.SequenceEqual(real.Data).Should().BeTrue("track {0}, sector {1} is the same", track, mine.Sector);
+            }
+        }
+
+        IMediaVolume volume = MediaRecognizer.Read(ImdFormat.Encode(formatted).Bytes, ".imd")[0].Volumes[0];
+        volume.Name.Should().Be("MADE");
+        VolumeCheck.Check((IRepairableVolume)volume).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  TRSDOS lists, runs and deletes files that Retrocore wrote on a disk that it made, and BASIC runs a program there
+    ///  and saves another over it, which Retrocore reads.
+    /// </summary>
+    /// <param name="image">The system's image.</param>
+    /// <param name="kind">The kind of the new disk.</param>
+    [TestMethod]
+    [DataRow("M2TRSDOS12.imd", "trsdos-model2-12")]
+    [DataRow("M2TRSDOS20A.imd", "trsdos-model2")]
+    public void TrsdosUsesWhatIsWritten(string image, string kind)
+    {
+        // A program that shows a line by TRSDOS's VDLINE: ld hl,text; ld bc,length and return; ld a,9; rst 8; ret.
+        byte[] code = [0x21, 0x0B, 0x70, 0x06, 12, 0x0E, 0x0D, 0x3E, 9, 0xCF, 0xC9, .. "WRITTEN HERE"u8];
+        byte[] program = [0x01, (byte)(code.Length + 2), 0x00, 0x70, .. code, 0x02, 0x02, 0x00, 0x70];
+        byte[] text = [.. Enumerable.Repeat("A LINE\r"u8.ToArray(), 100).SelectMany(line => line)];
+        IEditableVolume volume = Open(NewImage.Create(NewImage.Kinds.Single(candidate => candidate.Id == kind), ".imd", "MADE"));
+        volume = Open(volume.Write("TEXT/TXT", text));
+        volume = Open(volume.Write("SHOW", program));
+        volume = Open(volume.Write("EMPTY", []));
+        FloppyDisk disk = ImdFormat.Read(volume.Write("PROG/BAS", "10 PRINT 6*7;\"FROM HERE\"\r"u8));
+        int free = Open(ImdFormat.Encode(disk).Bytes).Space?.Free ?? 0;
+
+        Trs80Model2Machine machine = WithSystem(image, disk);
+        Type(machine, "DIR 1\r");
+        ShowsWithin(machine, "FREE GRANULES", seconds: 20);
+        string listing = Screen(machine);
+        listing.Should().Contain("DISK NAME:MADE").And.Contain($"{free} FREE GRANULES");
+        listing.Should().MatchRegex(@"TEXT/TXT .* D\*X0 +F +1 +700 +1 ").And.MatchRegex(@"SHOW .* P\*X0 +F +256 +1 +1 ");
+        listing.Should().MatchRegex(@"EMPTY .* D\*X0 +F +1 +[+*]+ +0 +0 ");
+
+        Type(machine, "SHOW:1\r");
+        ShowsWithin(machine, "WRITTEN HERE", seconds: 20);
+        ShowsNoError(machine);
+        machine.Run(Trs80Model2Timing.ClockHertz * 2UL);
+        Type(machine, "KILL TEXT/TXT:1\r");
+        ShowsWithin(machine, "DELETE? (Y/N", seconds: 20);
+        Type(machine, "Y\r");
+        ShowsWithin(machine, "FILE DELETED", seconds: 20);
+        machine.Run(Trs80Model2Timing.ClockHertz * 2UL);
+        Type(machine, "BASIC -F:3\r");
+        ShowsWithin(machine, "3 FILES", seconds: 30);
+        machine.Run(Trs80Model2Timing.ClockHertz * 2UL);
+        Type(machine, "RUN \"PROG/BAS:1\"\r");
+        ShowsWithin(machine, " 42 FROM HERE", seconds: 30);
+        machine.Run(Trs80Model2Timing.ClockHertz * 2UL);
+        Type(machine, "SAVE \"PROG/BAS:1\"\r");
+        machine.Run(Trs80Model2Timing.ClockHertz * 10UL);
+        Type(machine, "OPEN \"O\",1,\"OUT/TXT:1\":PRINT #1,\"ABC\":CLOSE\r");
+        machine.Run(Trs80Model2Timing.ClockHertz * 10UL);
+
+        volume = Open(ImdFormat.Encode(disk).Bytes);
+        VolumeCheck.Check((IRepairableVolume)volume).Should().BeEmpty();
+        volume.List().Select(file => file.Path).Should().BeEquivalentTo("SHOW", "EMPTY", "PROG/BAS", "OUT/TXT");
+        volume.Read("OUT/TXT").Should().Equal([.. "ABC\r"u8]);
+        volume.Read("SHOW")[..program.Length].Should().Equal(program);
+        byte[] saved = volume.Read("PROG/BAS");
+        saved.Should().HaveCount(256);
+
+        // The program as BASIC keeps it runs from another file too.
+        machine = WithSystem(image, ImdFormat.Read(volume.Write("TOKENS", saved)));
+        Type(machine, "BASIC\r");
+        ShowsWithin(machine, "0 FILES", seconds: 30);
+        machine.Run(Trs80Model2Timing.ClockHertz * 2UL);
+        Type(machine, "RUN \"TOKENS:1\"\r");
+        ShowsWithin(machine, " 42 FROM HERE", seconds: 30);
+
+        static IEditableVolume Open(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".imd")[0].Volumes[0];
+    }
+
+    // A machine at TRSDOS's prompt with another disk in its second drive.
+    private static Trs80Model2Machine WithSystem(string image, FloppyDisk second)
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+        Trs80Model2Machine machine = Create();
+        machine.Drives[0].Insert(ImdFormat.Read(File.ReadAllBytes(path)), image, "IMD");
+        machine.Drives[1].Insert(second, "second.imd", "IMD");
+        Boot(machine);
+        return machine;
+    }
+
+    // The last line that has something on it. Rows never written read as dots.
+    private static string LastLine(Trs80Model2Machine machine) =>
+        Screen(machine).Split('\n').Select(line => line.Trim(' ', '.')).LastOrDefault(IsWritten, "");
 
     // Boots TRSDOS from drive 0 to its prompt.
     private static void Boot(Trs80Model2Machine machine) => Boot(machine, "TRSDOS READY");

@@ -255,7 +255,6 @@ public sealed class DragonBasicThreadTests
     [DataRow("tano64", true)]
     public void LaunchesABasicProgram(string model, bool disk)
     {
-        if (disk && model == "tano64") { _ = CocoTestRoms.DragonDos(superDos: true); }
         string program = Path.Join(Path.GetTempPath(), $"retrocore-{Environment.ProcessId}-{Guid.NewGuid():N}.dragonbasic.bas");
         File.WriteAllText(program, "10 A=1:B$=\"HI\"\n20 FOR I=1 TO 3:GOSUB 100:NEXT\n30 A=A/0\n100 A=A+I\n110 RETURN\n");
         try

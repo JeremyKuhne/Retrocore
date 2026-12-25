@@ -325,7 +325,7 @@ public static class TextConversion
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
         "Apple Pascal" => TextFamily.Pascal,
-        "Alto" => TextFamily.Alto,
+        "Alto" or "OS-9" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
         "MFS" or "HFS" => TextFamily.Macintosh,
         _ when FilePreview.IsModel100(fileSystem) => TextFamily.Model100,
@@ -339,6 +339,7 @@ public static class TextConversion
         _ when FilePreview.IsAdam(fileSystem) => TextFamily.Adam,
         _ when FilePreview.IsTi99(fileSystem) => TextFamily.Ti99,
         _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
+        _ when fileSystem.EndsWith("(Model II)", StringComparison.Ordinal) => TextFamily.Trsdos6,
         _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
         _ => TextFamily.None
     };

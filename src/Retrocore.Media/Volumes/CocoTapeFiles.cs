@@ -12,7 +12,13 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 internal class CocoTapeFiles : TapeFiles
 {
+    /// <summary>
+    ///  The file system's name.
+    /// </summary>
+    internal const string Tape = "Color Computer tape";
+
     private const string AsciiSuffix = " ASCII";
+    private const int LeaderLength = 128;
 
     private static readonly NameRule s_names = NameRule.Whole(CocoTape.NameLength, char.IsAsciiLetterOrDigit, fromLetter: true);
 
@@ -20,9 +26,9 @@ internal class CocoTapeFiles : TapeFiles
     ///  Creates the volume.
     /// </summary>
     /// <param name="tape">The bytes that the files are in.</param>
-    /// <param name="recordings">The files, at least one.</param>
+    /// <param name="recordings">The files.</param>
     protected CocoTapeFiles(byte[] tape, IReadOnlyList<TapeRecording> recordings)
-        : base("Color Computer tape", tape, recordings)
+        : base(Tape, tape, recordings)
     {
     }
 
@@ -36,6 +42,31 @@ internal class CocoTapeFiles : TapeFiles
         IReadOnlyList<TapeRecording> recordings = CocoTapeReader.Read(tape);
         return recordings.Count == 0 ? null : new(tape, recordings);
     }
+
+    /// <summary>
+    ///  Makes a tape with no files, which is only a leader.
+    /// </summary>
+    /// <returns>The image.</returns>
+    internal static byte[] Blank()
+    {
+        byte[] tape = new byte[LeaderLength];
+        tape.AsSpan().Fill(CocoTape.Leader);
+        return tape;
+    }
+
+    /// <summary>
+    ///  Opens a tape with no files.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <returns>The volume, or null when the image has more than such a leader.</returns>
+    internal static CocoTapeFiles? OpenBlank(byte[] tape) =>
+        tape.Length is LeaderLength && !tape.AsSpan().ContainsAnyExcept(CocoTape.Leader) ? new([], []) : null;
+
+    /// <inheritdoc/>
+    protected override bool CanBeEmpty => true;
+
+    /// <inheritdoc/>
+    protected override byte[] ToImage(byte[] tape) => tape.Length == 0 ? Blank() : tape;
 
     /// <inheritdoc/>
     protected override double BytesPerSecond => 1500 / 8.0;

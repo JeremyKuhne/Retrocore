@@ -14,7 +14,11 @@ namespace Retrocore.Media.Volumes;
 internal static class Trs80Volumes
 {
     private const string OtherSystem = "TRS-80 DOS";
-    private const string NoHash = "The hash index table does not have its name's hash, so the system cannot find it.";
+
+    /// <summary>
+    ///  What is said of a file that the hash index table does not have.
+    /// </summary>
+    internal const string NoHash = "The hash index table does not have its name's hash, so the system cannot find it.";
 
     /// <summary>
     ///  The Model I's TRSDOS 2 and NEWDOS/80, which nothing on a disk of files tells apart.
@@ -172,7 +176,12 @@ internal static class Trs80Volumes
         contents,
         file.FullName.Replace('/', '.'));
 
-    private static void ReportMissing(FlatVolume volume, IReadOnlyList<int> missing)
+    /// <summary>
+    ///  Says how many of a disk's sectors are missing, when any are.
+    /// </summary>
+    /// <param name="volume">The volume to say it of.</param>
+    /// <param name="missing">The sectors.</param>
+    internal static void ReportMissing(FlatVolume volume, IReadOnlyList<int> missing)
     {
         if (missing.Count != 0)
         {

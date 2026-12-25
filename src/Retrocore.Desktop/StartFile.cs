@@ -230,6 +230,9 @@ internal static class StartFile
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
             "RS-DOS" => "coco2",
+
+            // Level Two needs a Color Computer 3, which runs Level One too.
+            "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
@@ -238,6 +241,7 @@ internal static class StartFile
             _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("TRSDOS 6", StringComparison.Ordinal) || system.StartsWith("LS-DOS", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("LDOS", StringComparison.Ordinal) => "trs80-model3",
+            _ when system.EndsWith("(Model II)", StringComparison.Ordinal) => "trs80-model2",
             "TRSDOS 1.3" => "trs80-model3",
             "TRSDOS 2 or NEWDOS/80" => "trs80-model1-level2",
             _ => (extension, image.Length) switch

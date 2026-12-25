@@ -34,7 +34,7 @@ internal class Trs80TapeFiles : TapeFiles
         : base(isLevel1 ? "TRS-80 Level I tape" : "TRS-80 tape", tape, recordings)
     {
         _isLevel1 = isLevel1;
-        _isFast = tape[recordings[0].Start] == Trs80TapeReader.FastLeader;
+        _isFast = recordings.Count != 0 && tape[recordings[0].Start] == Trs80TapeReader.FastLeader;
     }
 
     /// <summary>
@@ -47,6 +47,31 @@ internal class Trs80TapeFiles : TapeFiles
         IReadOnlyList<TapeRecording> recordings = Trs80TapeReader.Read(tape);
         return recordings.Count == 0 ? null : new(tape, recordings);
     }
+
+    /// <summary>
+    ///  Makes a Level II tape with no files, which is only a leader.
+    /// </summary>
+    /// <returns>The image.</returns>
+    internal static byte[] Blank() => new byte[LeaderLength];
+
+    /// <summary>
+    ///  Opens a tape with no files.
+    /// </summary>
+    /// <param name="tape">The image.</param>
+    /// <returns>The volume, or null when the image has more than such a leader.</returns>
+    internal static Trs80TapeFiles? OpenBlank(byte[] tape) =>
+        tape.Length is LeaderLength && !tape.AsSpan().ContainsAnyExcept((byte)0) ? new([], [], isLevel1: false) : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A leader alone would not say that a tape is for Level I.
+    ///  </para>
+    /// </remarks>
+    protected override bool CanBeEmpty => !_isLevel1;
+
+    /// <inheritdoc/>
+    protected override byte[] ToImage(byte[] tape) => tape.Length == 0 ? Blank() : tape;
 
     /// <inheritdoc/>
     /// <remarks>

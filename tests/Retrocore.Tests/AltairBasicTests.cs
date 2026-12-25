@@ -31,8 +31,11 @@ public sealed class AltairBasicTests
     private const string Basic8K = "8kbas.bin";
     private const string BasicExtended = "exbas.bin";
 
-    // What 8K BASIC's CSAVE "P" records for its program: three $D3s and the name, then the program as it is in memory.
-    private const string Tape =
+    /// <summary>
+    ///  What 8K BASIC's <c>CSAVE "P"</c> records for its program: three $D3s and the name, then the program as it is in
+    ///  memory.
+    /// </summary>
+    internal const string Tape =
         "D3D3D35047190A0096202248454C4C4F22005D191400812049AC31209E20333A962049A6493A82000000";
 
     private static readonly Dictionary<string, string> s_digests = new()

@@ -24,6 +24,11 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 internal sealed class Model100TapeFiles : TapeFiles
 {
+    /// <summary>
+    ///  The file system's name.
+    /// </summary>
+    internal const string Tape = "Model 100 tape";
+
     private const byte EndOfText = 0x1A;
 
     private static readonly NameRule s_names = new(
@@ -40,7 +45,7 @@ internal sealed class Model100TapeFiles : TapeFiles
     private readonly int _frame;
 
     private Model100TapeFiles(byte[] wave, WaveFile file, byte[] sound, IReadOnlyList<TapeRecording> recordings)
-        : base("Model 100 tape", sound, recordings)
+        : base(Tape, sound, recordings)
     {
         _wave = wave;
         _rate = file.SampleRate;
@@ -58,13 +63,15 @@ internal sealed class Model100TapeFiles : TapeFiles
     ///  Opens a recording.
     /// </summary>
     /// <param name="wave">The WAV file.</param>
-    /// <returns>The volume, or null when no file of a Model 100's reads from it.</returns>
+    /// <returns>
+    ///  The volume, or null when no file of a Model 100's reads from it and it does not say that it is for one.
+    /// </returns>
     /// <exception cref="InvalidDataException">The WAV file is of a kind that is not read.</exception>
     internal static Model100TapeFiles? Open(byte[] wave)
     {
         WaveFile file = WaveFile.Read(wave);
         List<TapeRecording> recordings = Recorded(wave);
-        return recordings.Count == 0 ? null : new(wave, file, file.FrameBytes(), recordings);
+        return recordings.Count == 0 && !TapeMark.Is(wave, Tape) ? null : new(wave, file, file.FrameBytes(), recordings);
     }
 
     /// <inheritdoc/>
@@ -93,7 +100,10 @@ internal sealed class Model100TapeFiles : TapeFiles
     protected override string OnTape(string name) => name.Replace('/', '_');
 
     /// <inheritdoc/>
-    protected override byte[] ToImage(byte[] tape) => WaveFile.Replace(_wave, tape);
+    protected override byte[] ToImage(byte[] tape) => TapeMark.Image(_wave, tape, Tape);
+
+    /// <inheritdoc/>
+    protected override bool CanBeEmpty => true;
 
     /// <inheritdoc/>
     protected override IReadOnlyList<TapeRecording> Reads(byte[] tape) => Recorded(WaveFile.Replace(_wave, tape));

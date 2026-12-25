@@ -197,10 +197,10 @@ Z80BOOT_MOVE:
     JP Z80RUN
 Z80LOADER_COPY:
 
+    .logicalorg Z80RUN
 ;; Reads track 0's sector 1 of drive 0, 512 bytes, to <Z80LOAD>, complements it and runs it. It tries three times,
 ;; and then shows <Z80FAIL> and stays there; it does so too when the complemented sector starts with $E5, the byte
 ;; CP/M fills a new disk with.
-    .logicalorg Z80RUN
 Z80LOADER:
     LD A,3
     LD [Z80TRIES],A
@@ -295,8 +295,8 @@ Z80TRIES:
     .byte 0
 Z80LOADER_END:
 
-;; Clears the Z80's text screen.
     .logicalorg Z80LOADER_COPY+Z80LOADER_END-Z80LOADER
+;; Clears the Z80's text screen.
 Z80CLEAR:
     LD DE,Z80SCREEN
     LD BC,512

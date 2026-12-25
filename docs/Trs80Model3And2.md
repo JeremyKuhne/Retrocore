@@ -379,6 +379,12 @@ and finishes once each prompt is answered with ENTER. In MAME 0.289's `trs80m3`,
 same `ERROR 11` and `COPY` asks for the same disks: no test runs TRSDOS 1.3's `COPY`, nor does an oracle test run
 `DUMP` or `COPY`.
 
+Retrocore reads, changes and makes disks of TRSDOS 1.2 and 2.0 outside the machine
+([DiskImages.md](DiskImages.md)). An empty one has the same bytes as `FORMAT` puts on it, but for Tandy's programs on
+track 0, the notice in the last sector of TRSDOS 2.0's tracks, and the dates
+(`Trs80Model2RomTests.FormatMakesTheSameDisk`), and TRSDOS and its BASIC list, run, delete and save files on it
+(`TrsdosUsesWhatIsWritten`).
+
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector
 naming another cause shows `BOOT ERROR DM 23`. In TRSDOS 1.2's boot code, as loaded at `$1400`, `DM` names the DMA

@@ -29,7 +29,7 @@ internal sealed class SmokeMetrics
     /// <summary>
     ///  Gets the milliseconds of sound queued just before each block is submitted.
     /// </summary>
-    internal SmokeSamples SoundQueue { get; } = new();
+    internal SmokeSamples SoundQueue { get; } = new(131072);
 
     /// <summary>
     ///  Starts the measured interval after the smoke run settles.
@@ -68,6 +68,12 @@ internal sealed class SmokeMetrics
 
         Console.Out.WriteLine(sound.Length == 0 ? "queued sound ms: no samples" : FormattableString.Invariant(
             $"queued sound ms: min {SoundQueue.Minimum:0.00}, median {Percentile(sound, 50):0.00}, max {SoundQueue.Maximum:0.00}"));
+
+        if (sound.Length != 0)
+        {
+            Console.Out.WriteLine(FormattableString.Invariant(
+                $"queued sound percentiles ms: samples {sound.Length} of {SoundQueue.Count}, p1 {Percentile(sound, 1):0.00}, p99 {Percentile(sound, 99):0.00}"));
+        }
 
         Console.Out.WriteLine(FormattableString.Invariant(
             $"GC: gen0 {_endGc.Gen0 - _startGc.Gen0}, gen1 {_endGc.Gen1 - _startGc.Gen1}, gen2 {_endGc.Gen2 - _startGc.Gen2}, pause {(_endGc.Pause - _startGc.Pause).TotalMilliseconds:0.00} ms, allocated {_endGc.Allocated - _startGc.Allocated} bytes, working set {_workingSet} bytes"));

@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using SDL3;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Touki;
 
@@ -14,16 +15,10 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class SdlAudio : DisposableBase
 {
-    // More queued than this and the sound lags the picture: what is queued is dropped.
-    private const double MaximumQueuedSeconds = 0.25;
-
-    // The silence a stream starts with, and starts again with after running dry.
-    private const double PrimeSeconds = 0.04;
+    private const double MaximumQueuedMilliseconds = 250;
 
     private IntPtr _stream;
-
-    // The silence a stream starts with, at the open device's rate and channels.
-    private byte[] _silence = [];
+    private AudioQueueFeedback _feedback;
     private int _rate;
     private int _channels;
     private bool _started;
@@ -36,7 +31,7 @@ internal sealed class SdlAudio : DisposableBase
     internal bool IsOpen => _stream != IntPtr.Zero;
 
     /// <summary>
-    ///  Gets the number of times the queue ran dry after sound started.
+    ///  Gets the number of times no playable audio remained after sound started.
     /// </summary>
     internal int Underruns { get; private set; }
 
@@ -66,30 +61,74 @@ internal sealed class SdlAudio : DisposableBase
         if (rate != _rate || channels != _channels) { Open(rate, channels); }
         if (_stream == IntPtr.Zero) { return; }
 
+        int bytesPerSecond = rate * channels * sizeof(short);
         int queued = SDL.GetAudioStreamQueued(_stream);
-        if (queueDepth is not null && queued >= 0) { queueDepth.Add(1000.0 * queued / (rate * channels * 2)); }
-        if (_started && queued == 0) { Underruns++; }
-        if (queued > rate * channels * 2 * MaximumQueuedSeconds) { SDL.ClearAudioStream(_stream); }
-
-        // A stream starts with a little silence, so the run thread's few milliseconds between batches never leave
-        // the device with nothing to play.
-        if (!_started || queued == 0)
+        double queuedMilliseconds = 1000.0 * queued / bytesPerSecond;
+        if (queued >= 0) { queueDepth?.Add(queuedMilliseconds); }
+        if (_started && IsDry(_stream))
         {
-            SDL.PutAudioStreamData(_stream, _silence, _silence.Length);
+            Underruns++;
+            Pause();
+        }
+
+        if (queuedMilliseconds > MaximumQueuedMilliseconds)
+        {
+            Clear();
+            queuedMilliseconds = 0;
         }
 
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(audio.Samples);
         SDL.PutAudioStreamData(_stream, bytes, bytes.Length);
-        _started = true;
+        if (!_started)
+        {
+            // Prime with the machine's PCM itself. After a stall the catch-up batch counts toward the reserve.
+            if (queuedMilliseconds + 1000.0 * bytes.Length / bytesPerSecond >= AudioQueueFeedback.TargetMilliseconds)
+            {
+                if (SDL.ResumeAudioStreamDevice(_stream))
+                {
+                    _started = true;
+                }
+                else
+                {
+                    _failed = true;
+                    Close();
+                }
+            }
+        }
+        else if (queued >= 0 && _feedback.Observe(Stopwatch.GetTimestamp(), queuedMilliseconds) is { } ratio)
+        {
+            SDL.SetAudioStreamFrequencyRatio(_stream, ratio);
+        }
     }
+
+    /// <summary>
+    ///  Checks playable output: SDL's resampler can retain input frames with nothing left to play.
+    /// </summary>
+    /// <param name="stream">The open SDL audio stream.</param>
+    /// <returns>Whether SDL reports no playable bytes.</returns>
+    internal static bool IsDry(IntPtr stream) => SDL.GetAudioStreamAvailable(stream) == 0;
 
     /// <summary>
     ///  Drops queued sound, as when the speed changes.
     /// </summary>
     internal void Clear()
     {
-        if (_stream != IntPtr.Zero) { SDL.ClearAudioStream(_stream); }
-        _started = false;
+        if (_stream != IntPtr.Zero)
+        {
+            Pause();
+            SDL.ClearAudioStream(_stream);
+        }
+    }
+
+    private void Pause()
+    {
+        if (_started)
+        {
+            SDL.PauseAudioStreamDevice(_stream);
+            SDL.SetAudioStreamFrequencyRatio(_stream, 1);
+            _started = false;
+            _feedback = default;
+        }
     }
 
     private void Open(int rate, int channels)
@@ -103,7 +142,7 @@ internal sealed class SdlAudio : DisposableBase
 
         SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
         _stream = SDL.OpenAudioDeviceStream(SDL.AudioDeviceDefaultPlayback, in spec, callback: null, IntPtr.Zero);
-        if (_stream == IntPtr.Zero || !SDL.ResumeAudioStreamDevice(_stream))
+        if (_stream == IntPtr.Zero)
         {
             _failed = true;
             Close();
@@ -112,7 +151,6 @@ internal sealed class SdlAudio : DisposableBase
 
         _rate = rate;
         _channels = channels;
-        _silence = new byte[(int)(rate * PrimeSeconds) * channels * 2];
         SDL.SetAudioStreamGain(_stream, _volume);
     }
 
@@ -121,6 +159,7 @@ internal sealed class SdlAudio : DisposableBase
         if (_stream != IntPtr.Zero) { SDL.DestroyAudioStream(_stream); }
         _stream = IntPtr.Zero;
         _started = false;
+        _feedback = default;
     }
 
     /// <inheritdoc/>

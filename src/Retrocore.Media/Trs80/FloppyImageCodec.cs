@@ -15,12 +15,11 @@ namespace Retrocore.Media.Trs80;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk's snapshot is a DMK image, which holds all of it, or a copy-protected disk's an STX one, so a new image of
-///   that format holds what the snapshot does. The other formats read the snapshot back and list what their format
-///   cannot hold. A codec for an image that was read keeps what that image says beyond its sectors: a JVC image's
-///   header, and so its geometry, and a DMK, IMD or VDK image's layout (<see cref="DmkFormat.Layout"/>,
-///   <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), or an HFE image itself, so the disk saves back to the
-///   same tracks, gaps, ID offsets, modes and compression.
+///   A disk's snapshot is a DMK image, which holds all of it, or a copy-protected disk's an STX one, so a new DMK is the
+///   snapshot itself. The other formats read the snapshot back and list what their format cannot hold. A codec
+///   for an image that was read keeps what that image says beyond its sectors: a JVC image's header, and so its geometry,
+///   and a DMK, IMD or VDK image's layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>,
+///   <see cref="VdkFormat.Header"/>), or an HFE image itself, so the disk saves back to the same tracks, gaps, ID offsets, modes and compression.
 ///  </para>
 /// </remarks>
 public sealed class FloppyImageCodec : IImageCodec

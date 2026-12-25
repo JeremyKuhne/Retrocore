@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
@@ -194,6 +195,12 @@ public class IpfFormatTests
         kept.Track(0, 0).Should().ContainSingle();
         kept.Track(1, 0).Select(Fields).Should().Equal(disk.Track(1, 0).Select(Fields));
         kept.Track(1, 0)[0].Data.ToArray().Should().Equal(data);
+
+        // Two versions of the disk differ by what a program writes there.
+        disk.Write(disk.Track(1, 0)[1], data, dataAddressMark: 0xFB);
+        HistoryDifferences
+            .Compare(snapshot.Kind, snapshot.Image.Span, disk.Snapshot().Image.Span)
+            .Changed.Should().Equal("1 side 0");
 
         static (byte, byte, byte, byte, byte, bool, bool, int) Fields(FloppySector sector) => (
             sector.Track,

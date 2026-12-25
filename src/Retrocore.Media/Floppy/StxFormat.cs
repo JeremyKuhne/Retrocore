@@ -164,30 +164,49 @@ public static class StxFormat
     public static FloppyDisk ReadSnapshot(ReadOnlySpan<byte> snapshot, bool writeProtected)
     {
         FloppyDisk disk = Read(snapshot, writeProtected);
-        int end = Records(snapshot).Values.Select(record => record.End.Value).DefaultIfEmpty(HeaderSize).Max();
-        ReadOnlySpan<byte> rest = snapshot[end..];
-        if (!rest.StartsWith(SnapshotMark)) { return disk; }
-
-        rest = rest[SnapshotMark.Length..];
-        while (!rest.IsEmpty)
+        foreach (Range record in SnapshotRecords(snapshot).Select(record => record.Record))
         {
-            if (rest.Length < SnapshotRecordHeaderSize) { throw Damaged("its records after the tracks end too soon"); }
-            uint length = BinaryPrimitives.ReadUInt32LittleEndian(rest[SnapshotLengthOffset..]);
-            if (length > rest.Length - SnapshotRecordHeaderSize) { throw Damaged("its last record is cut short"); }
-
-            ReadRecord(disk, rest, [.. rest.Slice(SnapshotRecordHeaderSize, (int)length)]);
-            rest = rest[(SnapshotRecordHeaderSize + (int)length)..];
+            ReadRecord(disk, snapshot[record]);
         }
 
         return disk;
     }
 
-    private static void ReadRecord(FloppyDisk disk, ReadOnlySpan<byte> header, byte[] data)
+    /// <summary>
+    ///  Finds what a snapshot has after its STX image, as <see cref="WriteSnapshot"/> writes it.
+    /// </summary>
+    /// <param name="snapshot">The snapshot, which starts as an STX does.</param>
+    /// <returns>Where each record is, with its cylinder and side.</returns>
+    /// <exception cref="InvalidDataException">The snapshot is damaged.</exception>
+    public static IReadOnlyList<(int Cylinder, int Side, Range Record)> SnapshotRecords(ReadOnlySpan<byte> snapshot)
     {
-        int cylinder = header[1];
-        int side = header[2];
-        ReadOnlySpan<byte> fields = header[3..];
-        if (header[0] == LongRecord)
+        List<(int, int, Range)> records = [];
+        int position = Records(snapshot).Values.Select(record => record.End.Value).DefaultIfEmpty(HeaderSize).Max();
+        if (!snapshot[position..].StartsWith(SnapshotMark)) { return records; }
+
+        position += SnapshotMark.Length;
+        while (position < snapshot.Length)
+        {
+            ReadOnlySpan<byte> rest = snapshot[position..];
+            if (rest.Length < SnapshotRecordHeaderSize) { throw Damaged("its records after the tracks end too soon"); }
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(rest[SnapshotLengthOffset..]);
+            if (length > rest.Length - SnapshotRecordHeaderSize) { throw Damaged("its last record is cut short"); }
+
+            int end = position + SnapshotRecordHeaderSize + (int)length;
+            records.Add((rest[1], rest[2], position..end));
+            position = end;
+        }
+
+        return records;
+    }
+
+    private static void ReadRecord(FloppyDisk disk, ReadOnlySpan<byte> record)
+    {
+        byte[] data = [.. record[SnapshotRecordHeaderSize..]];
+        int cylinder = record[1];
+        int side = record[2];
+        ReadOnlySpan<byte> fields = record[3..];
+        if (record[0] == LongRecord)
         {
             IReadOnlyList<FloppySector> sectors = disk.Track(cylinder, side);
             int index = Word(fields, 0);

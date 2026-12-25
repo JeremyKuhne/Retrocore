@@ -98,13 +98,13 @@ internal static class HistoryDifferences
 
                     break;
                 case StxFormat.SnapshotKind when StxFormat.IsStx(older) && StxFormat.IsStx(newer):
-                    IReadOnlyDictionary<(int Cylinder, int Side), Range> was = StxFormat.Records(older);
-                    IReadOnlyDictionary<(int Cylinder, int Side), Range> now = StxFormat.Records(newer);
+                    Dictionary<(int Cylinder, int Side), List<byte>> was = StxTracks(older);
+                    Dictionary<(int Cylinder, int Side), List<byte>> now = StxTracks(newer);
                     List<string> places = [];
                     foreach ((int Cylinder, int Side) place in was.Keys.Union(now.Keys).Order())
                     {
-                        ReadOnlySpan<byte> oldTrack = was.TryGetValue(place, out Range old) ? older[old] : [];
-                        ReadOnlySpan<byte> newTrack = now.TryGetValue(place, out Range current) ? newer[current] : [];
+                        List<byte> oldTrack = was.GetValueOrDefault(place, []);
+                        List<byte> newTrack = now.GetValueOrDefault(place, []);
                         if (!oldTrack.SequenceEqual(newTrack)) { places.Add($"{place.Cylinder} side {place.Side}"); }
                     }
 
@@ -191,6 +191,24 @@ internal static class HistoryDifferences
         }
 
         return changed;
+    }
+
+    // Each track's bytes in a protected disk's snapshot: its STX record, and what the snapshot has of it that no STX does.
+    private static Dictionary<(int Cylinder, int Side), List<byte>> StxTracks(ReadOnlySpan<byte> snapshot)
+    {
+        Dictionary<(int Cylinder, int Side), List<byte>> tracks = [];
+        foreach (((int Cylinder, int Side) place, Range record) in StxFormat.Records(snapshot))
+        {
+            tracks[place] = [.. snapshot[record]];
+        }
+
+        foreach ((int cylinder, int side, Range record) in StxFormat.SnapshotRecords(snapshot))
+        {
+            if (!tracks.TryGetValue((cylinder, side), out List<byte>? track)) { tracks[(cylinder, side)] = track = []; }
+            track.AddRange(snapshot[record]);
+        }
+
+        return tracks;
     }
 
     private static ReadOnlySpan<byte> Unit(ReadOnlySpan<byte> image, int offset, int size) =>

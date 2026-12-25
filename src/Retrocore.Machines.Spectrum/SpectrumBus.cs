@@ -146,7 +146,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         int count = _hasGateArray ? 4 : Is128 ? 2 : 1;
         if (roms.Roms.Count != count)
         {
-            throw new ArgumentException($"This Spectrum has {count} ROMs of 16K, not {roms.Roms.Count}.", nameof(roms));
+            throw new ArgumentException($"This Spectrum has {count * 16}K of ROM, not {roms.Roms.Count * 16}K.", nameof(roms));
         }
 
         _roms = [.. roms.Roms.Select(rom => rom.ToArray())];

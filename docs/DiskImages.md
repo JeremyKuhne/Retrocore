@@ -88,7 +88,7 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media mv <image> <name> <new name>` | Renames a file |
 | `media order <tape> <name> <place>` | Moves a file to a place on a [tape](#tapes), the first being 1 |
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
-| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS, SOS, Acorn ADFS, Atari ST, Macintosh HFS or TI-99/4A hard disk volume |
 
 [Sectors](#sectors) can be written whatever system a disk has, and a disk [formatted](#formatting-a-disk).
 
@@ -105,6 +105,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
+| Acorn ADFS, 160K, 320K and 640K | ADF, ADL, DMK, IMD; a hard disk's sectors |
 | Atari DOS 2.0 and 2.5 | ATR, XFD |
 | Adam EOS, on 160K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3; the sectors of a hard disk of Myarc's controller |
@@ -132,9 +133,10 @@ not given to a new file.
   copied as they are; `--text` [converts them](#text-and-basic).
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
-- On ProDOS, SOS, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can be a directory,
-  or end in `/`, to copy into it. A new file or directory has the computer's date and time. A ProDOS volume with a file
-  of GS/OS's extended kind, with a resource fork, takes renames and locks, but no other change yet.
+- On ProDOS, SOS, an Acorn ADFS's, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can
+  be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and time, but an ADFS
+  disk has none. A ProDOS volume with a file of GS/OS's extended kind, with a resource fork, takes renames and locks, but
+  no other change yet.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks.
@@ -164,16 +166,23 @@ not given to a new file.
   first two bytes of its contents. A file has at least a byte. A relative (`REL`) file is renamed, locked and deleted,
   but not replaced, and one that GEOS gave an icon is only renamed and locked. The parts of GEOS's larger files are not
   followed, so the map shows them in use by no file. DOS 1 has no locks and no relative files.
-- On an Acorn disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a period
-  before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its extension
-  first. There are no types. The address and the execution address, which is the same unless something says otherwise,
-  are up to `$2FFFF`, or `$FF0000` to `$FFFFFF` for the BBC Micro's own memory beside a second processor's. A file with
-  an `.inf` file beside it, as [copies](#copies) have, takes its name, addresses and lock from that. In the window, an
-  `.inf` file picked with its file is not copied itself. A file goes in the first gap that holds it, as `SAVE` puts one,
-  so a disk can have more room than any one file can take; the machine's own `*COMPACT` makes the gaps one. An image
-  that leaves off the empty sectors at its end still does. One that cuts a file short is not made longer until that file
-  is replaced or deleted. A disk with the second catalogue of Watford's DFS, which gives 62 files, is not changed, nor
-  are that catalogue's files listed.
+- On an Acorn DFS disk a name is up to 7 characters, but none of `. : " # *` and no space, with its directory and a
+  period before it, as in `B.NOTES`; without them it is in `$`. In the window, a name that does not fit loses its
+  extension first. There are no types. The address and the execution address, which is the same unless something says
+  otherwise, are up to `$2FFFF`, or `$FF0000` to `$FFFFFF` for the BBC Micro's own memory beside a second processor's. A
+  file with an `.inf` file beside it, as [copies](#copies) have, takes its name, addresses and lock from that. In the
+  window, an `.inf` file picked with its file is not copied itself. A file goes in the first gap that holds it, as
+  `SAVE` puts one, so a disk can have more room than any one file can take; the machine's own `*COMPACT` makes the gaps
+  one. An image that leaves off the empty sectors at its end still does. One that cuts a file short is not made longer
+  until that file is replaced or deleted. A disk with the second catalogue of Watford's DFS, which gives 62 files, is
+  not changed, nor are that catalogue's files listed.
+- On an Acorn ADFS disk a name is up to 10 characters, but none of `# * . $ & @ ^ "` and no space, and keeps its case.
+  `/` divides directories, and the ADFS's own form, as in `$.LETTERS.Memo`, is taken too. A slash in a name, which many
+  have, shows as `:`. A local file's period becomes one, so `NOTES.TXT` is `NOTES:TXT` here and `NOTES/TXT` on the BBC.
+  Addresses are up to `$FFFFFFFF`, where `$FF1900` is taken for `$FFFF1900`, the I/O processor's memory, and `.inf` files are as on a DFS disk. There are no types or dates. A new directory
+  is locked, as `*CDIR` makes one, so unlock it before you delete it. A directory has up to 47 files. A file goes in the
+  first gap that holds it, and `*COMPACT` joins the gaps, of which the disk's map has room for 80. A disk whose map has
+  a bad checksum is not changed.
 - On an Atari disk a name is up to 8 letters and digits, the first a letter, with up to 3 more after a period. There are
   no types, and a program's addresses are in its contents. A disk with a file that Atari's DOS does not make, such as a
   directory of MyDOS's, is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
@@ -374,6 +383,7 @@ format. `media new` alone lists the kinds:
 | `commodore-1571` | Commodore 1571, both sides | D71, G71 | 16 characters | |
 | `commodore-2040` | Commodore 2040, DOS 1 | D67, G64 | 16 characters | |
 | `acorn` | Acorn DFS, 80 tracks | SSD, DSD | 12 characters | |
+| `adfs`, `adfs-320`, `adfs-160` | Acorn ADFS: 80 tracks on two sides, 80 on one, or 40 on one | ADL, or ADF for one side; DMK, IMD | 19 characters | |
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
@@ -397,9 +407,10 @@ format. `media new` alone lists the kinds:
   of type `SYS`; for SOS its kernel, interpreter and driver files; and for an 8-bit Atari the boot sectors, `DOS.SYS`
   and `DUP.SYS`. Retrocore has no system of its own to give. LDOS, TRSDOS 6 and LS-DOS disks that start their machine
   are made with the system's own `BACKUP`, Disk BASIC is in the Color Computer's ROM, DragonDOS in the Dragon's
-  controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro, an Adam and a TI-99/4A's disk controller have
-  their own, and an Alto's operating system is installed for its own pack, so another that starts is a copy of the
-  pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk, A2R or SCP, is refused.
+  controller and TOS in the Atari ST's, a Commodore drive, a BBC Micro's DFS and ADFS, an Adam and a TI-99/4A's disk
+  controller have their own, and an Alto's operating system is installed for its own pack, so another that starts is a
+  copy of the pack. A disk with a damaged sector, or in a format that is only read, such as Teledisk, A2R or
+  SCP, is refused.
 - A new Commodore disk has two letters or digits at random for its ID, by which the drive tells that a disk was
   changed for another.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
@@ -465,7 +476,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to MOOF, WOZ, PO, HDV and 2MG; from MOOF and WOZ to those and DC42 |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; MOOF of 400K, 800K and 1.4 MB; WOZ of 400K and 800K |
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk, A2R and SCP |
-| Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
+| Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
+| Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from A2R and SCP |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari 8-bit | ATR, XFD; from ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD; from STX, A2R and SCP |
@@ -486,8 +498,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's and
-  a TI-99/4A's hard disks have no other format here.
+- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's,
+  an Acorn ADFS's and a TI-99/4A's hard disks have no other format here.
 
 ### WOZ and MOOF images of 3.5-inch disks
 
@@ -672,9 +684,10 @@ change to undo and is not saved until you save it. There are three:
 
 - **Give a file its own copy** of the sectors that it shares. Both files then read as they did, but the shared part can
   belong to only one of them, so look at both. An Apple Pascal disk whose files overlap is not repaired.
-- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, DragonDOS, Portable Disk Drive
-  and Macintosh disks and the TRS-80's systems, so that no new file is written over them. MFS has where a file goes on
-  in the same table, so there this is only for a file's last block: one that is lost before that doesn't read.
+- **Mark what files have as in use**, on DOS, ProDOS, SOS, Commodore, Atari, TI-99/4A, DragonDOS, Acorn ADFS, Portable
+  Disk Drive and Macintosh disks and the TRS-80's systems, so that no new file is written over them. MFS has where a
+  file goes on in the same table, so there this is only for a file's last block: one that is lost before that doesn't
+  read.
 - **Mark what no file has as free**, on those, RS-DOS and DragonDOS. It is not offered while anything else is wrong, or
   while a DOS, ProDOS, SOS, Commodore, Atari, Portable Disk Drive or Macintosh file's sectors are not just as many as
   the directory counts for it, as what a file lost can be there. For the same reason, look at the files that another
@@ -724,12 +737,12 @@ What deleting leaves differs, so this works on:
   This is all that an MFS disk keeps, and a raw image of one has nothing to go by.
 
 Other systems' disks are not searched, and some have nothing left to go by: Disk BASIC on a Color Computer clears the
-list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal, Acorn's DFS and the Portable
-Disk Drive close up their directories. An empty file is not listed. A file can also have a doubt, which is shown with
-it: another deleted file had some of the same sectors, so one was written over the other; a CP/M file may have gone on
-past what is left, or its entries may be from two files with its name; or a file's list of blocks on a large ProDOS
-volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not. Look at such
-a file before you rely on it.
+list of a deleted file's granules, TRSDOS 1.3 clears its whole entry, and Apple Pascal, Acorn's DFS and ADFS and the
+Portable Disk Drive close up their directories. An empty file is not listed. A file can also have a doubt, which is
+shown with it: another deleted file had some of the same sectors, so one was written over the other; a CP/M file may
+have gone on past what is left, or its entries may be from two files with its name; or a file's list of blocks on a
+large ProDOS volume can be read in two ways, as ProDOS exchanges the halves of a deleted file's list and SOS does not.
+Look at such a file before you rely on it.
 
 ```text
 > retrocore media deleted silentype.dsk
@@ -781,6 +794,7 @@ only first   NOTES  T, 600 bytes.
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R, SCP |
+| Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, A2R, SCP; a hard disk's sectors, whatever their extension |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R, SCP |
@@ -813,6 +827,11 @@ controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors 
 its own catalog, as many of the PLATO lessons have, do not list, and the [check](#checking-and-repairing) finds their
 sectors in use by no file. A hard disk's image has nothing that marks it, so it is one when its first sector, its map
 and its root directory agree. The disk of `DSK1` that one can keep in a file is a file here.
+
+An ADL image has the two sides of each track in turn. One with all of a side before the other reads too, as an ADF: the
+order is the one in which the disk's directories read, and when that does not tell, as on a disk without
+directories, the extension does. Such a disk is changed only as `.adl`, in case the extension is wrong. The Archimedes' own disks, of 800K and more, do not read, nor
+does Retrocore's BBC Micro have a drive for ADFS disks yet.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
@@ -888,7 +907,7 @@ systems:
 | TRSDOS 6, LS-DOS 6 | ASCII | Text, which its BASIC loads |
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore DOS 1 and 2 | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
-| Acorn DFS | ASCII, with `£` for the grave accent | BBC BASIC |
+| Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
 | Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |

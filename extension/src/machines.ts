@@ -57,6 +57,10 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
+    /** The memory image that is its BASIC, for a machine whose BASIC is a program in RAM, as the open dialog asks for it. */
+    basicImage?: string;
+    /** The files that image can be, as extensions without the dot; bin unless it says. One of its disk formats is booted instead. */
+    basicImageFormats?: string[];
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -2091,7 +2095,9 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         // A tape alone loads through MBL, which a launch with one fits.
         tapeFormats: ["tap"],
-        basicDialects: [],
+        basicDialects: ["altair4k", "altair8k", "altairextended", "altairdisk"],
+        basicImage: "Altair BASIC's memory image, or a Disk BASIC disk",
+        basicImageFormats: ["bin", "dsk"],
         dos: false,
         choices: [
             {

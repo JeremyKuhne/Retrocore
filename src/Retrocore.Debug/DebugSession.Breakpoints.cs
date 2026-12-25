@@ -183,8 +183,9 @@ internal sealed partial class DebugSession
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],
 
-            // The Altair and the IMSAI have no ROM, BASIC or break instruction to stop in.
-            DebugMachines.Altair or DebugMachines.Imsai => [reset, .. checks],
+            // The Altair and the IMSAI have no ROM or break instruction to stop in; the Altair's BASIC is loaded.
+            DebugMachines.Altair => [reset, .. checks, .. BasicFilters],
+            DebugMachines.Imsai => [reset, .. checks],
 
             // The Model 400's monitors have no BASIC; its 6502 breaks with BRK and its 6800 with SWI.
             DebugMachines.Osi400 => cpu == M6800Isa.Name ? [reset, swi, .. checks] : [reset, brk, .. checks],

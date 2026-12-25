@@ -95,7 +95,7 @@ internal sealed partial class AltairDebugTarget
             },
             CassetteInterface = args.Bool("cassetteInterface") ?? true,
             LinePrinter = args.Bool("linePrinter") ?? LaunchPrinter.IsWanted(args),
-            UpperCase = args.Bool("upperCase") ?? false
+            UpperCase = args.Bool("upperCase") ?? (args.String("basic") is not null)
         };
 
         // The 88-DCDD, with four drives, is fitted when the launch gives disks or asks for it.

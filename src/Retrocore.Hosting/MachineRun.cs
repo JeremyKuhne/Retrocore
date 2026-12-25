@@ -31,6 +31,10 @@ namespace Retrocore.Hosting;
 /// <param name="BasicModule">
 ///  For <c>basic</c>, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is.
 /// </param>
+/// <param name="BasicImage">
+///  For <c>basic</c>, the memory image the machine's BASIC is, when it is a program loaded at <c>$0000</c>, as the
+///  Altair's is.
+/// </param>
 /// <param name="Dos">For <c>dosSource</c>, <c>3.2</c> for a 13-sector DOS 3.2 disk; DOS 3.3 otherwise.</param>
 internal sealed record MachineRun(
     string Kind,
@@ -38,7 +42,8 @@ internal sealed record MachineRun(
     string? BasicDisk = null,
     string? Dos = null,
     string? BasicTape = null,
-    string? BasicModule = null)
+    string? BasicModule = null,
+    string? BasicImage = null)
 {
     // The kinds a run can be; the bare machine is no run.
     private static readonly string[] s_kinds = ["source", "program", "basic", "disk", "tape", "executable", "cartridge", "dosSource"];
@@ -62,7 +67,8 @@ internal sealed record MachineRun(
             Text(run, "basicDisk"),
             Text(run, "dos"),
             Text(run, "basicTape"),
-            Text(run, "basicModule"));
+            Text(run, "basicModule"),
+            Text(run, "basicImage"));
 
         if (strict && Refusal(read) is { } refusal)
         {
@@ -83,6 +89,7 @@ internal sealed record MachineRun(
         if (BasicDisk is not null) { run["basicDisk"] = BasicDisk; }
         if (BasicTape is not null) { run["basicTape"] = BasicTape; }
         if (BasicModule is not null) { run["basicModule"] = BasicModule; }
+        if (BasicImage is not null) { run["basicImage"] = BasicImage; }
         if (Dos is not null) { run["dos"] = Dos; }
         return run;
     }
@@ -119,6 +126,7 @@ internal sealed record MachineRun(
                 if (BasicDisk is not null) { launch["disks"] = new JsonArray(BasicDisk); }
                 if (BasicTape is not null) { launch[machine.TapeOption] = BasicTape; }
                 if (BasicModule is not null) { launch["cartridge"] = BasicModule; }
+                if (BasicImage is not null) { launch["program"] = BasicImage; }
                 break;
             case "disk":
                 if (machine.DiskOption == "disks")

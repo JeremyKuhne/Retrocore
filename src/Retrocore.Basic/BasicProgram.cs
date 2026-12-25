@@ -75,7 +75,7 @@ public sealed partial class BasicProgram
         if (dialect is BusinessBasicDialect business) { return business.FromImage(bytes); }
         if (dialect is BbcBasicDialect bbc) { return bbc.FromImage(bytes); }
         if (dialect is Level1Dialect level1) { return level1.FromImage(bytes); }
-        if ((dialect == BasicDialect.Level2 || dialect == BasicDialect.Mbasic) && bytes.Length > 0 && bytes[0] == 0xFF)
+        if ((dialect == BasicDialect.Level2 || dialect is MbasicDialect) && bytes.Length > 0 && bytes[0] == 0xFF)
         {
             // A program at $42E9 can begin with $FF too, so the links decide.
             BasicProgram? plain = ParseImage(dialect, bytes, out bool plainLinked);
@@ -268,7 +268,7 @@ public sealed partial class BasicProgram
         using ValueStringBuilder builder = new(stackalloc char[256]);
         if (pragma)
         {
-            builder.Append(Dialect == BasicDialect.Level2 || Dialect == BasicDialect.Mbasic || Dialect == BasicDialect.Model100 ? "' retrocore " : "REM retrocore ");
+            builder.Append(Dialect == BasicDialect.Level2 || Dialect is MbasicDialect || Dialect == BasicDialect.Model100 ? "' retrocore " : "REM retrocore ");
             builder.Append(Dialect.Name);
             builder.Append('\n');
         }

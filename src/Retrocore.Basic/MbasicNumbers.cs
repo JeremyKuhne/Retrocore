@@ -36,9 +36,10 @@ internal static class MbasicNumbers
     /// </summary>
     /// <param name="line">The line's characters.</param>
     /// <param name="x">The number's first character; left after its last.</param>
+    /// <param name="basic80">Whether this is BASIC-80's FIN, not Altair Extended BASIC's before it.</param>
     /// <returns>The bytes.</returns>
     /// <exception cref="FormatException">The number is too large for its type.</exception>
-    internal static byte[] Crunch(int[] line, ref int x)
+    internal static byte[] Crunch(int[] line, ref int x, bool basic80 = true)
     {
         BigInteger digits = BigInteger.Zero;
         MbasicDouble number = default;
@@ -75,12 +76,13 @@ internal static class MbasicNumbers
             }
             else if (!exponentSeen && upper is 'E' or 'D')
             {
-                // FIN leaves an E that starts ELSE or EQV: the next nonblank character is L or Q.
+                // FIN leaves an E that starts ELSE or, from BASIC-80 on, EQV: the next nonblank character is L or Q.
                 if (upper == 'E')
                 {
                     int next = x + 1;
                     while (At(line, next) is ' ' or '\t' or '\n') { next++; }
-                    if ((At(line, next) | 0x20) is 'l' or 'q') { break; }
+                    int follows = At(line, next) | 0x20;
+                    if (follows == 'l' || (basic80 && follows == 'q')) { break; }
                 }
 
                 exponentSeen = true;
@@ -130,14 +132,22 @@ internal static class MbasicNumbers
             type = point ? '!' : digits <= 32767 && power >= 0 ? '%' : '!';
         }
 
-        if (type == '!' && significant > SingleDigits && !typed) { type = '#'; }
+        // An exponent makes a number a single, but BASIC-80 a double past seven digits; a point alone is a double there
+        // in both.
+        bool widens = basic80 || !exponentSeen;
+        if (type == '!' && significant > SingleDigits && !typed && widens) { type = '#'; }
 
         if (type == '%')
         {
+            if (!basic80 && (point || digits > short.MaxValue))
+            {
+                throw new FormatException("?Syntax error: % follows a whole number of at most 32767.");
+            }
+
             // FIN scales the number as a single, or a double past seven digits, and converts it through FRCINT.
             int value = significant <= SingleDigits
                 ? MbasicDouble.Of(number.ToSingle().Scale(power)).ToInteger()
-                : number.Scale(power).ToInteger();
+                : number.Scale(power, basic80).ToInteger();
 
             return value switch
             {
@@ -151,7 +161,7 @@ internal static class MbasicNumbers
         {
             byte[] crunched = new byte[9];
             crunched[0] = DoubleConstant;
-            number.Scale(power).Write(crunched.AsSpan(1));
+            number.Scale(power, basic80).Write(crunched.AsSpan(1));
             return crunched;
         }
 
@@ -174,11 +184,12 @@ internal static class MbasicNumbers
     /// <param name="line">The line's characters.</param>
     /// <param name="x">The first digit; left after the last, and after any blanks an octal constant skipped.</param>
     /// <param name="radix">16 or 8.</param>
+    /// <param name="lowercase">Whether hexadecimal digits can be lowercase, as the Altair's BASICs' cannot.</param>
     /// <returns>The value.</returns>
     /// <exception cref="FormatException">
     ///  The value does not fit in 16 bits, or an octal constant has an 8 or a 9.
     /// </exception>
-    internal static int Radix(int[] line, ref int x, int radix)
+    internal static int Radix(int[] line, ref int x, int radix, bool lowercase = true)
     {
         int value = 0;
         if (radix == 8)
@@ -204,7 +215,7 @@ internal static class MbasicNumbers
         for (int count = 0; ; count++)
         {
             int unit = At(line, x);
-            int upper = unit is >= 'a' and <= 'z' ? unit & 0x5F : unit;
+            int upper = lowercase && unit is >= 'a' and <= 'z' ? unit & 0x5F : unit;
             int digit = upper switch
             {
                 >= '0' and <= '9' => upper - '0',

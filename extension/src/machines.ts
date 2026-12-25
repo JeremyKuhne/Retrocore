@@ -2042,7 +2042,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["bin", "img", "rom"],
         choices: [megaSteTos, megaSteRam, stMonitor, ...printing, steSound]
     },
-    // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
+    // The Altair has no ROM: it starts in empty RAM or a boot PROM, and a launched source or program runs on its terminal.
     {
         id: "altair",
         label: "MITS Altair 8800",

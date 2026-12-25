@@ -2503,13 +2503,13 @@
                   ]
                 },
                 "uniqueItems": true,
-                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); by default DBL with the 88-DCDD, and MBL when a cassette is all the launch starts with."
+                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); by default DBL with the 88-DCDD, or MBL for a cassette with no program and no 88-DCDD."
               },
               "startProm": {
                 "type": "string",
                 "enum": ["auto", "dbl", "mbl"],
                 "enumDescriptions": [
-                  "Altair 8800: MBL when a cassette is all the launch starts with, otherwise the first PROM fitted, DBL before MBL; none starts at $0000 in RAM.",
+                  "Altair 8800: for a cassette with no program and no 88-DCDD, MBL when it is fitted; otherwise the first PROM fitted, DBL before MBL. With no PROM the machine starts at $0000 in RAM.",
                   "Altair 8800: DBL at $FF00, which boots the 88-DCDD's drive 0.",
                   "Altair 8800: MBL at $FE00, which loads a MITS tape."
                 ],

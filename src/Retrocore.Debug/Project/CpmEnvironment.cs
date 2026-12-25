@@ -177,7 +177,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
     ///   The launch puts its own disk in the drive CP/M boots and types the program's name, so a target cannot give
     ///   <c>disks</c> or <c>command</c>, nor on the Model 4, the Altair and the IMSAI <c>diskController</c>, which
     ///   the launch fits,
-    ///   nor on the Altair <c>proms</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
+    ///   nor on the Altair <c>proms</c> or <c>startProm</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
     ///   2SIO, nor on the Apple II <c>softCard</c> or the Disk II's options, as the launch fits the card in slot 4 and
     ///   the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller, ProFile, Super Serial Card or
     ///   Grappler+ in slot 4, nor on the II Plus a <c>slot0</c> other than its language card; and it fails, naming the system disk, when the build found none.
@@ -189,7 +189,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
         string[] options = target.Machine.Id switch
         {
             "kaypro2" => ["disks", "command"],
-            "altair" => ["disks", "command", "diskController", "proms", "console"],
+            "altair" => ["disks", "command", "diskController", "proms", "startProm", "console"],
             "imsai" or "trs80-model4" => ["disks", "command", "diskController"],
             _ =>
             [

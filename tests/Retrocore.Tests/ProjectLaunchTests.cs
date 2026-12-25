@@ -1128,6 +1128,9 @@ public sealed class ProjectLaunchTests
             JsonObject proms = Launch("cpm");
             proms["proms"] = new JsonArray("mbl");
             client.Fails("launch", proms).Should().EndWith("so its options and its launch cannot give 'proms'.");
+            JsonObject start = Launch("cpm");
+            start["startProm"] = "mbl";
+            client.Fails("launch", start).Should().EndWith("so its options and its launch cannot give 'startProm'.");
             JsonObject console = Launch("cpm");
             console["console"] = "sio";
             client.Fails("launch", console).Should().EndWith("so its options and its launch cannot give 'console'.");

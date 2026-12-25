@@ -156,7 +156,7 @@ The 4.0 BASICs read A15-A12 as the terminal's device number, where 0 is the 88-2
 
 ### From MITS's tapes
 
-MITS sold BASIC on cassette and paper tape. A launch with only a tape loads it with MITS's MBL PROM, which it fits and
+MITS sold BASIC on cassette and paper tape. A launch with only a tape, without a program or the disk controller, loads it with MITS's MBL PROM, which it fits and
 starts at:
 
 ```json
@@ -287,8 +287,8 @@ can be saved to its image, saved as another, reverted or undone, as for the othe
 CP/M.
 
 A launch with `diskController` and no disks has the drives empty; DBL waits for a disk in drive 0, so inserting one
-boots it. `proms` chooses the PROMs: by default DBL with the controller, and MBL when a cassette is all the launch starts
-with; `["dbl", "mbl"]` fits both. They
+boots it. `proms` chooses the PROMs: by default DBL with the controller, or MBL for a cassette with no program and no
+controller; `["dbl", "mbl"]` fits both. They
 are MITS's dumps, `dbl.bin` and `mbl.bin` (from deramp.com's `DBL.HEX` and `MBL.HEX`), from `romDirectory` or
 `RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when every fitted PROM loads from
 it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch gives it, which are
@@ -298,8 +298,9 @@ whatever dumps there are, or `dumps` to refuse the launch without them. The PROM
 PROM's source maps to it only while the source assembles to the dump's bytes. A folder with only one of the sources
 takes the other from the SDK.
 
-`startProm` chooses the PROM to start at, `dbl` or `mbl`, and fits it. By default (`auto`) a launch whose only medium is a
-cassette starts at MBL, and otherwise one starts at the first PROM fitted, DBL before MBL.
+`startProm` chooses the PROM to start at, `dbl` or `mbl`, and fits it. By default (`auto`) a launch with a cassette and
+no program or controller starts at MBL, unless `proms` leaves it out, and any other at the first PROM fitted, DBL before
+MBL.
 
 ## Debugging
 

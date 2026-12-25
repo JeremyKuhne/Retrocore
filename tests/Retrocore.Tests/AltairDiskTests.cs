@@ -123,7 +123,7 @@ public sealed class AltairDiskTests
     [DataRow("\"cassette\": TAPE, \"console\": \"sio\"", 0xFE00, 0x2300)]
     [DataRow("\"cassette\": EARLY, \"console\": \"sio\"", 0xFE00, 0x0300)]
     [DataRow("\"cassette\": TAPE, \"switches\": 0", 0xFE00, 0)]
-    [DataRow("\"cassette\": TAPE, \"diskController\": true", 0xFE00, 0x0300)]
+    [DataRow("\"cassette\": TAPE, \"diskController\": true", 0xFF00, 0)]
     [DataRow("\"cassette\": TAPE, \"proms\": []", 0x0000, 0)]
     [DataRow("\"cassette\": TAPE, \"disks\": [DISK]", 0xFF00, 0)]
     [DataRow("\"cassette\": TAPE", 0x0000, 0, true)]
@@ -160,6 +160,38 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
+    ///  An Altair that is off shows the PROMs and switches it has when it runs: none for a program with a tape.
+    /// </summary>
+    [TestMethod]
+    public void AnOffMachineWithAProgramHasNoMbl()
+    {
+        JsonObject args = new()
+        {
+            ["machine"] = "altair",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs
+        };
+
+        string tape = Path.Join(Path.GetTempPath(), $"retrocore-altair-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(tape, Tape(0xC2));
+        args["cassette"] = tape;
+        try
+        {
+            Rows()["proms"].Should().StartWith("MBL at $FE00");
+            args["program"] = "program.bin";
+            Rows()["proms"].Should().Be("none");
+            Rows()["panel"].Should().Be("Switches $0000");
+        }
+        finally
+        {
+            File.Delete(tape);
+        }
+
+        Dictionary<string, string> Rows() =>
+            OffMachine.Build(args).Devices.Hardware().ToDictionary(row => row.Id, row => row.Value);
+    }
+
+    /// <summary>
     ///  A launch with only a tape loads it through MBL from the 88-ACR and runs its program.
     /// </summary>
     [TestMethod]
@@ -176,7 +208,7 @@ public sealed class AltairDiskTests
                 ["sdkRoms"] = Inputs
             });
 
-            // Up to two hundred tape bytes, and the RAM scan MBL starts with, which takes the time of about fifty.
+            // The tape has 285 bytes, and its leader plays on through the RAM scan that MBL starts with.
             target.Machine.Run((ulong)(300 * AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate)));
             target.Machine.Processor.IsWaiting.Should().BeTrue("the program on the tape halts");
             target.ProgramCounter.Should().Be(0x0103);

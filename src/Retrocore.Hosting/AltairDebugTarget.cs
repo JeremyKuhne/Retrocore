@@ -109,7 +109,7 @@ internal sealed partial class AltairDebugTarget
         configuration.DiskDrives = controller ? DiskDrives : 0;
 
         string? sdkRoms = args.FullPath("sdkRoms");
-        (AltairProm[] fitted, AltairProm? start) = PromsToFit(args, controller, disks.Length > 0, loads);
+        (AltairProm[] fitted, AltairProm? start) = PromsToFit(args, controller, loads);
         if (start == AltairProm.Mbl && args["switches"] is null)
         {
             configuration.Switches = MblSwitches(configuration.Console, args.String("cassette"));
@@ -547,9 +547,10 @@ internal sealed partial class AltairDebugTarget
     }
 
     // The PROMs a launch fits, and the one it starts at, which is none when a program loads. Beside the one startProm
-    // names, it fits its proms option's, or without one DBL with the 88-DCDD, and MBL to load a tape. It starts at
-    // startProm's, or by default (auto) at MBL when a tape is all it starts with, and otherwise at the first fitted.
-    private static (AltairProm[] Fitted, AltairProm? Start) PromsToFit(JsonObject args, bool controller, bool disks, bool loads)
+    // names, it fits its proms option's, or without one DBL with the 88-DCDD, or MBL for a tape without the 88-DCDD, whose
+    // drives can get a disk after this. It starts at startProm's, or by default (auto) at MBL for such a tape, and
+    // otherwise at the first fitted.
+    private static (AltairProm[] Fitted, AltairProm? Start) PromsToFit(JsonObject args, bool controller, bool loads)
     {
         string listed = $"proms lists {AltairProm.Names("and")}.";
         AltairProm[]? proms = args["proms"] switch
@@ -569,7 +570,7 @@ internal sealed partial class AltairDebugTarget
             ? null
             : AltairProm.ById(boot) ?? throw new ArgumentException($"startProm must be auto, {AltairProm.Names("or")}.");
 
-        bool tape = named is null && !loads && !disks && args.String("cassette") is not null;
+        bool tape = named is null && !loads && !controller && args.String("cassette") is not null;
         AltairProm? preferred = tape ? AltairProm.Mbl : named;
         AltairProm[] fitted =
         [

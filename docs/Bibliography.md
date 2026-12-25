@@ -46,6 +46,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | COMPENDIUM92 | The Atari Compendium | 1992 | Scott Sanders | <https://archive.org/details/Atari_Compendium_-_Scott_Sanders> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| LOSRM | Operating System Reference Manual for the Lisa (Workshop beta) | undated | Apple Computer | <https://archive.org/details/bitsavers_applelisawgSystemReferenceManualForTheLISA_6576312> |
+| LOSRN30 | Release 3.0 Notes for the Operating System Reference Manual for the Lisa | undated | Apple Computer | <https://archive.org/details/bitsavers_applelisaw0NotesfortheOperatingSystemReferenceManu_225649> |
 | INSIDEMAC2 | Inside Macintosh, Volume II | 1984 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/mac/> |
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |

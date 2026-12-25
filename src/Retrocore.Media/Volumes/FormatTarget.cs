@@ -65,10 +65,13 @@ internal sealed record FormatTarget(
     /// <summary>
     ///  Gets the <see cref="Container"/> of a new image.
     /// </summary>
+    /// <param name="kind">Its kind.</param>
     /// <param name="extension">Its extension, with its dot.</param>
     /// <returns>The format's name, or an empty string.</returns>
-    internal static string ContainerOf(string extension) => extension switch
+    internal static string ContainerOf(NewImageKind kind, string extension) => extension switch
     {
+        ".image" when kind.Id == "lisa-hd" => MediaRecognizer.ProFile,
+        ".dc42" when kind.Id == "lisa-hd" => MediaRecognizer.ProFileDiskCopy,
         ".dmk" => "DMK",
         ".jv3" => "JV3",
         ".imd" => "IMD",
@@ -78,7 +81,7 @@ internal sealed record FormatTarget(
         ".woz" => "WOZ",
         ".moof" => "MOOF",
         ".msa" => "MSA",
-        ".dc42" => "DiskCopy 4.2",
+        ".dc42" or ".image" => "DiskCopy 4.2",
         ".g64" => "G64",
         ".g71" => "G71",
         ".atr" => "ATR",

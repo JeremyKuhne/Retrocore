@@ -115,7 +115,7 @@ The display offers **Tape speed** and **Disk speed** for the kinds of drives ins
 Unspecified tape and disk speeds both default to Fast, independently.
 
 On the Altair 88-DCDD, disk activity for pacing expires one revolution after the last controller access, unless a
-write is still pending or running. A loaded head alone does not keep the host unthrottled.
+write is still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
 Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with BASIC 4

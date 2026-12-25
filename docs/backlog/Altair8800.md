@@ -12,14 +12,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
 
 ## Known gaps
 
-- **Sector interrupts** are not modeled, as nothing here uses them.
-- **The disk's timing** comes from the FDC+ firmware. MITS's 88-DCDD manual and its "New Controller Timing (1978)"
-  notes, both scans, have not been checked against it line by line.
-- **Index sync.** The FDC+ waits for the index pulse after a drive is selected before it shows sectors; here the sector
-  position shows once the head is settled. Whether MITS's board waits too needs the 88-DCDD manual, a scan that has to
-  be read rather than searched.
-- **Trim erase and the head.** The FDC+ holds off a head unload until a write's trim erase ends; here the head unloads
-  at once.
 - **The 88-SIO's status bits** other than 0, 4 and 7 read 0; the board's manual would settle them. Its output interrupt
   is not tested.
 - **Not booted:** Disk BASIC 4.0, 4.1, 300-5-C and 300-5-F, Altair DOS 1.0 with Fortran, the 24K CP/M 2.2b and Burcon's

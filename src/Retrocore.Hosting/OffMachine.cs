@@ -755,6 +755,8 @@ internal static class OffMachine
     internal static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id switch
         {
+            // The KoalaPad has the whole game port, and one of the 64's two.
+            "gamePort" when row.Value == KoalaPad.Name => row,
             "gamePort" or "joysticks" when configuration.Bool("controllers") ?? true =>
                 row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" },
             "ethernet" when row.Value != "None" && configuration.Int("hostAddress") is null =>

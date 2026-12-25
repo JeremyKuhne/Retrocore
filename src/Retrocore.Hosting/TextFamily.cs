@@ -25,7 +25,7 @@ internal enum TextFamily
     ProDos,
 
     /// <summary>
-    ///  Apple Pascal: pages, as <see cref="Media.PascalTextFile"/> writes them.
+    ///  Apple Pascal and the Lisa's Workshop: pages, as <see cref="Media.PascalTextFile"/> writes them.
     /// </summary>
     Pascal,
 
